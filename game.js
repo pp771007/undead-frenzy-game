@@ -3313,7 +3313,7 @@ class Projectile {
             if (m !== hit && m.isAlive && distanceSq(hit.pos, m.pos) <= rSq) m.takeDamage(dmg);
         });
         spawnParticles(hit.pos.x, hit.pos.y, this.color, 4, 70, 0.3, 2);
-        if (this.style !== 'soul' && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new NovaEffect(hit.pos, BOLT_BLAST_RADIUS, EYE_BLAST_COLORS));
+        if (this.style !== 'soul' && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(hit.pos, BOLT_BLAST_RADIUS));
     }
 
     bounceFrom(hit) {
@@ -3324,6 +3324,7 @@ class Projectile {
             if (d < best) { best = d; next = m; }
         });
         if (!next) return false;
+        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, next.pos, this.color));
         this.bounces--;
         this.target = next;
         this.targetPos = { ...next.pos };
@@ -4785,8 +4786,81 @@ function updateWorldFx(deltaTime) {
     }
     gameState.worldFx = gameState.worldFx.filter(f => f.life > 0);
 }
-const SPIKE_COUNT = 6;
-const SPIKE_DIRT = 'rgba(62, 39, 35, 0.55)', SPIKE_SHADE = 'rgba(141, 110, 99, 0.45)';
+// 一叢幾根；每根的半寬（× 骨刺範圍半徑）：太細的話描邊蓋過骨白色，原尺寸看起來是一叢黑草
+const SPIKE_COUNT = 5, SPIKE_HALF_WIDTH = 0.15;
+const SPIKE_DIRT = 'rgba(62, 39, 35, 0.55)', SPIKE_SHADE = 'rgba(141, 110, 99, 0.5)';
+const SPIKE_CRACK = 'rgba(20, 12, 10, 0.75)', SPIKE_STAIN = '#C8B89A';
+// 地面裂開：從中心往外幾道折線裂縫，加一圈翻起的土
+function drawGroundCracks(x, y, r, seed) {
+    ctx.fillStyle = SPIKE_DIRT;
+    ctx.beginPath(); ctx.ellipse(x, y, r * 0.75, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = SPIKE_CRACK; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < 5; i++) {
+        const a = seed * 1.7 + i * 1.26, len = r * (0.7 + 0.35 * ((i * 0.61 + seed) % 1));
+        ctx.lineWidth = 2.2 - i * 0.2;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        for (let j = 1; j <= 3; j++) {
+            const t = j / 3, wob = (j % 2 ? 1 : -1) * 0.25;
+            ctx.lineTo(x + Math.cos(a + wob) * len * t, y + Math.sin(a + wob) * len * t * 0.45);
+        }
+        ctx.stroke();
+    }
+}
+// 一根骨刺 s：{ x, y 底部中心, h 高, w 半寬, lean 往旁邊彎多少（× 高）, barb 有沒有倒鉤, side 倒鉤長在哪一邊（1 右、-1 左） }
+const SPIKE_SEGMENTS = 7, SPIKE_BARB_AT = 3;
+function drawBoneSpike(s) {
+    const tx = s.x + s.lean * s.h, ty = s.y - s.h;
+    const at = (t) => ({ x: s.x + s.lean * s.h * t * t, y: s.y - s.h * t });
+    const half = (t) => s.w * (1 - t) ** 0.8;
+    // 外形：左右兩條邊從底部收到尖端，邊上有一點不規則（老骨頭不是光滑的錐）；倒鉤從柱身往外上方岔出一根短刺
+    const barbPts = (x0, y0, dir) => [[x0, y0 + s.w * 0.5], [x0 + dir * s.w * 1.6, y0 - s.w * 1.8], [x0, y0 - s.w * 0.4]];
+    const path = () => {
+        ctx.beginPath();
+        ctx.moveTo(s.x - s.w, s.y);
+        for (let i = 1; i < SPIKE_SEGMENTS; i++) {
+            const t = i / SPIKE_SEGMENTS, p = at(t), x = p.x - half(t) * (i % 2 ? 0.85 : 1.1);
+            if (s.barb && s.side < 0 && i === SPIKE_BARB_AT) for (const [bx, by] of barbPts(x, p.y, -1)) ctx.lineTo(bx, by);
+            else ctx.lineTo(x, p.y);
+        }
+        ctx.lineTo(tx, ty);
+        for (let i = SPIKE_SEGMENTS - 1; i >= 1; i--) {
+            const t = i / SPIKE_SEGMENTS, p = at(t), x = p.x + half(t) * (i % 2 ? 1.1 : 0.9);
+            if (s.barb && s.side > 0 && i === SPIKE_BARB_AT) for (const [bx, by] of barbPts(x, p.y, 1).reverse()) ctx.lineTo(bx, by);
+            else ctx.lineTo(x, p.y);
+        }
+        ctx.lineTo(s.x + s.w, s.y);
+        ctx.closePath();
+    };
+    ctx.lineJoin = 'round';
+    path();
+    ctx.fillStyle = BONE_FILL; ctx.fill();
+    // 背光那一半（右側）
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = SPIKE_SHADE;
+    ctx.beginPath(); ctx.moveTo(s.x + s.w * 0.1, s.y); ctx.quadraticCurveTo(s.x + s.lean * s.h * 0.3, s.y - s.h * 0.5, tx, ty); ctx.lineTo(s.x + s.w * 4, s.y - s.h); ctx.lineTo(s.x + s.w * 4, s.y); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    path();
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4; ctx.stroke();
+    // 縱向裂紋：順著柱身的兩道細線（不畫橫紋）
+    ctx.strokeStyle = SPIKE_CRACK; ctx.lineWidth = 0.8;
+    for (const [t0, t1, off] of [[0.12, 0.45, -0.25], [0.5, 0.72, 0.2]]) {
+        const a = at(t0), b = at(t1);
+        ctx.beginPath(); ctx.moveTo(a.x + off * half(t0), a.y); ctx.lineTo((a.x + b.x) / 2 + off * half(t0) * 0.3, (a.y + b.y) / 2); ctx.lineTo(b.x + off * half(t1), b.y); ctx.stroke();
+    }
+    // 根部幾片碎骨：骨頭從地裡頂出來時崩下來的
+    ctx.fillStyle = SPIKE_STAIN; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+    for (const [dx, dy, sz, rot] of [[-1.5, 0.1, 0.55, 0.6], [1.4, 0.25, 0.45, -0.9], [0.3, 0.45, 0.4, 2.2]]) {
+        const cx = s.x + dx * s.w, cy = s.y + dy * s.w, q = sz * s.w;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(rot) * q * 1.4, cy + Math.sin(rot) * q * 0.7);
+        ctx.lineTo(cx + Math.cos(rot + 2.2) * q, cy + Math.sin(rot + 2.2) * q * 0.7);
+        ctx.lineTo(cx + Math.cos(rot + 4) * q * 0.9, cy + Math.sin(rot + 4) * q * 0.7);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // 前面那一圈土蓋住骨頭的根部
+    ctx.fillStyle = SPIKE_DIRT;
+    ctx.beginPath(); ctx.ellipse(s.x, s.y + s.w * 0.15, s.w * 1.7, s.w * 0.5, 0, 0, Math.PI); ctx.fill();
+}
 const SHARD_GRAVITY = 420;
 // 一團往外炸開的骨片（worldFx 'shards'）：n 根，速度 speed 左右，往上偏一點
 function boneShards(x, y, n, speed, life) {
@@ -4852,44 +4926,20 @@ function drawWorldFx() {
             ctx.lineWidth = Math.max(1, f.width * 0.3 * (1 - k));
             ctx.stroke();
         } else if (f.kind === 'spikes') {
-            // 骨刺：彎曲的骨頭從地面竄出（一邊亮一邊暗、中段一道骨節、底部隆起一圈土），再慢慢縮回地裡。
-            // 由後往前畫（y 小的先畫），前面的骨刺蓋住後面的
+            // 骨刺：地面裂開，竄出一叢細長的骨頭 —— 底部是骨頭關節的兩顆圓頭、柱身微彎帶一根倒鉤、縱向裂紋，再慢慢縮回地裡。
+            // 不畫寬底圓錐加橫紋：那是竹筍的樣子。由後往前畫（y 小的先畫），前面的蓋住後面的
             const grow = Math.min(1, k * 5) * (1 - k * 0.6);
             ctx.globalAlpha = 1 - k * k;
+            drawGroundCracks(f.x, f.y, f.r, f.seed);
             const spikes = [];
             for (let i = 0; i < SPIKE_COUNT; i++) {
                 const ang = f.seed + i * 2.4, rr = f.r * 0.55 * ((i * 0.37 + f.seed) % 1);
-                spikes.push({ x: f.x + Math.cos(ang) * rr, y: f.y + Math.sin(ang) * rr * 0.6, h: f.r * 1.25 * grow * (0.6 + 0.4 * ((i * 0.53) % 1)), lean: (i % 2 ? 1 : -1) * (0.25 + 0.25 * ((i * 0.71) % 1)), w: f.r * 0.13 });
+                // 往外散開：離中心越遠的越往外彎，整叢像從一個點炸出來
+                const out = Math.cos(ang) * ((i * 0.37 + f.seed) % 1) + (i % 2 ? 0.25 : -0.25);
+                spikes.push({ x: f.x + Math.cos(ang) * rr, y: f.y + Math.sin(ang) * rr * 0.6, h: f.r * 1.5 * grow * (0.6 + 0.4 * ((i * 0.53) % 1)), lean: out * 0.55, w: f.r * SPIKE_HALF_WIDTH, barb: i % 3 !== 2, side: out >= 0 ? 1 : -1 });
             }
             spikes.sort((a, b) => a.y - b.y);
-            for (const s of spikes) {
-                if (s.h < 2) continue;
-                ctx.fillStyle = SPIKE_DIRT;
-                ctx.beginPath(); ctx.ellipse(s.x, s.y, s.w * 1.6, s.w * 0.6, 0, 0, Math.PI * 2); ctx.fill();
-                const tx = s.x + s.lean * s.h, ty = s.y - s.h, mx = s.x + s.lean * s.h * 0.35, my = s.y - s.h * 0.55;
-                // 外形：底寬、往上彎成尖
-                ctx.beginPath();
-                ctx.moveTo(s.x - s.w, s.y);
-                ctx.quadraticCurveTo(mx - s.w * 0.7, my, tx, ty);
-                ctx.quadraticCurveTo(mx + s.w * 0.7, my, s.x + s.w, s.y);
-                ctx.closePath();
-                ctx.fillStyle = BONE_FILL; ctx.fill();
-                // 背光那一半
-                ctx.save(); ctx.clip();
-                ctx.fillStyle = SPIKE_SHADE;
-                ctx.beginPath(); ctx.moveTo(s.x + s.w * 0.15, s.y); ctx.quadraticCurveTo(mx + s.w * 0.2, my, tx, ty); ctx.lineTo(s.x + s.w * 1.5, s.y); ctx.closePath(); ctx.fill();
-                ctx.restore();
-                ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(s.x - s.w, s.y);
-                ctx.quadraticCurveTo(mx - s.w * 0.7, my, tx, ty);
-                ctx.quadraticCurveTo(mx + s.w * 0.7, my, s.x + s.w, s.y);
-                ctx.stroke();
-                // 骨節
-                const jy = s.y - s.h * 0.38, jx = s.x + s.lean * s.h * 0.2;
-                ctx.lineWidth = 1.5;
-                ctx.beginPath(); ctx.moveTo(jx - s.w * 0.75, jy + 1); ctx.quadraticCurveTo(jx, jy - 2, jx + s.w * 0.75, jy + 1); ctx.stroke();
-            }
+            for (const s of spikes) if (s.h >= 2) drawBoneSpike(s);
         } else if (f.kind === 'shards') {
             // 骨片四散：一根根小骨頭（兩頭骨節）邊轉邊往外飛，受重力落下再淡掉
             ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
@@ -5397,7 +5447,6 @@ function landBoss(e) {
     if (gameState.player) push(gameState.player);
     addWorldFx({ kind: 'ring', x: e.x, y: e.y, r0: 20, r1: BOSS_LAND_RADIUS * 1.8, life: 0.7, color: b.auraColor, width: 12 });
     addWorldFx({ kind: 'ring', x: e.x, y: e.y, r0: 10, r1: BOSS_LAND_RADIUS, life: 0.5, color: '#FFFFFF', width: 6 });
-    addWorldFx({ kind: 'spikes', x: e.x, y: e.y, r: BOSS_LAND_RADIUS * 0.7, life: 0.8, seed: Math.random() * 10 });
     spawnParticles(e.x, e.y, COLOSSUS_DUST, 40, 220, 0.8, 4);
     gameState.bossLandFade = BOSS_LAND_FADE;
     addShake(16);
@@ -7616,8 +7665,76 @@ function closeLbCongrats() {
 }
 
 const NOVA_EFFECT_COLORS = { fill: '156, 39, 176', stroke: '225, 190, 231' };
-// 爆裂魔眼：眼魔的彈炸開的那一圈（眼魔金黃）
+// 爆裂魔眼：眼魔的彈炸開時，爆炸點「睜開」一隻金色的眼睛（杏仁形眼眶＋直立瞳孔），外面一圈震波擴到爆炸範圍再淡掉。
+// 不填滿圓盤、不畫放射紋：好幾個疊在一起時會變成一片片柳丁切片
 const EYE_BLAST_COLORS = { fill: '255, 179, 0', stroke: '255, 236, 179' };
+// 眼睛只閃一下（EYE_BLAST_EYE_TIME 內睜開又淡掉）、比爆炸範圍小很多：打得激烈時一秒好幾十發，眼睛大或停久會蓋住整群怪
+const EYE_BLAST_TIME = 0.35, EYE_BLAST_EASE = 3, EYE_BLAST_EYE_TIME = 0.22, EYE_BLAST_EYE_SIZE = 0.42;
+class EyeBlastEffect extends TimedEffect {
+    constructor(pos, radius) { super(pos, EYE_BLAST_TIME); this.radius = radius; }
+    draw(ctx) {
+        if (!this.isAlive) return;
+        const k = 1 - this.life / this.duration, R = this.radius, { x, y } = this.pos;
+        const e = 1 - (1 - k) ** EYE_BLAST_EASE;
+        ctx.save();
+        // 震波：一圈亮邊擴到爆炸範圍
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = `rgb(${EYE_BLAST_COLORS.fill})`;
+        ctx.lineWidth = 3.5 * (1 - k) + 0.8;
+        ctx.beginPath(); ctx.arc(x, y, R * e, 0, Math.PI * 2); ctx.stroke();
+        // 眼睛：睜開（上下眼瞼張開）再淡掉，微微放大
+        const et = (this.duration - this.life) / EYE_BLAST_EYE_TIME;
+        if (et >= 1) { ctx.restore(); return; }
+        const open = Math.min(1, et / 0.3), fade = et < 0.5 ? 1 : 1 - (et - 0.5) / 0.5;
+        const w = R * EYE_BLAST_EYE_SIZE * (0.85 + 0.3 * et), h = w * 0.55 * open;
+        ctx.globalAlpha = fade;
+        const lid = () => { ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y - h * 2, x + w, y); ctx.quadraticCurveTo(x, y + h * 2, x - w, y); ctx.closePath(); };
+        lid();
+        ctx.fillStyle = `rgba(${EYE_BLAST_COLORS.stroke}, 0.9)`; ctx.fill();
+        ctx.save(); ctx.clip();
+        // 虹膜＋直立的瞳孔
+        ctx.fillStyle = `rgb(${EYE_BLAST_COLORS.fill})`;
+        ctx.beginPath(); ctx.arc(x, y, w * 0.48, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3E2723';
+        ctx.beginPath(); ctx.ellipse(x, y, w * 0.11, w * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        lid();
+        ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.restore();
+    }
+}
+// 彈射（跳彈魔眼、跳彈弩、回旋飛刀…）：彈離開的那一點閃一顆四角火花，再拉一道短光痕指向下一個目標，看得出「彈過去了」。顏色跟著那顆彈
+const RICOCHET_TIME = 0.3, RICOCHET_STAR = 15, RICOCHET_STREAK = 34;
+class RicochetEffect extends TimedEffect {
+    constructor(pos, toward, color) {
+        super(pos, RICOCHET_TIME);
+        const dx = toward.x - pos.x, dy = toward.y - pos.y, d = Math.hypot(dx, dy) || 1;
+        this.dir = { x: dx / d, y: dy / d }; this.color = color;
+    }
+    draw(ctx) {
+        if (!this.isAlive) return;
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        // 光痕：從彈射點往新方向的一道漸細的線
+        const len = RICOCHET_STREAK * (0.4 + 0.6 * k);
+        ctx.strokeStyle = this.color; ctx.lineCap = 'round';
+        ctx.lineWidth = 3 * (1 - k) + 0.5;
+        ctx.beginPath(); ctx.moveTo(x + this.dir.x * len * 0.25, y + this.dir.y * len * 0.25); ctx.lineTo(x + this.dir.x * len, y + this.dir.y * len); ctx.stroke();
+        // 四角火花：先大後小、轉一點
+        const s = RICOCHET_STAR * (1 - k * 0.6), w = s * 0.22, rot = k * 1.2;
+        ctx.translate(x, y); ctx.rotate(rot);
+        ctx.fillStyle = '#FFFDE7'; ctx.strokeStyle = this.color; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+            const a = i * Math.PI / 2;
+            ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+            ctx.lineTo(Math.cos(a + Math.PI / 4) * w, Math.sin(a + Math.PI / 4) * w);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+    }
+}
 // 爆裂魔眼與魂火的爆炸半徑、彈射（眼魔、弩手、飛刀）找下一隻的距離
 const BOLT_BLAST_RADIUS = 28, BOLT_BOUNCE_RANGE = 90;
 // 哀嚎：怨靈每幾秒脈衝一次、傷害是怨靈爆炸的幾成（再乘 RES_WRAITH_PULSE_MULT）
