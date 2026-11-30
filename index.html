@@ -1318,6 +1318,15 @@
             filter: drop-shadow(0 4px 0 #0e0a14) drop-shadow(0 0 18px rgba(192, 107, 245, 0.6));
         }
 
+        /* 標題畫面右下角：這一版網站更新的時間（見 game.js 的 showBuildTime） */
+        .build-time {
+            position: absolute;
+            right: calc(env(safe-area-inset-right) + 10px);
+            bottom: calc(env(safe-area-inset-bottom) + 6px);
+            font-size: 11px;
+            color: rgba(201, 167, 232, 0.6);
+        }
+
         .logo-sub {
             margin-top: 8px;
             font-family: var(--font-display);
@@ -2820,6 +2829,7 @@
     <div id="title-screen" class="overlay-screen">
         <h1 class="logo">亡靈狂潮</h1>
         <div class="logo-sub">UNDEAD FRENZY</div>
+        <div id="build-time" class="build-time"></div>
         <div class="title-stage"><img class="title-hero" id="title-hero" src="player.png" alt=""></div>
         <div id="class-picker"></div>
         <div class="class-head">
