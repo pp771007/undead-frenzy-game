@@ -18,6 +18,8 @@ const PICK = process.env.PICK || 'smart';
 const META = process.env.META || 'zero';
 // FOCUS=流派 id：只走這個流派（量「每個流派單獨走能不能過」）。這個流派的卡（含傳說）先拿，沒有才照 smart 挑
 const FOCUS = process.env.FOCUS || '';
+// CURSE=數字：開局選的詛咒等級（量「後期再難一點，哪些打法還撐得住」）
+const CURSE = +(process.env.CURSE || 0);
 if (!URL) { console.error('usage: node tools/playtest.mjs <url> [human|still] [tag]'); process.exit(1); }
 
 const browser = await chromium.launch({ headless: true });
@@ -26,7 +28,7 @@ page.on('pageerror', e => console.log('PAGEERROR', e.message));
 await page.goto(URL);
 await page.waitForFunction(() => typeof appScreen !== 'undefined' && appScreen === 'title', null, { timeout: 30000 });
 
-await page.evaluate(([policy, cls, pick, metaLvl, focus]) => {
+await page.evaluate(([policy, cls, pick, metaLvl, focus, curse]) => {
     cancelAnimationFrame(animationFrameId); animationFrameId = -1;
     meta.tutorialDone = true; Sfx.play = () => {};
     // 直接把那個職業的解鎖條件打開
@@ -37,6 +39,7 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus]) => {
     const classDefs = CLASSES[cls].metaUpgrades || {};
     meta.classUpgrades[cls] = {};
     for (const id in classDefs) meta.classUpgrades[cls][id] = metaLvOf(classDefs[id]);
+    meta.curseUnlocked = meta.curseSelected = curse;
     resetGame(); enterPlaying(); tutorial = null;
     window.__bot = { t: 0, waves: [], cur: null, policy, pick, focus, seen: new WeakMap(), decide: 0, src: {} };
     // 記每種怪一共掉了多少靈魂：經濟有沒有被哪隻怪放大（吞魂者第一版就是這樣抓到的）
@@ -64,7 +67,7 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus]) => {
         if (lost > 0) B.hits.push([B.t, type === 'Boss' ? `Boss:${source.lastMove || 'melee'}` : type, lost]);
         return ret;
     };
-}, [POLICY, CLASS, PICK, META, FOCUS]);
+}, [POLICY, CLASS, PICK, META, FOCUS, CURSE]);
 
 const SIM_SECONDS_PER_CALL = 30;
 let r;
@@ -93,7 +96,9 @@ for (;;) {
                 // 完全亂挑的話同一個設定兩局可以差三十波（有一局剛好疊成、有一局全是雜牌），拿來比較職業強弱全是雜訊
                 // PICK=random：完全亂挑（像不懂搭配的新手）；PICK=first：永遠拿第一張。拿來量「選擇有沒有意義」
                 const opts = gameState.pendingDraft.options;
-                if (B.focus) { const f = opts.find(id => BLESSINGS[id].school === B.focus && BLESSINGS[id].legendary) || opts.find(id => BLESSINGS[id].school === B.focus); if (f) { pickBlessing(f); continue; } }
+                // 那個流派的兵種召喚卡也算（骷髏流派 = 骷髏的祝福＋骷髏召喚卡）
+                const inFocus = (id) => BLESSINGS[id].school === B.focus || (BLESSINGS[id].unitCard && UNIT_TYPES[BLESSINGS[id].unitCard].school === B.focus);
+                if (B.focus) { const f = opts.find(id => inFocus(id) && BLESSINGS[id].legendary) || opts.find(inFocus); if (f) { pickBlessing(f); continue; } }
                 const leg = opts.find(id => BLESSINGS[id].legendary);
                 if (B.pick === 'random') { pickBlessing(opts[Math.floor(Math.random() * opts.length)]); continue; }
                 if (B.pick === 'first') { pickBlessing(opts[0]); continue; }
