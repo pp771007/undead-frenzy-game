@@ -20,6 +20,8 @@ const META = process.env.META || 'zero';
 const FOCUS = process.env.FOCUS || '';
 // CURSE=數字：開局選的詛咒等級（量「後期再難一點，哪些打法還撐得住」）
 const CURSE = +(process.env.CURSE || 0);
+// ENDLESS=1：通關後接著打無盡模式到死。局外點滿時多數打法都過得了第 50 波，「過或不過」分不出強弱，撐到第幾波才分得出
+const ENDLESS = process.env.ENDLESS === '1';
 if (!URL) { console.error('usage: node tools/playtest.mjs <url> [human|still] [tag]'); process.exit(1); }
 
 const browser = await chromium.launch({ headless: true });
@@ -28,7 +30,7 @@ page.on('pageerror', e => console.log('PAGEERROR', e.message));
 await page.goto(URL);
 await page.waitForFunction(() => typeof appScreen !== 'undefined' && appScreen === 'title', null, { timeout: 30000 });
 
-await page.evaluate(([policy, cls, pick, metaLvl, focus, curse]) => {
+await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
     cancelAnimationFrame(animationFrameId); animationFrameId = -1;
     meta.tutorialDone = true; Sfx.play = () => {};
     // 直接把那個職業的解鎖條件打開
@@ -41,7 +43,7 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus, curse]) => {
     for (const id in classDefs) meta.classUpgrades[cls][id] = metaLvOf(classDefs[id]);
     meta.curseUnlocked = meta.curseSelected = curse;
     resetGame(); enterPlaying(); tutorial = null;
-    window.__bot = { t: 0, waves: [], cur: null, policy, pick, focus, seen: new WeakMap(), decide: 0, src: {} };
+    window.__bot = { t: 0, waves: [], cur: null, policy, pick, focus, endless, seen: new WeakMap(), decide: 0, src: {} };
     // 記每種怪一共掉了多少靈魂：經濟有沒有被哪隻怪放大（吞魂者第一版就是這樣抓到的）
     const B = window.__bot;
     B.relics = {};
@@ -67,7 +69,7 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus, curse]) => {
         if (lost > 0) B.hits.push([B.t, type === 'Boss' ? `Boss:${source.lastMove || 'melee'}` : type, lost]);
         return ret;
     };
-}, [POLICY, CLASS, PICK, META, FOCUS, CURSE]);
+}, [POLICY, CLASS, PICK, META, FOCUS, CURSE, ENDLESS]);
 
 const SIM_SECONDS_PER_CALL = 30;
 let r;
@@ -88,7 +90,7 @@ for (;;) {
         const noticed = (o) => { if (!B.seen.has(o)) B.seen.set(o, B.t); return B.t - B.seen.get(o) >= REACT; };
         for (let i = 0; i < steps; i++) {
             if (gameState.gameOver) return { over: true };
-            if (gameState.victoryOpen) { endRunFromVictory(); return { over: true, won: true }; }
+            if (gameState.victoryOpen) { if (B.endless) { B.won = true; continueEndless(); continue; } endRunFromVictory(); return { over: true, won: true }; }
             // 寶棺轉盤：不等動畫，直接拿抽到的獎（接著跳出來的三選一下一圈照常挑）
             if (gameState.wheelOpen) { closeCoffinWheel(); continue; }
             if (gameState.draftOpen && gameState.pendingDraft) {
@@ -238,7 +240,7 @@ for (;;) {
 }
 
 const out = await page.evaluate(() => ({
-    waves: window.__bot.waves, t: window.__bot.t, wave: gameState.currentWave, stuck: window.__bot.stuck,
+    waves: window.__bot.waves, t: window.__bot.t, wonEndless: !!window.__bot.won, wave: gameState.currentWave, stuck: window.__bot.stuck,
     killedBy: gameState.killedBy && gameState.killedBy.config && gameState.killedBy.config.type,
     souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, relics: window.__bot.relics,
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
@@ -259,7 +261,7 @@ const out = await page.evaluate(() => ({
 }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
 if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
-console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won} killedBy=${out.killedBy}`);
+console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy}`);
 console.log('BUILD', out.build);
 if (!r.won) console.log('BURST', out.burst, JSON.stringify(out.lastHits));
 console.log('HURT', JSON.stringify(out.hurt));
