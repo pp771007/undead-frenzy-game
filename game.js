@@ -8305,7 +8305,8 @@ function renderBlessingDetail(container) {
         const B = BLESSINGS[id], lv = bl(id);
         const pips = Array.from({ length: B.max }, (_, i) => `<span class="pip ${i < lv ? 'on' : ''}"></span>`).join('');
         // 層數格子固定在名字下面一行（同永久強化）：跟名字擠一行的話，名字長、格子多的會被擠下去，每列長得不一樣
-        return `<div class="bless-row">${iconHtml(blessIcon(id))}<div class="bless-text"><div class="bless-name">${B.name}</div><div class="pips">${pips}</div><div class="bless-effect">${blessTotalDesc(id)}</div></div></div>`;
+        const tier = blessingTier(id);
+        return `<div class="bless-row${tier === 'common' ? '' : ` tier-${tier}`}">${iconHtml(blessIcon(id))}<div class="bless-text"><div class="bless-name">${B.name}</div><div class="pips">${pips}</div><div class="bless-effect">${blessTotalDesc(id)}</div></div></div>`;
     }).join('');
 }
 
