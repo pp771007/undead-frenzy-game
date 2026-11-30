@@ -630,8 +630,11 @@ const BLESSINGS = {
     // 大軍越被磨光，地上骨頭越多，屍爆這一派就越能翻盤
     // 新星只靠這張長（不跟著波數長），同魂彈
     novaPower: { school: 'nova', name: '新星強化', compound: true, max: 8, per: 0.6, cdPer: 0.15, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
-    corpseBlast: { school: 'nova', icon: 'corpseBlast', name: '屍爆', compound: true, max: 3, per: 0.4, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '陣亡的兵留下骸骨，新星把它們一起引爆' },
-    novaFrenzy: { school: 'nova', icon: 'frenzyTime', name: '狂潮', max: 3, per: 1.5, desc: b => bl('novaFrenzy') ? `大軍狂暴多 ${b.per} 秒` : `新星讓大軍狂暴 ${CONFIG.nova.frenzyDuration} 秒` },
+    // 屍爆、狂潮的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）
+    corpseBlast: { school: 'nova', icon: 'corpseBlast', name: '屍爆', compound: true, max: 3, per: 0.4, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '陣亡的兵留下骸骨，新星把它們一起引爆',
+        totalDesc: () => bl('corpseBlast') > 1 ? `新星引爆骸骨，傷害 +${pct((1 + BLESSINGS.corpseBlast.per) ** (bl('corpseBlast') - 1) - 1)}` : '新星引爆陣亡的兵留下的骸骨' },
+    novaFrenzy: { school: 'nova', icon: 'frenzyTime', name: '狂潮', max: 3, per: 1.5, desc: b => bl('novaFrenzy') ? `大軍狂暴多 ${b.per} 秒` : `新星讓大軍狂暴 ${CONFIG.nova.frenzyDuration} 秒`,
+        totalDesc: () => `新星讓大軍狂暴 ${CONFIG.nova.frenzyDuration + BLESSINGS.novaFrenzy.per * (bl('novaFrenzy') - 1)} 秒` },
     novaPush: { school: 'nova', name: '震波', max: 3, per: 0.4, desc: b => bl('novaPush') ? `暈住的時間多 ${b.per} 秒` : `新星把怪震飛，並暈住 ${b.per} 秒` },
     soulHarvest: { school: 'soul', name: '經驗收割', max: 4, per: 0.25, desc: b => `經驗 +${pct(b.per)}` },
     magnet: { school: 'soul', name: '牽引', max: 2, per: 0.6, desc: b => `拾取範圍 +${pct(b.per)}` },
