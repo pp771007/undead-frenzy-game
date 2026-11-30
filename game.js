@@ -745,17 +745,38 @@ const SUMMON_CARD_MAX = 8;
 // 召喚卡在三選一裡比一般祝福常出現：兵是戰力的底，一局前段要湊得到
 const UNIT_CARD_WEIGHT = 2.5;
 function unitCardId(type) { return `unit_${type}`; }
+// 兵種疊了幾層：成長全看卡片的職業（cardGrowth）沒有召喚卡，那種兵流派的卡每拿一張就是一層（第一張就學會那種兵）；
+// 其他職業是召喚卡的張數
+function unitStacks(type) {
+    return classDef().cardGrowth ? schoolPoints(UNIT_TYPES[type].school) : bl(unitCardId(type));
+}
+// 這個流派帶的兵（骷髏流派 → 骷髏）；修練類與不帶兵的流派是 null
+function unitOfSchool(s) {
+    return classDef().cards.find(t => UNIT_TYPES[t].school === s && !UNIT_TYPES[t].upgradeOnly) || null;
+}
 function summonCardDef(type) { return { ...SUMMON_CARD_DEFAULT, ...(UNIT_TYPES[type].card || {}) }; }
 function summonCap(type, n) {
     const d = summonCardDef(type), c = d.cap + d.capPer * (n - 1), mod = UNIT_TYPES[type].capMod;
     return mod ? mod(c) : c;
 }
-function summonEvery(type, n) { return summonCardDef(type).every * SUMMON_EVERY_STACK ** (n - 1); }
-// 成長全看卡片的職業（cardGrowth）：第二張起，每多一張召喚卡，那種兵的攻擊、血量再乘 1 + SUMMON_STAT_STEP（寫在卡上）
-const SUMMON_STAT_STEP = 0.3;
+// 成長全看卡片的職業一個流派會疊到十幾層（召喚卡最多 8 張），補兵間隔每層縮得少一點
+const SCHOOL_EVERY_STACK = 0.95;
+function summonEvery(type, n) { return summonCardDef(type).every * (classDef().cardGrowth ? SCHOOL_EVERY_STACK : SUMMON_EVERY_STACK) ** (n - 1); }
+// 成長全看卡片的職業（cardGrowth）：那種兵流派的卡第二張起，每多一張，那種兵的攻擊、血量再乘 1 + SUMMON_STAT_STEP（寫在卡上）
+const SUMMON_STAT_STEP = 0.2;
 function unitCardMult(type) {
-    const n = bl(unitCardId(type));
+    const n = unitStacks(type);
     return classDef().cardGrowth && n > 1 ? (1 + SUMMON_STAT_STEP) ** (n - 1) : 1;
+}
+// 流派卡順便帶的兵，寫在卡片說明的第二行：還沒學就是「學會」，學過了就是多幾隻、強多少
+function unitGainText(id) {
+    if (!classDef().cardGrowth) return '';
+    const type = unitOfSchool(BLESSINGS[id].school);
+    if (!type) return '';
+    const U = UNIT_TYPES[type], n = unitStacks(type);
+    if (n === 0) return `學會${U.name}，最多 ${summonCap(type, 1)} 隻`;
+    const what = U.cfg().baseAttack > 0 ? '攻擊血量' : '爆炸血量';
+    return `${U.name} ${summonCap(type, n)}→${summonCap(type, n + 1)} 隻、${what} +${pct(SUMMON_STAT_STEP)}`;
 }
 const oneDecimal = x => Math.round(x * 10) / 10;
 function summonCardDesc(type) {
@@ -792,8 +813,8 @@ function buildSummonBlessings() {
 }
 function updateSummonProduction(dt) {
     for (const type of classDef().cards) {
-        const n = bl(unitCardId(type));
-        if (!n) continue;
+        const n = unitStacks(type);
+        if (!n || UNIT_TYPES[type].upgradeOnly) continue;
         const every = summonEvery(type, n);
         const t = (gameState.summonTimers[type] || 0) + dt;
         // 滿了就停在「隨時可以補」：有兵陣亡下一格就補上
@@ -992,8 +1013,8 @@ const ACHV_BESTIARY = [
 // 召喚費用隨數量變貴（SUMMON_COST_STEP）之後，自動遊玩一局的大軍最多 150～480 隻
 const ACHV_ARMY = [[50, 'army50', '一支軍隊', 10], [150, 'army150', '浩浩蕩蕩', 30], [300, 'army300', '千軍萬馬', 50], [450, 'army450', '萬軍壓境', 80], [600, 'army600', '遮天蔽日', 150]];
 const ACHV_UNITS = ['SkeletonWarrior', 'EyeMonster', 'Wraith'];
-// 那種兵的召喚卡拿到幾張（最多 SUMMON_CARD_MAX）
-const ACHV_UNIT_CARDS = [3, 5, 8];
+// 那種兵流派的卡拿到幾張（骷髏流派全部約 18 張）
+const ACHV_UNIT_CARDS = [3, 8, 15];
 const ACHV_CAREER = [
     ['kills10k', '萬骨枯', '累計打倒 1 萬隻怪', 20, s => s.totalKills >= 1e4],
     ['kills100k', '十萬亡魂', '累計打倒 10 萬隻怪', 60, s => s.totalKills >= 1e5],
@@ -1070,7 +1091,7 @@ function buildAchievements() {
     // id 沿用進化時代的 evo_*：拿過的人不會被收回、也不會重拿一次
     for (const type of ACHV_UNITS) ACHV_UNIT_CARDS.forEach((n, t) => {
         const name = `${UNIT_TYPES[type].name} ×${n}`;
-        add('army', `evo_${type}_${t + 1}`, name, `${UNIT_TYPES[type].name}的召喚卡拿到 ${n} 張`, 15 + t * 20, () => bl(unitCardId(type)) >= n);
+        add('army', `evo_${type}_${t + 1}`, name, `${UNIT_TYPES[type].name}的卡拿到 ${n} 張`, 15 + t * 20, () => unitStacks(type) >= n);
     });
     for (const s of CLASSES.necro.schools) add('rare', `res_${s}`, BLESSINGS[rareId(s)].name, `拿到稀有祝福「${BLESSINGS[rareId(s)].name}」`, 40, () => bl(rareId(s)) > 0);
     for (const id of Object.keys(BLESSINGS).filter(b => BLESSINGS[b].legendary && legendAchvIcon(b))) add('legend', `leg_${id}`, BLESSINGS[id].name, `拿到傳說祝福「${BLESSINGS[id].name}」`, 15, () => !!S().legends[id]);
@@ -1083,8 +1104,9 @@ function buildAchievements() {
     add('challenge', 'onlySkel', '純骨之軍', '只召喚骷髏，通關', 80, () => wonOnlyWith('SkeletonWarrior'));
     add('challenge', 'onlyEye', '千目之主', '只召喚眼魔，通關', 80, () => wonOnlyWith('EyeMonster'));
     add('challenge', 'onlyWraith', '怨魂之王', '只召喚怨靈，通關', 120, () => wonOnlyWith('Wraith'));
-    add('challenge', 'noUpgrade', '人海戰術', '整局只學一種召喚卡，撐過第 30 波', 80, () => getSurvivedWaves() >= 30 && classCanSummon() && classDef().cards.filter(t => bl(unitCardId(t)) > 0).length === 1);
-    add('challenge', 'ascetic', '苦行者', '除了召喚卡，一張祝福都不拿，撐過第 30 波', 100, () => getSurvivedWaves() >= 30 && Object.keys(gameState.blessings).every(id => !BLESSINGS[id] || BLESSINGS[id].unitCard));
+    add('challenge', 'noUpgrade', '人海戰術', '整局只養一種兵，撐過第 30 波', 80, () => getSurvivedWaves() >= 30 && classCanSummon() && classDef().cards.filter(t => !UNIT_TYPES[t].upgradeOnly && unitStacks(t) > 0).length === 1);
+    // 兵種的卡：召喚卡，或帶兵的流派（骷髏、眼魔…）的卡
+    add('challenge', 'ascetic', '苦行者', '只拿兵種的卡，撐過第 30 波', 100, () => getSurvivedWaves() >= 30 && Object.keys(gameState.blessings).every(id => !BLESSINGS[id] || BLESSINGS[id].unitCard || !!unitOfSchool(BLESSINGS[id].school)));
     add('challenge', 'flawless', '完美防禦', `撐過第 ${ACHV_FLAWLESS_WAVE} 波，一下都沒被打中`, 80, () => getSurvivedWaves() >= ACHV_FLAWLESS_WAVE && gameState.run.hits === 0);
     add('challenge', 'steady', '從容', `通關，血量從沒低於 ${pct(ACHV_STEADY)}`, 80, () => gameState.endless && gameState.run.minHp >= ACHV_STEADY);
     add('challenge', 'lastStand', '背水一戰', `血量低於 ${pct(ACHV_LAST_STAND)} 時撐完那一波`, 40, () => !!gameState.run.flags.lastStand);
@@ -1202,9 +1224,9 @@ function getNovaDamage() {
 const UNIT_TYPES = {
     // card：召喚卡的數字（見 SUMMON_CARD_DEFAULT）。骷髏是便宜的人海、眼魔中量、怨靈少而精
     // school：這種兵的流派，召喚卡學到之前那條流派的祝福不會出現（見 unitSchoolLocked）
-    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 5, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.png' },
-    Wraith: { school: 'wraith', card: { cap: 2, capPer: 2, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.png' },
-    EyeMonster: { school: 'eye', card: { cap: 3, capPer: 3, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.png' },
+    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 2, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.png' },
+    Wraith: { school: 'wraith', card: { cap: 2, capPer: 1, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.png' },
+    EyeMonster: { school: 'eye', card: { cap: 3, capPer: 1, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.png' },
 };
 // 職業：這一局的三張卡是哪三種兵（或修練）、有哪幾個流派（祝福池跟著流派走）、主角的立繪與基本數值、普攻、大招。規劃見 docs/characters.md
 //   hero：imageName（images 的鍵）、baseHealth、moveSpeed
@@ -1237,6 +1259,7 @@ const UNIT_TYPES = {
 //   relicDist：[最近, 最遠]，遺跡離主角多遠冒出來（德魯伊守林地，冒在林地裡）
 //   buffs()：[{ icon, t, color }]，職業自己的限時效果，跟狂暴一起排在狀態列底下顯示倒數
 //   monsterPressure：怪物隨波數加強的幅度倍率（預設 1，見 monsterRamp），用來讓各職業沒強化時的難度曲線差不多
+//   monsterHpMult／monsterAtkMult：怪物血量、攻擊整體再乘幾倍（每一波都乘，後期也有效；monsterPressure 只管前中期）
 const CLASSES = {
     necro: {
         name: '亡靈法師', title: '亡靈法師', portrait: 'player.png', tagline: '召喚沒有上限的骷髏大軍',
@@ -1246,6 +1269,9 @@ const CLASSES = {
         startCards: [],
         // 成長全看卡片：主角升級不幫兵種升級、法師與新星不跟著波數長，每張卡只強化卡上寫的東西（見 unitCardMult、compound）
         cardGrowth: true,
+        // 每張流派卡都帶兵，整體比別的職業強：怪物血量、攻擊整體再乘這個，讓「局外點滿＋專心養兵＋會閃」才剛好過得去。
+        // 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度
+        monsterHpMult: 1.5, monsterAtkMult: 1.6,
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'nova', 'soul'], ultSchool: 'nova',
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
         attack: (p, dt) => p.shootBolt(dt),
@@ -3953,8 +3979,8 @@ class Monster extends GameObject {
             }
         }
         const cm = runMods();
-        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP));
-        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP);
+        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * (classDef().monsterHpMult || 1));
+        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * (classDef().monsterAtkMult || 1);
         this.baseMoveSpeed *= cm.speedMult;
         this.moveSpeed = this.baseMoveSpeed;
         this.currentHealth = this.maxHealth;
@@ -7921,7 +7947,7 @@ function draftOptionCount() {
 // 這個職業抽得到的祝福：自己的流派，加上全軍通用的
 function blessingInClass(id) {
     const s = BLESSINGS[id].school;
-    if (s === UNIT_SCHOOL) return classDef().cards.includes(BLESSINGS[id].unitCard);
+    if (s === UNIT_SCHOOL) return !classDef().cardGrowth && classDef().cards.includes(BLESSINGS[id].unitCard);
     if (s === ULT_SCHOOL) return BLESSINGS[id].ultCard === runClass();
     if (unitSchoolLocked(s)) return false;
     if (BLESSINGS[id].needsSummon && !classCanSummon()) return false;
@@ -7932,7 +7958,9 @@ function blessingInClass(id) {
 }
 // 兵種流派（骷髏、巨熊…）：那種兵的召喚卡還沒學，整條流派（祝福、稀有、傳說）都不出，抽到等於空卡。
 // 雙流派傳說不用另外擋：它要兩邊的稀有祝福都拿到才出，稀有祝福已經被這裡擋住
+// 成長全看卡片的職業不鎖：拿那個流派的卡就學會那種兵
 function unitSchoolLocked(s) {
+    if (classDef().cardGrowth) return false;
     const type = classDef().cards.find(t => UNIT_TYPES[t].school === s);
     return !!type && bl(unitCardId(type)) === 0;
 }
@@ -7953,7 +7981,8 @@ function tierDraftOptions(tier, count) {
 }
 function rollDraftOptions(boss, tier) {
     const count = draftOptionCount();
-    // 一種兵都還沒學：這一次三選一全是召喚卡
+    // 一種兵都還沒學：這一次三選一全是召喚卡（成長全看卡片的職業：每種兵的流派各出一張）
+    if (noUnitLearned() && classDef().cardGrowth) return classDef().cards.map(unitTypeSchoolCard).filter(Boolean);
     if (noUnitLearned()) return weightedPick(draftPool('common').filter(id => BLESSINGS[id].unitCard), count);
     if (tier) return tierDraftOptions(tier, count);
     const legendRoll = boss || Math.random() < LEGEND_CHANCE_NORMAL;
@@ -7965,7 +7994,11 @@ function rollDraftOptions(boss, tier) {
     return options;
 }
 
-function noUnitLearned() { return classCanSummon() && !classDef().cards.some(t => bl(unitCardId(t)) > 0); }
+function noUnitLearned() { return classCanSummon() && !classDef().cards.some(t => !UNIT_TYPES[t].upgradeOnly && unitStacks(t) > 0); }
+function unitTypeSchoolCard(type) {
+    if (UNIT_TYPES[type].upgradeOnly) return null;
+    return weightedPick(draftPool('common').filter(id => BLESSINGS[id].school === UNIT_TYPES[type].school), 1)[0] || null;
+}
 // firstUnit：一種兵都還沒學，這一次全是召喚卡（標題改講「選第一種兵」、重抽沒意義不給按）
 function queueDraft(boss = false, tier = null) {
     const firstUnit = noUnitLearned();
@@ -8022,7 +8055,7 @@ function renderDraftCards() {
         const tier = blessingTier(id);
         card.className = `draft-card panel${tier === 'common' ? '' : ` tier-${tier}`}`;
         const tierTag = tier === 'common' ? '' : `<span class="card-tier">${TIER_LABELS[tier]}</span>`;
-        card.innerHTML = `${tierTag}${schoolChipHtml(id)}${iconHtml(blessIcon(id), 'icon card-icon')}<span class="draft-name">${b.name}</span><span class="pips">${blessingPips(id, true)}</span><span class="draft-desc">${b.desc(b)}</span>`;
+        card.innerHTML = `${tierTag}${schoolChipHtml(id)}${iconHtml(blessIcon(id), 'icon card-icon')}<span class="draft-name">${b.name}</span><span class="pips">${blessingPips(id, true)}</span><span class="draft-desc">${b.desc(b)}${unitGainText(id) ? `<span class="unit-gain">${unitGainText(id)}</span>` : ''}</span>`;
         // 用 pointerup 不用 click：另一隻手指還按著搖桿時瀏覽器不會合成 click。
         // 不用 pointerdown，是因為祝福選了收不回來，按下去還能滑開反悔
         // 觸控的 pointerup 一定回到按下的那張卡（隱式捕捉），所以要自己看放開時手指還在不在卡上
@@ -8062,6 +8095,8 @@ function pickBlessing(id) {
     gameState.run.picks++;
     // 新學會的兵種：下一格就生第一隻，不用等一整個間隔
     if (BLESSINGS[id].unitCard && bl(id) === 1) gameState.summonTimers[BLESSINGS[id].unitCard] = Infinity;
+    const learned = classDef().cardGrowth && unitOfSchool(BLESSINGS[id].school);
+    if (learned && unitStacks(learned) === 1) gameState.summonTimers[learned] = Infinity;
     // 有些祝福讓兵種跟著主角升得更快（戰士的軍餉）：拿到當下就補上該有的等級
     syncUnitLevels();
     const picks = stats().picks[runClass()] || (stats().picks[runClass()] = {});
@@ -8260,7 +8295,7 @@ function startNewRun() {
 // 只講「這個職業跟別人哪裡不一樣」：怎麼變強、要注意什麼；三張卡各一句、大招一句。重點字用 <b>
 const CLASS_GUIDES = {
     necro: {
-        rules: ['召喚卡選一次，那種兵就<b>自己一直補</b>；多選幾張，隻數變多、補得更快', '每張卡只強化卡上寫的那種兵：<b>專心養一兩種兵</b>', '法師很脆，<b>躲在大軍後面、邊走邊打</b>'],
+        rules: ['拿到骷髏、眼魔、怨靈流派的卡，就<b>學會那種兵、自己一直補</b>；同一種拿越多，兵越多越強', '每張卡只強化卡上寫的那種兵：<b>專心養一兩種兵</b>', '法師很脆，<b>躲在大軍後面、邊走邊打</b>'],
         cards: ['近戰主力，便宜又耐打', '光環讓身邊的怪變慢，陣亡時爆炸', '遠程射擊，躲在後排輸出'],
     },
     warrior: {
