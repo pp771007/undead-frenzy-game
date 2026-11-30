@@ -1318,10 +1318,12 @@
             filter: drop-shadow(0 4px 0 #0e0a14) drop-shadow(0 0 18px rgba(192, 107, 245, 0.6));
         }
 
-        /* 標題畫面右下角：這一版網站更新的時間（見 game.js 的 showBuildTime） */
+        /* 標題畫面最下方置中：這一版網站更新的時間（見 game.js 的 showBuildTime） */
         .build-time {
             position: absolute;
-            right: calc(env(safe-area-inset-right) + 10px);
+            left: 0;
+            right: 0;
+            text-align: center;
             bottom: calc(env(safe-area-inset-bottom) + 6px);
             font-size: 11px;
             color: rgba(201, 167, 232, 0.6);
