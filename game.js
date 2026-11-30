@@ -3750,11 +3750,13 @@ class DeathFadeEffect extends TimedEffect {
 }
 
 class SoulOrb {
-    constructor(x, y, value) {
-        const c = CONFIG.orbs;
+    // pop：噴得比平常遠、高、晚一點才被吸（金魂竊賊的大噴發，見 THIEF_JACKPOT）；沒給就是一般掉落
+    constructor(x, y, value, pop = null) {
+        const c = CONFIG.orbs, P = pop || { speedMin: c.popSpeedMin, speedMax: c.popSpeedMax, liftMin: c.popLiftMin, liftMax: c.popLiftMax, hold: c.attractDelay };
         this.pos = { x, y };
+        this.hold = P.hold;
         const a = Math.random() * Math.PI * 2;
-        const v = randomInRange(c.popSpeedMin, c.popSpeedMax);
+        const v = randomInRange(P.speedMin, P.speedMax);
         this.vel = { x: Math.cos(a) * v, y: Math.sin(a) * v };
         this.value = value;
         this.size = orbSize(value);
@@ -3765,7 +3767,7 @@ class SoulOrb {
         this.dist = Infinity;
         // 噴出來時往上彈一下再落地，看起來像「掉出來」
         this.z = 0;
-        this.vz = randomInRange(c.popLiftMin, c.popLiftMax);
+        this.vz = randomInRange(P.liftMin, P.liftMax);
         this.isAlive = true;
     }
     update(deltaTime, player) {
@@ -3782,7 +3784,7 @@ class SoulOrb {
         this.dist = dist;
         const magnet = getMagnetRadius();
         if (dist < magnet) this.attracted = true;
-        if (this.attracted && this.age > c.attractDelay) {
+        if (this.attracted && this.age > this.hold) {
             // 一開始帶一點側向速度、越飛越直：繞一小段弧線被吸進去，而不是一條直線
             this.pullTime += deltaTime;
             const swirl = Math.max(0, 1 - this.pullTime * c.swirlDecay) * c.swirl * this.spin;
@@ -3894,17 +3896,18 @@ function mergeIntoNearestOrb(x, y, value) {
     best.size = orbSize(best.value);
     return true;
 }
-function dropSouls(x, y, amount) {
+function dropSouls(x, y, amount, pop = null) {
     if (amount <= 0) return;
     stats().souls += amount;
-    const n = Math.min(CONFIG.orbs.maxOrbsPerDrop, amount);
+    const n = Math.min(pop ? pop.count : CONFIG.orbs.maxOrbsPerDrop, amount);
     const base = Math.floor(amount / n);
     let rest = amount - base * n;
     for (let i = 0; i < n; i++) {
         const v = base + (rest > 0 ? 1 : 0);
         if (rest > 0) rest--;
-        if (gameState.orbs.length >= ORB_FIELD_CAP && mergeIntoNearestOrb(x, y, v)) continue;
-        gameState.orbs.push(new SoulOrb(x, y, v));
+        // 大噴發不併進別顆：噴得滿地都是才是重點，超過上限一下子沒關係（很快就被吸走）
+        if (!pop && gameState.orbs.length >= ORB_FIELD_CAP && mergeIntoNearestOrb(x, y, v)) continue;
+        gameState.orbs.push(new SoulOrb(x, y, v, pop));
     }
 }
 
@@ -4217,7 +4220,8 @@ class Monster extends GameObject {
             + gameState.soulCarry;
         const whole = Math.floor(souls);
         gameState.soulCarry = souls - whole;
-        dropSouls(this.pos.x, this.pos.y, whole);
+        if (type === 'Thief') thiefJackpot(this.pos, whole);
+        else dropSouls(this.pos.x, this.pos.y, whole);
         // 傳說「點金」：偶爾整隻變成金子
         if (bl('midas') && Math.random() < BLESSINGS.midas.per) {
             dropSouls(this.pos.x, this.pos.y, Math.max(1, whole) * (MIDAS_MULT - 1));
@@ -5507,6 +5511,19 @@ function drawEntranceVignette(W, H, alpha) {
 const BOSS_CONFIG_OF = new Map([[ColossusBoss, () => CONFIG.boss], [PlagueBoss, () => CONFIG.plagueBoss], [HunterBoss, () => CONFIG.hunterBoss], [DragonBoss, () => CONFIG.dragonBoss], [LichBoss, () => CONFIG.lichBoss]]);
 
 const THIEF_VANISH_PUFF = 20;
+// 金魂竊賊值多少：目前升一級要的經驗的這個比例（打到就是大半級，不管第幾波都值得追；原本 20＋波數×2，第 10 波才十分之一級）
+const THIEF_LEVEL_SHARE = 0.6;
+// 打倒時的大噴發：一大把經驗球噴得又遠又高（一般掉落最多 4 顆、只彈一點），停一下讓人看到滿地都是，再一起被吸過來
+const THIEF_JACKPOT = { count: 36, speedMin: 170, speedMax: 430, liftMin: 160, liftMax: 330, hold: 0.8 };
+const THIEF_JACKPOT_COLOR = '#FFD54F', THIEF_JACKPOT_SPARKS = 44, THIEF_JACKPOT_SHAKE = 9;
+function thiefJackpot(pos, amount) {
+    dropSouls(pos.x, pos.y, amount, THIEF_JACKPOT);
+    spawnParticles(pos.x, pos.y, THIEF_JACKPOT_COLOR, THIEF_JACKPOT_SPARKS, 300, 0.9, 3.5);
+    spawnParticles(pos.x, pos.y, '#FFFDE7', THIEF_JACKPOT_SPARKS / 2, 160, 0.6, 2.5);
+    spawnFloatText(pos.x, pos.y - 30, `+${formatNumberK(amount)}`, THIEF_JACKPOT_COLOR, 24, 1.6, currencyIcon());
+    addShake(THIEF_JACKPOT_SHAKE);
+    Sfx.play('fwBurst');
+}
 class ThiefMonster extends Monster {
     constructor(x, y, waveNumber) {
         super(x, y, CONFIG.thief, waveNumber, false);
@@ -5514,7 +5531,7 @@ class ThiefMonster extends Monster {
         this.waveNumber = waveNumber;
     }
     soulValue() {
-        return this.config.soulDrop + this.config.soulPerWave * this.waveNumber;
+        return Math.max(this.config.soulDrop + this.config.soulPerWave * this.waveNumber, Math.round(xpToNext(gameState.heroLevel) * THIEF_LEVEL_SHARE));
     }
     update(deltaTime, player, summons) {
         if (!this.isAlive) return;
