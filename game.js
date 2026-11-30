@@ -197,9 +197,9 @@ const CONFIG = {
         wraithBuffMoveSpeedMultiplier: 2.0,
     },
     eyeMonster: {
-        type: 'EyeMonster', baseHealth: 12, baseAttack: 15, radius: 11,
+        type: 'EyeMonster', baseHealth: 18, baseAttack: 15, radius: 11,
         imageName: 'eye_monster', imgScaleMultiplier: 2.8,
-        attackRange: 120,
+        attackRange: 150,
         attackRangeUpgrade: 3,
         attackSpeed: 0.8, moveSpeed: 60, color: '#A1887F',
         upgradeBonus: 0.10,
@@ -218,12 +218,12 @@ const CONFIG = {
         type: 'Wraith', baseHealth: 15, baseAttack: 0, radius: 11,
         imageName: 'wraith', imgScaleMultiplier: 2.4,
         attackRange: 0,
-        slowRadiusBase: 80,
+        slowRadiusBase: 110,
         slowRadiusUpgrade: 5,
         // 單隻怨靈的光環封頂：不封的話一隻高等怨靈就蓋滿全圖、怪物定身，挑戰直接消失
         slowRadiusMax: 150,
         slowAmountMax: 0.7,
-        slowAmountBase: 0.5,
+        slowAmountBase: 0.6,
         slowAmountUpgrade: 0.025,
         slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC',
         upgradeBonus: 0.15,
@@ -566,7 +566,7 @@ const CONFIG = {
         floatTextMinValue: 5,
     },
     nova: {
-        radius: 110, baseDamage: 25, cooldown: 18,
+        radius: 110, baseDamage: 35, cooldown: 18,
         knockbackSpeed: 280, knockbackFriction: 8, bossKnockbackMult: 0.2,
         effectDuration: 0.4,
         // 大軍狂暴（新星流派「狂潮」卡、戰鼓祭壇）：frenzyDuration 秒內攻擊冷卻走 frenzyAttackRate 倍快
@@ -604,31 +604,33 @@ const DUO_SCHOOL = 'duo';
 const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'speedMult', 'eliteMult', 'bossHpMult'];
 // school：所屬流派（見 SCHOOLS），同流派疊越多、抽卡越偏向它；全軍都吃的寫 ARMY_SCHOOL，不算進任何流派
 const BLESSINGS = {
-    boneBlade: { school: 'skel', name: '骨刃', max: 5, per: 0.35, desc: b => `骷髏傷害 +${pct(b.per)}` },
+    boneBlade: { school: 'skel', name: '骨刃', compound: true, max: 5, per: 0.35, desc: b => `骷髏傷害 +${pct(b.per)}` },
     cleave: { school: 'skel', name: '橫掃', max: 3, per: 0.3, desc: b => `骷髏攻擊波及周圍 ${pct(b.per)}` },
     boneArmor: { school: ARMY_SCHOOL, name: '堅甲', needsSummon: true, max: 5, per: 0.3, desc: b => `召喚物血量 +${pct(b.per)}` },
     raiseDead: { school: 'skel', name: '亡者復甦', max: 4, per: 0.05, desc: b => `擊殺時 ${pct(b.per)} 復活成骷髏` },
     swiftBones: { school: 'skel', name: '疾骨', max: 3, per: 0.2, desc: b => `骷髏移速 +${pct(b.per)}` },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
     splitGaze: { school: 'eye', name: '分裂凝視', max: 3, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
-    frenzyEye: { school: 'eye', name: '狂熱之眼', max: 4, per: 0.3, desc: b => `眼魔攻速 +${pct(b.per)}` },
-    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 3, per: 0.4, desc: b => `眼魔的彈命中時炸開，波及旁邊的怪（+${pct(b.per)} 爆炸傷害）` },
+    frenzyEye: { school: 'eye', name: '狂熱之眼', compound: true, max: 4, per: 0.3, desc: b => `眼魔攻速 +${pct(b.per)}` },
+    eyeBlast: { school: 'eye', name: '爆裂魔眼', compound: true, max: 3, per: 0.4, desc: b => `眼魔的彈命中時炸開，波及旁邊的怪（+${pct(b.per)} 爆炸傷害）` },
     // 破綻凝視：眼魔替骷髏標靶，兩個流派一起養有加成
     weakGaze: { school: 'eye', name: '破綻凝視', max: 3, per: 0.15, desc: b => `被眼魔打中的怪 ${WEAK_GAZE_TIME} 秒內受到的骷髏傷害 +${pct(b.per)}` },
-    wraithBlast: { school: 'wraith', name: '怨念爆裂', max: 4, per: 0.6, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
+    wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 4, per: 0.6, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
     rebirth: { school: 'wraith', name: '輪迴', max: 2, per: 0.4, desc: b => `怨靈陣亡時 ${pct(b.per)} 重生` },
-    frostAura: { school: 'wraith', name: '寒冥光環', max: 3, per: 5, desc: b => `怨靈光環持續傷害 ${b.per}（隨怨靈等級成長）` },
+    frostAura: { school: 'wraith', name: '寒冥光環', max: 3, per: 5, desc: b => `怨靈光環持續傷害 ${b.per}（隨怨靈召喚卡成長）` },
     auraMight: { school: 'wraith', name: '冥界加持', max: 3, per: 0.2, desc: b => `怨靈光環裡的骷髏、眼魔傷害 +${pct(b.per)}` },
     // totalDesc：暫停選單顯示累積效果時用（「並回滿」只在選的當下成立）
     // 每層血量：法師流派不加軍隊，首領把大軍打光後只剩法師自己撐（自動遊玩只走法師時多半倒在第 30 波首領，血 25／層時兩成勝率）
     vitality: { school: 'mage', name: '不死之軀', max: 5, per: 40, desc: b => `法師血量 +${b.per} 並回滿`, totalDesc: b => `法師血量 +${b.per}` },
-    soulBlade: { school: 'mage', name: '靈魂之刃', max: 4, per: 0.6, desc: b => `法師靈魂彈傷害 +${pct(b.per)}` },
+    // 魂彈只靠這張長（不跟著波數長）：層數要夠多，練滿才跟得上最後幾波的怪
+    soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 8, per: 0.6, desc: b => `法師靈魂彈傷害 +${pct(b.per)}` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 2, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
     shadowStep: { school: 'mage', name: '幽影步', max: 3, per: 0.12, desc: b => `法師移速 +${pct(b.per)}` },
     // 新星流派：新星卡本身只是一圈傷害，其他效果各是一張卡（拿到新星卡才出現），每張第 1 級學會、再拿變強。
     // 大軍越被磨光，地上骨頭越多，屍爆這一派就越能翻盤
-    novaPower: { school: 'nova', name: '新星強化', max: 4, per: 0.5, cdPer: 0.1, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
-    corpseBlast: { school: 'nova', icon: 'corpseBlast', name: '屍爆', max: 3, per: 0.4, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '陣亡的兵留下骸骨，新星把它們一起引爆' },
+    // 新星只靠這張長（不跟著波數長），同魂彈
+    novaPower: { school: 'nova', name: '新星強化', compound: true, max: 8, per: 0.6, cdPer: 0.15, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
+    corpseBlast: { school: 'nova', icon: 'corpseBlast', name: '屍爆', compound: true, max: 3, per: 0.4, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '陣亡的兵留下骸骨，新星把它們一起引爆' },
     novaFrenzy: { school: 'nova', icon: 'frenzyTime', name: '狂潮', max: 3, per: 1.5, desc: b => bl('novaFrenzy') ? `大軍狂暴多 ${b.per} 秒` : `新星讓大軍狂暴 ${CONFIG.nova.frenzyDuration} 秒` },
     novaPush: { school: 'nova', name: '震波', max: 3, per: 0.4, desc: b => bl('novaPush') ? `暈住的時間多 ${b.per} 秒` : `新星把怪震飛，並暈住 ${b.per} 秒` },
     soulHarvest: { school: 'soul', name: '經驗收割', max: 4, per: 0.25, desc: b => `經驗 +${pct(b.per)}` },
@@ -722,6 +724,7 @@ function onHeroLevelUp() {
 }
 function syncUnitLevels() {
     const c = classDef();
+    if (c.cardGrowth) return;
     const want = Math.floor((gameState.heroLevel - 1) * (c.unitLevelPerHero ?? UNIT_LEVEL_PER_HERO) * (c.unitLevelMult ? c.unitLevelMult() : 1));
     while (gameState.autoUnitLevels < want) {
         for (const t of classDef().cards) levelUpUnit(t);
@@ -745,10 +748,21 @@ function summonCap(type, n) {
     return mod ? mod(c) : c;
 }
 function summonEvery(type, n) { return summonCardDef(type).every * SUMMON_EVERY_STACK ** (n - 1); }
+// 成長全看卡片的職業（cardGrowth）：第二張起，每多一張召喚卡，那種兵的攻擊、血量再乘 1 + SUMMON_STAT_STEP（寫在卡上）
+const SUMMON_STAT_STEP = 0.3;
+function unitCardMult(type) {
+    const n = bl(unitCardId(type));
+    return classDef().cardGrowth && n > 1 ? (1 + SUMMON_STAT_STEP) ** (n - 1) : 1;
+}
 const oneDecimal = x => Math.round(x * 10) / 10;
 function summonCardDesc(type) {
     const n = bl(unitCardId(type)), next = Math.min(n + 1, SUMMON_CARD_MAX), every = oneDecimal(summonEvery(type, next));
-    return n === 0 ? `每 ${every} 秒補 1 隻，最多 ${summonCap(type, 1)} 隻` : `最多 ${summonCap(type, n)} → ${summonCap(type, next)} 隻，每 ${every} 秒補 1 隻`;
+    if (n === 0) return `每 ${every} 秒補 1 隻，最多 ${summonCap(type, 1)} 隻`;
+    const more = `最多 ${summonCap(type, n)} → ${summonCap(type, next)} 隻，每 ${every} 秒補 1 隻`;
+    if (!classDef().cardGrowth) return more;
+    // 怨靈不打人，變強的是陣亡時的爆炸
+    const what = UNIT_TYPES[type].cfg().baseAttack > 0 ? '攻擊、血量' : '爆炸、血量';
+    return `${more}<br>${what} +${pct(SUMMON_STAT_STEP)}`;
 }
 // ---------- 大招卡：每個職業的大招是一張祝福卡，抽到之後冷卻好、身邊有怪就自己放（見 tryAutoUltimate） ----------
 // 沒有按鈕：玩家只專心走位與選卡
@@ -805,7 +819,9 @@ const BONE_BURST_RADIUS = 40;
 
 
 function bl(id) { return (gameState.blessings && gameState.blessings[id]) || 0; }
-function blessVal(id) { return BLESSINGS[id].per * bl(id); }
+// compound：每一層乘上去（+35% 疊五層是 ×4.5，不是 +175%）。成長全靠卡片的職業，練滿一條路要跟得上怪物的指數成長
+function blessVal(id) { return compoundTotal(BLESSINGS[id], bl(id)); }
+function compoundTotal(B, lv) { return B.compound ? (1 + B.per) ** lv - 1 : B.per * lv; }
 
 // ---------- 永久強化（跨局保留）：每局結束依撐過的波數與擊敗的首領拿靈魂結晶 ----------
 const META_KEY = 'undeadFrenzy_meta';
@@ -973,7 +989,8 @@ const ACHV_BESTIARY = [
 // 召喚費用隨數量變貴（SUMMON_COST_STEP）之後，自動遊玩一局的大軍最多 150～480 隻
 const ACHV_ARMY = [[50, 'army50', '一支軍隊', 10], [150, 'army150', '浩浩蕩蕩', 30], [300, 'army300', '千軍萬馬', 50], [450, 'army450', '萬軍壓境', 80], [600, 'army600', '遮天蔽日', 150]];
 const ACHV_UNITS = ['SkeletonWarrior', 'EyeMonster', 'Wraith'];
-const ACHV_UNIT_LEVELS = [10, 25, 50];
+// 那種兵的召喚卡拿到幾張（最多 SUMMON_CARD_MAX）
+const ACHV_UNIT_CARDS = [3, 5, 8];
 const ACHV_CAREER = [
     ['kills10k', '萬骨枯', '累計打倒 1 萬隻怪', 20, s => s.totalKills >= 1e4],
     ['kills100k', '十萬亡魂', '累計打倒 10 萬隻怪', 60, s => s.totalKills >= 1e5],
@@ -1048,9 +1065,9 @@ function buildAchievements() {
     for (const [n, id, name, r] of ACHV_ELITES) add('bestiary', id, name, `累計打倒 ${n} 隻精英怪`, r, () => S().elites >= n);
     for (const [n, id, name, r] of ACHV_ARMY) add('army', id, name, `同時有 ${n} 隻召喚物`, r, () => gameState.summons.length >= n);
     // id 沿用進化時代的 evo_*：拿過的人不會被收回、也不會重拿一次
-    for (const type of ACHV_UNITS) ACHV_UNIT_LEVELS.forEach((lv, t) => {
-        const name = `${UNIT_TYPES[type].name} Lv${lv}`;
-        add('army', `evo_${type}_${t + 1}`, name, `${UNIT_TYPES[type].name}升到 Lv${lv}`, 15 + t * 20, () => gameState.units[type].level >= lv);
+    for (const type of ACHV_UNITS) ACHV_UNIT_CARDS.forEach((n, t) => {
+        const name = `${UNIT_TYPES[type].name} ×${n}`;
+        add('army', `evo_${type}_${t + 1}`, name, `${UNIT_TYPES[type].name}的召喚卡拿到 ${n} 張`, 15 + t * 20, () => bl(unitCardId(type)) >= n);
     });
     for (const s of CLASSES.necro.schools) add('rare', `res_${s}`, BLESSINGS[rareId(s)].name, `拿到稀有祝福「${BLESSINGS[rareId(s)].name}」`, 40, () => bl(rareId(s)) > 0);
     for (const id of Object.keys(BLESSINGS).filter(b => BLESSINGS[b].legendary && legendAchvIcon(b))) add('legend', `leg_${id}`, BLESSINGS[id].name, `拿到傳說祝福「${BLESSINGS[id].name}」`, 15, () => !!S().legends[id]);
@@ -1166,10 +1183,10 @@ function getMagnetRadius() {
 }
 function novaRadius() { return CONFIG.nova.radius; }
 function getNovaCooldown() {
-    return CONFIG.nova.cooldown * (1 - BLESSINGS.novaPower.cdPer * bl('novaPower'));
+    return CONFIG.nova.cooldown * (1 - BLESSINGS.novaPower.cdPer) ** bl('novaPower');
 }
 function getNovaDamage() {
-    return Math.round(CONFIG.nova.baseDamage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + blessVal('novaPower')));
+    return Math.round(CONFIG.nova.baseDamage * (1 + blessVal('novaPower')));
 }
 
 // ---------- 兵種與職業 ----------
@@ -1224,6 +1241,8 @@ const CLASSES = {
         monsterPressure: 0.7,
         // 開局不送召喚卡：開打前先跳一次三選一，三張都是兵，第一種兵自己挑（見 resetGame、rollDraftOptions）
         startCards: [],
+        // 成長全看卡片：主角升級不幫兵種升級、法師與新星不跟著波數長，每張卡只強化卡上寫的東西（見 unitCardMult、compound）
+        cardGrowth: true,
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'nova', 'soul'], ultSchool: 'nova',
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
         attack: (p, dt) => p.shootBolt(dt),
@@ -2185,7 +2204,7 @@ class Player extends GameObject {
         if (!boltTargets.length) return;
         if (boltTargets.length > shots) boltTargets.sort((a, b) => a.d - b.d);
         this.boltT = P.boltInterval / (rareLv('mage') >= 1 ? RES_MAGE_RATE : 1);
-        const dmg = P.boltDamage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + blessVal('soulBlade'));
+        const dmg = P.boltDamage * (1 + blessVal('soulBlade'));
         const tip = this.staffTip();
         const n = Math.min(shots, boltTargets.length);
         for (let i = 0; i < n; i++) {
@@ -2368,7 +2387,7 @@ class SummonUnit extends GameObject {
 
     computeStats() {
         const type = this.config.type;
-        const multiplier = 1 + (this.level * this.config.upgradeBonus);
+        const multiplier = (1 + this.level * this.config.upgradeBonus) * unitCardMult(type);
         this.maxHealth = Math.round(this.config.baseHealth * multiplier * (1 + blessVal('boneArmor')) * (1 + classMeta('summonHp')));
         let attack = (this.config.baseAttack > 0) ? (this.config.baseAttack * multiplier) : 0;
         if (type === 'SkeletonWarrior') attack *= 1 + blessVal('boneBlade');
@@ -2796,7 +2815,7 @@ class SummonUnit extends GameObject {
     applySlowAura() {
         if (this.config.type !== 'Wraith') return;
         const frost = blessVal('frostAura');
-        const frostDmg = frost > 0 ? Math.round(frost * (1 + this.level * this.config.upgradeBonus)) : 0;
+        const frostDmg = frost > 0 ? Math.round(frost * (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith')) : 0;
         monsterGrid.forEachInRadius(this.pos, this.slowRadius, monster => {
             if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
                 monster.applySlow(this.slowAmount, this.config.slowDuration);
@@ -2975,7 +2994,7 @@ class Wraith extends SummonUnit {
     attackTarget() { }
 
     explosionDamage() {
-        const explosionDamageMultiplier = 1 + (this.level * this.config.upgradeBonus);
+        const explosionDamageMultiplier = (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith');
         return Math.round(CONFIG.wraith.explosionBaseDamage * explosionDamageMultiplier * (1 + blessVal('wraithBlast')));
     }
 
@@ -3144,7 +3163,7 @@ function soulSplit(m) {
     spawnParticles(m.pos.x, m.pos.y, SOUL_BOLT_GLOW, 6, 80, 0.3, 2);
 }
 function mageBoltDamage() {
-    return CONFIG.player.boltDamage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + blessVal('soulBlade'));
+    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade'));
 }
 // 一發追蹤的法師魂彈（分裂、靈視共用；不再分裂）
 function fireSoulBolt(from, target, share = 1) {
@@ -3534,6 +3553,50 @@ class TimedEffect {
 }
 
 // 主角的範圍揮砍（戰士的大劍、德魯伊化身後的熊掌）：一道弧光從內往外掃
+// 選卡的當下，被這張卡強化的東西身上亮一下：腳下一圈光往外擴、頭上往上飄三個箭頭（流派的顏色）。
+// 由近到遠依序亮（delay），一群兵看起來像一道波傳過去；沒被強化的兵沒有反應，玩家看得出這張卡落在誰身上
+// 主角只有一個、又常被自己的兵圍住：落在主角身上的放大 BOOST_HERO_SCALE 倍
+const BOOST_TIME = 1.2, BOOST_RIPPLE_SPEED = 700, BOOST_CHEVRONS = 3, BOOST_MAX_UNITS = 60, BOOST_HERO_SCALE = 1.8;
+class BoostEffect extends TimedEffect {
+    constructor(target, color, delay) {
+        super(target.pos, BOOST_TIME + delay);
+        this.target = target; this.color = color; this.delay = delay;
+    }
+    draw(ctx) {
+        const t = this.duration - this.life - this.delay;
+        if (t < 0) return;
+        const s = this.target, k = Math.min(1, t / BOOST_TIME);
+        const r = (s.radius || 12) * (s === gameState.player ? BOOST_HERO_SCALE : 1);
+        const x = s.pos.x, y = s.pos.y;
+        ctx.save();
+        // 身上一團光：前半段亮起、後半段退掉
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 1.6);
+        glow.addColorStop(0, this.color); glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.55 * Math.sin(k * Math.PI);
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        const ring = r * (0.8 + 1.6 * (1 - (1 - k) ** 3)), feet = y + r * 0.7;
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 3.5 * (1 - k) + 1;
+        ctx.beginPath(); ctx.ellipse(x, feet, ring, ring * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const w = r * 0.6, h = w * 0.65;
+        for (let i = 0; i < BOOST_CHEVRONS; i++) {
+            const c = k * 1.5 - i * 0.25;
+            if (c <= 0 || c >= 1) continue;
+            const cy = y - r * 0.4 - c * r * 2.4;
+            ctx.globalAlpha = Math.sin(c * Math.PI);
+            ctx.beginPath(); ctx.moveTo(x - w, cy + h); ctx.lineTo(x, cy); ctx.lineTo(x + w, cy + h);
+            ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 6; ctx.stroke();
+            ctx.strokeStyle = this.color; ctx.lineWidth = 3; ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
 class SweepEffect extends TimedEffect {
     constructor() { super(null, 0.18); }
     init(pos, angle, halfArc, range, rage) {
@@ -6049,7 +6112,7 @@ function updateBonePiles(deltaTime) {
 }
 function explodeBonePile(e) {
     // 屍爆第 1 級是學會，之後每級加傷害
-    const R = BONE_PILE.radius, rSq = R * R, dmg = getNovaDamage() * BONE_PILE.dmgMult * (1 + BLESSINGS.corpseBlast.per * Math.max(0, bl('corpseBlast') - 1));
+    const R = BONE_PILE.radius, rSq = R * R, dmg = getNovaDamage() * BONE_PILE.dmgMult * (1 + BLESSINGS.corpseBlast.per) ** Math.max(0, bl('corpseBlast') - 1);
     // 圈擴到牠那裡才挨打（worldFx 的 ring：r0 → r1、二次方減速）
     monsterGrid.forEachInRadius(e, R, m => {
         const dSq = distanceSq(m.pos, e);
@@ -8007,11 +8070,37 @@ function pickBlessing(id) {
         gameState.player.currentHealth = gameState.player.maxHealth;
     }
     gameState.summons.forEach(s => { if (s.isAlive) s.refreshStats(); });
-    if (gameState.player) {
-        spawnParticles(gameState.player.pos.x, gameState.player.pos.y, '#FFD54F', 24, 120, 0.7, 3);
-        spawnFloatText(gameState.player.pos.x, gameState.player.pos.y - 26, BLESSINGS[id].name, '#FFD54F', 16, 1.4, blessIcon(id));
-    }
+    if (gameState.player) showPickFeedback(id);
     closeDraft();
+}
+// 這張卡強化到誰：召喚卡與兵種流派的卡 → 那種兵；全軍 → 全部召喚物；雙流派 → 兩邊的兵；其他（法師、新星、大招…）→ 主角。
+// 場上沒有那種兵（都陣亡了）也落回主角，名字一定飄得出來
+function boostTargets(id) {
+    const B = BLESSINGS[id], cards = classDef().cards;
+    const types = B.unitCard ? [B.unitCard]
+        : B.school === ARMY_SCHOOL ? cards
+        : B.school === DUO_SCHOOL ? cards.filter(t => B.duo.includes(UNIT_TYPES[t].school))
+        : cards.filter(t => UNIT_TYPES[t].school === B.school);
+    const want = new Set(types.filter(t => !UNIT_TYPES[t].upgradeOnly));
+    const units = gameState.summons.filter(s => s.isAlive && want.has(s.config.type));
+    return units.length ? units : [gameState.player];
+}
+const BOOST_DEFAULT_COLOR = '#FFD54F';
+function boostColor(id) {
+    const B = BLESSINGS[id], s = B.unitCard ? UNIT_TYPES[B.unitCard].school : B.school;
+    return (SCHOOLS[s] && SCHOOLS[s].color) || BOOST_DEFAULT_COLOR;
+}
+function showPickFeedback(id) {
+    const p = gameState.player, color = boostColor(id);
+    const targets = boostTargets(id).sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos)).slice(0, BOOST_MAX_UNITS);
+    let cx = 0, cy = 0;
+    for (const t of targets) {
+        gameState.visualEffects.push(new BoostEffect(t, color, Math.sqrt(distanceSq(t.pos, p.pos)) / BOOST_RIPPLE_SPEED));
+        cx += t.pos.x; cy += t.pos.y;
+    }
+    cx /= targets.length; cy /= targets.length;
+    spawnParticles(cx, cy, color, 24, 120, 0.7, 3);
+    spawnFloatText(cx, cy - 26, BLESSINGS[id].name, color, 16, 1.4, blessIcon(id));
 }
 // 選了或跳過之後：收起畫面，還有排隊的祝福就接著開
 function closeDraft() {
@@ -8037,7 +8126,8 @@ function closeDraft() {
 // 暫停選單：每個祝福疊了幾層、加起來的實際效果
 function blessTotalDesc(id) {
     const B = BLESSINGS[id], lv = bl(id);
-    return (B.totalDesc || B.desc)({ ...B, per: B.per * lv, cdPer: (B.cdPer || 0) * lv });
+    const cdPer = B.compound ? 1 - (1 - (B.cdPer || 0)) ** lv : (B.cdPer || 0) * lv;
+    return (B.totalDesc || B.desc)({ ...B, per: compoundTotal(B, lv), cdPer });
 }
 function renderBlessingDetail(container) {
     const ids = Object.keys(BLESSINGS).filter(id => bl(id) > 0);
@@ -8167,7 +8257,7 @@ function startNewRun() {
 // 只講「這個職業跟別人哪裡不一樣」：怎麼變強、要注意什麼；三張卡各一句、大招一句。重點字用 <b>
 const CLASS_GUIDES = {
     necro: {
-        rules: ['召喚卡選一次，那種兵就<b>自己一直補</b>；多選幾張，隻數變多、補得更快', '撿經驗升級，<b>大軍跟著你一起變強</b>', '法師很脆，<b>躲在大軍後面、邊走邊打</b>'],
+        rules: ['召喚卡選一次，那種兵就<b>自己一直補</b>；多選幾張，隻數變多、補得更快', '每張卡只強化卡上寫的那種兵：<b>專心養一兩種兵</b>', '法師很脆，<b>躲在大軍後面、邊走邊打</b>'],
         cards: ['近戰主力，便宜又耐打', '光環讓身邊的怪變慢，陣亡時爆炸', '遠程射擊，躲在後排輸出'],
     },
     warrior: {
