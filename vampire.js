@@ -162,7 +162,8 @@ CLASSES.vampire = {
         // 饗宴：眷屬或蝙蝠打倒的怪，你回一點血
         if (m.lastHitByThrall && rareLv('kin') >= 1) healHero(gameState.player.maxHealth * RES_FEAST_HEAL);
         if (m instanceof BossMonster) { if (bl('dracula')) raiseThrall(m, gameState.units.Thrall.level, true); return; }
-        if (gameState.units.Thrall.count >= thrallCap() || (m.isElite && rareLv('kin') < 2)) return;
+        // 竊賊不會打人，轉成眷屬只是白佔一個名額
+        if (m instanceof ThiefMonster || gameState.units.Thrall.count >= thrallCap() || (m.isElite && rareLv('kin') < 2)) return;
         // 雙流派「狼群初擁」：入夜時親手打倒的一定轉化
         if (bl('wolfEmbrace') && vampState().night && m.heroBlowAt === worldTime) {
             raiseThrall(m, gameState.units.Thrall.level);
@@ -627,7 +628,8 @@ function convertTarget() {
     if (!p || gameState.units.Thrall.count >= thrallCap()) return null;
     let best = null, bd = VAMPIRE.convertRange * VAMPIRE.convertRange;
     for (const m of gameState.monsters) {
-        if (!m.isAlive || m instanceof BossMonster || m.stealthed || (m.isElite && rareLv('kin') < 2)) continue;
+        // 竊賊被轉化就憑空消失、大把經驗跟著沒了
+        if (!m.isAlive || m instanceof BossMonster || m instanceof ThiefMonster || m.stealthed || (m.isElite && rareLv('kin') < 2)) continue;
         const d = distanceSq(m.pos, p.pos);
         if (d < bd) { bd = d; best = m; }
     }

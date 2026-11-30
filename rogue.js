@@ -321,7 +321,8 @@ function targetDown(m) {
     // 身邊的怪潰散逃跑（山中老人：其中幾隻倒戈成影子）
     let turned = 0;
     monsterGrid.forEachInRadius(m.pos, ROGUE.fearRadius, o => {
-        if (!o.isAlive || o === m || o instanceof BossMonster) return;
+        // 竊賊不倒戈：倒戈就憑空消失、大把經驗跟著沒了
+        if (!o.isAlive || o === m || o instanceof BossMonster || o instanceof ThiefMonster) return;
         if (bl('oldMan') && turned < BLESSINGS.oldMan.per) { turned++; o.isAlive = false; spawnShadow(o.pos.x, o.pos.y, gameState.units.Shadow.level, true); return; }
         const dx = o.pos.x - m.pos.x, dy = o.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
         o.tauntBy = { isAlive: true, pos: { x: o.pos.x + dx / d * 400, y: o.pos.y + dy / d * 400 }, takeDamage() {} };
