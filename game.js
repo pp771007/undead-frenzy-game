@@ -639,7 +639,7 @@ const BLESSINGS = {
     soulHarvest: { school: 'soul', name: '經驗收割', max: 4, per: 0.25, desc: b => `經驗 +${pct(b.per)}` },
     magnet: { school: 'soul', name: '牽引', max: 2, per: 0.6, desc: b => `拾取範圍 +${pct(b.per)}` },
     // needsSummon：要有召喚卡的職業才有用（武僧三張都是修練，抽到等於空卡），見 classCanSummon
-    // ---- 傳說：首領波的三選一固定佔一張、一般波次偶爾出現（LEGEND_CHANCE_NORMAL），每種一局只能拿一次；改變打法，不只是加數字 ----
+    // ---- 傳說：只在打完首領波的三選一（固定一張）與寶棺轉到「傳說」時出現，每種一局只能拿一次；改變打法，不只是加數字 ----
     boneBurst: { school: 'skel', name: '骸骨爆裂', legendary: true, max: 1, per: 3, desc: () => '骷髏陣亡時炸傷周圍的怪' },
     giantBones: { school: 'skel', name: '巨骨', legendary: true, max: 1, per: 8, desc: b => `每 ${b.per} 隻骷髏出一隻巨人` },
     ricochet: { school: 'eye', name: '跳彈魔眼', legendary: true, max: 1, per: 2, desc: b => `眼魔的彈多彈射 ${b.per} 次` },
@@ -838,7 +838,6 @@ const GIANT_STAT_MULT = 3;
 const GIANT_SCALE_MULT = 1.6;
 const MIDAS_MULT = 3;
 // 一般波次的三選一也有這個機率出一張傳說（首領波則是保證一張）
-const LEGEND_CHANCE_NORMAL = 0.12;
 const BONE_BURST_RADIUS = 40;
 
 
@@ -8034,7 +8033,7 @@ function queueDraftIfDue() {
     else queueDraft(true);
 }
 
-// 首領波：三張裡固定一張傳說（還有沒拿過的才給），放在隨機位置；其他波有 LEGEND_CHANCE_NORMAL 機率也出一張。
+// 首領波：三張裡固定一張傳說（還有沒拿過的才給），放在隨機位置；一般升級不出傳說（金色要打贏首領、或寶棺轉到才有，才珍貴）。
 // 每次再有 RARE_CHANCE 機率把一張換成稀有祝福（一局約 17 次三選一，平均看到四張稀有卡）。
 // 偏向已經在走的流派：該流派每有 1 層，抽中的權重 +DRAFT_SCHOOL_WEIGHT（封頂 DRAFT_WEIGHT_MAX 倍），稀有卡也一樣。
 // 完全隨機的話 27 張平均攤開，一局組不出一套打法
@@ -8102,8 +8101,7 @@ function rollDraftOptions(boss, tier) {
     if (noUnitLearned() && classDef().cardGrowth) return classDef().cards.map(unitTypeSchoolCard).filter(Boolean);
     if (noUnitLearned()) return weightedPick(draftPool('common').filter(id => BLESSINGS[id].unitCard), count);
     if (tier) return tierDraftOptions(tier, count);
-    const legendRoll = boss || Math.random() < LEGEND_CHANCE_NORMAL;
-    const legend = legendRoll ? weightedPick(draftPool('legend'), 1)[0] : null;
+    const legend = boss ? weightedPick(draftPool('legend'), 1)[0] : null;
     const rare = Math.random() < RARE_CHANCE ? weightedPick(draftPool('rare'), 1)[0] : null;
     const special = [legend, rare].filter(Boolean);
     const options = weightedPick(draftPool('common'), count - special.length);
