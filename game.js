@@ -344,11 +344,11 @@ const CONFIG = {
         },
     },
     thief: {
-        type: 'Thief', name: '金魂竊賊', baseHealth: 60, baseAttack: 0, radius: 11,
+        type: 'Thief', name: '金魂竊賊', baseHealth: 30, baseAttack: 0, radius: 11,
         imageName: 'fast_melee', art: 'thief', imgScaleMultiplier: 3, artScale: 4.5, tint: '#FFC107', tintStrength: 0.55,
-        // 要比法師和骷髏慢，帶著大軍追得上才有意思
+        // 要比法師和骷髏慢，帶著大軍追得上才有意思。不隨波數變快：主角不會越來越快，最慢的德魯伊（88）到後期只比牠快一點點，追不上
         attackRange: 0, attackSpeed: 1, moveSpeed: 60, color: '#FFC107',
-        soulDrop: 20, soulPerWave: 2, waveSpeedIncreaseFactor: 0.005,
+        soulDrop: 20, soulPerWave: 2, waveSpeedIncreaseFactor: 0,
         // lifetime 秒後掉頭逃跑；逃 escapeTime 秒還沒跑出畫面就原地化成煙（不掉靈魂）
         lifetime: 20, escapeTime: 5, leashRadius: 260,
     },
@@ -5516,6 +5516,9 @@ const THIEF_LEVEL_SHARE = 0.6;
 // 打倒時的大噴發：一大把經驗球噴得又遠又高（一般掉落最多 4 顆、只彈一點），停一下讓人看到滿地都是，再一起被吸過來
 const THIEF_JACKPOT = { count: 36, speedMin: 170, speedMax: 430, liftMin: 160, liftMax: 330, hold: 0.8 };
 const THIEF_JACKPOT_COLOR = '#FFD54F', THIEF_JACKPOT_SPARKS = 44, THIEF_JACKPOT_SHAKE = 9;
+// 被打中就踉蹌變慢一下：靠召喚物打的職業（亡靈法師、德魯伊）本人打不痛牠、牠又專躲召喚物，不這樣的話再會玩也抓不到（自動遊玩量的：全力追只抓到四成）。
+// 摸到第一下之後大軍追得上，接下來看的是能不能在 lifetime 內把牠趕進大軍裡
+const THIEF_STUMBLE = { slow: 0.5, time: 1, sparks: 4 };
 function thiefJackpot(pos, amount) {
     dropSouls(pos.x, pos.y, amount, THIEF_JACKPOT);
     spawnParticles(pos.x, pos.y, THIEF_JACKPOT_COLOR, THIEF_JACKPOT_SPARKS, 300, 0.9, 3.5);
@@ -5532,6 +5535,12 @@ class ThiefMonster extends Monster {
     }
     soulValue() {
         return Math.max(this.config.soulDrop + this.config.soulPerWave * this.waveNumber, Math.round(xpToNext(gameState.heroLevel) * THIEF_LEVEL_SHARE));
+    }
+    takeDamage(amount) {
+        super.takeDamage(amount);
+        if (!this.isAlive) return;
+        this.applySlow(THIEF_STUMBLE.slow, THIEF_STUMBLE.time);
+        if (gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, THIEF_JACKPOT_COLOR, THIEF_STUMBLE.sparks, 120, 0.4, 2.5);
     }
     update(deltaTime, player, summons) {
         if (!this.isAlive) return;
@@ -5559,10 +5568,9 @@ class ThiefMonster extends Monster {
                 return;
             }
         } else {
-            const threat = summonGrid.nearest(this.pos, this.config.leashRadius);
-            let tx = player.pos.x, ty = player.pos.y;
-            if (threat && distanceSq(this.pos, threat.pos) < distanceSq(this.pos, player.pos)) { tx = threat.pos.x; ty = threat.pos.y; }
-            dir = normalizeVector({ x: this.pos.x - tx, y: this.pos.y - ty });
+            // 只躲主角、不躲召喚物：把牠趕進自己的大軍（德魯伊是趕進守林地的野獸）就是抓牠的技巧。
+            // 連召喚物都躲的話，大軍不跟著主角跑的德魯伊永遠碰不到牠（自動遊玩量的：怎麼追都只抓到七成）
+            dir = normalizeVector({ x: -toPlayer.x, y: -toPlayer.y });
             // 地圖無限大，直線逃跑永遠追不到：離法師太遠就改成繞著法師兜圈子
             if (distToPlayer > this.config.leashRadius) {
                 const tangent = { x: -toPlayer.y / distToPlayer, y: toPlayer.x / distToPlayer };
@@ -7048,11 +7056,12 @@ function buildWaveQueue(wave) {
             const typeMult = (Cls === BloaterMonster && ev && ev.bloaterMult ? ev.bloaterMult : 1) * (early ? 2 : 1) * (cfg.flockSize || 1);
             add(Cls, Math.max(1, Math.round((1 + Math.floor((wave - minWave) / cfg.waveInterval)) * factor * typeMult)));
         });
-    if (ev && ev.thieves) add(ThiefMonster, ev.thieves);
     for (let i = classes.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [classes[i], classes[j]] = [classes[j], classes[i]];
     }
+    // 竊賊排最前面、一起出場（見 updateSpawner）：混在怪群裡各自從不同方向冒出來時，追一隻另外兩隻就時間到跑掉，再會玩也抓不齊
+    if (ev && ev.thieves) classes.unshift(...Array(ev.thieves).fill(ThiefMonster));
     let eliteChance = getEliteChance(wave) * cm.eliteMult;
     if (ev && ev.eliteMult) eliteChance = Math.min(ev.eliteMax, Math.max(CONFIG.elite.chanceBase, eliteChance) * ev.eliteMult);
     // 首領不在佇列裡：小怪清光後才登場（見 updateBossEntrance）
@@ -7077,7 +7086,9 @@ function updateSpawner(deltaTime) {
     gameState.spawnTimer = getSpawnInterval(wave);
     const head = gameState.spawnQueue[0];
     const packMax = W.packMax + Math.floor(wave / W.packGrowEvery);
-    const packSize = head.Cls.prototype instanceof BossMonster ? 1 : W.packMin + Math.floor(Math.random() * (packMax - W.packMin + 1));
+    const packSize = head.Cls.prototype instanceof BossMonster ? 1
+        : head.Cls === ThiefMonster ? gameState.spawnQueue.filter(q => q.Cls === ThiefMonster).length
+            : W.packMin + Math.floor(Math.random() * (packMax - W.packMin + 1));
     const origin = getRandomPositionOutsideView();
     for (let i = 0; i < packSize && gameState.spawnQueue.length > 0; i++) {
         const { Cls, elite } = gameState.spawnQueue.shift();
