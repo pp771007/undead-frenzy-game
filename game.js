@@ -416,6 +416,31 @@ const CONFIG = {
         // 不要做成「近戰打不到」這種兵種克制：召喚卡靠抽，還沒抽到遠程兵的人碰到牠只能等死
         flying: true, preySearchRadius: 320, hoverHeight: 16, hoverBob: 3, hoverBobSpeed: 5,
     },
+    soulDevourer: {
+        type: 'SoulDevourer', name: '吞魂者', baseHealth: 60, baseAttack: 6, radius: 14,
+        imageName: 'basic_melee', art: 'soul_devourer', imgScaleMultiplier: 5, artScale: 3.2, tint: '#33691E', tintStrength: 0.6,
+        attackRange: 20, attackSpeed: 0.8, moveSpeed: 58, color: '#33691E',
+        soulDrop: 4, waveSpeedIncreaseFactor: 0.006,
+        minWave: 9, waveInterval: 5,
+        // 去吃地上還沒被吸走的經驗：每吃 1 點，血量 +出生血量的 hpPerSoul、體型 +growPerSoul（封頂 +maxGrow）；
+        // 打死原數吐回吃掉的。跟玩家搶經驗：牠吃得越多越硬、越難打回來，要嘛走過去撿、要嘛放大招一口氣打掉。
+        // 不多吐：吐 1.5 倍時牠變成收入放大器（大軍腳下滿地經驗都被牠吃、殺掉多拿五成）
+        // 血量最多長到出生的 maxHpMult 倍（跟體型同時到頂：0.12 × 33 顆 ≈ +400%）：不封頂的話後期大軍腳下滿地經驗，
+        // 一隻吃到一百多萬血、大軍打不死，波次永遠結束不了（自動遊玩死靈法師、精靈各卡過一次）。到頂之後照樣吃、照樣吐回來
+        orbSearchRadius: 260, hpPerSoul: 0.12, growPerSoul: 0.03, maxGrow: 1.0, maxHpMult: 5, refundMult: 1,
+    },
+    tombstone: {
+        type: 'Tombstone', name: '招魂墓碑', baseHealth: 260, baseAttack: 0, radius: 18,
+        // 專屬圖載不到時用畫的（見 TombstoneMonster.drawPlaceholder）；imageName 只是讓載入流程有圖可用
+        imageName: 'armored_melee', art: 'tombstone', imgScaleMultiplier: 4, artScale: 3.5,
+        attackRange: 0, attackSpeed: 1, moveSpeed: 0, color: '#607D8B',
+        // 牠叫出來的血狼不掉經驗（見 noSouls）：不然墓碑是一台刷經驗的機器
+        soulDrop: 15, soulPerWave: 1, waveSpeedIncreaseFactor: 0,
+        minWave: 19, waveInterval: 10,
+        // 出現在畫面外不會動，每 spawnInterval 秒冒 spawnCount 隻血狼（牠叫出來的最多同時 maxSpawned 隻），lifetime 秒後自己崩塌、不掉經驗。
+        // 帶大軍去拆才拿得到那一大筆經驗；不理牠就是多吃一陣子小怪。畫面邊緣一直有箭頭指著牠
+        spawnInterval: 3.5, spawnCount: 2, maxSpawned: 8, lifetime: 30,
+    },
     slime: {
         type: 'Slime', name: '瘟膿史萊姆', baseHealth: 24, baseAttack: 4, radius: 13,
         imageName: 'basic_melee', art: 'slime', imgScaleMultiplier: 4, artScale: 3.3, tint: '#C0CA33', tintStrength: 0.6,
@@ -1039,8 +1064,8 @@ const ACHV_BOSSES = [['ColossusBoss', 'boss'], ['PlagueBoss', 'plagueBoss'], ['H
 const ACHV_BESTIARY = [
     ['BasicMelee', 'basicMeleeMonster', 8000], ['FastMelee', 'fastMeleeMonster', 2000], ['ArmoredMelee', 'armoredMeleeMonster', 1000],
     ['Bloater', 'bloaterMonster', 1200], ['Slime', 'slime', 10000], ['Bat', 'bat', 6000], ['Assassin', 'assassin', 500], ['Spitter', 'spitter', 600],
-    ['BloodEye', 'bloodEye', 1500], ['Gargoyle', 'gargoyle', 800], ['WitchDoctor', 'witchDoctor', 500],
-    ['ShieldGuard', 'shieldGuard', 500], ['CorpseWorm', 'corpseWorm', 300], ['GravePriest', 'gravePriest', 250], ['Thief', 'thief', 15],
+    ['BloodEye', 'bloodEye', 1500], ['Gargoyle', 'gargoyle', 800], ['SoulDevourer', 'soulDevourer', 700], ['WitchDoctor', 'witchDoctor', 500],
+    ['ShieldGuard', 'shieldGuard', 500], ['CorpseWorm', 'corpseWorm', 300], ['GravePriest', 'gravePriest', 250], ['Tombstone', 'tombstone', 100], ['Thief', 'thief', 15],
 ];
 // 召喚費用隨數量變貴（SUMMON_COST_STEP）之後，自動遊玩一局的大軍最多 150～480 隻
 const ACHV_ARMY = [[50, 'army50', '一支軍隊', 10], [150, 'army150', '浩浩蕩蕩', 30], [300, 'army300', '千軍萬馬', 50], [450, 'army450', '萬軍壓境', 80], [600, 'army600', '遮天蔽日', 150]];
@@ -1404,7 +1429,7 @@ let gameState = {
     totalSummons: emptySummonStats(),
     totalKills: emptyKillStats(),
     spawnQueue: [], spawnTimer: 0, banner: null,
-    blessings: {}, pendingDraft: null, draftOpen: false, ultCooldown: 0, ultCooldownMax: 0, frenzyTimer: 0, bossIntro: null, wardTimer: 0, altarSlowTimer: 0, altarSlowTick: 0, extraDrafts: 0, extraBossDrafts: 0,
+    blessings: {}, pendingDraft: null, draftOpen: false, ultCooldown: 0, ultCooldownMax: 0, frenzyTimer: 0, bossIntro: null, ownedTombs: [], wardTimer: 0, altarSlowTimer: 0, altarSlowTick: 0, extraDrafts: 0, extraBossDrafts: 0,
     waveEvent: null, lastEventWave: 0,
     hazards: [], enemyBolts: [], bossMarks: [], worldFx: [], bonePiles: [], boneBlasts: [], turned: [], pendingBoss: null, bossEntrance: null, overtimeFrom: 0, bossLandFade: 0, bannerQueue: [], novaPending: [], delayedHits: [], curse: 0, endless: false, victoryOpen: false,
     rareTiers: {}, banished: [], rerollsLeft: 0,
@@ -1490,6 +1515,8 @@ const OPTIONAL_ART = {
     grave_priest: 'grave_priest.png',
     lich_king: 'lich_king.png',
     gargoyle: 'gargoyle.png',
+    soul_devourer: 'soul_devourer.png',
+    tombstone: 'tombstone.png',
     boss_dragon: 'boss_dragon.png',
     relic_altar: 'relic_altar.png',
     relic_spring: 'relic_spring.png',
@@ -1972,6 +1999,8 @@ const SFX_DEFS = {
     splat: { gap: 0.15, fn: s => { s.noise(0.2, { vol: 0.15, filterFreq: 700 }); s.tone(140, 0.18, { vol: 0.08, slideTo: 70 }); } },
     // 首領登場：低沉的兩聲鼓＋往下滑的長音；護甲碎裂：玻璃碎掉的亮聲＋往下掉的音
     bossIntro: { gap: 2, fn: s => { s.noise(0.5, { vol: 0.3, filterFreq: 300 }); s.noise(0.5, { vol: 0.3, filterFreq: 300, delay: 0.35 }); s.tone(196, 1.4, { type: 'sawtooth', vol: 0.12, slideTo: 98, delay: 0.1 }); } },
+    // 招魂反轉：一聲低沉的碎裂，接一串往上翻的亮音
+    tombClaim: { gap: 0.5, fn: s => { s.noise(0.4, { vol: 0.18, filterFreq: 700 }); [330, 494, 659, 988].forEach((f, i) => s.tone(f, 0.28, { type: 'triangle', vol: 0.12, delay: 0.08 + i * 0.07 })); } },
     armorBreak: { gap: 0.5, fn: s => { s.noise(0.35, { vol: 0.3, filterFreq: 6000 }); [1568, 1175, 880, 659].forEach((f, i) => s.tone(f, 0.16, { type: 'triangle', vol: 0.12, delay: i * 0.06 })); } },
     // 招魂反轉：一聲低沉的碎裂，接一串往上翻的亮音
     // 上榜：一串往上爬的和弦；煙火每炸一顆一聲悶響
@@ -4139,6 +4168,9 @@ class Monster extends GameObject {
     }
 
     soulValue() {
+        // noSouls：招魂墓碑叫出來的血狼；bounty：墓碑被拆時被鎖鏈拖倒的那幾隻（見 claimTomb）
+        if (this.noSouls) return 0;
+        if (this.bounty) return this.bounty;
         return this.config.soulDrop * (this.isElite ? CONFIG.elite.soulMult : 1);
     }
 
@@ -6022,6 +6054,335 @@ class GargoyleMonster extends Monster {
     }
 }
 
+class SoulDevourerMonster extends Monster {
+    constructor(x, y, waveNumber, isElite) {
+        super(x, y, CONFIG.soulDevourer, waveNumber, isElite);
+        this.eaten = 0;
+        this.birthHealth = this.maxHealth;
+        this.baseRadius = this.radius;
+    }
+    // 附近地上有還沒被吸走的經驗就去吃，沒有才找人打；經驗球也有 pos / isAlive，直接當目標用
+    findTarget(player, summons) {
+        const R = this.config.orbSearchRadius;
+        let best = null, bestSq = R * R;
+        for (let i = 0; i < gameState.orbs.length; i++) {
+            const o = gameState.orbs[i];
+            if (!o.isAlive || o.attracted || o.inedible) continue;
+            const d = distanceSq(this.pos, o.pos);
+            if (d < bestSq) { bestSq = d; best = o; }
+        }
+        if (best) this.target = best;
+        else super.findTarget(player, summons);
+    }
+    attackTarget() {
+        const o = this.target;
+        if (o instanceof SoulOrb) {
+            if (o.isAlive && !o.attracted) this.eat(o);
+            this.target = null;
+            return;
+        }
+        super.attackTarget();
+    }
+    eat(o) {
+        const c = this.config;
+        o.isAlive = false;
+        this.eaten += o.value;
+        const gain = Math.max(0, Math.min(Math.round(this.birthHealth * c.hpPerSoul * o.value), Math.round(this.birthHealth * c.maxHpMult) - this.maxHealth));
+        this.maxHealth += gain;
+        this.currentHealth += gain;
+        this.drawScale = 1 + Math.min(c.maxGrow, this.eaten * c.growPerSoul);
+        this.radius = this.baseRadius * this.drawScale;
+        spawnParticles(o.pos.x, o.pos.y, '#80DEEA', 6, 50, 0.35, 2.5);
+        Sfx.play('bloat');
+    }
+    // 吃掉的經驗另外吐，不吃祝福加成，而且吐出來的別隻吞魂者不能吃：
+    // 實測放任的話「死了吐 1.5 倍 → 隔壁那隻吃掉 → 死了再吐 1.5 倍」一路滾，一局多吐出好幾萬經驗
+    die() {
+        super.die();
+        const refund = Math.floor(this.eaten * this.config.refundMult);
+        if (refund <= 0) return;
+        const from = gameState.orbs.length;
+        dropSouls(this.pos.x, this.pos.y, refund);
+        for (let i = from; i < gameState.orbs.length; i++) gameState.orbs[i].inedible = true;
+    }
+}
+
+const TOMBSTONE_LIFE_RING = 'rgba(165, 214, 167, 0.85)';
+const TOMBSTONE_FIRE = '#69F0AE';
+class TombstoneMonster extends Monster {
+    constructor(x, y, waveNumber, isElite) {
+        super(x, y, CONFIG.tombstone, waveNumber, isElite);
+        this.life = this.config.lifetime;
+        this.spawnT = this.config.spawnInterval * 0.5;
+        this.spawned = [];
+        this.phase = Math.random() * Math.PI * 2;
+    }
+    soulValue() {
+        return (this.config.soulDrop + this.config.soulPerWave * this.waveNumber) * (this.isElite ? CONFIG.elite.soulMult : 1);
+    }
+    // 不會動、不攻擊：只冒怪、倒數
+    update(deltaTime) {
+        if (!this.isAlive) return;
+        const c = this.config;
+        this.tickFlash(deltaTime);
+        this.life -= deltaTime;
+        if (this.life <= 0) { this.crumble(); return; }
+        this.spawnT -= deltaTime;
+        if (this.spawnT > 0) return;
+        this.spawnT = c.spawnInterval;
+        this.spawned = this.spawned.filter(m => m.isAlive);
+        const n = Math.min(c.spawnCount, c.maxSpawned - this.spawned.length);
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const m = new BasicMeleeMonster(this.pos.x + Math.cos(a) * 30, this.pos.y + Math.sin(a) * 30, this.waveNumber, false);
+            m.noSouls = true;
+            gameState.monsters.push(m);
+            this.spawned.push(m);
+            spawnParticles(m.pos.x, m.pos.y, TOMBSTONE_FIRE, 8, 60, 0.4, 2.5);
+        }
+        if (n > 0 && inView(this.pos)) Sfx.play('spawn');
+    }
+    // 被打倒：招魂反轉（牠招的狼全部被鎖鏈拖倒、化成經驗，墓碑翻成你的、替你招狼）
+    die() {
+        const wolves = this.spawned.filter(m => m.isAlive);
+        super.die();
+        claimTomb(this, wolves);
+    }
+    // 時間到自己垮掉：不算擊殺、不掉經驗
+    crumble() {
+        this.isAlive = false;
+        spawnParticles(this.pos.x, this.pos.y, '#90A4AE', 22, 90, 0.6, 3);
+        gameState.visualEffects.push(new DeathFadeEffect(this));
+    }
+    draw(ctx) {
+        if (!this.isAlive) return;
+        if (images.tombstone) super.draw(ctx);
+        else { this.drawPlaceholder(ctx); this.drawHealthBar(ctx); }
+        // 腳下一圈倒數：剩多少時間會自己垮掉
+        const k = Math.max(0, this.life / this.config.lifetime);
+        ctx.strokeStyle = TOMBSTONE_LIFE_RING;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.4, this.radius * 1.6, this.radius * 0.6, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
+        ctx.stroke();
+    }
+    drawPlaceholder(ctx) {
+        const w = this.radius * 2, h = this.radius * 2.6;
+        const x = this.pos.x - w / 2, y = this.pos.y - h * 0.6;
+        ctx.fillStyle = this.hitFlash > 0 ? '#ECEFF1' : '#546E7A';
+        ctx.strokeStyle = TEXT_OUTLINE;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y + h);
+        ctx.lineTo(x, y + w / 2);
+        ctx.arc(this.pos.x, y + w / 2, w / 2, Math.PI, 0);
+        ctx.lineTo(x + w, y + h);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = TOMBSTONE_FIRE;
+        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(worldTime * 6 + this.phase);
+        ctx.fillRect(this.pos.x - 2, y + h * 0.25, 4, h * 0.45);
+        ctx.fillRect(this.pos.x - w * 0.25, y + h * 0.38, w * 0.5, 4);
+        ctx.globalAlpha = 1;
+    }
+}
+
+// ---------- 招魂反轉：打倒招魂墓碑 → 牠招的狼全倒下噴經驗，墓碑翻成你的、替你招狼 ----------
+// 拆墓碑原本只拿一點經驗、不拆 30 秒後也會自己垮，沒人想專程過去。現在：
+//   1. 拆的那一刻，牠招出來還活著的狼被鎖鏈一條條拖倒，每隻噴 bountyShare × 墓碑的經驗（越拖越多狼、越危險，拆的時候噴得越多）
+//   2. 墓碑翻成你的顏色，接下來 life 秒每 spawnInterval 秒替你招 spawnCount 隻狼（同時最多 maxAlive 隻），每隻活 wolfLife 秒
+// 我方的顏色用天藍：敵方墓碑是灰石綠火、牠的狼是紅的；戰鬥畫面上紅色只留給敵人（見 CLAUDE.md）
+const TOMB_CLAIM = { life: 15, spawnInterval: 2.5, spawnCount: 2, maxAlive: 8, wolfLife: 20, wolfHpMult: 4, wolfAtkMult: 2, bountyShare: 0.3, novaRadius: 130 };
+const TOMB_ALLY = '#4FC3F7';
+const TOMB_ALLY_LIGHT = '#E1F5FE';
+const TOMB_ALLY_TINT = 0.6;           // 狼與墓碑染天藍的強度：原圖是紅狼、灰石，要一眼看得出換邊了
+const TOMB_CLAIM_COLORS = { fill: '79, 195, 247', stroke: '225, 245, 254' };
+const TOMB_CHAIN_TIME = 0.55;         // 鎖鏈從墓碑射到每隻狼、狼化成經驗的這一段多長
+const TOMB_CHAIN_STAGGER = 0.05;      // 每條鎖鏈之間錯開一點，看得出是一條一條拖過去的
+CONFIG.tombWolf = {
+    type: 'TombWolf', name: '招魂狼', baseHealth: CONFIG.basicMeleeMonster.baseHealth, baseAttack: CONFIG.basicMeleeMonster.baseAttack, radius: 11,
+    imageName: 'basic_melee', imgScaleMultiplier: 4.6, attackRange: 22, attackSpeed: 1.1, moveSpeed: 95, color: TOMB_ALLY, upgradeBonus: 0,
+    targetSearchRadius: 200, returnDistance: 60, avoidanceRadius: 14, avoidanceForce: 100, playerAvoidanceForce: 40,
+    wanderRadius: 30, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
+};
+
+function claimTomb(t, wolves) {
+    const bounty = Math.max(1, Math.round(t.soulValue() * TOMB_CLAIM.bountyShare));
+    wolves.forEach((w, i) => {
+        gameState.visualEffects.push(new TombChainEffect(t.pos, w.pos, i * TOMB_CHAIN_STAGGER));
+        w.noSouls = false;
+        w.bounty = bounty;
+        w.die();
+        spawnParticles(w.pos.x, w.pos.y, TOMB_ALLY, 12, 90, 0.6, 3);
+    });
+    gameState.ownedTombs.push({
+        x: t.pos.x, y: t.pos.y, life: TOMB_CLAIM.life, spawnT: 0.6, wolves: [], phase: Math.random() * Math.PI * 2,
+        image: t.image, w: t.imageWidth * (t.drawScale || 1), h: t.imageHeight * (t.drawScale || 1),
+    });
+    gameState.visualEffects.push(new NovaEffect(t.pos, TOMB_CLAIM.novaRadius, TOMB_CLAIM_COLORS));
+    spawnParticles(t.pos.x, t.pos.y, TOMB_ALLY, 36, 160, 0.8, 3.5);
+    spawnParticles(t.pos.x, t.pos.y, TOMB_ALLY_LIGHT, 14, 80, 0.6, 2.5);
+    // 第一次用橫幅講清楚規則；之後只在墓碑上飄字（同時出現會重複兩次「招魂反轉」）
+    const first = !(meta.relicSeen && meta.relicSeen.tombClaim);
+    introduceOnce('tombClaim', '招魂反轉', `墓碑歸你了，接下來 ${TOMB_CLAIM.life} 秒替你招狼`, TOMB_ALLY, 'tombClaim');
+    if (!(first && gameState.banner && gameState.banner.icon === 'tombClaim')) spawnFloatText(t.pos.x, t.pos.y - 46, '招魂反轉！', TOMB_ALLY, 20, 1.5, 'tombClaim');
+    if (wolves.length) spawnFloatText(t.pos.x, t.pos.y - 22, `${wolves.length} 隻化為經驗`, TOMB_ALLY_LIGHT, 13, 1.4);
+    addShake(6);
+    Sfx.play('tombClaim');
+}
+
+// 佔領的墓碑：只在打的時候倒數、招狼（波與波之間停住）
+function updateOwnedTombs(deltaTime) {
+    const list = gameState.ownedTombs;
+    if (!list || !list.length || !gameState.player) return;
+    const C = TOMB_CLAIM;
+    for (const o of list) {
+        if (gameState.betweenWaves) continue;
+        o.life -= deltaTime;
+        if (Math.random() < deltaTime * 6) spawnParticles(o.x + randomInRange(-10, 10), o.y - o.h * 0.35, TOMB_ALLY, 1, 25, 0.7, 2.5);
+        if (o.life <= 0) {
+            spawnParticles(o.x, o.y, '#B0BEC5', 22, 90, 0.6, 3);
+            spawnParticles(o.x, o.y, TOMB_ALLY, 12, 70, 0.5, 2.5);
+            continue;
+        }
+        o.spawnT -= deltaTime;
+        if (o.spawnT > 0) continue;
+        o.spawnT = C.spawnInterval;
+        o.wolves = o.wolves.filter(w => w.isAlive);
+        const n = Math.min(C.spawnCount, C.maxAlive - o.wolves.length);
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const w = new TombWolf(o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 26, gameState.currentWave, gameState.player);
+            gameState.summons.push(w);
+            o.wolves.push(w);
+            spawnParticles(w.pos.x, w.pos.y, TOMB_ALLY, 10, 70, 0.45, 2.5);
+        }
+        if (n > 0 && inView(o)) Sfx.play('raise');
+    }
+    gameState.ownedTombs = list.filter(o => o.life > 0);
+}
+
+// 地上：天藍光暈、倒數圈、染成天藍的墓碑（畫在召喚物底下，狼從牠身邊跑出來）
+function drawOwnedTombs() {
+    const list = gameState.ownedTombs;
+    if (!list || !list.length) return;
+    const t = worldTime;
+    for (const o of list) {
+        if (!inView(o)) continue;
+        const pulse = 0.75 + 0.25 * Math.sin(t * 4 + o.phase);
+        const g = o.w * 2.6 * pulse;
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(getGlowSprite(TOMB_ALLY), o.x - g / 2, o.y - g / 2, g, g);
+        ctx.globalAlpha = 1;
+        const rx = Math.max(26, o.w * 0.55), ry = rx * 0.38, gy = o.y + o.h * 0.4;
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(14, 10, 20, 0.7)';
+        ctx.beginPath(); ctx.ellipse(o.x, gy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = TOMB_ALLY;
+        const k = Math.max(0, o.life / TOMB_CLAIM.life);
+        ctx.globalAlpha = o.life < 3 ? 0.45 + 0.55 * Math.abs(Math.sin(t * 6)) : 1;
+        ctx.beginPath(); ctx.ellipse(o.x, gy, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (o.image) ctx.drawImage(getSprite(o.image, o.w, o.h, TOMB_ALLY, 0.35), o.x - o.w / 2, o.y - o.h / 2, o.w, o.h);
+    }
+}
+
+// 我方的招魂狼：跟敵方的血狼同一張圖、染成天藍，腳下一圈天藍；不算進任何兵種（不是卡片帶的兵）、時間到自己散掉
+class TombWolf extends SummonUnit {
+    constructor(x, y, wave, p) {
+        super(x, y, CONFIG.tombWolf, 0, p);
+        this.wave = wave;
+        this.life = TOMB_CLAIM.wolfLife;
+        this.refreshStats();
+        this.currentHealth = this.maxHealth;
+    }
+    // 數值自己算：牠不是卡片帶的兵，SummonUnit 的算法會去查牠的卡片（查不到）
+    computeStats() {
+        const C = CONFIG.tombWolf, k = getWaveStatMultiplier(Math.max(1, this.wave || gameState.currentWave));
+        this.maxHealth = Math.round(C.baseHealth * TOMB_CLAIM.wolfHpMult * k * (1 + classMeta('summonHp')));
+        this.attack = C.baseAttack * TOMB_CLAIM.wolfAtkMult * k;
+        this.attackSpeed = C.attackSpeed;
+        this.moveSpeed = C.moveSpeed;
+        this.attackRange = C.attackRange;
+        this.attackRangeSq = C.attackRange * C.attackRange;
+        this.slowRadius = 0; this.slowAmount = 0; this.buffRadius = 0; this.buffRadiusSq = 0;
+        this.tint = TOMB_ALLY; this.tintStrength = TOMB_ALLY_TINT; this.drawScale = 1;
+    }
+    update(deltaTime, ...rest) {
+        if (!this.isAlive) return;
+        if (!gameState.betweenWaves) {
+            this.life -= deltaTime;
+            if (this.life <= 0) { this.fade(); return; }
+        }
+        super.update(deltaTime, ...rest);
+    }
+    attackTarget() {
+        const t = this.target;
+        if (!t || !t.isAlive) return;
+        const dmg = Math.round(this.attack * (this.auraDamageMult || 1));
+        t.takeDamage(dmg);
+        this.healFromDamage(dmg);
+        const fx = getVisualEffectFromPool(SlashEffect);
+        if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
+        this.attackCooldown = 1 / this.attackSpeed;
+    }
+    // 時間到：化成一縷天藍散掉（不算陣亡、祭司也拉不起來）
+    fade() {
+        this.isAlive = false;
+        spawnParticles(this.pos.x, this.pos.y, TOMB_ALLY, 8, 50, 0.5, 2.5);
+    }
+    die() {
+        this.isAlive = false;
+        onSummonDeath(this);
+        spawnParticles(this.pos.x, this.pos.y, TOMB_ALLY, 10, 70, 0.45);
+    }
+    drawHealthBar(ctx) {
+        ctx.strokeStyle = 'rgba(79, 195, 247, 0.8)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.38, this.radius * 1.1, this.radius * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+        super.drawHealthBar(ctx);
+    }
+}
+
+// 鎖鏈：從墓碑射向牠招的每一隻狼，一節一節的天藍光，打到的那一刻狼那邊炸一圈
+class TombChainEffect extends TimedEffect {
+    constructor(from, to, delay) {
+        super(from, TOMB_CHAIN_TIME + delay);
+        this.to = { ...to };
+        this.delay = delay;
+        this.seed = Math.random() * 10;
+    }
+    draw(ctx) {
+        const age = this.duration - this.life - this.delay;
+        if (age < 0) return;
+        const k = Math.min(1, age / (TOMB_CHAIN_TIME * 0.35));          // 射出去的進度
+        const fade = 1 - Math.max(0, (age - TOMB_CHAIN_TIME * 0.35) / (TOMB_CHAIN_TIME * 0.65));
+        const x0 = this.pos.x, y0 = this.pos.y - 10, x1 = x0 + (this.to.x - x0) * k, y1 = y0 + (this.to.y - y0) * k;
+        const nx = -(y1 - y0), ny = x1 - x0, len = Math.hypot(nx, ny) || 1;
+        const SEG = 7;
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const [w, col, a] of [[9, TOMB_ALLY, 0.35], [3.5, TOMB_ALLY, 0.9], [1.5, TOMB_ALLY_LIGHT, 1]]) {
+            ctx.globalAlpha = a * fade;
+            ctx.strokeStyle = col; ctx.lineWidth = w;
+            ctx.beginPath();
+            for (let i = 0; i <= SEG; i++) {
+                const f = i / SEG, wob = (i === 0 || i === SEG) ? 0 : Math.sin(f * 9 + this.seed + worldTime * 20) * 5;
+                const x = x0 + (x1 - x0) * f + nx / len * wob, y = y0 + (y1 - y0) * f + ny / len * wob;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+        if (k >= 1) {
+            const r = 6 + 22 * (1 - fade);
+            ctx.globalAlpha = fade;
+            ctx.strokeStyle = TOMB_ALLY_LIGHT; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(this.to.x, this.to.y, r, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
 // 毒的顏色一律用綠色（大家一看就懂是毒），投手本體是紫色，兩者靠那條拋物線連在一起
 const POISON_DARK = '#33691E';
 const POISON_MID = '#7CB342';
@@ -7117,6 +7478,8 @@ function activeBuffs() {
     if (gameState.frenzyTimer > 0) list.push({ icon: 'armyFrenzy', t: gameState.frenzyTimer, color: FRENZY_CHIP_COLOR });
     if (gameState.wardTimer > 0) list.push({ icon: 'altarWard', t: gameState.wardTimer, color: ALTAR_EFFECTS.ward.color });
     if (gameState.altarSlowTimer > 0) list.push({ icon: 'altarSlow', t: gameState.altarSlowTimer, color: ALTAR_EFFECTS.slow.color });
+    const owned = gameState.ownedTombs;
+    if (owned && owned.length) list.push({ icon: 'tombClaim', t: Math.max(...owned.map(o => o.life)), color: TOMB_ALLY });
     const cls = classDef();
     if (cls.buffs) list.push(...cls.buffs());
     return list;
@@ -7222,7 +7585,7 @@ function buildWaveQueue(wave) {
     add(BasicMeleeMonster, Math.round((W.basicBase + wave * W.basicPerWave) * factor));
     [[CONFIG.fastMeleeMonster, FastMeleeMonster], [CONFIG.bloaterMonster, BloaterMonster], [CONFIG.armoredMeleeMonster, ArmoredMeleeMonster],
     [CONFIG.assassin, AssassinMonster], [CONFIG.spitter, SpitterMonster], [CONFIG.bloodEye, BloodEyeMonster],
-    [CONFIG.gargoyle, GargoyleMonster], [CONFIG.slime, SlimeMonster], [CONFIG.bat, BatMonster],
+    [CONFIG.gargoyle, GargoyleMonster], [CONFIG.soulDevourer, SoulDevourerMonster], [CONFIG.tombstone, TombstoneMonster], [CONFIG.slime, SlimeMonster], [CONFIG.bat, BatMonster],
     [CONFIG.witchDoctor, WitchDoctorMonster], [CONFIG.shieldGuard, ShieldGuardMonster], [CONFIG.corpseWorm, CorpseWormMonster],
     [CONFIG.gravePriest, GravePriestMonster]]
         .forEach(([cfg, Cls]) => {
@@ -7240,8 +7603,8 @@ function buildWaveQueue(wave) {
     if (ev && ev.thieves) classes.unshift(...Array(ev.thieves).fill(ThiefMonster));
     let eliteChance = getEliteChance(wave) * cm.eliteMult;
     if (ev && ev.eliteMult) eliteChance = Math.min(ev.eliteMax, Math.max(CONFIG.elite.chanceBase, eliteChance) * ev.eliteMult);
-    // 首領不在佇列裡：小怪清光後才登場（見 updateBossEntrance）
-    return classes.map(Cls => ({ Cls, elite: Cls !== ThiefMonster && Math.random() < eliteChance }));
+    // 首領不在佇列裡：小怪清光後才登場（見 updateBossEntrance）；墓碑不當精英：分裂詞綴會裂成三座墓碑
+    return classes.map(Cls => ({ Cls, elite: Cls !== ThiefMonster && Cls !== TombstoneMonster && Math.random() < eliteChance }));
 }
 function bossClassOf(wave) {
     if (isFinalWave(wave)) return LichBoss;
@@ -7281,7 +7644,9 @@ function getNewcomer(wave) {
     const list = [
         { wave: CONFIG.assassin.minWave, cfg: CONFIG.assassin, hint: '腳下出現紅圈就快走開', color: '#EF9A9A' },
         { wave: CONFIG.bloodEye.minWave, cfg: CONFIG.bloodEye, hint: '朝你射血彈，走動就躲得掉', color: '#FF8A80' },
+        { wave: CONFIG.soulDevourer.minWave, cfg: CONFIG.soulDevourer, hint: '會吃地上的經驗變大，快去撿走', color: '#80DEEA' },
         { wave: CONFIG.gargoyle.minWave, cfg: CONFIG.gargoyle, hint: '專撲後排的遠程兵', color: '#B0BEC5' },
+        { wave: CONFIG.tombstone.minWave, cfg: CONFIG.tombstone, hint: '一直冒血狼，拆掉牠就換你招狼', color: '#A5D6A7' },
         { wave: CONFIG.slime.minWave, cfg: CONFIG.slime, hint: '打死會分裂', color: '#E6EE9C' },
         { wave: CONFIG.witchDoctor.minWave, cfg: CONFIG.witchDoctor, hint: '會幫怪物補血，先殺牠', color: '#AED581' },
         { wave: batWave, cfg: CONFIG.bat, hint: '繞過大軍直撲你，邊走邊打', color: '#BCAAA4' },
@@ -9636,7 +10001,7 @@ function resetGameInternalState() {
         totalSummons: emptySummonStats(),
         totalKills: emptyKillStats(),
         spawnQueue: [], spawnTimer: 0, banner: null,
-        blessings: {}, pendingDraft: null, draftOpen: false, ultCooldown: 0, ultCooldownMax: 0, frenzyTimer: 0, bossIntro: null, wardTimer: 0, altarSlowTimer: 0, altarSlowTick: 0, extraDrafts: 0, extraBossDrafts: 0,
+        blessings: {}, pendingDraft: null, draftOpen: false, ultCooldown: 0, ultCooldownMax: 0, frenzyTimer: 0, bossIntro: null, ownedTombs: [], wardTimer: 0, altarSlowTimer: 0, altarSlowTick: 0, extraDrafts: 0, extraBossDrafts: 0,
         waveEvent: null, lastEventWave: 0,
         hazards: [], enemyBolts: [], bossMarks: [], worldFx: [], bonePiles: [], boneBlasts: [], turned: [], pendingBoss: null, bossEntrance: null, overtimeFrom: 0, bossLandFade: 0, bannerQueue: [], novaPending: [], delayedHits: [], curse: 0, endless: false, victoryOpen: false,
         rareTiers: {}, banished: [], rerollsLeft: 0,
@@ -9784,6 +10149,7 @@ function updateGame(deltaTime) {
     updateWorldFx(deltaTime);
     updateBossEntrance(deltaTime);
     updateRelics(deltaTime);
+    updateOwnedTombs(deltaTime);
     updateEnemyBolts(deltaTime);
     for (let i = 0; i < gameState.projectiles.length; i++) {
         if (gameState.projectiles[i].isAlive) gameState.projectiles[i].update(deltaTime);
@@ -10069,6 +10435,7 @@ const POINTER_EDGE_PAD = 30;
 const POINTER_TOP_EXTRA = 70;
 const POINTER_THIEF_COLOR = '#FFD54F';
 const POINTER_BOSS_COLOR = '#CE93D8';
+const POINTER_TOMB_COLOR = '#A5D6A7';
 const POINTER_NEAREST_COLOR = '#EF9A9A';
 const POINTER_PORTRAIT_BOX = 26;
 function drawOffscreenPointers() {
@@ -10091,10 +10458,11 @@ function drawOffscreenPointers() {
         const sx = (m.pos.x - camera.x) * view.unitPx, sy = (m.pos.y - camera.y) * view.unitPx;
         if (seen(sx, sy)) { anyVisible = true; continue; }
         const isThief = m instanceof ThiefMonster;
-        if (isThief || m instanceof BossMonster) {
+        const isTomb = m instanceof TombstoneMonster;
+        if (isThief || isTomb || m instanceof BossMonster) {
             bounds = bounds || pointerBounds();
-            const icon = getIconImage(isThief ? 'sack' : 'boss');
-            drawEdgePointer(sx, sy, isThief ? POINTER_THIEF_COLOR : POINTER_BOSS_COLOR, bounds, icon, 24, 24);
+            const icon = getIconImage(isThief ? 'sack' : isTomb ? 'tombstone' : 'boss');
+            drawEdgePointer(sx, sy, isThief ? POINTER_THIEF_COLOR : isTomb ? POINTER_TOMB_COLOR : POINTER_BOSS_COLOR, bounds, icon, 24, 24);
             continue;
         }
         const d = distanceSq(p, m.pos);
@@ -10289,6 +10657,7 @@ function drawGame() {
     drawHazards();
     drawBonePiles();
     drawRelicsGround();
+    drawOwnedTombs();
     const groundCls = classDef();
     if (groundCls.drawGround && gameState.player && appScreen !== 'title') groundCls.drawGround(ctx);
     for (let i = 0; i < gameState.orbs.length; i++) if (inView(gameState.orbs[i].pos)) gameState.orbs[i].draw(ctx);
