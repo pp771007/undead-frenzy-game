@@ -664,9 +664,12 @@ function blessIcon(id) { return BLESSINGS[id].icon || id; }
 // ---------- 流派與稀有祝福：每個流派一張稀有祝福（res 兩段效果合在一張），三選一時偶爾出現 ----------
 // 專精一條路要有爆發點，不然 27 張各加一點數字，選哪張都差不多。爆發點做成「低機率出現的稀有卡」而不是「疊到幾層自動觸發」：
 // 不用另外學一套計數規則，而且稀有卡常常不是自己在走的流派 —— 拿了就想把靈魂多花在那個兵種上，跟配兵直接連在一起
+// 眼魔的稀有祝福「死光」：每攻擊 EYE_RAY_EVERY 次多射一道直線光束，線上的怪每隻吃 EYE_RAY_DAMAGE 倍攻擊（見 fireDeathRay）。
+// 眼魔流派已經有「多射一發」「彈射」「炸開」，貫穿一整條線是另一種形狀，不是把那幾張再拼一次
+const EYE_RAY_EVERY = 3, EYE_RAY_DAMAGE = 3, EYE_RAY_LENGTH = 320, EYE_RAY_HALF_WIDTH = 10;
 const SCHOOLS = {
     skel: { name: '骷髏', img: 'skeleton_warrior.png', color: '#ECEFF1', rareFx: [{ name: '骨潮', desc: '骷髏攻速 +25%' }, { name: '不滅骨軍', desc: '骷髏陣亡時 35% 當場重組' }] },
-    eye: { name: '眼魔', img: 'eye_monster.png', color: '#FFD54F', rareFx: [{ name: '連環凝視', desc: '眼魔的彈多彈射 1 次' }, { name: '千眼', desc: '眼魔每次多射 1 發' }] },
+    eye: { name: '眼魔', img: 'eye_monster.png', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
     wraith: { name: '怨靈', img: 'wraith.png', color: '#80CBC4', rareFx: [{ name: '冥域', desc: '怨靈光環範圍 +30%' }, { name: '哀嚎', desc: '怨靈每 3 秒脈衝，傷害 ×2' }] },
     mage: { name: '法師', img: 'player.png', color: '#80DEEA', rareFx: [{ name: '魂彈連發', desc: '法師射速 +40%' }, { name: '魂彈分裂', desc: '魂彈命中時分裂出 2 顆小魂彈，射向附近的怪' }] },
     nova: { name: '新星', icon: 'burst', color: '#CE93D8', rareFx: [{ name: '魂引', desc: '新星把地上的經驗全部吸過來' }, { name: '餘震', desc: '新星放完 1 秒後，原地再炸一次（一半傷害）' }] },
@@ -689,7 +692,7 @@ function schoolPoints(school) {
     for (const id in BLESSINGS) if (BLESSINGS[id].school === school) n += bl(id);
     return n;
 }
-// rareLv(流派)：那個流派的稀有祝福效果開到第幾段（SCHOOLS[流派].rareFx 的兩段）。拿到稀有卡就兩段全開（效果程式裡寫的是 rareLv(s) >= 1、>= 2）。
+// rareLv(流派)：那個流派的稀有祝福效果開到第幾段（SCHOOLS[流派].rareFx 的兩段；只有一個效果的流派只看 >= 1）。拿到稀有卡就兩段全開（效果程式裡寫的是 rareLv(s) >= 1、>= 2）。
 // 熱路徑（每隻召喚物算數值、每發飛彈）直接查快取，祝福變動時才重算
 const RARE_TIERS = 2;
 function rareId(school) { return `rare_${school}`; }
@@ -832,7 +835,7 @@ function buildRareBlessings() {
         if (BLESSINGS[id]) continue;
         const S = SCHOOLS[s];
         ICON_SVGS[id] = ACHV_ICON_SVGS[`${cid}_res_${s}`] || ACHV_ICON_SVGS[`res_${s}`];
-        BLESSINGS[id] = { school: s, rare: true, name: S.rareFx[RARE_TIERS - 1].name, max: 1, desc: () => S.rareFx.map(r => r.desc).join('<br>') };
+        BLESSINGS[id] = { school: s, rare: true, name: S.rareFx[S.rareFx.length - 1].name, max: 1, desc: () => S.rareFx.map(r => r.desc).join('<br>') };
     }
 }
 // 傳說的細部數值（說明文字只講會影響選擇的那一個數）
@@ -2832,7 +2835,7 @@ class SummonUnit extends GameObject {
 
         if (this.config.type === 'EyeMonster') {
             const targets = [this.target];
-            const extra = blessVal('splitGaze') + (rareLv('eye') >= 2 ? 1 : 0);
+            const extra = blessVal('splitGaze');
             if (extra > 0) {
                 const others = [];
                 monsterGrid.forEachInRadius(this.pos, this.attackRange, m => {
@@ -2841,7 +2844,7 @@ class SummonUnit extends GameObject {
                 others.sort((a, b) => distanceSq(this.pos, a.pos) - distanceSq(this.pos, b.pos));
                 for (let i = 0; i < extra; i++) targets.push(others[i] || this.target);
             }
-            const bounces = (bl('ricochet') ? BLESSINGS.ricochet.per : 0) + (rareLv('eye') >= 1 ? 1 : 0);
+            const bounces = bl('ricochet') ? BLESSINGS.ricochet.per : 0;
             const blast = bl('eyeBlast') > 0;
             targets.forEach(t => {
                 const projectile = getProjectileFromPool();
@@ -2849,6 +2852,11 @@ class SummonUnit extends GameObject {
                 gameState.projectiles.push(projectile);
             });
             if (bl('soulGaze') && Math.random() < SOUL_GAZE_CHANCE) fireSoulBolt(this.pos, this.target);
+            if (rareLv('eye') >= 1) {
+                // 每隻從隨機的計數起跳：同時補出來的幾隻才不會三道光束一起射
+                this.rayCount = (this.rayCount ?? Math.floor(Math.random() * EYE_RAY_EVERY)) + 1;
+                if (this.rayCount % EYE_RAY_EVERY === 0) fireDeathRay(this, this.target, currentAttackDamage * EYE_RAY_DAMAGE);
+            }
         } else if (this.config.type === 'SkeletonWarrior') {
             const mainTarget = this.target;
             let dmg = currentAttackDamage;
@@ -7744,6 +7752,53 @@ const NOVA_EFFECT_COLORS = { fill: '156, 39, 176', stroke: '225, 190, 231' };
 const EYE_BLAST_COLORS = { fill: '255, 179, 0', stroke: '255, 236, 179' };
 // 眼睛只閃一下（EYE_BLAST_EYE_TIME 內睜開又淡掉）、比爆炸範圍小很多：打得激烈時一秒好幾十發，眼睛大或停久會蓋住整群怪
 const EYE_BLAST_TIME = 0.35, EYE_BLAST_EASE = 3, EYE_BLAST_EYE_TIME = 0.22, EYE_BLAST_EYE_SIZE = 0.42;
+// 死光（眼魔的稀有祝福）：朝目標射出一道 EYE_RAY_LENGTH 長的光束，線上的怪全部打到（含破綻凝視的標記）
+function fireDeathRay(owner, target, dmg) {
+    const from = owner.pos, d = normalizeVector({ x: target.pos.x - from.x, y: target.pos.y - from.y });
+    if (!d.x && !d.y) return;
+    const to = { x: from.x + d.x * EYE_RAY_LENGTH, y: from.y + d.y * EYE_RAY_LENGTH };
+    const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    monsterGrid.forEachInRadius(mid, EYE_RAY_LENGTH / 2 + EYE_RAY_HALF_WIDTH, m => {
+        if (!m.isAlive) return false;
+        const tx = m.pos.x - from.x, ty = m.pos.y - from.y, along = tx * d.x + ty * d.y;
+        if (along < 0 || along > EYE_RAY_LENGTH || Math.abs(tx * -d.y + ty * d.x) > EYE_RAY_HALF_WIDTH + m.radius) return false;
+        m.takeDamage(dmg);
+        owner.healFromDamage(dmg);
+        if (owner.onHit) owner.onHit(m);
+        spawnParticles(m.pos.x, m.pos.y, DEATH_RAY_COLORS.body, DEATH_RAY_HIT_SPARKS, 110, 0.3, 2);
+        return false;
+    });
+    gameState.visualEffects.push(new DeathRayEffect(from, to));
+}
+// 光束：外圈琥珀色光暈、金色光身、白熱的芯；一出手就從眼魔伸到底（DEATH_RAY_EXTEND 秒），再變細淡掉。起點一團閃光
+const DEATH_RAY_TIME = 0.4, DEATH_RAY_EXTEND = 0.06, DEATH_RAY_HIT_SPARKS = 6;
+const DEATH_RAY_COLORS = { glow: '#FFB300', body: '#FFD54F', core: '#FFFDE7' };
+class DeathRayEffect extends TimedEffect {
+    constructor(from, to) { super(from, DEATH_RAY_TIME); this.to = { ...to }; }
+    draw(ctx) {
+        if (!this.isAlive) return;
+        const age = this.duration - this.life, k = age / this.duration;
+        const reach = Math.min(1, age / DEATH_RAY_EXTEND), fade = 1 - k;
+        const { x, y } = this.pos, ex = x + (this.to.x - x) * reach, ey = y + (this.to.y - y) * reach;
+        const w = EYE_RAY_HALF_WIDTH * 2 * (1 - 0.75 * k);
+        const beam = (color, width, alpha) => {
+            ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = width;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+        };
+        ctx.save();
+        ctx.lineCap = 'round';
+        beam(DEATH_RAY_COLORS.glow, w * 2.4, fade * 0.35);
+        beam(DEATH_RAY_COLORS.body, w, fade);
+        beam(DEATH_RAY_COLORS.core, w * 0.35, fade);
+        // 起點的閃光：一圈往外擴的亮環＋實心的光點
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = DEATH_RAY_COLORS.core;
+        ctx.beginPath(); ctx.arc(x, y, EYE_RAY_HALF_WIDTH * (1.3 - 0.6 * k), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = DEATH_RAY_COLORS.body; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, EYE_RAY_HALF_WIDTH * (1.4 + 1.8 * k), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
 class EyeBlastEffect extends TimedEffect {
     constructor(pos, radius) { super(pos, EYE_BLAST_TIME); this.radius = radius; }
     draw(ctx) {
