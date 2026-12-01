@@ -718,6 +718,16 @@ const ICON_BODIES = {
         <path d="M32 12 C19 12 12 21 12 32 C12 40 16 45 21 47 L21 58 L43 58 L43 47 C48 45 52 40 52 32 C52 21 45 12 32 12 Z" fill="#b39ddb"/>
         <path d="M19 30 L29 34 L27 41 L19 39 Z" fill="#e040fb" stroke-width="3"/><path d="M45 30 L35 34 L37 41 L45 39 Z" fill="#e040fb" stroke-width="3"/>
         <path d="M32 42 L29 48 L35 48 Z" fill="${ICON_OUTLINE}" stroke="none"/><path d="M27 58 L27 53 M32 58 L32 53 M37 58 L37 53" stroke-width="2.5"/>`,
+    // 招魂墓碑：冒綠火的墓碑
+    tombstone: `<path d="M14 58 L14 24 C14 12 22 6 32 6 C42 6 50 12 50 24 L50 58 Z" fill="#90a4ae"/><path d="M8 58 L56 58" stroke-width="5"/>
+        <path d="M32 18 L32 42 M24 26 L40 26" stroke="#607d8b" stroke-width="4"/>
+        <path d="M52 30 C46 26 46 20 50 14 C50 20 56 22 56 28 C56 32 54 34 52 34 Z" fill="#69f0ae" stroke-width="2.5"/>${shine(22, 16, 3, 5, 20)}`,
+    // 招魂反轉（打倒招魂墓碑、墓碑換邊替你招狼）：天藍的墓碑頂著一團天藍魂火，兩側一對翻轉箭頭
+    tombClaim: `<path d="M18 60 L18 30 C18 20 24 15 32 15 C40 15 46 20 46 30 L46 60 Z" fill="#81d4fa"/><path d="M12 60 L52 60" stroke-width="5"/>
+        <path d="M32 30 L32 50 M25 37 L39 37" stroke="#e1f5fe" stroke-width="4"/>
+        <path d="M32 18 C25 14 24 8 28 2 C29 7 33 8 34 4 C39 9 39 15 32 18 Z" fill="#4fc3f7" stroke-width="2.5"/>
+        <path d="M10 40 C4 30 6 20 12 15" stroke-width="7"/><path d="M10 40 C4 30 6 20 12 15" stroke="#e1f5fe" stroke-width="3"/><path d="M12 15 L4 16 L10 22 Z" fill="#e1f5fe" stroke-width="2"/>
+        <path d="M54 24 C60 34 58 44 52 49" stroke-width="7"/><path d="M54 24 C60 34 58 44 52 49" stroke="#e1f5fe" stroke-width="3"/><path d="M52 49 L60 48 L54 42 Z" fill="#e1f5fe" stroke-width="2"/>${shine(25, 26, 3, 5, 20)}`,
     // 首領的護甲（打破才傷得到）：金色的圓盾，盾面一圈鉚釘
     bossArmor: `<circle cx="32" cy="32" r="26" fill="#ffd54f"/><circle cx="32" cy="32" r="17" fill="#ffb300" stroke-width="3"/>
         ${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<circle cx="${(32 + Math.cos(a) * 21.5).toFixed(1)}" cy="${(32 + Math.sin(a) * 21.5).toFixed(1)}" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/>`; }).join('')}

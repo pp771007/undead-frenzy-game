@@ -81,6 +81,10 @@
   <tr>
     <td align="center"><img src="shield_guard.png" width="72" alt="" /><br/><b>骨盾衛兵</b><br/><sub>身邊的怪只吃一半傷害，先殺牠</sub></td>
     <td align="center"><img src="corpse_worm.png" width="72" alt="" /><br/><b>屍蟲</b><br/><sub>從地底鑽出，紅圈出現就走開</sub></td>
+    <td align="center"><img src="soul_devourer.png" width="72" alt="" /><br/><b>吞魂者</b><br/><sub>搶吃地上的經驗，越吃越大</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="tombstone.png" width="72" alt="" /><br/><b>招魂墓碑</b><br/><sub>在遠處一直冒血狼，畫面邊緣標出方位；拆掉就換你招狼</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="grave_priest.png" width="72" alt="" /><br/><b>墓地祭司</b><br/><sub>把陣亡的手下變成敵人</sub></td>
