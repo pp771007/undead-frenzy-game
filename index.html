@@ -331,22 +331,40 @@
             100% { transform: scale(1); filter: brightness(1); }
         }
 
-        /* 左邊的兵種頭像：現在幾隻／最多幾隻。沒滿時頭像蓋一層暗色，像時鐘一樣從 12 點順時針亮回來（--wait 是還要等的比例），亮完就補一隻 */
+        /* 左邊的兵種頭像：現在幾隻／最多幾隻。沒滿時頭像蓋一層暗色，像時鐘一樣從 12 點順時針亮回來（--wait 是還要等的比例），亮完就補一隻。
+           擺在戰場正中段，所以只留頭像寬：數字疊在頭像下緣，不用整條膠囊（膠囊寬到主角往左走就被擋住） */
         #unit-roster {
             position: fixed;
-            left: 8px;
+            left: 4px;
             top: 38%;
             z-index: 3;
             display: flex;
             flex-direction: column;
-            align-items: flex-start;
-            gap: 6px;
+            align-items: center;
+            gap: 4px;
             pointer-events: none;
         }
 
         .unit-badge {
-            padding-right: 10px;
+            flex-direction: column;
+            height: auto;
+            padding: 0;
+            gap: 0;
+            background: none;
+            border: none;
+            box-shadow: none;
             color: var(--bone);
+        }
+
+        .unit-count {
+            position: relative;
+            margin-top: -9px;
+            padding: 0 4px;
+            font-size: 12px;
+            line-height: 15px;
+            background: #17111f;
+            border: 1.5px solid var(--gold-deep);
+            border-radius: 8px;
         }
 
         .unit-badge.full {
@@ -359,11 +377,11 @@
             flex: none;
             width: 30px;
             height: 30px;
-            margin-left: -2px;
             border-radius: 50%;
             overflow: hidden;
             background: radial-gradient(#3a2b4a, #17111f);
             border: 2px solid var(--ink);
+            box-shadow: 0 0 0 1.5px var(--gold-deep), 0 3px 8px rgba(0, 0, 0, 0.5);
         }
 
         /* 圖對準哪裡、放多大寫在行內樣式（UNIT_FACE_DEFAULT、UNIT_TYPES 的 face） */
