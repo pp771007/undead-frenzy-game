@@ -191,7 +191,7 @@ const CONFIG = {
         attackRange: 25, attackSpeed: 1.0, moveSpeed: 80, color: '#FFFFFF',
         upgradeBonus: 0.10,
         targetSearchRadius: 150, returnDistance: 50,
-        avoidanceRadius: 18, avoidanceForce: 130,
+        avoidanceRadius: 18, avoidanceForce: 130, idleSpacing: 36,
         playerAvoidanceForce: 60,
         wanderRadius: 20, wanderSpeedFactor: 0.3, wanderIntervalMin: 1.5, wanderIntervalMax: 3.0,
         wraithBuffMoveSpeedMultiplier: 2.0,
@@ -204,7 +204,7 @@ const CONFIG = {
         attackSpeed: 0.8, moveSpeed: 60, color: '#A1887F',
         upgradeBonus: 0.10,
         targetSearchRadius: 180, returnDistance: 30,
-        avoidanceRadius: 16, avoidanceForce: 120,
+        avoidanceRadius: 16, avoidanceForce: 120, idleSpacing: 40,
         playerAvoidanceForce: 50,
         wanderRadius: 15, wanderSpeedFactor: 0.3, wanderIntervalMin: 1.8, wanderIntervalMax: 3.5,
         projectileColor: '#FFC400', boltStyle: 'eye',
@@ -228,7 +228,7 @@ const CONFIG = {
         slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC',
         upgradeBonus: 0.15,
         targetSearchRadius: 200, returnDistance: 40,
-        avoidanceRadius: 25,
+        avoidanceRadius: 25, idleSpacing: 38,
         avoidanceForce: 160,
         wraithAvoidanceMultiplier: 1.5,
         playerAvoidanceForce: 70,
@@ -2375,7 +2375,7 @@ class Player extends GameObject {
             spawnY = this.pos.y;
         }
 
-        return { x: spawnX, y: spawnY };
+        return { x: spawnX + randomInRange(-SUMMON_SPAWN_JITTER, SUMMON_SPAWN_JITTER), y: spawnY + randomInRange(-SUMMON_SPAWN_JITTER, SUMMON_SPAWN_JITTER) };
     }
 }
 
@@ -2523,7 +2523,8 @@ class SummonUnit extends GameObject {
 
         if (!this.target && !this.isRetreatingFromMonster && !this.isRetreatingToPlayer) {
             const distToPlayerSq = distanceSq(this.pos, this.playerTransform.pos);
-            const returnDistSq = this.config.returnDistance * this.config.returnDistance;
+            const returnDist = this.idleReturnDist();
+            const returnDistSq = returnDist * returnDist;
             if (distToPlayerSq > returnDistSq * 1.5) {
                 this.isReturning = true;
                 this.isWandering = false;
@@ -2579,7 +2580,8 @@ class SummonUnit extends GameObject {
             isIdle = false;
             const playerPos = this.playerTransform.pos;
             const distToPlayerSq = distanceSq(this.pos, playerPos);
-            const returnThresholdSq = this.config.returnDistance * this.config.returnDistance;
+            const returnDist = this.idleReturnDist();
+            const returnThresholdSq = returnDist * returnDist;
             if (distToPlayerSq > returnThresholdSq * 0.5) {
                 moveDirection = normalizeVector({ x: playerPos.x - this.pos.x, y: playerPos.y - this.pos.y });
             } else {
@@ -2599,6 +2601,12 @@ class SummonUnit extends GameObject {
         } else {
             finalMove.x += avoidanceVector.x;
             finalMove.y += avoidanceVector.y;
+        }
+        // 閒著時一直輕輕往法師拉、再被彼此推開：大軍以法師為中心散成一圈。
+        // 不拉的話法師走一段之後兵全拖在後面，前方空著 —— 怪挑最近的打，迎面來的就全打法師
+        if (this.config.idleSpacing && !isActivelyMoving) {
+            const pp = this.playerTransform.pos, dx = pp.x - this.pos.x, dy = pp.y - this.pos.y, d = Math.hypot(dx, dy);
+            if (d > 1) { finalMove.x += dx / d * IDLE_PULL_SPEED; finalMove.y += dy / d * IDLE_PULL_SPEED; }
         }
 
 
@@ -2660,6 +2668,16 @@ class SummonUnit extends GameObject {
         }
     }
 
+    // 閒著時離法師多遠就要走回來（見 IDLE_SPREAD_PER_UNIT）
+    idleReturnDist() {
+        const s = this.config.idleSpacing;
+        return s ? Math.max(this.config.returnDistance, s * Math.sqrt(gameState.summons.length) * IDLE_SPREAD_PER_UNIT) : this.config.returnDistance;
+    }
+    // 這一刻要跟別人保持的距離：閒著時用 idleSpacing（見 IDLE_SPREAD_PER_UNIT）
+    avoidRadius() {
+        return !this.target && this.config.idleSpacing ? Math.max(this.config.avoidanceRadius, this.config.idleSpacing) : this.config.avoidanceRadius;
+    }
+
     cachedAvoidance(player) {
         if (this.avoidSlot === undefined) this.avoidSlot = (avoidSlotCounter++) % AVOID_RECALC_FRAMES;
         if (!this.avoidCache || (frameNo + this.avoidSlot) % AVOID_RECALC_FRAMES === 0) {
@@ -2671,8 +2689,8 @@ class SummonUnit extends GameObject {
     avoidOverlap(player) {
         let totalPushX = 0;
         let totalPushY = 0;
-        const myAvoidanceRadius = this.config.avoidanceRadius;
-        const myAvoidanceForce = this.config.avoidanceForce;
+        const myAvoidanceRadius = this.avoidRadius();
+        const myAvoidanceForce = this.config.avoidanceForce * (!this.target && this.config.idleSpacing ? IDLE_AVOID_FORCE_MULT : 1);
 
         let neighbors = 0;
         summonGrid.forEachNearCenterFirst(this.pos, other => {
@@ -2685,7 +2703,8 @@ class SummonUnit extends GameObject {
                     currentAvoidanceRadius *= this.config.wraithAvoidanceMultiplier;
                 }
 
-                const combinedAvoidanceRadius = currentAvoidanceRadius;
+                // 只看周圍 3×3 格，超過一格邊長的鄰居會時有時無（推一下、停一下地抖）
+                const combinedAvoidanceRadius = Math.min(currentAvoidanceRadius, GRID_CELL);
                 const combinedAvoidanceRadiusSq = combinedAvoidanceRadius * combinedAvoidanceRadius;
 
                 const dSq = distanceSq(this.pos, other.pos);
@@ -2994,6 +3013,16 @@ const SUMMON_CATCHUP_DIST = 140;
 const SUMMON_CATCHUP_MULT = 3.2;
 const SUMMON_TELEPORT_DIST = 520;
 const SUMMON_TELEPORT_SCATTER = 70;
+// 兵種設定寫了 idleSpacing 的（亡靈法師的大軍）：沒有目標時兵跟兵、兵跟法師至少隔這麼遠，看起來是一支散開的隊伍、不是黏成一團。
+// 只在閒著時放大：打架時照 avoidanceRadius 擠在怪身邊，不然近戰圍不住目標、打首領的輸出會掉。
+// 可以待的範圍也跟著兵數放大：圓裡塞 N 隻、彼此隔 s，半徑約 s × √N × 這個係數（緊密排列約 0.53，留一點鬆）
+const IDLE_SPREAD_PER_UNIT = 0.6;
+// 閒著時往法師拉的速度（px/秒）：要比互相推開的力道小很多，兵之間的空隙才撐得住
+const IDLE_PULL_SPEED = 18;
+// 閒著時互相推開的力道再乘這個：被往法師拉的時候空隙才不會被擠掉（拉力小一點的話，走一段之後兵又會拖在後面）
+const IDLE_AVOID_FORCE_MULT = 2;
+// 冒出來的位置加一點亂數：完全疊在同一點的兩隻推不開（推開的方向是兩點連線，距離 0 就沒有方向）
+const SUMMON_SPAWN_JITTER = 6;
 
 class SkeletonWarrior extends SummonUnit {
     constructor(x, y, level, playerTransform) {
