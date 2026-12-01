@@ -176,7 +176,11 @@ const ACHV_ICON_BODIES = {
     // ---- 稀有祝福：每個流派一張，畫的就是它的效果（祝福卡片上也用這張，見 game.js 的 buildRareBlessings）----
     res_skel: `${at(32, 32, 0.8, P.skull())}<path d="M8 32 A24 24 0 0 1 48 12" stroke="${C.gold}" stroke-width="4"/><path d="M48 12 L40 10 L46 18 Z" fill="${C.gold}" stroke-width="2.5"/>
         <path d="M56 32 A24 24 0 0 1 16 52" stroke="${C.gold}" stroke-width="4"/><path d="M16 52 L24 54 L18 46 Z" fill="${C.gold}" stroke-width="2.5"/>`,
-    res_eye: `${at(32, 18, 0.42, P.eye())}${at(14, 32, 0.38, P.eye())}${at(50, 32, 0.38, P.eye())}${at(22, 48, 0.38, P.eye())}${at(42, 48, 0.38, P.eye())}${at(32, 34, 0.32, P.eye())}`,
+    // 死光：眼睛往右射出一道越來越寬的金色光束，白熱的芯，光束穿過的地方迸出火花
+    res_eye: `<path d="M20 28 L62 18 L62 46 L20 36 Z" fill="${C.goldDark}"/><path d="M20 30 L62 24 L62 40 L20 34 Z" fill="${C.gold}" stroke="none"/>
+        <path d="M20 31.5 L62 29.5 L62 34.5 L20 32.5 Z" fill="#fffde7" stroke="none"/>
+        <path d="${starPath(42, 20, 6, 2, 4)}" fill="#fffde7" stroke-width="2"/><path d="${starPath(52, 45, 5, 1.8, 4)}" fill="#fffde7" stroke-width="2"/>
+        ${at(18, 32, 0.62, P.eye())}`,
     res_wraith: `${at(24, 34, 0.9, P.ghost('#b2dfdb'))}<ellipse cx="24" cy="38" rx="4" ry="5" fill="${C.ink}" stroke="none"/>
         <path d="M42 24 C48 28 48 38 42 42 M48 18 C58 26 58 40 48 48 M54 12 C66 24 66 42 54 54" stroke="#80cbc4" stroke-width="3"/>`,
     res_mage: `<path d="${starPath(32, 32, 28, 12, 12)}" fill="${C.violet}"/><circle cx="32" cy="32" r="9" fill="#f6dcff"/>
