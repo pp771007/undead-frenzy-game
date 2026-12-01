@@ -1,6 +1,7 @@
 import { SaveStore } from './storage.js';
 import { GHOST_PATH, ICON_SVGS, IMG_ICON, getIconImage, iconHtml, preloadIconImages } from './icons.js';
 import { ACHV_ICON_SVGS, legendAchvIcon } from './achievement-icons.js';
+import { registerServiceWorker, showVersion } from './app-update.js';
 
 const canvas = document.getElementById('gameCanvas');
 export const ctx = canvas.getContext('2d');
@@ -100,7 +101,7 @@ export const uiElements = {
     pauseResumeBtn: $id('pause-resume-btn'),
     finalKiller: $id('final-killer'),
     messageArea: $id('message-area'),
-    titleScreen: $id('title-screen'), buildTime: $id('build-time'),
+    titleScreen: $id('title-screen'), buildTime: $id('build-time'), updateBtn: $id('update-btn'),
     titleContinueBtn: $id('title-continue-btn'),
     titleStartBtn: $id('title-start-btn'),
     titleHero: $id('title-hero'), classPicker: $id('class-picker'), className: $id('class-name'), classInfo: $id('class-info'),
@@ -11133,31 +11134,6 @@ function bindInstallButton() {
     refreshInstallButton();
 }
 
-// 裝成 App 與離線遊玩靠 Service Worker；第一次開的時候它還沒接手，把這次載過的檔案清單交給它補進快取
-function registerServiceWorker() {
-    if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-    navigator.serviceWorker.register('sw.js')
-        .then(() => navigator.serviceWorker.ready)
-        .then(reg => {
-            // 背景音樂要等玩家按開始才載入，不在已載入的清單裡，另外補上
-            const urls = [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name), ...[...document.querySelectorAll('audio[src]')].map(a => a.src)];
-            reg.active.postMessage({ type: 'precache', urls });
-        })
-        .catch(() => { });
-}
-
-// 標題畫面右下角的更新時間：伺服器回傳的「最後修改時間」就是這一版網站上線的時間（GitHub Pages 每次推送整站重新部署），
-// 不用每次發版手動改。HEAD 請求 Service Worker 不攔（它只管 GET），拿到的一定是網路上的；沒網路就不顯示
-const BUILD_TIME_PROBE = 'game.js';
-function showBuildTime() {
-    fetch(BUILD_TIME_PROBE, { method: 'HEAD', cache: 'no-store' }).then(res => {
-        const t = new Date(res.headers.get('Last-Modified') || '');
-        if (Number.isNaN(t.getTime())) return;
-        const p2 = n => String(n).padStart(2, '0');
-        uiElements.buildTime.textContent = `更新 ${t.getFullYear()}/${p2(t.getMonth() + 1)}/${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}`;
-    }).catch(() => { });
-}
-
 function handleVisibilityChange() {
     // 切到別的 App / 回桌面：自動暫停，回來時停在暫停選單，不會一回來就被圍死
     if (document.hidden && appScreen === 'playing' && !gameState.isPaused && !gameState.gameOver && !isWorldFrozen()) {
@@ -11350,8 +11326,8 @@ function init() {
     Promise.all([loadAllImages(), trackLoad(preloadIconImages()), trackLoad(waitForFonts())]).then(() => {
         setupNewRun();
         showTitle();
-        showBuildTime();
-        registerServiceWorker();
+        showVersion(uiElements.buildTime);
+        registerServiceWorker(uiElements.updateBtn);
     });
 }
 
