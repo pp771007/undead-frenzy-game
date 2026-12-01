@@ -533,12 +533,15 @@ const CONFIG = {
     },
     waveEvents: {
         startWave: 6, chance: 0.3,
+        // 金魂竊賊不抽：抽的話每波只有 6%，一局可能來四次也可能一次都沒有。改成排程：第一次在 treasureFirst 波之間，
+        // 之後每隔 treasureEvery 波（碰到首領波就延到下一波）；其他事件照 chance 抽
+        treasureFirst: [6, 9], treasureEvery: [8, 10],
         list: {
             bloodMoon: { icon: 'hordeNight', name: '百鬼夜行', desc: '怪物 ×1.6、經驗 ×2', countMult: 1.6, soulMult: 2, overlay: 'rgba(183, 28, 28, 0.13)', color: '#EF9A9A' },
             eliteTide: { icon: 'evEliteTide', name: '精英潮', desc: '精英怪大量出現', eliteMult: 4, eliteMax: 0.6, color: '#FFD54F' },
             frenzy: { icon: 'claws', name: '躁動', desc: '怪物更快、經驗 ×1.5', speedMult: 1.35, atkSpeedMult: 1.3, soulMult: 1.5, overlay: 'rgba(255, 111, 0, 0.08)', color: '#FFAB91' },
             plague: { icon: 'plague', name: '腐屍狂潮', desc: '腐屍 ×3', bloaterMult: 3, color: '#AED581' },
-            treasure: { icon: 'sack', name: '金魂竊賊', desc: '打倒逃跑的竊賊拿大量經驗', thieves: 3, color: '#FFE082' },
+            treasure: { icon: 'sack', name: '金魂竊賊', desc: '打倒逃跑的竊賊拿大量經驗', thieves: 3, color: '#FFE082', scheduled: true },
         },
     },
     elite: {
@@ -7552,9 +7555,16 @@ function getWaveEvent() {
 function rollWaveEvent(wave) {
     const W = CONFIG.waveEvents;
     const isBossWave = wave % CONFIG.wave.bossEvery === 0;
-    if (wave < W.startWave || isBossWave || gameState.lastEventWave === wave - 1) return null;
+    if (wave < W.startWave || isBossWave) return null;
+    const between = ([lo, hi]) => lo + Math.floor(Math.random() * (hi - lo + 1));
+    if (gameState.nextTreasureWave === undefined) gameState.nextTreasureWave = between(W.treasureFirst);
+    if (wave >= gameState.nextTreasureWave) {
+        gameState.nextTreasureWave = wave + between(W.treasureEvery);
+        return 'treasure';
+    }
+    if (gameState.lastEventWave === wave - 1) return null;
     if (Math.random() >= W.chance) return null;
-    const ids = Object.keys(W.list);
+    const ids = Object.keys(W.list).filter(id => !W.list[id].scheduled);
     return ids[Math.floor(Math.random() * ids.length)];
 }
 
