@@ -48,13 +48,18 @@ await page.evaluate((cls) => {
     meta.tutorialDone = true;
     meta.classSel = cls;
     if (CLASSES[cls].unlock) meta.achv[CLASSES[cls].unlock] = true;
-    resetGame(); enterPlaying();
+    // 開新局會排一張「選第一種兵」，下面直接把兵塞滿，不用它（不清掉的話它會蓋住整個戰鬥畫面）
+    resetGame(); gameState.pendingDraft = null; enterPlaying();
     gameState.currentWave = 21; prepareNextWave(); gameState.banner = null;
     // 打到第 21 波的樣子：主角 30 級（兵種跟著升）、每種兵都學了幾張、場上擺滿
     gameState.heroLevel = 30; gameState.xp = xpToNext(30) * 0.6; syncUnitLevels();
     for (const t of CLASSES[cls].cards) {
         if (UNIT_TYPES[t].upgradeOnly) continue;
-        gameState.blessings[unitCardId(t)] = 4;
+        // 成長全看卡片的職業（cardGrowth）沒有召喚卡，兵種層數是那個流派拿了幾張（見 game.js 的 unitStacks）
+        const card = CLASSES[cls].cardGrowth
+            ? Object.keys(BLESSINGS).find(id => BLESSINGS[id].school === UNIT_TYPES[t].school && !BLESSINGS[id].rare && !BLESSINGS[id].legendary)
+            : unitCardId(t);
+        gameState.blessings[card] = 4;
         for (let i = 0; i < summonCap(t, 4) && !summonBlocked(t); i++) spawnUnit(t);
     }
     updateUI();
