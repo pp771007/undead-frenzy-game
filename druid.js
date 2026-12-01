@@ -141,12 +141,13 @@ const DRUID_ACHV = { oaks: 10, evergreenWaves: 8, kings: 5, loneOakWave: 15 };
 Object.assign(UNIT_TYPES, {
     SacredOak: {
         school: 'grove', card: { cap: 2, capPer: 1, every: 10 },
-        cfg: () => CONFIG.sacredOak, Cls: () => SacredOak, name: '橡樹', img: 'sacred_oak.png',
+        cfg: () => CONFIG.sacredOak, Cls: () => SacredOak, name: '橡樹', img: 'sacred_oak.png', face: [50, 0, 130],
         // 長在林地裡（最老那棵旁邊，見 plantOak），玩家不選位置
         summon: (level) => plantOak(level),
     },
-    Wolf: { school: 'pack', card: { cap: 3, capPer: 2, every: 4 }, cfg: () => CONFIG.wolf, Cls: () => Wolf, name: '狼', img: 'druid_wolf.png' },
-    Bear: { school: 'bear', card: { cap: 1, capPer: 1, every: 8 }, cfg: () => CONFIG.bear, Cls: () => Bear, name: '熊', img: 'druid_bear.png' },
+    // face：左邊兵種頭像對準頭（側身，頭在右上，見 UNIT_FACE_DEFAULT）
+    Wolf: { school: 'pack', card: { cap: 3, capPer: 2, every: 4 }, cfg: () => CONFIG.wolf, Cls: () => Wolf, name: '狼', img: 'druid_wolf.png', face: [95, 12, 210] },
+    Bear: { school: 'bear', card: { cap: 1, capPer: 1, every: 8 }, cfg: () => CONFIG.bear, Cls: () => Bear, name: '熊', img: 'druid_bear.png', face: [95, 18, 230] },
 });
 
 CLASSES.druid = {

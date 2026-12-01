@@ -162,9 +162,10 @@ const UNBREAKABLE_TEXT_EVERY = 0.6;
 const spartanCap = n => bl('spartans') && n > 0 ? Math.max(1, Math.floor(n / 2)) : n;
 Object.assign(UNIT_TYPES, {
     // 精兵少而貴：一張卡只多 2 個人，有幾個人只看兵卡疊幾張
-    Shieldman: { school: 'shieldwall', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.shieldman, Cls: () => Shieldman, name: '盾兵', img: 'soldier_shield.png' },
-    Spearman: { school: 'phalanx', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.spearman, Cls: () => Spearman, name: '長槍兵', img: 'soldier_spear.png' },
-    Crossbowman: { school: 'crossbow', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.crossbowman, Cls: () => Crossbowman, name: '弩手', img: 'soldier_crossbow.png' },
+    // face：左邊兵種頭像對準頭（見 UNIT_FACE_DEFAULT）
+    Shieldman: { school: 'shieldwall', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.shieldman, Cls: () => Shieldman, name: '盾兵', img: 'soldier_shield.png', face: [50, 5, 150] },
+    Spearman: { school: 'phalanx', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.spearman, Cls: () => Spearman, name: '長槍兵', img: 'soldier_spear.png', face: [50, 5, 150] },
+    Crossbowman: { school: 'crossbow', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.crossbowman, Cls: () => Crossbowman, name: '弩手', img: 'soldier_crossbow.png', face: [50, 5, 150] },
 });
 
 CLASSES.warrior = {

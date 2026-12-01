@@ -108,7 +108,8 @@ Object.assign(UNIT_TYPES, {
     Traps: { cfg: () => CONFIG.traps, Cls: () => null, name: '陷阱', img: iconDataUrl('trapper'), upgradeOnly: true },
     Companion: {
         school: 'wildfriends', card: { cap: 1, capPer: 1, every: 8 },
-        cfg: () => CONFIG.companion, Cls: () => Companion, name: '夥伴', img: 'spirit_fox.png',
+        // face：左邊兵種頭像對準頭（側身，頭在右上，見 UNIT_FACE_DEFAULT）
+        cfg: () => CONFIG.companion, Cls: () => Companion, name: '夥伴', img: 'spirit_fox.png', face: [100, 25, 200],
     },
 });
 

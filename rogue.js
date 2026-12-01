@@ -123,7 +123,7 @@ Object.assign(UNIT_TYPES, {
     Venom: { cfg: () => CONFIG.venom, Cls: () => null, name: '毒', img: iconDataUrl('venomschool'), upgradeOnly: true },
     Shadow: {
         school: 'shadowschool', card: { cap: 1, capPer: 1, every: 6 },
-        cfg: () => CONFIG.shadowClone, Cls: () => ShadowClone, name: '影', img: 'rogue.png',
+        cfg: () => CONFIG.shadowClone, Cls: () => ShadowClone, name: '影', img: 'rogue.png', face: [50, 8, 150],
     },
 });
 
