@@ -655,37 +655,40 @@ const BLESSINGS = {
     soulGaze: { school: DUO_SCHOOL, duo: ['eye', 'mage'], name: '靈視', legendary: true, max: 1, per: SOUL_GAZE_CHANCE, desc: b => `眼魔每次射擊有 ${pct(b.per)} 機率多射出一發法師的魂彈` },
     wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'nova'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
     soulSiphon: { school: 'mage', name: '吸魂之軀', legendary: true, max: 1, per: 1, desc: b => `每撿一顆經驗，法師回 ${b.per} 血` },
-    twinSummon: { school: 'soul', name: '雙生召喚', legendary: true, needsSummon: true, max: 1, per: 0.3, desc: b => `補兵時 ${pct(b.per)} 機率多補一隻` },
-    midas: { school: 'soul', name: '點金', legendary: true, max: 1, per: 0.15, desc: b => `擊殺時 ${pct(b.per)} 掉落三倍經驗` },
+    levelRally: { school: 'soul', name: '魂之號召', legendary: true, needsSummon: true, max: 1, per: 1, desc: () => '每升一級，所有兵種當場補滿' },
+    soulShock: { school: 'soul', name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，身邊炸一圈靈魂衝擊，削掉怪 ${pct(SOUL_SHOCK_HP)} 血（首領 ${pct(SOUL_SHOCK_BOSS_HP)}）` },
 };
 // 卡片、暫停選單、飄字的圖示：有寫 icon 的用它，其他就是祝福自己的 id
 function blessIcon(id) { return BLESSINGS[id].icon || id; }
 
-// ---------- 流派與稀有祝福：每個流派一張稀有祝福（res 兩段效果合在一張），三選一時偶爾出現 ----------
+// ---------- 流派與稀有祝福：每個流派一張稀有祝福，三選一時偶爾出現 ----------
+// 稀有、傳說都要是「玩法變了」：一張只講一件事、看得到；不是加數字，也不是把一般祝福或別張卡的效果拼在一起
 // 專精一條路要有爆發點，不然 27 張各加一點數字，選哪張都差不多。爆發點做成「低機率出現的稀有卡」而不是「疊到幾層自動觸發」：
 // 不用另外學一套計數規則，而且稀有卡常常不是自己在走的流派 —— 拿了就想把靈魂多花在那個兵種上，跟配兵直接連在一起
+// 稀有祝福與傳說的實際數值（SCHOOLS、BLESSINGS 的說明文字跟著這裡寫）。
+// 稀有、傳說都要是「玩法變了」：一張卡只講一件事，不拿一般祝福的數字或別張卡拼起來（見 SCHOOLS 上面的說明）
+// 斬首（骷髏）：砍到血量剩這個比例以下的怪直接倒下
+const SKEL_EXECUTE_HP = 0.2;
+// 魂彈分裂（法師）：分裂幾顆、每顆幾成傷害、找多遠內的怪
+const RES_SOUL_SPLIT = 3, RES_SOUL_SPLIT_SHARE = 0.5, RES_SOUL_SPLIT_RANGE = 140;
+// 冥鏈（怨靈）：每隻怨靈連到最近的那隻（太遠不連）；鏈上的怪每秒吃怨靈爆炸傷害的幾成，每 WRAITH_CHAIN_TICK 秒結算一次
+const WRAITH_CHAIN_RANGE = 260, WRAITH_CHAIN_DPS = 0.6, WRAITH_CHAIN_TICK = 0.25, WRAITH_CHAIN_HALF_WIDTH = 8;
+// 魂震（經驗的傳說）：每撿幾顆經驗炸一次、多大、削掉怪最大血量的幾成（首領只削這麼多）。
+// 用血量比例不用固定傷害：經驗流派每個職業都拿得到，各職業的傷害數字差很多
+const SOUL_SHOCK_EVERY = 30, SOUL_SHOCK_RADIUS = 110, SOUL_SHOCK_HP = 0.25, SOUL_SHOCK_BOSS_HP = 0.03;
 // 眼魔的稀有祝福「死光」：每攻擊 EYE_RAY_EVERY 次多射一道直線光束，線上的怪每隻吃 EYE_RAY_DAMAGE 倍攻擊（見 fireDeathRay）。
 // 眼魔流派已經有「多射一發」「彈射」「炸開」，貫穿一整條線是另一種形狀，不是把那幾張再拼一次
 const EYE_RAY_EVERY = 3, EYE_RAY_DAMAGE = 3, EYE_RAY_LENGTH = 320, EYE_RAY_HALF_WIDTH = 10;
 const SCHOOLS = {
-    skel: { name: '骷髏', img: 'skeleton_warrior.png', color: '#ECEFF1', rareFx: [{ name: '骨潮', desc: '骷髏攻速 +25%' }, { name: '不滅骨軍', desc: '骷髏陣亡時 35% 當場重組' }] },
+    skel: { name: '骷髏', img: 'skeleton_warrior.png', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒（首領不會）` }] },
     eye: { name: '眼魔', img: 'eye_monster.png', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
-    wraith: { name: '怨靈', img: 'wraith.png', color: '#80CBC4', rareFx: [{ name: '冥域', desc: '怨靈光環範圍 +30%' }, { name: '哀嚎', desc: '怨靈每 3 秒脈衝，傷害 ×2' }] },
-    mage: { name: '法師', img: 'player.png', color: '#80DEEA', rareFx: [{ name: '魂彈連發', desc: '法師射速 +40%' }, { name: '魂彈分裂', desc: '魂彈命中時分裂出 2 顆小魂彈，射向附近的怪' }] },
-    nova: { name: '新星', icon: 'burst', color: '#CE93D8', rareFx: [{ name: '魂引', desc: '新星把地上的經驗全部吸過來' }, { name: '餘震', desc: '新星放完 1 秒後，原地再炸一次（一半傷害）' }] },
-    soul: { name: '經驗', icon: 'soulSchool', color: '#B2EBF2', rareFx: [{ name: '引力', desc: '拾取範圍 +60%' }, { name: '豐收', desc: '經驗 +30%' }] },
+    wraith: { name: '怨靈', img: 'wraith.png', color: '#80CBC4', rareFx: [{ name: '冥鏈', desc: '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' }] },
+    mage: { name: '法師', img: 'player.png', color: '#80DEEA', rareFx: [{ name: '魂彈分裂', desc: `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` }] },
+    nova: { name: '新星', icon: 'burst', color: '#CE93D8', rareFx: [{ name: '餘震', desc: '新星放完 1 秒後，原地再炸一次（一半傷害）' }] },
+    soul: { name: '經驗', icon: 'soulSchool', color: '#B2EBF2', rareFx: [{ name: '魂潮', desc: '每一波打完，地上的經驗全部飛到你身上' }] },
 };
-// 稀有祝福的實際數值（SCHOOLS 的說明文字跟著這裡寫）
-const RES_SKEL_ATK_SPEED = 0.25;
-const RES_SKEL_REVIVE = 0.35, RES_SKEL_REVIVE_HP = 0.5;
-const RES_WRAITH_RADIUS = 1.3;
-const RES_WRAITH_PULSE_MULT = 2;
-const RES_MAGE_RATE = 1.4;
-const RES_SOUL_SPLIT = 2, RES_SOUL_SPLIT_SHARE = 0.5, RES_SOUL_SPLIT_RANGE = 140;
 // 餘震：新星放完幾秒後再炸、傷害是新星的幾成
 const RES_AFTERSHOCK_DELAY = 1, RES_AFTERSHOCK_SHARE = 0.5;
-const RES_MAGNET = 0.6;
-const RES_SOULS = 0.3;
 function schoolPoints(school) {
     if (school === ARMY_SCHOOL || school === DUO_SCHOOL || school === UNIT_SCHOOL) return 0;
     let n = 0;
@@ -722,6 +725,7 @@ function gainXp(amount) {
 }
 function onHeroLevelUp() {
     syncUnitLevels();
+    if (bl('levelRally')) rallyArmy();
     const p = gameState.player;
     spawnFloatText(p.pos.x, p.pos.y - 34, `Lv ${gameState.heroLevel}`, '#FFD54F', 18, 1.2);
     spawnParticles(p.pos.x, p.pos.y, '#FFD54F', 18, 110, 0.6, 3);
@@ -841,7 +845,6 @@ function buildRareBlessings() {
 // 傳說的細部數值（說明文字只講會影響選擇的那一個數）
 const GIANT_STAT_MULT = 3;
 const GIANT_SCALE_MULT = 1.6;
-const MIDAS_MULT = 3;
 // 一般波次的三選一也有這個機率出一張傳說（首領波則是保證一張）
 const BONE_BURST_RADIUS = 40;
 
@@ -1220,7 +1223,7 @@ function renderAchievements() {
 }
 
 function getMagnetRadius() {
-    return CONFIG.player.magnetRadius * (1 + blessVal('magnet') + metaVal('pickupRange') + (rareLv('soul') >= 1 ? RES_MAGNET : 0));
+    return CONFIG.player.magnetRadius * (1 + blessVal('magnet') + metaVal('pickupRange'));
 }
 function novaRadius() { return CONFIG.nova.radius; }
 function getNovaCooldown() {
@@ -2240,13 +2243,13 @@ class Player extends GameObject {
         });
         if (!boltTargets.length) return;
         if (boltTargets.length > shots) boltTargets.sort((a, b) => a.d - b.d);
-        this.boltT = P.boltInterval / (rareLv('mage') >= 1 ? RES_MAGE_RATE : 1);
+        this.boltT = P.boltInterval;
         const dmg = P.boltDamage * (1 + blessVal('soulBlade'));
         const tip = this.staffTip();
         const n = Math.min(shots, boltTargets.length);
         for (let i = 0; i < n; i++) {
             const pr = getProjectileFromPool();
-            pr.init(tip.x, tip.y, boltTargets[i].m, P.bolt, dmg, rareLv('mage') >= 2 ? soulSplitOwner : null, 0, bl('soulfire') > 0);
+            pr.init(tip.x, tip.y, boltTargets[i].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null, 0, bl('soulfire') > 0);
             // 多發時扇形散開、一發時隨機偏一點，再由追蹤彎回目標：看起來是「放出去的魂」而不是直線射擊
             const spread = n > 1 ? (i / (n - 1) - 0.5) * SOUL_BOLT_FAN * 2 : randomInRange(-SOUL_BOLT_WOBBLE, SOUL_BOLT_WOBBLE);
             const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
@@ -2429,8 +2432,7 @@ class SummonUnit extends GameObject {
         let attack = (this.config.baseAttack > 0) ? (this.config.baseAttack * multiplier) : 0;
         if (type === 'SkeletonWarrior') attack *= 1 + blessVal('boneBlade');
         this.attack = attack;
-        this.attackSpeed = this.config.attackSpeed * (type === 'EyeMonster' ? 1 + blessVal('frenzyEye') : 1)
-            * (type === 'SkeletonWarrior' && rareLv('skel') >= 1 ? 1 + RES_SKEL_ATK_SPEED : 1);
+        this.attackSpeed = this.config.attackSpeed * (type === 'EyeMonster' ? 1 + blessVal('frenzyEye') : 1);
         this.moveSpeed = this.config.moveSpeed * (type === 'SkeletonWarrior' ? 1 + blessVal('swiftBones') : 1);
 
         if (this.config.type === 'EyeMonster') {
@@ -2441,8 +2443,7 @@ class SummonUnit extends GameObject {
         this.attackRangeSq = this.attackRange * this.attackRange;
 
         if (this.config.type === 'Wraith') {
-            // 怨靈稀有祝福的光環範圍乘在封頂之後：拿到它才突破單隻光環的上限
-            this.slowRadius = Math.min(this.config.slowRadiusMax, this.config.slowRadiusBase + (this.level * this.config.slowRadiusUpgrade)) * (rareLv('wraith') >= 1 ? RES_WRAITH_RADIUS : 1);
+            this.slowRadius = Math.min(this.config.slowRadiusMax, this.config.slowRadiusBase + (this.level * this.config.slowRadiusUpgrade));
             this.slowAmount = this.config.slowAmountBase + (this.level * this.config.slowAmountUpgrade);
             this.slowAmount = Math.min(this.slowAmount, this.config.slowAmountMax);
             this.slowRadiusSq = this.slowRadius * this.slowRadius;
@@ -2863,6 +2864,13 @@ class SummonUnit extends GameObject {
             if (mainTarget.gazedUntil > worldTime) dmg = Math.round(dmg * (1 + blessVal('weakGaze')));
             mainTarget.takeDamage(dmg);
             this.healFromDamage(dmg);
+            // 稀有祝福「斬首」：砍完還剩一點血的直接倒下（直接倒，不經過受傷減免：骨盾衛兵的盾陣也擋不住）
+            if (rareLv('skel') >= 1 && mainTarget.isAlive && !(mainTarget instanceof BossMonster) && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
+                gameState.visualEffects.push(new ExecuteEffect(mainTarget.pos, mainTarget.pos.x >= this.pos.x ? 1 : -1));
+                spawnParticles(mainTarget.pos.x, mainTarget.pos.y, EXECUTE_COLORS.shard, EXECUTE_SHARDS, 120, 0.45, 3);
+                mainTarget.currentHealth = 0;
+                mainTarget.die();
+            }
             if (this.inWraithAura && bl('ghostfireBones')) ghostfireBurst(mainTarget.pos, dmg * GHOSTFIRE_SHARE);
             const splash = blessVal('cleave');
             if (splash > 0) {
@@ -2916,13 +2924,6 @@ class SummonUnit extends GameObject {
 
     die() {
         if (!this.isAlive) return;
-        const reviveChance = this.config.type === 'SkeletonWarrior' && rareLv('skel') >= 2 ? RES_SKEL_REVIVE : 0;
-        if (reviveChance > 0 && !this.revived && Math.random() < reviveChance) {
-            this.revived = true;
-            this.currentHealth = Math.round(this.maxHealth * RES_SKEL_REVIVE_HP);
-            spawnParticles(this.pos.x, this.pos.y, '#B2EBF2', 10, 60, 0.5);
-            return;
-        }
         this.isAlive = false;
         onSummonDeath(this);
         spawnParticles(this.pos.x, this.pos.y, '#B0BEC5', 10, 70, 0.45);
@@ -3083,21 +3084,6 @@ class Wraith extends SummonUnit {
 
     update(deltaTime, monsters, otherSummons, player) {
         super.update(deltaTime, monsters, otherSummons, player);
-        // 稀有祝福「哀嚎」：怨靈定時脈衝
-        if (!this.isAlive || rareLv('wraith') < 2) return;
-        this.pulseTimer = (this.pulseTimer ?? Math.random() * WRAITH_PULSE_EVERY) - deltaTime;
-        if (this.pulseTimer > 0) return;
-        this.pulseTimer = WRAITH_PULSE_EVERY;
-        if (!monsterGrid.anyWithin(this.pos, this.slowRadius)) return;
-        const dmg = Math.round(this.explosionDamage() * WRAITH_PULSE_SHARE * RES_WRAITH_PULSE_MULT);
-        monsterGrid.forEachInRadius(this.pos, this.slowRadius, m => {
-            const dSq = distanceSq(this.pos, m.pos);
-            if (m.isAlive && dSq <= this.slowRadiusSq) afterDelay(novaRingReach(Math.sqrt(dSq), this.slowRadius), () => { if (m.isAlive) m.takeDamage(dmg); });
-        });
-        if (gameState.visualEffects.length < ambientEffectCap()) {
-            gameState.visualEffects.push(new NovaEffect(this.pos, this.slowRadius, PULSE_EFFECT_COLORS));
-        }
-        Sfx.play('pulse');
     }
 
     die() {
@@ -3230,7 +3216,94 @@ function drawGazeMark(ctx, m) {
     ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 }
+// ---------- 稀有祝福「冥鏈」：每隻怨靈連到最近的那隻，鏈上的怪持續受傷 ----------
+// 每格重算（怨靈少）；畫的時候用同一份，看到的鏈就是會打人的鏈
+function updateWraithChains(wraiths, dt) {
+    const chains = [];
+    gameState.wraithChains = chains;
+    if (rareLv('wraith') < 1 || wraiths.length < 2) return;
+    const seen = new Set(), rSq = WRAITH_CHAIN_RANGE * WRAITH_CHAIN_RANGE;
+    for (const w of wraiths) {
+        let best = null, bd = rSq;
+        for (const o of wraiths) { if (o === w) continue; const d = distanceSq(w.pos, o.pos); if (d < bd) { bd = d; best = o; } }
+        if (!best) continue;
+        const a = wraiths.indexOf(w), b = wraiths.indexOf(best), key = a < b ? `${a},${b}` : `${b},${a}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        chains.push([w, best]);
+    }
+    gameState.chainTick = (gameState.chainTick || 0) + dt;
+    if (gameState.chainTick < WRAITH_CHAIN_TICK) return;
+    gameState.chainTick -= WRAITH_CHAIN_TICK;
+    for (const [a, b] of chains) {
+        const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        const dmg = Math.round((a.explosionDamage() + b.explosionDamage()) / 2 * WRAITH_CHAIN_DPS * WRAITH_CHAIN_TICK);
+        const mid = { x: (a.pos.x + b.pos.x) / 2, y: (a.pos.y + b.pos.y) / 2 };
+        monsterGrid.forEachInRadius(mid, len / 2 + WRAITH_CHAIN_HALF_WIDTH, m => {
+            if (!m.isAlive) return false;
+            const tx = m.pos.x - a.pos.x, ty = m.pos.y - a.pos.y, along = tx * ux + ty * uy;
+            if (along < 0 || along > len || Math.abs(tx * -uy + ty * ux) > WRAITH_CHAIN_HALF_WIDTH + m.radius) return false;
+            m.takeDamage(dmg);
+            if (gameState.particles.length < particleCap()) spawnParticles(m.pos.x, m.pos.y, WRAITH_CHAIN_COLORS.link, 2, 50, 0.3, 2);
+            return false;
+        });
+    }
+}
+// 冥鏈的樣子：一串青綠色的鏈環，鏈上有一顆顆光點從一頭流到另一頭；外面一層淡淡的光
+const WRAITH_CHAIN_COLORS = { glow: 'rgba(77, 182, 172, 0.25)', link: '#80CBC4', light: '#E0F2F1' };
+const WRAITH_CHAIN_LINK = 9, WRAITH_CHAIN_FLOW = 60;
+function drawWraithChains(ctx) {
+    const chains = gameState.wraithChains;
+    if (!chains || !chains.length) return;
+    ctx.save();
+    for (const [a, b] of chains) {
+        if (!inView(a.pos) && !inView(b.pos)) continue;
+        const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = WRAITH_CHAIN_COLORS.glow; ctx.lineWidth = WRAITH_CHAIN_HALF_WIDTH * 2;
+        ctx.beginPath(); ctx.moveTo(a.pos.x, a.pos.y); ctx.lineTo(b.pos.x, b.pos.y); ctx.stroke();
+        // 鏈環：橢圓一個橫、一個豎地交錯，沿著鏈的方向排
+        const ang = Math.atan2(dy, dx);
+        for (let s = WRAITH_CHAIN_LINK, i = 0; s < len - WRAITH_CHAIN_LINK / 2; s += WRAITH_CHAIN_LINK, i++) {
+            const x = a.pos.x + ux * s, y = a.pos.y + uy * s;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+            ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.ellipse(0, 0, WRAITH_CHAIN_LINK * 0.62, i % 2 ? 1.6 : 3.4, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = WRAITH_CHAIN_COLORS.link; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.ellipse(0, 0, WRAITH_CHAIN_LINK * 0.62, i % 2 ? 1.6 : 3.4, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
+        // 流動的光點
+        ctx.fillStyle = WRAITH_CHAIN_COLORS.light;
+        const off = (worldTime * WRAITH_CHAIN_FLOW) % (WRAITH_CHAIN_LINK * 4);
+        for (let s = off; s < len; s += WRAITH_CHAIN_LINK * 4) {
+            ctx.beginPath(); ctx.arc(a.pos.x + ux * s, a.pos.y + uy * s, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+function soulShock(pos) {
+    const rSq = SOUL_SHOCK_RADIUS * SOUL_SHOCK_RADIUS;
+    monsterGrid.forEachInRadius(pos, SOUL_SHOCK_RADIUS, m => {
+        if (!m.isAlive || distanceSq(m.pos, pos) > rSq) return false;
+        m.takeDamage(m.maxHealth * (m instanceof BossMonster ? SOUL_SHOCK_BOSS_HP : SOUL_SHOCK_HP));
+        return false;
+    });
+    gameState.visualEffects.push(new SoulShockEffect(pos));
+}
+// 魂之號召（經驗的傳說）：升級那一下，每種學會的兵當場補到上限
+function rallyArmy() {
+    for (const t of classDef().cards) {
+        const n = unitStacks(t);
+        if (!n || UNIT_TYPES[t].upgradeOnly) continue;
+        const missing = summonCap(t, n) - gameState.units[t].count;
+        for (let i = 0; i < missing && !summonBlocked(t); i++) spawnUnit(t);
+    }
+    const p = gameState.player;
+    spawnFloatText(p.pos.x, p.pos.y - 50, BLESSINGS.levelRally.name, '#B39DDB', 15, 1, 'levelRally');
+}
 function drawNecroWorld(ctx) {
+    drawWraithChains(ctx);
     if (bl('weakGaze')) for (const m of gameState.monsters) if (m.isAlive && m.gazedUntil > worldTime && inView(m.pos)) drawGazeMark(ctx, m);
     for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'possess' && inView(m.pos)) drawPossessed(ctx, m);
 }
@@ -3864,6 +3937,10 @@ class SoulOrb {
             if (this.value >= c.floatTextMinValue) spawnFloatText(player.pos.x, player.pos.y - 20, `+${formatNumberK(this.value)}`, '#80DEEA');
             updateUI();
             player.absorbGlow = Math.min(1.5, player.absorbGlow + ABSORB_GLOW_PER_ORB);
+            if (bl('soulShock') && (gameState.soulShockOrbs = (gameState.soulShockOrbs || 0) + 1) >= SOUL_SHOCK_EVERY) {
+                gameState.soulShockOrbs = 0;
+                soulShock(player.pos);
+            }
             if (bl('soulSiphon') && player.currentHealth < player.maxHealth) {
                 player.currentHealth = Math.min(player.maxHealth, player.currentHealth + BLESSINGS.soulSiphon.per);
             }
@@ -4271,17 +4348,12 @@ class Monster extends GameObject {
         const ev = getWaveEvent();
         const cls = classDef();
         if (cls.onMonsterKill) cls.onMonsterKill(this);
-        const souls = this.soulValue() * (cls.soulMult ? cls.soulMult(this) : 1) * (1 + blessVal('soulHarvest') + (rareLv('soul') >= 2 ? RES_SOULS : 0)) * (1 + metaVal('soulAffinity')) * (ev && ev.soulMult ? ev.soulMult : 1) * (1 + waveSoulBonus()) * runMods().soulMult
+        const souls = this.soulValue() * (cls.soulMult ? cls.soulMult(this) : 1) * (1 + blessVal('soulHarvest')) * (1 + metaVal('soulAffinity')) * (ev && ev.soulMult ? ev.soulMult : 1) * (1 + waveSoulBonus()) * runMods().soulMult
             + gameState.soulCarry;
         const whole = Math.floor(souls);
         gameState.soulCarry = souls - whole;
         if (type === 'Thief') thiefJackpot(this.pos, whole);
         else dropSouls(this.pos.x, this.pos.y, whole);
-        // 傳說「點金」：偶爾整隻變成金子
-        if (bl('midas') && Math.random() < BLESSINGS.midas.per) {
-            dropSouls(this.pos.x, this.pos.y, Math.max(1, whole) * (MIDAS_MULT - 1));
-            spawnParticles(this.pos.x, this.pos.y, '#FFD54F', 14, 110, 0.6, 3);
-        }
         if (!(this instanceof BossMonster) && Math.random() < blessVal('raiseDead') && gameState.player) {
             gameState.summons.push(new SkeletonWarrior(this.pos.x, this.pos.y, gameState.units.SkeletonWarrior.level, gameState.player));
             gameState.units.SkeletonWarrior.count++;
@@ -7288,6 +7360,8 @@ function checkWaveEndCondition() {
         gameState.betweenWaves = true;
         gameState.timeToNextWave = CONFIG.wave.betweenTime;
         gameState.waveEvent = null;
+        // 稀有祝福「魂潮」：打完一波，地上的經驗全部飛過來
+        if (rareLv('soul') >= 1) for (const o of gameState.orbs) o.attracted = true;
         // 下一波有新威脅：在開戰前這段倒數介紹，開戰時橫幅剛好收掉。等開戰才講的話，怪已經衝過來了橫幅還擋在畫面中間
         const next = getNewcomer(gameState.currentWave + 1);
         if (next) showBanner({ text: next.name, sub: `新威脅 · ${next.hint}`, color: next.color, life: CONFIG.wave.betweenTime, icon: next.icon, look: next.look, hold: true });
@@ -7752,6 +7826,56 @@ const NOVA_EFFECT_COLORS = { fill: '156, 39, 176', stroke: '225, 190, 231' };
 const EYE_BLAST_COLORS = { fill: '255, 179, 0', stroke: '255, 236, 179' };
 // 眼睛只閃一下（EYE_BLAST_EYE_TIME 內睜開又淡掉）、比爆炸範圍小很多：打得激烈時一秒好幾十發，眼睛大或停久會蓋住整群怪
 const EYE_BLAST_TIME = 0.35, EYE_BLAST_EASE = 3, EYE_BLAST_EYE_TIME = 0.22, EYE_BLAST_EYE_SIZE = 0.42;
+// 斬首（骷髏的稀有祝福）：一把骨鐮從上往下劈過目標，新月形的刀光掃過去再淡掉
+const EXECUTE_TIME = 0.35, EXECUTE_SWEEP = 0.12, EXECUTE_R = 26, EXECUTE_SHARDS = 8;
+const EXECUTE_COLORS = { blade: '#F1EAD6', edge: '#FFFFFF', shard: '#E0D6BC' };
+class ExecuteEffect extends TimedEffect {
+    constructor(pos, dir) { super(pos, EXECUTE_TIME); this.dir = dir; }
+    draw(ctx) {
+        if (!this.isAlive) return;
+        const age = this.duration - this.life, sweep = Math.min(1, age / EXECUTE_SWEEP), fade = 1 - Math.max(0, age - EXECUTE_SWEEP) / (this.duration - EXECUTE_SWEEP);
+        const { x, y } = this.pos, R = EXECUTE_R;
+        // 從左上（朝右砍時）掃到右下：刀光是一道新月，外緣弧比內緣弧大
+        const a0 = -Math.PI * 0.85, a1 = a0 + Math.PI * 1.1 * sweep;
+        ctx.save();
+        ctx.translate(x, y); ctx.scale(this.dir, 1);
+        ctx.globalAlpha = fade;
+        ctx.beginPath();
+        ctx.arc(0, 0, R, a0, a1);
+        ctx.arc(R * 0.18, R * 0.18, R * 0.72, a1, a0, true);
+        ctx.closePath();
+        ctx.fillStyle = EXECUTE_COLORS.blade; ctx.fill();
+        ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = EXECUTE_COLORS.edge; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, R - 2, a0 + 0.1, a1); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 魂震（經驗的傳說）：一圈青色的震波擴開，十團靈魂火往外飛
+const SOUL_SHOCK_TIME = 0.5, SOUL_SHOCK_WISPS = 10;
+const SOUL_SHOCK_COLORS = { ring: '#62DBE2', wisp: '#D6FBFB' };
+class SoulShockEffect extends TimedEffect {
+    constructor(pos) { super(pos, SOUL_SHOCK_TIME); }
+    draw(ctx) {
+        if (!this.isAlive) return;
+        const k = 1 - this.life / this.duration, e = 1 - (1 - k) ** 2, R = SOUL_SHOCK_RADIUS * e, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = SOUL_SHOCK_COLORS.ring; ctx.lineWidth = 6 * (1 - k) + 1.5;
+        ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+        // 靈魂火：尖頭朝外的水滴，跟著震波一起往外
+        for (let i = 0; i < SOUL_SHOCK_WISPS; i++) {
+            const a = i / SOUL_SHOCK_WISPS * Math.PI * 2, wx = x + Math.cos(a) * R * 0.92, wy = y + Math.sin(a) * R * 0.92, s = 7 * (1 - k * 0.5);
+            ctx.save(); ctx.translate(wx, wy); ctx.rotate(a + Math.PI / 2);
+            ctx.beginPath(); ctx.moveTo(0, -s * 1.8); ctx.quadraticCurveTo(s, 0, 0, s); ctx.quadraticCurveTo(-s, 0, 0, -s * 1.8); ctx.closePath();
+            ctx.fillStyle = SOUL_SHOCK_COLORS.ring; ctx.fill();
+            ctx.fillStyle = SOUL_SHOCK_COLORS.wisp;
+            ctx.beginPath(); ctx.arc(0, s * 0.1, s * 0.45, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+}
 // 死光（眼魔的稀有祝福）：朝目標射出一道 EYE_RAY_LENGTH 長的光束，線上的怪全部打到（含破綻凝視的標記）
 function fireDeathRay(owner, target, dmg) {
     const from = owner.pos, d = normalizeVector({ x: target.pos.x - from.x, y: target.pos.y - from.y });
@@ -7866,8 +7990,6 @@ class RicochetEffect extends TimedEffect {
 }
 // 爆裂魔眼與魂火的爆炸半徑、彈射（眼魔、弩手、飛刀）找下一隻的距離
 const BOLT_BLAST_RADIUS = 28, BOLT_BOUNCE_RANGE = 90;
-// 哀嚎：怨靈每幾秒脈衝一次、傷害是怨靈爆炸的幾成（再乘 RES_WRAITH_PULSE_MULT）
-const WRAITH_PULSE_EVERY = 3, WRAITH_PULSE_SHARE = 0.3;
 // 被削弱的怪（刺客傳說「枕邊匕首」）攻擊力少這麼多
 const MONSTER_WEAKEN = 0.25;
 const PULSE_EFFECT_COLORS = { fill: '77, 182, 172', stroke: '178, 223, 219' };
@@ -8075,8 +8197,7 @@ function novaBlast(share, main) {
         const live = gameState.summons, step = Math.max(1, Math.floor(live.length / FRENZY_SPARK_SUMMONS));
         for (let i = 0; i < live.length; i += step) if (live[i].isAlive) spawnParticles(live[i].pos.x, live[i].pos.y, FRENZY_SPARK_COLOR, 3, 60, 0.5, 3);
     }
-    if (rareLv('nova') >= 1) for (const o of gameState.orbs) o.attracted = true;
-    if (rareLv('nova') >= 2) gameState.novaPending.push({ t: RES_AFTERSHOCK_DELAY, share: RES_AFTERSHOCK_SHARE, main: false });
+    if (rareLv('nova') >= 1) gameState.novaPending.push({ t: RES_AFTERSHOCK_DELAY, share: RES_AFTERSHOCK_SHARE, main: false });
     if (bl('corpseBlast')) detonateBonePiles(p.pos);
     if (bl('wailingNova')) wailingNova(dmg * WAILING_NOVA_SHARE);
 }
@@ -8927,10 +9048,7 @@ function spawnUnit(type) {
         gameState.totalSummons[type]++;
         return;
     }
-    // 傳說「雙生召喚」：有機率多補一隻，多補的那隻冒金光
-    const twin = bl('twinSummon') > 0 && Math.random() < BLESSINGS.twinSummon.per;
-    for (let n = 0; n < (twin ? 2 : 1); n++) {
-        if (n && summonBlocked(type)) break;
+    {
         const spawnPos = gameState.player.getSummonPosition();
         const summon = new SummonClass(spawnPos.x, spawnPos.y, level, gameState.player);
         // 傳說「巨骨」：骷髏每第 N 隻是巨人
@@ -8940,7 +9058,7 @@ function spawnUnit(type) {
         }
         gameState.summons.push(summon);
         stats().summons++;
-        spawnParticles(spawnPos.x, spawnPos.y, n ? '#FFD54F' : '#7E57C2', 12, 70, 0.5);
+        spawnParticles(spawnPos.x, spawnPos.y, '#7E57C2', 12, 70, 0.5);
         gameState.totalSummons[type]++;
         unit.count++;
     }
@@ -9391,7 +9509,8 @@ function loadGameState() {
 
         gameState.totalSummons = { ...emptySummonStats(), ...loadedState.totalSummons };
         gameState.totalKills = { ...emptyKillStats(), ...loadedState.totalKills };
-        gameState.blessings = loadedState.blessings ?? {};
+        // 拿掉或改名的祝福丟掉：舊存檔裡的 id 在新版找不到，留著會在顯示祝福的地方出錯
+        gameState.blessings = Object.fromEntries(Object.entries(loadedState.blessings ?? {}).filter(([id]) => BLESSINGS[id]));
         refreshRareTiers();
         gameState.banished = loadedState.banished ?? [];
         gameState.revivesLeft = loadedState.revivesLeft ?? metaVal('revive');
@@ -9577,6 +9696,7 @@ function updateGame(deltaTime) {
     }
     gameState.wraithBuffRadius = wraithBuffRadius;
     wraithGrid.rebuild(wraiths);
+    updateWraithChains(wraiths, deltaTime);
     summonGrid.rebuild(gameState.summons);
     const targetable = classDef().targetableSummons;
     summonCoarseGrid.rebuild(targetable ? targetable() : gameState.summons);
