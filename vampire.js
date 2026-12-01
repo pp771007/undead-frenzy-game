@@ -134,7 +134,7 @@ Object.assign(UNIT_TYPES, {
         summon: (level) => { const m = convertTarget(); if (m) { m.isAlive = false; raiseThrall(m, level); } },
     },
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
-    BloodBat: { school: 'bats', card: { cap: 4, capPer: 3, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.png', face: [75, 12, 200] },
+    BloodBat: { school: 'bats', card: { cap: 4, capPer: 3, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.png', face: [82, 5, 200] },
     BloodMagic: { cfg: () => CONFIG.bloodMagic, Cls: () => null, name: '血魔法', img: iconDataUrl('bloodmagic'), upgradeOnly: true },
 });
 
