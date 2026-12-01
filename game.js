@@ -1237,7 +1237,7 @@ const UNIT_TYPES = {
     // card：召喚卡的數字（見 SUMMON_CARD_DEFAULT）。骷髏是便宜的人海、眼魔中量、怨靈少而精
     // school：這種兵的流派，召喚卡學到之前那條流派的祝福不會出現（見 unitSchoolLocked）
     // face：左邊兵種頭像對準圖的哪裡、放多大（見 UNIT_FACE_DEFAULT）
-    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 2, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.png', face: [50, 8, 150] },
+    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 2, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.png', face: [60, 0, 150] },
     Wraith: { school: 'wraith', card: { cap: 2, capPer: 1, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.png', face: [50, 15, 130] },
     EyeMonster: { school: 'eye', card: { cap: 3, capPer: 1, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.png', face: [50, 25, 120] },
 };
@@ -9018,7 +9018,7 @@ function updateUltChip() {
     if (el.dataset.fill !== fill) { el.dataset.fill = fill; el.style.setProperty('--fill', `${fill}%`); }
     el.classList.toggle('soon', cd > 0 && cd <= ULT_SOON && !gameState.betweenWaves);
 }
-// 頭像對準圖的哪裡：[左右 %, 上下 %, 放大 %]（CSS background-position／size）。每種兵在 UNIT_TYPES 的 face 各自寫（圖的構圖都不同：
+// 頭像對準圖的哪裡：[左右 %, 上下 %, 放大 %]（CSS background-position／size：左右加大 = 圖往左移、上下減小 = 圖往下移，可以超過 0～100）。每種兵在 UNIT_TYPES 的 face 各自寫（圖的構圖都不同：
 // 站著的角色頭在上方正中、側身的四腳動物頭在右上、圖示整張放）；沒寫的照這組
 const UNIT_FACE_DEFAULT = [50, 15, 125];
 // 左邊的兵種頭像（只列學會的兵）：現在幾隻／最多幾隻；沒滿時頭像上的暗色像時鐘一樣轉回來，轉完補一隻，補到時彈一下
