@@ -421,7 +421,7 @@ const CONFIG = {
         imageName: 'basic_melee', art: 'soul_devourer', imgScaleMultiplier: 5, artScale: 3.2, tint: '#33691E', tintStrength: 0.6,
         attackRange: 20, attackSpeed: 0.8, moveSpeed: 58, color: '#33691E',
         soulDrop: 4, waveSpeedIncreaseFactor: 0.006,
-        minWave: 9, waveInterval: 5,
+        minWave: 14, waveInterval: 5,
         // 去吃地上還沒被吸走的經驗：每吃 1 點，血量 +出生血量的 hpPerSoul、體型 +growPerSoul（封頂 +maxGrow）；
         // 打死原數吐回吃掉的。跟玩家搶經驗：牠吃得越多越硬、越難打回來，要嘛走過去撿、要嘛放大招一口氣打掉。
         // 不多吐：吐 1.5 倍時牠變成收入放大器（大軍腳下滿地經驗都被牠吃、殺掉多拿五成）
@@ -533,7 +533,7 @@ const CONFIG = {
     },
     waveEvents: {
         startWave: 6, chance: 0.3,
-        // 金魂竊賊不抽：抽的話每波只有 6%，一局可能來四次也可能一次都沒有。改成排程：第一次在 treasureFirst 波之間，
+        // 金魂竊賊不抽：抽的話每波只有 6%，一局可能來四次也可能一次都沒有。改成排程：第一次在 treasureFirst 波之間挑一波沒有新怪登場的（見 firstTreasureWave），
         // 之後每隔 treasureEvery 波（碰到首領波就延到下一波）；其他事件照 chance 抽
         treasureFirst: [6, 9], treasureEvery: [8, 10],
         list: {
@@ -7557,7 +7557,7 @@ function rollWaveEvent(wave) {
     const isBossWave = wave % CONFIG.wave.bossEvery === 0;
     if (wave < W.startWave || isBossWave) return null;
     const between = ([lo, hi]) => lo + Math.floor(Math.random() * (hi - lo + 1));
-    if (gameState.nextTreasureWave === undefined) gameState.nextTreasureWave = between(W.treasureFirst);
+    if (gameState.nextTreasureWave === undefined) gameState.nextTreasureWave = firstTreasureWave();
     if (wave >= gameState.nextTreasureWave) {
         gameState.nextTreasureWave = wave + between(W.treasureEvery);
         return 'treasure';
@@ -7566,6 +7566,18 @@ function rollWaveEvent(wave) {
     if (Math.random() >= W.chance) return null;
     const ids = Object.keys(W.list).filter(id => !W.list[id].scheduled);
     return ids[Math.floor(Math.random() * ids.length)];
+}
+// 竊賊第一次來也是在介紹一種新怪：挑 treasureFirst 這段裡沒有新怪登場的波；整段都有就排到之後第一個空的波
+function firstTreasureWave() {
+    const busy = new Set(monsterDebuts().values());
+    const free = (w) => !busy.has(w) && w % CONFIG.wave.bossEvery !== 0;
+    const [lo, hi] = CONFIG.waveEvents.treasureFirst;
+    const opts = [];
+    for (let w = lo; w <= hi; w++) if (free(w)) opts.push(w);
+    if (opts.length) return opts[Math.floor(Math.random() * opts.length)];
+    let w = hi + 1;
+    while (!free(w)) w++;
+    return w;
 }
 
 // 怪越來越密，靈魂跟著多一點：每波 +WAVE_SOUL_STEP，封頂 WAVE_SOUL_MAX。
@@ -7581,6 +7593,30 @@ function getEliteChance(wave) {
     return Math.min(E.chanceMax, E.chanceBase + E.chancePerWave * (wave - E.startWave));
 }
 
+const MONSTER_TYPES = [[CONFIG.fastMeleeMonster, FastMeleeMonster], [CONFIG.bloaterMonster, BloaterMonster], [CONFIG.armoredMeleeMonster, ArmoredMeleeMonster],
+[CONFIG.assassin, AssassinMonster], [CONFIG.spitter, SpitterMonster], [CONFIG.bloodEye, BloodEyeMonster],
+[CONFIG.gargoyle, GargoyleMonster], [CONFIG.soulDevourer, SoulDevourerMonster], [CONFIG.tombstone, TombstoneMonster], [CONFIG.slime, SlimeMonster], [CONFIG.bat, BatMonster],
+[CONFIG.witchDoctor, WitchDoctorMonster], [CONFIG.shieldGuard, ShieldGuardMonster], [CONFIG.corpseWorm, CorpseWormMonster],
+[CONFIG.gravePriest, GravePriestMonster]];
+const MONSTER_CFG = new Map(MONSTER_TYPES.map(([cfg, Cls]) => [Cls, cfg]));
+const ELITE_AFFIX_DEBUT = 'eliteAffix';
+// 每種怪第一次出現在哪一波（鍵是怪的類別；精英詞綴是 ELITE_AFFIX_DEBUT）。一波只介紹一種新東西，同時冒兩種新怪玩家記不住誰是誰：
+// 撞到同一波的往後延到下一個沒有新東西、也不是首領波的波。精英詞綴先佔位（掛詞綴的程式直接看 startWave），
+// 蝠潮詛咒的蝙蝠也先佔（詛咒寫明提早），被擠到的往後延
+function monsterDebuts() {
+    const fixed = [[ELITE_AFFIX_DEBUT, CONFIG.eliteAffix.startWave]];
+    if (runMods().batsEarly) fixed.push([BatMonster, BATS_EARLY_WAVE]);
+    const out = new Map(fixed), taken = new Set(fixed.map(([, w]) => w));
+    const rest = MONSTER_TYPES.filter(([, Cls]) => !out.has(Cls)).sort((a, b) => a[0].minWave - b[0].minWave);
+    for (const [cfg, Cls] of rest) {
+        let w = cfg.minWave;
+        while (taken.has(w) || w % CONFIG.wave.bossEvery === 0) w++;
+        taken.add(w);
+        out.set(Cls, w);
+    }
+    return out;
+}
+
 function buildWaveQueue(wave) {
     const W = CONFIG.wave;
     const isBossWave = wave % W.bossEvery === 0;
@@ -7593,18 +7629,14 @@ function buildWaveQueue(wave) {
     const classes = [];
     const add = (Cls, n) => { for (let i = 0; i < n; i++) classes.push(Cls); };
     add(BasicMeleeMonster, Math.round((W.basicBase + wave * W.basicPerWave) * factor));
-    [[CONFIG.fastMeleeMonster, FastMeleeMonster], [CONFIG.bloaterMonster, BloaterMonster], [CONFIG.armoredMeleeMonster, ArmoredMeleeMonster],
-    [CONFIG.assassin, AssassinMonster], [CONFIG.spitter, SpitterMonster], [CONFIG.bloodEye, BloodEyeMonster],
-    [CONFIG.gargoyle, GargoyleMonster], [CONFIG.soulDevourer, SoulDevourerMonster], [CONFIG.tombstone, TombstoneMonster], [CONFIG.slime, SlimeMonster], [CONFIG.bat, BatMonster],
-    [CONFIG.witchDoctor, WitchDoctorMonster], [CONFIG.shieldGuard, ShieldGuardMonster], [CONFIG.corpseWorm, CorpseWormMonster],
-    [CONFIG.gravePriest, GravePriestMonster]]
-        .forEach(([cfg, Cls]) => {
-            const early = Cls === BatMonster && cm.batsEarly;
-            const minWave = early ? BATS_EARLY_WAVE : cfg.minWave;
-            if (wave < minWave) return;
-            const typeMult = (Cls === BloaterMonster && ev && ev.bloaterMult ? ev.bloaterMult : 1) * (early ? 2 : 1) * (cfg.flockSize || 1);
-            add(Cls, Math.max(1, Math.round((1 + Math.floor((wave - minWave) / cfg.waveInterval)) * factor * typeMult)));
-        });
+    const debuts = monsterDebuts();
+    MONSTER_TYPES.forEach(([cfg, Cls]) => {
+        const debut = debuts.get(Cls);
+        if (wave < debut) return;
+        const early = Cls === BatMonster && cm.batsEarly;
+        const typeMult = (Cls === BloaterMonster && ev && ev.bloaterMult ? ev.bloaterMult : 1) * (early ? 2 : 1) * (cfg.flockSize || 1);
+        add(Cls, Math.max(1, Math.round((1 + Math.floor((wave - debut) / cfg.waveInterval)) * factor * typeMult)));
+    });
     for (let i = classes.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [classes[i], classes[j]] = [classes[j], classes[i]];
@@ -7649,26 +7681,27 @@ function updateSpawner(deltaTime) {
 
 // 新威脅第一次出現的那一波，開戰前的倒數改成介紹它：一句「看到什麼就做什麼」
 function getNewcomer(wave) {
-    const batWave = runMods().batsEarly ? BATS_EARLY_WAVE : CONFIG.bat.minWave;
-    // cfg：那隻怪的設定，名字與橫幅上的立繪都從那裡拿；精英詞綴不是一種怪，自己給名字、只用圖示
+    const debuts = monsterDebuts();
+    // key：怪的類別，名字與橫幅上的立繪從牠的設定拿；精英詞綴不是一種怪，自己給名字、只用圖示
     const list = [
-        { wave: CONFIG.assassin.minWave, cfg: CONFIG.assassin, hint: '腳下出現紅圈就快走開', color: '#EF9A9A' },
-        { wave: CONFIG.bloodEye.minWave, cfg: CONFIG.bloodEye, hint: '朝你射血彈，走動就躲得掉', color: '#FF8A80' },
-        { wave: CONFIG.soulDevourer.minWave, cfg: CONFIG.soulDevourer, hint: '會吃地上的經驗變大，快去撿走', color: '#80DEEA' },
-        { wave: CONFIG.gargoyle.minWave, cfg: CONFIG.gargoyle, hint: '專撲後排的遠程兵', color: '#B0BEC5' },
-        { wave: CONFIG.tombstone.minWave, cfg: CONFIG.tombstone, hint: '一直冒血狼，拆掉牠就換你招狼', color: '#A5D6A7' },
-        { wave: CONFIG.slime.minWave, cfg: CONFIG.slime, hint: '打死會分裂', color: '#E6EE9C' },
-        { wave: CONFIG.witchDoctor.minWave, cfg: CONFIG.witchDoctor, hint: '會幫怪物補血，先殺牠', color: '#AED581' },
-        { wave: batWave, cfg: CONFIG.bat, hint: '繞過大軍直撲你，邊走邊打', color: '#BCAAA4' },
-        { wave: CONFIG.shieldGuard.minWave, cfg: CONFIG.shieldGuard, hint: '保護身邊的怪，先殺牠', color: '#B0BEC5' },
-        { wave: CONFIG.spitter.minWave, cfg: CONFIG.spitter, hint: '別站進綠色毒池', color: POISON_LIGHT },
-        { wave: CONFIG.eliteAffix.startWave, name: '精英詞綴', hint: '綠光環繞的會分裂、冒火的會暴走', icon: 'eliteAffix', color: '#FFD54F' },
-        { wave: CONFIG.corpseWorm.minWave, cfg: CONFIG.corpseWorm, hint: '會從地底鑽出，紅圈出現就走開', color: '#BCAAA4' },
-        { wave: CONFIG.gravePriest.minWave, cfg: CONFIG.gravePriest, hint: '會把陣亡的手下變成敵人，先殺牠', color: '#69F0AE' },
+        { key: AssassinMonster, hint: '腳下出現紅圈就快走開', color: '#EF9A9A' },
+        { key: BloodEyeMonster, hint: '朝你射血彈，走動就躲得掉', color: '#FF8A80' },
+        { key: SoulDevourerMonster, hint: '會吃地上的經驗變大，快去撿走', color: '#80DEEA' },
+        { key: GargoyleMonster, hint: '專撲後排的遠程兵', color: '#B0BEC5' },
+        { key: TombstoneMonster, hint: '一直冒血狼，拆掉牠就換你招狼', color: '#A5D6A7' },
+        { key: SlimeMonster, hint: '打死會分裂', color: '#E6EE9C' },
+        { key: WitchDoctorMonster, hint: '會幫怪物補血，先殺牠', color: '#AED581' },
+        { key: BatMonster, hint: '繞過大軍直撲你，邊走邊打', color: '#BCAAA4' },
+        { key: ShieldGuardMonster, hint: '保護身邊的怪，先殺牠', color: '#B0BEC5' },
+        { key: SpitterMonster, hint: '別站進綠色毒池', color: POISON_LIGHT },
+        { key: ELITE_AFFIX_DEBUT, name: '精英詞綴', hint: '綠光環繞的會分裂、冒火的會暴走', icon: 'eliteAffix', color: '#FFD54F' },
+        { key: CorpseWormMonster, hint: '會從地底鑽出，紅圈出現就走開', color: '#BCAAA4' },
+        { key: GravePriestMonster, hint: '會把陣亡的手下變成敵人，先殺牠', color: '#69F0AE' },
     ];
-    const hit = list.find(n => n.wave === wave);
+    const hit = list.find(n => debuts.get(n.key) === wave);
     if (!hit) return null;
-    return { name: hit.cfg ? hit.cfg.name : hit.name, hint: hit.hint, icon: hit.icon, color: hit.color, look: hit.cfg ? monsterLook(hit.cfg) : null };
+    const cfg = MONSTER_CFG.get(hit.key);
+    return { name: cfg ? cfg.name : hit.name, hint: hit.hint, icon: hit.icon, color: hit.color, look: cfg ? monsterLook(cfg) : null };
 }
 
 function isFinalWave(wave) {
