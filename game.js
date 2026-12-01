@@ -272,7 +272,10 @@ const CONFIG = {
     // 首領的招式（見 BossMonster 的出招節奏）：一次只出一招，每招「前搖預警 → 出招 → 收招」。
     // 有預警圈的招，前搖（或飛行時間）用 telegraph() 照範圍算，見 TELEGRAPH_REACT
     // cd 冷卻秒數、windup 前搖、dmg 打召喚物（× 首領攻擊）、hp 打主角（× 主角最大生命，再乘 BOSS_TIER_HIT）、recover 收招後站著不動幾秒；
-    // reach／minRange 是主角（或首領當下的目標）要在多遠內／外才出這招；phase2: true 的招第二階段起才會出；phase2Speed 是最終階段出招加快的倍率
+    // reach／minRange 是主角（或首領當下的目標）要在多遠內／外才出這招；phase2: true 的招第二階段起才會出。
+    // moveGap 兩招之間等幾秒；barrage 是兩招之間一直在放的彈幕（見 BossMonster.tickBarrage）：
+    //   kind 'fan' 朝主角的扇形（spread 弧度）、'ring' 一整圈（每輪轉半格，空隙換位置）、'spiral' 每輪轉 turn 弧度的螺旋；
+    //   every 每幾秒一輪、count 幾發（每多一階段多一發，ring 多兩發）、speed／range 彈速與射程、hp 打主角（× 主角最大生命）
     boss: {
         type: 'Boss', name: '骸骨巨像', baseHealth: 500, baseAttack: 22, radius: 26,
         imageName: 'armored_melee', art: 'boss_colossus', imgScaleMultiplier: 4.5, tint: '#AB47BC', tintStrength: 0.5,
@@ -280,7 +283,9 @@ const CONFIG = {
         soulDrop: 40, waveSpeedIncreaseFactor: 0.004,
         // 首領只吃一半的緩速，不然一隻怨靈就能把它定在原地
         slowResist: 0.5,
-        moveGap: 1.6, phase2Speed: 1.3,
+        moveGap: 0.8,
+        // 碎骨：朝主角甩一扇骨片
+        barrage: { kind: 'fan', every: 1.6, count: 3, spread: 0.5, speed: 110, range: 380, hp: 0.035, style: 'bone' },
         moves: {
             // 重踏：跳起來，腳下紅圈填滿時砸下，震波往外擴散
             slam: { cd: 5, reach: 150, get windup() { return telegraph(this.radius); }, radius: 85, dmg: 1.0, hp: 0.18, recover: 1.0 },
@@ -298,7 +303,9 @@ const CONFIG = {
         attackRange: 30, attackSpeed: 0.8, moveSpeed: 26, color: '#33691E',
         soulDrop: 45, waveSpeedIncreaseFactor: 0.004,
         slowResist: 0.5,
-        moveGap: 1.6, phase2Speed: 1.3,
+        moveGap: 0.8,
+        // 毒泡：慢慢往外飄的一整圈毒泡，每輪轉半格，空隙換位置
+        barrage: { kind: 'ring', every: 1.8, count: 8, speed: 80, range: 340, hp: 0.03, style: 'plague' },
         moves: {
             // 孕育：鼓脹幾下，身邊冒出一圈自爆怪
             brood: { cd: 8, windup: 0.8, countBase: 3, countPerTier: 1, radius: 40, recover: 0.4 },
@@ -317,7 +324,9 @@ const CONFIG = {
         attackRange: 26, attackSpeed: 1.2, moveSpeed: 55, color: '#311B92',
         soulDrop: 45, waveSpeedIncreaseFactor: 0.006,
         slowResist: 0.5,
-        moveGap: 1.3, phase2Speed: 1.3,
+        moveGap: 0.6,
+        // 暗器：快、但一次一把（每多一階段多一把）
+        barrage: { kind: 'fan', every: 0.9, count: 1, spread: 0.35, speed: 210, range: 420, hp: 0.03, style: 'shadow' },
         moves: {
             // 疾影衝刺：紅線預警，沿線衝過去；半血後衝完立刻轉向主角再衝，一輪三次（後兩次預警短）
             // 主角扣血比其他首領輕：獵手一輪招最密（連衝＋兩排飛刀＋影十字），照一般首領的比例算，第 30 波幾乎每個職業都掉到兩成血以下
@@ -334,7 +343,9 @@ const CONFIG = {
         imageName: 'boss_colossus', art: 'boss_dragon', imgScaleMultiplier: 4.5, artScale: 5, tint: '#2E7D32', tintStrength: 0.55,
         attackRange: 34, attackSpeed: 0.7, moveSpeed: 34, color: '#2E7D32',
         soulDrop: 50, waveSpeedIncreaseFactor: 0.004, slowResist: 0.5,
-        moveGap: 1.6, phase2Speed: 1.3,
+        moveGap: 0.8,
+        // 骨火：朝主角噴一大片散開的火星
+        barrage: { kind: 'fan', every: 1.5, count: 5, spread: 1.0, speed: 120, range: 360, hp: 0.035, style: 'ember' },
         moves: {
             // 吐息：朝主角畫一塊扇形預警，蓄力後整塊噴下去（大軍擠在前面會被燒一大片，主角要閃出扇形）；半血後連噴三口、左右掃
             // 扇形往側邊閃：最遠要走到扇形邊緣的那段（射程 × sin 半角）
@@ -470,7 +481,9 @@ const CONFIG = {
         // 施法型：站在遠處，不普攻
         attackRange: 170, attackSpeed: 0.5, moveSpeed: 32, color: '#B71C1C',
         soulDrop: 120, waveSpeedIncreaseFactor: 0.004, slowResist: 0.5,
-        moveGap: 1.5, phase2Speed: 1.4,
+        moveGap: 0.7,
+        // 魂流：兩股轉不停的螺旋，一直噴（彈慢，跟著螺旋的空隙走）
+        barrage: { kind: 'spiral', every: 0.35, count: 2, turn: 0.45, speed: 95, range: 380, hp: 0.025, style: 'lich' },
         moves: {
             // 喚骨：舉杖，身邊爬出一圈敵方骷髏
             raise: { cd: 7, windup: 0.8, count: 5, radius: 45, recover: 0.3 },
@@ -3643,6 +3656,10 @@ const BOLT_STYLES = {
     blood: { glowIn: 'rgba(255, 138, 128, 0.95)', glowMid: 'rgba(213, 0, 0, 0.45)', glowOut: 'rgba(213, 0, 0, 0)', body: '#D50000', core: '#FFCDD2' },
     shadow: { glowIn: 'rgba(179, 157, 219, 0.95)', glowMid: 'rgba(98, 0, 234, 0.45)', glowOut: 'rgba(98, 0, 234, 0)', body: '#6200EA', core: '#EDE7F6' },
     lich: { glowIn: 'rgba(234, 128, 252, 0.95)', glowMid: 'rgba(213, 0, 249, 0.45)', glowOut: 'rgba(213, 0, 249, 0)', body: '#D500F9', core: '#F3E5F5' },
+    // 骸骨巨像的碎骨：骨白色、外面一圈紫光（巨像的顏色）
+    bone: { glowIn: 'rgba(225, 190, 231, 0.95)', glowMid: 'rgba(171, 71, 188, 0.45)', glowOut: 'rgba(171, 71, 188, 0)', body: '#EFEBE9', core: '#FFFFFF' },
+    // 腐朽骨龍的骨火：橘色的火星（毒綠留給疫病母巢）
+    ember: { glowIn: 'rgba(255, 204, 128, 0.95)', glowMid: 'rgba(255, 109, 0, 0.45)', glowOut: 'rgba(255, 109, 0, 0)', body: '#FF6D00', core: '#FFF3E0' },
 };
 // 預先畫好一整顆朝右的彗星：拖尾是一串越來越小、越來越淡的光暈（只有光、不帶描邊，疊起來才不會一節一節），
 // 最前面是光暈＋描邊彈體。畫面上幾十顆同時飛，每顆每格只貼一張圖
@@ -4454,7 +4471,8 @@ class BloaterMonster extends Monster {
 //   護甲：首領身上一圈金光，護甲在時完全不掉血；護甲每秒最多被削 armorMax / armorMinTime（火力再強也要打 armorMinTime 秒，大招一下打不穿）
 //   破防：護甲打光 → 首領暈 breakTime 秒、受到的傷害 ×breakMult（放大招的時候）；沒趁機打到下一階段的話護甲長回 regrow
 //   三階段：血打到 phases 的門檻就停住（破防再猛也一次只能打掉一階），換階段時怒吼震開大軍、叫出一批小怪、變強，護甲全長回來；
-//           第二階段起多出新招（config.moves 裡 phase2: true 的），最終階段出招再快 phase2Speed 倍
+//           第二階段起多出新招（config.moves 裡 phase2: true 的）；每換一階段，出招、兩招之間的空檔、彈幕都照 BOSS_PHASE_PACE 加快
+//   彈幕：兩招之間（走路、等下一招、收招站著）一直放自己的彈幕（config.barrage），只打主角、飛過大軍，所以不會跟大招疊在一起把大軍打光
 // 弱的玩家也照樣打得完：護甲量跟著首領血量（armorFrac），破防時 ×1.5 傷害；只是要多打幾輪
 const BOSS_FIGHT = {
     armorFrac: 0.25, armorMinTime: 5, burstFrac: 0.3, breakTime: 5, breakMult: 1.5, regrow: 0.6,
@@ -4473,6 +4491,10 @@ const BOSS_FIRST_CD = 0.5;
 const BOSS_TIER_HIT = [0.7, 0.85, 1];
 const BOSS_AIM_LEN = 150;            // 彈幕前搖時畫出來的彈道線多長
 const BOSS_FINAL_PHASE = 3;
+// 第 1、2、3 階段的節奏倍率：招式冷卻、兩招之間的空檔、彈幕間隔都除以它
+const BOSS_PHASE_PACE = [1, 1.3, 1.6];
+// 彈幕每多一階段，彈速再快這麼多
+const BARRAGE_SPEED_PER_PHASE = 0.12;
 class BossMonster extends Monster {
     constructor(x, y, waveNumber, config) {
         super(x, y, config, waveNumber, false);
@@ -4500,9 +4522,9 @@ class BossMonster extends Monster {
     }
     // 飛在天上時誰都打不到、也不會被當成目標（格子不收潛行中的單位）
     get stealthed() { return this.airborne; }
-    // 第二階段起多出新招、最終階段出招更快（換階段本身另外加攻擊與移速，見 nextPhase）
+    // 第二階段起多出新招；每一階段節奏都更快（換階段本身另外加攻擊與移速，見 nextPhase）
     get enraged() { return this.phase >= 2; }
-    get speedMult() { return this.phase >= BOSS_FINAL_PHASE ? this.config.phase2Speed : 1; }
+    get pace() { return BOSS_PHASE_PACE[Math.min(this.phase, BOSS_PHASE_PACE.length) - 1]; }
     get armorRate() { return this.armorMax / BOSS_FIGHT.armorMinTime; }
     playerHit(ratio) { return ratio * BOSS_TIER_HIT[Math.min(this.tier, BOSS_TIER_HIT.length) - 1]; }
     playerWithin(p, r) { return p.isAlive && distanceSq(this.pos, p.pos) <= r * r; }
@@ -4638,8 +4660,9 @@ class BossMonster extends Monster {
     update(deltaTime, player, summons) {
         if (!this.isAlive) return;
         if (!this.moves) this.moves = this.buildMoves();
-        const sp = this.speedMult;
+        const sp = this.pace;
         for (const id in this.cd) this.cd[id] -= deltaTime * sp;
+        if (!this.act && player.isAlive) this.tickBarrage(deltaTime, player);
         if (this.act) {
             this.tickFlash(deltaTime);
             const a = this.act;
@@ -4669,6 +4692,29 @@ class BossMonster extends Monster {
             }
         }
         super.update(deltaTime, player, summons);
+    }
+    // 兩招之間的彈幕（見 BOSS_FIGHT 上面的說明、config.barrage）
+    tickBarrage(dt, player) {
+        const B = this.config.barrage;
+        if (!B) return;
+        this.barrageT = (this.barrageT ?? B.every) - dt * this.pace;
+        if (this.barrageT > 0) return;
+        this.barrageT = B.every;
+        const extra = this.phase - 1;
+        let angles;
+        if (B.kind === 'ring') {
+            const n = B.count + 2 * extra;
+            this.barrageSpin = (this.barrageSpin || 0) + Math.PI / n;
+            angles = bossBoltAngles(n, this.barrageSpin);
+        } else if (B.kind === 'spiral') {
+            this.barrageSpin = (this.barrageSpin || 0) + B.turn;
+            angles = bossBoltAngles(B.count + extra, this.barrageSpin);
+        } else {
+            const toP = Math.atan2(player.pos.y - this.pos.y, player.pos.x - this.pos.x), n = B.count + extra;
+            angles = bossBoltAngles(n, toP, B.spread * (n > 1 ? 1 : 0) * (1 + 0.2 * extra));
+        }
+        fireBossBolts(this, angles, { speed: B.speed * (1 + BARRAGE_SPEED_PER_PHASE * extra), range: B.range, hp: B.hp, style: B.style });
+        if (gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, BOLT_STYLES[B.style].body, 4, 60, 0.25, 2);
     }
     // 冷卻好了、條件也符合的招裡隨機挑一招；能換就不連出同一招
     pickMove(player) {
