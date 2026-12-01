@@ -9673,7 +9673,7 @@ function updateUnitRoster() {
         el.dataset.types = key;
         el.innerHTML = types.map(t => {
             const [x, y, zoom] = UNIT_TYPES[t].face || UNIT_FACE_DEFAULT;
-            return `<div class="hud-chip unit-badge" data-type="${t}"><span class="unit-face"><span class="unit-pic" style="background-image:url(${UNIT_TYPES[t].img});background-position:${x}% ${y}%;background-size:${zoom}% auto"></span></span><span></span></div>`;
+            return `<div class="hud-chip unit-badge" data-type="${t}"><span class="unit-face"><span class="unit-pic" style="background-image:url(${UNIT_TYPES[t].img});background-position:${x}% ${y}%;background-size:${zoom}% auto"></span></span><span class="unit-count"></span></div>`;
         }).join('');
     }
     el.classList.toggle('hidden', !types.length);
