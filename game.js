@@ -283,9 +283,9 @@ const CONFIG = {
         soulDrop: 40, waveSpeedIncreaseFactor: 0.004,
         // 首領只吃一半的緩速，不然一隻怨靈就能把它定在原地
         slowResist: 0.5,
-        moveGap: 0.8,
+        moveGap: 1.0,
         // 碎骨：朝主角甩一扇骨片
-        barrage: { kind: 'fan', every: 1.6, count: 3, spread: 0.5, speed: 110, range: 380, hp: 0.035, style: 'bone' },
+        barrage: { kind: 'fan', every: 1.6, count: 3, spread: 0.5, speed: 110, range: 380, hp: 0.018, style: 'bone' },
         moves: {
             // 重踏：跳起來，腳下紅圈填滿時砸下，震波往外擴散
             slam: { cd: 5, reach: 150, get windup() { return telegraph(this.radius); }, radius: 85, dmg: 1.0, hp: 0.18, recover: 1.0 },
@@ -303,9 +303,9 @@ const CONFIG = {
         attackRange: 30, attackSpeed: 0.8, moveSpeed: 26, color: '#33691E',
         soulDrop: 45, waveSpeedIncreaseFactor: 0.004,
         slowResist: 0.5,
-        moveGap: 0.8,
+        moveGap: 1.0,
         // 毒泡：慢慢往外飄的一整圈毒泡，每輪轉半格，空隙換位置
-        barrage: { kind: 'ring', every: 1.8, count: 8, speed: 80, range: 340, hp: 0.03, style: 'plague' },
+        barrage: { kind: 'ring', every: 1.8, count: 8, speed: 80, range: 340, hp: 0.015, style: 'plague' },
         moves: {
             // 孕育：鼓脹幾下，身邊冒出一圈自爆怪
             brood: { cd: 8, windup: 0.8, countBase: 3, countPerTier: 1, radius: 40, recover: 0.4 },
@@ -324,9 +324,9 @@ const CONFIG = {
         attackRange: 26, attackSpeed: 1.2, moveSpeed: 55, color: '#311B92',
         soulDrop: 45, waveSpeedIncreaseFactor: 0.006,
         slowResist: 0.5,
-        moveGap: 0.6,
+        moveGap: 0.8,
         // 暗器：快、但一次一把（每多一階段多一把）
-        barrage: { kind: 'fan', every: 0.9, count: 1, spread: 0.35, speed: 210, range: 420, hp: 0.03, style: 'shadow' },
+        barrage: { kind: 'fan', every: 0.9, count: 1, spread: 0.35, speed: 210, range: 420, hp: 0.015, style: 'shadow' },
         moves: {
             // 疾影衝刺：紅線預警，沿線衝過去；半血後衝完立刻轉向主角再衝，一輪三次（後兩次預警短）
             // 主角扣血比其他首領輕：獵手一輪招最密（連衝＋兩排飛刀＋影十字），照一般首領的比例算，第 30 波幾乎每個職業都掉到兩成血以下
@@ -343,9 +343,9 @@ const CONFIG = {
         imageName: 'boss_colossus', art: 'boss_dragon', imgScaleMultiplier: 4.5, artScale: 5, tint: '#2E7D32', tintStrength: 0.55,
         attackRange: 34, attackSpeed: 0.7, moveSpeed: 34, color: '#2E7D32',
         soulDrop: 50, waveSpeedIncreaseFactor: 0.004, slowResist: 0.5,
-        moveGap: 0.8,
+        moveGap: 1.0,
         // 骨火：朝主角噴一大片散開的火星
-        barrage: { kind: 'fan', every: 1.5, count: 5, spread: 1.0, speed: 120, range: 360, hp: 0.035, style: 'ember' },
+        barrage: { kind: 'fan', every: 1.5, count: 5, spread: 1.0, speed: 120, range: 360, hp: 0.018, style: 'ember' },
         moves: {
             // 吐息：朝主角畫一塊扇形預警，蓄力後整塊噴下去（大軍擠在前面會被燒一大片，主角要閃出扇形）；半血後連噴三口、左右掃
             // 扇形往側邊閃：最遠要走到扇形邊緣的那段（射程 × sin 半角）
@@ -481,9 +481,9 @@ const CONFIG = {
         // 施法型：站在遠處，不普攻
         attackRange: 170, attackSpeed: 0.5, moveSpeed: 32, color: '#B71C1C',
         soulDrop: 120, waveSpeedIncreaseFactor: 0.004, slowResist: 0.5,
-        moveGap: 0.7,
+        moveGap: 0.9,
         // 魂流：兩股轉不停的螺旋，一直噴（彈慢，跟著螺旋的空隙走）
-        barrage: { kind: 'spiral', every: 0.35, count: 2, turn: 0.45, speed: 95, range: 380, hp: 0.025, style: 'lich' },
+        barrage: { kind: 'spiral', every: 0.35, count: 2, turn: 0.45, speed: 95, range: 380, hp: 0.012, style: 'lich' },
         moves: {
             // 喚骨：舉杖，身邊爬出一圈敵方骷髏
             raise: { cd: 7, windup: 0.8, count: 5, radius: 45, recover: 0.3 },
@@ -4492,7 +4492,9 @@ const BOSS_TIER_HIT = [0.7, 0.85, 1];
 const BOSS_AIM_LEN = 150;            // 彈幕前搖時畫出來的彈道線多長
 const BOSS_FINAL_PHASE = 3;
 // 第 1、2、3 階段的節奏倍率：招式冷卻、兩招之間的空檔、彈幕間隔都除以它
-const BOSS_PHASE_PACE = [1, 1.3, 1.6];
+// 量過：1.3、1.6 加上彈幕，第 30 波首領打掉主角六成血（原本不到三成），波與波之間又不回血，之後幾波就被刺客收掉。
+// 彈幕要的是「一直有東西要閃」，所以單發扣得少、數量多（config.barrage 的 hp）
+const BOSS_PHASE_PACE = [1, 1.2, 1.4];
 // 彈幕每多一階段，彈速再快這麼多
 const BARRAGE_SPEED_PER_PHASE = 0.12;
 class BossMonster extends Monster {
