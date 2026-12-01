@@ -127,12 +127,14 @@ Object.assign(UNIT_TYPES, {
     Thrall: {
         // 上限就是卡上寫的數字：主動轉化（這張卡）和打倒的怪站起來（onMonsterKill）共用同一個上限
         school: 'kin', card: { cap: 15, capPer: 3, every: 3 },
-        cfg: () => CONFIG.thrall, Cls: () => Thrall, name: '眷屬', img: iconDataUrl('kin'),
+        // face：圖示整張放（見 UNIT_FACE_DEFAULT）
+        cfg: () => CONFIG.thrall, Cls: () => Thrall, name: '眷屬', img: iconDataUrl('kin'), face: [50, 50, 100],
         // 按下去就把身邊最近的一隻怪當場轉化
         canSummon: () => !!convertTarget(),
         summon: (level) => { const m = convertTarget(); if (m) { m.isAlive = false; raiseThrall(m, level); } },
     },
-    BloodBat: { school: 'bats', card: { cap: 4, capPer: 3, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.png' },
+    // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
+    BloodBat: { school: 'bats', card: { cap: 4, capPer: 3, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.png', face: [65, 30, 200] },
     BloodMagic: { cfg: () => CONFIG.bloodMagic, Cls: () => null, name: '血魔法', img: iconDataUrl('bloodmagic'), upgradeOnly: true },
 });
 

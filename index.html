@@ -331,6 +331,69 @@
             100% { transform: scale(1); filter: brightness(1); }
         }
 
+        /* 左邊的兵種頭像：現在幾隻／最多幾隻。沒滿時頭像蓋一層暗色，像時鐘一樣從 12 點順時針亮回來（--wait 是還要等的比例），亮完就補一隻 */
+        #unit-roster {
+            position: fixed;
+            left: 8px;
+            top: 38%;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 6px;
+            pointer-events: none;
+        }
+
+        .unit-badge {
+            padding-right: 10px;
+            color: var(--bone);
+        }
+
+        .unit-badge.full {
+            color: var(--gold);
+        }
+
+        .unit-face {
+            --wait: 0%;
+            position: relative;
+            flex: none;
+            width: 30px;
+            height: 30px;
+            margin-left: -2px;
+            border-radius: 50%;
+            overflow: hidden;
+            background: radial-gradient(#3a2b4a, #17111f);
+            border: 2px solid var(--ink);
+        }
+
+        /* 圖對準哪裡、放多大寫在行內樣式（UNIT_FACE_DEFAULT、UNIT_TYPES 的 face） */
+        .unit-pic {
+            position: absolute;
+            inset: 0;
+            background-repeat: no-repeat;
+        }
+
+        .unit-face::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: conic-gradient(transparent calc(100% - var(--wait)), rgba(10, 6, 16, 0.75) 0);
+        }
+
+        .unit-badge.empty .unit-pic {
+            filter: grayscale(1) brightness(0.7);
+        }
+
+        .unit-badge.pop .unit-face {
+            animation: unit-pop 0.35s ease-out;
+        }
+
+        @keyframes unit-pop {
+            0% { transform: scale(1); filter: brightness(1); }
+            35% { transform: scale(1.3); filter: brightness(1.7); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+
         #wave-plate,
         .hud-right {
             flex: none;
@@ -2859,6 +2922,7 @@
                 <button id="pause-resume-btn" class="btn btn-dark"><span class="btn-icon" data-icon="pause"></span>暫停</button>
             </div>
         </div>
+        <div id="unit-roster" class="hidden"></div>
 
     </div>
 

@@ -142,6 +142,7 @@ const uiElements = {
     pauseSummonWrap: $id('pause-summon-wrap'),
     pauseTabs: $id('pause-tabs'),
     ultChip: $id('ult-chip'),
+    unitRoster: $id('unit-roster'),
     gameOverScreen: $id('game-over-screen'),
     finalWaveText: $id('final-wave-text'),
     finalKills: $id('final-kills'),
@@ -1235,9 +1236,10 @@ function getNovaDamage() {
 const UNIT_TYPES = {
     // card：召喚卡的數字（見 SUMMON_CARD_DEFAULT）。骷髏是便宜的人海、眼魔中量、怨靈少而精
     // school：這種兵的流派，召喚卡學到之前那條流派的祝福不會出現（見 unitSchoolLocked）
-    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 2, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.png' },
-    Wraith: { school: 'wraith', card: { cap: 2, capPer: 1, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.png' },
-    EyeMonster: { school: 'eye', card: { cap: 3, capPer: 1, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.png' },
+    // face：左邊兵種頭像對準圖的哪裡、放多大（見 UNIT_FACE_DEFAULT）
+    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 2, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.png', face: [50, 8, 150] },
+    Wraith: { school: 'wraith', card: { cap: 2, capPer: 1, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.png', face: [50, 15, 130] },
+    EyeMonster: { school: 'eye', card: { cap: 3, capPer: 1, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.png', face: [50, 25, 120] },
 };
 // 職業：這一局的三張卡是哪三種兵（或修練）、有哪幾個流派（祝福池跟著流派走）、主角的立繪與基本數值、普攻、大招。規劃見 docs/characters.md
 //   hero：imageName（images 的鍵）、baseHealth、moveSpeed
@@ -8985,6 +8987,7 @@ function updateUI() {
     lastShownLevel = lv;
     setStyleIfChanged(uiElements.xpFill, 'width', `${Math.floor(Math.min(1, gameState.xp / xpToNext(lv)) * 100)}%`);
     updateUltChip();
+    updateUnitRoster();
 
     // 波次之間顯示「即將來的那一波」，不是剛打完的那一波
     const holding = tutorialHolding();
@@ -9014,6 +9017,35 @@ function updateUltChip() {
     const fill = String(Math.round((1 - Math.min(1, cd / max)) * 100));
     if (el.dataset.fill !== fill) { el.dataset.fill = fill; el.style.setProperty('--fill', `${fill}%`); }
     el.classList.toggle('soon', cd > 0 && cd <= ULT_SOON && !gameState.betweenWaves);
+}
+// 頭像對準圖的哪裡：[左右 %, 上下 %, 放大 %]（CSS background-position／size）。每種兵在 UNIT_TYPES 的 face 各自寫（圖的構圖都不同：
+// 站著的角色頭在上方正中、側身的四腳動物頭在右上、圖示整張放）；沒寫的照這組
+const UNIT_FACE_DEFAULT = [50, 15, 125];
+// 左邊的兵種頭像（只列學會的兵）：現在幾隻／最多幾隻；沒滿時頭像上的暗色像時鐘一樣轉回來，轉完補一隻，補到時彈一下
+function updateUnitRoster() {
+    const el = uiElements.unitRoster;
+    const types = gameState.player ? classDef().cards.filter(t => !UNIT_TYPES[t].upgradeOnly && unitStacks(t) > 0) : [];
+    const key = types.join(',');
+    if (el.dataset.types !== key) {
+        el.dataset.types = key;
+        el.innerHTML = types.map(t => {
+            const [x, y, zoom] = UNIT_TYPES[t].face || UNIT_FACE_DEFAULT;
+            return `<div class="hud-chip unit-badge" data-type="${t}"><span class="unit-face"><span class="unit-pic" style="background-image:url(${UNIT_TYPES[t].img});background-position:${x}% ${y}%;background-size:${zoom}% auto"></span></span><span></span></div>`;
+        }).join('');
+    }
+    el.classList.toggle('hidden', !types.length);
+    for (const b of el.children) {
+        const t = b.dataset.type, n = unitStacks(t), cap = summonCap(t, n), count = gameState.units[t].count;
+        setTextIfChanged(b.lastChild, `${count}/${cap}`);
+        b.classList.toggle('full', count >= cap);
+        b.classList.toggle('empty', count === 0);
+        // 滿了、或職業說現在召不了（計時停在「隨時可以補」）就不蓋暗色
+        const wait = count >= cap ? 0 : Math.round((1 - Math.min(1, (gameState.summonTimers[t] || 0) / summonEvery(t, n))) * 100);
+        if (b.dataset.wait !== String(wait)) { b.dataset.wait = wait; b.firstChild.style.setProperty('--wait', `${wait}%`); }
+        const last = +b.dataset.count;
+        if (count > last) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+        b.dataset.count = count;
+    }
 }
 function flashUltChip() {
     const el = uiElements.ultChip;
