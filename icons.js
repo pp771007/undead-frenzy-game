@@ -852,17 +852,20 @@ const ICON_BODIES = {
     ultMastery: `<path d="${starPath(32, 32, 30, 21, 10)}" fill="#c06bf5"/>
         <path d="M20 10 L44 10 L44 14 C44 24 36 28 36 32 C36 36 44 40 44 50 L44 54 L20 54 L20 50 C20 40 28 36 28 32 C28 28 20 24 20 14 Z" fill="#f1ead6"/>
         <path d="M24 50 L40 50 L32 42 Z M26 16 L38 16 L32 24 Z" fill="#ffd54f" stroke="none"/>`,
-    // 永久強化「召喚物血量」：骨頭加一顆心
-    // 永久強化「開局骷髏」（開局就帶幾隻骷髏）：紫色圓盾前面排著三顆骷髏頭
-    boneVanguard: `<circle cx="32" cy="28" r="22" fill="#5e35b1"/><circle cx="32" cy="28" r="15" fill="none" stroke="#ffd54f" stroke-width="3"/>
-        ${[[18, 44], [46, 44], [32, 50]].map(([x, y]) => `<path d="M${x - 9} ${y - 2} C${x - 9} ${y - 12} ${x + 9} ${y - 12} ${x + 9} ${y - 2} C${x + 9} ${y + 3} ${x + 6} ${y + 5} ${x + 5} ${y + 5} L${x + 5} ${y + 10} L${x - 5} ${y + 10} L${x - 5} ${y + 5} C${x - 6} ${y + 5} ${x - 9} ${y + 3} ${x - 9} ${y - 2} Z" fill="#f1ead6" stroke-width="3"/><circle cx="${x - 3.5}" cy="${y - 1}" r="2.6" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="${x + 3.5}" cy="${y - 1}" r="2.6" fill="${ICON_OUTLINE}" stroke="none"/>`).join('')}
-        ${shine(22, 14, 5, 3)}`,
+    // 永久強化「補兵速度」（陣亡的兵補得更快）：骷髏從召喚陣裡冒出來，兩側往上的箭頭
+    summonRefill: `<ellipse cx="32" cy="50" rx="27" ry="10" fill="#4527a0"/><ellipse cx="32" cy="50" rx="18" ry="6" fill="#b388ff" stroke-width="2.5"/>
+        <path d="M32 13 C23 13 18 19 18 27 C18 32 20 35 23 37 L23 46 L41 46 L41 37 C44 35 46 32 46 27 C46 19 41 13 32 13 Z" fill="#f1ead6"/>
+        <ellipse cx="26.5" cy="27" rx="4" ry="5" fill="#62dbe2" stroke="none"/><ellipse cx="37.5" cy="27" rx="4" ry="5" fill="#62dbe2" stroke="none"/>
+        <path d="M32 32 L29.5 37 L34.5 37 Z" fill="${ICON_OUTLINE}" stroke="none"/><path d="M28 41 L28 46 M32 41 L32 46 M36 41 L36 46" stroke-width="2.5"/>
+        ${duoStroke('M4 30 L9 24 L14 30 M4 40 L9 34 L14 40', '#ffd54f', 3)}${duoStroke('M50 30 L55 24 L60 30 M50 40 L55 34 L60 40', '#ffd54f', 3)}
+        ${shine(25, 18, 4, 2.5)}`,
     // 屍爆（新星引爆陣亡留下的骸骨）：交叉骨頭上一顆裂開的骷髏，四周飛出骨片（不用星形爆光：那是新星 burst）
     corpseBlast: `${[[8, 14, -0.8], [56, 12, 0.8], [6, 34, -1.6], [58, 34, 1.6]].map(([x, y, a]) => `<path d="M${x} ${y} l${(Math.sin(a) * 8).toFixed(1)} ${(-Math.cos(a) * 8).toFixed(1)}" stroke-width="7"/><path d="M${x} ${y} l${(Math.sin(a) * 8).toFixed(1)} ${(-Math.cos(a) * 8).toFixed(1)}" stroke="#d1c4e9" stroke-width="3.5"/>`).join('')}
         <path d="M12 58 L52 44 M12 44 L52 58" stroke-width="9"/><path d="M12 58 L52 44 M12 44 L52 58" stroke="#efebe9" stroke-width="5"/>
         <path d="M32 8 C20 8 14 16 14 26 C14 32 17 36 21 38 L21 46 L43 46 L43 38 C47 36 50 32 50 26 C50 16 44 8 32 8 Z" fill="#efebe9"/>
         <ellipse cx="25" cy="27" rx="5" ry="6" fill="#7e57c2" stroke="none"/><ellipse cx="39" cy="27" rx="5" ry="6" fill="#7e57c2" stroke="none"/>
         <path d="M32 9 L29 17 L34 21 L31 27" stroke-width="2.5"/>${shine(22, 15, 4, 2.5)}`,
+    // 永久強化「召喚物血量」：骨頭加一顆心
     boneMarrow: `<path d="M12 44 C6 40 10 32 16 36 L40 12 C36 6 44 2 48 8 C54 6 58 14 52 18 L28 42 C32 48 24 52 20 46 C16 52 8 48 12 44 Z" fill="#f1ead6"/>
         <path d="M45 61 C32 53 28 45 32 38 C36 33 42 34 45 39 C48 34 54 33 58 38 C62 45 58 53 45 61 Z" fill="#e5484d"/>`,
     // 靈魂掉落：滿出靈魂的豐饒角
