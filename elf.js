@@ -109,7 +109,7 @@ Object.assign(UNIT_TYPES, {
     Companion: {
         school: 'wildfriends', card: { cap: 1, capPer: 1, every: 8 },
         // face：左邊兵種頭像對準頭（側身，頭在右上，見 UNIT_FACE_DEFAULT）
-        cfg: () => CONFIG.companion, Cls: () => Companion, name: '夥伴', img: 'spirit_fox.png', face: [100, 25, 200],
+        cfg: () => CONFIG.companion, Cls: () => Companion, name: '夥伴', img: 'spirit_fox.png', face: [110, 25, 200],
     },
 });
 
