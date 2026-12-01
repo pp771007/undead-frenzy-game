@@ -761,7 +761,7 @@ function summonCap(type, n) {
 }
 // 成長全看卡片的職業一個流派會疊到十幾層（召喚卡最多 8 張），補兵間隔每層縮得少一點
 const SCHOOL_EVERY_STACK = 0.95;
-function summonEvery(type, n) { return summonCardDef(type).every * (classDef().cardGrowth ? SCHOOL_EVERY_STACK : SUMMON_EVERY_STACK) ** (n - 1); }
+function summonEvery(type, n) { return summonCardDef(type).every * (classDef().cardGrowth ? SCHOOL_EVERY_STACK : SUMMON_EVERY_STACK) ** (n - 1) * (1 - classMeta('summonRefill')); }
 // 成長全看卡片的職業（cardGrowth）：那種兵流派的卡第二張起，每多一張，那種兵的攻擊、血量再乘 1 + SUMMON_STAT_STEP（寫在卡上）
 const SUMMON_STAT_STEP = 0.2;
 function unitCardMult(type) {
@@ -862,7 +862,6 @@ const META_UPGRADES = {
     moveSpeed: { icon: 'swift', name: '移動速度', group: 'power', max: 5, per: 0.02, costBase: 35, desc: m => `主角移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     ultMastery: { icon: 'ultMastery', name: '大招冷卻', group: 'power', max: 5, per: 0.06, costBase: 40, desc: m => `大招冷卻 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
     soulAffinity: { icon: 'soulAffinity', name: '經驗加成', group: 'power', max: 5, per: 0.08, costBase: 40, desc: m => `經驗 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
-    startSouls: { icon: 'soul', name: '開局經驗', group: 'power', max: 5, per: 15, costBase: 25, desc: m => `開局經驗 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
     // 經驗不會自動收回，拾取範圍直接決定一局撿得到多少（同吸血鬼倖存者的「磁鐵」）
     pickupRange: { icon: 'magnet', name: '拾取範圍', group: 'power', max: 5, per: 0.12, costBase: 25, desc: m => `拾取範圍 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     revive: { icon: 'revive', name: '倒下復活', group: 'tools', max: 1, per: 1, costBase: 500, desc: () => '每局倒下一次時復活，血量回一半' },
@@ -875,14 +874,21 @@ const META_UPGRADES = {
 };
 // 強化表換過兩次，舊存檔買過、新表沒有的都照當時的價錢退還結晶：
 // v2 數值類改成百分比、加了傷害與復活（整張表重買）；v3「軍團體魄」移到各職業的專精（只退那一項）；
-// v4、v5 拿掉職業專精裡加召喚上限的那幾項（數量只看召喚卡，見 REMOVED_CLASS_UPGRADES）
-const META_TABLE_VERSION = 5;
+// v4、v5 拿掉職業專精裡加召喚上限的那幾項（數量只看召喚卡），v6 拿掉亡靈法師的開局骷髏與通用的開局經驗（見 REMOVED_*_UPGRADES）
+const META_TABLE_VERSION = 6;
 const META_V1_COST_BASE = { startSouls: 30, mageHp: 30, novaMastery: 40, boneMarrow: 50, soulAffinity: 50, freeReroll: 80, banish: 60, extraChoice: 250, headStart: 150 };
 const META_V2_BONE_MARROW_COST = 35;
 // 拿掉的職業專精：從哪一版起沒有、當時的 costBase
 const REMOVED_CLASS_UPGRADES = [
     { since: 4, cls: 'warrior', id: 'troopCap', costBase: 40 },
     { since: 5, cls: 'druid', id: 'groveSize', costBase: 60 },
+    // 開局就送骷髏：第一種兵改成自己挑之後，挑骷髏時送的被上限吃掉、挑別的又多一批沒選的兵
+    { since: 6, cls: 'necro', id: 'vanguard', costBase: 40 },
+];
+// 拿掉的通用強化（v2 以後的表）
+const REMOVED_GLOBAL_UPGRADES = [
+    // 開局經驗：第一顆經驗球一撿就連升好幾級、連跳好幾次三選一；開局想先拿一張祝福的是「開局祝福」
+    { since: 6, id: 'startSouls', costBase: 25 },
 ];
 function migrateMetaTable(m) {
     let v = m.metaTable || 1, crystals = m.crystals || 0, upgrades = { ...(m.upgrades || {}) };
@@ -903,6 +909,12 @@ function migrateMetaTable(m) {
         const lv = upgrades.boneMarrow || 0;
         crystals += META_V2_BONE_MARROW_COST * lv * (lv + 1) / 2;
         delete upgrades.boneMarrow;
+    }
+    for (const r of REMOVED_GLOBAL_UPGRADES) {
+        const lv = v < r.since ? upgrades[r.id] || 0 : 0;
+        if (!lv) continue;
+        crystals += r.costBase * lv * (lv + 1) / 2;
+        delete upgrades[r.id];
     }
     return { ...m, crystals, upgrades, classUpgrades, metaTable: META_TABLE_VERSION };
 }
@@ -1278,18 +1290,9 @@ const CLASSES = {
         ultimate: { name: '新星', icon: 'burst', hint: '新星：炸開身邊的怪', use: () => useNova() },
         metaUpgrades: {
             summonHp: META_SUMMON_HP,
-            vanguard: { icon: 'boneVanguard', name: '開局骷髏', max: 3, per: 2, costBase: 40, desc: m => `開局多帶 ${m.per} 隻骷髏`, total: (m, lv) => `${m.per * lv} 隻` },
+            // 大軍源源不絕：陣亡的兵補得更快（見 summonEvery）。三種兵都吃得到，不會替玩家決定第一種兵挑哪個
+            summonRefill: { icon: 'summonRefill', name: '補兵速度', max: 5, per: 0.05, costBase: 30, desc: m => `補兵間隔 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
             frenzyTime: { icon: 'frenzyTime', name: '大軍狂暴時間', max: 4, per: 0.5, costBase: 30, desc: m => `新星的大軍狂暴 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
-        },
-        // 開局骷髏：開局就站在身邊的骷髏（算進大軍、跟召喚的一樣）
-        onRunStart: () => {
-            const p = gameState.player, n = classMeta('vanguard');
-            for (let i = 0; i < n; i++) {
-                const pos = p.getSummonPosition();
-                gameState.summons.push(new SkeletonWarrior(pos.x, pos.y, gameState.units.SkeletonWarrior.level, p));
-                gameState.units.SkeletonWarrior.count++;
-                gameState.totalSummons.SkeletonWarrior++;
-            }
         },
     },
 };
@@ -9356,7 +9359,6 @@ function setupNewRun() {
     gameState.player = new Player(0, 0);
     gameState.player.maxHealth = Math.round(classDef().hero.baseHealth * (1 + metaVal('mageHp')) * runMods().mageHpMult);
     gameState.player.currentHealth = gameState.player.maxHealth;
-    gameState.xp = metaVal('startSouls');
     // 開局就會的兵種：職業的 startCards，沒寫就是第一張召喚卡（沒有召喚卡的職業靠自己打）
     const firstSummon = classDef().cards.find(t => !UNIT_TYPES[t].upgradeOnly);
     for (const t of classDef().startCards || (firstSummon ? [firstSummon] : [])) gameState.blessings[unitCardId(t)] = 1;
