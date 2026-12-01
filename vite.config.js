@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
+import { minify as minifyHtml } from 'html-minifier-terser';
 
 // 開發工具（tools/playtest.mjs、tools/ui-check.mjs）預設連這個 port
 const DEV_PORT = 8765;
@@ -27,6 +28,18 @@ function buildInfo() {
     };
 }
 
+// JS、CSS 由 Vite 自己壓縮；index.html 它不壓，建置時另外壓（gzip 後約少兩成）
+function htmlMinify() {
+    return {
+        name: 'html-minify',
+        apply: 'build',
+        transformIndexHtml: {
+            order: 'post',
+            handler: html => minifyHtml(html, { collapseWhitespace: true, removeComments: true, minifyJS: true, minifyCSS: true }),
+        },
+    };
+}
+
 export default defineConfig({
     // 用相對路徑：GitHub Pages 的網址在 /undead-frenzy-game/ 底下，本機預覽在根目錄，兩邊都能開
     base: './',
@@ -34,6 +47,7 @@ export default defineConfig({
     preview: { port: DEV_PORT, strictPort: true },
     plugins: [
         buildInfo(),
+        htmlMinify(),
         VitePWA({
             strategies: 'injectManifest',
             srcDir: 'src',
