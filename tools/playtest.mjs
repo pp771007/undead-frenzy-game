@@ -87,6 +87,10 @@ for (;;) {
         const BOT_FINISH_DIST = 110;
         // 德魯伊：沒有要閃的東西時，離林地（最近一棵橡樹）超過這麼遠就走回去
         const BOT_GROVE_RETURN = 110;
+        // 躲在大軍裡的職業：打仗時沒事做就在原地附近繞小圈（真人是 Z 字走位），一直在動但不走遠。
+        // 刺客標的是出手前那一刻主角站的位置，站著不動就一定被刺中；繞圈的話出手時早就走開了，大軍也跟得上
+        const BOT_ORBIT = { necro: true, vampire: true };
+        const BOT_ORBIT_R = 55, BOT_ORBIT_RESET = 140;
         const noticed = (o) => { if (!B.seen.has(o)) B.seen.set(o, B.t); return B.t - B.seen.get(o) >= REACT; };
         for (let i = 0; i < steps; i++) {
             if (gameState.gameOver) return { over: true };
@@ -190,7 +194,8 @@ for (;;) {
                         if (t && distanceSq(t.pos, p.pos) > BOT_ROGUE_HUNT * BOT_ROGUE_HUNT) { hx = t.pos.x - p.pos.x; hy = t.pos.y - p.pos.y; }
                     }
                     // 只剩最後幾隻、而且沒有要閃的東西：走過去收尾。站在原地的話，停在射程外的遠程怪（血瞳 190）永遠打不到，這一波收不掉
-                    if (gameState.straggling && Math.hypot(hx, hy) < 0.1) {
+                    // 剩下的怪都在遠處（例：兩隻巫醫互補血、站在大軍搆不到的地方，首領又等著場上清空才下來）也一樣走過去，真人會帶大軍過去
+                    if ((gameState.straggling || (fight === 0 && !gameState.betweenWaves)) && Math.hypot(hx, hy) < 0.1) {
                         let nm = null, nd = Infinity;
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = distanceSq(m.pos, p.pos); if (d < nd) { nd = d; nm = m; } }
                         if (nm && nd > BOT_FINISH_DIST * BOT_FINISH_DIST) { hx = nm.pos.x - p.pos.x; hy = nm.pos.y - p.pos.y; }
@@ -198,6 +203,12 @@ for (;;) {
                     // 吸血鬼不去聖水（靈泉會燙）
                     const relic = Math.hypot(hx, hy) < 0.1 && gameState.relics.find(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring'));
                     if (relic) { hx = relic.x - p.pos.x; hy = relic.y - p.pos.y; }
+                    else if (BOT_ORBIT[runClass()] && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
+                        // 繞著一個定點轉：切線方向＋把半徑拉回 BOT_ORBIT_R；被別的事拉走太遠就換個中心
+                        if (!B.orbit || Math.hypot(p.pos.x - B.orbit.x, p.pos.y - B.orbit.y) > BOT_ORBIT_RESET) B.orbit = { x: p.pos.x - BOT_ORBIT_R, y: p.pos.y };
+                        const dx = p.pos.x - B.orbit.x, dy = p.pos.y - B.orbit.y, d = Math.hypot(dx, dy) || 1, k = (BOT_ORBIT_R - d) / BOT_ORBIT_R;
+                        hx = -dy / d + k * dx / d; hy = dx / d + k * dy / d;
+                    }
                     else if (Math.hypot(hx, hy) < 0.1) { let best = null, bd = 1e9; for (const o of gameState.orbs) { const d = distanceSq(o.pos, p.pos); if (d < bd) { bd = d; best = o; } } if (best && (bd < 250 * 250 || gameState.betweenWaves)) { hx = (best.pos.x - p.pos.x) * 0.01; hy = (best.pos.y - p.pos.y) * 0.01; } }
                     const mag = Math.hypot(hx, hy);
                     inputState.movementVector = mag > 0 ? { x: hx / mag * Math.min(1, mag), y: hy / mag * Math.min(1, mag) } : { x: 0, y: 0 };
