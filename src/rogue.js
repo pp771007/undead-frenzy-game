@@ -4,7 +4,9 @@
 // 節奏：殺進怪堆 → 刺殺目標 → 消失換位置 → 伏擊下一個目標。隱身是殺出來的獎勵，不是常態（常態隱身的話怪都不理刺客，只能自己一隻隻去找）。
 // 血掉很低時自動遁形一次（有冷卻），讓脆皮的刺客敢鑽進怪堆；血量很低的怪直接處決。
 // 典故：十一世紀以阿拉穆特堡為據點的尼查里派「哈薩辛」，潛伏的菲達伊專門刺殺掌權者，以少擊眾。
-// 這個檔在 game.js 之後載入，用的是 game.js 的全域；game.js 的 init 等所有腳本載完才跑
+
+import { getIconImage, iconDataUrl } from './icons.js';
+import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, camera, classMeta, distanceSq, dropSouls, formatNumberK, gameState, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, inView, introduceOnce, metaVal, monsterGrid, onSummonDeath, pct, rareLv, ringReach, runMods, spawnFloatText, spawnParticles, stats, turnMonster, updateUI, view, worldTime } from './game.js';
 
 const ROGUE = {
     baseHealth: 80,
@@ -206,7 +208,7 @@ function newRogueState() {
     return { targets: [], markT: 0, trashValue: 0, knifeT: 0, hideT: 0, hideMax: 1, panicT: 0, vanishT: 0, ambush: false, smokes: [], poisoned: [], poisonT: 0,
         daggerT: 0, waveTargets: 0, firstTargetThisWave: true, intelBonus: false, swapT: SWAP_EVERY };
 }
-function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
+export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
 function inSmoke(pos) { for (const s of rogueState().smokes) if (distanceSq(s, pos) <= SMOKE_RADIUS * SMOKE_RADIUS) return true; return false; }
 function knifeDamage() {
     return ROGUE.knife.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + gameState.units.Knives.level * CONFIG.knives.upgradeBonus);

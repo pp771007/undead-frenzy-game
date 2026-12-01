@@ -2,7 +2,9 @@
 // 跟亡靈法師「人海、大軍散開圍上去」相反：少數精兵排成三排陣型跟著戰士、陣型面向移動方向、轉向慢，
 // 從背後與側翼挨打的士兵傷害加倍；士兵各自累積擊殺升老兵，陣亡就沒了；戰士本人站在陣型中央揮大劍，受傷累積怒氣，
 // 滿了自動狂怒、退去後虛脫。典故：羅馬軍團的三線、龜甲陣、先擲標槍再衝鋒；維京狂戰士。
-// 這個檔在 game.js 之後載入，用的是 game.js 的全域（CONFIG、CLASSES、UNIT_TYPES、SummonUnit…）；game.js 的 init 等所有腳本載完才跑
+
+import { getIconImage } from './icons.js';
+import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, Monster, OPTIONAL_ART, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classDef, classMeta, distanceSq, drawShaped, formatNumberK, frameNo, gameState, getGlowSprite, getMoveVector, getProjectileFromPool, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, inView, monsterGrid, onSummonDeath, particleCap, pct, randomInRange, rareLv, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, worldTime } from './game.js';
 
 const WARRIOR = {
     // 站最前線、波與波之間不回血：血要比躲在大軍後面的法師（50）厚得多

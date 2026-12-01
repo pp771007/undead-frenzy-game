@@ -48,7 +48,7 @@ await page.evaluate((cls) => {
     meta.tutorialDone = true;
     meta.classSel = cls;
     if (CLASSES[cls].unlock) meta.achv[CLASSES[cls].unlock] = true;
-    resetGame(); enterPlaying(); tutorial = null;
+    resetGame(); enterPlaying();
     gameState.currentWave = 21; prepareNextWave(); gameState.banner = null;
     // 打到第 21 波的樣子：主角 30 級（兵種跟著升）、每種兵都學了幾張、場上擺滿
     gameState.heroLevel = 30; gameState.xp = xpToNext(30) * 0.6; syncUnitLevels();

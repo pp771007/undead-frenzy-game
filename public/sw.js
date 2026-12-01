@@ -47,7 +47,9 @@ self.addEventListener('fetch', e => {
 
 async function networkFirst(req) {
     const cache = await caches.open(CACHE);
-    const net = fetch(req).then(res => {
+    // no-cache：一定回伺服器確認是不是最新（沒變只回 304，很省）。不加的話瀏覽器自己的快取
+    // （GitHub Pages 給 10 分鐘）會先回舊檔，而標題的更新時間不走快取、照樣顯示新版，看起來像改動沒生效
+    const net = fetch(req, { cache: 'no-cache' }).then(res => {
         if (res.ok) cache.put(req, res.clone());
         return res;
     });

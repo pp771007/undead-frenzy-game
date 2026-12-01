@@ -7,8 +7,8 @@
 在無頭瀏覽器裡快轉打完整局，一局幾分鐘跑完。改數值、加新怪之後，用它看勝率、法師在各階段被打中幾次、每種怪掉多少靈魂。
 
 ```sh
-npm i --no-save playwright       # 第一次用才需要
-python -m http.server 8765       # 另開一個終端機，在 repo 根目錄跑
+npm install                      # 第一次用才需要（Vite）；playwright 另外 npm i --no-save playwright
+npm run dev                      # 另開一個終端機跑：開發伺服器在 8765
 mkdir -p logs
 for i in 1 2 3 4 5 6; do node tools/playtest.mjs http://localhost:8765/ human run$i > logs/run$i.log & done; wait
 node tools/summarize.mjs logs

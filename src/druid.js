@@ -3,7 +3,9 @@
 // 野獸離最近的橡樹越遠越弱，所以要選一個地方打這一仗，換地方就得重新種樹。
 // 每一波輪一個凱爾特節氣（Samhain、Imbolc、Beltane、Lughnasadh），給全軍不同效果。
 // 典故：老普林尼《博物志》記載高盧德魯伊崇拜橡樹與槲寄生，以金鐮割下槲寄生。
-// 這個檔在 game.js 之後載入，用的是 game.js 的全域；game.js 的 init 等所有腳本載完才跑
+
+import { ICON_OUTLINE, getIconImage } from './icons.js';
+import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, RELIC_RADIUS, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classMeta, distanceSq, drawShaped, formatNumberK, frameNo, gameState, getGlowSprite, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, randomInRange, rareLv, ringReach, setHeroImage, spawnFloatText, spawnParticles, stats, summonGrid, updateUI, worldTime } from './game.js';
 
 const DRUID = {
     // 比法師（50）厚一點：野獸不像骷髏那樣人海，怪比較容易漏到德魯伊身上
@@ -1041,7 +1043,7 @@ class SacredOak extends SummonUnit {
         updateUI();
     }
 }
-function eldestOak() {
+export function eldestOak() {
     let best = null;
     for (const s of gameState.summons) if (s.isAlive && s instanceof SacredOak && (!best || s.seq < best.seq)) best = s;
     return best;

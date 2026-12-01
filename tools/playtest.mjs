@@ -5,8 +5,8 @@
 //   still：站著不動，只有被包圍才放新星（量「不會走位的玩家」撐到哪）
 // 兩種都每 0.5 秒把錢花光（升級鈕發光就升級，否則隨機召喚），祝福挑自己在疊的流派、有傳說先拿傳說
 // —— 花錢比真人快，但選卡、走位、召喚搭配都比真人粗糙得多：機器人打得到的地方，會玩的人只會更遠。
-// 需要 playwright（npm i playwright）；遊戲要先用任何靜態伺服器跑起來，例如 python -m http.server 8765。
-// 直接讀寫遊戲的全域變數與函式（gameState、updateGame、trySummon…），遊戲裡改名的話這裡要跟著改。
+// 需要 playwright（npm i playwright）；遊戲要先用 npm run dev 跑起來（開發伺服器才會把模組匯出的名字掛到 window，見 src/main.js）。
+// 直接讀寫遊戲的變數與函式（gameState、updateGame、trySummon…），遊戲裡改名的話這裡要跟著改。
 import { chromium } from 'playwright';
 
 const URL = process.argv[2];
@@ -31,7 +31,7 @@ await page.goto(URL);
 await page.waitForFunction(() => typeof appScreen !== 'undefined' && appScreen === 'title', null, { timeout: 30000 });
 
 await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
-    cancelAnimationFrame(animationFrameId); animationFrameId = -1;
+    stopGameLoop();
     meta.tutorialDone = true; Sfx.play = () => {};
     // 直接把那個職業的解鎖條件打開
     if (CLASSES[cls].unlock) meta.achv[CLASSES[cls].unlock] = true;
@@ -42,22 +42,17 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
     meta.classUpgrades[cls] = {};
     for (const id in classDefs) meta.classUpgrades[cls][id] = metaLvOf(classDefs[id]);
     meta.curseUnlocked = meta.curseSelected = curse;
-    resetGame(); enterPlaying(); tutorial = null;
+    resetGame(); enterPlaying();
     window.__bot = { t: 0, waves: [], cur: null, policy, pick, focus, endless, seen: new WeakMap(), decide: 0, src: {} };
     // 記每種怪一共掉了多少靈魂：經濟有沒有被哪隻怪放大（吞魂者第一版就是這樣抓到的）
     const B = window.__bot;
-    B.relics = {};
-    const origFinish = window.finishRelic;
-    window.finishRelic = function (r) { B.relics[r.kind] = (B.relics[r.kind] || 0) + 1; return origFinish(r); };
     const origDie = Monster.prototype.die;
     Monster.prototype.die = function () { window.__dying = this.config.type; try { origDie.call(this); } finally { window.__dying = null; } };
-    const origDrop = window.dropSouls;
-    window.dropSouls = function (x, y, a) { const k = window.__dying || 'other'; B.src[k] = (B.src[k] || 0) + a; return origDrop(x, y, a); };
+    devHooks.onSouls = (a) => { const k = window.__dying || 'other'; B.src[k] = (B.src[k] || 0) + a; };
     // 主角每一下掉多少血、誰打的（佔最大生命的比例）：被秒殺時看是一隻怪一下很痛，還是好幾隻同時打中
     // 畫面上的字有沒有漏網的長小數（遊戲顯示前會被 tidyNumbers 修掉，這裡記原文）：看到就回頭補 formatNumberK
     B.decimals = {};
-    const origTidy = window.tidyNumbers;
-    window.tidyNumbers = function (text) { if (typeof text === 'string' && LONG_DECIMAL.test(text)) B.decimals[text] = (B.decimals[text] || 0) + 1; LONG_DECIMAL.lastIndex = 0; return origTidy(text); };
+    devHooks.onTidy = (text) => { if (typeof text === 'string' && LONG_DECIMAL.test(text)) B.decimals[text] = (B.decimals[text] || 0) + 1; LONG_DECIMAL.lastIndex = 0; };
     B.hits = [];
     const origHurt = Player.prototype.takeDamage;
     Player.prototype.takeDamage = function (amount, source) {
@@ -253,7 +248,7 @@ for (;;) {
 const out = await page.evaluate(() => ({
     waves: window.__bot.waves, t: window.__bot.t, wonEndless: !!window.__bot.won, wave: gameState.currentWave, stuck: window.__bot.stuck,
     killedBy: gameState.killedBy && gameState.killedBy.config && gameState.killedBy.config.type,
-    souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, relics: window.__bot.relics,
+    souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
     units: Object.fromEntries(Object.entries(gameState.units).filter(([, u]) => u.count || u.level).map(([t, u]) => [t, `${u.count}@L${u.level}`])),
     hero: Math.round(gameState.player.maxHealth),

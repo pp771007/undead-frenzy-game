@@ -2,7 +2,9 @@
 // 核心是「越動越強、停下就弱」：射程全職業最遠；移動中射速加快，朝身後（跟移動方向相反）射出的箭傷害加倍——回馬射。
 // 最強的打法是一邊遠離怪群、一邊回頭射；停下來超過一下下，射速就掉回原本。跟武僧的禪定、亡靈法師的「站在大軍後面」相反。
 // 典故：帕提亞騎射手的「回馬射」；英格蘭長弓手在阿金庫爾以箭雨壓制騎士衝鋒。
-// 這個檔在 game.js 之後載入，用的是 game.js 的全域；game.js 的 init 等所有腳本載完才跑
+
+import { iconDataUrl } from './icons.js';
+import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, beamTo, bl, blessVal, camera, classMeta, distanceSq, drawShaped, gameState, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, updateUI, view, worldTime } from './game.js';
 
 const ELF = {
     baseHealth: 70,
@@ -234,7 +236,7 @@ function elfUpdate(dt) {
 function elfMoving() { return elfState().movingT > 0; }
 
 // ---------- 弓 ----------
-function bowRange() { return ELF.bow.range * (1 + blessVal('bowRangeUp')); }
+export function bowRange() { return ELF.bow.range * (1 + blessVal('bowRangeUp')); }
 function arrowDamage() {
     return ELF.bow.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave))
         * (1 + gameState.units.Archery.level * CONFIG.archery.upgradeBonus) * (1 + blessVal('bowPowerUp'));
