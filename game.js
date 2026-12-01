@@ -1303,8 +1303,9 @@ const CLASSES = {
         // 成長全看卡片：主角升級不幫兵種升級、法師與新星不跟著波數長，每張卡只強化卡上寫的東西（見 unitCardMult、compound）
         cardGrowth: true,
         // 每張流派卡都帶兵，整體比別的職業強：怪物血量、攻擊整體再乘這個，讓「局外點滿＋專心養兵＋會閃」才剛好過得去。
-        // 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度
-        monsterHpMult: 1.5, monsterAtkMult: 1.6,
+        // 機器人幾乎都是主角被打死（不是兵打不完），攻擊才是真正的難度；
+        // 血量決定殺得多快：首領有彈幕之後首領戰拖越久主角掉越多血，稀有祝福也不再加攻速射速，所以血量倍率從 1.5 降到 1.25
+        monsterHpMult: 1.25, monsterAtkMult: 1.6,
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'nova', 'soul'], ultSchool: 'nova',
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
         attack: (p, dt) => p.shootBolt(dt),
