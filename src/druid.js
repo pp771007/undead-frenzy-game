@@ -29,12 +29,12 @@ const DRUID = {
     bearForm: { cooldown: 24, duration: 8, radius: 70, interval: 0.55, damage: 16, knock: 220, taken: 0.5, speed: 1.1 },
 };
 
-OPTIONAL_ART.druid = 'druid.png';
-OPTIONAL_ART.druid_bearform = 'druid_bearform.png';
-OPTIONAL_ART.druid_wolf = 'druid_wolf.png';
-OPTIONAL_ART.druid_bear = 'druid_bear.png';
-OPTIONAL_ART.druid_treant = 'druid_treant.png';
-OPTIONAL_ART.sacred_oak = 'sacred_oak.png';
+OPTIONAL_ART.druid = 'druid.webp';
+OPTIONAL_ART.druid_bearform = 'druid_bearform.webp';
+OPTIONAL_ART.druid_wolf = 'druid_wolf.webp';
+OPTIONAL_ART.druid_bear = 'druid_bear.webp';
+OPTIONAL_ART.druid_treant = 'druid_treant.webp';
+OPTIONAL_ART.sacred_oak = 'sacred_oak.webp';
 
 const BEAST_COMMON = {
     targetSearchRadius: 160, returnDistance: 40, avoidanceRadius: 13, avoidanceForce: 100, playerAvoidanceForce: 40,
@@ -85,9 +85,9 @@ const GROVE_BEAR_TAKEN = 0.5, GROVE_BEAR_RADIUS = 90, THORN_WOLF_ROOT = 0.6, HUN
 
 // ---------- 五個流派：各 4 張祝福，加一張稀有祝福（game.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 Object.assign(SCHOOLS, {
-    grove: { name: '聖林', img: 'sacred_oak.png', color: '#AED581', rareFx: [{ name: '根深', desc: '橡樹受到的傷害 -40%' }, { name: '森林覺醒', desc: '第 3 階的橡樹拔根成為樹人，會走過去打' }] },
-    pack: { name: '狼群', img: 'druid_wolf.png', color: '#B0BEC5', rareFx: [{ name: '狼嚎', desc: '每 10 秒全體狼攻速 +40%，持續 4 秒' }, { name: '狼王', desc: '每 6 隻狼出一隻狼王，身邊的狼攻速 +25%' }] },
-    bear: { name: '巨熊', img: 'druid_bear.png', color: '#BCAAA4', rareFx: [{ name: '熊皮', desc: '熊會嘲諷身邊的怪' }, { name: '熊靈', desc: '熊受到的傷害 -30%' }] },
+    grove: { name: '聖林', img: 'sacred_oak.webp', color: '#AED581', rareFx: [{ name: '根深', desc: '橡樹受到的傷害 -40%' }, { name: '森林覺醒', desc: '第 3 階的橡樹拔根成為樹人，會走過去打' }] },
+    pack: { name: '狼群', img: 'druid_wolf.webp', color: '#B0BEC5', rareFx: [{ name: '狼嚎', desc: '每 10 秒全體狼攻速 +40%，持續 4 秒' }, { name: '狼王', desc: '每 6 隻狼出一隻狼王，身邊的狼攻速 +25%' }] },
+    bear: { name: '巨熊', img: 'druid_bear.webp', color: '#BCAAA4', rareFx: [{ name: '熊皮', desc: '熊會嘲諷身邊的怪' }, { name: '熊靈', desc: '熊受到的傷害 -30%' }] },
     wild: { name: '荒野', icon: 'thorns', color: '#9CCC65', rareFx: [{ name: '荊棘之地', desc: '種子落地留下一片荊棘，持續刺傷' }, { name: '荊棘之冠', desc: '每棵橡樹周圍長出一圈荊棘' }] },
     seasons: { name: '四大節', icon: 'wheel', color: '#FFCC80', rareFx: [{ name: '節慶', desc: '當前節氣效果加倍' }, { name: '輪轉', desc: '四個節氣的效果同時生效' }] },
 });
@@ -143,17 +143,17 @@ const DRUID_ACHV = { oaks: 10, evergreenWaves: 8, kings: 5, loneOakWave: 15 };
 Object.assign(UNIT_TYPES, {
     SacredOak: {
         school: 'grove', card: { cap: 2, capPer: 1, every: 10 },
-        cfg: () => CONFIG.sacredOak, Cls: () => SacredOak, name: '橡樹', img: 'sacred_oak.png', face: [50, 0, 130],
+        cfg: () => CONFIG.sacredOak, Cls: () => SacredOak, name: '橡樹', img: 'sacred_oak.webp', face: [50, 0, 130],
         // 長在林地裡（最老那棵旁邊，見 plantOak），玩家不選位置
         summon: (level) => plantOak(level),
     },
     // face：左邊兵種頭像對準頭（側身，頭在右上，見 UNIT_FACE_DEFAULT）
-    Wolf: { school: 'pack', card: { cap: 3, capPer: 2, every: 4 }, cfg: () => CONFIG.wolf, Cls: () => Wolf, name: '狼', img: 'druid_wolf.png', face: [88, 4, 210] },
-    Bear: { school: 'bear', card: { cap: 1, capPer: 1, every: 8 }, cfg: () => CONFIG.bear, Cls: () => Bear, name: '熊', img: 'druid_bear.png', face: [88, 2, 230] },
+    Wolf: { school: 'pack', card: { cap: 3, capPer: 2, every: 4 }, cfg: () => CONFIG.wolf, Cls: () => Wolf, name: '狼', img: 'druid_wolf.webp', face: [88, 4, 210] },
+    Bear: { school: 'bear', card: { cap: 1, capPer: 1, every: 8 }, cfg: () => CONFIG.bear, Cls: () => Bear, name: '熊', img: 'druid_bear.webp', face: [88, 2, 230] },
 });
 
 CLASSES.druid = {
-    name: '德魯伊', title: '橡樹賢者', portrait: 'druid.png', tagline: '種下橡樹林，守著林地打這一仗',
+    name: '德魯伊', title: '橡樹賢者', portrait: 'druid.webp', tagline: '種下橡樹林，守著林地打這一仗',
     // 同一套怪物加強下沒強化常常通關（見 game.js 的 monsterRamp）
     monsterPressure: 1.2,
     unlock: 'relics30',

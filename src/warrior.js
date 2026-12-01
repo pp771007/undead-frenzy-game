@@ -44,10 +44,10 @@ const WARRIOR = {
     tauntRadius: 65, tauntTime: 1.2, tauntEvery: 0.5,
 };
 
-OPTIONAL_ART.warrior = 'warrior.png';
-OPTIONAL_ART.soldier_shield = 'soldier_shield.png';
-OPTIONAL_ART.soldier_spear = 'soldier_spear.png';
-OPTIONAL_ART.soldier_crossbow = 'soldier_crossbow.png';
+OPTIONAL_ART.warrior = 'warrior.webp';
+OPTIONAL_ART.soldier_shield = 'soldier_shield.webp';
+OPTIONAL_ART.soldier_spear = 'soldier_spear.webp';
+OPTIONAL_ART.soldier_crossbow = 'soldier_crossbow.webp';
 
 // 士兵的設定：欄位跟骷髏一樣（SummonUnit 會讀 wander*、targetSearchRadius 這些），rank 決定排在陣型第幾段
 const SOLDIER_COMMON = {
@@ -98,9 +98,9 @@ const BLOOD_RUSH_PER_KILL = 0.3;
 // ---------- 五個流派（規劃見 docs/characters.md）：各 4 張祝福，加一張稀有祝福（game.js 從 res 產生）；每個流派一張傳說 ----------
 // 圖示名稱 = 祝福 id（icons.js）
 Object.assign(SCHOOLS, {
-    shieldwall: { name: '盾牆', img: 'soldier_shield.png', color: '#B0BEC5', rareFx: [{ name: '龜甲陣', desc: '站著不動時，盾兵圍成一圈，全軍受傷 -30%、你每秒回 2% 血' }, { name: '鐵壁', desc: '所有盾兵每 2 秒格擋一次攻擊' }] },
-    phalanx: { name: '長槍方陣', img: 'soldier_spear.png', color: '#CFD8DC', rareFx: [{ name: '槍林', desc: '每 2 秒陣型前方整排刺擊' }, { name: '馬其頓方陣', desc: '長槍兵攻速 ×1.5' }] },
-    crossbow: { name: '弩陣', img: 'soldier_crossbow.png', color: '#BCAAA4', rareFx: [{ name: '三段射', desc: '弩手攻速 +40%、先射貼近你的怪，射倒時你回血' }, { name: '箭雨', desc: '每 6 秒弩手對最大一群怪齊射' }] },
+    shieldwall: { name: '盾牆', img: 'soldier_shield.webp', color: '#B0BEC5', rareFx: [{ name: '龜甲陣', desc: '站著不動時，盾兵圍成一圈，全軍受傷 -30%、你每秒回 2% 血' }, { name: '鐵壁', desc: '所有盾兵每 2 秒格擋一次攻擊' }] },
+    phalanx: { name: '長槍方陣', img: 'soldier_spear.webp', color: '#CFD8DC', rareFx: [{ name: '槍林', desc: '每 2 秒陣型前方整排刺擊' }, { name: '馬其頓方陣', desc: '長槍兵攻速 ×1.5' }] },
+    crossbow: { name: '弩陣', img: 'soldier_crossbow.webp', color: '#BCAAA4', rareFx: [{ name: '三段射', desc: '弩手攻速 +40%、先射貼近你的怪，射倒時你回血' }, { name: '箭雨', desc: '每 6 秒弩手對最大一群怪齊射' }] },
     berserk: { name: '狂戰', icon: 'rage', color: '#FFAB40', rareFx: [{ name: '熊皮戰士', desc: '狂怒結束不會虛脫' }, { name: '戰神降臨', desc: '狂怒時全軍一起狂暴' }] },
     legion: { name: '軍團紀律', icon: 'legion', color: '#FFE082', rareFx: [{ name: '鐵律', desc: '陣型轉向快一倍' }, { name: '最後一線', desc: '人數剩三分之一時，倖存者全部視為百戰老兵' }] },
 });
@@ -165,13 +165,13 @@ const spartanCap = n => bl('spartans') && n > 0 ? Math.max(1, Math.floor(n / 2))
 Object.assign(UNIT_TYPES, {
     // 精兵少而貴：一張卡只多 2 個人，有幾個人只看兵卡疊幾張
     // face：左邊兵種頭像對準頭（見 UNIT_FACE_DEFAULT）
-    Shieldman: { school: 'shieldwall', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.shieldman, Cls: () => Shieldman, name: '盾兵', img: 'soldier_shield.png', face: [50, 5, 150] },
-    Spearman: { school: 'phalanx', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.spearman, Cls: () => Spearman, name: '長槍兵', img: 'soldier_spear.png', face: [50, 5, 150] },
-    Crossbowman: { school: 'crossbow', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.crossbowman, Cls: () => Crossbowman, name: '弩手', img: 'soldier_crossbow.png', face: [50, 5, 150] },
+    Shieldman: { school: 'shieldwall', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.shieldman, Cls: () => Shieldman, name: '盾兵', img: 'soldier_shield.webp', face: [50, 5, 150] },
+    Spearman: { school: 'phalanx', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.spearman, Cls: () => Spearman, name: '長槍兵', img: 'soldier_spear.webp', face: [50, 5, 150] },
+    Crossbowman: { school: 'crossbow', card: { cap: 2, capPer: 2, every: 6 }, capMod: spartanCap, cfg: () => CONFIG.crossbowman, Cls: () => Crossbowman, name: '弩手', img: 'soldier_crossbow.webp', face: [50, 5, 150] },
 });
 
 CLASSES.warrior = {
-    name: '戰士', title: '鐵血軍團長', portrait: 'warrior.png', tagline: '少數精兵排成陣型，自己站最前線',
+    name: '戰士', title: '鐵血軍團長', portrait: 'warrior.webp', tagline: '少數精兵排成陣型，自己站最前線',
     // 主角站最前線，刺客的紅圈閃不開時最吃虧：同一套怪物加強下，各種強化等級都常在第 26～40 波倒給刺客、很少通關
     // （見 game.js 的 monsterRamp），所以加強得比其他職業少
     monsterPressure: 0.9,

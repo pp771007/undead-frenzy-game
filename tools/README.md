@@ -33,7 +33,7 @@ LINE 內建瀏覽器的「字型大小」會把字放大、框不變，而且不
 
 ## 出新圖
 
-1. **提示詞＋參考圖**：英文提示詞寫清楚造型、指定純色背景（見下表）；參考圖帶既有立繪當畫風（`gargoyle.png`、`soul_devourer.png` 最準）。
+1. **提示詞＋參考圖**：英文提示詞寫清楚造型、指定純色背景（見下表）；參考圖帶既有立繪當畫風（`public/gargoyle.webp`、`public/soul_devourer.webp` 最準）。
    標著「不要長得像」的圖和要被換掉的舊圖不要給模型，它會照著畫。
 2. **生圖**：Gemini，或內網 Spark（`172.16.8.19:8008`）上的 ComfyUI 跑 Qwen-Image 2.1。後者吃得進參考圖，畫風對得最準。
    Spark 是共用機，ComfyUI 是同事架的，用之前先確認沒人在跑重的工作。
@@ -45,8 +45,8 @@ LINE 內建瀏覽器的「字型大小」會把字放大、框不變，而且不
 
 ```sh
 pip install pillow               # 第一次用才需要
-python tools/key-chroma.py 生好的圖.jpg 新怪.png        # 角色朝右
-python tools/key-chroma.py 生好的圖.jpg 新怪.png flip   # 角色朝左時翻成朝右
+python tools/key-chroma.py 生好的圖.jpg public/新怪.webp        # 角色朝右
+python tools/key-chroma.py 生好的圖.jpg public/新怪.webp flip   # 角色朝左時翻成朝右
 ```
 
 **背景挑跟角色顏色差最遠的那一種**，撞色的部分會被一起扣掉：
@@ -58,4 +58,4 @@ python tools/key-chroma.py 生好的圖.jpg 新怪.png flip   # 角色朝左時�
 | 藍、青、白光 | 黃 `#FFFF00` 或洋紅 |
 | 紫＋毒綠（兩個都有） | 青 `#00FFFF` |
 
-輸出後加進 `game.js` 的 `OPTIONAL_ART`，並在怪物設定寫 `art` 與 `artScale`。
+輸出後加進 `src/game.js` 的 `OPTIONAL_ART`，並在怪物設定寫 `art` 與 `artScale`。

@@ -1,6 +1,6 @@
-"""把 AI 生圖的純色背景（洋紅、綠、藍、黃、青、紅）去掉，輸出遊戲用的透明 PNG。
+"""把 AI 生圖的純色背景（洋紅、綠、藍、黃、青、紅）去掉，輸出遊戲用的透明 WebP。
 
-用法：python tools/key-chroma.py <來源圖> <輸出.png> [flip]
+用法：python tools/key-chroma.py <來源圖> <輸出.webp> [flip]
   flip：左右翻面。遊戲裡的角色原圖一律朝右（朝左時由程式翻面），生出來朝左的要加這個。
 
 背景色從四個角自動取樣，不用指定。背景要挑「跟角色顏色差最遠」的那一種：
@@ -18,6 +18,8 @@ import sys
 from PIL import Image, ImageFilter
 
 MAX_SIDE = 512
+# 遊戲的圖一律 WebP：同樣看不出差別，大小只有 PNG 的五分之一（放大 3 倍並排比過）。透明度照樣無損保存
+WEBP_QUALITY = 90
 # 角色本身的顏色允許偏背景色到這麼多（暖紅、膚色、褐色都在裡面），超過的部分才當成背景混進來的
 SPILL_FLOOR = 20
 # 背景其實不是純色（JPG 壓縮、生圖本身的色偏，洋紅實測約 245,5,225）：從四個角取樣當背景色
@@ -154,7 +156,7 @@ def key(src, dst, flip=False):
     if flip:
         img = img.transpose(Image.FLIP_LEFT_RIGHT)
     img.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
-    img.save(dst)
+    img.save(dst, 'WEBP', quality=WEBP_QUALITY, method=6)
     print(dst, img.size, 'bg', bg)
 
 
