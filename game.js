@@ -231,7 +231,8 @@ const CONFIG = {
         targetSearchRadius: 200, returnDistance: 40,
         avoidanceRadius: 25, idleSpacing: 38,
         avoidanceForce: 160,
-        wraithAvoidanceMultiplier: 1.5,
+        // 怨靈跟怨靈之間隔多遠（見 avoidOverlap）：約一個光環半徑，領域才展得開
+        wraithSpacing: 110,
         playerAvoidanceForce: 70,
         retreatSpeedFactor: 0.4,
         wanderRadius: 35, wanderSpeedFactor: 0.25, wanderIntervalMin: 2.0, wanderIntervalMax: 4.0,
@@ -2672,8 +2673,11 @@ class SummonUnit extends GameObject {
 
     // 閒著時離法師多遠就要走回來（見 IDLE_SPREAD_PER_UNIT）
     idleReturnDist() {
-        const s = this.config.idleSpacing;
-        return s ? Math.max(this.config.returnDistance, s * Math.sqrt(gameState.summons.length) * IDLE_SPREAD_PER_UNIT) : this.config.returnDistance;
+        const s = this.config.idleSpacing, ws = this.config.wraithSpacing;
+        let r = s ? Math.max(this.config.returnDistance, s * Math.sqrt(gameState.summons.length) * IDLE_SPREAD_PER_UNIT) : this.config.returnDistance;
+        // 怨靈彼此隔得更遠，要的範圍照怨靈的隻數算
+        if (ws) r = Math.max(r, ws * Math.sqrt(gameState.units.Wraith.count) * IDLE_SPREAD_PER_UNIT);
+        return r;
     }
     // 這一刻要跟別人保持的距離：閒著時用 idleSpacing（見 IDLE_SPREAD_PER_UNIT）
     avoidRadius() {
@@ -2697,13 +2701,9 @@ class SummonUnit extends GameObject {
         let neighbors = 0;
         summonGrid.forEachNearCenterFirst(this.pos, other => {
             if (other !== this && other.isAlive) {
-                let currentAvoidanceRadius = Math.max(myAvoidanceRadius, other.config.avoidanceRadius);
-
-                const isThisWraith = this.config.type === 'Wraith';
-                const isOtherWraith = other.config.type === 'Wraith';
-                if (isThisWraith && isOtherWraith && this.config.wraithAvoidanceMultiplier) {
-                    currentAvoidanceRadius *= this.config.wraithAvoidanceMultiplier;
-                }
+                // 怨靈跟怨靈在下面另外推
+                if (this.config.wraithSpacing && other.config.wraithSpacing) return false;
+                const currentAvoidanceRadius = Math.max(myAvoidanceRadius, other.config.avoidanceRadius);
 
                 // 只看周圍 3×3 格，超過一格邊長的鄰居會時有時無（推一下、停一下地抖）
                 const combinedAvoidanceRadius = Math.min(currentAvoidanceRadius, GRID_CELL);
@@ -2719,6 +2719,19 @@ class SummonUnit extends GameObject {
                     totalPushY += pushDirectionY * pushStrength * myAvoidanceForce;
                     if (++neighbors >= MAX_AVOID_NEIGHBORS) return true;
                 }
+            }
+            return false;
+        });
+        // 怨靈之間隔得比別的兵遠：光環各自展開、蓋住大軍四周，不會全疊在同一塊。
+        // 這個距離比一格邊長大，從只放怨靈的格子找（怨靈少，找得起）
+        const ws = this.config.wraithSpacing;
+        if (ws) wraithGrid.forEachInRadius(this.pos, ws, other => {
+            if (other === this || !other.isAlive) return false;
+            const dSq = distanceSq(this.pos, other.pos);
+            if (dSq < ws * ws && dSq > 0.01) {
+                const distance = Math.sqrt(dSq), k = (1 - distance / ws) ** 2;
+                totalPushX += (this.pos.x - other.pos.x) / distance * k * myAvoidanceForce;
+                totalPushY += (this.pos.y - other.pos.y) / distance * k * myAvoidanceForce;
             }
             return false;
         });
