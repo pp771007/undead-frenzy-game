@@ -174,23 +174,31 @@ const ACHV_ICON_BODIES = {
     evo_Wraith_3: `<path d="${starPath(32, 34, 30, 14, 9)}" fill="${C.red}"/>${at(32, 32, 0.8, P.ghost('#ffcdd2'))}<ellipse cx="28" cy="29" rx="2.5" ry="3.2" fill="${C.red}" stroke="none"/><ellipse cx="36" cy="29" rx="2.5" ry="3.2" fill="${C.red}" stroke="none"/>`,
 
     // ---- 稀有祝福：每個流派一張，畫的就是它的效果（祝福卡片上也用這張，見 game.js 的 buildRareBlessings）----
-    res_skel: `${at(32, 32, 0.8, P.skull())}<path d="M8 32 A24 24 0 0 1 48 12" stroke="${C.gold}" stroke-width="4"/><path d="M48 12 L40 10 L46 18 Z" fill="${C.gold}" stroke-width="2.5"/>
-        <path d="M56 32 A24 24 0 0 1 16 52" stroke="${C.gold}" stroke-width="4"/><path d="M16 52 L24 54 L18 46 Z" fill="${C.gold}" stroke-width="2.5"/>`,
+    // 斬首：骨柄的鐮刀斜斜劈下，刀鋒後面拖一道新月形的刀光
+    res_skel: `<path d="M10 12 C30 14 50 28 58 50 C46 36 30 26 10 24 Z" fill="#f6f1e2" opacity="0.9"/>
+        <path d="M14 58 L40 16" stroke-width="7"/><path d="M14 58 L40 16" stroke="${C.bone}" stroke-width="3.5"/>
+        <circle cx="27" cy="37" r="2.5" fill="${C.boneDark}" stroke-width="2"/><circle cx="20" cy="48" r="2.5" fill="${C.boneDark}" stroke-width="2"/>
+        <path d="M38 14 C46 4 62 6 62 22 C56 14 48 14 42 20 Z" fill="${C.steel}"/><path d="M42 12 C48 8 56 9 59 15" stroke="${C.white}" stroke-width="1.8"/>
+        ${shine(52, 9, 2.5, 1.5)}`,
     // 死光：眼睛往右射出一道越來越寬的金色光束，白熱的芯，光束穿過的地方迸出火花
     res_eye: `<path d="M20 28 L62 18 L62 46 L20 36 Z" fill="${C.goldDark}"/><path d="M20 30 L62 24 L62 40 L20 34 Z" fill="${C.gold}" stroke="none"/>
         <path d="M20 31.5 L62 29.5 L62 34.5 L20 32.5 Z" fill="#fffde7" stroke="none"/>
         <path d="${starPath(42, 20, 6, 2, 4)}" fill="#fffde7" stroke-width="2"/><path d="${starPath(52, 45, 5, 1.8, 4)}" fill="#fffde7" stroke-width="2"/>
         ${at(18, 32, 0.62, P.eye())}`,
-    res_wraith: `${at(24, 34, 0.9, P.ghost('#b2dfdb'))}<ellipse cx="24" cy="38" rx="4" ry="5" fill="${C.ink}" stroke="none"/>
-        <path d="M42 24 C48 28 48 38 42 42 M48 18 C58 26 58 40 48 48 M54 12 C66 24 66 42 54 54" stroke="#80cbc4" stroke-width="3"/>`,
-    res_mage: `<path d="${starPath(32, 32, 28, 12, 12)}" fill="${C.violet}"/><circle cx="32" cy="32" r="9" fill="#f6dcff"/>
-        <path d="M32 4 L32 -2 M8 12 L4 8 M56 12 L60 8" stroke="${C.violet}" stroke-width="3"/>${duoStroke('M50 58 L50 44 M44 50 L50 44 L56 50', '#81c784', 3)}`,
-    // 狂潮不息（新星）：新星炸開的紫色星芒，外面一圈首尾相接的金色箭頭 —— 狂暴一直續下去
-    res_nova: `${disc('#311b92')}<path d="${starPath(32, 32, 19, 8, 10)}" fill="#ce93d8"/><circle cx="32" cy="32" r="6.5" fill="#f6dcff" stroke-width="2.5"/>
-        <path d="M32 5 A27 27 0 1 1 7 22" stroke="${C.ink}" stroke-width="8"/><path d="M32 5 A27 27 0 1 1 7 22" stroke="${C.gold}" stroke-width="4"/>
-        <path d="M1 14 L7 26 L16 18 Z" fill="${C.gold}" stroke-width="2.5"/>${sparks([[54, 10, 4], [10, 54, 3]], '#fff3c4')}`,
-    res_soul: `<path d="M12 58 L40 18" stroke-width="5"/><path d="M12 58 L40 18" stroke="${C.wood}" stroke-width="2.5"/><path d="M36 14 C46 6 60 12 60 26 C54 18 46 18 40 22 Z" fill="${C.steel}"/>
-        ${at(20, 26, 0.32, P.soul())}${at(48, 44, 0.32, P.soul())}${at(30, 48, 0.26, P.soul())}`,
+    // 冥鏈：兩隻怨靈一左一右，中間一串青綠色的鏈環連著
+    res_wraith: `${[0, 1, 2, 3, 4].map(i => { const x = 21 + i * 5.5, y = 41 - i * 4.5; return `<ellipse cx="${x}" cy="${y}" rx="5.2" ry="${i % 2 ? 1.8 : 3.8}" transform="rotate(-39 ${x} ${y})" stroke-width="5"/><ellipse cx="${x}" cy="${y}" rx="5.2" ry="${i % 2 ? 1.8 : 3.8}" transform="rotate(-39 ${x} ${y})" stroke="#80cbc4" stroke-width="2.4"/>`; }).join('')}
+        ${at(12, 48, 0.5, P.ghost('#b2dfdb'))}${at(52, 16, 0.5, P.ghost('#b2dfdb'))}`,
+    // 魂彈分裂：一顆青色魂彈撞上去，炸開的地方分出三顆小魂彈往右上、右、右下飛
+    res_mage: `<path d="M4 32 C10 24 18 24 24 30 C26 32 26 34 24 36 C18 42 10 40 4 32 Z" fill="#7ff0f0"/><circle cx="20" cy="33" r="3.5" fill="#e8ffff" stroke="none"/>
+        <path d="${starPath(30, 33, 9, 4, 6)}" fill="#e8ffff" stroke-width="2.5"/>
+        ${[[-34, 50, 16], [0, 54, 33], [34, 50, 50]].map(([deg, x, y]) => `<g transform="translate(${x} ${y}) rotate(${deg})"><path d="M-12 0 C-8 -5 -2 -5 2 -1 C3 0 3 1 2 2 C-2 5 -8 5 -12 0 Z" fill="#7ff0f0" stroke-width="3"/></g>`).join('')}
+        ${[[40, 20], [42, 33], [40, 46]].map(([x, y]) => `<path d="M34 33 L${x} ${y}" stroke="#80deea" stroke-width="2" stroke-dasharray="2 3"/>`).join('')}`,
+    // 餘震：新星炸開的紫色星芒，外面還有一圈晚一步擴開的虛線震波
+    res_nova: `${disc('#311b92')}<circle cx="32" cy="32" r="25" stroke="${C.violet}" stroke-width="3" stroke-dasharray="6 4"/>
+        <path d="${starPath(32, 32, 19, 8, 10)}" fill="#ce93d8"/><circle cx="32" cy="32" r="6.5" fill="#f6dcff" stroke-width="2.5"/>${sparks([[54, 10, 4], [10, 54, 3]], '#fff3c4')}`,
+    // 魂潮：四面八方的經驗拖著光痕，一起往中間飛過來
+    res_soul: `${[[8, 10], [56, 10], [8, 54], [56, 54], [32, 4], [4, 32], [60, 32]].map(([x, y]) => { const dx = 32 - x, dy = 32 - y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, hx = x + ux * 8, hy = y + uy * 8; return `<path d="M${x} ${y} L${hx.toFixed(1)} ${hy.toFixed(1)}" stroke="#b2ebf2" stroke-width="2.5"/><circle cx="${(hx + ux * 3).toFixed(1)}" cy="${(hy + uy * 3).toFixed(1)}" r="4" fill="#62dbe2" stroke-width="2.5"/>`; }).join('')}
+        ${at(32, 32, 0.55, P.soul())}`,
 };
 // 傳說收藏：金色獎章框住那張傳說祝福自己的圖示
 const LEGEND_MEDAL = (inner) => `<circle cx="32" cy="32" r="28" fill="${C.goldDark}"/><circle cx="32" cy="32" r="22" fill="#3e2a12" stroke-width="3"/>${at(32, 32, 0.6, `<g transform="translate(-32 -32)">${inner}</g>`)}

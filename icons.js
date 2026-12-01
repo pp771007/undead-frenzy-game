@@ -932,9 +932,13 @@ const ICON_BODIES = {
     boneBurst: `<path d="${starPath(32, 34, 28, 14, 9)}" fill="#ffb74d"/><path d="${starPath(32, 34, 18, 10, 9)}" fill="#ffe0b2" stroke="none"/>
         <path d="M32 18 C23 18 18 24 18 31 C18 36 21 39 24 40 L24 46 L40 46 L40 40 C43 39 46 36 46 31 C46 24 41 18 32 18 Z" fill="#f1ead6"/>
         <ellipse cx="27" cy="31" rx="3.5" ry="4" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="37" cy="31" rx="3.5" ry="4" fill="${ICON_OUTLINE}" stroke="none"/>`,
-    twinSummon: `<path d="${GHOST_PATH}" fill="#b39ddb" transform="translate(-4 6) scale(0.8)"/><path d="${GHOST_PATH}" fill="#ffe082" transform="translate(16 2) scale(0.8)"/>
-        <circle cx="38" cy="25" r="2.2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="46" cy="25" r="2.2" fill="${ICON_OUTLINE}" stroke="none"/>
-        <circle cx="18" cy="29" r="2.2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="26" cy="29" r="2.2" fill="${ICON_OUTLINE}" stroke="none"/>`,
+    // 傳說「魂之號召」（升級時全軍補滿）：骨製號角吹出紫色的聲波，左上一顆升級的金星
+    levelRally: `<path d="M6 52 C10 44 18 40 26 38 L36 22 L48 34 L32 42 C26 46 20 54 12 58 C8 60 4 57 6 52 Z" fill="#f1ead6"/>
+        <path d="M26 38 L36 22 L48 34 L32 42 Z" fill="#cfc4a8" stroke="none"/>
+        <ellipse cx="42" cy="28" rx="9" ry="5" transform="rotate(45 42 28)" fill="#6d4c41"/><ellipse cx="42" cy="28" rx="5.5" ry="2.6" transform="rotate(45 42 28)" fill="#3e2723" stroke="none"/>
+        <path d="M18 44 L24 50 M24 40 L30 46" stroke="#b39ddb" stroke-width="3"/>${shine(14, 50, 3.5, 2)}
+        ${[9, 15].map(r => `<path d="M${(42 + r * 0.26).toFixed(1)} ${(28 - r * 0.97).toFixed(1)} A${r} ${r} 0 0 1 ${(42 + r * 0.97).toFixed(1)} ${(28 - r * 0.26).toFixed(1)}" stroke="${ICON_OUTLINE}" stroke-width="6"/><path d="M${(42 + r * 0.26).toFixed(1)} ${(28 - r * 0.97).toFixed(1)} A${r} ${r} 0 0 1 ${(42 + r * 0.97).toFixed(1)} ${(28 - r * 0.26).toFixed(1)}" stroke="#b388ff" stroke-width="3"/>`).join('')}
+        <path d="${starPath(14, 16, 10, 4.5, 5)}" fill="#ffd54f" stroke-width="3"/>`,
     soulfire: `<path d="${starPath(36, 30, 26, 12, 8)}" fill="#7ff0f0"/><circle cx="36" cy="30" r="9" fill="#e8ffff"/>
         ${duoStroke('M8 56 L26 38', '#7ff0f0', 4)}<circle cx="27" cy="37" r="5" fill="#7ff0f0" stroke-width="3"/>`,
     giantBones: `<path d="M26 8 C14 8 7 17 7 28 C7 35 11 40 16 42 L16 52 L36 52 L36 42 C41 40 45 35 45 28 C45 17 38 8 26 8 Z" fill="#f1ead6"/>
@@ -947,9 +951,10 @@ const ICON_BODIES = {
         + `<circle cx="52" cy="18" r="10" fill="#ffc400"/><ellipse cx="52" cy="18" rx="4.5" ry="6.5" fill="#fff8e1" stroke-width="1.8"/><ellipse cx="52" cy="18" rx="1.6" ry="4.6" fill="${ICON_OUTLINE}" stroke="none"/>${shine(48, 13, 2.5, 1.5)}`,
     eliteHunter: `<path d="M12 40 L15 18 L24 28 L32 13 L40 28 L49 18 L52 40 Z" fill="#ffd54f"/><rect x="12" y="39" width="40" height="8" rx="2" fill="#e0a82e"/>` +
         duoStroke('M32 49 L32 61 M23 55 L41 55', '#ce93d8', 3) + `<circle cx="32" cy="55" r="4" fill="#ce93d8" stroke-width="2.5"/>`,
-    midas: `<circle cx="24" cy="38" r="15" fill="#ffd54f"/><circle cx="24" cy="38" r="9" stroke="#e0a82e" stroke-width="3"/>
-        <circle cx="42" cy="26" r="15" fill="#ffe082"/><circle cx="42" cy="26" r="9" stroke="#e0a82e" stroke-width="3"/>${shine(37, 18, 4, 2.5)}
-        <path d="${starPath(52, 50, 8, 3, 4)}" fill="#fff8e1" stroke-width="2.5"/>`,
+    // 傳說「魂震」（撿經驗累積到一定量就炸一圈）：中間一顆經驗結晶，六團靈魂火朝外噴出，外圈幾段震波
+    soulShock: `${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 - Math.PI / 2, x = 32 + Math.cos(a) * 19, y = 32 + Math.sin(a) * 19, d = a * 180 / Math.PI + 90; return `<path d="M0 -11 C6 -3 6 4 0 8 C-6 4 -6 -3 0 -11 Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${d.toFixed(0)})" fill="#62dbe2" stroke-width="3"/><circle cx="${(x + Math.cos(a) * 1.5).toFixed(1)}" cy="${(y + Math.sin(a) * 1.5).toFixed(1)}" r="2.2" fill="#d6fbfb" stroke="none"/>`; }).join('')}
+        ${[0, 1, 2, 3, 4, 5].map(i => { const a0 = i * Math.PI / 3 - Math.PI / 2 + 0.35, a1 = a0 + 0.35, r = 29; return `<path d="M${(32 + Math.cos(a0) * r).toFixed(1)} ${(32 + Math.sin(a0) * r).toFixed(1)} A${r} ${r} 0 0 1 ${(32 + Math.cos(a1) * r).toFixed(1)} ${(32 + Math.sin(a1) * r).toFixed(1)}" stroke="#80deea" stroke-width="3"/>`; }).join('')}
+        <path d="M32 21 L40 32 L32 43 L24 32 Z" fill="#b2ebf2"/><path d="M32 21 L32 43 M24 32 L40 32" stroke-width="2"/>${shine(29, 27, 2.5, 1.5)}`,
     soulSiphon: `<path d="${HEART_PATH}" fill="#e5484d"/>
         <path d="M32 44 C25 44 22 38 25 33 C27 30 28 27 27 22 C32 25 35 29 35 32 C37 30 38 28 38 25 C42 29 43 35 41 39 C39 42 36 44 32 44 Z" fill="#7ff0f0" stroke-width="3"/>${shine(18, 20, 4.5, 3)}`,
     soulVolley: duoStroke('M8 22 L26 22', '#7ff0f0', 4) + duoStroke('M8 34 L32 34', '#7ff0f0', 4) + duoStroke('M8 46 L26 46', '#7ff0f0', 4) +
