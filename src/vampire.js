@@ -24,9 +24,9 @@ const VAMPIRE = {
     bloodMoon: { cooldown: 26, duration: 10, leechMult: 3 },
 };
 
-OPTIONAL_ART.vampire = 'vampire.png';
-OPTIONAL_ART.blood_bat = 'blood_bat.png';
-OPTIONAL_ART.blood_wolf = 'blood_wolf.png';
+OPTIONAL_ART.vampire = 'vampire.webp';
+OPTIONAL_ART.blood_bat = 'blood_bat.webp';
+OPTIONAL_ART.blood_wolf = 'blood_wolf.webp';
 // 吸血鬼的攻擊、特效用夜紫：紅色是警示色，留給敵人與危險
 BOLT_STYLES.nightblade = { glowIn: 'rgba(209, 196, 255, 0.9)', glowMid: 'rgba(124, 77, 255, 0.4)', glowOut: 'rgba(124, 77, 255, 0)', body: '#7C4DFF', core: '#EDE7F6' };
 const VAMP_ATTACK_COLOR = '#7C4DFF', VAMP_ATTACK_DARK = '#4527A0';
@@ -74,7 +74,7 @@ const MOONWOLF_RANGE = 62, MOONWOLF_ARC = Math.PI * 0.75, MOONWOLF_EVERY = 0.55,
 Object.assign(SCHOOLS, {
     bloodmagic: { name: '血魔法', icon: 'bloodmagic', color: '#B388FF', rareFx: [{ name: '血箭', desc: '血之飛刃每次多射一把' }, { name: '血祭', desc: '血量低於一半時，你的傷害加倍' }] },
     kin: { name: '眷屬', icon: 'kin', color: '#CE93D8', rareFx: [{ name: '饗宴', desc: '眷屬每打倒一隻怪，你回 1% 血' }, { name: '血親', desc: '精英怪也能轉化，而且保留精英的強度' }] },
-    bats: { name: '蝠群', img: 'blood_bat.png', color: '#9575CD', rareFx: [{ name: '夜翼', desc: '入夜時蝙蝠攻速 +40%' }, { name: '夜幕', desc: '蝙蝠擋下射向你的飛彈' }] },
+    bats: { name: '蝠群', img: 'blood_bat.webp', color: '#9575CD', rareFx: [{ name: '夜翼', desc: '入夜時蝙蝠攻速 +40%' }, { name: '夜幕', desc: '蝙蝠擋下射向你的飛彈' }] },
     werewolf: { name: '狼化', icon: 'werewolf', color: '#B0BEC5', rareFx: [{ name: '狼行', desc: '入夜時你移速 +25%、飛刃吸血 +10%' }, { name: '月下狼群', desc: '入夜時近戰眷屬傷害 ×1.5、移速 +30%' }] },
     undying: { name: '不死', icon: 'coffin', color: '#9575CD', rareFx: [{ name: '蝠化', desc: '一下被打掉 12% 以上的血時化成蝙蝠，1 秒無敵' }, { name: '永生', desc: '每局可以從棺木復活一次' }] },
 });
@@ -136,12 +136,12 @@ Object.assign(UNIT_TYPES, {
         summon: (level) => { const m = convertTarget(); if (m) { m.isAlive = false; raiseThrall(m, level); } },
     },
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
-    BloodBat: { school: 'bats', card: { cap: 4, capPer: 3, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.png', face: [82, 5, 200] },
+    BloodBat: { school: 'bats', card: { cap: 4, capPer: 3, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
     BloodMagic: { cfg: () => CONFIG.bloodMagic, Cls: () => null, name: '血魔法', img: iconDataUrl('bloodmagic'), upgradeOnly: true },
 });
 
 CLASSES.vampire = {
-    name: '吸血鬼', title: '血月伯爵', portrait: 'vampire.png', tagline: '吸血續命，打倒的怪站起來為你而戰',
+    name: '吸血鬼', title: '血月伯爵', portrait: 'vampire.webp', tagline: '吸血續命，打倒的怪站起來為你而戰',
     // 同一套怪物加強下沒強化照樣通關（見 game.js 的 monsterRamp）。2 倍時怪物血量疊到四倍，
     // 蝙蝠打不贏巫醫補血、第 49 波卡住打不完 —— 血量灌太多只會變成拖棚，不會變好玩
     monsterPressure: 1.5,

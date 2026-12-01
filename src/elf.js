@@ -19,10 +19,10 @@ const ELF = {
     rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 10 },
 };
 
-OPTIONAL_ART.elf_archer = 'elf_archer.png';
-OPTIONAL_ART.spirit_fox = 'spirit_fox.png';
-OPTIONAL_ART.hawk = 'hawk.png';
-OPTIONAL_ART.deer = 'deer.png';
+OPTIONAL_ART.elf_archer = 'elf_archer.webp';
+OPTIONAL_ART.spirit_fox = 'spirit_fox.webp';
+OPTIONAL_ART.hawk = 'hawk.webp';
+OPTIONAL_ART.deer = 'deer.webp';
 
 // 箭術、陷阱：只修練，等級是精靈自己的能力；夥伴：召喚
 CONFIG.archery = { type: 'Archery', upgradeBonus: 0.14 };
@@ -57,7 +57,7 @@ Object.assign(SCHOOLS, {
     longbow: { name: '長弓', icon: 'longbow', color: '#A5D6A7', rareFx: [{ name: '強弓', desc: '每支箭多穿透一隻' }, { name: '鷹眼', desc: '射得越遠傷害越高（最多 ×3）' }] },
     elemental: { name: '元素箭', icon: 'elemental', color: '#90CAF9', rareFx: [{ name: '元素共振', desc: '燃燒、冰凍、雷擊的效果 ×1.5' }, { name: '三相', desc: '每支箭同時帶三種元素' }] },
     trapper: { name: '陷阱', icon: 'trapper', color: '#FFCC80', rareFx: [{ name: '絆索', desc: '所有陷阱炸開時都會緩速' }, { name: '獵場', desc: '陷阱炸開後在原地留下一個小陷阱' }] },
-    wildfriends: { name: '森林之友', img: 'spirit_fox.png', color: '#FFE082', rareFx: [{ name: '靈狐之舞', desc: '夥伴每擊多打一次' }, { name: '萬獸之主', desc: '每 15 秒一群鹿從畫面一端踏過另一端' }] },
+    wildfriends: { name: '森林之友', img: 'spirit_fox.webp', color: '#FFE082', rareFx: [{ name: '靈狐之舞', desc: '夥伴每擊多打一次' }, { name: '萬獸之主', desc: '每 15 秒一群鹿從畫面一端踏過另一端' }] },
 });
 Object.assign(BLESSINGS, {
     backPower: { school: 'parthian', name: '回身一箭', max: 3, per: 0.4, desc: b => `回頭射的傷害再 +${pct(b.per)}` },
@@ -111,12 +111,12 @@ Object.assign(UNIT_TYPES, {
     Companion: {
         school: 'wildfriends', card: { cap: 1, capPer: 1, every: 8 },
         // face：左邊兵種頭像對準頭（側身，頭在右上，見 UNIT_FACE_DEFAULT）
-        cfg: () => CONFIG.companion, Cls: () => Companion, name: '夥伴', img: 'spirit_fox.png', face: [103, 33, 200],
+        cfg: () => CONFIG.companion, Cls: () => Companion, name: '夥伴', img: 'spirit_fox.webp', face: [103, 33, 200],
     },
 });
 
 CLASSES.elf = {
-    name: '精靈弓箭手', title: '風行者', portrait: 'elf_archer.png', tagline: '邊退邊回頭射，停下來就變弱',
+    name: '精靈弓箭手', title: '風行者', portrait: 'elf_archer.webp', tagline: '邊退邊回頭射，停下來就變弱',
     // 同一套怪物加強下沒強化照樣通關（見 game.js 的 monsterRamp）
     monsterPressure: 1.3,
     unlock: 'win',

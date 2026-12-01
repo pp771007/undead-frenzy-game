@@ -726,10 +726,10 @@ const SOUL_SHOCK_EVERY = 30, SOUL_SHOCK_RADIUS = 110, SOUL_SHOCK_HP = 0.25, SOUL
 // 眼魔流派已經有「多射一發」「彈射」「炸開」，貫穿一整條線是另一種形狀，不是把那幾張再拼一次
 const EYE_RAY_EVERY = 3, EYE_RAY_DAMAGE = 3, EYE_RAY_LENGTH = 320, EYE_RAY_HALF_WIDTH = 10;
 export const SCHOOLS = {
-    skel: { name: '骷髏', img: 'skeleton_warrior.png', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒（首領不會）` }] },
-    eye: { name: '眼魔', img: 'eye_monster.png', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
-    wraith: { name: '怨靈', img: 'wraith.png', color: '#80CBC4', rareFx: [{ name: '冥鏈', desc: '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' }] },
-    mage: { name: '法師', img: 'player.png', color: '#80DEEA', rareFx: [{ name: '魂彈分裂', desc: `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` }] },
+    skel: { name: '骷髏', img: 'skeleton_warrior.webp', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒（首領不會）` }] },
+    eye: { name: '眼魔', img: 'eye_monster.webp', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
+    wraith: { name: '怨靈', img: 'wraith.webp', color: '#80CBC4', rareFx: [{ name: '冥鏈', desc: '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' }] },
+    mage: { name: '法師', img: 'player.webp', color: '#80DEEA', rareFx: [{ name: '魂彈分裂', desc: `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` }] },
     nova: { name: '新星', icon: 'burst', color: '#CE93D8', rareFx: [{ name: '餘震', desc: '新星放完 1 秒後，原地再炸一次（一半傷害）' }] },
     soul: { name: '經驗', icon: 'soulSchool', color: '#B2EBF2', rareFx: [{ name: '魂潮', desc: '每一波打完，地上的經驗全部飛到你身上' }] },
 };
@@ -1290,9 +1290,9 @@ export const UNIT_TYPES = {
     // card：召喚卡的數字（見 SUMMON_CARD_DEFAULT）。骷髏是便宜的人海、眼魔中量、怨靈少而精
     // school：這種兵的流派，召喚卡學到之前那條流派的祝福不會出現（見 unitSchoolLocked）
     // face：左邊兵種頭像對準圖的哪裡、放多大（見 UNIT_FACE_DEFAULT）
-    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 2, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.png', face: [60, 0, 150] },
-    Wraith: { school: 'wraith', card: { cap: 2, capPer: 1, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.png', face: [50, 15, 130] },
-    EyeMonster: { school: 'eye', card: { cap: 3, capPer: 1, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.png', face: [50, 25, 120] },
+    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 2, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.webp', face: [60, 0, 150] },
+    Wraith: { school: 'wraith', card: { cap: 2, capPer: 1, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.webp', face: [50, 15, 130] },
+    EyeMonster: { school: 'eye', card: { cap: 3, capPer: 1, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.webp', face: [50, 25, 120] },
 };
 // 職業：這一局的三張卡是哪三種兵（或修練）、有哪幾個流派（祝福池跟著流派走）、主角的立繪與基本數值、普攻、大招。規劃見 docs/characters.md
 //   hero：imageName（images 的鍵）、baseHealth、moveSpeed
@@ -1328,7 +1328,7 @@ export const UNIT_TYPES = {
 //   monsterHpMult／monsterAtkMult：怪物血量、攻擊整體再乘幾倍（每一波都乘，後期也有效；monsterPressure 只管前中期）
 export const CLASSES = {
     necro: {
-        name: '亡靈法師', title: '亡靈法師', portrait: 'player.png', tagline: '召喚沒有上限的骷髏大軍',
+        name: '亡靈法師', title: '亡靈法師', portrait: 'player.webp', tagline: '召喚沒有上限的骷髏大軍',
         // 整支大軍被磨光之後法師自己打不動硬怪，對怪物血量最敏感
         monsterPressure: 0.7,
         // 開局不送召喚卡：開打前先跳一次三選一，三張都是兵，第一種兵自己挑（見 resetGame、rollDraftOptions）
@@ -1506,40 +1506,40 @@ document.addEventListener('error', e => {
 }, true);
 
 export const OPTIONAL_ART = {
-    ground: 'ground_tile.jpg',
-    boss_colossus: 'boss_colossus.png',
-    boss_plague: 'boss_plague.png',
-    boss_hunter: 'boss_hunter.png',
-    bloater: 'bloater.png',
-    thief: 'thief.png',
-    assassin: 'assassin.png',
-    blood_eye: 'blood_eye.png',
-    slime: 'slime.png',
-    spitter: 'spitter.png',
-    bat: 'bat.png',
-    witch_doctor: 'witch_doctor.png',
-    shield_guard: 'shield_guard.png',
-    corpse_worm: 'corpse_worm.png',
-    grave_priest: 'grave_priest.png',
-    lich_king: 'lich_king.png',
-    gargoyle: 'gargoyle.png',
-    soul_devourer: 'soul_devourer.png',
-    tombstone: 'tombstone.png',
-    boss_dragon: 'boss_dragon.png',
-    relic_altar: 'relic_altar.png',
-    relic_spring: 'relic_spring.png',
-    relic_coffin: 'relic_coffin.png',
+    ground: 'ground_tile.webp',
+    boss_colossus: 'boss_colossus.webp',
+    boss_plague: 'boss_plague.webp',
+    boss_hunter: 'boss_hunter.webp',
+    bloater: 'bloater.webp',
+    thief: 'thief.webp',
+    assassin: 'assassin.webp',
+    blood_eye: 'blood_eye.webp',
+    slime: 'slime.webp',
+    spitter: 'spitter.webp',
+    bat: 'bat.webp',
+    witch_doctor: 'witch_doctor.webp',
+    shield_guard: 'shield_guard.webp',
+    corpse_worm: 'corpse_worm.webp',
+    grave_priest: 'grave_priest.webp',
+    lich_king: 'lich_king.webp',
+    gargoyle: 'gargoyle.webp',
+    soul_devourer: 'soul_devourer.webp',
+    tombstone: 'tombstone.webp',
+    boss_dragon: 'boss_dragon.webp',
+    relic_altar: 'relic_altar.webp',
+    relic_spring: 'relic_spring.webp',
+    relic_coffin: 'relic_coffin.webp',
 };
 
 async function loadAllImages() {
     const imageSources = {
-        player: 'player.png',
-        skeleton_warrior: 'skeleton_warrior.png',
-        eye_monster: 'eye_monster.png',
-        wraith: 'wraith.png',
-        basic_melee: 'basic_melee.png',
-        fast_melee: 'fast_melee.png',
-        armored_melee: 'armored_melee.png',
+        player: 'player.webp',
+        skeleton_warrior: 'skeleton_warrior.webp',
+        eye_monster: 'eye_monster.webp',
+        wraith: 'wraith.webp',
+        basic_melee: 'basic_melee.webp',
+        fast_melee: 'fast_melee.webp',
+        armored_melee: 'armored_melee.webp',
     };
 
     const promises = Object.entries(imageSources).map(([name, src]) =>
@@ -10260,7 +10260,7 @@ function updateParticlesAndTexts(deltaTime) {
     gameState.hurtFlash = Math.max(0, gameState.hurtFlash - deltaTime);
 }
 
-// ---------- 地板：無縫重複的石板（有 ground_tile.png 就用它） ----------
+// ---------- 地板：無縫重複的石板（有 ground_tile.webp 就用它） ----------
 const GROUND_TILE_UNITS = 480;
 const GROUND_TILE_RES = 2;
 let groundPattern = null;

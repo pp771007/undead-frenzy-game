@@ -31,9 +31,9 @@ const MONK = {
     arhats: { cooldown: 26, duration: 6, radius: 95, tick: 0.5, damage: 6, count: 18 },
 };
 
-OPTIONAL_ART.monk = 'monk.png';
-OPTIONAL_ART.arhat = 'arhat.png';
-OPTIONAL_ART.staff_monk = 'staff_monk.png';
+OPTIONAL_ART.monk = 'monk.webp';
+OPTIONAL_ART.arhat = 'arhat.webp';
+OPTIONAL_ART.staff_monk = 'staff_monk.webp';
 
 // 三張卡都只修練：拳（外功）、步（輕功）、氣（氣功）
 CONFIG.fist = { type: 'Fist', upgradeBonus: 0.15 };
@@ -127,11 +127,11 @@ Object.assign(UNIT_TYPES, {
     Fist: { cfg: () => CONFIG.fist, Cls: () => null, name: '拳', img: iconDataUrl('external'), upgradeOnly: true },
     Step: { cfg: () => CONFIG.step, Cls: () => null, name: '步', img: iconDataUrl('lightfoot'), upgradeOnly: true },
     Qi: { cfg: () => CONFIG.qi, Cls: () => null, name: '氣', img: iconDataUrl('qigong'), upgradeOnly: true },
-    StaffMonk: { cfg: () => CONFIG.staffMonk, Cls: () => StaffMonk, name: '棍僧', img: 'staff_monk.png' },
+    StaffMonk: { cfg: () => CONFIG.staffMonk, Cls: () => StaffMonk, name: '棍僧', img: 'staff_monk.webp' },
 });
 
 CLASSES.monk = {
-    name: '武僧', title: '少林拳師', portrait: 'monk.png', tagline: '沒有手下，連擊就是一切',
+    name: '武僧', title: '少林拳師', portrait: 'monk.webp', tagline: '沒有手下，連擊就是一切',
     // 武僧沒有大軍、主角站最前面挨打，普攻一下扣多少有上限（game.js 的 MELEE_HERO_HIT_RATIO）時，跟其他職業用同一套怪物加強；
     // 調低（0.7）的話機器人沒強化也幾乎都通關（見 game.js 的 monsterRamp）
     monsterPressure: 1.0,

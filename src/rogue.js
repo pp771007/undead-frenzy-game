@@ -31,7 +31,7 @@ const ROGUE = {
     behead: { cooldown: 18, hits: 5, damage: 14, fallback: 8, hide: 1.5 },
 };
 
-OPTIONAL_ART.rogue = 'rogue.png';
+OPTIONAL_ART.rogue = 'rogue.webp';
 
 // 飛刀、毒：只修練；影：召喚會消失的分身
 CONFIG.knives = { type: 'Knives', upgradeBonus: 0.15 };
@@ -70,7 +70,7 @@ const SWAP_HUNT = 230;
 Object.assign(SCHOOLS, {
     assassination: { name: '暗殺', icon: 'assassination', color: '#FFE57F', rareFx: [{ name: '標記', desc: '目標受到的傷害 +30%' }, { name: '死亡宣告', desc: '同時多標一個目標' }] },
     venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581', rareFx: [{ name: '腐蝕', desc: '中毒的怪受到的傷害 +20%' }, { name: '瘟疫之刃', desc: '毒傷也會爆擊' }] },
-    shadowschool: { name: '影', img: 'rogue.png', color: '#B39DDB', rareFx: [{ name: '影襲', desc: '每次隱身都多一個影子' }, { name: '千面', desc: '處決時留下一個影子' }] },
+    shadowschool: { name: '影', img: 'rogue.webp', color: '#B39DDB', rareFx: [{ name: '影襲', desc: '每次隱身都多一個影子' }, { name: '千面', desc: '處決時留下一個影子' }] },
     smoke: { name: '煙霧', icon: 'smoke', color: '#B0BEC5', rareFx: [{ name: '煙幕', desc: '隱身時放出一團煙，煙裡的怪緩速、看不到你' }, { name: '迷蹤', desc: '被打中時 30% 隱身 1.5 秒（8 秒一次）' }] },
     intel: { name: '情報', icon: 'intel', color: '#FFE082', rareFx: [{ name: '線人網', desc: '目標優先標精英' }, { name: '鷹巢', desc: '每波第一個目標倒下時，多一次祝福' }] },
 });
@@ -125,12 +125,12 @@ Object.assign(UNIT_TYPES, {
     Venom: { cfg: () => CONFIG.venom, Cls: () => null, name: '毒', img: iconDataUrl('venomschool'), upgradeOnly: true },
     Shadow: {
         school: 'shadowschool', card: { cap: 1, capPer: 1, every: 6 },
-        cfg: () => CONFIG.shadowClone, Cls: () => ShadowClone, name: '影', img: 'rogue.png', face: [50, 8, 150],
+        cfg: () => CONFIG.shadowClone, Cls: () => ShadowClone, name: '影', img: 'rogue.webp', face: [50, 8, 150],
     },
 });
 
 CLASSES.rogue = {
-    name: '刺客', title: '阿拉穆特之影', portrait: 'rogue.png', tagline: '潛進怪堆，刺殺標記的目標',
+    name: '刺客', title: '阿拉穆特之影', portrait: 'rogue.webp', tagline: '潛進怪堆，刺殺標記的目標',
     unlock: 'elite500',
     // 戰力大多在飛刀、毒的等級上（以前一波練一級），跟著主角升得比召喚類快
     unitLevelPerHero: 0.7,
