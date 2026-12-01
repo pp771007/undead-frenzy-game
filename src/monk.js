@@ -2,7 +2,9 @@
 // 核心是「連擊」：沒有任何手下，所有靈魂都花在自己身上。武僧自動在身邊的怪之間瞬步出拳，每打中一下連擊 +1、
 // 連擊越高傷害越高；被打中一下連擊歸零。站著不動、身邊沒怪時入定：回血、蓄氣，下一拳依蓄氣加倍——衝還是坐。
 // 典故：少林「七十二藝」分內功、外功、硬功、輕功、氣功五類（五個流派照這五類）；達摩面壁九年、一葦渡江；十八羅漢；十三棍僧救唐王。
-// 這個檔在 game.js 之後載入，用的是 game.js 的全域；game.js 的 init 等所有腳本載完才跑
+
+import { iconDataUrl } from './icons.js';
+import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, drawOutlinedText, gameState, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, rareLv, ringReach, spawnFloatText, spawnParticles, stats, worldTime } from './game.js';
 
 const MONK = {
     baseHealth: 100,

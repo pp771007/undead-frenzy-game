@@ -1,3 +1,5 @@
 # tools/ 的自動遊玩輸出與它需要的 playwright（見 tools/README.md）
 logs/
 node_modules/
+# npm run build 的輸出，由 GitHub Actions 建置後部署
+dist/

@@ -3,7 +3,9 @@
 // 被打倒的怪有機率站起來成為眷屬，保留原本的能力（遠程怪會射血彈、巫醫會幫你補血、腐屍死了會爆）——
 // 這局的軍隊長什麼樣，取決於這局遇到了什麼怪。白天吸血鬼被曬傷、眷屬變弱；入夜眷屬強化。
 // 典故：斯拉夫民間的 upir（被害者死後也起身成為同類、能化身為狼、怕大蒜與聖物）。
-// 這個檔在 game.js 之後載入，用的是 game.js 的全域；game.js 的 init 等所有腳本載完才跑
+
+import { getIconImage, iconDataUrl } from './icons.js';
+import { BLESSINGS, BOLT_STYLES, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, gameState, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, hudTop, images, inView, monsterGrid, monsterLook, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, updateUI, view, worldTime } from './game.js';
 
 const VAMPIRE = {
     baseHealth: 90,

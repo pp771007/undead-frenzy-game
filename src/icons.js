@@ -1,19 +1,19 @@
 // 遊戲圖示：全部手繪向量，風格對齊角色立繪（深色粗描邊、平塗、一點亮部）。
 // DOM 用 iconHtml(name) 內嵌；畫布用 getIconImage(name) 取已載好的 Image。
-const ICON_OUTLINE = '#1b1424';
+export const ICON_OUTLINE = '#1b1424';
 const ICON_SHINE = 'rgba(255,255,255,0.55)';
 
-function iconSvg(body) {
+export function iconSvg(body) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="${ICON_OUTLINE}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
 }
 // 粗線條圖形（爪痕、雪花、磁鐵）：先畫一條粗的深色線當描邊，再疊一條細的彩色線
-function duoStroke(d, color, inner = 6) {
+export function duoStroke(d, color, inner = 6) {
     return `<path d="${d}" stroke-width="${inner + 5}"/><path d="${d}" stroke="${color}" stroke-width="${inner}"/>`;
 }
-function shine(cx, cy, rx, ry, rot = -30) {
+export function shine(cx, cy, rx, ry, rot = -30) {
     return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${cx} ${cy})" fill="${ICON_SHINE}" stroke="none"/>`;
 }
-function starPath(cx, cy, rOut, rIn, points) {
+export function starPath(cx, cy, rOut, rIn, points) {
     let d = '';
     for (let i = 0; i < points * 2; i++) {
         const r = i % 2 === 0 ? rOut : rIn;
@@ -22,7 +22,7 @@ function starPath(cx, cy, rOut, rIn, points) {
     }
     return d + 'Z';
 }
-const GHOST_PATH = 'M18 52 L18 28 C18 16 24 9 32 9 C40 9 46 16 46 28 L46 52 L41 47 L36 52 L32 47 L28 52 L23 47 Z';
+export const GHOST_PATH = 'M18 52 L18 28 C18 16 24 9 32 9 C40 9 46 16 46 28 L46 52 L41 47 L36 52 L32 47 L28 52 L23 47 Z';
 // 小配件：右上角的月亮、太陽（晝夜相關的祝福），以 (x, y) 為中心的閃電
 function cornerMoon() { return `<path d="M60 4 C52 4 46 10 46 17 C46 24 52 29 59 28 C54 26 51 21 51 16 C51 10 55 6 60 4 Z" fill="#fff3c4" stroke-width="2.5"/>`; }
 function cornerSun() { return `<circle cx="53" cy="13" r="7" fill="#ffca28" stroke-width="2.5"/>${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3; return `<path d="M${(53 + Math.cos(a) * 10).toFixed(1)} ${(13 + Math.sin(a) * 10).toFixed(1)} L${(53 + Math.cos(a) * 13).toFixed(1)} ${(13 + Math.sin(a) * 13).toFixed(1)}" stroke="#ffca28" stroke-width="2.5"/>`; }).join('')}`; }
@@ -118,7 +118,7 @@ function fistAt(x, y, s, opacity = 1) { return `<g transform="translate(${x} ${y
 // 武僧小人（輕功、內功那幾張的同一個人）
 function monkAt(x, y, s, opacity = 1) { return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${opacity}"><path d="M-9 14 L-9 1 C-9 -6 9 -6 9 1 L9 14 Z" fill="#ffa726"/><circle cx="0" cy="-11" r="6.5" fill="#ffcc80"/></g>`; }
 
-const ICON_BODIES = {
+export const ICON_BODIES = {
     heart: `<path d="${HEART_PATH}" fill="#e5484d"/>${shine(21, 22, 5, 3.5)}`,
     soul: `<path d="M32 58 C18 58 12 46 18 36 C22 29 23 21 20 10 C30 16 35 23 35 30 C38 26 40 21 40 15 C50 25 53 38 48 47 C45 54 39 58 32 58 Z" fill="#62dbe2"/>
         <path d="M32 52 C25 52 22 46 25 40 C27 36 30 34 31 29 C36 33 40 38 39 44 C38 49 36 52 32 52 Z" fill="#d6fbfb" stroke="none"/>
@@ -1156,17 +1156,17 @@ Object.assign(ICON_BODIES, {
         + biteAt(44, 40, 0.85) + biteAt(28, 52, 0.85),
 });
 
-const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
+export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 game.js 的 buildSummonBlessings）
-const IMG_ICON = 'img:';
-function iconHtml(name, cls = 'icon') {
+export const IMG_ICON = 'img:';
+export function iconHtml(name, cls = 'icon') {
     if (name.startsWith(IMG_ICON)) return `<span class="${cls}" aria-hidden="true"><img class="icon-img" src="${name.slice(IMG_ICON.length)}" alt=""></span>`;
     return `<span class="${cls}" aria-hidden="true">${ICON_SVGS[name] || ''}</span>`;
 }
 
 const iconImages = {};
-function preloadIconImages() {
+export function preloadIconImages() {
     return Promise.all(Object.entries(ICON_SVGS).map(([name, svg]) => new Promise(resolve => {
         const img = new Image();
         img.onload = () => { iconImages[name] = img; resolve(); };
@@ -1174,7 +1174,7 @@ function preloadIconImages() {
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     })));
 }
-function getIconImage(name) {
+export function getIconImage(name) {
     if (name && name.startsWith(IMG_ICON)) {
         if (!iconImages[name]) { const img = new Image(); img.src = name.slice(IMG_ICON.length); iconImages[name] = img; }
         return iconImages[name].complete ? iconImages[name] : null;
@@ -1182,4 +1182,4 @@ function getIconImage(name) {
     return iconImages[name] || null;
 }
 // 底部卡片的頭像要一個網址：沒有立繪的卡（血魔法、武僧的拳）用圖示
-function iconDataUrl(name) { return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ICON_SVGS[name] || '')}`; }
+export function iconDataUrl(name) { return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ICON_SVGS[name] || '')}`; }

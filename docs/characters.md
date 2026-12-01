@@ -216,7 +216,7 @@
 
 ## 架構與平衡方式
 
-- **一個職業一個檔**（`warrior.js`、`druid.js`、`vampire.js`、`elf.js`、`rogue.js`、`monk.js`），在 `game.js` 之後載入，往 `CLASSES`、`UNIT_TYPES`、`SCHOOLS`、`BLESSINGS` 裡加自己的東西；職業能掛的鉤子列在 `game.js` 的 `CLASSES` 上方。亡靈法師的定義留在 `game.js`。
+- **一個職業一個檔**（`warrior.js`、`druid.js`、`vampire.js`、`elf.js`、`rogue.js`、`monk.js`），由 `src/main.js` 載入，往 `CLASSES`、`UNIT_TYPES`、`SCHOOLS`、`BLESSINGS` 裡加自己的東西；職業能掛的鉤子列在 `game.js` 的 `CLASSES` 上方。亡靈法師的定義留在 `game.js`。
 - **標題畫面選職業**：一排頭像，鎖住的點下去顯示解鎖條件；每個職業記自己的最快通關時間。
 - **難度用自動遊玩對齊**（`tools/playtest.mjs <網址> human <標籤> <職業>`）：每個職業的機器人照那個職業的玩法寫（戰士迎上去打、德魯伊守林地、吸血鬼不踩聖水、精靈邊退邊射、刺客追目標、武僧被圍就退開、殘血入定），以亡靈法師的勝率（約一半到三分之二）為準。
   調平衡時反覆出現的同一個原因：**主角站在前線、而血量不會成長的職業，後期一定被一兩下打倒**（怪的攻擊指數成長）。戰士、刺客、武僧都讓血量跟著升級次數長。

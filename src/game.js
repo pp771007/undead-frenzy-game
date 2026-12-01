@@ -1,5 +1,9 @@
+import { SaveStore } from './storage.js';
+import { GHOST_PATH, ICON_SVGS, IMG_ICON, getIconImage, iconHtml, preloadIconImages } from './icons.js';
+import { ACHV_ICON_SVGS, legendAchvIcon } from './achievement-icons.js';
+
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+export const ctx = canvas.getContext('2d');
 
 // ---------- 畫面與鏡頭：畫布鋪滿整個螢幕，鏡頭跟著法師，地圖無限延伸 ----------
 // 不管手機直拿還是電腦橫放，畫面裡看得到的世界面積都差不多是 VIEW_AREA（世界單位²），
@@ -15,8 +19,8 @@ const CAMERA_FOLLOW = 6;
 const CAMERA_LEAD = 70;
 const CAMERA_LEAD_FOLLOW = 2.5;
 const cameraLead = { x: 0, y: 0 };
-const view = { cssW: 600, cssH: 400, dpr: 1, unitPx: 1, zoom: 1, w: 600, h: 400 };
-const camera = { x: -300, y: -200 };
+export const view = { cssW: 600, cssH: 400, dpr: 1, unitPx: 1, zoom: 1, w: 600, h: 400 };
+export const camera = { x: -300, y: -200 };
 function resizeCanvas() {
     const vv = window.visualViewport;
     const cssW = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
@@ -61,13 +65,13 @@ function updateCamera(deltaTime, moveVec) {
     camera.y += (ty - view.h / 2 - camera.y) * k;
 }
 const CULL_MARGIN = 80;
-function inView(pos) {
+export function inView(pos) {
     return pos.x > camera.x - CULL_MARGIN && pos.x < camera.x + view.w + CULL_MARGIN &&
         pos.y > camera.y - CULL_MARGIN && pos.y < camera.y + view.h + CULL_MARGIN;
 }
 
 const $id = (id) => document.getElementById(id);
-const uiElements = {
+export const uiElements = {
     hud: $id('hud'),
     hudTop: $id('hud-top'),
     waveInfo: $id('wave-info'),
@@ -171,7 +175,7 @@ function telegraph(escape) {
     return TELEGRAPH_REACT + escape / slowestHeroSpeed;
 }
 
-const CONFIG = {
+export const CONFIG = {
     player: {
         // 走速要比大部分雜兵快（血狼 50、赤鷲 95、石像鬼 100），走位才甩得開；直撲法師的蝙蝠（115）刻意比法師快
         baseHealth: 50, baseMoveSpeed: 110, radius: 12, color: '#03A9F4',
@@ -635,18 +639,18 @@ const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
 const BLACK_HOLE_REACH = 1.8, BLACK_HOLE_PULL = 420, BLACK_HOLE_DELAY = 0.45;
 // 雙流派「冥火骨兵」：冥火範圍、傷害是那一擊的幾成；「靈視」機率；「哀魂新星」傷害是新星的幾成
 const GHOSTFIRE_RADIUS = 30, GHOSTFIRE_SHARE = 0.5, SOUL_GAZE_CHANCE = 0.25, WAILING_NOVA_SHARE = 0.4;
-const pct = (v) => `${Math.round(v * 100)}%`;
+export const pct = (v) => `${Math.round(v * 100)}%`;
 // 全軍通用的祝福（骷髏、怨靈、眼魔都吃）：卡片標「全軍」、不算進任何流派、抽卡不加權。
 // 堅甲、嗜魂不歸骷髏流派：說明寫的是「召喚物」，掛骷髏頭像會讓人以為只對骷髏有效
 // 七個職業都抽得到的東西（全軍、靈魂流派、永久強化、成就）名字不要用亡靈法師的用語（骨、亡者、新星…）
-const ARMY_SCHOOL = 'army';
+export const ARMY_SCHOOL = 'army';
 // 雙流派傳說：祝福寫 duo: [流派A, 流派B]，兩個流派的稀有祝福都拿到了才會出現。
 // 不算進任何一個流派的層數；抽傳說時權重拉滿，湊到兩條路的人首領波幾乎一定看得到
-const DUO_SCHOOL = 'duo';
+export const DUO_SCHOOL = 'duo';
 // 詛咒疊出來的整局乘數（見 runMods）
 const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'speedMult', 'eliteMult', 'bossHpMult'];
 // school：所屬流派（見 SCHOOLS），同流派疊越多、抽卡越偏向它；全軍都吃的寫 ARMY_SCHOOL，不算進任何流派
-const BLESSINGS = {
+export const BLESSINGS = {
     boneBlade: { school: 'skel', name: '骨刃', compound: true, max: 5, per: 0.35, desc: b => `骷髏傷害 +${pct(b.per)}` },
     cleave: { school: 'skel', name: '橫掃', max: 3, per: 0.3, desc: b => `骷髏攻擊波及周圍 ${pct(b.per)}` },
     boneArmor: { school: ARMY_SCHOOL, name: '堅甲', needsSummon: true, max: 5, per: 0.3, desc: b => `召喚物血量 +${pct(b.per)}` },
@@ -720,7 +724,7 @@ const SOUL_SHOCK_EVERY = 30, SOUL_SHOCK_RADIUS = 110, SOUL_SHOCK_HP = 0.25, SOUL
 // 眼魔的稀有祝福「死光」：每攻擊 EYE_RAY_EVERY 次多射一道直線光束，線上的怪每隻吃 EYE_RAY_DAMAGE 倍攻擊（見 fireDeathRay）。
 // 眼魔流派已經有「多射一發」「彈射」「炸開」，貫穿一整條線是另一種形狀，不是把那幾張再拼一次
 const EYE_RAY_EVERY = 3, EYE_RAY_DAMAGE = 3, EYE_RAY_LENGTH = 320, EYE_RAY_HALF_WIDTH = 10;
-const SCHOOLS = {
+export const SCHOOLS = {
     skel: { name: '骷髏', img: 'skeleton_warrior.png', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒（首領不會）` }] },
     eye: { name: '眼魔', img: 'eye_monster.png', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
     wraith: { name: '怨靈', img: 'wraith.png', color: '#80CBC4', rareFx: [{ name: '冥鏈', desc: '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' }] },
@@ -730,7 +734,7 @@ const SCHOOLS = {
 };
 // 餘震：新星放完幾秒後再炸、傷害是新星的幾成
 const RES_AFTERSHOCK_DELAY = 1, RES_AFTERSHOCK_SHARE = 0.5;
-function schoolPoints(school) {
+export function schoolPoints(school) {
     if (school === ARMY_SCHOOL || school === DUO_SCHOOL || school === UNIT_SCHOOL) return 0;
     let n = 0;
     for (const id in BLESSINGS) if (BLESSINGS[id].school === school) n += bl(id);
@@ -738,9 +742,9 @@ function schoolPoints(school) {
 }
 // rareLv(流派)：那個流派的稀有祝福效果開到第幾段（SCHOOLS[流派].rareFx 的兩段；只有一個效果的流派只看 >= 1）。拿到稀有卡就兩段全開（效果程式裡寫的是 rareLv(s) >= 1、>= 2）。
 // 熱路徑（每隻召喚物算數值、每發飛彈）直接查快取，祝福變動時才重算
-const RARE_TIERS = 2;
+export const RARE_TIERS = 2;
 function rareId(school) { return `rare_${school}`; }
-function rareLv(school) { return gameState.rareTiers[school] || 0; }
+export function rareLv(school) { return gameState.rareTiers[school] || 0; }
 function refreshRareTiers() {
     const r = {};
     for (const s in SCHOOLS) r[s] = bl(rareId(s)) > 0 ? RARE_TIERS : 0;
@@ -751,7 +755,7 @@ function refreshRareTiers() {
 // 升下一級要 XP_SCALE × 等級^XP_POW：開局幾秒就第一次升級（馬上選到第一張卡），之後大約一波一級，第 50 波約 55 級。
 // 次方要夠陡：兵越強殺越快、靈魂越多，平緩的曲線會越滾越快（實測 1.55 次方時一局收入 4～20 萬，升到一百多級、兵種 Lv60）
 const XP_SCALE = 3.2, XP_POW = 1.8, XP_MIN = 3;
-function xpToNext(level) { return Math.max(XP_MIN, Math.round(XP_SCALE * level ** XP_POW)); }
+export function xpToNext(level) { return Math.max(XP_MIN, Math.round(XP_SCALE * level ** XP_POW)); }
 // 兵種（召喚物與修練類技能）的等級跟著主角走：主角每升 1 級，兵種升 UNIT_LEVEL_PER_HERO 級。
 // 不再另外花錢升級，玩家只管選卡；等級只讓數值變強，新能力一律靠祝福（不會升到某一級自己冒出來）
 const UNIT_LEVEL_PER_HERO = 0.4;
@@ -775,7 +779,7 @@ function onHeroLevelUp() {
     queueDraft(false);
     if (gameState.pendingDraft && !gameState.draftOpen && !gameState.victoryOpen) openDraft();
 }
-function syncUnitLevels() {
+export function syncUnitLevels() {
     const c = classDef();
     if (c.cardGrowth) return;
     const want = Math.floor((gameState.heroLevel - 1) * (c.unitLevelPerHero ?? UNIT_LEVEL_PER_HERO) * (c.unitLevelMult ? c.unitLevelMult() : 1));
@@ -794,7 +798,7 @@ const SUMMON_EVERY_STACK = 0.88;   // 每多一張，補兵間隔乘這個
 const SUMMON_CARD_MAX = 8;
 // 召喚卡在三選一裡比一般祝福常出現：兵是戰力的底，一局前段要湊得到
 const UNIT_CARD_WEIGHT = 2.5;
-function unitCardId(type) { return `unit_${type}`; }
+export function unitCardId(type) { return `unit_${type}`; }
 // 兵種疊了幾層：成長全看卡片的職業（cardGrowth）沒有召喚卡，那種兵流派的卡每拿一張就是一層（第一張就學會那種兵）；
 // 其他職業是召喚卡的張數
 function unitStacks(type) {
@@ -805,7 +809,7 @@ function unitOfSchool(s) {
     return classDef().cards.find(t => UNIT_TYPES[t].school === s && !UNIT_TYPES[t].upgradeOnly) || null;
 }
 function summonCardDef(type) { return { ...SUMMON_CARD_DEFAULT, ...(UNIT_TYPES[type].card || {}) }; }
-function summonCap(type, n) {
+export function summonCap(type, n) {
     const d = summonCardDef(type), c = d.cap + d.capPer * (n - 1), mod = UNIT_TYPES[type].capMod;
     return mod ? mod(c) : c;
 }
@@ -890,9 +894,9 @@ const GIANT_SCALE_MULT = 1.6;
 const BONE_BURST_RADIUS = 40;
 
 
-function bl(id) { return (gameState.blessings && gameState.blessings[id]) || 0; }
+export function bl(id) { return (gameState.blessings && gameState.blessings[id]) || 0; }
 // compound：每一層乘上去（+35% 疊五層是 ×4.5，不是 +175%）。成長全靠卡片的職業，練滿一條路要跟得上怪物的指數成長
-function blessVal(id) { return compoundTotal(BLESSINGS[id], bl(id)); }
+export function blessVal(id) { return compoundTotal(BLESSINGS[id], bl(id)); }
 function compoundTotal(B, lv) { return B.compound ? (1 + B.per) ** lv - 1 : B.per * lv; }
 
 // ---------- 永久強化（跨局保留）：每局結束依撐過的波數與擊敗的首領拿靈魂結晶 ----------
@@ -903,7 +907,7 @@ const META_KEY = 'undeadFrenzy_meta';
 // 再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），體感變強主要靠這幾個。
 // 價格：第 n 級是 costBase × n，第一級一局就買得起
 // total(m, lv)：買了 lv 級時合計的效果，強化畫面寫「目前 …」
-const META_UPGRADES = {
+export const META_UPGRADES = {
     might: { icon: 'might', name: '全軍傷害', group: 'power', max: 8, per: 0.1, costBase: 40, desc: m => `全軍傷害 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     mageHp: { icon: 'heart', name: '主角血量', group: 'power', max: 6, per: 0.1, costBase: 30, desc: m => `主角血量 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     // 移速跟其他倖存者遊戲一樣給得很少（寶可夢倖存者全滿 +12%、吸血鬼倖存者 +10%）：閃招是這個遊戲的核心，
@@ -1016,16 +1020,16 @@ function saveMeta() {
     try { SaveStore.set(META_KEY, JSON.stringify(meta)); } catch (e) { }
 }
 // 存檔庫是非同步開的，開場（boot）讀完才把存的內容填進來
-const meta = defaultMeta();
+export const meta = defaultMeta();
 function metaLv(id) { return meta.upgrades[id] || 0; }
-function metaVal(id) { return META_UPGRADES[id].per * metaLv(id); }
+export function metaVal(id) { return META_UPGRADES[id].per * metaLv(id); }
 
 // ---------- 職業專精：每個職業自己的永久強化，等級各職業分開記，結晶跟通用強化共用 ----------
 // 同類遊戲（靈石倖存者）也是「共用天賦＋每個角色一小塊專屬」：強化的是那個職業自己的特色，
 // 而且換職業不用從頭存結晶。比通用強化便宜，練一個新職業的門檻低。
 // 各職業在 CLASSES[id].metaUpgrades 登記（格式同 META_UPGRADES），職業的程式用 classMeta(id) 讀「這一局職業」那一項的效果
 // 「召喚物血量」是同一個概念，有召喚物的職業共用這一份（名字、圖示都一樣）
-const META_SUMMON_HP = { icon: 'boneMarrow', name: '召喚物血量', max: 5, per: 0.1, costBase: 25, desc: m => `召喚物血量 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` };
+export const META_SUMMON_HP = { icon: 'boneMarrow', name: '召喚物血量', max: 5, per: 0.1, costBase: 25, desc: m => `召喚物血量 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` };
 // scope：'g' 是通用強化，其他是職業 id
 const META_GLOBAL = 'g';
 function upgradeDefs(scope) { return scope === META_GLOBAL ? META_UPGRADES : (CLASSES[scope].metaUpgrades || {}); }
@@ -1037,7 +1041,7 @@ function upgradeLv(scope, id) { return upgradeLevels(scope)[id] || 0; }
 function upgradeCost(scope, id) { return upgradeDefs(scope)[id].costBase * (upgradeLv(scope, id) + 1); }
 function upgradeSpent(scope, id) { const lv = upgradeLv(scope, id); return upgradeDefs(scope)[id].costBase * lv * (lv + 1) / 2; }
 function metaScopes() { return [META_GLOBAL, ...Object.keys(CLASSES)]; }
-function classMeta(id) {
+export function classMeta(id) {
     const d = upgradeDefs(runClass())[id];
     return d ? d.per * upgradeLv(runClass(), id) : 0;
 }
@@ -1120,7 +1124,7 @@ function defaultStats() {
     // picks：各職業每張祝福拿過幾次（放逐畫面用來找出自己從來不拿的卡）
     return { kills: {}, totalKills: 0, elites: 0, summons: 0, souls: 0, runs: 0, novas: 0, bosses: 0, relics: {}, legends: {}, picks: {} };
 }
-function stats() { return meta.stats; }
+export function stats() { return meta.stats; }
 // 這一局的紀錄（挑戰類成就用）：開新局時歸零，存檔一起存
 function emptyRunStats() {
     return { novas: 0, picks: 0, hits: 0, minHp: 1, waveKills: 0, maxWaveKills: 0, thieves: 0, novaBest: 0, relics: {}, flags: {} };
@@ -1266,7 +1270,7 @@ function renderAchievements() {
 function getMagnetRadius() {
     return CONFIG.player.magnetRadius * (1 + blessVal('magnet') + metaVal('pickupRange'));
 }
-function novaRadius() { return CONFIG.nova.radius; }
+export function novaRadius() { return CONFIG.nova.radius; }
 function getNovaCooldown() {
     return CONFIG.nova.cooldown * (1 - BLESSINGS.novaPower.cdPer) ** bl('novaPower');
 }
@@ -1281,7 +1285,7 @@ function getNovaDamage() {
 //   card：召喚卡的數字（見 SUMMON_CARD_DEFAULT），卡上寫的上限就是全部，不另外疊卡片沒寫、玩家看不到的上限；
 //   capMod(n)：把召喚卡給的上限再改一下（戰士的三百壯士減半），改了卡上的數字會跟著變
 //   canSummon()：現在能不能召（吸血鬼的轉化要身邊有怪）；summon(level)：自訂的召喚（要自己把 count 加上去）
-const UNIT_TYPES = {
+export const UNIT_TYPES = {
     // card：召喚卡的數字（見 SUMMON_CARD_DEFAULT）。骷髏是便宜的人海、眼魔中量、怨靈少而精
     // school：這種兵的流派，召喚卡學到之前那條流派的祝福不會出現（見 unitSchoolLocked）
     // face：左邊兵種頭像對準圖的哪裡、放多大（見 UNIT_FACE_DEFAULT）
@@ -1321,7 +1325,7 @@ const UNIT_TYPES = {
 //   buffs()：[{ icon, t, color }]，職業自己的限時效果，跟狂暴一起排在狀態列底下顯示倒數
 //   monsterPressure：怪物隨波數加強的幅度倍率（預設 1，見 monsterRamp），用來讓各職業沒強化時的難度曲線差不多
 //   monsterHpMult／monsterAtkMult：怪物血量、攻擊整體再乘幾倍（每一波都乘，後期也有效；monsterPressure 只管前中期）
-const CLASSES = {
+export const CLASSES = {
     necro: {
         name: '亡靈法師', title: '亡靈法師', portrait: 'player.png', tagline: '召喚沒有上限的骷髏大軍',
         // 整支大軍被磨光之後法師自己打不動硬怪，對怪物血量最敏感
@@ -1347,20 +1351,20 @@ const CLASSES = {
     },
 };
 const DEFAULT_CLASS = 'necro';
-function runClass() { return gameState.classId || DEFAULT_CLASS; }
-function classDef() { return CLASSES[runClass()]; }
+export function runClass() { return gameState.classId || DEFAULT_CLASS; }
+export function classDef() { return CLASSES[runClass()]; }
 function classUnlocked(id) { const c = CLASSES[id]; return !!c && (!c.unlock || !!meta.achv[c.unlock] || !!(c.unlockOld && meta.achv[c.unlockOld])); }
 // 標題畫面選的職業（沒解鎖或不存在就退回亡靈法師）
 function selectedClass() { return classUnlocked(meta.classSel) ? meta.classSel : DEFAULT_CLASS; }
 // 這種兵現在召不了：職業說現在不行（吸血鬼身邊沒有能轉化的怪）
-function summonBlocked(type) {
+export function summonBlocked(type) {
     const U = UNIT_TYPES[type];
     return !!U.canSummon && !U.canSummon();
 }
 // 換主角的立繪（德魯伊化身巨熊）：寬度照原本，高度照新圖比例
 // 錢包的圖示（底部卡片的價格、上方的數字旁邊）
 function currencyIcon() { return (classDef().currency && classDef().currency.icon) || 'soul'; }
-function setHeroImage(p, name) {
+export function setHeroImage(p, name) {
     const img = images[name];
     if (!img || p.image === img) return;
     p.image = img;
@@ -1379,7 +1383,7 @@ const projectilePool = [];
 const visualEffectPool = [];
 const MAX_POOL_SIZE = 100;
 
-function getProjectileFromPool() {
+export function getProjectileFromPool() {
     if (projectilePool.length > 0) {
         return projectilePool.pop();
     }
@@ -1393,7 +1397,7 @@ function returnProjectileToPool(projectile) {
     }
 }
 
-function getVisualEffectFromPool(EffectClass) {
+export function getVisualEffectFromPool(EffectClass) {
     for (let i = visualEffectPool.length - 1; i >= 0; i--) {
         if (visualEffectPool[i] instanceof EffectClass) {
             return visualEffectPool.splice(i, 1)[0];
@@ -1413,7 +1417,7 @@ function returnVisualEffectToPool(effect) {
     }
 }
 
-let gameState = {
+export let gameState = {
     player: null, summons: [], monsters: [],
     projectiles: [],
     visualEffects: [],
@@ -1444,7 +1448,7 @@ function emptySummonStats() { return Object.fromEntries(Object.keys(UNIT_TYPES).
 function emptyKillStats() { return { BasicMelee: 0, FastMelee: 0, Bloater: 0, ArmoredMelee: 0, Boss: 0 }; }
 
 
-let inputState = {
+export let inputState = {
     isPointerDown: false, pointerStartPos: { x: 0, y: 0 },
     pointerCurrentPos: { x: 0, y: 0 }, movementVector: { x: 0, y: 0 },
     pointerId: null,
@@ -1455,14 +1459,14 @@ const MOVE_KEYS = {
     KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
-function getMoveVector() {
+export function getMoveVector() {
     let x = 0, y = 0;
     keysDown.forEach(code => { const v = MOVE_KEYS[code]; if (v) { x += v[0]; y += v[1]; } });
     if (x !== 0 || y !== 0) return normalizeVector({ x, y });
     return inputState.movementVector;
 }
 
-const images = {};
+export const images = {};
 // 載入畫面的進度條：每個要等的資源算一份
 const loadProgress = { done: 0, total: 0 };
 function trackLoad(promise) {
@@ -1500,7 +1504,7 @@ document.addEventListener('error', e => {
     setTimeout(() => { img.src = retryImageUrl(src, attempt + 1); }, IMG_RETRY_DELAY_MS * (attempt + 1));
 }, true);
 
-const OPTIONAL_ART = {
+export const OPTIONAL_ART = {
     ground: 'ground_tile.jpg',
     boss_colossus: 'boss_colossus.png',
     boss_plague: 'boss_plague.png',
@@ -1555,8 +1559,8 @@ async function loadAllImages() {
 }
 
 
-function distanceSq(pos1, pos2) { const dx = pos1.x - pos2.x; const dy = pos1.y - pos2.y; return dx * dx + dy * dy; }
-function normalizeVector(vec) { const mag = Math.sqrt(vec.x * vec.x + vec.y * vec.y); if (mag === 0) return { x: 0, y: 0 }; return { x: vec.x / mag, y: vec.y / mag }; }
+export function distanceSq(pos1, pos2) { const dx = pos1.x - pos2.x; const dy = pos1.y - pos2.y; return dx * dx + dy * dy; }
+export function normalizeVector(vec) { const mag = Math.sqrt(vec.x * vec.x + vec.y * vec.y); if (mag === 0) return { x: 0, y: 0 }; return { x: vec.x / mag, y: vec.y / mag }; }
 // 怪物從目前畫面外圍一圈生出來
 const SPAWN_MARGIN = 40;
 function getRandomPositionOutsideView() {
@@ -1570,7 +1574,7 @@ function getRandomPositionOutsideView() {
         default: return { x: left, y: randomInRange(top, bottom) };
     }
 }
-function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+export function randomInRange(min, max) { return Math.random() * (max - min) + min; }
 function getRandomSpawnPosNearPlayer(radius = 30) {
     const angle = Math.random() * Math.PI * 2;
     const distance = Math.random() * radius;
@@ -1579,7 +1583,7 @@ function getRandomSpawnPosNearPlayer(radius = 30) {
 }
 // 畫面上的數字一律走這裡：血量、回血、扣血、靈魂、結晶、費用、獎勵……
 // 遊戲裡的數值多半是小數（吸血、每秒回血、按比例扣血），直接塞進字串會印出 +1.3149999999999977
-function formatNumberK(num) {
+export function formatNumberK(num) {
     num = Math.round(num);
     if (num < 1000) {
         return num.toString();
@@ -1649,7 +1653,7 @@ function getAuraSprite(color, radius, innerRadius) {
 // 中間實心、往外淡掉的光暈（精英詞綴用）；跟怨靈的中空光環一樣按顏色畫一次存起來
 const GLOW_SPRITE_SIZE = 64;
 const glowCache = new Map();
-function getGlowSprite(color) {
+export function getGlowSprite(color) {
     let c = glowCache.get(color);
     if (c) return c;
     const S = GLOW_SPRITE_SIZE, r = S / 2;
@@ -1865,24 +1869,24 @@ const GRID_CELL = 40;
 // 擠成一團時推開力道早就頂到上限，參考最近這麼多個鄰居就夠；上千隻擠在一起時差別是平方 vs 線性
 const MAX_AVOID_NEIGHBORS = 12;
 const WRAITH_GRID_CELL = 75;
-const summonGrid = new SpatialGrid(GRID_CELL);
+export const summonGrid = new SpatialGrid(GRID_CELL);
 // 怪物從遠處找召喚物用的粗格子：搜尋半徑動輒幾百，用 40 的細格子一次要查好幾百格（每格畫面兩萬多次查表）
 const SUMMON_COARSE_CELL = 160;
 const summonCoarseGrid = new SpatialGrid(SUMMON_COARSE_CELL);
-const monsterGrid = new SpatialGrid(GRID_CELL);
+export const monsterGrid = new SpatialGrid(GRID_CELL);
 const wraithGrid = new SpatialGrid(WRAITH_GRID_CELL);
 
 // 上千隻召喚物擠在法師身邊時，就算只查附近格子，每隻附近還是有上百隻；
 // 推開方向每隻每 AVOID_RECALC_FRAMES 格才重算一次（各自錯開），其餘沿用，肉眼看不出差別
 const AVOID_RECALC_FRAMES = 3;
-let frameNo = 0;
+export let frameNo = 0;
 // 戰場動畫（閃爍、冒泡、脈動）用的時鐘：只在戰場更新時前進，暫停／選祝福時畫面才會整個停住
-let worldTime = 0;
+export let worldTime = 0;
 let avoidSlotCounter = 0;
 const MONSTER_RETARGET_FRAMES = 3;
 const MONSTER_FAR_RETARGET_FRAMES = 12;
 const MONSTER_FAR_DIST = 200;
-const TARGET_SEARCH_FRAMES = 3;
+export const TARGET_SEARCH_FRAMES = 3;
 
 // 眼魔分散火力用：每格開始時統計「每隻怪被幾隻眼魔瞄準」，選目標時查表，不用每隻眼魔掃全部召喚物
 let eyeTargetCounts = new Map();
@@ -1910,7 +1914,7 @@ function comboPitch(n) {
 }
 
 // ---------- 合成音效（不用音檔） ----------
-const Sfx = {
+export const Sfx = {
     ctx: null, master: null, noiseBuf: null, last: {},
     unlock() {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -2054,13 +2058,13 @@ function getSparkSprite(color) {
 }
 // 省電模式：火花粒子與「每隻都會一直放」的特效上限減半。大軍時這兩樣最多，砍一半畫面照樣熱鬧
 const SAVER_FX_SHARE = 0.5;
-function particleCap() {
+export function particleCap() {
     return meta.powerSaver ? CONFIG.visuals.maxParticles * SAVER_FX_SHARE : CONFIG.visuals.maxParticles;
 }
-function ambientEffectCap() {
+export function ambientEffectCap() {
     return meta.powerSaver ? MAX_AMBIENT_EFFECTS * SAVER_FX_SHARE : MAX_AMBIENT_EFFECTS;
 }
-function spawnParticles(x, y, color, count, speed = 80, life = 0.5, size = 2.5) {
+export function spawnParticles(x, y, color, count, speed = 80, life = 0.5, size = 2.5) {
     const ps = gameState.particles;
     const cap = particleCap();
     for (let i = 0; i < count && ps.length < cap; i++) {
@@ -2069,7 +2073,7 @@ function spawnParticles(x, y, color, count, speed = 80, life = 0.5, size = 2.5) 
         ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, maxLife: life, color, size: size * (0.6 + Math.random() * 0.6) });
     }
 }
-function spawnFloatText(x, y, text, color = '#FFFFFF', size = 14, life = 0.9, icon = null) {
+export function spawnFloatText(x, y, text, color = '#FFFFFF', size = 14, life = 0.9, icon = null) {
     gameState.floatTexts.push({ x, y, text, color, size, life, maxLife: life, icon });
 }
 
@@ -2080,7 +2084,7 @@ const TEXT_OUTLINE_MAX = 11;
 function canvasFont(size, weight = 900) {
     return `${weight} ${size}px ${CANVAS_FONT_FAMILY}`;
 }
-function drawOutlinedText(text, x, y, size, color, weight = 900) {
+export function drawOutlinedText(text, x, y, size, color, weight = 900) {
     text = tidyNumbers(text);
     ctx.font = canvasFont(size, weight);
     ctx.lineJoin = 'round';
@@ -2095,8 +2099,9 @@ function drawOutlinedText(text, x, y, size, color, weight = 900) {
 // 最後一道：漏網沒經過 formatNumberK 的長小數（3 位以上，一定不是故意的）在顯示前四捨五入。
 // 畫布上的字都經過 drawOutlinedText（drawIconLabel 先修一次，量寬度才準），介面文字經過 setTextIfChanged。
 // 機器人（tools/playtest.mjs）會把被這裡修掉的原文記下來，看到就回頭補 formatNumberK
-const LONG_DECIMAL = /\d+\.\d{3,}/g;
-function tidyNumbers(text) {
+export const LONG_DECIMAL = /\d+\.\d{3,}/g;
+export function tidyNumbers(text) {
+    devHooks.onTidy?.(text);
     return typeof text === 'string' && text.includes('.') ? text.replace(LONG_DECIMAL, n => String(Math.round(Number(n)))) : text;
 }
 function drawIconLabel(iconName, text, x, y, size, color, align = 'center') {
@@ -2114,7 +2119,7 @@ function drawIconLabel(iconName, text, x, y, size, color, align = 'center') {
 }
 // 「減少晃動」：容易看晃動畫面頭暈的人用；留一點震動，打到重擊時還感覺得到
 const REDUCED_SHAKE_MULT = 0.25;
-function addShake(amount) {
+export function addShake(amount) {
     if (meta.reduceShake) amount *= REDUCED_SHAKE_MULT;
     gameState.shake = Math.min(14, Math.max(gameState.shake, amount));
 }
@@ -2257,7 +2262,7 @@ const ABSORB_GLOW_PER_ORB = 0.35;
 const ABSORB_GLOW_DECAY = 2.5;
 
 const boltTargets = [];
-class Player extends GameObject {
+export class Player extends GameObject {
     constructor(x, y) {
         const config = CONFIG.player, H = classDef().hero;
         super(x, y, config.radius, config.color, H.imageName, config.imgScaleMultiplier);
@@ -2433,7 +2438,7 @@ class Player extends GameObject {
     }
 }
 
-class SummonUnit extends GameObject {
+export class SummonUnit extends GameObject {
     constructor(x, y, config, level, playerTransform) {
         super(x, y, config.radius, config.color, config.imageName, config.imgScaleMultiplier);
         this.config = config;
@@ -3073,14 +3078,14 @@ function spawnOvertimeEmbers() {
 // 不然最後一隻停在所有召喚物的索敵範圍外（實測：墓地祭司隔著一隻怨靈站在法師 270 外，骷髏 150、眼魔 180、法師 150 都搆不到），波次永遠打不完
 const STRAGGLER_MAX = 3;
 // 要小於 SUMMON_TELEPORT_DIST：追出去的召喚物不能被當成「落後太遠」傳送回法師身邊
-const STRAGGLER_SEARCH_RADIUS = 400;
+export const STRAGGLER_SEARCH_RADIUS = 400;
 function summonSearchRadius(config) {
     return gameState.straggling ? STRAGGLER_SEARCH_RADIUS : config.targetSearchRadius;
 }
 const SUMMON_CATCHUP_DIST = 140;
 // 回到法師身邊的移動本來會再乘 0.5（見 update 的 isReturning 分支），所以倍率要夠大，最慢的怨靈才追得上法師
 const SUMMON_CATCHUP_MULT = 3.2;
-const SUMMON_TELEPORT_DIST = 520;
+export const SUMMON_TELEPORT_DIST = 520;
 const SUMMON_TELEPORT_SCATTER = 70;
 // 兵種設定寫了 idleSpacing 的（亡靈法師的大軍）：沒有目標時兵跟兵、兵跟法師至少隔這麼遠，看起來是一支散開的隊伍、不是黏成一團。
 // 只在閒著時放大：打架時照 avoidanceRadius 擠在怪身邊，不然近戰圍不住目標、打首領的輸出會掉。
@@ -3187,7 +3192,7 @@ function turnProxy(m) {
     });
 }
 // kind：誰讓牠倒戈的（各職業照 kind 畫自己的樣子）
-function turnMonster(m, time, kind) {
+export function turnMonster(m, time, kind) {
     if (!(m.turnT > 0)) gameState.turned.push(m);
     m.turnT = Math.max(m.turnT || 0, time);
     m.turnMax = m.turnT;
@@ -3230,7 +3235,7 @@ function possessNear(pos, reach) {
     spawnParticles(best.pos.x, best.pos.y, POSSESS_COLOR, 14, 70, 0.6, 3);
     if (inView(best.pos)) spawnFloatText(best.pos.x, best.pos.y - (best.imageHeight || 30) * 0.5 - 8, '附身', POSSESS_COLOR, 13, 1.0, 'possession');
 }
-function beamTo(a, b) { const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1; return { dx: dx / len, dy: dy / len, len }; }
+export function beamTo(a, b) { const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1; return { dx: dx / len, dy: dy / len, len }; }
 // 附身的樣子：一隻半透明的青色怨靈疊在怪身上、輕輕上下飄，最後一秒淡掉
 const POSSESS_COLOR = '#80CBC4', POSSESS_GHOST = 'rgba(128, 203, 196, 0.55)', POSSESS_EYES = '#E0F2F1';
 let possessGhostPath = null;
@@ -3624,8 +3629,8 @@ function soulBoltBurst(pos) {
 // 魔法彈才畫成發光的彗星；實體的東西要看得出是什麼（飛刀是飛刀、箭是箭）。各職業在自己的檔案登記：
 // SHAPE_SPRITES.名字 = { len, wid 世界單位（朝右畫的外框）, spin 每秒轉幾圈（0 = 永遠朝飛行方向）, streak 身後的速度線多長, glow 光暈顏色, draw(g) }
 // draw 在以中心為原點、朝右、單位是世界單位的座標系裡畫。跟彗星一樣事先轉好 BOLT_DIRECTIONS 個方向，畫的時候直接貼
-const SHAPE_SPRITES = {};
-const SHAPE_OUTLINE = '#1b1424';
+export const SHAPE_SPRITES = {};
+export const SHAPE_OUTLINE = '#1b1424';
 const shapeDirSprites = {};
 function getShapeSprite(name, i) {
     const list = shapeDirSprites[name] || (shapeDirSprites[name] = []);
@@ -3646,7 +3651,7 @@ function getShapeSprite(name, i) {
     return c;
 }
 // angle：飛行方向；seed：轉的起始相位（同一批飛刀不要轉得一模一樣）
-function drawShaped(name, x, y, angle, seed) {
+export function drawShaped(name, x, y, angle, seed) {
     const S = SHAPE_SPRITES[name], k = BOLT_SPRITE_PX_PER_UNIT;
     const dx = Math.cos(angle), dy = Math.sin(angle);
     if (S.streak) {
@@ -3679,7 +3684,7 @@ const BOLT_HIT_SPARKS = 4;
 const BOLT_SPRITE_PX_PER_UNIT = 3;
 // 誰射的就用誰的顏色：眼魔金黃、法師靈魂青（跟靈魂光球同色）。
 // 紅色是警示色，只給玩家判斷危險用（敵人的攻擊、預警圈、低血量）；我方的攻擊、特效、標記都不用紅、粉紅
-const BOLT_STYLES = {
+export const BOLT_STYLES = {
     eye: { glowIn: 'rgba(255, 236, 140, 0.9)', glowMid: 'rgba(255, 196, 0, 0.38)', glowOut: 'rgba(255, 196, 0, 0)', body: '#FFC400', core: '#FFF8E1' },
     soul: { glowIn: 'rgba(214, 251, 251, 0.9)', glowMid: 'rgba(127, 240, 240, 0.38)', glowOut: 'rgba(127, 240, 240, 0)', body: '#7FF0F0', core: '#E8FFFF' },
     // 首領的彈幕：每隻一個顏色，看彈的顏色就知道是誰打的
@@ -3738,7 +3743,7 @@ function getBoltSprite(style) {
     return c;
 }
 
-class TimedEffect {
+export class TimedEffect {
     constructor(pos, duration) {
         this.initBase(pos, duration);
     }
@@ -3803,7 +3808,7 @@ class BoostEffect extends TimedEffect {
     }
 }
 
-class SweepEffect extends TimedEffect {
+export class SweepEffect extends TimedEffect {
     constructor() { super(null, 0.18); }
     init(pos, angle, halfArc, range, rage) {
         this.initBase(pos, 0.18);
@@ -3824,7 +3829,7 @@ class SweepEffect extends TimedEffect {
     }
 }
 
-class SlashEffect extends TimedEffect {
+export class SlashEffect extends TimedEffect {
     constructor(attackerPos, targetPos) {
         super(null, 0);
         this.init(attackerPos, targetPos);
@@ -4077,9 +4082,10 @@ function mergeIntoNearestOrb(x, y, value) {
     best.size = orbSize(best.value);
     return true;
 }
-function dropSouls(x, y, amount, pop = null) {
+export function dropSouls(x, y, amount, pop = null) {
     if (amount <= 0) return;
     stats().souls += amount;
+    devHooks.onSouls?.(amount);
     const n = Math.min(pop ? pop.count : CONFIG.orbs.maxOrbsPerDrop, amount);
     const base = Math.floor(amount / n);
     let rest = amount - base * n;
@@ -4092,7 +4098,7 @@ function dropSouls(x, y, amount, pop = null) {
     }
 }
 
-function getWaveStatMultiplier(wave) {
+export function getWaveStatMultiplier(wave) {
     const W = CONFIG.wave;
     const linear = 1
         + W.earlyScalePerWave * Math.min(wave - 1, W.earlyWaves - 1)
@@ -4104,7 +4110,7 @@ function getWaveStatMultiplier(wave) {
 
 // 怪物長什麼樣子：有專屬新圖就用新圖、不再上色；沒有就用舊圖上色代替。
 // 場上的怪物和新威脅橫幅都照這裡挑圖，兩邊才不會一個是新圖、一個是染色的舊圖
-function monsterLook(config) {
+export function monsterLook(config) {
     const art = config.art && images[config.art] ? config.art : null;
     return {
         imageName: art || config.imageName,
@@ -4130,7 +4136,7 @@ const FRENZY_EMBER_RATE = 0.9;
 const FRENZY_EMBER_COLOR = '#FFF59D';
 const FRENZY_BURST_SPARKS = 24;
 
-class Monster extends GameObject {
+export class Monster extends GameObject {
     constructor(x, y, config, waveNumber, isElite = false) {
         const E = CONFIG.elite;
         const look = monsterLook(config);
@@ -4533,7 +4539,7 @@ const BOSS_FINAL_PHASE = 3;
 const BOSS_PHASE_PACE = [1, 1.2, 1.4];
 // 彈幕每多一階段，彈速再快這麼多
 const BARRAGE_SPEED_PER_PHASE = 0.12;
-class BossMonster extends Monster {
+export class BossMonster extends Monster {
     constructor(x, y, waveNumber, config) {
         super(x, y, config, waveNumber, false);
         this.tier = Math.max(1, Math.floor(waveNumber / CONFIG.wave.bossEvery));
@@ -4854,7 +4860,7 @@ function addBossMark(m, cast) {
     cast.left++;
     gameState.bossMarks.push({ ...m, cast, total: m.delay });
 }
-function bossMarkHits(m, pos) {
+export function bossMarkHits(m, pos) {
     if (m.shape === 'circle') return distanceSq(m, pos) <= m.r * m.r;
     const tx = pos.x - m.x, ty = pos.y - m.y;
     if (m.shape === 'cone') {
@@ -4989,7 +4995,7 @@ function drawLobbedBone(m, k) {
 // kind：ring 震波、spikes 骨刺、beam 光束殘影、cone 扇形火焰、slash 弧形刀光、leaves 落葉旋風、sprites 一群圖往外飛（蝙蝠之類）。
 // delay：幾秒後才出現（連斬一刀接一刀）
 const WORLD_FX_RING_EASE = 2;   // ring 從 r0 擴到 r1 是二次方減速
-function addWorldFx(f) {
+export function addWorldFx(f) {
     gameState.worldFx.push({ delay: 0, ...f, max: f.life });
 }
 function updateWorldFx(deltaTime) {
@@ -5738,7 +5744,7 @@ function thiefJackpot(pos, amount) {
     addShake(THIEF_JACKPOT_SHAKE);
     Sfx.play('fwBurst');
 }
-class ThiefMonster extends Monster {
+export class ThiefMonster extends Monster {
     constructor(x, y, waveNumber) {
         super(x, y, CONFIG.thief, waveNumber, false);
         this.life = CONFIG.thief.lifetime;
@@ -5932,7 +5938,7 @@ class SpitterMonster extends Monster {
 
 const BLOOD_EYE_GLOW = '#FF1744';
 const BLOOD_EYE_GLOW_SCALE = 2.2;   // × 圖寬
-class BloodEyeMonster extends Monster {
+export class BloodEyeMonster extends Monster {
     constructor(x, y, waveNumber, isElite) {
         super(x, y, CONFIG.bloodEye, waveNumber, isElite);
         this.windup = 0;
@@ -6703,7 +6709,7 @@ function boneBurst(s) {
 }
 
 // 召喚物陣亡時：附近的墓地祭司把它復活成敵方骷髏
-function onSummonDeath(summon) {
+export function onSummonDeath(summon) {
     const ps = gameState.priests;
     if (ps) for (let i = 0; i < ps.length; i++) if (ps[i].isAlive && ps[i].tryRaise(summon)) return;
     // 被墓地祭司拉起來變敵人的不留骸骨（屍體已經被拿走了）；沒學屍爆的話骸骨引爆不了，不留
@@ -6987,14 +6993,14 @@ const RELIC_FORK_CHANCE = 0.4;
 // 成對的第二座偏離正對面最多這麼多弧度：不會永遠剛好在正後方
 const RELIC_FORK_SPREAD = 0.5;
 const RELIC_DIST_MIN = 260, RELIC_DIST_MAX = 360;
-const RELIC_RADIUS = 42;
+export const RELIC_RADIUS = 42;
 // 讀條中途離開：每秒退回這個比例（被怪逼走一下不會全部重來）
 const RELIC_DRAIN_PER_SEC = 0.35;
 const RELIC_HEAL_TEXT_EVERY = 0.6;
 // 靈泉的權重 = 這個數 × 法師缺血比例：滿血時不出，越殘越容易出
 const RELIC_SPRING_NEED_WEIGHT = 2.5;
 // art／artW：立繪與畫出來的寬（世界單位，法師約 48），高照圖的比例
-const RELIC_TYPES = {
+export const RELIC_TYPES = {
     altar: { name: '戰鼓祭壇', hint: '站上去，大軍狂暴', icon: 'altar', art: 'relic_altar', artW: 62, color: '#E1BEE7', glow: '186, 104, 200', channel: 2, frenzy: 12, weight: 1 },
     // pool：一座泉總共回多少（× 法師血量上限），回完就乾
     spring: { name: '靈泉', hint: '站在裡面回血', icon: 'spring', art: 'relic_spring', artW: 72, color: '#A5D6A7', glow: '67, 160, 71', healPerSec: 0.15, pool: 0.6 },
@@ -7081,7 +7087,7 @@ function showBanner(b) {
 }
 // 新東西（遺跡、屍爆、毒、撿經驗…）只在玩家第一次碰到時用橫幅介紹一次；之後靠畫面上的圖示就認得。
 // 已經有別的橫幅時先不講，下次碰到再講（key 記在 meta.relicSeen，沿用舊名，玩過的人不會被重講一次）
-function introduceOnce(key, text, sub, color, icon) {
+export function introduceOnce(key, text, sub, color, icon) {
     meta.relicSeen = meta.relicSeen || {};
     if (meta.relicSeen[key] || gameState.banner) return;
     gameState.banner = { text, sub, color, life: CONFIG.wave.bannerDuration * 1.5, icon };
@@ -7124,7 +7130,7 @@ function expireRelic(r) {
     spawnFloatText(r.x, r.y - 30, '消散', '#BDBDBD', 13, 0.9);
 }
 
-function finishRelic(r) {
+export function finishRelic(r) {
     const T = relicLook(r);
     const p = gameState.player;
     r.done = true;
@@ -7293,7 +7299,7 @@ function tapCoffinWheel() {
     if (!w.landedAt) { w.start = now - WHEEL_SPIN_TIME * 1000; return; }
     closeCoffinWheel();
 }
-function closeCoffinWheel() {
+export function closeCoffinWheel() {
     const w = wheelAnim;
     if (!w) return;
     wheelAnim = null;
@@ -7529,7 +7535,7 @@ const BATS_EARLY_WAVE = 4;
 const VICTORY_CRYSTALS = 100;
 // 整局的乘數：詛咒疊出來的（鍵見 RUN_MOD_KEYS）。
 // 生怪、算靈魂每次都要查，所以快取在 gameState.runModsCache；詛咒變動時呼叫 invalidateRunMods()
-function runMods() {
+export function runMods() {
     return gameState.runModsCache || (gameState.runModsCache = computeRunMods());
 }
 function invalidateRunMods() { gameState.runModsCache = null; }
@@ -7758,7 +7764,7 @@ function getAliveBoss() {
     return null;
 }
 
-function prepareNextWave() {
+export function prepareNextWave() {
     gameState.currentWave++;
     gameState.betweenWaves = false;
     gameState.monsters = [];
@@ -7804,7 +7810,7 @@ function prepareNextWave() {
     updateUI();
 }
 
-function countRemainingMonsters() {
+export function countRemainingMonsters() {
     let alive = 0;
     for (let i = 0; i < gameState.monsters.length; i++) {
         if (gameState.monsters[i].isAlive) alive++;
@@ -7895,7 +7901,7 @@ function showVictory() {
     Sfx.play('victory');
 }
 
-function continueEndless() {
+export function continueEndless() {
     gameState.victoryOpen = false;
     Fireworks.stop();
     showScreen(uiElements.victoryScreen, false);
@@ -7903,7 +7909,7 @@ function continueEndless() {
     if (gameState.pendingDraft) openDraft();
 }
 
-function endRunFromVictory() {
+export function endRunFromVictory() {
     gameState.victoryOpen = false;
     Fireworks.stop();
     showScreen(uiElements.victoryScreen, false);
@@ -8027,13 +8033,13 @@ function lbResultHtml(e) {
 }
 
 let lbTab = LB_ALL;
-let lbMineId = null;
+export let lbMineId = null;
 function openLeaderboard(tab = lbTab) {
     lbTab = tab;
     renderLeaderboard();
     showScreen(uiElements.lbScreen, true);
 }
-function closeLeaderboard() {
+export function closeLeaderboard() {
     lbMineId = null;
     showScreen(uiElements.lbScreen, false);
 }
@@ -8059,7 +8065,7 @@ function renderLeaderboard() {
     const mineRow = uiElements.lbList.querySelector('.mine');
     if (mineRow) mineRow.scrollIntoView({ block: 'nearest' });
 }
-function openLbDetail(id) {
+export function openLbDetail(id) {
     const e = lbEntries(LB_ALL).find(x => String(x.id) === String(id));
     if (!e) return;
     const C = CLASSES[e.cls];
@@ -8261,7 +8267,7 @@ function openLbCongrats({ entry: e, passed }) {
     // 手機上自動點進輸入框會直接彈出鍵盤蓋住名次，只在有實體鍵盤的裝置上這樣做
     if (!matchMedia('(pointer: coarse)').matches) uiElements.lbNameInput.focus();
 }
-function closeLbCongrats() {
+export function closeLbCongrats() {
     const e = lbPending;
     if (!e) return;
     lbPending = null;
@@ -8673,10 +8679,10 @@ function updateNovaPending(deltaTime) {
 
 // 晚一點才發生的事：傷害要等畫面上的東西真的打到（箭落地、標槍飛到、刀光出現）才扣。
 // 放招當下就扣的話，怪會在箭落下之前就死掉淡出，看起來像自己消失，箭再插到空地上
-function afterDelay(sec, fn) { gameState.delayedHits.push({ t: sec, fn }); }
+export function afterDelay(sec, fn) { gameState.delayedHits.push({ t: sec, fn }); }
 // 從中心往外擴的震波：圈的半徑 = R ×（start +（end − start）×（1 −（1 − k）^ease）），k 是特效 0→1 的進度。
 // 回傳圈擴到距離 d 要幾秒：範圍傷害排在那一刻扣，邊緣的怪才不會比圈先倒
-function ringReach(d, R, duration, ease = 1, start = 0, end = 1) {
+export function ringReach(d, R, duration, ease = 1, start = 0, end = 1) {
     const u = (Math.min(1, d / R) - start) / (end - start);
     if (u <= 0) return 0;
     if (u >= 1) return duration;
@@ -8693,9 +8699,9 @@ function updateDelayedHits(deltaTime) {
 
 // 從天上斜插下來的一支箭／弩箭：地上的影子越來越大 → 拖著殘影斜著落下 → 揚起塵土、插在地上一會兒再淡掉。
 // target：瞄準的怪，落下途中跟著牠走，落點就在牠身上（不是放箭那一刻牠站的地方）
-const FALL_SHOT = { fall: 0.28, stuck: 0.55, height: 140, drift: 30, trail: 46, dust: '#BCAAA4', shadow: 'rgba(0, 0, 0, 0.3)' };
+export const FALL_SHOT = { fall: 0.28, stuck: 0.55, height: 140, drift: 30, trail: 46, dust: '#BCAAA4', shadow: 'rgba(0, 0, 0, 0.3)' };
 const FALL_SHOT_ANGLE = Math.atan2(FALL_SHOT.height, FALL_SHOT.drift);
-class FallingShotEffect extends TimedEffect {
+export class FallingShotEffect extends TimedEffect {
     constructor(pos, shape, trailColor, target = null) {
         super(pos, FALL_SHOT.fall + FALL_SHOT.stuck);
         this.shape = shape; this.trailColor = trailColor; this.target = target; this.landed = false;
@@ -8868,7 +8874,7 @@ function blessingPips(id, highlightNext) {
     return html;
 }
 
-function renderDraftCards() {
+export function renderDraftCards() {
     const box = uiElements.draftCards;
     box.innerHTML = '';
     box.classList.toggle('four', gameState.pendingDraft.options.length === 4);
@@ -8893,7 +8899,7 @@ function renderDraftCards() {
     uiElements.draftTitle.textContent = gameState.pendingDraft.firstUnit ? '選第一種兵' : '選擇祝福';
 }
 
-function openDraft() {
+export function openDraft() {
     if (!gameState.pendingDraft) return;
     gameState.draftOpen = true;
     renderDraftCards();
@@ -8912,7 +8918,7 @@ function rerollDraft() {
 }
 
 // 放逐：這張整局不再出現，原位換一張同稀有度的新卡
-function pickBlessing(id) {
+export function pickBlessing(id) {
     if (!gameState.pendingDraft || !gameState.pendingDraft.options.includes(id)) return;
     gameState.blessings[id] = bl(id) + 1;
     gameState.run.picks++;
@@ -9012,8 +9018,8 @@ function blessingChipsHtml(levels) {
 }
 
 // ---------- 畫面切換：標題 / 遊玩中，以及疊在上面的視窗 ----------
-let appScreen = 'loading';
-function showScreen(el, show) {
+export let appScreen = 'loading';
+export function showScreen(el, show) {
     el.style.display = show ? 'flex' : 'none';
 }
 
@@ -9083,7 +9089,7 @@ function handleBackButton() {
     togglePause();
 }
 
-function enterPlaying() {
+export function enterPlaying() {
     appScreen = 'playing';
     armBackButton();
     showScreen(uiElements.titleScreen, false);
@@ -9216,7 +9222,7 @@ function continueRun() {
 }
 
 let metaReturnTo = 'title';
-function openMeta(returnTo) {
+export function openMeta(returnTo) {
     metaReturnTo = returnTo;
     metaClassTab = META_GLOBAL;
     renderMeta();
@@ -9300,7 +9306,7 @@ const BAN_ALL = 'all';
 let banCls = null, banTab = BAN_ALL;
 function banSlots() { return metaVal('banish'); }
 function bannedBlessings(cls) { return ((meta.banned || {})[cls] || []).filter(id => BLESSINGS[id]).slice(0, banSlots()); }
-function banCandidates(cls) {
+export function banCandidates(cls) {
     const C = CLASSES[cls], canSummon = C.cards.some(t => !UNIT_TYPES[t].upgradeOnly);
     return Object.keys(BLESSINGS).filter(id => {
         const B = BLESSINGS[id];
@@ -9320,7 +9326,7 @@ function metaBanHtml(cls) {
     return `<div class="meta-row ban-entry">${iconHtml('banish')}<div class="meta-info"><div class="meta-name">放逐</div><div class="meta-desc">${preview}</div></div>` +
         `<button class="btn btn-gold" data-ban-open>選擇<span class="price">${list.length}/${n}</span></button></div>`;
 }
-function openBan(cls) {
+export function openBan(cls) {
     banCls = cls;
     banTab = BAN_ALL;
     renderBan();
@@ -9415,7 +9421,7 @@ function stepCurse(d) {
 const TUTORIAL_MOVE_DIST = 60;
 // 搖桿示意畫在畫面這個高度：主角站在正中間，畫高一點提示字會壓在主角身上
 const TUTORIAL_HINT_Y = 0.76;
-let tutorial = null;
+export let tutorial = null;
 function tutorialHolding() { return !!tutorial && gameState.currentWave === 0; }
 function startTutorialIfNeeded() {
     // 新手教學教的是亡靈法師（第一次玩一定是它，其他職業要解鎖）
@@ -9496,7 +9502,7 @@ function showMessage(msg, duration = 2000) {
 }
 
 // 生一隻兵：召喚卡的自動生產（updateSummonProduction）、開局就帶的兵都走這裡
-function spawnUnit(type) {
+export function spawnUnit(type) {
     const U = UNIT_TYPES[type], SummonClass = U.Cls(), unit = gameState.units[type];
     const level = unit.level;
     if (U.summon) {
@@ -9614,7 +9620,7 @@ function getPointerPosition(event) {
 
 
 let lastShownLevel = 0;
-function updateUI() {
+export function updateUI() {
     const p = gameState.player;
     if (p) {
         // 持續回血、曬傷是一格一格的小數：顯示時進位（還沒歸零就不會顯示 0）
@@ -9705,7 +9711,7 @@ function setStyleIfChanged(el, prop, value) {
 }
 
 // 撐過的波數：波次之間代表這一波已經清完；打到一半就只算到上一波
-function getSurvivedWaves() {
+export function getSurvivedWaves() {
     return Math.max(0, gameState.betweenWaves ? gameState.currentWave : gameState.currentWave - 1);
 }
 // 結算明細：結晶是怎麼算出來的（跟 getRunReward 同一套數字）
@@ -9778,13 +9784,13 @@ function updateRunLog(dt) {
         L.cur.peak = Math.max(L.cur.peak, gameState.monsters.length);
     } else closeRunLogWave();
 }
-function loadRunLogs() {
+export function loadRunLogs() {
     try { return JSON.parse(SaveStore.get(RUNLOG_KEY)) || []; } catch (e) { return []; }
 }
 function metaLevelsSpent() {
     return metaScopes().reduce((sum, s) => sum + Object.values(upgradeLevels(s)).reduce((a, b) => a + b, 0), 0);
 }
-function finishRunLog(reason) {
+export function finishRunLog(reason) {
     const L = gameState.runLog;
     if (L.cur && !L.cur.dur) closeRunLogWave();
     const burst = {};
@@ -9804,7 +9810,7 @@ function finishRunLog(reason) {
     try { SaveStore.set(RUNLOG_KEY, JSON.stringify(all.slice(-RUNLOG_KEEP))); } catch (e) { }
     return rec;
 }
-function formatRunLog(r) {
+export function formatRunLog(r) {
     const d = new Date(r.date), pad = n => String(n).padStart(2, '0');
     const when = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const lines = [
@@ -9854,7 +9860,7 @@ function renderKiller(m) {
     box.querySelector('b').textContent = `${m.isElite ? '精英' : ''}${m.config.name}`;
 }
 
-function showGameOver(reason = 'died') {
+export function showGameOver(reason = 'died') {
     if (!gameState.gameOver || uiElements.gameOverScreen.style.display === 'flex') return;
     // 通關後在無盡模式陣亡也算凱旋：這一局是贏的
     const title = reason === 'died' && gameState.endless ? 'victory' : reason;
@@ -10075,7 +10081,7 @@ function setupNewRun() {
     [uiElements.gameOverScreen, uiElements.pauseMenu, uiElements.draftScreen].forEach(el => showScreen(el, false));
 }
 
-function resetGame() {
+export function resetGame() {
     SaveStore.remove(SAVE_KEY);
     setupNewRun();
     if (classDef().onRunStart) classDef().onRunStart();
@@ -10097,7 +10103,7 @@ function updatePauseMenuStats() {
     uiElements.pauseReward.innerHTML = `結束可得 ${iconHtml('gold')}+${getRunReward()}`;
 }
 
-function togglePause() {
+export function togglePause() {
     if (appScreen !== 'playing' || gameState.gameOver || isWorldFrozen()) return;
     gameState.isPaused = !gameState.isPaused;
     if (gameState.isPaused) {
@@ -10129,7 +10135,7 @@ function leaveToTitleFromPause() {
 // 這一格主角是不是隱身（怪找目標時每隻都要問，所以每格算一次存起來）
 let heroHiddenNow = false;
 let realDeltaTime = 0;
-function updateGame(deltaTime) {
+export function updateGame(deltaTime) {
     realDeltaTime = deltaTime;
     if (gameState.bossIntro) {
         const I = gameState.bossIntro;
@@ -10322,7 +10328,7 @@ function drawGround() {
 }
 
 // 畫在畫面上（不跟著鏡頭）的資訊，用 CSS px 座標；HUD_TOP 以下才畫，避開上方的狀態列
-let hudTop = 56;
+export let hudTop = 56;
 // 上方狀態列會變高（拿到大招卡多出冷卻圈），畫布上排在它底下的東西要跟著往下，不只視窗大小變的時候才量
 function measureHudTop() {
     if (uiElements.hudTop) hudTop = Math.round(uiElements.hudTop.getBoundingClientRect().bottom) - HUD_TOP_FADE_PX;
@@ -10784,7 +10790,7 @@ function drawGame() {
 
 
 // 單一一條 rAF 迴圈一直跑，依目前畫面決定要更新什麼
-let animationFrameId = null;
+export let animationFrameId = null;
 let loopLastTime = 0;
 const TITLE_DRIFT_SPEED = 14;
 // 120Hz 螢幕上 rAF 一秒叫 120 次；畫面 60 fps 就夠順，多出來那一半只是讓手機發燙
@@ -10891,6 +10897,15 @@ function startGameLoop() {
     loopLastTime = performance.now();
     animationFrameId = requestAnimationFrame(gameLoop);
 }
+
+// 自動遊玩（tools/playtest.mjs）自己快轉 updateGame，先把畫面迴圈停掉；設成 -1，startGameLoop 就不會再把它開回來
+export function stopGameLoop() {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = -1;
+}
+
+// 開發工具統計用的掛鉤（tools/playtest.mjs 記每種怪掉多少靈魂、哪些字被修掉長小數）；遊戲本身不掛任何東西
+export const devHooks = { onSouls: null, onTidy: null };
 
 // 標題畫面背景緩緩飄升的靈魂光點：不存狀態，位置直接由時間算出來
 const TITLE_WISP_COUNT = 36;
@@ -11182,7 +11197,7 @@ const TZ_PROBE_PX = 100;
 const TZ_MIN_ZOOM = 1.05;   // 小於這個當成沒放大（量測誤差）
 // 只能補一次：量的是不受補償的 #tz-probe，第二次呼叫會量到同樣的倍率、把字級再除一次（介面檢查工具也會呼叫它）
 let textZoomCancelled = null;
-function cancelTextZoom() {
+export function cancelTextZoom() {
     if (textZoomCancelled !== null) return textZoomCancelled;
     const probe = document.getElementById('tz-probe');
     if (!probe) return 1;
@@ -11340,7 +11355,7 @@ function init() {
     });
 }
 
-async function boot() {
+export async function boot() {
     await SaveStore.ready;
     await SaveStore.adopt([META_KEY, SAVE_KEY]);
     Object.assign(meta, loadMeta());
@@ -11350,6 +11365,3 @@ async function boot() {
     }
     init();
 }
-
-// 等所有腳本（各職業的 warrior.js…）都載完、登記好自己，才開始
-window.addEventListener('DOMContentLoaded', boot);

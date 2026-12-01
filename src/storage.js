@@ -2,7 +2,7 @@
 // localStorage 那約 5MB 是大家一起分的；IndexedDB 的額度大得多，也不會擠到別的遊戲。
 // 遊戲端要的是同步讀寫（開場就要讀永久資料、存檔後立刻刪檔），所以開場先把整個庫讀進記憶體，
 // 之後讀走記憶體、寫入同時送進 IndexedDB。開不了 IndexedDB 的環境（少數無痕模式）照舊用 localStorage。
-const SaveStore = (() => {
+export const SaveStore = (() => {
     const DB_NAME = 'undeadFrenzy';
     const STORE = 'kv';
     // 有些 Safari 版本 indexedDB.open 會永遠不回應，等太久就當作開不了
