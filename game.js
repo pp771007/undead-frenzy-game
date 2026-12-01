@@ -4371,6 +4371,7 @@ class Monster extends GameObject {
         gameState.soulCarry = souls - whole;
         if (type === 'Thief') thiefJackpot(this.pos, whole);
         else dropSouls(this.pos.x, this.pos.y, whole);
+        // 亡者復甦刻意不看骷髏的上限：這張卡就是讓大軍越殺越多，被上限壓住就沒有意義（後期疊到幾百隻是預期的）
         if (!(this instanceof BossMonster) && Math.random() < blessVal('raiseDead') && gameState.player) {
             gameState.summons.push(new SkeletonWarrior(this.pos.x, this.pos.y, gameState.units.SkeletonWarrior.level, gameState.player));
             gameState.units.SkeletonWarrior.count++;
