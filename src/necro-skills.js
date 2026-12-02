@@ -12,7 +12,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { Wraith } from './units.js';
 import { addWorldFx } from './worldfx.js';
 import { UNIT_TYPES, classDef, getProjectileFromPool, summonBlocked } from './classes.js';
-import { BLESSINGS, GHOSTFIRE_RADIUS, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, rareLv, summonCap, unitStacks } from './blessings.js';
+import { BLESSINGS, GHOSTFIRE_RADIUS, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
 
@@ -207,10 +207,11 @@ function soulSplit(m) {
     for (let i = 0; i < Math.min(RES_SOUL_SPLIT, near.length); i++) fireSoulBolt(m.pos, near[i], RES_SOUL_SPLIT_SHARE);
     spawnParticles(m.pos.x, m.pos.y, SOUL_BOLT_GLOW, 6, 80, 0.3, 2);
 }
-function mageBoltDamage() {
-    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade'));
+export function mageBoltDamage() {
+    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade')) * schoolGrowthMult('boltDamage');
 }
-// 一發追蹤的法師魂彈（分裂、靈視共用；不再分裂）
+export function mageBoltRange() { return CONFIG.player.boltRange * schoolGrowthMult('boltRange'); }
+// 一發追蹤的法師魂彈（魂彈分裂用；不再分裂）
 export function fireSoulBolt(from, target, share = 1) {
     if (!target || !target.isAlive) return;
     const pr = getProjectileFromPool();
@@ -323,13 +324,12 @@ export class Projectile {
 
     explodeAt(hit) {
         const rSq = BOLT_BLAST_RADIUS * BOLT_BLAST_RADIUS;
-        // 法師的「魂火」與眼魔的爆裂魔眼共用同一套爆炸，只是倍率不同
-        const dmg = Math.round(this.damage * (this.style === 'soul' ? BLESSINGS.soulfire.per : blessVal('eyeBlast')));
+        const dmg = Math.round(this.damage * blessVal('eyeBlast'));
         monsterGrid.forEachInRadius(hit.pos, BOLT_BLAST_RADIUS, m => {
             if (m !== hit && m.isAlive && distanceSq(hit.pos, m.pos) <= rSq) m.takeDamage(dmg);
         });
         spawnParticles(hit.pos.x, hit.pos.y, this.color, 4, 70, 0.3, 2);
-        if (this.style !== 'soul' && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(hit.pos, BOLT_BLAST_RADIUS));
+        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(hit.pos, BOLT_BLAST_RADIUS));
     }
 
     bounceFrom(hit) {

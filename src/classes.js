@@ -33,7 +33,7 @@ export const UNIT_TYPES = {
 //   attack(player, dt)：主角每格的普攻
 //   ultimate：大招卡（抽到之後冷卻一到就自動放，見 tryAutoUltimate）。use() 放出去回傳 true、自己設 gameState.ultCooldown；
 //             hint 是「名字：效果」，卡片與職業介紹用
-//   ultSchool：選填，整個流派都繞著大招打轉（亡靈法師的新星），拿到大招卡之前這個流派的卡不會出現
+//   ultSchool：選填，整個流派都繞著大招打轉（亡靈法師的新星）：拿這個流派的任何一張就學會大招，大招卡不另外出（見 hasUlt）
 // 以下選填（其他職業在自己的檔案裡定義，例如 warrior.js）：
 //   name／title／portrait／tagline：標題畫面選職業時顯示；unlock：解鎖它的成就 id（沒有就是一開始就能玩）
 //   startCards：開局就學會的召喚卡（沒寫就是第一張）；unitLevelPerHero：主角每升 1 級，兵種升幾級（沒寫照 UNIT_LEVEL_PER_HERO；
@@ -73,6 +73,11 @@ Object.assign(CLASSES, {
         // 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度
         monsterHpMult: 1.5, monsterAtkMult: 1.6,
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'nova', 'soul'], ultSchool: 'nova',
+        // 不帶兵的流派也跟著卡長：這個流派的卡每拿一張，卡上第二行寫的那幾項再長一點（見 schoolGrowthMult；鍵與文字在 GROWTH_LABELS）。
+        // 比例的是每張加基礎值（+15% 是基礎的 15%，不是越乘越多），heroHp 是每張加幾點法師血量。
+        // 只走法師、新星的人沒有大軍替他擋，打死他的是停在 190 外射他的血瞳（每發扣最大血量的 8%，加血沒用）：
+        // 魂彈射程 150 打不到牠、新星範圍 110 炸不到牠，所以這兩條長的是射程與範圍（自動遊玩：只加傷害或冷卻時兩條都有一半以上倒下）
+        schoolGrowth: { mage: { boltDamage: 0.15, boltRange: 0.08 }, nova: { novaRange: 0.08, heroHp: 15 } },
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
         attack: (p, dt) => p.shootBolt(dt),
         drawWorld: (ctx) => drawNecroWorld(ctx),

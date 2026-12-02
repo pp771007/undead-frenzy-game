@@ -1758,6 +1758,50 @@ body.world-frozen #hud * {
     animation: blink 0.8s infinite alternate;
 }
 
+/* 上限十幾層的祝福：點會擠出卡片，改成進度條＋「3/15」（見 draft.js 的 levelHtml） */
+/* 進度條跟著框縮，數字不縮：手機字放大時「10/15」才不會頂出卡片 */
+.lv {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+}
+
+.lv-bar {
+    position: relative;
+    flex: 1;
+    min-width: 20px;
+    max-width: 64px;
+    height: 9px;
+    border: 2px solid var(--ink);
+    border-radius: 5px;
+    background: #3a3046;
+    overflow: hidden;
+}
+
+.lv-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--gold);
+}
+
+.lv-next {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--gold);
+    animation: blink 0.8s infinite alternate;
+}
+
+.lv-num {
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--bone);
+    text-shadow: var(--text-outline);
+}
+
 /* 多一張選項時排成 2×2，手機上四張並排會擠到每張只剩幾個字寬 */
 #draft-cards.four {
     display: grid;
@@ -2349,7 +2393,7 @@ body.world-frozen #hud * {
     color: var(--bone);
 }
 
-.bless-row .pips {
+.bless-lv {
     display: flex;
     margin: 2px 0 1px;
 }
@@ -2358,6 +2402,19 @@ body.world-frozen #hud * {
     width: 7px;
     height: 7px;
     border-width: 1.5px;
+}
+
+.bless-row .lv {
+    justify-content: flex-start;
+}
+
+.bless-row .lv-bar {
+    height: 7px;
+    border-width: 1.5px;
+}
+
+.bless-row .lv-num {
+    font-size: 11px;
 }
 
 .bless-row .bless-effect {

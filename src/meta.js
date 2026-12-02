@@ -14,7 +14,7 @@ import { monsterLook } from './monsters.js';
 import { RELIC_TYPES } from './relics.js';
 import { CURSES } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, images, runClass, selectedClass } from './classes.js';
-import { BLESSINGS, bl, blessVal, pct, rareId, unitOfSchool, unitStacks } from './blessings.js';
+import { BLESSINGS, bl, blessVal, pct, rareId, schoolGrowthMult, unitOfSchool, unitStacks } from './blessings.js';
 import { uiElements } from './camera.js';
 import { SPRITE_RES, getSprite } from './sprites.js';
 
@@ -388,7 +388,7 @@ export function renderAchievements() {
 export function getMagnetRadius() {
     return CONFIG.player.magnetRadius * (1 + blessVal('magnet') + metaVal('pickupRange'));
 }
-export function novaRadius() { return CONFIG.nova.radius; }
+export function novaRadius() { return CONFIG.nova.radius * schoolGrowthMult('novaRange'); }
 export function getNovaCooldown() {
     return CONFIG.nova.cooldown * (1 - BLESSINGS.novaPower.cdPer) ** bl('novaPower');
 }

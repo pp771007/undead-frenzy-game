@@ -14,7 +14,7 @@ import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { detonateBonePiles } from './corpse.js';
 import { wailingNova } from './necro-skills.js';
 import { classDef } from './classes.js';
-import { BLACK_HOLE_DELAY, BLACK_HOLE_PULL, BLACK_HOLE_REACH, BLESSINGS, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, RES_AFTERSHOCK_DELAY, RES_AFTERSHOCK_SHARE, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { BLACK_HOLE_DELAY, BLACK_HOLE_PULL, BLACK_HOLE_REACH, BLESSINGS, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, RES_AFTERSHOCK_DELAY, RES_AFTERSHOCK_SHARE, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt, novaPushStun, rareLv } from './blessings.js';
 import { classMeta, getNovaCooldown, getNovaDamage, metaVal, novaRadius, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
@@ -364,7 +364,7 @@ function novaBlast(share, main) {
     const c = CONFIG.nova;
     const dmg = getNovaDamage() * share;
     const radius = novaRadius(), rSq = radius * radius;
-    const push = bl('novaPush'), stun = blessVal('novaPush');
+    const push = bl('novaPush'), stun = novaPushStun();
     let novaKills = 0;
     const cx = p.pos.x, cy = p.pos.y;
     // 圈擴到牠那裡才挨打、被推開（見 ringReach）

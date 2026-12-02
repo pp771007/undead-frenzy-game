@@ -12,7 +12,7 @@ import { dropSouls, getWaveStatMultiplier } from './projectiles.js';
 import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHitCap, overtimeBeat, overtimeMult } from './units.js';
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, currencyIcon, getVisualEffectFromPool, images } from './classes.js';
-import { bl, blessVal } from './blessings.js';
+import { blessVal } from './blessings.js';
 import { MONSTER_ATK_RAMP, MONSTER_HP_RAMP, metaVal, monsterRamp, stats } from './meta.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -374,11 +374,6 @@ export class Monster extends GameObject {
         if (this.isElite) {
             spawnParticles(this.pos.x, this.pos.y, '#FFD54F', 16, 120, 0.7, 3);
             spawnFloatText(this.pos.x, this.pos.y - 18, '精英擊破', '#FFD54F', 13);
-            // 傳說「精英獵手」：新星馬上又能放
-            if (bl('eliteHunter') && gameState.ultCooldown > 0) {
-                gameState.ultCooldown = 0;
-                if (gameState.player) spawnParticles(gameState.player.pos.x, gameState.player.pos.y, '#CE93D8', 16, 90, 0.5, 3);
-            }
             Sfx.play('elite');
         }
         if (this.affix === 'split') {

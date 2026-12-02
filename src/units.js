@@ -13,11 +13,11 @@ import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
 import { orbGlowSprite } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, fireSoulBolt, ghostfireBurst, possessNear, soulSplitOwner } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, CLEAVE_RADIUS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, SOUL_GAZE_CHANCE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, bl, blessVal, rareLv, unitCardMult } from './blessings.js';
+import { BLESSINGS, CLEAVE_RADIUS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, bl, blessVal, rareLv, unitCardMult } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -81,9 +81,9 @@ export class Player extends GameObject {
         const P = CONFIG.player;
         // 一次射幾顆就挑最近的幾隻，各打一隻（靈魂連射）
         const shots = 1 + blessVal('soulVolley');
-        const rSq = P.boltRange * P.boltRange;
+        const range = mageBoltRange(), rSq = range * range;
         boltTargets.length = 0;
-        monsterGrid.forEachInRadius(this.pos, P.boltRange, m => {
+        monsterGrid.forEachInRadius(this.pos, range, m => {
             if (!m.isAlive) return;
             const d = distanceSq(this.pos, m.pos);
             if (d <= rSq) boltTargets.push({ m, d });
@@ -91,12 +91,12 @@ export class Player extends GameObject {
         if (!boltTargets.length) return;
         if (boltTargets.length > shots) boltTargets.sort((a, b) => a.d - b.d);
         this.boltT = P.boltInterval;
-        const dmg = P.boltDamage * (1 + blessVal('soulBlade'));
+        const dmg = mageBoltDamage();
         const tip = this.staffTip();
         const n = Math.min(shots, boltTargets.length);
         for (let i = 0; i < n; i++) {
             const pr = getProjectileFromPool();
-            pr.init(tip.x, tip.y, boltTargets[i].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null, 0, bl('soulfire') > 0);
+            pr.init(tip.x, tip.y, boltTargets[i].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null);
             // 多發時扇形散開、一發時隨機偏一點，再由追蹤彎回目標：看起來是「放出去的魂」而不是直線射擊
             const spread = n > 1 ? (i / (n - 1) - 0.5) * SOUL_BOLT_FAN * 2 : randomInRange(-SOUL_BOLT_WOBBLE, SOUL_BOLT_WOBBLE);
             const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
@@ -706,7 +706,6 @@ export class SummonUnit extends GameObject {
                 projectile.init(this.pos.x, this.pos.y, t, this.config, currentAttackDamage, this, bounces, blast);
                 gameState.projectiles.push(projectile);
             });
-            if (bl('soulGaze') && Math.random() < SOUL_GAZE_CHANCE) fireSoulBolt(this.pos, this.target);
             if (rareLv('eye') >= 1) {
                 // 每隻從隨機的計數起跳：同時補出來的幾隻才不會三道光束一起射
                 this.rayCount = (this.rayCount ?? Math.floor(Math.random() * EYE_RAY_EVERY)) + 1;

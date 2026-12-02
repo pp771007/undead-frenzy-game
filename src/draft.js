@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolGrowthOf, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { metaVal, stats } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -37,11 +37,12 @@ function draftOptionCount() {
 function blessingInClass(id) {
     const s = BLESSINGS[id].school;
     if (s === UNIT_SCHOOL) return !classDef().cardGrowth && classDef().cards.includes(BLESSINGS[id].unitCard);
-    if (s === ULT_SCHOOL) return BLESSINGS[id].ultCard === runClass();
+    // 有繞著大招的流派（新星）的職業：那個流派第一張就學會大招，大招卡不另外出
+    if (s === ULT_SCHOOL) return BLESSINGS[id].ultCard === runClass() && !classDef().ultSchool;
     if (unitSchoolLocked(s)) return false;
     if (BLESSINGS[id].needsSummon && !classCanSummon()) return false;
     // needsUlt：只對大招有用的卡（化身時間…），拿到大招卡之前抽到等於空卡
-    if ((BLESSINGS[id].needsUlt || s === classDef().ultSchool) && !hasUlt()) return false;
+    if (BLESSINGS[id].needsUlt && !hasUlt()) return false;
     if (s === DUO_SCHOOL) return BLESSINGS[id].duo.every(d => classDef().schools.includes(d) && !unitSchoolLocked(d));
     return s === ARMY_SCHOOL || classDef().schools.includes(s);
 }
@@ -120,14 +121,17 @@ function schoolChipHtml(id) {
     return `<span class="school-chip" style="--school:${S.color}">${schoolBadgeHtml(school)}<span>${S.name}</span></span>`;
 }
 
-function blessingPips(id, highlightNext) {
-    const cur = bl(id), max = BLESSINGS[id].max;
-    let html = '';
-    for (let i = 0; i < max; i++) {
-        const cls = i < cur ? 'pip on' : (highlightNext && i === cur ? 'pip next' : 'pip');
-        html += `<span class="${cls}"></span>`;
+// 層數：上限少的畫成一顆顆點；上限十幾層的點會擠出卡片，改成一條進度條＋「3/15」。
+// highlightNext：三選一的卡上，選了會亮起來的那一格在閃
+const LEVEL_PIPS_MAX = 5;
+function levelHtml(cur, max, highlightNext) {
+    if (max <= LEVEL_PIPS_MAX) {
+        let html = '';
+        for (let i = 0; i < max; i++) html += `<span class="${i < cur ? 'pip on' : (highlightNext && i === cur ? 'pip next' : 'pip')}"></span>`;
+        return `<span class="pips">${html}</span>`;
     }
-    return html;
+    const next = highlightNext && cur < max ? `<span class="lv-next" style="left:${cur / max * 100}%;width:${100 / max}%"></span>` : '';
+    return `<span class="lv"><span class="lv-bar"><span class="lv-fill" style="width:${cur / max * 100}%"></span>${next}</span><span class="lv-num">${cur}/${max}</span></span>`;
 }
 
 export function renderDraftCards() {
@@ -140,7 +144,7 @@ export function renderDraftCards() {
         const tier = blessingTier(id);
         card.className = `draft-card panel${tier === 'common' ? '' : ` tier-${tier}`}`;
         const tierTag = tier === 'common' ? '' : `<span class="card-tier">${TIER_LABELS[tier]}</span>`;
-        card.innerHTML = `${tierTag}${schoolChipHtml(id)}${iconHtml(blessIcon(id), 'icon card-icon')}<span class="draft-name">${b.name}</span><span class="pips">${blessingPips(id, true)}</span><span class="draft-desc">${b.desc(b)}${unitGainText(id) ? `<span class="unit-gain">${unitGainText(id)}</span>` : ''}</span>`;
+        card.innerHTML = `${tierTag}${schoolChipHtml(id)}${iconHtml(blessIcon(id), 'icon card-icon')}<span class="draft-name">${b.name}</span>${levelHtml(bl(id), b.max, true)}<span class="draft-desc">${b.desc(b)}${unitGainText(id) ? `<span class="unit-gain">${unitGainText(id)}</span>` : ''}</span>`;
         // 用 pointerup 不用 click：另一隻手指還按著搖桿時瀏覽器不會合成 click。
         // 不用 pointerdown，是因為祝福選了收不回來，按下去還能滑開反悔
         // 觸控的 pointerup 一定回到按下的那張卡（隱式捕捉），所以要自己看放開時手指還在不在卡上
@@ -191,6 +195,12 @@ export function pickBlessing(id) {
     if (id === 'vitality' && gameState.player) {
         gameState.player.maxHealth += BLESSINGS.vitality.per;
         gameState.player.currentHealth = gameState.player.maxHealth;
+    }
+    // 主角流派（法師、新星）每張卡順便加的血量（卡上第二行）
+    const growth = schoolGrowthOf(BLESSINGS[id].school);
+    if (growth && growth.heroHp && gameState.player) {
+        gameState.player.maxHealth += growth.heroHp;
+        gameState.player.currentHealth += growth.heroHp;
     }
     gameState.summons.forEach(s => { if (s.isAlive) s.refreshStats(); });
     if (gameState.player) showPickFeedback(id);
@@ -256,10 +266,9 @@ export function renderBlessingDetail(container) {
     const ids = Object.keys(BLESSINGS).filter(id => bl(id) > 0);
     container.innerHTML = ids.length === 0 ? '<span class="empty-note">還沒有祝福</span>' : ids.map(id => {
         const B = BLESSINGS[id], lv = bl(id);
-        const pips = Array.from({ length: B.max }, (_, i) => `<span class="pip ${i < lv ? 'on' : ''}"></span>`).join('');
-        // 層數格子固定在名字下面一行（同永久強化）：跟名字擠一行的話，名字長、格子多的會被擠下去，每列長得不一樣
+        // 層數固定在名字下面一行（同永久強化）：跟名字擠一行的話，名字長、格子多的會被擠下去，每列長得不一樣
         const tier = blessingTier(id);
-        return `<div class="bless-row${tier === 'common' ? '' : ` tier-${tier}`}">${iconHtml(blessIcon(id))}<div class="bless-text"><div class="bless-name">${B.name}</div><div class="pips">${pips}</div><div class="bless-effect">${blessTotalDesc(id)}</div></div></div>`;
+        return `<div class="bless-row${tier === 'common' ? '' : ` tier-${tier}`}">${iconHtml(blessIcon(id))}<div class="bless-text"><div class="bless-name">${B.name}</div><div class="bless-lv">${levelHtml(lv, B.max, false)}</div><div class="bless-effect">${blessTotalDesc(id)}</div></div></div>`;
     }).join('');
 }
 
