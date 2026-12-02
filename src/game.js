@@ -4,6 +4,7 @@ import { ACHV_ICON_SVGS, legendAchvIcon } from './achievement-icons.js';
 import { registerServiceWorker, showVersion } from './app-update.js';
 import { CONFIG } from './config.js';
 import { CLASSES } from './registry.js';
+import { advanceWorld, frameNo, gameState, inputState, meta, setGameState, setInputState, worldTime } from './state.js';
 
 const canvas = document.getElementById('gameCanvas');
 export const ctx = canvas.getContext('2d');
@@ -559,7 +560,7 @@ function saveMeta() {
     try { SaveStore.set(META_KEY, JSON.stringify(meta)); } catch (e) { }
 }
 // 存檔庫是非同步開的，開場（boot）讀完才把存的內容填進來
-export const meta = defaultMeta();
+Object.assign(meta, defaultMeta());
 function metaLv(id) { return meta.upgrades[id] || 0; }
 export function metaVal(id) { return META_UPGRADES[id].per * metaLv(id); }
 
@@ -956,7 +957,7 @@ function returnVisualEffectToPool(effect) {
     }
 }
 
-export let gameState = {
+setGameState({
     player: null, summons: [], monsters: [],
     projectiles: [],
     visualEffects: [],
@@ -981,17 +982,17 @@ export let gameState = {
     rareTiers: {}, banished: [], rerollsLeft: 0,
     relics: [], relicTimer: 0, relicDrafts: 0, tierDrafts: [], wheelOpen: false, runLog: emptyRunLog(),
     bossKills: {}, achvCrystals: 0, achvCount: 0, run: emptyRunStats(), runTime: 0,
-};
+});
 
 function emptySummonStats() { return Object.fromEntries(Object.keys(UNIT_TYPES).map(t => [t, 0])); }
 function emptyKillStats() { return { BasicMelee: 0, FastMelee: 0, Bloater: 0, ArmoredMelee: 0, Boss: 0 }; }
 
 
-export let inputState = {
+setInputState({
     isPointerDown: false, pointerStartPos: { x: 0, y: 0 },
     pointerCurrentPos: { x: 0, y: 0 }, movementVector: { x: 0, y: 0 },
     pointerId: null,
-};
+});
 const keysDown = new Set();
 const MOVE_KEYS = {
     KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
@@ -1418,9 +1419,6 @@ const wraithGrid = new SpatialGrid(WRAITH_GRID_CELL);
 // 上千隻召喚物擠在法師身邊時，就算只查附近格子，每隻附近還是有上百隻；
 // 推開方向每隻每 AVOID_RECALC_FRAMES 格才重算一次（各自錯開），其餘沿用，肉眼看不出差別
 const AVOID_RECALC_FRAMES = 3;
-export let frameNo = 0;
-// 戰場動畫（閃爍、冒泡、脈動）用的時鐘：只在戰場更新時前進，暫停／選祝福時畫面才會整個停住
-export let worldTime = 0;
 let avoidSlotCounter = 0;
 const MONSTER_RETARGET_FRAMES = 3;
 const MONSTER_FAR_RETARGET_FRAMES = 12;
@@ -9571,7 +9569,7 @@ function resetGameInternalState() {
 
     const musicWasStarted = gameState.musicStarted;
 
-    gameState = {
+    setGameState({
         player: null,
         summons: [], monsters: [], projectiles: [], visualEffects: [],
         orbs: [], particles: [], floatTexts: [],
@@ -9595,8 +9593,8 @@ function resetGameInternalState() {
         rareTiers: {}, banished: [], rerollsLeft: 0,
         relics: [], relicTimer: 0, relicDrafts: 0, tierDrafts: [], wheelOpen: false, runLog: emptyRunLog(),
         bossKills: {}, achvCrystals: 0, achvCount: 0, run: emptyRunStats(), runTime: 0,
-    };
-    inputState = { isPointerDown: false, pointerStartPos: { x: 0, y: 0 }, pointerCurrentPos: { x: 0, y: 0 }, movementVector: { x: 0, y: 0 }, pointerId: null };
+    });
+    setInputState({ isPointerDown: false, pointerStartPos: { x: 0, y: 0 }, pointerCurrentPos: { x: 0, y: 0 }, movementVector: { x: 0, y: 0 }, pointerId: null });
 }
 
 // 新的一局（不碰存檔）：永久強化在這裡套用
@@ -9682,8 +9680,7 @@ export function updateGame(deltaTime) {
         if (I.t >= I.dur || !I.boss.isAlive) gameState.bossIntro = null;
         else deltaTime *= BOSS_FIGHT.introSlowmo;
     }
-    frameNo++;
-    worldTime += deltaTime;
+    advanceWorld(deltaTime);
     if (appScreen === 'playing' && !gameState.endless) gameState.runTime += deltaTime;
     updateTimers(deltaTime);
 
