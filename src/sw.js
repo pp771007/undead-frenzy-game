@@ -19,8 +19,9 @@ registerRoute(
     ({ request }) => request.destination === 'audio',
     new CacheFirst({
         cacheName: cacheNames.precache,
-        // 預先快取的網址後面帶著版本參數（__WB_REVISION__）
-        matchOptions: { ignoreSearch: true },
+        // 預先快取的網址後面帶著版本參數（__WB_REVISION__）；<audio> 送的 Accept-Encoding 跟預先快取時不同，
+        // 伺服器回應又帶 Vary: Accept-Encoding，不忽略的話永遠比對不到（離線時音樂放不出來）
+        matchOptions: { ignoreSearch: true, ignoreVary: true },
         plugins: [new CacheableResponsePlugin({ statuses: [200] }), new RangeRequestsPlugin()],
     }),
 );
