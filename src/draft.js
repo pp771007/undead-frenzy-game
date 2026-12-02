@@ -93,8 +93,12 @@ function needsFirstUnit() { return !classDef().cardGrowth && noUnitLearned(); }
 export function queueDraft(boss = false, tier = null) {
     const firstUnit = needsFirstUnit();
     const options = rollDraftOptions(boss, tier);
-    if (options.length > 0) gameState.pendingDraft = { options, boss, firstUnit, tier };
+    if (options.length > 0) gameState.pendingDraft = { options, boss, firstUnit, tier, picked: 0 };
 }
+// 一組卡能拿幾張：傳說「雙重祝福」拿兩張。每次都重新看，在這一組裡拿到它，同一組就能再拿
+function picksPerDraft() { return bl('doubleDraft') ? BLESSINGS.doubleDraft.per : 1; }
+// 這一組已經拿了幾張（ui-check 與舊存檔的 pendingDraft 沒有 picked）
+function pickedSoFar() { return gameState.pendingDraft.picked || 0; }
 // 多給一次三選一：已經有一次在等就排隊（tier：整組都是那個稀有度）
 export function grantDraft(tier) {
     if (!gameState.pendingDraft) { queueDraft(false, tier); return; }
@@ -153,8 +157,13 @@ export function renderDraftCards() {
         box.appendChild(card);
     });
     uiElements.rerollBtn.innerHTML = `${iconHtml('reroll', 'icon btn-icon')}重抽<span class="price">×${gameState.rerollsLeft}</span>`;
-    uiElements.rerollBtn.disabled = gameState.rerollsLeft <= 0 || !!gameState.pendingDraft.firstUnit;
-    uiElements.draftTitle.textContent = gameState.pendingDraft.firstUnit ? '選第一種兵' : '選擇祝福';
+    uiElements.rerollBtn.disabled = !canReroll();
+    const n = picksPerDraft();
+    uiElements.draftTitle.textContent = gameState.pendingDraft.firstUnit ? '選第一種兵' : n > 1 ? `選擇祝福 ${pickedSoFar() + 1}/${n}` : '選擇祝福';
+}
+// 這一組拿過一張之後就不能重抽：重抽是換掉整組，拿過的那張不該能再換一次
+function canReroll() {
+    return gameState.rerollsLeft > 0 && !gameState.pendingDraft.firstUnit && pickedSoFar() === 0;
 }
 
 export function openDraft() {
@@ -167,7 +176,7 @@ export function openDraft() {
 }
 
 export function rerollDraft() {
-    if (!gameState.pendingDraft || gameState.rerollsLeft <= 0 || gameState.pendingDraft.firstUnit) return;
+    if (!gameState.pendingDraft || !canReroll()) return;
     gameState.rerollsLeft--;
     gameState.pendingDraft.options = rollDraftOptions(gameState.pendingDraft.boss, gameState.pendingDraft.tier);
     renderDraftCards();
@@ -196,6 +205,16 @@ export function pickBlessing(id) {
     }
     gameState.summons.forEach(s => { if (s.isAlive) s.refreshStats(); });
     if (gameState.player) showPickFeedback(id);
+    const draft = gameState.pendingDraft;
+    draft.picked = pickedSoFar() + 1;
+    draft.options = draft.options.filter(o => o !== id);
+    if (draft.picked < picksPerDraft() && draft.options.length > 0) {
+        Sfx.play('pick');
+        renderDraftCards();
+        saveGameState();
+        updateUI();
+        return;
+    }
     closeDraft();
 }
 // 這張卡強化到誰：召喚卡與兵種流派的卡 → 那種兵；全軍 → 全部召喚物；雙流派 → 兩邊的兵；其他（法師、新星、大招…）→ 主角。

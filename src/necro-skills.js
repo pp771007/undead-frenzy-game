@@ -7,13 +7,12 @@ import { ctx, inView } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { spawnUnit } from './hud.js';
 import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GhostfireEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
 import { Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
-import { UNIT_TYPES, classDef, getProjectileFromPool, summonBlocked } from './classes.js';
-import { BLESSINGS, GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
+import { getProjectileFromPool } from './classes.js';
+import { GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv, schoolGrowthMult } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -181,17 +180,6 @@ export function soulShock(pos) {
         return false;
     });
     gameState.visualEffects.push(new SoulShockEffect(pos));
-}
-// 魂之號召（經驗的傳說）：升級那一下，每種學會的兵當場補到上限
-export function rallyArmy() {
-    for (const t of classDef().cards) {
-        const n = unitStacks(t);
-        if (!n || UNIT_TYPES[t].upgradeOnly) continue;
-        const missing = summonCap(t, n) - gameState.units[t].count;
-        for (let i = 0; i < missing && !summonBlocked(t); i++) spawnUnit(t);
-    }
-    const p = gameState.player;
-    spawnFloatText(p.pos.x, p.pos.y - 50, BLESSINGS.levelRally.name, '#B39DDB', 15, 1, 'levelRally');
 }
 export function drawNecroWorld(ctx) {
     drawWraithChains(ctx);

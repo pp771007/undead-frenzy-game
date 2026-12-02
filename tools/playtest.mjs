@@ -123,7 +123,7 @@ await page.evaluate(() => {
                     const f = opts.find(id => inFocus(id) && BLESSINGS[id].legendary) || opts.find(inFocus);
                     if (f) { pickBlessing(f); return null; }
                     // 三張都不是自己在走的流派：有重抽就重抽（真人會這樣用）
-                    if (gameState.rerollsLeft > 0 && !gameState.pendingDraft.firstUnit) { rerollDraft(); return null; }
+                    if (gameState.rerollsLeft > 0 && !gameState.pendingDraft.firstUnit && !gameState.pendingDraft.picked) { rerollDraft(); return null; }
                 }
                 const leg = opts.find(id => BLESSINGS[id].legendary);
                 if (B.pick === 'random') { pickBlessing(opts[Math.floor(Math.random() * opts.length)]); return null; }
