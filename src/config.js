@@ -363,7 +363,7 @@ export const CONFIG = {
         },
     },
     eliteAffix: {
-        // 這一波起精英怪會帶一個詞綴，牠腳下的圈換顏色
+        // 這一波起精英怪會帶一個詞綴，牠腳下的圈換顏色（設計波數，見 CONFIG.wave.pace）
         startWave: 21,
         list: {
             // 外觀見 Monster.drawAffix：分裂是繞身的光球，狂暴是腳下的火
@@ -372,10 +372,11 @@ export const CONFIG = {
         },
     },
     waveEvents: {
+        // startWave 是設計波數（見 CONFIG.wave.pace）；treasureFirst、treasureEvery 是畫面上的波數
         startWave: 6, chance: 0.3,
         // 金魂竊賊不抽：抽的話每波只有 6%，一局可能來四次也可能一次都沒有。改成排程：第一次在 treasureFirst 波之間挑一波沒有新怪登場的（見 firstTreasureWave），
         // 之後每隔 treasureEvery 波（碰到首領波就延到下一波）；其他事件照 chance 抽
-        treasureFirst: [6, 9], treasureEvery: [8, 10],
+        treasureFirst: [3, 5], treasureEvery: [4, 5],
         list: {
             bloodMoon: { icon: 'hordeNight', name: '百鬼夜行', desc: '怪物 ×1.6、經驗 ×2', countMult: 1.6, soulMult: 2, overlay: 'rgba(183, 28, 28, 0.13)', color: '#EF9A9A' },
             eliteTide: { icon: 'evEliteTide', name: '精英潮', desc: '精英怪大量出現', eliteMult: 4, eliteMax: 0.6, color: '#FFD54F' },
@@ -384,6 +385,7 @@ export const CONFIG = {
             treasure: { icon: 'sack', name: '金魂竊賊', desc: '打倒逃跑的竊賊拿大量經驗', thieves: 3, color: '#FFE082', scheduled: true },
         },
     },
+    // startWave、chancePerWave 是設計波數（見 CONFIG.wave.pace）
     elite: {
         startWave: 5, chanceBase: 0.03, chancePerWave: 0.004, chanceMax: 0.15,
         hpMult: 3, atkMult: 1.5, sizeMult: 1.25, soulMult: 4,
@@ -392,6 +394,10 @@ export const CONFIG = {
     wave: {
         // 等於開戰前的大字倒數（COUNTDOWN_SECONDS）：波間沒事做，5 秒 × 50 波 = 一局四分多鐘在等
         betweenTime: 3,
+        // 一局 25 波、約 15 分鐘：每一波等於原本 50 波設計裡的 pace 波。怪物強度、數量、精英機率、新怪登場、
+        // 生怪間隔都拿 designWave(第幾波) 去查下面這些照 50 波調好的數字，所以這些「第幾波」都是設計波數，不是畫面上的波數。
+        // 一波的怪物量等於原本那一波，總量剩一半，一局的時間就剩一半
+        pace: 2,
         // 前 earlyWaves 波每波成長較多，讓前期就有壓力
         earlyWaves: 20, earlyScalePerWave: 0.035,
         scalePerWave: 0.02, lateWave: 50, lateScalePerWave: 0.007,
@@ -399,9 +405,9 @@ export const CONFIG = {
         // （舊版就是這樣撐到無限波）。從 expStartWave 起再乘上 expGrowth^(超過的波數)，保證終究會被淹沒
         // 前中期的壓力改由 MONSTER_ATK_RAMP／MONSTER_HP_RAMP 補上，這裡比原本的 1.11 小：後期一樣難，但不會最後幾波一口氣斷崖
         expStartWave: 20, expGrowth: 1.09,
-        // 一局的目標：第 finalWave 波最終首領墮落亡靈王出場，打贏算通關（約 25 分鐘）。
-        // 之後可以選擇繼續無盡模式，每波再多乘 endlessGrowth，通常十幾波內結束，不會變成一小時的慢慢輸
-        finalWave: 50, endlessGrowth: 1.05,
+        // 一局的目標：第 finalWave 波最終首領墮落亡靈王出場，打贏算通關（約 15 分鐘）。這兩個是畫面上的波數。
+        // 之後可以選擇繼續無盡模式，每波再多乘 endlessGrowth，通常幾波內結束，不會變成一小時的慢慢輸
+        finalWave: 25, endlessGrowth: 1.1,
         // 狼群是「看得到的壓力」：普攻打主角有上限（MELEE_HERO_HIT_RATIO），威脅靠數量堆，畫面上怪越多就越危險。
         // 狼與赤鷲的血量配合數量調低，一整波的總血量不變：一箭射一隻的職業（精靈）才不會一波打兩分鐘。
         // 再多、再弱反而變簡單（大軍一刀砍一片、靈魂掉更多），每波 3 隻、狼 5 血時沒強化一半以上通關。
@@ -409,10 +415,10 @@ export const CONFIG = {
         basicBase: 8, basicPerWave: 2.0,
         // 首領的大招都有預警、閃得掉，首領波只靠首領本身沒有壓力（量過：首領波常常比旁邊的波輕鬆）；
         // 帶多一點小怪，變成「一邊閃首領一邊頂住怪群」
-        bossEvery: 10, bossWaveCountFactor: 0.8,
-        // 每 10 波一輪的怪物數量（索引 = 波數 % 10，0 是首領波另外算）：
-        // 首領剛打完的兩波明顯變少，讓大軍爽割一輪，再一路加壓到下一隻首領（鋸齒形難度）
-        cycleCountFactors: [1, 0.55, 0.75, 0.9, 0.95, 1, 1.05, 1.1, 1.2, 1.3],
+        bossEvery: 5, bossWaveCountFactor: 0.8,
+        // 每 5 波一輪的怪物數量（索引 = 波數 % 5，0 是首領波另外算）：
+        // 首領剛打完那一波明顯變少，讓大軍爽割一輪，再一路加壓到下一隻首領（鋸齒形難度）
+        cycleCountFactors: [1, 0.65, 0.92, 1.08, 1.25],
         spawnIntervalBase: 0.9, spawnIntervalPerWave: 0.01, spawnIntervalMin: 0.35,
         firstSpawnDelay: 0.8, packMin: 1, packMax: 4, packSpread: 25,
         // 每 packGrowEvery 波，每一撮最多再多 1 隻：後期一波上百隻，一小撮一小撮慢慢走進上千隻的大軍裡，
@@ -465,4 +471,6 @@ export const CONFIG = {
         initialSfxVolume: 0.5,
     }
 };
+// 畫面上的第幾波，換成 50 波設計裡的第幾波（見 CONFIG.wave.pace）
+export function designWave(wave) { return wave * CONFIG.wave.pace; }
 

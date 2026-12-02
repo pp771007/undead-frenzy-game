@@ -141,7 +141,7 @@ const RES_QI_KNOCK = 180;
 const ZEN_PULSE_RADIUS = 70, ZEN_PULSE_SHARE = 0.5;
 const ENLIGHTEN_TIME = 10, ENLIGHTEN_MULT = 2;
 const REED_EVERY = 14, REED_RADIUS = 16, REED_TICK = 0.5, REED_SHARE = 0.3;
-const MONK_ACHV = { combo: 500, cleanWave: 15, zen: 9, arhatKills: 100 };
+const MONK_ACHV = { combo: 500, cleanWave: 8, zen: 9, arhatKills: 100 };
 
 Object.assign(UNIT_TYPES, {
     Fist: { cfg: () => CONFIG.fist, Cls: () => null, name: '拳', img: iconDataUrl('external'), upgradeOnly: true },

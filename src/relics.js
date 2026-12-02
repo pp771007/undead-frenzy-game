@@ -33,7 +33,7 @@ export const RELIC_FIRST_DELAY_MIN = 4, RELIC_FIRST_DELAY_MAX = 9;
 // 場上的遺跡都處理掉（拿了、崩了、散了）之後，再隔這麼久的戰鬥時間冒下一座
 const RELIC_GAP_MIN = 24, RELIC_GAP_MAX = 38;
 // 二選一：從這一波起，一部分遺跡成對冒在相反方向，走進其中一座、另一座就崩塌（要血還是要錢）
-const RELIC_FORK_WAVE = 8;
+const RELIC_FORK_WAVE = 4;
 const RELIC_FORK_CHANCE = 0.4;
 // 成對的第二座偏離正對面最多這麼多弧度：不會永遠剛好在正後方
 const RELIC_FORK_SPREAD = 0.5;

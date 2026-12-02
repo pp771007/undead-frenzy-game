@@ -1,6 +1,6 @@
 // 波次：增益狀態圖示、這一局的規則（詛咒加成）、波次事件、出怪佇列與節奏、首領登場鏡頭、波次開始與結束
 import { getIconImage } from './icons.js';
-import { CONFIG } from './config.js';
+import { CONFIG, designWave } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { randomInRange } from './util.js';
 import { ctx } from './view.js';
@@ -83,7 +83,7 @@ export function drawBuffChips() {
 function rollWaveEvent(wave) {
     const W = CONFIG.waveEvents;
     const isBossWave = wave % CONFIG.wave.bossEvery === 0;
-    if (wave < W.startWave || isBossWave) return null;
+    if (designWave(wave) < W.startWave || isBossWave) return null;
     const between = ([lo, hi]) => lo + Math.floor(Math.random() * (hi - lo + 1));
     if (gameState.nextTreasureWave === undefined) gameState.nextTreasureWave = firstTreasureWave();
     if (wave >= gameState.nextTreasureWave) {
@@ -109,9 +109,9 @@ function firstTreasureWave() {
 }
 
 function getEliteChance(wave) {
-    const E = CONFIG.elite;
-    if (wave < E.startWave) return 0;
-    return Math.min(E.chanceMax, E.chanceBase + E.chancePerWave * (wave - E.startWave));
+    const E = CONFIG.elite, d = designWave(wave);
+    if (d < E.startWave) return 0;
+    return Math.min(E.chanceMax, E.chanceBase + E.chancePerWave * (d - E.startWave));
 }
 
 const MONSTER_TYPES = [[CONFIG.fastMeleeMonster, FastMeleeMonster], [CONFIG.bloaterMonster, BloaterMonster], [CONFIG.armoredMeleeMonster, ArmoredMeleeMonster],
@@ -123,14 +123,15 @@ const MONSTER_CFG = new Map(MONSTER_TYPES.map(([cfg, Cls]) => [Cls, cfg]));
 const ELITE_AFFIX_DEBUT = 'eliteAffix';
 // 每種怪第一次出現在哪一波（鍵是怪的類別；精英詞綴是 ELITE_AFFIX_DEBUT）。一波只介紹一種新東西，同時冒兩種新怪玩家記不住誰是誰：
 // 撞到同一波的往後延到下一個沒有新東西、也不是首領波的波。精英詞綴先佔位（掛詞綴的程式直接看 startWave），
-// 蝠潮詛咒的蝙蝠也先佔（詛咒寫明提早），被擠到的往後延
+// 蝠潮詛咒的蝙蝠也先佔（詛咒寫明提早），被擠到的往後延。怪的 minWave 與精英詞綴的 startWave 是設計波數，換成畫面上的波數再排
 function monsterDebuts() {
-    const fixed = [[ELITE_AFFIX_DEBUT, CONFIG.eliteAffix.startWave]];
+    const toWave = (d) => Math.ceil(d / CONFIG.wave.pace);
+    const fixed = [[ELITE_AFFIX_DEBUT, toWave(CONFIG.eliteAffix.startWave)]];
     if (runMods().batsEarly) fixed.push([BatMonster, BATS_EARLY_WAVE]);
     const out = new Map(fixed), taken = new Set(fixed.map(([, w]) => w));
     const rest = MONSTER_TYPES.filter(([, Cls]) => !out.has(Cls)).sort((a, b) => a[0].minWave - b[0].minWave);
     for (const [cfg, Cls] of rest) {
-        let w = cfg.minWave;
+        let w = toWave(cfg.minWave);
         while (taken.has(w) || w % CONFIG.wave.bossEvery === 0) w++;
         taken.add(w);
         out.set(Cls, w);
@@ -149,14 +150,15 @@ function buildWaveQueue(wave) {
     const factor = cycle * (ev && ev.countMult ? ev.countMult : 1);
     const classes = [];
     const add = (Cls, n) => { for (let i = 0; i < n; i++) classes.push(Cls); };
-    add(BasicMeleeMonster, Math.round((W.basicBase + wave * W.basicPerWave) * factor));
+    const d = designWave(wave);
+    add(BasicMeleeMonster, Math.round((W.basicBase + d * W.basicPerWave) * factor));
     const debuts = monsterDebuts();
     MONSTER_TYPES.forEach(([cfg, Cls]) => {
         const debut = debuts.get(Cls);
         if (wave < debut) return;
         const early = Cls === BatMonster && cm.batsEarly;
         const typeMult = (Cls === BloaterMonster && ev && ev.bloaterMult ? ev.bloaterMult : 1) * (early ? 2 : 1) * (cfg.flockSize || 1);
-        add(Cls, Math.max(1, Math.round((1 + Math.floor((wave - debut) / cfg.waveInterval)) * factor * typeMult)));
+        add(Cls, Math.max(1, Math.round((1 + Math.floor((d - designWave(debut)) / cfg.waveInterval)) * factor * typeMult)));
     });
     for (let i = classes.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -176,7 +178,7 @@ function bossClassOf(wave) {
 
 function getSpawnInterval(wave) {
     const W = CONFIG.wave;
-    return Math.max(W.spawnIntervalMin, W.spawnIntervalBase - W.spawnIntervalPerWave * wave);
+    return Math.max(W.spawnIntervalMin, W.spawnIntervalBase - W.spawnIntervalPerWave * designWave(wave));
 }
 
 export function updateSpawner(deltaTime) {
@@ -187,7 +189,7 @@ export function updateSpawner(deltaTime) {
     const wave = gameState.currentWave;
     gameState.spawnTimer = getSpawnInterval(wave);
     const head = gameState.spawnQueue[0];
-    const packMax = W.packMax + Math.floor(wave / W.packGrowEvery);
+    const packMax = W.packMax + Math.floor(designWave(wave) / W.packGrowEvery);
     const packSize = head.Cls.prototype instanceof BossMonster ? 1
         : head.Cls === ThiefMonster ? gameState.spawnQueue.filter(q => q.Cls === ThiefMonster).length
             : W.packMin + Math.floor(Math.random() * (packMax - W.packMin + 1));

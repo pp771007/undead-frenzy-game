@@ -159,7 +159,7 @@ const RES_CROWN_RADIUS = 70, RES_CROWN_EVERY = 1, RES_CROWN_SHARE = 0.5;
 const RES_TREANT_LEASH = 200;
 const SICKLE_PICK_RADIUS = 26, SICKLE_FRENZY = 6;
 // 德魯伊專屬成就的門檻
-const DRUID_ACHV = { oaks: 10, evergreenWaves: 8, kings: 5, loneOakWave: 15 };
+const DRUID_ACHV = { oaks: 10, evergreenWaves: 4, kings: 5, loneOakWave: 8 };
 
 Object.assign(UNIT_TYPES, {
     SacredOak: {

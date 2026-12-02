@@ -124,7 +124,7 @@ const RES_STAMPEDE_EVERY = 15, RES_STAMPEDE_WIDTH = 70, RES_STAMPEDE_SPEED = 420
 const FIRE_BASE = 0.3, ICE_BASE = 0.3, ICE_TIME = 1.5, THUNDER_RADIUS = 90, THUNDER_SHARE = 0.5;
 const LURE_RADIUS = 90, LURE_TIME = 1;
 const MOONBEAM_WIDTH = 40, MOONBEAM_LENGTH = 900, MOONBEAM_DAMAGE = 30;
-const ELF_ACHV = { backKills: 10000, movingWave: 10, rainKills: 100 };
+const ELF_ACHV = { backKills: 10000, movingWave: 5, rainKills: 100 };
 
 Object.assign(UNIT_TYPES, {
     Archery: { cfg: () => CONFIG.archery, Cls: () => null, name: '箭術', img: iconDataUrl('longbow'), upgradeOnly: true },

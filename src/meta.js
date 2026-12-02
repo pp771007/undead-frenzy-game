@@ -2,14 +2,14 @@
 import { SaveStore } from './storage.js';
 import { iconHtml } from './icons.js';
 import { ACHV_ICON_SVGS, legendAchvIcon } from './achievement-icons.js';
-import { CONFIG } from './config.js';
+import { CONFIG, designWave } from './config.js';
 import { CLASSES, META_GLOBAL } from './registry.js';
 import { gameState, meta } from './state.js';
 import { Sfx } from './sfx.js';
 import { appScreen } from './screens.js';
 import { getSurvivedWaves } from './hud.js';
 import { classCanSummon } from './draft.js';
-import { migrateLbNames, seedLeaderboard } from './records.js';
+import { migrateLbNames, migrateLbPace, seedLeaderboard } from './records.js';
 import { monsterLook } from './monsters.js';
 import { RELIC_TYPES } from './relics.js';
 import { CURSES } from './rules.js';
@@ -112,8 +112,9 @@ export const BOSS_ATK_PER_TIER = 0.1;
 // 職業的 monsterPressure 乘在加成幅度上：同一套加成下，主角能長到兩千血的職業（武僧、戰士）沒強化照樣通關，
 // 靠大軍的死靈法師卻在中期整支軍隊被磨光，同一條曲線對不同職業差太多。用機器人（會挑同流派的祝福）一個職業一個職業量出來
 // 回傳這一波怪物的倍率（1 = 不加）
+// ramp 的 from、full 是設計波數（見 CONFIG.wave.pace）
 export function monsterRamp(wave, ramp) {
-    const t = Math.min(1, Math.max(0, (wave - ramp.from) / (ramp.full - ramp.from)));
+    const t = Math.min(1, Math.max(0, (designWave(wave) - ramp.from) / (ramp.full - ramp.from)));
     return 1 + (ramp.mult - 1) * t * (classDef().monsterPressure || 1);
 }
 // 倒下復活：復活時血量回幾成、身邊的怪推多遠、之後幾秒不會受傷
@@ -121,17 +122,24 @@ export const REVIVE_HP = 0.5;
 export const REVIVE_PUSH_RADIUS = 160;
 export const REVIVE_PUSH_DIST = 140;
 export const REVIVE_SHIELD_SECONDS = 2.5;
-// 前幾局就要買得起有感的強化（第一局倒在二十幾波大約拿 100 多），不要農很久才有戰力
-export const CRYSTALS_PER_WAVE = 4;
+// 前幾局就要買得起有感的強化（第一局倒在十幾波大約拿 100 多），不要農很久才有戰力
+export const CRYSTALS_PER_WAVE = 8;
 export const CRYSTALS_PER_BOSS = 15;
+// 抓到一隻金魂竊賊給的金幣：竊賊的大獎是局外的錢，局內只給一點經驗（見 ThiefMonster.soulValue）。
+// 給大把經驗的話一次連跳好幾級、連開好幾個三選一，平常反而升得慢（實測竊賊佔全場經驗約三分之一）
+export const CRYSTALS_PER_THIEF = 15;
 function defaultMeta() {
-    return { crystals: 0, upgrades: {}, classUpgrades: {}, metaTable: META_TABLE_VERSION, relicSeen: {}, achv: {}, stats: defaultStats(), bestClear: {}, leaderboard: [], lbName: '', tutorialDone: false, wins: 0, curseUnlocked: 0, curseSelected: 0, bgmVolume: CONFIG.audio.initialVolume, sfxVolume: CONFIG.audio.initialSfxVolume, powerSaver: false, reduceShake: false, banned: {} };
+    return { crystals: 0, upgrades: {}, classUpgrades: {}, metaTable: META_TABLE_VERSION, pace: CONFIG.wave.pace, relicSeen: {}, achv: {}, stats: defaultStats(), bestClear: {}, leaderboard: [], lbName: '', tutorialDone: false, wins: 0, curseUnlocked: 0, curseSelected: 0, bgmVolume: CONFIG.audio.initialVolume, sfxVolume: CONFIG.audio.initialSfxVolume, powerSaver: false, reduceShake: false, banned: {} };
 }
 export function loadMeta() {
     try {
         const saved = JSON.parse(SaveStore.get(META_KEY));
         const m = saved && migrateMetaTable(saved);
-        if (m) return { ...defaultMeta(), ...m, upgrades: { ...(m.upgrades || {}) }, classUpgrades: { ...(m.classUpgrades || {}) }, stats: { ...defaultStats(), ...(m.stats || {}) }, leaderboard: m.leaderboard ? migrateLbNames(m.leaderboard) : seedLeaderboard(m.bestClear) };
+        if (m) {
+            // 沒有 pace 的存檔是一局 50 波時存的：最快通關時間換算成現在的尺度（排行榜每一筆自己換，見 migrateLbPace）
+            const bestClear = m.pace ? m.bestClear : Object.fromEntries(Object.entries(m.bestClear || {}).map(([cls, r]) => [cls, { ...r, time: Math.round(r.time / CONFIG.wave.pace) }]));
+            return { ...defaultMeta(), ...m, pace: CONFIG.wave.pace, bestClear, upgrades: { ...(m.upgrades || {}) }, classUpgrades: { ...(m.classUpgrades || {}) }, stats: { ...defaultStats(), ...(m.stats || {}) }, leaderboard: migrateLbPace(m.leaderboard ? migrateLbNames(m.leaderboard) : seedLeaderboard(m.bestClear)) };
+        }
     } catch (e) { }
     return defaultMeta();
 }
@@ -173,11 +181,12 @@ const ACHV_CATEGORIES = [
     { id: 'relic', name: '遺跡' },
     { id: 'career', name: '生涯' }, { id: 'challenge', name: '挑戰' }, { id: 'class', name: '職業' }, { id: 'legacy', name: '傳承' },
 ];
-const ACHV_JOURNEY = [[5, 'wave5', '破曉', 10], [10, 'wave10', '初陣', 15], [15, 'wave15', '老兵', 20], [20, 'wave20', '百戰', 25], [25, 'wave25', '過半', 30],
-    [30, 'wave30', '屍山', 35], [35, 'wave35', '血海', 40], [40, 'wave40', '龍門', 45], [45, 'wave45', '最後的長夜', 50]];
-// 通關時間：自動遊玩（一路搶開戰、不停下來）約 25 分鐘，真人多半更久
-const ACHV_SPEED = [[28, 'speed28', '急行軍', 40], [24, 'speed24', '閃擊戰', 80], [20, 'speed20', '神速', 150]];
-const ACHV_ENDLESS = [[55, 'endless55', '無盡伊始', 60], [60, 'endless', '無盡深淵', 80], [70, 'endless70', '深淵凝視', 100], [80, 'endless80', '虛空行者', 140], [100, 'endless100', '永恆', 250]];
+// id 照一局 50 波時取的名字，已經拿到的玩家才不會因為改成 25 波而失去成就
+const ACHV_JOURNEY = [[3, 'wave5', '破曉', 10], [5, 'wave10', '初陣', 15], [8, 'wave15', '老兵', 20], [10, 'wave20', '百戰', 25], [13, 'wave25', '過半', 30],
+    [15, 'wave30', '屍山', 35], [18, 'wave35', '血海', 40], [20, 'wave40', '龍門', 45], [23, 'wave45', '最後的長夜', 50]];
+// 通關時間：一局約 15 分鐘，真人多半更久。職業版的 id 是「職業_這裡的 id」
+const ACHV_SPEED = [[14, 'speed28', '急行軍', 40], [12, 'speed24', '閃擊戰', 80], [10, 'speed20', '神速', 150]];
+const ACHV_ENDLESS = [[28, 'endless55', '無盡伊始', 60], [30, 'endless', '無盡深淵', 80], [35, 'endless70', '深淵凝視', 100], [40, 'endless80', '虛空行者', 140], [50, 'endless100', '永恆', 250]];
 // 詛咒幾級以上通關：沿用舊的 id（curseMid = 4 級、curseMax = 全開），其他級補上
 const ACHV_CURSE_IDS = ['curse1', 'curse2', 'curse3', 'curseMid', 'curse5', 'curse6', 'curse7', 'curseMax'];
 const ACHV_CURSE_NAMES = ['初嚐詛咒', '雙重枷鎖', '三重苦難', '受詛者', '五毒俱全', '六道輪迴', '七宗罪', '萬咒之王'];
@@ -221,17 +230,17 @@ const ACHV_RELICS = [
     ['spring10', '泉水常客', '累計喝乾 10 座靈泉', 30, s => (s.relics.spring || 0) >= 10],
     ['relics30', '巡禮者', '累計啟動 30 座戰場遺跡', 40, s => Object.values(s.relics).reduce((a, b) => a + b, 0) >= 30],
 ];
-export const ACHV_SPEED_WAVE = 20, ACHV_SPEED_SECONDS = 10;
+export const ACHV_SPEED_WAVE = 10, ACHV_SPEED_SECONDS = 10;
 const ACHV_MASSACRE = 1000;
 const ACHV_NOVA_BLAST = 50;
 const ACHV_THIEVES = 5;
 export const ACHV_LAST_STAND = 0.1;
 const ACHV_STEADY = 0.5;
-const ACHV_FLAWLESS_WAVE = 20;
+const ACHV_FLAWLESS_WAVE = 10;
 // 首領戰有登場、護甲（每階至少 5 秒）、換階段，最快也要二十幾秒：「閃電戰」以 40 秒為準
 export const ACHV_BLITZ_SECONDS = 40;
 // 前兩隻首領自動遊玩都能無傷、20 秒內打倒：這兩個挑戰從這一波的首領起才算
-export const ACHV_BOSS_CHALLENGE_WAVE = 30;
+export const ACHV_BOSS_CHALLENGE_WAVE = 15;
 const ACHV_LEGENDS = 3;
 const ACHV_BOSS_TOTAL = 25;
 // 精英潮一波就是幾十隻精英，一局打完會超過一千隻
@@ -285,9 +294,9 @@ function buildAchievements() {
     add('challenge', 'onlySkel', '純骨之軍', '只召喚骷髏，通關', 80, () => wonOnlyWith('SkeletonWarrior'));
     add('challenge', 'onlyEye', '千目之主', '只召喚眼魔，通關', 80, () => wonOnlyWith('EyeMonster'));
     add('challenge', 'onlyWraith', '怨魂之王', '只召喚怨靈，通關', 120, () => wonOnlyWith('Wraith'));
-    add('challenge', 'noUpgrade', '人海戰術', '整局只養一種兵，撐過第 30 波', 80, () => getSurvivedWaves() >= 30 && classCanSummon() && classDef().cards.filter(t => !UNIT_TYPES[t].upgradeOnly && unitStacks(t) > 0).length === 1);
+    add('challenge', 'noUpgrade', '人海戰術', '整局只養一種兵，撐過第 15 波', 80, () => getSurvivedWaves() >= 15 && classCanSummon() && classDef().cards.filter(t => !UNIT_TYPES[t].upgradeOnly && unitStacks(t) > 0).length === 1);
     // 兵種的卡：召喚卡，或帶兵的流派（骷髏、眼魔…）的卡
-    add('challenge', 'ascetic', '苦行者', '只拿兵種的卡，撐過第 30 波', 100, () => getSurvivedWaves() >= 30 && Object.keys(gameState.blessings).every(id => !BLESSINGS[id] || BLESSINGS[id].unitCard || !!unitOfSchool(BLESSINGS[id].school)));
+    add('challenge', 'ascetic', '苦行者', '只拿兵種的卡，撐過第 15 波', 100, () => getSurvivedWaves() >= 15 && Object.keys(gameState.blessings).every(id => !BLESSINGS[id] || BLESSINGS[id].unitCard || !!unitOfSchool(BLESSINGS[id].school)));
     add('challenge', 'flawless', '完美防禦', `撐過第 ${ACHV_FLAWLESS_WAVE} 波，一下都沒被打中`, 80, () => getSurvivedWaves() >= ACHV_FLAWLESS_WAVE && gameState.run.hits === 0);
     add('challenge', 'steady', '從容', `通關，血量從沒低於 ${pct(ACHV_STEADY)}`, 80, () => gameState.endless && gameState.run.minHp >= ACHV_STEADY);
     add('challenge', 'lastStand', '背水一戰', `血量低於 ${pct(ACHV_LAST_STAND)} 時撐完那一波`, 40, () => !!gameState.run.flags.lastStand);
@@ -300,7 +309,7 @@ function buildAchievements() {
         if (!c.achv) continue;
         const mine = () => runClass() === cid, A = c.achv;
         add('class', `${cid}_win`, A.win, `以${c.name}通關`, ACHV_CLASS_WIN, () => mine() && gameState.endless, null, cid);
-        ACHV_SPEED.forEach(([min, , , r], i) => add('class', `${cid}_speed${min}`, A.speed[i], `以${c.name}在 ${min} 分鐘內通關`, r,
+        ACHV_SPEED.forEach(([min, sid, , r], i) => add('class', `${cid}_${sid}`, A.speed[i], `以${c.name}在 ${min} 分鐘內通關`, r,
             () => mine() && gameState.endless && gameState.run.clearTime > 0 && gameState.run.clearTime <= min * 60, null, cid));
         for (const s of c.schools) if (s !== 'soul') add('class', `${cid}_res_${s}`, BLESSINGS[rareId(s)].name, `以${c.name}拿到稀有祝福「${BLESSINGS[rareId(s)].name}」`, ACHV_CLASS_RES, () => mine() && bl(rareId(s)) > 0, null, cid);
         for (const [id, name, desc, r, test] of A.feats) add('class', `${cid}_${id}`, name, desc, r, () => mine() && test(), null, cid);
