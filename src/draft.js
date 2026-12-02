@@ -23,10 +23,9 @@ export function queueDraftIfDue() {
 }
 
 // 首領波：三張裡固定一張傳說（還有沒拿過的才給），放在隨機位置；一般升級不出傳說（金色要打贏首領、或寶棺轉到才有，才珍貴）。
-// 每次再有 RARE_CHANCE 機率把一張換成稀有祝福（一局約 17 次三選一，平均看到四張稀有卡）。
+// 稀有祝福不進一般三選一，只有寶棺轉到「稀有」才出（要走去開寶棺才拿得到）。
 // 偏向已經在走的流派：該流派每有 1 層，抽中的權重 +DRAFT_SCHOOL_WEIGHT（封頂 DRAFT_WEIGHT_MAX 倍），稀有卡也一樣。
 // 完全隨機的話 27 張平均攤開，一局組不出一套打法
-const RARE_CHANCE = 0.25;
 const DRAFT_SCHOOL_WEIGHT = 0.4;
 const DRAFT_WEIGHT_MAX = 3;
 function draftWeight(id) {
@@ -91,10 +90,8 @@ function rollDraftOptions(boss, tier) {
     if (noUnitLearned()) return weightedPick(draftPool('common').filter(id => BLESSINGS[id].unitCard), count);
     if (tier) return tierDraftOptions(tier, count);
     const legend = boss ? weightedPick(draftPool('legend'), 1)[0] : null;
-    const rare = Math.random() < RARE_CHANCE ? weightedPick(draftPool('rare'), 1)[0] : null;
-    const special = [legend, rare].filter(Boolean);
-    const options = weightedPick(draftPool('common'), count - special.length);
-    for (const id of special) options.splice(Math.floor(Math.random() * (options.length + 1)), 0, id);
+    const options = weightedPick(draftPool('common'), count - (legend ? 1 : 0));
+    if (legend) options.splice(Math.floor(Math.random() * (options.length + 1)), 0, legend);
     return options;
 }
 
