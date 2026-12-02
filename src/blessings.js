@@ -169,6 +169,9 @@ export function xpToNext(level) { return Math.max(XP_MIN, Math.round(XP_SCALE * 
 // 兵種（召喚物與修練類技能）的等級跟著主角走：主角每升 1 級，兵種升 UNIT_LEVEL_PER_HERO 級。
 // 不再另外花錢升級，玩家只管選卡；等級只讓數值變強，新能力一律靠祝福（不會升到某一級自己冒出來）
 const UNIT_LEVEL_PER_HERO = 0.4;
+// 一局改成 25 波之後，同一個難度（設計波數）時主角等級比以前少約四成：兵種等級照這個倍數補回，同一波的兵才跟以前一樣強。
+// 等這些職業照「升級不改數值」重做時，兵種就不再跟著主角等級升，這個倍數一起拿掉
+const UNIT_LEVEL_PACE = 1.4;
 export function gainXp(amount) {
     if (!gameState.player || gameState.gameOver) return;
     gameState.xp += amount;
@@ -192,7 +195,7 @@ function onHeroLevelUp() {
 export function syncUnitLevels() {
     const c = classDef();
     if (c.cardGrowth) return;
-    const want = Math.floor((gameState.heroLevel - 1) * (c.unitLevelPerHero ?? UNIT_LEVEL_PER_HERO) * (c.unitLevelMult ? c.unitLevelMult() : 1));
+    const want = Math.floor((gameState.heroLevel - 1) * (c.unitLevelPerHero ?? UNIT_LEVEL_PER_HERO) * UNIT_LEVEL_PACE * (c.unitLevelMult ? c.unitLevelMult() : 1));
     while (gameState.autoUnitLevels < want) {
         for (const t of classDef().cards) levelUpUnit(t);
         gameState.autoUnitLevels++;
