@@ -1,7 +1,6 @@
 // 祝福與成長：祝福表、流派與稀有祝福、經驗與升級、召喚卡、大招卡
 import { ICON_SVGS, IMG_ICON } from './icons.js';
 import { ACHV_ICON_SVGS } from './achievement-icons.js';
-import { CONFIG } from './config.js';
 import { CLASSES } from './registry.js';
 import { gameState } from './state.js';
 import { spawnFloatText, spawnParticles } from './fx.js';

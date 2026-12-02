@@ -66,7 +66,7 @@ export class GameObject {
     }
 
 
-    update(deltaTime) { }
+    update() { }
 
     // 上千隻每格都會呼叫：直接比對欄位，不要每次組字串當鍵
     getCachedSprite(flipped) {

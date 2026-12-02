@@ -226,8 +226,7 @@ export class Player extends GameObject {
     getSummonPosition() {
         const direction = normalizeVector(getMoveVector());
         const spawnDist = (this.imageWidth ? this.imageWidth / 2 : this.radius) + 15;
-        let spawnX = this.pos.x + spawnDist;
-        let spawnY = this.pos.y;
+        let spawnX, spawnY;
         if (direction.x !== 0 || direction.y !== 0) {
             spawnX = this.pos.x - direction.x * spawnDist;
             spawnY = this.pos.y - direction.y * spawnDist;
@@ -410,8 +409,7 @@ export class SummonUnit extends GameObject {
             currentMoveSpeed *= SUMMON_CATCHUP_MULT;
         }
         let isIdle = true;
-        let moveX = 0;
-        let moveY = 0;
+        let moveX, moveY;
 
 
         if (this.isRetreatingFromMonster && this.config.type === 'EyeMonster') {
@@ -647,7 +645,7 @@ export class SummonUnit extends GameObject {
         else if (type === 'EyeMonster') this.buffedAttackSpeedMultiplier = this.config.wraithBuffAttackSpeedMultiplier;
     }
 
-    findBestTarget(monsters, otherSummons) {
+    findBestTarget() {
         let potentialTargets = [];
         monsterGrid.forEachInRadius(this.pos, this.attackRange, m => {
             if (m.isAlive && distanceSq(this.pos, m.pos) <= this.attackRangeSq) potentialTargets.push(m);

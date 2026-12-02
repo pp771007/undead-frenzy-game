@@ -19,7 +19,7 @@ function paintCanvas(w, h, draw) {
     c.width = w; c.height = h;
     draw(c.getContext('2d'), c);
     // 畫完才登記：畫法裡用到的其他快取圖會排在前面，重畫時先畫好
-    painted.push({ c, draw });
+    painted.push({ c, w, h, draw });
     trackLoss(c);
     return c;
 }
@@ -65,8 +65,8 @@ export function patternOnce(w, h, draw, setup) {
 // 不留著重複貼的畫布不用登記：每次都整張重畫的圖層、畫完就丟的中間步驟。存起來重複貼的圖不可以用這個
 export function scratchCanvas() { return document.createElement('canvas'); }
 function redrawSprites() {
-    for (const { c, draw } of painted) {
-        c.width = c.width;   // 清空並重設畫筆狀態（位移、透明度、混色模式）
+    for (const { c, w, h, draw } of painted) {
+        c.width = w; c.height = h;   // 設定大小會清空畫布並重設畫筆狀態（位移、透明度、混色模式）
         draw(c.getContext('2d'), c);
     }
     for (const reset of patternResets) reset();

@@ -36,7 +36,7 @@ function peekSave() {
     try {
         const s = JSON.parse(SaveStore.get(SAVE_KEY));
         if (s && COMPATIBLE_SAVE_VERSIONS.includes(s.saveVersion)) return s;
-    } catch (e) { }
+    } catch { /* 存檔壞了就當沒有存檔 */ }
     return null;
 }
 

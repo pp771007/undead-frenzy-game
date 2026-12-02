@@ -201,11 +201,11 @@ export function ensureMusicPlaying() {
     if (!gameState.musicStarted && uiElements.bgm) {
         uiElements.bgm.play().then(() => {
             gameState.musicStarted = true;
-        }).catch(error => {
+        }).catch(() => {
             gameState.musicStarted = false;
         });
     } else if (gameState.musicStarted && uiElements.bgm && uiElements.bgm.paused) {
-        uiElements.bgm.play().catch(e => { });
+        uiElements.bgm.play().catch(() => { });
     }
 }
 
@@ -419,7 +419,7 @@ export function cancelTextZoom() {
     if (!(k > TZ_MIN_ZOOM)) return 1;
     for (const sheet of document.styleSheets) {
         let rules;
-        try { rules = sheet.cssRules; } catch (e) { continue; }   // 跨網域的樣式表（Google Fonts）讀不到，也沒有字級
+        try { rules = sheet.cssRules; } catch { continue; }   // 跨網域的樣式表（Google Fonts）讀不到，也沒有字級
         for (const rule of rules) {
             if (!rule.style || rule.selectorText === '#tz-probe') continue;
             const m = /^([\d.]+)px$/.exec(rule.style.fontSize);

@@ -171,7 +171,7 @@ function drawBossBar() {
     const ay = y + h + 5, ah = 7;
     ctx.fillStyle = TEXT_OUTLINE;
     roundRect(x - 2, ay - 2, w + 4, ah + 4, 5); ctx.fill();
-    let caption = '', capColor = BOSS_ARMOR_COLOR;
+    let caption, capColor = BOSS_ARMOR_COLOR;
     if (boss.transT > 0) {
         caption = '換階段中 · 無敵'; capColor = '#E1BEE7';
         ctx.fillStyle = '#6d4c7d'; roundRect(x, ay, w, ah, 3); ctx.fill();

@@ -151,11 +151,11 @@ export function loadMeta() {
             const bestClear = m.pace ? m.bestClear : Object.fromEntries(Object.entries(m.bestClear || {}).map(([cls, r]) => [cls, { ...r, time: Math.round(r.time / CONFIG.wave.pace) }]));
             return { ...defaultMeta(), ...m, pace: CONFIG.wave.pace, bestClear, upgrades: { ...(m.upgrades || {}) }, classUpgrades: { ...(m.classUpgrades || {}) }, stats: { ...defaultStats(), ...(m.stats || {}) }, leaderboard: migrateLbPace(m.leaderboard ? migrateLbNames(m.leaderboard) : seedLeaderboard(m.bestClear)) };
         }
-    } catch (e) { }
+    } catch { /* 讀不到或格式壞了就用預設值 */ }
     return defaultMeta();
 }
 export function saveMeta() {
-    try { SaveStore.set(META_KEY, JSON.stringify(meta)); } catch (e) { }
+    try { SaveStore.set(META_KEY, JSON.stringify(meta)); } catch { /* 存不進去（瀏覽器擋住、空間滿）就算了，下次再存 */ }
 }
 // 存檔庫是非同步開的，開場（boot）讀完才把存的內容填進來
 Object.assign(meta, defaultMeta());
