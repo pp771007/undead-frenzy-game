@@ -9,7 +9,7 @@ import { ensureMusicPlaying } from './app.js';
 import { COUNTDOWN_SECONDS } from './render.js';
 import { showGameOver } from './runlog.js';
 import { showConfirm, showScreen } from './screens.js';
-import { tryAutoUltimate, updateDelayedHits, updateNovaPending } from './skills.js';
+import { tryAutoUltimate, updateDelayedHits } from './skills.js';
 import { countRemainingMonsters, prepareNextWave, updateSpawner, waveLabel } from './waves.js';
 import { updateAltarSlow } from './relics.js';
 import { curseCrystalMult } from './rules.js';
@@ -69,7 +69,6 @@ export function updateTimers(deltaTime) {
     // 大招冷卻只在開戰中走：波與波之間沒有怪，冷卻在空檔裡跑完的話，開戰第一秒怪還在遠處就放掉了
     if (!gameState.betweenWaves) gameState.ultCooldown = Math.max(0, gameState.ultCooldown - deltaTime);
     tryAutoUltimate();
-    updateNovaPending(deltaTime);
     updateDelayedHits(deltaTime);
     gameState.reviveShield = Math.max(0, (gameState.reviveShield || 0) - deltaTime);
     // 波與波之間沒有怪打，狂暴不扣時間：不會白白耗在空檔裡
