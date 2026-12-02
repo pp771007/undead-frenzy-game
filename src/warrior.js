@@ -164,7 +164,7 @@ Object.assign(BLESSINGS, {
     furyVolley: { school: DUO_SCHOOL, duo: ['crossbow', 'berserk'], name: '怒射', legendary: true, max: 1, per: 2, desc: b => `你狂怒時，弩手每次多射 ${b.per} 支` },
 });
 // 戰士專屬成就的門檻
-const WAR_ACHV = { veterans: 10, noLossWave: 20, javelinKills: 50, noRecruitWave: 15 };
+const WAR_ACHV = { veterans: 10, noLossWave: 10, javelinKills: 50, noRecruitWave: 8 };
 // 稀有祝福與傳說的細部數值（說明文字只講會影響選擇的那個數）
 const RES_TURTLE_TAKEN = 0.7;
 // 龜甲陣收攏：盾兵圍成一圈的半徑（人多就撐大一點）；三段射護衛：離戰士這麼近的怪弩手先射。

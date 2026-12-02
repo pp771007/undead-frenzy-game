@@ -78,7 +78,7 @@ export function endRunFromVictory() {
 // time 是 runTime：通關後就不再走（無盡模式不算），所以通關的那筆就是通關時間。
 const LB_SIZE = 10;
 // 撐過這幾波才上榜：開局就放棄的不用跳恭喜
-const LB_MIN_WAVE = 5;
+const LB_MIN_WAVE = 3;
 // 沒留名字就上榜時的名字：跟著那一局的職業（德魯伊不會叫「無名亡靈」）
 function lbDefaultName(cls) { return `無名${CLASSES[cls].name}`; }
 // 以前不分職業都叫這個：讀存檔時換成該筆職業的預設名字
@@ -86,23 +86,28 @@ const LB_LEGACY_DEFAULT_NAME = '無名亡靈';
 export function migrateLbNames(board) {
     return board.map(e => e.name === LB_LEGACY_DEFAULT_NAME && !e.rival && CLASSES[e.cls] ? { ...e, name: lbDefaultName(e.cls) } : e);
 }
+// 一局從 50 波改成 25 波之前的紀錄（沒有 pace）：波數與時間換算成現在的尺度，才排得進同一張榜（通關後的無盡波數照比例縮）
+export function migrateLbPace(board) {
+    const P = CONFIG.wave.pace, F = CONFIG.wave.finalWave;
+    return board.map(e => e.pace ? e : { ...e, pace: P, time: Math.round(e.time / P), wave: e.wave > F * P ? F + Math.ceil((e.wave - F * P) / P) : Math.ceil(e.wave / P) });
+}
 export const LB_ALL = 'all';
 const LB_RESULT_NAMES = { died: '陣亡', quit: '中途結束' };
-// 對手：榜上先排好十個亡靈議會的人，從第 7 波排到 21 分半通關。只有自己的紀錄的話，
+// 對手：榜上先排好十個亡靈議會的人，從第 4 波排到 11 分鐘通關。只有自己的紀錄的話，
 // 新玩家打開是空的、沒有東西可追；有一排名字擋在前面，每一局都在「爬」，戰鬥中越過誰也喊得出來。
 // 只寫在程式裡、不進存檔；玩家的紀錄多了，他們自然被擠出榜外
-const LB_RIVAL_SEC_PER_WAVE = 32;
+const LB_RIVAL_SEC_PER_WAVE = 36;
 const LB_RIVALS = [
-    ['永夜之主 薩洛斯', 'necro', 0, 1290, '亡靈王倒下的那晚，我只用了二十一分半'],
-    ['鐵壁 瓦倫', 'warrior', 0, 1500, '陣型不散，就沒有過不去的夜'],
-    ['月影 希兒', 'elf', 0, 1740, '停下腳步的弓手，活不過第十波'],
-    ['血伯爵 卡蘭', 'vampire', 44, 0, '再一口血，我就能看見第五十波'],
-    ['古橡 艾薇', 'druid', 37, 0, '我的林地撐過了三十七個黎明'],
-    ['無聲 夜鴉', 'rogue', 30, 0, '沒有人看見我倒下'],
-    ['石拳 玄空', 'monk', 24, 0, '拳到之處，皆是禪'],
-    ['老兵 葛雷', 'warrior', 18, 0, '十八波，夠我吹一輩子了'],
-    ['見習 米拉', 'necro', 12, 0, '骷髏好可愛，可是怪好多……'],
-    ['迷途 小骨', 'necro', 7, 0, '我只是想回家'],
+    ['永夜之主 薩洛斯', 'necro', 0, 660, '亡靈王倒下的那晚，我只用了十一分鐘'],
+    ['鐵壁 瓦倫', 'warrior', 0, 750, '陣型不散，就沒有過不去的夜'],
+    ['月影 希兒', 'elf', 0, 870, '停下腳步的弓手，活不過第五波'],
+    ['血伯爵 卡蘭', 'vampire', 22, 0, '再一口血，我就能看見第二十五波'],
+    ['古橡 艾薇', 'druid', 19, 0, '我的林地撐過了十九個黎明'],
+    ['無聲 夜鴉', 'rogue', 15, 0, '沒有人看見我倒下'],
+    ['石拳 玄空', 'monk', 12, 0, '拳到之處，皆是禪'],
+    ['老兵 葛雷', 'warrior', 9, 0, '九波，夠我吹一輩子了'],
+    ['見習 米拉', 'necro', 6, 0, '骷髏好可愛，可是怪好多……'],
+    ['迷途 小骨', 'necro', 4, 0, '我只是想回家'],
 ].map(([name, cls, wave, time, motto], i) => ({
     id: `rival${i}`, rival: true, name, cls, motto, curse: 0,
     won: wave === 0, wave: wave || CONFIG.wave.finalWave, time: time || wave * LB_RIVAL_SEC_PER_WAVE,
@@ -146,7 +151,7 @@ export function lbSubmit(reason) {
     const k = reason === 'died' ? gameState.killedBy : null;
     const e = {
         id: Date.now(), name: meta.lbName || lbDefaultName(runClass()), cls: runClass(), date: Date.now(),
-        won: !!gameState.endless, time: gameState.runTime, wave: getSurvivedWaves(), curse: gameState.curse || 0,
+        won: !!gameState.endless, time: gameState.runTime, wave: getSurvivedWaves(), curse: gameState.curse || 0, pace: CONFIG.wave.pace,
         result: reason, killer: k ? `${k.isElite ? '精英' : ''}${k.config.name}` : '',
         kills: Object.values(gameState.totalKills).reduce((a, b) => a + b, 0),
         summons: Object.values(gameState.totalSummons).reduce((a, b) => a + b, 0),

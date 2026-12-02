@@ -15,7 +15,7 @@ import { updateAltarSlow } from './relics.js';
 import { curseCrystalMult } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, runClass } from './classes.js';
 import { BLESSINGS, bl, hasUlt, summonCap, summonEvery, unitStacks, xpToNext } from './blessings.js';
-import { ACHV_CHECK_EVERY, CRYSTALS_PER_BOSS, CRYSTALS_PER_WAVE, checkAchievements, saveMeta, stats } from './meta.js';
+import { ACHV_CHECK_EVERY, CRYSTALS_PER_BOSS, CRYSTALS_PER_THIEF, CRYSTALS_PER_WAVE, checkAchievements, saveMeta, stats } from './meta.js';
 import { uiElements } from './camera.js';
 import { drawOutlinedText, tidyNumbers } from './canvas-text.js';
 
@@ -324,6 +324,8 @@ export function renderRewardDetail(survived) {
     const bosses = gameState.totalKills.Boss || 0, mult = curseCrystalMult();
     let html = `<span>${iconHtml('skull')}${survived} 波 ×${CRYSTALS_PER_WAVE}<b>+${survived * CRYSTALS_PER_WAVE}</b></span>`;
     if (bosses > 0) html += `<span>${iconHtml('boss')}首領 ${bosses} 隻 ×${CRYSTALS_PER_BOSS}<b>+${bosses * CRYSTALS_PER_BOSS}</b></span>`;
+    const thieves = gameState.totalKills.Thief || 0;
+    if (thieves > 0) html += `<span>${iconHtml('sack')}竊賊 ${thieves} 隻 ×${CRYSTALS_PER_THIEF}<b>+${thieves * CRYSTALS_PER_THIEF}</b></span>`;
     if (mult > 1) html += `<span>${iconHtml('curse')}詛咒<b>×${mult.toFixed(1)}</b></span>`;
     // 成就的結晶達成當下就入帳了，這裡只是列出來，不算進 getRunReward
     if (gameState.achvCount > 0) html += `<span>${iconHtml('trophy')}成就 ${gameState.achvCount} 個<b>+${gameState.achvCrystals}</b></span>`;
@@ -331,7 +333,7 @@ export function renderRewardDetail(survived) {
 }
 
 export function getRunReward() {
-    return Math.round((getSurvivedWaves() * CRYSTALS_PER_WAVE + gameState.totalKills.Boss * CRYSTALS_PER_BOSS) * curseCrystalMult());
+    return Math.round((getSurvivedWaves() * CRYSTALS_PER_WAVE + (gameState.totalKills.Boss || 0) * CRYSTALS_PER_BOSS + (gameState.totalKills.Thief || 0) * CRYSTALS_PER_THIEF) * curseCrystalMult());
 }
 
 export function endRunFromPause() {

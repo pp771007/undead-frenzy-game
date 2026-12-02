@@ -1,5 +1,5 @@
 // 這一局的規則：詛咒（通關後的自選難度）疊出來的乘數、波次事件、每波的靈魂加成
-import { CONFIG } from './config.js';
+import { CONFIG, designWave } from './config.js';
 import { gameState } from './state.js';
 import { RUN_MOD_KEYS } from './blessings.js';
 
@@ -14,7 +14,7 @@ export const CURSES = [
     { icon: 'curseBloodDebt', name: '血債', desc: '怪物攻擊 +30%', atkMult: 1.3 },
 ];
 const CURSE_CRYSTAL_STEP = 0.3;
-export const BATS_EARLY_WAVE = 4;
+export const BATS_EARLY_WAVE = 2;
 export const VICTORY_CRYSTALS = 100;
 // 整局的乘數：詛咒疊出來的（鍵見 RUN_MOD_KEYS）。
 // 生怪、算靈魂每次都要查，所以快取在 gameState.runModsCache；詛咒變動時呼叫 invalidateRunMods()
@@ -41,11 +41,11 @@ export function getWaveEvent() {
     return gameState.waveEvent ? CONFIG.waveEvents.list[gameState.waveEvent] : null;
 }
 
-// 怪越來越密，靈魂跟著多一點：每波 +WAVE_SOUL_STEP，封頂 WAVE_SOUL_MAX。
-// 幅度照「清怪越快拿越多」量出來的收入曲線抓：整局平均約 +20～28%，前幾波幾乎是 0、第 20 波起滿
+// 怪越來越密，靈魂跟著多一點：每一設計波（見 CONFIG.wave.pace）+WAVE_SOUL_STEP，封頂 WAVE_SOUL_MAX。
+// 幅度照「清怪越快拿越多」量出來的收入曲線抓：整局平均約 +20～28%，前幾波幾乎是 0、第 10 波起滿
 const WAVE_SOUL_STEP = 0.015, WAVE_SOUL_MAX = 0.3;
 export function waveSoulBonus() {
-    return Math.min(WAVE_SOUL_MAX, gameState.currentWave * WAVE_SOUL_STEP);
+    return Math.min(WAVE_SOUL_MAX, designWave(gameState.currentWave) * WAVE_SOUL_STEP);
 }
 
 export function isFinalWave(wave) {

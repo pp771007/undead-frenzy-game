@@ -1,7 +1,7 @@
 // 怪物：外觀、精英詞綴、移動與攻擊、死亡掉落；基本的近戰怪
-import { CONFIG } from './config.js';
+import { CONFIG, designWave } from './config.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { distanceSq, formatNumberK, normalizeVector } from './util.js';
+import { distanceSq, normalizeVector } from './util.js';
 import { MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES, MONSTER_SEEK_MAX, monsterGrid, nextAvoidSlot, summonCoarseGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
@@ -11,22 +11,23 @@ import { MONSTER_WEAKEN } from './skills.js';
 import { dropSouls, getWaveStatMultiplier } from './projectiles.js';
 import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHitCap, overtimeBeat, overtimeMult } from './units.js';
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
-import { classDef, currencyIcon, getVisualEffectFromPool, images } from './classes.js';
+import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
-import { MONSTER_ATK_RAMP, MONSTER_HP_RAMP, metaVal, monsterRamp, stats } from './meta.js';
+import { CRYSTALS_PER_THIEF, MONSTER_ATK_RAMP, MONSTER_HP_RAMP, metaVal, monsterRamp, stats } from './meta.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getAffixOrbSprite, getEmberSprite, getGlowSprite } from './sprites.js';
 import { GameObject } from './entity.js';
 
-// 打倒時的大噴發：一大把經驗球噴得又遠又高（一般掉落最多 4 顆、只彈一點），停一下讓人看到滿地都是，再一起被吸過來
+// 打倒時的大噴發：一大把經驗球噴得又遠又高（一般掉落最多 4 顆、只彈一點），停一下讓人看到滿地都是，再一起被吸過來；
+// 頭上飄的是這一隻給的金幣（結算時入帳，見 getRunReward）
 const THIEF_JACKPOT = { count: 36, speedMin: 170, speedMax: 430, liftMin: 160, liftMax: 330, hold: 0.8 };
 export const THIEF_JACKPOT_COLOR = '#FFD54F', THIEF_JACKPOT_SPARKS = 44, THIEF_JACKPOT_SHAKE = 9;
 export function thiefJackpot(pos, amount) {
     dropSouls(pos.x, pos.y, amount, THIEF_JACKPOT);
     spawnParticles(pos.x, pos.y, THIEF_JACKPOT_COLOR, THIEF_JACKPOT_SPARKS, 300, 0.9, 3.5);
     spawnParticles(pos.x, pos.y, '#FFFDE7', THIEF_JACKPOT_SPARKS / 2, 160, 0.6, 2.5);
-    spawnFloatText(pos.x, pos.y - 30, `+${formatNumberK(amount)}`, THIEF_JACKPOT_COLOR, 24, 1.6, currencyIcon());
+    spawnFloatText(pos.x, pos.y - 30, `+${CRYSTALS_PER_THIEF}`, THIEF_JACKPOT_COLOR, 24, 1.6, 'gold');
     addShake(THIEF_JACKPOT_SHAKE);
     Sfx.play('fwBurst');
 }
@@ -110,7 +111,7 @@ export class Monster extends GameObject {
         if (isElite) {
             this.maxHealth = Math.round(this.maxHealth * E.hpMult);
             this.attack *= E.atkMult;
-            if (waveNumber >= CONFIG.eliteAffix.startWave && !this.isBoss) {
+            if (designWave(waveNumber) >= CONFIG.eliteAffix.startWave && !this.isBoss) {
                 const ids = Object.keys(CONFIG.eliteAffix.list);
                 this.affix = ids[Math.floor(Math.random() * ids.length)];
                 // 特效動畫的起始相位：好幾隻精英同時在場時不會整齊劃一地一起轉

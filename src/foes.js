@@ -1,5 +1,5 @@
 // 各種怪：首領波的登場流程、竊賊、刺客、吐酸、血瞳、石像鬼、吞魂者、墓碑與墓狼、史萊姆、蝙蝠、巫醫、盾衛、屍蟲、墓地祭司、被拉起來的骷髏
-import { CONFIG } from './config.js';
+import { CONFIG, designWave } from './config.js';
 import { gameState, meta, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { ctx, inView, view } from './view.js';
@@ -130,8 +130,8 @@ function drawEntranceVignette(W, H, alpha) {
 
 
 const THIEF_VANISH_PUFF = 20;
-// 金魂竊賊值多少：目前升一級要的經驗的這個比例（打到就是大半級，不管第幾波都值得追；原本 20＋波數×2，第 10 波才十分之一級）
-const THIEF_LEVEL_SHARE = 0.6;
+// 金魂竊賊給多少經驗：目前升一級要的經驗的這個比例。三隻全抓也不到一級，大獎是金幣（CRYSTALS_PER_THIEF）
+const THIEF_LEVEL_SHARE = 0.15;
 // 被打中就踉蹌變慢一下：靠召喚物打的職業（亡靈法師、德魯伊）本人打不痛牠、牠又專躲召喚物，不這樣的話再會玩也抓不到（自動遊玩量的：全力追只抓到四成）。
 // 摸到第一下之後大軍追得上，接下來看的是能不能在 lifetime 內把牠趕進大軍裡
 const THIEF_STUMBLE = { slow: 0.5, time: 1, sparks: 4 };
@@ -142,7 +142,7 @@ export class ThiefMonster extends Monster {
         this.waveNumber = waveNumber;
     }
     soulValue() {
-        return Math.max(this.config.soulDrop + this.config.soulPerWave * this.waveNumber, Math.round(xpToNext(gameState.heroLevel) * THIEF_LEVEL_SHARE));
+        return Math.max(this.config.soulDrop + this.config.soulPerWave * designWave(this.waveNumber), Math.round(xpToNext(gameState.heroLevel) * THIEF_LEVEL_SHARE));
     }
     takeDamage(amount) {
         super.takeDamage(amount);
@@ -518,7 +518,7 @@ export class TombstoneMonster extends Monster {
         this.phase = Math.random() * Math.PI * 2;
     }
     soulValue() {
-        return (this.config.soulDrop + this.config.soulPerWave * this.waveNumber) * (this.isElite ? CONFIG.elite.soulMult : 1);
+        return (this.config.soulDrop + this.config.soulPerWave * designWave(this.waveNumber)) * (this.isElite ? CONFIG.elite.soulMult : 1);
     }
     // 不會動、不攻擊：只冒怪、倒數
     update(deltaTime) {

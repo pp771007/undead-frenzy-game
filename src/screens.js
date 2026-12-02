@@ -13,7 +13,7 @@ import { closeLbCongrats, closeLeaderboard, lbPending } from './records.js';
 import { CURSES, VICTORY_CRYSTALS, curseCrystalMult } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classUnlocked, selectedClass } from './classes.js';
 import { ARMY_SCHOOL, BLESSINGS, SCHOOLS, blessIcon, ultEffectText } from './blessings.js';
-import { CRYSTALS_PER_BOSS, CRYSTALS_PER_WAVE, META_UPGRADES, achievements, checkAchievements, metaScopes, metaVal, saveMeta, stats, upgradeCost, upgradeDefs, upgradeLevels, upgradeLv, upgradeSpent } from './meta.js';
+import { CRYSTALS_PER_BOSS, CRYSTALS_PER_THIEF, CRYSTALS_PER_WAVE, META_UPGRADES, achievements, checkAchievements, metaScopes, metaVal, saveMeta, stats, upgradeCost, upgradeDefs, upgradeLevels, upgradeLv, upgradeSpent } from './meta.js';
 import { resizeCanvas, uiElements } from './camera.js';
 
 // ---------- 畫面切換：標題 / 遊玩中，以及疊在上面的視窗 ----------
@@ -280,7 +280,7 @@ function affordableCount(scope) {
 const META_GROUPS = [['power', '變強'], ['tools', '選卡與保命']];
 export function renderMeta() {
     uiElements.metaCrystals.innerHTML = `${iconHtml('gold')}${meta.crystals}`;
-    uiElements.metaEarn.innerHTML = `<span>${iconHtml('skull')}每撐過 1 波 +${CRYSTALS_PER_WAVE}</span><span>${iconHtml('boss')}首領 +${CRYSTALS_PER_BOSS}</span><span>${iconHtml('crown')}通關 +${VICTORY_CRYSTALS}</span>`;
+    uiElements.metaEarn.innerHTML = `<span>${iconHtml('skull')}每撐過 1 波 +${CRYSTALS_PER_WAVE}</span><span>${iconHtml('boss')}首領 +${CRYSTALS_PER_BOSS}</span><span>${iconHtml('sack')}竊賊 +${CRYSTALS_PER_THIEF}</span><span>${iconHtml('crown')}通關 +${VICTORY_CRYSTALS}</span>`;
     uiElements.metaRefundBtn.disabled = metaRefundTotal() <= 0;
     // 一排分頁：通用＋每個職業（頭像＋名字，沒解鎖的上鎖、點不了），只列選中那一組
     const badge = scope => { const n = affordableCount(scope); return n ? `<b class="meta-tab-count">${n}</b>` : ''; };
