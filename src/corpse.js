@@ -14,6 +14,7 @@ import { BLESSINGS, BONE_BURST_RADIUS, bl, hasUlt } from './blessings.js';
 import { getNovaDamage, novaRadius } from './meta.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
+import { NOVA_GAUGE } from './necro-skills.js';
 
 // 傳說「骸骨爆裂」：骷髏陣亡時炸一圈
 export function boneBurst(s) {
@@ -131,33 +132,40 @@ export function drawBonePiles() {
     }
     ctx.globalAlpha = 1;
 }
-// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，光點從新星的範圍邊緣收進法師身上、腳下的光越來越亮，
-// 範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。新星是時間到就放，蓄力讓人看得到「快放了」。
-// 畫在最上層：骷髏多半死在首領腳下，骸骨被首領的身體蓋住，光要透出來才看得出來
-const NOVA_CHARGE_TIME = 0.8, NOVA_CHARGE_MOTES = 14, NOVA_CHARGE_TAIL = 14;
-const NOVA_CHARGE_GLOW = '#CE93D8', NOVA_CHARGE_MOTE = '#F3E5F5';
+// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，腳下的冷卻圈（drawNovaGauge）光暈越來越強，圈上冒出一圈往上的細光柱，
+// 衝到最高時新星炸開；範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。新星是時間到就放，蓄力讓人看得到「快放了」。
+// 畫在最上層：骷髏多半死在首領腳下，骸骨被首領的身體蓋住，光要透出來才看得出來；
+// 圈後半（主角身後）的光柱畫淡一點，不然會像插在主角身上
+const NOVA_CHARGE_TIME = 0.8, NOVA_CHARGE_PILLARS = 14, NOVA_PILLAR_H = 48, NOVA_PILLAR_BACK_ALPHA = 0.35;
+const NOVA_CHARGE_GLOW = '#CE93D8', NOVA_CHARGE_LIGHT = '255, 255, 255', NOVA_CHARGE_HALO = '206, 147, 216';
 const BONE_MOTES = 3, BONE_MOTE_RISE = 26;
 export function drawNovaCharge() {
     const p = gameState.player, cd = gameState.ultCooldown;
     if (runClass() !== 'necro' || !hasUlt() || !p || !p.isAlive || gameState.betweenWaves || cd <= 0 || cd > NOVA_CHARGE_TIME) return;
-    const k = 1 - cd / NOVA_CHARGE_TIME;
+    const k = 1 - cd / NOVA_CHARGE_TIME, G = NOVA_GAUGE;
+    const cx = p.pos.x, cy = p.pos.y + p.imageHeight * G.drop;
     ctx.save();
-    const gs = 24 + 46 * k;
-    ctx.globalAlpha = 0.2 + 0.6 * k;
-    ctx.drawImage(getGlowSprite(NOVA_CHARGE_GLOW), p.pos.x - gs, p.pos.y - gs, gs * 2, gs * 2);
-    // 光點順著螺旋收進來，身後拖一小段尾巴
-    const R = novaRadius(), r = R * (1 - k * k) + 6;
-    ctx.strokeStyle = NOVA_CHARGE_MOTE;
-    ctx.fillStyle = NOVA_CHARGE_MOTE;
+    // 圈的光暈：壓扁成跟冷卻圈一樣的橢圓
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(1, G.ry / G.rx);
+    const gs = G.rx * (1.6 + 0.6 * k);
+    ctx.globalAlpha = 0.5 + 0.5 * k;
+    ctx.drawImage(getGlowSprite(NOVA_CHARGE_GLOW), -gs, -gs, gs * 2, gs * 2);
+    ctx.restore();
+    // 光柱：圈上等距的點往上冒，越接近放出越高越亮，高低錯開一點。外面一層紫色光暈、中間一條白芯
     ctx.lineCap = 'round';
-    for (let i = 0; i < NOVA_CHARGE_MOTES; i++) {
-        const a = i / NOVA_CHARGE_MOTES * Math.PI * 2 + k * 2;
-        const x = p.pos.x + Math.cos(a) * r, y = p.pos.y + Math.sin(a) * r;
-        const tx = p.pos.x + Math.cos(a - 0.25) * (r + NOVA_CHARGE_TAIL), ty = p.pos.y + Math.sin(a - 0.25) * (r + NOVA_CHARGE_TAIL);
-        ctx.globalAlpha = 0.35 + 0.65 * k;
-        ctx.lineWidth = 1.5 + 2 * k;
-        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x, y, 2 + 2 * k, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < NOVA_CHARGE_PILLARS; i++) {
+        const a = i / NOVA_CHARGE_PILLARS * Math.PI * 2 + worldTime * 0.8;
+        const x = cx + Math.cos(a) * G.rx, y = cy + Math.sin(a) * G.ry;
+        const h = NOVA_PILLAR_H * (0.25 + 0.75 * k) * (0.6 + 0.4 * ((i * 7) % 5) / 4);
+        ctx.globalAlpha = Math.sin(a) < 0 ? NOVA_PILLAR_BACK_ALPHA : 1;
+        for (const [color, width, alpha] of [[NOVA_CHARGE_HALO, 7 + 3 * k, 0.45], [NOVA_CHARGE_LIGHT, 2 + 1.5 * k, 1]]) {
+            const grad = ctx.createLinearGradient(x, y, x, y - h);
+            grad.addColorStop(0, `rgba(${color}, ${(alpha * (0.5 + 0.5 * k)).toFixed(2)})`);
+            grad.addColorStop(1, `rgba(${color}, 0)`);
+            ctx.strokeStyle = grad; ctx.lineWidth = width;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.stroke();
+        }
     }
     const reach = boneReach(), rSq = reach * reach, pulse = 0.5 + 0.5 * Math.sin(worldTime * 12);
     ctx.fillStyle = BONE_BLAST_LIGHT;
