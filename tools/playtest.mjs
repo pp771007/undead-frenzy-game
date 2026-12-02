@@ -56,6 +56,12 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
     meta.classUpgrades[cls] = {};
     for (const id in classDefs) meta.classUpgrades[cls][id] = metaLvOf(classDefs[id]);
     meta.curseUnlocked = meta.curseSelected = curse;
+    // 買了放逐格就用：專心走一條路的話，放逐別的流派的普通卡（真人會把用不到的先放逐，讓自己的卡更常出現）
+    const banSlots = meta.upgrades.banish || 0;
+    if (banSlots && focus) {
+        const common = id => !BLESSINGS[id].rare && !BLESSINGS[id].legendary && CLASSES[cls].schools.includes(BLESSINGS[id].school) && BLESSINGS[id].school !== focus;
+        meta.banned = { ...(meta.banned || {}), [cls]: Object.keys(BLESSINGS).filter(common).slice(0, banSlots) };
+    }
     resetGame(); enterPlaying();
     window.__bot = { t: 0, waves: [], cur: null, policy, pick, focus, endless, seen: new WeakMap(), decide: 0, src: {} };
     // 記每種怪一共掉了多少靈魂：經濟有沒有被哪隻怪放大（吞魂者第一版就是這樣抓到的）
@@ -137,6 +143,8 @@ await page.evaluate(() => {
                 // 到這一波結束為止總共拿了多少經驗、幾級：拿來對升級門檻（xpToNext）跟收入曲線
                 let xpSum = gameState.xp; for (let l = 1; l < gameState.heroLevel; l++) xpSum += xpToNext(l);
                 B.cur.xp = Math.round(xpSum); B.cur.lv = gameState.heroLevel;
+                // 這一波結束時地上還沒撿的經驗：機器人有沒有像真人一樣撿
+                B.cur.left = Math.round(gameState.orbs.reduce((a, o) => a + o.value, 0));
                 const lost = B.cur.army0 + (summonedTotal() - B.cur.summoned0) - gameState.summons.length;
                 B.cur.lost = Math.max(0, lost) / Math.max(1, B.cur.army0);
                 B.waves.push(B.cur);
@@ -223,8 +231,11 @@ await page.evaluate(() => {
                     // 沒有大軍的打法（只走法師、新星）會被牠們一直射到死
                     let necroBusy = false;
                     if (runClass() === 'necro' && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
-                        // ORB_R 內的經驗球會把方向往那邊拉（邊繞邊撿，真人不會讓經驗留在地上）；首領的危險度算 BOSS_W 倍
-                        const ORB_IDLE_R = 300, KITE_R = 150, KITE_DIRS = 16, KITE_KEEP_DIR = 0.25, RANGED_FOE = 100, ORB_R = 140, ORB_W = 0.2, ORB_CAP = 2, BOSS_W = 2;
+                        // ORB_R 內的經驗球會把方向往那邊拉（邊繞邊撿，真人不會讓經驗留在地上）：最近的近戰怪越遠越敢去撿（SAFE_NEAR～SAFE_FAR 之間線性），
+                        // 貼身時以閃為主。身邊沒有近戰怪時，先去撿 ORB_SEEK_R 內最划算的一堆（附近 ORB_CLUSTER 內的總經驗 ÷ 距離），
+                        // 再去追遠程怪；遠程怪就在 RANGED_NEAR 內的話先打牠。首領的危險度算 BOSS_W 倍
+                        const KITE_R = 150, KITE_DIRS = 16, KITE_KEEP_DIR = 0.25, RANGED_FOE = 100, ORB_R = 160, ORB_W = 0.25, ORB_CAP = 3, BOSS_W = 2;
+                        const SAFE_NEAR = 45, SAFE_FAR = 120, ORB_SAFE_MAX = 2.5, ORB_SEEK_R = 450, ORB_CLUSTER = 80, RANGED_NEAR = 230;
                         const melee = [];
                         let ranged = null, rd = Infinity;
                         for (const m of gameState.monsters) {
@@ -235,6 +246,8 @@ await page.evaluate(() => {
                         }
                         if (melee.length) {
                             // 每個方向的危險度：朝著哪隻近戰怪走、離牠多近；再偏好沿著上一次的方向，才會繞成弧線而不是左右抖
+                            const nearest = Math.min(...melee.map(x => x.d));
+                            const safety = Math.min(ORB_SAFE_MAX, Math.max(0.2, (nearest - SAFE_NEAR) / (SAFE_FAR - SAFE_NEAR)));
                             let best = null, bs = Infinity;
                             for (let k = 0; k < KITE_DIRS; k++) {
                                 const a = k * Math.PI * 2 / KITE_DIRS, ux = Math.cos(a), uy = Math.sin(a);
@@ -242,21 +255,44 @@ await page.evaluate(() => {
                                 for (const { m, d, w } of melee) { const c = (ux * (m.pos.x - p.pos.x) + uy * (m.pos.y - p.pos.y)) / (d || 1); if (c > -0.3) s += w * (c + 0.3) * (KITE_R - d) / KITE_R; }
                                 let orb = 0;
                                 for (const o of gameState.orbs) { const ox = o.pos.x - p.pos.x, oy = o.pos.y - p.pos.y, d = Math.hypot(ox, oy); if (d < ORB_R && d > 1) { const c = (ux * ox + uy * oy) / d; if (c > 0) orb += c * (1 - d / ORB_R); } }
-                                s -= Math.min(ORB_CAP, ORB_W * orb) + KITE_KEEP_DIR * (ux * (B.kdx || 0) + uy * (B.kdy || 0));
+                                s -= Math.min(ORB_CAP, ORB_W * safety * orb) + KITE_KEEP_DIR * (ux * (B.kdx || 0) + uy * (B.kdy || 0));
                                 if (s < bs) { bs = s; best = [ux, uy]; }
                             }
                             hx = best[0]; hy = best[1]; B.kdx = hx; B.kdy = hy; necroBusy = true;
-                        } else if (ranged && rd > mageBoltRange() * 0.85) {
-                            hx = ranged.pos.x - p.pos.x; hy = ranged.pos.y - p.pos.y; necroBusy = true;
-                        } else if (!gameState.relics.some(x => !x.done && noticed(x))) {
-                            // 身邊沒怪、也沒有要追的遠程怪或遺跡：去撿最近的經驗
-                            let best = null, bd = ORB_IDLE_R * ORB_IDLE_R;
-                            for (const o of gameState.orbs) { const d = distanceSq(o.pos, p.pos); if (d < bd) { bd = d; best = o; } }
-                            if (best) { hx = best.pos.x - p.pos.x; hy = best.pos.y - p.pos.y; }
+                            // 附近有一大堆經驗（值 PILE_WORTH 級以上）、那堆旁邊 PILE_CLEAR 內沒有近戰怪、自己沒被貼身：衝過去撿（真人會這樣判斷）
+                            const PILE_R = 200, PILE_WORTH = 0.6, PILE_CLEAR = 60;
+                            if (nearest > SAFE_NEAR + 15) {
+                                let pile = null, pv = 0;
+                                for (const o of gameState.orbs) {
+                                    if (Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y) > PILE_R) continue;
+                                    let v = 0;
+                                    for (const q of gameState.orbs) if (Math.abs(q.pos.x - o.pos.x) < ORB_CLUSTER && Math.abs(q.pos.y - o.pos.y) < ORB_CLUSTER) v += q.value;
+                                    if (v > pv && !melee.some(({ m }) => Math.hypot(m.pos.x - o.pos.x, m.pos.y - o.pos.y) < PILE_CLEAR)) { pv = v; pile = o; }
+                                }
+                                if (pile && pv >= PILE_WORTH * xpToNext(gameState.heroLevel)) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
+                            }
+                        } else {
+                            // 身邊沒有近戰怪：最划算的一堆經驗（附近的總經驗 ÷ 距離）
+                            let pile = null, pv = 0;
+                            for (const o of gameState.orbs) {
+                                const d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y);
+                                if (d > ORB_SEEK_R) continue;
+                                let v = 0;
+                                for (const q of gameState.orbs) if (Math.abs(q.pos.x - o.pos.x) < ORB_CLUSTER && Math.abs(q.pos.y - o.pos.y) < ORB_CLUSTER) v += q.value;
+                                if (v / (d + 40) > pv) { pv = v / (d + 40); pile = o; }
+                            }
+                            const rangedFirst = ranged && rd < RANGED_NEAR && rd > mageBoltRange() * 0.85;
+                            // 有遺跡在等的話讓給下面去拿遺跡（遺跡會消散，經驗不會）
+                            const relicWaiting = gameState.relics.some(x => !x.done && noticed(x));
+                            if (pile && !rangedFirst && !relicWaiting) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; necroBusy = true; }
+                            else if (ranged && rd > mageBoltRange() * 0.85) { hx = ranged.pos.x - p.pos.x; hy = ranged.pos.y - p.pos.y; necroBusy = true; }
                         }
                     }
                     // 吸血鬼不去聖水（靈泉會燙）；亡靈法師身邊有近戰怪時先打完再去
-                    const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && gameState.relics.find(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring'));
+                    // 二選一時挑比較需要的那座：殘血先拿靈泉，其他先開寶棺（祝福），再來才是祭壇
+                    const RELIC_PREF = { coffin: 0, altar: 1, spring: 2 };
+                    const relicRank = (x) => x.kind === 'spring' && p.currentHealth < p.maxHealth * 0.5 ? -1 : RELIC_PREF[x.kind];
+                    const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && gameState.relics.filter(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring')).sort((a, b) => relicRank(a) - relicRank(b))[0];
                     if (relic) { hx = relic.x - p.pos.x; hy = relic.y - p.pos.y; }
                     else if (BOT_ORBIT[runClass()] && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
                         // 繞著一個定點轉：切線方向＋把半徑拉回 BOT_ORBIT_R；被別的事拉走太遠就換個中心
@@ -377,7 +413,7 @@ console.log('ACHV', out.achv.length, out.achv.join(' '), 'maxArmy', out.maxArmy)
 console.log('KILLS', JSON.stringify(out.kills));
 console.log('RARE_TIERS', JSON.stringify(out.rareTiers), JSON.stringify(out.blessings));
 console.log('wave\tdur\tminHp\tdmg\tpeakMon\tsummons\tlost\tevent');
-for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv}`].join('\t'));
+for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv} left=${w.left}`].join('\t'));
 // 遊戲自己記的對局紀錄（玩家在設定畫面複製出來的就是這一份）：拿來跟真人的局逐欄對照
 console.log('RUNLOG');
 console.log(await page.evaluate(() => formatRunLog(gameState.gameOver ? loadRunLogs().slice(-1)[0] : finishRunLog('quit'))));
