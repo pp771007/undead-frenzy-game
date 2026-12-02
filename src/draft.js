@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_CARD_WEIGHT, ULT_SCHOOL, UNIT_CARD_WEIGHT, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, rareLv, refreshRareTiers, schoolPoints, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, rareLv, refreshRareTiers, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { metaVal, stats } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -24,25 +24,10 @@ export function queueDraftIfDue() {
 
 // 首領波：三張裡固定一張傳說（還有沒拿過的才給），放在隨機位置；一般升級不出傳說（金色要打贏首領、或寶棺轉到才有，才珍貴）。
 // 稀有祝福不進一般三選一，只有寶棺轉到「稀有」才出（要走去開寶棺才拿得到）。
-// 偏向已經在走的流派：該流派每有 1 層，抽中的權重 +DRAFT_SCHOOL_WEIGHT（封頂 DRAFT_WEIGHT_MAX 倍），稀有卡也一樣。
-// 完全隨機的話 27 張平均攤開，一局組不出一套打法
-const DRAFT_SCHOOL_WEIGHT = 0.4;
-const DRAFT_WEIGHT_MAX = 3;
-function draftWeight(id) {
-    if (BLESSINGS[id].school === DUO_SCHOOL) return DRAFT_WEIGHT_MAX;
-    if (BLESSINGS[id].school === UNIT_SCHOOL) return UNIT_CARD_WEIGHT;
-    if (BLESSINGS[id].school === ULT_SCHOOL) return ULT_CARD_WEIGHT;
-    return Math.min(DRAFT_WEIGHT_MAX, 1 + DRAFT_SCHOOL_WEIGHT * schoolPoints(BLESSINGS[id].school));
-}
-function weightedPick(ids, n) {
+// 抽得到的卡每張機率一樣，不偏向已經在走的流派：組什麼打法由玩家自己選卡決定
+function randomPick(ids, n) {
     const pool = ids.slice(), out = [];
-    while (out.length < n && pool.length) {
-        const w = pool.map(draftWeight);
-        let r = Math.random() * w.reduce((a, b) => a + b, 0);
-        let i = 0;
-        while (i < pool.length - 1 && (r -= w[i]) > 0) i++;
-        out.push(pool.splice(i, 1)[0]);
-    }
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return out;
 }
 function draftOptionCount() {
@@ -80,17 +65,17 @@ export function draftPool(tier) {
 const TIER_ORDER = ['legend', 'rare', 'common'];
 function tierDraftOptions(tier, count) {
     const out = [];
-    for (const t of TIER_ORDER.slice(TIER_ORDER.indexOf(tier))) if (out.length < count) out.push(...weightedPick(draftPool(t), count - out.length));
+    for (const t of TIER_ORDER.slice(TIER_ORDER.indexOf(tier))) if (out.length < count) out.push(...randomPick(draftPool(t), count - out.length));
     return out;
 }
 function rollDraftOptions(boss, tier) {
     const count = draftOptionCount();
     // 一種兵都還沒學：這一次三選一全是召喚卡（成長全看卡片的職業：每種兵的流派各出一張）
     if (noUnitLearned() && classDef().cardGrowth) return classDef().cards.map(unitTypeSchoolCard).filter(Boolean);
-    if (noUnitLearned()) return weightedPick(draftPool('common').filter(id => BLESSINGS[id].unitCard), count);
+    if (noUnitLearned()) return randomPick(draftPool('common').filter(id => BLESSINGS[id].unitCard), count);
     if (tier) return tierDraftOptions(tier, count);
-    const legend = boss ? weightedPick(draftPool('legend'), 1)[0] : null;
-    const options = weightedPick(draftPool('common'), count - (legend ? 1 : 0));
+    const legend = boss ? randomPick(draftPool('legend'), 1)[0] : null;
+    const options = randomPick(draftPool('common'), count - (legend ? 1 : 0));
     if (legend) options.splice(Math.floor(Math.random() * (options.length + 1)), 0, legend);
     return options;
 }
@@ -98,7 +83,7 @@ function rollDraftOptions(boss, tier) {
 export function noUnitLearned() { return classCanSummon() && !classDef().cards.some(t => !UNIT_TYPES[t].upgradeOnly && unitStacks(t) > 0); }
 function unitTypeSchoolCard(type) {
     if (UNIT_TYPES[type].upgradeOnly) return null;
-    return weightedPick(draftPool('common').filter(id => BLESSINGS[id].school === UNIT_TYPES[type].school), 1)[0] || null;
+    return randomPick(draftPool('common').filter(id => BLESSINGS[id].school === UNIT_TYPES[type].school), 1)[0] || null;
 }
 // firstUnit：一種兵都還沒學，這一次全是召喚卡（標題改講「選第一種兵」、重抽沒意義不給按）
 export function queueDraft(boss = false, tier = null) {
