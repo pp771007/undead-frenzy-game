@@ -13,7 +13,11 @@ import { addWorldFx } from './worldfx.js';
 import { SummonUnit, heroPenaltyScale, warnHero } from './units.js';
 import { POISON_LIGHT } from './hazards.js';
 import { onSummonDeath } from './corpse.js';
-import { BOLT_DIRECTIONS, BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, NovaEffect, SoulOrb, TEXT_OUTLINE, addShake, appScreen, classDef, classMeta, dropSouls, getBoltDirSprite, getGlowSprite, getSprite, getVisualEffectFromPool, getWaveStatMultiplier, images, introduceOnce, xpToNext } from './game.js';
+import { NovaEffect, appScreen, classDef, classMeta, getGlowSprite, getSprite, getVisualEffectFromPool, images, xpToNext } from './game.js';
+import { introduceOnce } from './relics.js';
+import { BOLT_DIRECTIONS, getBoltDirSprite } from './necro-skills.js';
+import { TEXT_OUTLINE, addShake } from './canvas-text.js';
+import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls, getWaveStatMultiplier } from './projectiles.js';
 
 // ---------- 首領登場：首領波先清小怪，場上清光才登場 ----------
 // 小怪和首領一起出的話，首領的預警淹在怪堆裡，玩家沒辦法專心看牠出招。

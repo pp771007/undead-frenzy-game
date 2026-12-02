@@ -1,0 +1,321 @@
+// 波次：增益狀態圖示、這一局的規則（詛咒加成）、波次事件、出怪佇列與節奏、首領登場鏡頭、波次開始與結束
+import { getIconImage } from './icons.js';
+import { CONFIG } from './config.js';
+import { gameState, worldTime } from './state.js';
+import { randomInRange } from './util.js';
+import { ctx, view } from './view.js';
+import { Sfx } from './sfx.js';
+import { ArmoredMeleeMonster, BasicMeleeMonster, BloaterMonster, FastMeleeMonster, monsterLook } from './monsters.js';
+import { BOSS_ARMOR_COLOR, BOSS_FIGHT, BossMonster, LichBoss, getAliveBoss, getBossClass } from './bosses.js';
+import { overtimeShowing } from './units.js';
+import { POISON_LIGHT } from './hazards.js';
+import { AssassinMonster, BatMonster, BloodEyeMonster, CorpseWormMonster, GargoyleMonster, GravePriestMonster, ShieldGuardMonster, SlimeMonster, SoulDevourerMonster, SpitterMonster, TOMB_ALLY, ThiefMonster, TombstoneMonster, WitchDoctorMonster, bossDisplayName } from './foes.js';
+import { ACHV_BOSS_CHALLENGE_WAVE, ACHV_LAST_STAND, ACHV_SPEED_SECONDS, ACHV_SPEED_WAVE, RUN_MOD_KEYS, appScreen, checkAchievements, classDef, currencyIcon, getRandomPositionOutsideView, hudTop, openDraft, queueDraftIfDue, rareLv, returnProjectileToPool, returnVisualEffectToPool, saveGameState, saveMeta, showVictory, updateUI } from './game.js';
+import { ALTAR_EFFECTS, introduceOnce, scheduleRelic, settleRelicsAtWaveEnd, showBanner } from './relics.js';
+import { addShake, drawOutlinedText } from './canvas-text.js';
+import { ORB_HINT_MIN } from './projectiles.js';
+import { BATS_EARLY_WAVE, getWaveEvent, isFinalWave, runMods } from './rules.js';
+
+// 進行中的限時效果：圖示＋倒數圈，排在狀態列底下左邊。效果在身上時一直看得到，不只開頭那一下飄字
+const BUFF_CHIP_R = 15;
+const BUFF_CHIP_GAP = 8;
+const BUFF_CHIP_LEFT = 14;
+const BUFF_CHIP_TOP = 26;
+// 左上角由上往下排：波次事件的名字 → 狀態圖示。正中間那排（首領血條連護甲條與說明、怨氣沸騰倒數）有的時候，狀態圖示排到它們底下。
+// 數字是各自離狀態列底多遠（看 drawEventOverlay、drawBossBar、drawOvertimeOverlay 畫在哪）
+export const EVENT_LABEL_Y = 20, EVENT_ROW_BOTTOM = 36, BOSS_BAR_BOTTOM = 84, OVERTIME_ROW_BOTTOM = 72;
+function buffChipsY() {
+    let top = hudTop + BUFF_CHIP_TOP - BUFF_CHIP_R;
+    if (getWaveEvent()) top = Math.max(top, hudTop + EVENT_ROW_BOTTOM);
+    if (getAliveBoss() && !gameState.bossIntro) top = Math.max(top, hudTop + BOSS_BAR_BOTTOM);
+    if (overtimeShowing()) top = Math.max(top, hudTop + OVERTIME_ROW_BOTTOM);
+    return top + BUFF_CHIP_R;
+}
+const FRENZY_CHIP_COLOR = '#E1BEE7';
+// 每種效果的起始長度：計時器往上跳（又拿到一次）時重記，倒數圈才畫得出「剩幾成」
+const buffPeak = {};
+function activeBuffs() {
+    const list = [];
+    if (gameState.frenzyTimer > 0) list.push({ icon: 'armyFrenzy', t: gameState.frenzyTimer, color: FRENZY_CHIP_COLOR });
+    if (gameState.wardTimer > 0) list.push({ icon: 'altarWard', t: gameState.wardTimer, color: ALTAR_EFFECTS.ward.color });
+    if (gameState.altarSlowTimer > 0) list.push({ icon: 'altarSlow', t: gameState.altarSlowTimer, color: ALTAR_EFFECTS.slow.color });
+    const owned = gameState.ownedTombs;
+    if (owned && owned.length) list.push({ icon: 'tombClaim', t: Math.max(...owned.map(o => o.life)), color: TOMB_ALLY });
+    const cls = classDef();
+    if (cls.buffs) list.push(...cls.buffs());
+    return list;
+}
+export function drawBuffChips() {
+    if (appScreen !== 'playing' || !gameState.player) return;
+    const list = activeBuffs();
+    for (const k in buffPeak) if (!list.some(b => b.icon === k)) delete buffPeak[k];
+    let x = BUFF_CHIP_LEFT + BUFF_CHIP_R;
+    const y = buffChipsY();
+    for (const b of list) {
+        const peak = buffPeak[b.icon];
+        if (!peak || b.t > peak.last + 0.01) buffPeak[b.icon] = { max: b.t, last: b.t };
+        else peak.last = b.t;
+        const k = b.t / buffPeak[b.icon].max;
+        ctx.fillStyle = 'rgba(14, 10, 20, 0.85)';
+        ctx.beginPath(); ctx.arc(x, y, BUFF_CHIP_R, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.stroke();
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = b.color;
+        ctx.beginPath(); ctx.arc(x, y, BUFF_CHIP_R + 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+        ctx.lineCap = 'butt';
+        const icon = getIconImage(b.icon);
+        if (icon) ctx.drawImage(icon, x - 10, y - 10, 20, 20);
+        x += BUFF_CHIP_R * 2 + BUFF_CHIP_GAP;
+    }
+}
+
+
+function rollWaveEvent(wave) {
+    const W = CONFIG.waveEvents;
+    const isBossWave = wave % CONFIG.wave.bossEvery === 0;
+    if (wave < W.startWave || isBossWave) return null;
+    const between = ([lo, hi]) => lo + Math.floor(Math.random() * (hi - lo + 1));
+    if (gameState.nextTreasureWave === undefined) gameState.nextTreasureWave = firstTreasureWave();
+    if (wave >= gameState.nextTreasureWave) {
+        gameState.nextTreasureWave = wave + between(W.treasureEvery);
+        return 'treasure';
+    }
+    if (gameState.lastEventWave === wave - 1) return null;
+    if (Math.random() >= W.chance) return null;
+    const ids = Object.keys(W.list).filter(id => !W.list[id].scheduled);
+    return ids[Math.floor(Math.random() * ids.length)];
+}
+// 竊賊第一次來也是在介紹一種新怪：挑 treasureFirst 這段裡沒有新怪登場的波；整段都有就排到之後第一個空的波
+function firstTreasureWave() {
+    const busy = new Set(monsterDebuts().values());
+    const free = (w) => !busy.has(w) && w % CONFIG.wave.bossEvery !== 0;
+    const [lo, hi] = CONFIG.waveEvents.treasureFirst;
+    const opts = [];
+    for (let w = lo; w <= hi; w++) if (free(w)) opts.push(w);
+    if (opts.length) return opts[Math.floor(Math.random() * opts.length)];
+    let w = hi + 1;
+    while (!free(w)) w++;
+    return w;
+}
+
+function getEliteChance(wave) {
+    const E = CONFIG.elite;
+    if (wave < E.startWave) return 0;
+    return Math.min(E.chanceMax, E.chanceBase + E.chancePerWave * (wave - E.startWave));
+}
+
+const MONSTER_TYPES = [[CONFIG.fastMeleeMonster, FastMeleeMonster], [CONFIG.bloaterMonster, BloaterMonster], [CONFIG.armoredMeleeMonster, ArmoredMeleeMonster],
+[CONFIG.assassin, AssassinMonster], [CONFIG.spitter, SpitterMonster], [CONFIG.bloodEye, BloodEyeMonster],
+[CONFIG.gargoyle, GargoyleMonster], [CONFIG.soulDevourer, SoulDevourerMonster], [CONFIG.tombstone, TombstoneMonster], [CONFIG.slime, SlimeMonster], [CONFIG.bat, BatMonster],
+[CONFIG.witchDoctor, WitchDoctorMonster], [CONFIG.shieldGuard, ShieldGuardMonster], [CONFIG.corpseWorm, CorpseWormMonster],
+[CONFIG.gravePriest, GravePriestMonster]];
+const MONSTER_CFG = new Map(MONSTER_TYPES.map(([cfg, Cls]) => [Cls, cfg]));
+const ELITE_AFFIX_DEBUT = 'eliteAffix';
+// 每種怪第一次出現在哪一波（鍵是怪的類別；精英詞綴是 ELITE_AFFIX_DEBUT）。一波只介紹一種新東西，同時冒兩種新怪玩家記不住誰是誰：
+// 撞到同一波的往後延到下一個沒有新東西、也不是首領波的波。精英詞綴先佔位（掛詞綴的程式直接看 startWave），
+// 蝠潮詛咒的蝙蝠也先佔（詛咒寫明提早），被擠到的往後延
+function monsterDebuts() {
+    const fixed = [[ELITE_AFFIX_DEBUT, CONFIG.eliteAffix.startWave]];
+    if (runMods().batsEarly) fixed.push([BatMonster, BATS_EARLY_WAVE]);
+    const out = new Map(fixed), taken = new Set(fixed.map(([, w]) => w));
+    const rest = MONSTER_TYPES.filter(([, Cls]) => !out.has(Cls)).sort((a, b) => a[0].minWave - b[0].minWave);
+    for (const [cfg, Cls] of rest) {
+        let w = cfg.minWave;
+        while (taken.has(w) || w % CONFIG.wave.bossEvery === 0) w++;
+        taken.add(w);
+        out.set(Cls, w);
+    }
+    return out;
+}
+
+function buildWaveQueue(wave) {
+    const W = CONFIG.wave;
+    const isBossWave = wave % W.bossEvery === 0;
+    const ev = getWaveEvent();
+    const cm = runMods();
+    // 第一輪前面沒有首領，不打「首領後喘息」的折扣（不然第 1、2 波只剩一半）
+    const cycleFactor = W.cycleCountFactors[wave % W.bossEvery];
+    const cycle = isBossWave ? W.bossWaveCountFactor : (wave < W.bossEvery ? Math.max(1, cycleFactor) : cycleFactor);
+    const factor = cycle * (ev && ev.countMult ? ev.countMult : 1);
+    const classes = [];
+    const add = (Cls, n) => { for (let i = 0; i < n; i++) classes.push(Cls); };
+    add(BasicMeleeMonster, Math.round((W.basicBase + wave * W.basicPerWave) * factor));
+    const debuts = monsterDebuts();
+    MONSTER_TYPES.forEach(([cfg, Cls]) => {
+        const debut = debuts.get(Cls);
+        if (wave < debut) return;
+        const early = Cls === BatMonster && cm.batsEarly;
+        const typeMult = (Cls === BloaterMonster && ev && ev.bloaterMult ? ev.bloaterMult : 1) * (early ? 2 : 1) * (cfg.flockSize || 1);
+        add(Cls, Math.max(1, Math.round((1 + Math.floor((wave - debut) / cfg.waveInterval)) * factor * typeMult)));
+    });
+    for (let i = classes.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [classes[i], classes[j]] = [classes[j], classes[i]];
+    }
+    // 竊賊排最前面、一起出場（見 updateSpawner）：混在怪群裡各自從不同方向冒出來時，追一隻另外兩隻就時間到跑掉，再會玩也抓不齊
+    if (ev && ev.thieves) classes.unshift(...Array(ev.thieves).fill(ThiefMonster));
+    let eliteChance = getEliteChance(wave) * cm.eliteMult;
+    if (ev && ev.eliteMult) eliteChance = Math.min(ev.eliteMax, Math.max(CONFIG.elite.chanceBase, eliteChance) * ev.eliteMult);
+    // 首領不在佇列裡：小怪清光後才登場（見 updateBossEntrance）；墓碑不當精英：分裂詞綴會裂成三座墓碑
+    return classes.map(Cls => ({ Cls, elite: Cls !== ThiefMonster && Cls !== TombstoneMonster && Math.random() < eliteChance }));
+}
+function bossClassOf(wave) {
+    if (isFinalWave(wave)) return LichBoss;
+    return wave % CONFIG.wave.bossEvery === 0 ? getBossClass(wave) : null;
+}
+
+function getSpawnInterval(wave) {
+    const W = CONFIG.wave;
+    return Math.max(W.spawnIntervalMin, W.spawnIntervalBase - W.spawnIntervalPerWave * wave);
+}
+
+export function updateSpawner(deltaTime) {
+    if (gameState.betweenWaves || gameState.spawnQueue.length === 0) return;
+    gameState.spawnTimer -= deltaTime;
+    if (gameState.spawnTimer > 0) return;
+    const W = CONFIG.wave;
+    const wave = gameState.currentWave;
+    gameState.spawnTimer = getSpawnInterval(wave);
+    const head = gameState.spawnQueue[0];
+    const packMax = W.packMax + Math.floor(wave / W.packGrowEvery);
+    const packSize = head.Cls.prototype instanceof BossMonster ? 1
+        : head.Cls === ThiefMonster ? gameState.spawnQueue.filter(q => q.Cls === ThiefMonster).length
+            : W.packMin + Math.floor(Math.random() * (packMax - W.packMin + 1));
+    const origin = getRandomPositionOutsideView();
+    for (let i = 0; i < packSize && gameState.spawnQueue.length > 0; i++) {
+        const { Cls, elite } = gameState.spawnQueue.shift();
+        const x = origin.x + randomInRange(-W.packSpread, W.packSpread);
+        const y = origin.y + randomInRange(-W.packSpread, W.packSpread);
+        gameState.monsters.push(new Cls(x, y, wave, elite));
+    }
+}
+
+// 新威脅第一次出現的那一波，開戰前的倒數改成介紹它：一句「看到什麼就做什麼」
+function getNewcomer(wave) {
+    const debuts = monsterDebuts();
+    // key：怪的類別，名字與橫幅上的立繪從牠的設定拿；精英詞綴不是一種怪，自己給名字、只用圖示
+    const list = [
+        { key: AssassinMonster, hint: '腳下出現紅圈就快走開', color: '#EF9A9A' },
+        { key: BloodEyeMonster, hint: '朝你射血彈，走動就躲得掉', color: '#FF8A80' },
+        { key: SoulDevourerMonster, hint: '會吃地上的經驗變大，快去撿走', color: '#80DEEA' },
+        { key: GargoyleMonster, hint: '專撲後排的遠程兵', color: '#B0BEC5' },
+        { key: TombstoneMonster, hint: '一直冒血狼，拆掉牠就換你招狼', color: '#A5D6A7' },
+        { key: SlimeMonster, hint: '打死會分裂', color: '#E6EE9C' },
+        { key: WitchDoctorMonster, hint: '會幫怪物補血，先殺牠', color: '#AED581' },
+        { key: BatMonster, hint: '繞過大軍直撲你，邊走邊打', color: '#BCAAA4' },
+        { key: ShieldGuardMonster, hint: '保護身邊的怪，先殺牠', color: '#B0BEC5' },
+        { key: SpitterMonster, hint: '別站進綠色毒池', color: POISON_LIGHT },
+        { key: ELITE_AFFIX_DEBUT, name: '精英詞綴', hint: '綠光環繞的會分裂、冒火的會暴走', icon: 'eliteAffix', color: '#FFD54F' },
+        { key: CorpseWormMonster, hint: '會從地底鑽出，紅圈出現就走開', color: '#BCAAA4' },
+        { key: GravePriestMonster, hint: '會把陣亡的手下變成敵人，先殺牠', color: '#69F0AE' },
+    ];
+    const hit = list.find(n => debuts.get(n.key) === wave);
+    if (!hit) return null;
+    const cfg = MONSTER_CFG.get(hit.key);
+    return { name: cfg ? cfg.name : hit.name, hint: hit.hint, icon: hit.icon, color: hit.color, look: cfg ? monsterLook(cfg) : null };
+}
+
+// 通關前顯示離終點還有多遠；通關後是無盡模式
+export function waveLabel(wave) {
+    return gameState.endless ? `無盡 ${wave}` : `第 ${wave}/${CONFIG.wave.finalWave} 波`;
+}
+
+export function prepareNextWave() {
+    gameState.currentWave++;
+    gameState.betweenWaves = false;
+    gameState.monsters = [];
+    gameState.hazards = [];
+    gameState.enemyBolts = [];
+    gameState.bossMarks = [];
+    gameState.worldFx = [];
+    gameState.bonePiles = [];
+    gameState.boneBlasts = [];
+    gameState.turned = [];
+    gameState.bossEntrance = null;
+    gameState.projectiles.forEach(returnProjectileToPool);
+    gameState.projectiles = [];
+    gameState.visualEffects.forEach(returnVisualEffectToPool);
+    gameState.visualEffects = [];
+
+    const waveNum = gameState.currentWave;
+    gameState.waveEvent = rollWaveEvent(waveNum);
+    if (gameState.waveEvent) gameState.lastEventWave = waveNum;
+    gameState.spawnQueue = buildWaveQueue(waveNum);
+    gameState.spawnTimer = CONFIG.wave.firstSpawnDelay;
+    gameState.run.waveKills = 0;
+    if (classDef().onWaveStart) classDef().onWaveStart();
+    gameState.run.flags.waveHit = false;
+    gameState.waveStartAt = worldTime;
+    gameState.overtimeFrom = worldTime;
+    gameState.pendingBoss = bossClassOf(waveNum);
+    gameState.overtimeShown = false;
+    scheduleRelic(waveNum);
+    const isBossWave = waveNum % CONFIG.wave.bossEvery === 0;
+    const ev = getWaveEvent();
+    // 首領波：先講「清光小怪首領才會出來」（名字等首領落地的登場演出再報）。新威脅在開戰前的倒數就介紹過了（見 checkWaveEndCondition）
+    if (gameState.pendingBoss) {
+        showBanner({ text: '首領波', sub: `清光小怪，${bossDisplayName(gameState.pendingBoss)}就會登場`, color: '#E1BEE7', life: CONFIG.wave.bannerDuration, icon: 'boss' });
+    } else if (ev) {
+        showBanner({ text: ev.name, sub: `第 ${waveNum} 波 · ${ev.desc}`, color: ev.color, life: CONFIG.wave.bannerDuration * 1.3, icon: ev.icon });
+    } else if (!gameState.banner) {
+        // 只是報波數：正在播別的橫幅（排隊等著的）就不搶
+        showBanner({ text: `第 ${waveNum} 波`, sub: '', color: '#FFFFFF', life: CONFIG.wave.bannerDuration });
+    }
+    Sfx.play(isBossWave || ev ? 'boss' : 'wave');
+
+    updateUI();
+}
+
+export function countRemainingMonsters() {
+    let alive = 0;
+    for (let i = 0; i < gameState.monsters.length; i++) {
+        if (gameState.monsters[i].isAlive) alive++;
+    }
+    return alive + gameState.spawnQueue.length + (gameState.pendingBoss || gameState.bossEntrance ? 1 : 0);
+}
+
+export function checkWaveEndCondition() {
+    if (!gameState.betweenWaves && countRemainingMonsters() === 0) {
+        gameState.betweenWaves = true;
+        gameState.timeToNextWave = CONFIG.wave.betweenTime;
+        gameState.waveEvent = null;
+        // 稀有祝福「魂潮」：打完一波，地上的經驗全部飛過來
+        if (rareLv('soul') >= 1) for (const o of gameState.orbs) o.attracted = true;
+        // 下一波有新威脅：在開戰前這段倒數介紹，開戰時橫幅剛好收掉。等開戰才講的話，怪已經衝過來了橫幅還擋在畫面中間
+        const next = getNewcomer(gameState.currentWave + 1);
+        if (next) showBanner({ text: next.name, sub: `新威脅 · ${next.hint}`, color: next.color, life: CONFIG.wave.betweenTime, icon: next.icon, look: next.look, hold: true });
+        // 經驗不會自動收回：第一次打完一波、地上還留著經驗時講一次（新威脅的橫幅在的話，等之後的波再講）
+        if (gameState.orbs.length >= ORB_HINT_MIN) introduceOnce('orbPickup', '撿經驗', '經驗留在地上，走過去才撿得到', '#80DEEA', currencyIcon());
+        const p = gameState.player;
+        // 波與波之間誰都不回血：法師被咬掉的一路帶到下一波（回血靠靈泉、不死之軀、吸魂之軀這類祝福），
+        // 選祝福時不給「補滿血」：每波都能補滿的話血量等於每波重置，壓力只剩單一波之內
+        // 召喚物的殘血也帶著走（靠嗜魂、升級時多出來的血），打得越吃力的局越要拿資源去補
+        const run = gameState.run;
+        if (p && p.isAlive && p.currentHealth < p.maxHealth * ACHV_LAST_STAND) run.flags.lastStand = true;
+        if (gameState.currentWave >= ACHV_SPEED_WAVE && worldTime - gameState.waveStartAt <= ACHV_SPEED_SECONDS) run.flags.speedClear = true;
+        if (gameState.currentWave >= ACHV_BOSS_CHALLENGE_WAVE && gameState.currentWave % CONFIG.wave.bossEvery === 0 && !run.flags.waveHit) run.flags.bossNoHit = true;
+        if (classDef().onWaveEnd) classDef().onWaveEnd();
+        checkAchievements();
+        saveMeta();
+        queueDraftIfDue();
+        settleRelicsAtWaveEnd();
+        gameState.projectiles.forEach(returnProjectileToPool);
+        gameState.projectiles = [];
+        gameState.visualEffects.forEach(returnVisualEffectToPool);
+        gameState.visualEffects = [];
+        gameState.hazards = [];
+        gameState.enemyBolts = [];
+        gameState.bossMarks = [];
+        gameState.worldFx = [];
+        const won = isFinalWave(gameState.currentWave) && !gameState.endless;
+        if (won) gameState.endless = true;
+        saveGameState();
+        updateUI();
+        if (won) showVictory();
+        else if (gameState.pendingDraft) openDraft();
+    }
+}
+

@@ -7,7 +7,10 @@
 import { ICON_OUTLINE, getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, RELIC_RADIUS, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, UNIT_TYPES, addShake, afterDelay, bl, blessVal, classMeta, drawShaped, getGlowSprite, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, images, pct, rareLv, ringReach, setHeroImage, stats, updateUI } from './game.js';
+import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, afterDelay, bl, blessVal, classMeta, getGlowSprite, getSurvivedWaves, getVisualEffectFromPool, images, pct, rareLv, ringReach, setHeroImage, stats, updateUI } from './game.js';
+import { RELIC_RADIUS, RELIC_TYPES } from './relics.js';
+import { addShake } from './canvas-text.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getWaveStatMultiplier } from './projectiles.js';
 import { onSummonDeath } from './corpse.js';
 import { SummonUnit } from './units.js';
 import { BossMonster } from './bosses.js';

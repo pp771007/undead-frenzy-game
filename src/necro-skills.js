@@ -1,0 +1,462 @@
+// 亡靈法師的技能：倒戈與附身、冥鏈、魂彈分裂、冥火骨兵、哀魂新星、法師魂彈與魂火骷髏；飛行彈
+import { GHOST_PATH } from './icons.js';
+import { CONFIG } from './config.js';
+import { gameState, worldTime } from './state.js';
+import { distanceSq, normalizeVector } from './util.js';
+import { ctx, inView } from './view.js';
+import { monsterGrid } from './spatial.js';
+import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
+import { addWorldFx } from './worldfx.js';
+import { Wraith } from './units.js';
+import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
+import { TEXT_OUTLINE } from './canvas-text.js';
+import { BLESSINGS, BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GHOSTFIRE_RADIUS, GhostfireEffect, NovaEffect, POSSESS_TIME, PULSE_EFFECT_COLORS, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, RicochetEffect, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, SoulShockEffect, UNIT_TYPES, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, afterDelay, bl, blessVal, classDef, getGlowSprite, getProjectileFromPool, novaRingReach, rareLv, spawnUnit, summonBlocked, summonCap, unitStacks } from './game.js';
+
+// ---------- 倒戈的怪：一段時間內改打身邊的怪（刺客的迷魂毒、亡靈法師的怨靈附身共用） ----------
+// 怪的攻擊流程只認 target 的 isAlive／pos／maxHealth／takeDamage：給牠一個代理目標，打下去的傷害放大後轉給真正的同伴
+// （怪的攻擊是照著打主角調的，打同樣血厚的怪要放大才有感）
+const TURN_RADIUS = 130, TURN_DMG_MULT = 4;
+function turnProxy(m) {
+    return m.turnProxy || (m.turnProxy = {
+        victim: null,
+        get isAlive() { return !!this.victim && this.victim.isAlive && m.turnT > 0; },
+        // 怪的 update 在發現目標死掉之前就會先讀 target.pos，所以沒有同伴時也要回得出位置
+        get pos() { return this.victim ? this.victim.pos : m.pos; },
+        get maxHealth() { return this.victim ? this.victim.maxHealth : 1; },
+        takeDamage(d) { if (this.victim) this.victim.takeDamage(d * TURN_DMG_MULT); },
+    });
+}
+// kind：誰讓牠倒戈的（各職業照 kind 畫自己的樣子）
+export function turnMonster(m, time, kind) {
+    if (!(m.turnT > 0)) gameState.turned.push(m);
+    m.turnT = Math.max(m.turnT || 0, time);
+    m.turnMax = m.turnT;
+    m.turnKind = kind;
+    turnRetarget(m);
+}
+function turnRetarget(m) {
+    let best = null, bestD = TURN_RADIUS * TURN_RADIUS;
+    monsterGrid.forEachInRadius(m.pos, TURN_RADIUS, o => {
+        if (o === m || !o.isAlive || o.stealthed || o.turnT > 0) return;
+        const d = distanceSq(o.pos, m.pos);
+        if (d < bestD) { bestD = d; best = o; }
+    });
+    const proxy = turnProxy(m);
+    proxy.victim = best;
+    if (best) { m.tauntBy = proxy; m.tauntT = m.turnT; m.target = proxy; }
+    else if (m.target === proxy) { m.target = null; m.tauntBy = null; m.tauntT = 0; }
+}
+export function updateTurned(dt) {
+    gameState.turned = gameState.turned.filter(m => {
+        if (!m.isAlive) return false;
+        m.turnT -= dt;
+        if (m.turnT <= 0) { m.turnT = 0; if (m.tauntBy === m.turnProxy) { m.tauntBy = null; m.tauntT = 0; m.target = null; } return false; }
+        if (!m.turnProxy.victim || !m.turnProxy.victim.isAlive) turnRetarget(m);
+        return true;
+    });
+}
+
+// ---------- 傳說「怨靈附身」：怨靈爆炸時附身身邊最強的一隻怪 ----------
+export function possessNear(pos, reach) {
+    let best = null;
+    const rSq = reach * reach;
+    monsterGrid.forEachInRadius(pos, reach, m => {
+        if (!m.isAlive || m.isBoss || m.stealthed || m.turnT > 0 || distanceSq(m.pos, pos) > rSq) return;
+        if (!best || m.maxHealth > best.maxHealth) best = m;
+    });
+    if (!best) return;
+    turnMonster(best, POSSESS_TIME, 'possess');
+    addWorldFx({ kind: 'beam', x: pos.x, y: pos.y, ...beamTo(pos, best.pos), w: 6, life: 0.35, color: POSSESS_COLOR });
+    spawnParticles(best.pos.x, best.pos.y, POSSESS_COLOR, 14, 70, 0.6, 3);
+    if (inView(best.pos)) spawnFloatText(best.pos.x, best.pos.y - (best.imageHeight || 30) * 0.5 - 8, '附身', POSSESS_COLOR, 13, 1.0, 'possession');
+}
+export function beamTo(a, b) { const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1; return { dx: dx / len, dy: dy / len, len }; }
+// 附身的樣子：一隻半透明的青色怨靈疊在怪身上、輕輕上下飄，最後一秒淡掉
+const POSSESS_COLOR = '#80CBC4', POSSESS_GHOST = 'rgba(128, 203, 196, 0.55)', POSSESS_EYES = '#E0F2F1';
+let possessGhostPath = null;
+function drawPossessed(ctx, m) {
+    possessGhostPath = possessGhostPath || new Path2D(GHOST_PATH);
+    const s = Math.max(16, m.imageWidth * 0.6) / 28, bob = Math.sin(worldTime * 4 + m.pos.x) * 2;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, m.turnT);
+    ctx.drawImage(getGlowSprite(POSSESS_COLOR), m.pos.x - 22 * s, m.pos.y - 26 * s + bob, 44 * s, 44 * s);
+    ctx.translate(m.pos.x - 32 * s, m.pos.y - m.imageHeight * 0.55 - 20 * s + bob);
+    ctx.scale(s, s);
+    ctx.fillStyle = POSSESS_GHOST; ctx.fill(possessGhostPath);
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2.5 / s; ctx.stroke(possessGhostPath);
+    ctx.fillStyle = POSSESS_EYES;
+    ctx.beginPath(); ctx.ellipse(26, 27, 3, 4, 0, 0, Math.PI * 2); ctx.ellipse(38, 27, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+// 破綻凝視：被眼魔盯上的怪頭上一隻小小的金色眼睛
+const GAZE_MARK_COLOR = '#FFD54F';
+function drawGazeMark(ctx, m) {
+    const left = m.gazedUntil - worldTime, x = m.pos.x, y = m.pos.y - m.imageHeight * 0.5 - 8;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, left / 0.5);
+    ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.quadraticCurveTo(x, y - 6, x + 7, y); ctx.quadraticCurveTo(x, y + 6, x - 7, y); ctx.closePath();
+    ctx.fillStyle = GAZE_MARK_COLOR; ctx.fill();
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = SHAPE_OUTLINE;
+    ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+// ---------- 稀有祝福「冥鏈」：每隻怨靈連到最近的那隻，鏈上的怪持續受傷 ----------
+// 每格重算（怨靈少）；畫的時候用同一份，看到的鏈就是會打人的鏈
+export function updateWraithChains(wraiths, dt) {
+    const chains = [];
+    gameState.wraithChains = chains;
+    if (rareLv('wraith') < 1 || wraiths.length < 2) return;
+    const seen = new Set(), rSq = WRAITH_CHAIN_RANGE * WRAITH_CHAIN_RANGE;
+    for (const w of wraiths) {
+        let best = null, bd = rSq;
+        for (const o of wraiths) { if (o === w) continue; const d = distanceSq(w.pos, o.pos); if (d < bd) { bd = d; best = o; } }
+        if (!best) continue;
+        const a = wraiths.indexOf(w), b = wraiths.indexOf(best), key = a < b ? `${a},${b}` : `${b},${a}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        chains.push([w, best]);
+    }
+    gameState.chainTick = (gameState.chainTick || 0) + dt;
+    if (gameState.chainTick < WRAITH_CHAIN_TICK) return;
+    gameState.chainTick -= WRAITH_CHAIN_TICK;
+    for (const [a, b] of chains) {
+        const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        const dmg = Math.round((a.explosionDamage() + b.explosionDamage()) / 2 * WRAITH_CHAIN_DPS * WRAITH_CHAIN_TICK);
+        const mid = { x: (a.pos.x + b.pos.x) / 2, y: (a.pos.y + b.pos.y) / 2 };
+        monsterGrid.forEachInRadius(mid, len / 2 + WRAITH_CHAIN_HALF_WIDTH, m => {
+            if (!m.isAlive) return false;
+            const tx = m.pos.x - a.pos.x, ty = m.pos.y - a.pos.y, along = tx * ux + ty * uy;
+            if (along < 0 || along > len || Math.abs(tx * -uy + ty * ux) > WRAITH_CHAIN_HALF_WIDTH + m.radius) return false;
+            m.takeDamage(dmg);
+            if (gameState.particles.length < particleCap()) spawnParticles(m.pos.x, m.pos.y, WRAITH_CHAIN_COLORS.link, 2, 50, 0.3, 2);
+            return false;
+        });
+    }
+}
+// 冥鏈的樣子：一串青綠色的鏈環，鏈上有一顆顆光點從一頭流到另一頭；外面一層淡淡的光
+const WRAITH_CHAIN_COLORS = { glow: 'rgba(77, 182, 172, 0.25)', link: '#80CBC4', light: '#E0F2F1' };
+const WRAITH_CHAIN_LINK = 9, WRAITH_CHAIN_FLOW = 60;
+function drawWraithChains(ctx) {
+    const chains = gameState.wraithChains;
+    if (!chains || !chains.length) return;
+    ctx.save();
+    for (const [a, b] of chains) {
+        if (!inView(a.pos) && !inView(b.pos)) continue;
+        const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = WRAITH_CHAIN_COLORS.glow; ctx.lineWidth = WRAITH_CHAIN_HALF_WIDTH * 2;
+        ctx.beginPath(); ctx.moveTo(a.pos.x, a.pos.y); ctx.lineTo(b.pos.x, b.pos.y); ctx.stroke();
+        // 鏈環：橢圓一個橫、一個豎地交錯，沿著鏈的方向排
+        const ang = Math.atan2(dy, dx);
+        for (let s = WRAITH_CHAIN_LINK, i = 0; s < len - WRAITH_CHAIN_LINK / 2; s += WRAITH_CHAIN_LINK, i++) {
+            const x = a.pos.x + ux * s, y = a.pos.y + uy * s;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+            ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.ellipse(0, 0, WRAITH_CHAIN_LINK * 0.62, i % 2 ? 1.6 : 3.4, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = WRAITH_CHAIN_COLORS.link; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.ellipse(0, 0, WRAITH_CHAIN_LINK * 0.62, i % 2 ? 1.6 : 3.4, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
+        // 流動的光點
+        ctx.fillStyle = WRAITH_CHAIN_COLORS.light;
+        const off = (worldTime * WRAITH_CHAIN_FLOW) % (WRAITH_CHAIN_LINK * 4);
+        for (let s = off; s < len; s += WRAITH_CHAIN_LINK * 4) {
+            ctx.beginPath(); ctx.arc(a.pos.x + ux * s, a.pos.y + uy * s, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+export function soulShock(pos) {
+    const rSq = SOUL_SHOCK_RADIUS * SOUL_SHOCK_RADIUS;
+    monsterGrid.forEachInRadius(pos, SOUL_SHOCK_RADIUS, m => {
+        if (!m.isAlive || distanceSq(m.pos, pos) > rSq) return false;
+        m.takeDamage(m.maxHealth * (m.isBoss ? SOUL_SHOCK_BOSS_HP : SOUL_SHOCK_HP));
+        return false;
+    });
+    gameState.visualEffects.push(new SoulShockEffect(pos));
+}
+// 魂之號召（經驗的傳說）：升級那一下，每種學會的兵當場補到上限
+export function rallyArmy() {
+    for (const t of classDef().cards) {
+        const n = unitStacks(t);
+        if (!n || UNIT_TYPES[t].upgradeOnly) continue;
+        const missing = summonCap(t, n) - gameState.units[t].count;
+        for (let i = 0; i < missing && !summonBlocked(t); i++) spawnUnit(t);
+    }
+    const p = gameState.player;
+    spawnFloatText(p.pos.x, p.pos.y - 50, BLESSINGS.levelRally.name, '#B39DDB', 15, 1, 'levelRally');
+}
+export function drawNecroWorld(ctx) {
+    drawWraithChains(ctx);
+    if (bl('weakGaze')) for (const m of gameState.monsters) if (m.isAlive && m.gazedUntil > worldTime && inView(m.pos)) drawGazeMark(ctx, m);
+    for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'possess' && inView(m.pos)) drawPossessed(ctx, m);
+}
+
+// ---------- 稀有祝福「魂彈分裂」：魂彈命中時分裂出小魂彈 ----------
+export const soulSplitOwner = { healFromDamage() {}, onHit: (m) => soulSplit(m) };
+function soulSplit(m) {
+    const near = [], rSq = RES_SOUL_SPLIT_RANGE * RES_SOUL_SPLIT_RANGE;
+    monsterGrid.forEachInRadius(m.pos, RES_SOUL_SPLIT_RANGE, o => { if (o !== m && o.isAlive && !o.stealthed && distanceSq(o.pos, m.pos) <= rSq) near.push(o); });
+    if (!near.length) return;
+    near.sort((a, b) => distanceSq(a.pos, m.pos) - distanceSq(b.pos, m.pos));
+    for (let i = 0; i < Math.min(RES_SOUL_SPLIT, near.length); i++) fireSoulBolt(m.pos, near[i], RES_SOUL_SPLIT_SHARE);
+    spawnParticles(m.pos.x, m.pos.y, SOUL_BOLT_GLOW, 6, 80, 0.3, 2);
+}
+function mageBoltDamage() {
+    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade'));
+}
+// 一發追蹤的法師魂彈（分裂、靈視共用；不再分裂）
+export function fireSoulBolt(from, target, share = 1) {
+    if (!target || !target.isAlive) return;
+    const pr = getProjectileFromPool();
+    pr.init(from.x, from.y, target, CONFIG.player.bolt, mageBoltDamage() * share, null, 0, false);
+    pr.homing = true;
+    gameState.projectiles.push(pr);
+}
+
+// ---------- 雙流派「冥火骨兵」：怨靈光環裡的骷髏每一擊炸出冥火 ----------
+export function ghostfireBurst(pos, dmg) {
+    const rSq = GHOSTFIRE_RADIUS * GHOSTFIRE_RADIUS;
+    monsterGrid.forEachInRadius(pos, GHOSTFIRE_RADIUS, m => { if (m.isAlive && distanceSq(m.pos, pos) <= rSq) m.takeDamage(dmg); });
+    if (inView(pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new GhostfireEffect(pos));
+}
+// ---------- 雙流派「哀魂新星」：放新星時每隻怨靈也炸開一圈 ----------
+export function wailingNova(dmg) {
+    for (const w of gameState.summons) {
+        if (!w.isAlive || !(w instanceof Wraith)) continue;
+        monsterGrid.forEachInRadius(w.pos, w.slowRadius, m => {
+            const dSq = distanceSq(m.pos, w.pos);
+            if (m.isAlive && dSq <= w.slowRadiusSq) afterDelay(novaRingReach(Math.sqrt(dSq), w.slowRadius), () => { if (m.isAlive) m.takeDamage(dmg); });
+        });
+        if (inView(w.pos)) gameState.visualEffects.push(new NovaEffect(w.pos, w.slowRadius, PULSE_EFFECT_COLORS));
+    }
+}
+
+// 飛彈飛這麼久還沒打中就消失（打空、目標先死了）。不能用「出了畫面多遠」判斷：最後幾隻怪落單時大軍會追到畫面外很遠
+// （見 STRAGGLER_SEARCH_RADIUS），眼魔在那裡射的每一發都會在命中前被刪掉，波次永遠打不完（實測卡在離法師 650 的巫醫）
+const PROJECTILE_MAX_AGE = 3;
+
+export class Projectile {
+    constructor(startX, startY, target, shooterConfig, damage) {
+        this.init(startX, startY, target, shooterConfig, damage);
+    }
+
+    init(startX, startY, target, shooterConfig, damage, owner = null, bounces = 0, blast = false) {
+        this.homing = false;
+        this.age = 0;
+        this.trailT = 0;
+        this.owner = owner;
+        this.bounces = bounces;
+        this.blast = blast;
+        this.pos = { x: startX, y: startY };
+        this.radius = shooterConfig.projectileRadius;
+        this.color = shooterConfig.projectileColor;
+        this.style = shooterConfig.boltStyle;
+        this.isAlive = true;
+        this.target = target;
+        this.speed = shooterConfig.projectileSpeed;
+        this.damage = damage;
+        this.targetPos = target ? { ...target.pos } : { x: 0, y: 0 };
+        this.direction = target ? normalizeVector({ x: this.targetPos.x - startX, y: this.targetPos.y - startY }) : { x: 0, y: 0 };
+        return this;
+    }
+
+    update(deltaTime) {
+        if (!this.isAlive) return;
+        if (this.homing) this.steer(deltaTime);
+
+        this.pos.x += this.direction.x * this.speed * deltaTime;
+        this.pos.y += this.direction.y * this.speed * deltaTime;
+
+        if (this.target && this.target.isAlive) {
+            const distToTargetSq = distanceSq(this.pos, this.target.pos);
+            const hitRadiusSq = (this.radius + this.target.radius) * (this.radius + this.target.radius);
+
+            if (distToTargetSq <= hitRadiusSq) {
+                const hit = this.target;
+                if (this.homing) soulBoltBurst(this.pos);
+                else spawnParticles(this.pos.x, this.pos.y, this.color, BOLT_HIT_SPARKS, 60, 0.25, 2);
+                if (this.owner && this.owner.preHit) this.owner.preHit(hit);
+                hit.takeDamage(this.damage);
+                if (this.owner) this.owner.healFromDamage(this.damage);
+                if (this.owner && this.owner.onHit) this.owner.onHit(hit);
+                if (this.blast) this.explodeAt(hit);
+                if (this.bounces > 0 && this.bounceFrom(hit)) return;
+                this.isAlive = false;
+                return;
+            }
+        } else {
+            const distToOriginalTargetSq = distanceSq(this.pos, this.targetPos);
+            if (distToOriginalTargetSq < (this.radius * 3) * (this.radius * 3)) {
+                this.isAlive = false;
+            }
+        }
+
+        if (this.age > PROJECTILE_MAX_AGE) this.isAlive = false;
+    }
+
+    // 魂火骷髏：轉向目標（每秒最多轉 SOUL_BOLT_TURN 弧度）、加速、沿路留鬼火殘影
+    steer(deltaTime) {
+        this.age += deltaTime;
+        this.speed = Math.min(SOUL_BOLT_MAX_SPEED, this.speed + SOUL_BOLT_ACCEL * deltaTime);
+        if (this.target && this.target.isAlive) {
+            const want = Math.atan2(this.target.pos.y - this.pos.y, this.target.pos.x - this.pos.x);
+            const cur = Math.atan2(this.direction.y, this.direction.x);
+            let diff = want - cur;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            const turn = Math.sign(diff) * Math.min(Math.abs(diff), SOUL_BOLT_TURN * deltaTime);
+            this.direction = { x: Math.cos(cur + turn), y: Math.sin(cur + turn) };
+            this.targetPos.x = this.target.pos.x; this.targetPos.y = this.target.pos.y;
+        }
+        this.trailT -= deltaTime;
+        if (this.trailT <= 0 && gameState.particles.length < particleCap()) {
+            this.trailT = SOUL_BOLT_TRAIL_EVERY;
+            spawnParticles(this.pos.x - this.direction.x * 6, this.pos.y - this.direction.y * 6, SOUL_BOLT_GLOW, 1, 15, 0.35, 3);
+        }
+    }
+
+    explodeAt(hit) {
+        const rSq = BOLT_BLAST_RADIUS * BOLT_BLAST_RADIUS;
+        // 法師的「魂火」與眼魔的爆裂魔眼共用同一套爆炸，只是倍率不同
+        const dmg = Math.round(this.damage * (this.style === 'soul' ? BLESSINGS.soulfire.per : blessVal('eyeBlast')));
+        monsterGrid.forEachInRadius(hit.pos, BOLT_BLAST_RADIUS, m => {
+            if (m !== hit && m.isAlive && distanceSq(hit.pos, m.pos) <= rSq) m.takeDamage(dmg);
+        });
+        spawnParticles(hit.pos.x, hit.pos.y, this.color, 4, 70, 0.3, 2);
+        if (this.style !== 'soul' && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(hit.pos, BOLT_BLAST_RADIUS));
+    }
+
+    bounceFrom(hit) {
+        let next = null, best = BOLT_BOUNCE_RANGE * BOLT_BOUNCE_RANGE;
+        monsterGrid.forEachInRadius(hit.pos, BOLT_BOUNCE_RANGE, m => {
+            if (m === hit || !m.isAlive) return;
+            const d = distanceSq(hit.pos, m.pos);
+            if (d < best) { best = d; next = m; }
+        });
+        if (!next) return false;
+        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, next.pos, this.color));
+        this.bounces--;
+        this.target = next;
+        this.targetPos = { ...next.pos };
+        this.direction = normalizeVector({ x: next.pos.x - this.pos.x, y: next.pos.y - this.pos.y });
+        return true;
+    }
+}
+
+// 彗星圖事先轉好 BOLT_DIRECTIONS 個方向，每張只裁到剛好包住彗星；畫的時候挑最近的方向直接貼。
+// 不在畫的時候旋轉：旋轉後貼圖每個像素都要重新取樣，實測 58 顆要 2ms，事先轉好只要 0.65ms 上下
+export const BOLT_DIRECTIONS = 32;
+const boltDirSprites = {};
+export function getBoltDirSprite(style, i) {
+    const list = boltDirSprites[style] || (boltDirSprites[style] = []);
+    let c = list[i];
+    if (c) return c;
+    const base = getBoltSprite(style);
+    const a = i / BOLT_DIRECTIONS * Math.PI * 2;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    const W = BOLT_TAIL_LEN + BOLT_DRAW_SIZE, H = BOLT_DRAW_SIZE;
+    const k = BOLT_SPRITE_PX_PER_UNIT;
+    c = document.createElement('canvas');
+    c.width = Math.ceil((Math.abs(W * cos) + Math.abs(H * sin)) * k);
+    c.height = Math.ceil((Math.abs(W * sin) + Math.abs(H * cos)) * k);
+    const g = c.getContext('2d');
+    g.translate(c.width / 2, c.height / 2);
+    g.rotate(a);
+    g.drawImage(base, -W * k / 2, -H * k / 2, W * k, H * k);
+    list[i] = c;
+    return c;
+}
+export function drawProjectilesBatched() {
+    const list = gameState.projectiles;
+    const k = BOLT_SPRITE_PX_PER_UNIT;
+    for (let i = 0; i < list.length; i++) {
+        const pr = list[i];
+        if (!pr.isAlive || !inView(pr.pos)) continue;
+        const dx = pr.direction.x, dy = pr.direction.y;
+        if (SHAPE_SPRITES[pr.style]) {
+            if (pr.spinSeed === undefined) pr.spinSeed = Math.random() * Math.PI * 2;
+            drawShaped(pr.style, pr.pos.x, pr.pos.y, Math.atan2(dy, dx), pr.spinSeed);
+            continue;
+        }
+        const idx = ((Math.round(Math.atan2(dy, dx) / (Math.PI * 2) * BOLT_DIRECTIONS) % BOLT_DIRECTIONS) + BOLT_DIRECTIONS) % BOLT_DIRECTIONS;
+        const sp = getBoltDirSprite(pr.style, idx);
+        const scale = pr.homing ? SOUL_BOLT_TAIL_SCALE : 1;
+        const w = sp.width / k * scale, h = sp.height / k * scale;
+        // 圖的中心是整顆彗星的中心，在彈頭後方半條拖尾的位置
+        const cx = pr.pos.x - dx * BOLT_TAIL_LEN * scale / 2, cy = pr.pos.y - dy * BOLT_TAIL_LEN * scale / 2;
+        ctx.drawImage(sp, cx - w / 2, cy - h / 2, w, h);
+        if (pr.homing) {
+            // 彈頭是一顆不跟著轉的骷髏（頭上腳下），往左飛時鏡像
+            const sk = getSoulSkullSprite(dx < 0);
+            const s = SOUL_SKULL_SIZE;
+            ctx.drawImage(sk, pr.pos.x - s / 2, pr.pos.y - s / 2, s, s);
+        }
+    }
+}
+
+// ---------- 法師的魂火骷髏 ----------
+export const SOUL_BOLT_GLOW = '#7FF0F0';
+export const SOUL_BOLT_FAN = 0.55;          // 多發時最外側偏多少弧度
+export const SOUL_BOLT_WOBBLE = 0.35;       // 單發時隨機偏多少弧度
+const SOUL_BOLT_TURN = 7;            // 每秒最多轉幾弧度
+const SOUL_BOLT_ACCEL = 520;
+const SOUL_BOLT_MAX_SPEED = 420;
+const SOUL_BOLT_TRAIL_EVERY = 0.03;
+const SOUL_BOLT_TAIL_SCALE = 1.35;
+const SOUL_SKULL_SIZE = 24;          // 世界單位
+const SOUL_SKULL_PX = 72;            // 預先畫好的圖的像素
+const SOUL_BURST_RADIUS = 20;
+const SOUL_BURST_SPARKS = 10;
+const SOUL_HIT_COLORS = { fill: '127, 240, 240', stroke: '224, 255, 255' };
+export const MAGE_STAFF_TIP_X = 0.3;        // × 圖寬，往面向那一側
+export const MAGE_STAFF_TIP_Y = 0.12;       // × 圖高，往上
+export const CAST_GLOW_DECAY = 6;
+export const CAST_GLOW_SIZE = 34;
+const soulSkullSprites = [];
+function getSoulSkullSprite(flipped) {
+    const key = flipped ? 1 : 0;
+    if (soulSkullSprites[key]) return soulSkullSprites[key];
+    const P = SOUL_SKULL_PX, c = document.createElement('canvas');
+    c.width = c.height = P;
+    const g = c.getContext('2d');
+    if (flipped) { g.translate(P, 0); g.scale(-1, 1); }
+    g.drawImage(getGlowSprite(SOUL_BOLT_GLOW), 0, 0, P, P);
+    const u = P / 72;
+    g.lineWidth = 3 * u;
+    g.strokeStyle = TEXT_OUTLINE;
+    g.fillStyle = '#E0FFFF';
+    // 頭蓋＋下顎（面朝右：臉偏右邊）
+    g.beginPath();
+    g.moveTo(22 * u, 40 * u);
+    g.bezierCurveTo(14 * u, 22 * u, 26 * u, 12 * u, 38 * u, 13 * u);
+    g.bezierCurveTo(52 * u, 14 * u, 58 * u, 26 * u, 54 * u, 38 * u);
+    g.lineTo(54 * u, 46 * u);
+    g.lineTo(46 * u, 50 * u);
+    g.lineTo(46 * u, 56 * u);
+    g.lineTo(32 * u, 56 * u);
+    g.lineTo(31 * u, 50 * u);
+    g.closePath();
+    g.fill(); g.stroke();
+    // 發光的眼窩與鼻孔
+    g.fillStyle = '#00838F';
+    g.beginPath(); g.ellipse(36 * u, 34 * u, 5 * u, 6 * u, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(48 * u, 34 * u, 4 * u, 5.5 * u, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#7FF0F0';
+    g.beginPath(); g.arc(37 * u, 34 * u, 2 * u, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(48.5 * u, 34 * u, 1.8 * u, 0, Math.PI * 2); g.fill();
+    g.fillStyle = TEXT_OUTLINE;
+    g.beginPath(); g.moveTo(43 * u, 40 * u); g.lineTo(41 * u, 45 * u); g.lineTo(45 * u, 45 * u); g.closePath(); g.fill();
+    // 牙縫
+    g.lineWidth = 2 * u;
+    g.beginPath(); g.moveTo(37 * u, 50 * u); g.lineTo(37 * u, 56 * u); g.moveTo(42 * u, 50 * u); g.lineTo(42 * u, 56 * u); g.stroke();
+    soulSkullSprites[key] = c;
+    return c;
+}
+// 命中：一圈青色波紋＋往外噴的碎光
+function soulBoltBurst(pos) {
+    spawnParticles(pos.x, pos.y, SOUL_BOLT_GLOW, SOUL_BURST_SPARKS, 110, 0.35, 2.5);
+    if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new NovaEffect(pos, SOUL_BURST_RADIUS, SOUL_HIT_COLORS));
+}
+

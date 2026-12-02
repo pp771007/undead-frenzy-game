@@ -6,7 +6,10 @@
 import { iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, UNIT_TYPES, addShake, afterDelay, beamTo, bl, blessVal, classMeta, drawShaped, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, pct, rareLv, ringReach, stats, updateUI } from './game.js';
+import { BLESSINGS, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, afterDelay, bl, blessVal, classMeta, getGlowSprite, getMoveVector, getVisualEffectFromPool, images, pct, rareLv, ringReach, stats, updateUI } from './game.js';
+import { beamTo } from './necro-skills.js';
+import { addShake } from './canvas-text.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getWaveStatMultiplier } from './projectiles.js';
 import { onSummonDeath } from './corpse.js';
 import { SummonUnit } from './units.js';
 import { BossMonster } from './bosses.js';

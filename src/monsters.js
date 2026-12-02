@@ -6,7 +6,10 @@ import { MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES,
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { GameObject } from './entity.js';
-import { MONSTER_ATK_RAMP, MONSTER_HP_RAMP, MONSTER_WEAKEN, addShake, bl, blessVal, classDef, currencyIcon, dropSouls, getAffixOrbSprite, getEmberSprite, getGlowSprite, getVisualEffectFromPool, getWaveEvent, getWaveStatMultiplier, heroHiddenNow, images, metaVal, monsterRamp, runMods, stats, updateUI, waveSoulBonus } from './game.js';
+import { MONSTER_ATK_RAMP, MONSTER_HP_RAMP, MONSTER_WEAKEN, bl, blessVal, classDef, currencyIcon, getAffixOrbSprite, getEmberSprite, getGlowSprite, getVisualEffectFromPool, heroHiddenNow, images, metaVal, monsterRamp, stats, updateUI } from './game.js';
+import { addShake } from './canvas-text.js';
+import { dropSouls, getWaveStatMultiplier } from './projectiles.js';
+import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHitCap, overtimeBeat, overtimeMult } from './units.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 

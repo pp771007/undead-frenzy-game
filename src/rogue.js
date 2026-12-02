@@ -8,7 +8,12 @@
 import { getIconImage, iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, UNIT_TYPES, addShake, afterDelay, bl, blessVal, classMeta, dropSouls, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, introduceOnce, metaVal, pct, rareLv, ringReach, runMods, stats, turnMonster, updateUI } from './game.js';
+import { BLESSINGS, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, afterDelay, bl, blessVal, classMeta, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, metaVal, pct, rareLv, ringReach, stats, updateUI } from './game.js';
+import { introduceOnce } from './relics.js';
+import { turnMonster } from './necro-skills.js';
+import { addShake } from './canvas-text.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, dropSouls, getWaveStatMultiplier } from './projectiles.js';
+import { runMods } from './rules.js';
 import { ThiefMonster } from './foes.js';
 import { onSummonDeath } from './corpse.js';
 import { SummonUnit } from './units.js';
