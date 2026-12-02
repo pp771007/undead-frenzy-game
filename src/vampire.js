@@ -304,7 +304,6 @@ function newVampState() {
 function vampState() { return gameState.vamp || (gameState.vamp = newVampState()); }
 function thrallCap() { return summonCap('Thrall', bl(unitCardId('Thrall'))); }
 function convertChance() {
-    const t = gameState.units.Thrall;
     return (VAMPIRE.convertChance + blessVal('kinRate') + classMeta('kinRate')) * (vampState().night ? VAMPIRE.nightConvert : 1);
 }
 function nightMult() {

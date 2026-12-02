@@ -210,7 +210,7 @@ export class BossMonster extends Monster {
         }
         spawnParticles(this.pos.x, this.pos.y, '#E1BEE7', 40, 200, 0.8, 4);
         const name = BOSS_PHASE_NAMES[this.phase - 1] || '';
-        showBanner({ text: name, sub: `${this.config.name}變強了`, color: this.phase >= 3 ? '#FF8A80' : '#E1BEE7', life: CONFIG.wave.bannerDuration * 0.9, icon: 'bossPhase' });
+        showBanner({ text: name, sub: `${this.config.name}變強了`, color: this.phase >= BOSS_FINAL_PHASE ? '#FF8A80' : '#E1BEE7', life: CONFIG.wave.bannerDuration * 0.9, icon: 'bossPhase' });
         addShake(12);
         Sfx.play('boss');
     }

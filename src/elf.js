@@ -292,7 +292,7 @@ function nextElement() {
     return owned[e.elem];
 }
 function fireArrow(x, y, target, dmg, elem) {
-    const p = gameState.player, e = elfState();
+    const e = elfState();
     const dx = target.pos.x - x, dy = target.pos.y - y, d = Math.hypot(dx, dy) || 1;
     const dir = { x: dx / d, y: dy / d };
     // 朝身後射（跟移動方向相反）＝回馬射
