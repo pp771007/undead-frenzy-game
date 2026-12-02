@@ -46,8 +46,9 @@ export const META_UPGRADES = {
 };
 // 強化表換過兩次，舊存檔買過、新表沒有的都照當時的價錢退還結晶：
 // v2 數值類改成百分比、加了傷害與復活（整張表重買）；v3「軍團體魄」移到各職業的專精（只退那一項）；
-// v4、v5 拿掉職業專精裡加召喚上限的那幾項（數量只看召喚卡），v6 拿掉亡靈法師的開局骷髏與通用的開局經驗（見 REMOVED_*_UPGRADES）
-const META_TABLE_VERSION = 6;
+// v4、v5 拿掉職業專精裡加召喚上限的那幾項（數量只看召喚卡），v6 拿掉亡靈法師的開局骷髏與通用的開局經驗，
+// v7 拿掉亡靈法師的大軍狂暴時間（見 REMOVED_*_UPGRADES）
+const META_TABLE_VERSION = 7;
 const META_V1_COST_BASE = { startSouls: 30, mageHp: 30, novaMastery: 40, boneMarrow: 50, soulAffinity: 50, freeReroll: 80, banish: 60, extraChoice: 250, headStart: 150 };
 const META_V2_BONE_MARROW_COST = 35;
 // 拿掉的職業專精：從哪一版起沒有、當時的 costBase
@@ -56,6 +57,8 @@ const REMOVED_CLASS_UPGRADES = [
     { since: 5, cls: 'druid', id: 'groveSize', costBase: 60 },
     // 開局就送骷髏：第一種兵改成自己挑之後，挑骷髏時送的被上限吃掉、挑別的又多一批沒選的兵
     { since: 6, cls: 'necro', id: 'vanguard', costBase: 40 },
+    // 大軍狂暴時間：加長的是新星讓大軍狂暴的「狂潮」卡，新星併進不靠召喚的死靈術之後那張卡拿掉了
+    { since: 7, cls: 'necro', id: 'frenzyTime', costBase: 30 },
 ];
 // 拿掉的通用強化（v2 以後的表）
 const REMOVED_GLOBAL_UPGRADES = [
@@ -410,6 +413,6 @@ export function getNovaCooldown() {
     return CONFIG.nova.cooldown * (1 - BLESSINGS.novaPower.cdPer) ** bl('novaPower');
 }
 export function getNovaDamage() {
-    return Math.round(CONFIG.nova.baseDamage * (1 + blessVal('novaPower')) * schoolGrowthMult('novaDamage'));
+    return Math.round(CONFIG.nova.baseDamage * (1 + blessVal('novaPower')) * schoolGrowthMult('spellDamage'));
 }
 

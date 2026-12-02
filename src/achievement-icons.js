@@ -190,9 +190,6 @@ const ACHV_ICON_BODIES = {
         <path d="${starPath(30, 33, 9, 4, 6)}" fill="#e8ffff" stroke-width="2.5"/>
         ${[[-34, 50, 16], [0, 54, 33], [34, 50, 50]].map(([deg, x, y]) => `<g transform="translate(${x} ${y}) rotate(${deg})"><path d="M-12 0 C-8 -5 -2 -5 2 -1 C3 0 3 1 2 2 C-2 5 -8 5 -12 0 Z" fill="#7ff0f0" stroke-width="3"/></g>`).join('')}
         ${[[40, 20], [42, 33], [40, 46]].map(([x, y]) => `<path d="M34 33 L${x} ${y}" stroke="#80deea" stroke-width="2" stroke-dasharray="2 3"/>`).join('')}`,
-    // 餘震：新星炸開的紫色星芒，外面還有一圈晚一步擴開的虛線震波
-    res_nova: `${disc('#311b92')}<circle cx="32" cy="32" r="25" stroke="${C.violet}" stroke-width="3" stroke-dasharray="6 4"/>
-        <path d="${starPath(32, 32, 19, 8, 10)}" fill="#ce93d8"/><circle cx="32" cy="32" r="6.5" fill="#f6dcff" stroke-width="2.5"/>${sparks([[54, 10, 4], [10, 54, 3]], '#fff3c4')}`,
     // 魂潮：四面八方的經驗拖著光痕，一起往中間飛過來
     res_soul: `${[[8, 10], [56, 10], [8, 54], [56, 54], [32, 4], [4, 32], [60, 32]].map(([x, y]) => { const dx = 32 - x, dy = 32 - y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, hx = x + ux * 8, hy = y + uy * 8; return `<path d="M${x} ${y} L${hx.toFixed(1)} ${hy.toFixed(1)}" stroke="#b2ebf2" stroke-width="2.5"/><circle cx="${(hx + ux * 3).toFixed(1)}" cy="${(hy + uy * 3).toFixed(1)}" r="4" fill="#62dbe2" stroke-width="2.5"/>`; }).join('')}
         ${at(32, 32, 0.55, P.soul())}`,

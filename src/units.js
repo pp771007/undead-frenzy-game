@@ -79,7 +79,8 @@ export class Player extends GameObject {
         this.boltT -= deltaTime;
         if (this.boltT > 0) return;
         const P = CONFIG.player;
-        // 一次射幾顆就挑最近的幾隻，各打一隻（靈魂連射）
+        // 一次射幾顆就挑最近的幾隻，各打一隻（靈魂連射）；怪比魂彈少時多的照順序再打一輪 —— 卡上寫多射幾顆就真的多射，
+        // 只剩首領一隻時也一樣（只打不同的怪的話，打首領時連射等於沒拿）
         const shots = 1 + blessVal('soulVolley');
         const range = mageBoltRange(), rSq = range * range;
         boltTargets.length = 0;
@@ -93,10 +94,10 @@ export class Player extends GameObject {
         this.boltT = P.boltInterval;
         const dmg = mageBoltDamage();
         const tip = this.staffTip();
-        const n = Math.min(shots, boltTargets.length);
+        const n = shots;
         for (let i = 0; i < n; i++) {
             const pr = getProjectileFromPool();
-            pr.init(tip.x, tip.y, boltTargets[i].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null);
+            pr.init(tip.x, tip.y, boltTargets[i % boltTargets.length].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null);
             // 多發時扇形散開、一發時隨機偏一點，再由追蹤彎回目標：看起來是「放出去的魂」而不是直線射擊
             const spread = n > 1 ? (i / (n - 1) - 0.5) * SOUL_BOLT_FAN * 2 : randomInRange(-SOUL_BOLT_WOBBLE, SOUL_BOLT_WOBBLE);
             const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
@@ -117,7 +118,7 @@ export class Player extends GameObject {
         this.hpTrail = ratio > this.hpTrail ? ratio : Math.max(ratio, this.hpTrail - PLAYER_HP_TRAIL_SPEED * deltaTime);
         this.absorbGlow = Math.max(0, this.absorbGlow - ABSORB_GLOW_DECAY * deltaTime);
         const cls = classDef();
-        this.moveSpeed = cls.hero.moveSpeed * (1 + blessVal('shadowStep') + metaVal('moveSpeed')) * (cls.heroSpeedMult ? cls.heroSpeedMult() : 1);
+        this.moveSpeed = cls.hero.moveSpeed * (1 + metaVal('moveSpeed')) * (cls.heroSpeedMult ? cls.heroSpeedMult() : 1);
         this.castGlow = Math.max(0, this.castGlow - CAST_GLOW_DECAY * deltaTime);
         const moveX = moveVec.x * this.moveSpeed * deltaTime;
         const moveY = moveVec.y * this.moveSpeed * deltaTime;
@@ -132,6 +133,7 @@ export class Player extends GameObject {
         if (!this.isAlive || gameState.reviveShield > 0) return;
         // 單一下傷害封頂：滿血不會被一下秒掉（後期精英腐屍一爆就超過法師血量），死亡要來自看得到的壓力
         const cls = classDef();
+        if (cls.blockHeroHit && cls.blockHeroHit(this)) return;
         if (cls.heroDamageTakenMult) amount *= cls.heroDamageTakenMult();
         if (gameState.wardTimer > 0) amount *= ALTAR_EFFECTS.ward.mult;
         const lost = Math.min(amount, this.maxHealth * heroHitCap(PLAYER_MAX_HIT_RATIO, HERO_HIT_CAP_MAX.any), this.currentHealth);
@@ -184,6 +186,7 @@ export class Player extends GameObject {
         if (alpha < 1) ctx.globalAlpha = alpha;
         super.draw(ctx);
         ctx.globalAlpha = 1;
+        if (this.isAlive && cls.drawHeroOver) cls.drawHeroOver(ctx, this);
         // 施法瞬間杖頭亮一下
         if (this.isAlive && this.castGlow > 0) {
             const tip = this.staffTip(), g = CAST_GLOW_SIZE * (0.6 + 0.4 * this.castGlow);

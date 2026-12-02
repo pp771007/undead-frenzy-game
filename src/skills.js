@@ -4,18 +4,17 @@ import { gameState } from './state.js';
 import { distanceSq, normalizeVector } from './util.js';
 import { inView } from './view.js';
 import { monsterGrid } from './spatial.js';
-import { spawnFloatText, spawnParticles } from './fx.js';
+import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { ensureMusicPlaying } from './app.js';
-import { FRENZY_SPARK_COLOR, FRENZY_SPARK_SUMMONS } from './render.js';
 import { flashUltChip, updateUI } from './hud.js';
 import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { detonateBonePiles } from './corpse.js';
 import { wailingNova } from './necro-skills.js';
 import { classDef } from './classes.js';
-import { BLACK_HOLE_DELAY, BLACK_HOLE_PULL, BLACK_HOLE_REACH, BLESSINGS, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, RES_AFTERSHOCK_DELAY, RES_AFTERSHOCK_SHARE, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt, novaPushStun, rareLv } from './blessings.js';
-import { classMeta, getNovaCooldown, getNovaDamage, metaVal, novaRadius, stats } from './meta.js';
+import { BLACK_HOLE_DELAY, BLACK_HOLE_PULL, BLACK_HOLE_REACH, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt, novaPushStun } from './blessings.js';
+import { getNovaCooldown, getNovaDamage, metaVal, novaRadius, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -307,7 +306,7 @@ export function tryAutoUltimate() {
 }
 function ultCooldownMult() { return 1 - metaVal('ultMastery'); }
 
-// 新星：一圈傷害。其他效果都是另外的卡（屍爆、狂潮、震波、稀有「魂引／餘震」、傳說「黑洞新星」）
+// 新星：一圈傷害。其他效果都是另外的卡（屍爆、震波、傳說「黑洞新星」）
 export function useNova() {
     const p = gameState.player;
     gameState.run.novas++;
@@ -388,18 +387,10 @@ function novaBlast(share, main) {
     addShake(main ? 7 : 4);
     Sfx.play('nova');
     if (!main) return;
-    if (bl('novaFrenzy')) {
-        gameState.frenzyTimer = c.frenzyDuration + BLESSINGS.novaFrenzy.per * (bl('novaFrenzy') - 1) + classMeta('frenzyTime');
-        // 寫效果不寫招式名：「大軍狂暴」一看就懂是自己的兵變強；兵身上同時冒紫火花（挑一部分，上千隻全冒會塞爆粒子上限）
-        spawnFloatText(p.pos.x, p.pos.y - 34, '大軍狂暴！', '#E1BEE7', 18, 1.1, 'armyFrenzy');
-        const live = gameState.summons, step = Math.max(1, Math.floor(live.length / FRENZY_SPARK_SUMMONS));
-        for (let i = 0; i < live.length; i += step) if (live[i].isAlive) spawnParticles(live[i].pos.x, live[i].pos.y, FRENZY_SPARK_COLOR, 3, 60, 0.5, 3);
-    }
-    if (rareLv('nova') >= 1) gameState.novaPending.push({ t: RES_AFTERSHOCK_DELAY, share: RES_AFTERSHOCK_SHARE, main: false });
     if (bl('corpseBlast')) detonateBonePiles(p.pos);
     if (bl('wailingNova')) wailingNova(dmg * WAILING_NOVA_SHARE);
 }
-// 等著炸的新星（黑洞吸完、餘震）：只在開戰中倒數，波與波之間清掉
+// 等著炸的新星（黑洞吸完）：只在開戰中倒數，波與波之間清掉
 export function updateNovaPending(deltaTime) {
     const list = gameState.novaPending;
     if (!list.length) return;

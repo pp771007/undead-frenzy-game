@@ -24,6 +24,8 @@ export function eyeBlastRadiusMult() { return 1 + EYE_BLAST_RADIUS_STEP * Math.m
 export function soulBoltScale() { return 1 + SOUL_BLADE_SCALE * bl('soulBlade'); }
 // 傳說「噬魂」：魂彈每打中一隻回最大血量的幾成；「大軍無疆」：兵種數量上限乘幾倍
 export const SOUL_LEECH_HP = 0.01, ARMY_BOUNDLESS_MULT = 2;
+// 魂盾：碎掉的魂火幾秒長回一團
+export const SOUL_WARD_REGROW = 5;
 // 破綻凝視：被眼魔打中後幾秒內骷髏打牠比較痛
 export const WEAK_GAZE_TIME = 3;
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
@@ -66,20 +68,19 @@ export const BLESSINGS = {
     auraMight: { school: 'wraith', name: '冥界加持', max: 6, per: 0.12, desc: b => `怨靈光環裡的骷髏、眼魔傷害 +${pct(b.per)}` },
     // totalDesc：暫停選單顯示累積效果時用（「並回滿」只在選的當下成立）
     vitality: { school: 'mage', name: '不死之軀', max: 6, per: 30, desc: b => `法師血量 +${b.per} 並回滿`, totalDesc: b => `法師血量 +${b.per}` },
-    // 魂彈只靠法師流派長（不跟著波數長）
+    // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠這個流派長（不跟著波數長）
     soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 6, per: 0.35, desc: b => `法師魂彈傷害 +${pct(b.per)}，變大顆` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
-    shadowStep: { school: 'mage', name: '幽影步', max: 4, per: 0.08, desc: b => `法師移速 +${pct(b.per)}` },
-    // 新星流派：拿到這個流派的任何一張就學會新星（同兵種流派第一張學會那種兵，不用另外抽大招卡，見 hasUlt）。
+    // 魂盾：沒有大軍替你擋時的保命招。首領的招式扣的是最大血量的幾成，加血量擋不住；擋一下就是整下
+    soulWard: { school: 'mage', name: '魂盾', max: 4, per: 1, desc: b => `身邊多 ${b.per} 團魂火，擋一次傷害，碎了 ${SOUL_WARD_REGROW} 秒長回來` },
+    // 新星：拿到死靈術的任何一張就學會（同兵種流派第一張學會那種兵，不用另外抽大招卡，見 hasUlt）。
     // 新星本身只是一圈傷害，其他效果各是一張卡，每張第 1 級學會、再拿變強。
-    // 大軍越被磨光，地上骨頭越多，屍爆這一派就越能翻盤
-    novaPower: { school: 'nova', name: '新星強化', compound: true, max: 6, per: 0.4, cdPer: 0.08, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
-    // 屍爆、狂潮、震波的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）
-    corpseBlast: { school: 'nova', icon: 'corpseBlast', name: '屍爆', compound: true, max: 5, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '陣亡的兵留下骸骨，新星把它們一起引爆',
-        totalDesc: () => bl('corpseBlast') > 1 ? `新星引爆骸骨，傷害 +${pct((1 + BLESSINGS.corpseBlast.per) ** (bl('corpseBlast') - 1) - 1)}` : '新星引爆陣亡的兵留下的骸骨' },
-    novaFrenzy: { school: 'nova', icon: 'frenzyTime', name: '狂潮', max: 5, per: 1, desc: b => bl('novaFrenzy') ? `大軍狂暴多 ${b.per} 秒` : `新星讓大軍狂暴 ${CONFIG.nova.frenzyDuration} 秒`,
-        totalDesc: () => `新星讓大軍狂暴 ${roundTo2(CONFIG.nova.frenzyDuration + BLESSINGS.novaFrenzy.per * (bl('novaFrenzy') - 1))} 秒` },
-    novaPush: { school: 'nova', name: '震波', max: 5, per: 0.2, desc: b => bl('novaPush') ? `暈住的時間多 ${b.per} 秒` : `新星把怪震飛，並暈住 ${NOVA_PUSH_STUN} 秒`,
+    novaPower: { school: 'mage', name: '新星強化', compound: true, max: 6, per: 0.4, cdPer: 0.08, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
+    // 屍爆、震波的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）。
+    // 魂彈打死的怪越多、大軍陣亡越多，地上骸骨越多，下一發新星就越痛
+    corpseBlast: { school: 'mage', icon: 'corpseBlast', name: '屍爆', compound: true, max: 5, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '死掉的怪和兵留下骸骨，新星把它們一起引爆',
+        totalDesc: () => bl('corpseBlast') > 1 ? `新星引爆骸骨，傷害 +${pct((1 + BLESSINGS.corpseBlast.per) ** (bl('corpseBlast') - 1) - 1)}` : '新星引爆地上的骸骨' },
+    novaPush: { school: 'mage', name: '震波', max: 5, per: 0.2, desc: b => bl('novaPush') ? `暈住的時間多 ${b.per} 秒` : `新星把怪震飛，並暈住 ${NOVA_PUSH_STUN} 秒`,
         totalDesc: () => `新星把怪震飛，並暈住 ${novaPushStun()} 秒` },
     soulHarvest: { school: 'soul', name: '經驗收割', max: 4, per: 0.25, desc: b => `經驗 +${pct(b.per)}` },
     magnet: { school: 'soul', name: '牽引', max: 2, per: 0.6, desc: b => `拾取範圍 +${pct(b.per)}` },
@@ -92,16 +93,16 @@ export const BLESSINGS = {
     giantBones: { school: 'skel', name: '巨骨', legendary: true, max: 1, per: 8, desc: b => `每 ${b.per} 隻骷髏出一隻巨人` },
     // 普通卡的分裂凝視最多多射 3 發；這張是一發打穿一整群
     ricochet: { school: 'eye', name: '跳彈魔眼', legendary: true, max: 1, per: 8, desc: b => `眼魔的彈在怪之間彈射 ${b.per} 次` },
-    blackHole: { school: 'nova', name: '黑洞新星', legendary: true, max: 1, per: BLACK_HOLE_REACH, desc: () => '新星炸開前，先把周圍的怪吸到你身邊' },
+    blackHole: { school: 'mage', name: '黑洞新星', legendary: true, max: 1, per: BLACK_HOLE_REACH, desc: () => '新星炸開前，先把周圍的怪吸到你身邊' },
     // 怨靈附身：怨靈的死變成換來一個打手，怨靈流派從「爆一下」變成「搶一隻怪過來」
     possession: { school: 'wraith', name: '怨靈附身', legendary: true, max: 1, per: POSSESS_TIME, desc: b => `怨靈爆炸時附身身邊最強的一隻怪，牠替你打 ${b.per} 秒（首領不會）` },
-    // 噬魂：法師流派的破格 —— 魂彈打中就回血，沒有大軍的法師也能站在怪堆裡打
+    // 噬魂：死靈術的破格 —— 魂彈打中就回血，沒有大軍的法師也能站在怪堆裡打
     soulLeech: { school: 'mage', name: '噬魂', legendary: true, max: 1, per: SOUL_LEECH_HP, desc: b => `魂彈每打中一隻怪，法師回 ${pct(b.per)} 血` },
     // 大軍無疆：只有亡靈法師的三種兵吃得到（only），其他職業的卡池不放
     armyBoundless: { school: ARMY_SCHOOL, only: 'necro', name: '大軍無疆', legendary: true, max: 1, per: ARMY_BOUNDLESS_MULT, desc: b => `所有兵種的數量上限 ×${b.per}` },
     // ---- 雙流派傳說 ----
     ghostfireBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '冥火骨兵', legendary: true, max: 1, per: GHOSTFIRE_SHARE, desc: () => '怨靈光環裡的骷髏，每一擊都炸出冥火' },
-    wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'nova'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
+    wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
     levelRally: { school: 'soul', name: '魂之號召', legendary: true, needsSummon: true, max: 1, per: 1, desc: () => '每升一級，所有兵種當場補滿' },
     soulShock: { school: 'soul', name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，身邊炸一圈靈魂衝擊，削掉怪 ${pct(SOUL_SHOCK_HP)} 血（首領 ${pct(SOUL_SHOCK_BOSS_HP)}）` },
 };
@@ -137,12 +138,9 @@ export const SCHOOLS = {
     skel: { name: '骷髏', img: 'skeleton_warrior.webp', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒（首領不會）` }] },
     eye: { name: '眼魔', img: 'eye_monster.webp', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
     wraith: { name: '怨靈', img: 'wraith.webp', color: '#80CBC4', rareFx: [{ name: '冥鏈', desc: '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' }] },
-    mage: { name: '法師', img: 'player.webp', color: '#80DEEA', rareFx: [{ name: '魂彈分裂', desc: `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` }] },
-    nova: { name: '新星', icon: 'burst', color: '#CE93D8', rareFx: [{ name: '餘震', desc: '新星放完 1 秒後，原地再炸一次（一半傷害）' }] },
+    mage: { name: '死靈術', img: 'player.webp', color: '#80DEEA', rareFx: [{ name: '魂彈分裂', desc: `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` }] },
     soul: { name: '經驗', icon: 'soulSchool', color: '#B2EBF2', rareFx: [{ name: '魂潮', desc: '每一波打完，地上的經驗全部飛到你身上' }] },
 };
-// 餘震：新星放完幾秒後再炸、傷害是新星的幾成
-export const RES_AFTERSHOCK_DELAY = 1, RES_AFTERSHOCK_SHARE = 0.5;
 export function schoolPoints(school) {
     if (school === ARMY_SCHOOL || school === DUO_SCHOOL || school === UNIT_SCHOOL) return 0;
     let n = 0;
@@ -222,7 +220,7 @@ export function unitOfSchool(s) {
 function summonCardDef(type) { return { ...SUMMON_CARD_DEFAULT, ...(UNIT_TYPES[type].card || {}) }; }
 export function summonCap(type, n) {
     const d = summonCardDef(type), c = d.cap + d.capPer * (n - 1), mod = UNIT_TYPES[type].capMod;
-    return ((mod ? mod(c) : c) + schoolGrowthFlat('armyCap')) * (bl('armyBoundless') ? ARMY_BOUNDLESS_MULT : 1);
+    return (mod ? mod(c) : c) * (bl('armyBoundless') ? ARMY_BOUNDLESS_MULT : 1);
 }
 // 成長全看卡片的職業一個流派會疊到十幾層（召喚卡最多 8 張），補兵間隔每層縮得少一點
 const SCHOOL_EVERY_STACK = 0.95;
@@ -235,13 +233,12 @@ export function unitCardMult(type) {
     const n = unitStacks(type);
     return classDef().cardGrowth && n > 1 ? (1 + SUMMON_STAT_STEP) ** (n - 1) : 1;
 }
-// 不帶兵的流派（亡靈法師的法師、新星；職業的 schoolGrowth）：這個流派的卡每拿一張，卡上第二行那幾項再長一點。
-// 兵種流派每張卡都多兵又加攻擊血量，法師、新星只有卡上那一項的話，只走這一路的人撐不住（自動遊玩：法師卡在第 10 波首領、新星第 16～28 波就倒）。
-// 比例類的大招流派第一張是學會大招，第二張起才算；heroHp 每張都給（選的當下加，見 pickBlessing）
-// 比例類（boltDamage…）用 schoolGrowthMult 讀；armyCap 是每種兵的上限多幾隻，用 schoolGrowthFlat 讀。
+// 不帶兵的流派（亡靈法師的死靈術；職業的 schoolGrowth）：這個流派的卡每拿一張，卡上第二行那幾項再長一點。
+// 兵種流派每張卡都多兵又加攻擊血量，死靈術只有卡上那一項的話，只走這一路的人撐不住（自動遊玩：法師卡在第 10 波首領）。
+// 大招流派第一張是學會大招，第二張起才算
 // 核心戰力（COMPOUND_GROWTH，設定寫 true）跟兵的攻擊血量一樣每張乘 1 + SUMMON_STAT_STEP，射程這種每張加基礎值
-const COMPOUND_GROWTH = new Set(['boltDamage', 'novaDamage']);
-const GROWTH_TEXT = { boltDamage: () => `魂彈傷害 +${pct(SUMMON_STAT_STEP)}`, boltRange: v => `魂彈射程 +${pct(v)}`, novaDamage: () => `新星傷害 +${pct(SUMMON_STAT_STEP)}`, armyCap: v => `每種兵多 ${v} 隻` };
+const COMPOUND_GROWTH = new Set(['spellDamage']);
+const GROWTH_TEXT = { spellDamage: () => `魂彈、新星傷害 +${pct(SUMMON_STAT_STEP)}`, boltRange: v => `魂彈射程 +${pct(v)}` };
 function schoolGrowthOf(school) { return classDef().schoolGrowth && classDef().schoolGrowth[school]; }
 function schoolGrowthStacks(school) {
     const n = schoolPoints(school);
@@ -266,7 +263,7 @@ export function unitGainText(id) {
     // 學會大招的那一張：比例類還不算（見 schoolGrowthStacks），只寫學會什麼和血量
     // 學會大招的那一張還不算成長（見 schoolGrowthStacks）
     if (s === classDef().ultSchool && !hasUlt()) return `學會${ult.name}：${ultEffectText(ult)}`;
-    if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_TEXT[k](v)).join('、');
+    if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_TEXT[k](v)).join('，');
     const type = unitOfSchool(s);
     if (!type) return '';
     const U = UNIT_TYPES[type], n = unitStacks(type);

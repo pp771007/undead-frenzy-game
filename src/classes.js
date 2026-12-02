@@ -8,8 +8,9 @@ import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
 import { EyeMonster, SkeletonWarrior, Wraith } from './units.js';
-import { Projectile, drawNecroWorld } from './necro-skills.js';
-import { pct } from './blessings.js';
+import { Projectile, blockWithSoulWard, drawNecroWorld, drawSoulWard, drawSoulWardOrbit, updateSoulWard } from './necro-skills.js';
+import { bl, pct } from './blessings.js';
+import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 
@@ -40,6 +41,7 @@ export const UNIT_TYPES = {
 //               修練類職業的戰力全在技能等級上，要比召喚類高）；unitLevelMult()：再乘上的倍率（戰士的軍餉）
 //   update(dt)：每格在主角與召喚物之前跑一次；reset()：開新局、讀檔時清掉職業自己的狀態
 //   heroSpeedMult()／heroDamageTakenMult()：主角移速、受到的傷害倍率；onHeroHurt(lostFrac)：主角掉了幾成血
+//   blockHeroHit(p)：回傳 true 就整下擋掉（亡靈法師的魂盾）；drawHeroOver(ctx, p)：畫在主角上面的東西
 //   drawHero(ctx, player)：畫在主角血條之後（怒氣條之類）
 //   saveExtra()／loadExtra(data)：存檔時多存、讀檔重建召喚物後還原的東西
 //   onRunStart()：開新局（不是讀檔）時跑一次，例如開局就帶的兵
@@ -78,22 +80,26 @@ Object.assign(CLASSES, {
         // 用通關後的無盡模式量餘裕：亂選的撐到 27～28 波（剛好過），專心走一條路的撐到 35～45 波，兩者差約 2.5 倍；
         // 照這個把怪物抬到亂選過不了、專心走的還有餘裕
         monsterHpMult: 1.8, monsterAtkMult: 1.85,
-        cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'nova', 'soul'], ultSchool: 'nova',
+        // 三條兵種路線＋一條不靠召喚的死靈術（魂彈、新星、屍爆都在這一派，第一張就學會新星）
+        cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'soul'], ultSchool: 'mage',
         // 不帶兵的流派也跟著卡長：這個流派的卡每拿一張，卡上第二行寫的那幾項再長一點（見 schoolGrowthMult；文字在 GROWTH_TEXT）。
-        // 規則跟兵種流派一樣：每張流派卡，那個流派的核心戰力乘上同一個比例（兵是攻擊血量，法師是魂彈、新星是新星的傷害；
+        // 規則跟兵種流派一樣：每張流派卡，那個流派的核心戰力乘上同一個比例（兵是攻擊血量，死靈術是魂彈和新星的傷害；
         // 寫 true，比例見 blessings.js 的 SUMMON_STAT_STEP），再加一項看得見的成長（兵是數量；射程是每張加基礎值）。
-        // 法師長射程：只走法師的人沒有大軍替他擋，打死他的是停在 190 外射他的血瞳（每發扣最大血量的 8%，加血沒用），魂彈射程 150 打不到牠。
-        // 新星是指揮官：狂潮、屍爆都要有大軍才有用，所以新星卡讓每種兵多一隻（只走新星又沒有兵的話，自動遊玩三局倒兩局）
-        schoolGrowth: { mage: { boltDamage: true, boltRange: 0.08 }, nova: { novaDamage: true, armyCap: 1 } },
+        // 長射程：只走死靈術的人沒有大軍替他擋，打死他的是停在 190 外射他的血瞳（每發扣最大血量的 8%，加血沒用），魂彈射程 150 打不到牠。
+        schoolGrowth: { mage: { spellDamage: true, boltRange: 0.08 } },
+        // 屍爆：死掉的怪也留下骸骨（陣亡的兵在 onSummonDeath 留）
+        onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); },
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
-        attack: (p, dt) => p.shootBolt(dt),
+        attack: (p, dt) => { p.shootBolt(dt); updateSoulWard(p, dt); },
+        blockHeroHit: p => blockWithSoulWard(p),
+        drawHeroUnder: (ctx, p) => drawSoulWardOrbit(ctx, p),
+        drawHeroOver: (ctx, p) => drawSoulWard(ctx, p),
         drawWorld: (ctx) => drawNecroWorld(ctx),
         ultimate: { name: '新星', icon: 'burst', hint: '新星：炸開身邊的怪', use: () => useNova() },
         metaUpgrades: {
             summonHp: META_SUMMON_HP,
             // 大軍源源不絕：陣亡的兵補得更快（見 summonEvery）。三種兵都吃得到，不會替玩家決定第一種兵挑哪個
             summonRefill: { icon: 'summonRefill', name: '補兵速度', max: 5, per: 0.05, costBase: 30, desc: m => `補兵間隔 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
-            frenzyTime: { icon: 'frenzyTime', name: '大軍狂暴時間', max: 4, per: 0.5, costBase: 30, desc: m => `新星的大軍狂暴 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
             // 解鎖傳說（unlock）：最破格的幾張傳說要買了才會出現在卡池。玩越久、一局能湊出的搭配越多，金幣也有長期的用處；
             // 沒解鎖的也還有九張傳說可抽（見 draft.js 的 blessingInClass）
             unlockArmyBoundless: { icon: 'armyBoundless', name: '大軍無疆', unlock: 'armyBoundless', max: 1, per: 1, costBase: 200, desc: () => '傳說「大軍無疆」加入卡池' },
