@@ -238,56 +238,59 @@ export class NovaEffect extends TimedEffect {
     }
 }
 
-// 新星的爆炸：中心一閃、一圈光束往外射、粗的震波環推出去，後面跟一道淡的第二波，地上一片光跟著擴散。
+// 新星的爆炸：像行星環 —— 三條寬窄不一、中間留空隙的同心光環一起往外擴，環上散著跟著轉的碎光點，中心只閃一下。
+// 環維持正圓不壓扁：外緣就是新星打得到的地方，怪被環掃到那一刻才扣血（見 novaBlast 的 ringReach）。
 // 共用的 NovaEffect 只是一個圈（怨靈脈衝、復活這些小招也用它），大招要一眼看得出「這是大招」
-const NOVA_BLAST_TIME = 0.75, NOVA_BLAST_EASE = 3, NOVA_BLAST_RAYS = 16;
-const NOVA_BLAST_COLORS = { ground: '156, 39, 176', ring: '206, 147, 216', light: '243, 229, 245', core: '255, 255, 255' };
+const NOVA_BLAST_TIME = 0.75, NOVA_BLAST_EASE = 3;
+const NOVA_BLAST_COLORS = { band: '206, 147, 216', inner: '225, 190, 231', light: '243, 229, 245', core: '255, 255, 255' };
+// 三條環：在主環半徑的幾成、多寬（剛炸開時；越擴越細）、亮度
+const NOVA_RINGS = [{ at: 1, w: 12, a: 1 }, { at: 0.85, w: 6, a: 0.75 }, { at: 0.72, w: 3.5, a: 0.55 }];
+const NOVA_DEBRIS = 42, NOVA_DEBRIS_SPIN = 0.7, NOVA_FLASH_TIME = 0.22;
 class NovaBlastEffect extends TimedEffect {
     constructor(pos, radius, colors) {
         super(pos, NOVA_BLAST_TIME);
         this.radius = radius;
         this.colors = colors;
-        this.spin = Math.random() * Math.PI;
+        // 碎光點：每顆落在三條環的其中一條附近，角度、大小各自不同
+        this.debris = Array.from({ length: NOVA_DEBRIS }, () => {
+            const ring = NOVA_RINGS[Math.floor(Math.random() * NOVA_RINGS.length)];
+            return { a: Math.random() * Math.PI * 2, at: ring.at + (Math.random() - 0.5) * 0.06, s: 1.2 + Math.random() * 1.8 };
+        });
     }
     draw(ctx) {
         if (!this.isAlive) return;
         const t = 1 - this.life / this.duration, C = this.colors, { x, y } = this.pos, R = this.radius;
         const r = R * (1 - Math.pow(1 - t, NOVA_BLAST_EASE)), fade = 1 - t;
         ctx.save();
-        ctx.fillStyle = `rgba(${C.ground}, ${(0.32 * fade).toFixed(2)})`;
+        // 環帶之間一層很淡的光，讓三條環看起來是同一片環
+        const body = ctx.createRadialGradient(x, y, r * 0.66, x, y, r);
+        body.addColorStop(0, `rgba(${C.band}, 0)`);
+        body.addColorStop(0.75, `rgba(${C.band}, ${(0.16 * fade).toFixed(2)})`);
+        body.addColorStop(1, `rgba(${C.band}, 0)`);
+        ctx.fillStyle = body;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        if (t < 0.35) {
-            const f = 1 - t / 0.35, cr = R * (0.25 + 0.35 * t / 0.35);
+        if (t < NOVA_FLASH_TIME) {
+            const f = 1 - t / NOVA_FLASH_TIME, cr = R * 0.3;
             const g = ctx.createRadialGradient(x, y, 0, x, y, cr);
             g.addColorStop(0, `rgba(${C.core}, ${f.toFixed(2)})`);
-            g.addColorStop(0.45, `rgba(${C.light}, ${(0.8 * f).toFixed(2)})`);
-            g.addColorStop(1, `rgba(${C.ring}, 0)`);
+            g.addColorStop(1, `rgba(${C.light}, 0)`);
             ctx.fillStyle = g;
             ctx.beginPath(); ctx.arc(x, y, cr, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = `rgba(${C.light}, ${(0.9 * fade).toFixed(2)})`;
-        ctx.lineWidth = 1 + 3.5 * fade;
-        ctx.beginPath();
-        for (let i = 0; i < NOVA_BLAST_RAYS; i++) {
-            const a = this.spin + i / NOVA_BLAST_RAYS * Math.PI * 2 + t * 0.4;
-            // 光束從震波環往外射（畫在環裡面會像車輪的輻條）
-            const r0 = r * 0.92, r1 = r * (1.12 + (i % 2 ? 0.14 : 0.3) * fade);
-            ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
-            ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+        for (const ring of NOVA_RINGS) {
+            const rr = r * ring.at;
+            ctx.strokeStyle = `rgba(${ring.at === 1 ? C.band : C.inner}, ${(ring.a * fade).toFixed(2)})`;
+            ctx.lineWidth = 1 + ring.w * fade;
+            ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke();
         }
-        ctx.stroke();
-        ctx.strokeStyle = `rgba(${C.ring}, ${fade.toFixed(2)})`;
-        ctx.lineWidth = 2 + 13 * fade;
+        // 主環中間一條亮線：環的最前緣，看得出打到哪裡
+        ctx.strokeStyle = `rgba(${C.core}, ${(0.9 * fade).toFixed(2)})`;
+        ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = `rgba(${C.core}, ${(0.85 * fade).toFixed(2)})`;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(x, y, r * 0.97, 0, Math.PI * 2); ctx.stroke();
-        const t2 = (t - 0.18) / 0.82;
-        if (t2 > 0) {
-            ctx.strokeStyle = `rgba(${C.ring}, ${(0.6 * (1 - t2)).toFixed(2)})`;
-            ctx.lineWidth = 5 * (1 - t2) + 1;
-            ctx.beginPath(); ctx.arc(x, y, R * 0.8 * (1 - Math.pow(1 - t2, 2)), 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = `rgba(${C.light}, ${fade.toFixed(2)})`;
+        for (const d of this.debris) {
+            const a = d.a + t * NOVA_DEBRIS_SPIN, dr = r * d.at;
+            ctx.beginPath(); ctx.arc(x + Math.cos(a) * dr, y + Math.sin(a) * dr, d.s * (0.6 + 0.4 * fade), 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
     }
