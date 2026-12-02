@@ -47,6 +47,9 @@ const BOSS_FIRST_MOVE_DELAY = 1.5;
 const BOSS_FIRST_CD = 0.5;
 // 打主角的比例照第幾隻首領打折：第一隻首領要讓第一次碰到的人學得會躲
 const BOSS_TIER_HIT = [0.7, 0.85, 1];
+// 血量也照第幾隻首領打折：第一隻要拿來學怎麼打，不是比耐心。開局卡少的打法（只走死靈術、手上沒有多射的卡）
+// 不打折時第一隻要打兩分多鐘（自動遊玩、局外點滿；走骷髏約 40 秒）
+const BOSS_TIER_HP = [0.75, 0.9, 1];
 const BOSS_AIM_LEN = 150;            // 彈幕前搖時畫出來的彈道線多長
 const BOSS_FINAL_PHASE = 3;
 // 第 1、2、3 階段的節奏倍率：招式冷卻、兩招之間的空檔、彈幕間隔都除以它
@@ -60,7 +63,7 @@ export class BossMonster extends Monster {
     constructor(x, y, waveNumber, config) {
         super(x, y, config, waveNumber, false);
         this.tier = Math.max(1, Math.floor(waveNumber / CONFIG.wave.bossEvery));
-        this.maxHealth = this.currentHealth = Math.round(this.maxHealth * runMods().bossHpMult * (1 + BOSS_HP_PER_TIER * this.tier));
+        this.maxHealth = this.currentHealth = Math.round(this.maxHealth * runMods().bossHpMult * (1 + BOSS_HP_PER_TIER * this.tier) * BOSS_TIER_HP[Math.min(this.tier, BOSS_TIER_HP.length) - 1]);
         this.attack *= 1 + BOSS_ATK_PER_TIER * this.tier;
         this.spawnedAt = worldTime;
         this.phase = 1;

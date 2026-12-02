@@ -17,8 +17,8 @@ export const CONFIG = {
         baseHealth: 50, baseMoveSpeed: 110, radius: 12, color: '#03A9F4',
         imageName: 'player', imgScaleMultiplier: 4,
         // 法師自己會打：每 boltInterval 秒對 boltRange 內最近的怪射一顆靈魂彈。只靠死靈術的卡長（亡靈法師不跟著波數長）。
-        // 走兵種路線時只是補刀；走死靈術時是主武器：傷害低到第一隻首領要打兩三分鐘的話（3.5 時自動遊玩量到 70～190 秒，
-        // 走骷髏約 40 秒），一局拖到 18 分鐘以上
+        // 走兵種路線時只是補刀；走死靈術時是主武器。4.5（3.5 時第一隻首領要打兩三分鐘）。
+        // 6.5 量過不要：首領沒有變快打，倒是局外沒點的人從第 5 波撐到第 20 波（局外就沒分量了）
         boltDamage: 4.5, boltInterval: 0.65, boltRange: 150,
         // 魂火骷髏：從法杖頂端扇形射出、彎過去追目標（見 Projectile 的 homing），飛行中加速
         bolt: { projectileRadius: 5, projectileColor: '#7FF0F0', projectileSpeed: 240, boltStyle: 'soul' },
