@@ -80,6 +80,8 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
     };
 }, [POLICY, CLASS, PICK, META, FOCUS, CURSE, ENDLESS]);
 
+// GOD=1：主角不會受傷。只拿來量「打完整局的收入、升級節奏」這種跟死不死無關的曲線，不能拿來判斷難度
+if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDamage = function () { return 0; }; });
 // 機器人每一格做的事（選卡、走位、updateGame、記數據），回傳 null 表示還沒結束。快轉時一次跑很多格；錄影時跟著畫面一格一格跑
 await page.evaluate(() => {
     window.__botStep = (DT) => {
@@ -132,6 +134,9 @@ await page.evaluate(() => {
             if (!gameState.betweenWaves && (!B.cur || B.cur.wave !== gameState.currentWave)) B.cur = { wave: gameState.currentWave, start: B.t, minHp: 1, dmg: 0, peak: 0, ev: gameState.waveEvent, army0: gameState.summons.length, summoned0: summonedTotal() };
             if (gameState.betweenWaves && B.cur && !B.cur.end) {
                 B.cur.end = B.t; B.cur.dur = +(B.cur.end - B.cur.start).toFixed(1); B.cur.summons = gameState.summons.length;
+                // 到這一波結束為止總共拿了多少經驗、幾級：拿來對升級門檻（xpToNext）跟收入曲線
+                let xpSum = gameState.xp; for (let l = 1; l < gameState.heroLevel; l++) xpSum += xpToNext(l);
+                B.cur.xp = Math.round(xpSum); B.cur.lv = gameState.heroLevel;
                 const lost = B.cur.army0 + (summonedTotal() - B.cur.summoned0) - gameState.summons.length;
                 B.cur.lost = Math.max(0, lost) / Math.max(1, B.cur.army0);
                 B.waves.push(B.cur);
@@ -219,7 +224,7 @@ await page.evaluate(() => {
                     let necroBusy = false;
                     if (runClass() === 'necro' && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
                         // ORB_R 內的經驗球會把方向往那邊拉（邊繞邊撿，真人不會讓經驗留在地上）；首領的危險度算 BOSS_W 倍
-                        const ORB_IDLE_R = 300, KITE_R = 150, KITE_DIRS = 16, KITE_KEEP_DIR = 0.25, RANGED_FOE = 100, ORB_R = 140, ORB_W = 0.08, ORB_CAP = 1.2, BOSS_W = 2;
+                        const ORB_IDLE_R = 300, KITE_R = 150, KITE_DIRS = 16, KITE_KEEP_DIR = 0.25, RANGED_FOE = 100, ORB_R = 140, ORB_W = 0.2, ORB_CAP = 2, BOSS_W = 2;
                         const melee = [];
                         let ranged = null, rd = Infinity;
                         for (const m of gameState.monsters) {
@@ -277,6 +282,8 @@ await page.evaluate(() => {
             while (B.hpHist.length && B.hpHist[0][0] < B.t - BURST_SECONDS) B.hpHist.shift();
             if (B.cur && !gameState.betweenWaves) { B.cur.minHp = Math.min(B.cur.minHp, p.currentHealth / p.maxHealth); B.cur.peak = Math.max(B.cur.peak, gameState.monsters.length); }
             B.maxArmy = Math.max(B.maxArmy || 0, gameState.summons.length);
+            // 每升一級記下時間：看升級節奏平不平均（有沒有一段很久不升、又一次連跳好幾級）
+            if (gameState.heroLevel !== B.lastLv) { (B.levels ||= []).push(+B.t.toFixed(1)); B.lastLv = gameState.heroLevel; }
             // 一波打超過 STUCK_SECONDS 秒當成卡關：記下場上剩什麼、離法師多遠、在打誰
             if (B.cur && !gameState.betweenWaves && B.t - B.cur.start > STUCK_SECONDS) {
                 // queue：還沒出場的怪（countRemainingMonsters 也算它們）；tgtD：牠跟牠的目標隔多遠；near：離牠最近的召喚物多遠、那隻在幹嘛
@@ -333,7 +340,7 @@ for (;;) {
 const out = await page.evaluate(() => ({
     waves: window.__bot.waves, t: window.__bot.t, wonEndless: !!window.__bot.won, wave: gameState.currentWave, stuck: window.__bot.stuck,
     killedBy: gameState.killedBy && gameState.killedBy.config && gameState.killedBy.config.type,
-    souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
+    levels: window.__bot.levels || [], souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
     units: Object.fromEntries(Object.entries(gameState.units).filter(([, u]) => u.count || u.level).map(([t, u]) => [t, `${u.count}@L${u.level}`])),
     hero: Math.round(gameState.player.maxHealth),
@@ -357,6 +364,12 @@ console.log('BUILD', out.build);
 if (!r.won) console.log('BURST', out.burst, JSON.stringify(out.lastHits));
 console.log('HURT', JSON.stringify(out.hurt));
 console.log('SOULS', JSON.stringify(out.souls));
+// 升級節奏：每一級花幾秒；最長的空窗、同一秒內連升幾級
+{
+    const gaps = out.levels.slice(1).map((t, i) => +(t - out.levels[i]).toFixed(1));
+    const burst = Math.max(0, ...out.levels.map(t => out.levels.filter(u => Math.abs(u - t) < 1).length));
+    console.log('LEVELS', `n=${out.levels.length} avgGap=${(gaps.reduce((a, b) => a + b, 0) / Math.max(1, gaps.length)).toFixed(1)}s maxGap=${Math.max(0, ...gaps)}s maxBurst=${burst}`, JSON.stringify(gaps));
+}
 console.log('UNITS', JSON.stringify(out.units), 'heroMaxHp', out.hero);
 console.log('RELICS', JSON.stringify(out.relics), 'blessings', Object.values(out.blessings).reduce((a, b) => a + b, 0));
 console.log('ACHV', out.achv.length, out.achv.join(' '), 'maxArmy', out.maxArmy);
@@ -364,7 +377,7 @@ console.log('ACHV', out.achv.length, out.achv.join(' '), 'maxArmy', out.maxArmy)
 console.log('KILLS', JSON.stringify(out.kills));
 console.log('RARE_TIERS', JSON.stringify(out.rareTiers), JSON.stringify(out.blessings));
 console.log('wave\tdur\tminHp\tdmg\tpeakMon\tsummons\tlost\tevent');
-for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || ''].join('\t'));
+for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv}`].join('\t'));
 // 遊戲自己記的對局紀錄（玩家在設定畫面複製出來的就是這一份）：拿來跟真人的局逐欄對照
 console.log('RUNLOG');
 console.log(await page.evaluate(() => formatRunLog(gameState.gameOver ? loadRunLogs().slice(-1)[0] : finishRunLog('quit'))));
