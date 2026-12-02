@@ -8,7 +8,7 @@ import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
 import { EyeMonster, SkeletonWarrior, Wraith } from './units.js';
-import { Projectile, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaGauge, updateBoneWard } from './necro-skills.js';
+import { Projectile, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaGauge, drawNovaRange, updateBoneWard } from './necro-skills.js';
 import { bl, pct } from './blessings.js';
 import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
@@ -94,6 +94,7 @@ Object.assign(CLASSES, {
         blockHeroHit: p => blockWithBoneWard(p),
         drawHeroUnder: (ctx, p) => { drawNovaGauge(ctx, p); drawBoneWardOrbit(ctx, p); drawBoneWard(ctx, p, false); },
         drawHeroOver: (ctx, p) => drawBoneWard(ctx, p, true),
+        drawGround: (ctx) => drawNovaRange(ctx),
         drawWorld: (ctx) => drawNecroWorld(ctx),
         // 新星是死靈術的主力，冷卻畫在主角腳下（一格一秒，見 drawNovaGauge），不放左上角：眼睛本來就盯著主角
         ultimate: { name: '新星', icon: 'burst', hint: '新星：炸開身邊的怪', use: () => useNova(), onHero: true },
