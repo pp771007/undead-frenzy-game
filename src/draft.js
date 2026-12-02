@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, rareLv, refreshRareTiers, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { metaVal, stats } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -42,11 +42,10 @@ function blessingInClass(id) {
     if (BLESSINGS[id].needsSummon && !classCanSummon()) return false;
     // needsUlt：只對大招有用的卡（化身時間…），拿到大招卡之前抽到等於空卡
     if ((BLESSINGS[id].needsUlt || s === classDef().ultSchool) && !hasUlt()) return false;
-    if (s === DUO_SCHOOL) return BLESSINGS[id].duo.every(d => classDef().schools.includes(d) && rareLv(d) >= 1);
+    if (s === DUO_SCHOOL) return BLESSINGS[id].duo.every(d => classDef().schools.includes(d) && !unitSchoolLocked(d));
     return s === ARMY_SCHOOL || classDef().schools.includes(s);
 }
-// 兵種流派（骷髏、巨熊…）：那種兵的召喚卡還沒學，整條流派（祝福、稀有、傳說）都不出，抽到等於空卡。
-// 雙流派傳說不用另外擋：它要兩邊的稀有祝福都拿到才出，稀有祝福已經被這裡擋住
+// 兵種流派（骷髏、巨熊…）：那種兵的召喚卡還沒學，整條流派（祝福、稀有、傳說）都不出，抽到等於空卡；雙流派傳說兩邊各看一次
 // 成長全看卡片的職業不鎖：拿那個流派的卡就學會那種兵
 function unitSchoolLocked(s) {
     if (classDef().cardGrowth) return false;

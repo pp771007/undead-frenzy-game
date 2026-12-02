@@ -27,8 +27,7 @@ export const pct = (v) => `${Math.round(v * 100)}%`;
 // 堅甲、嗜魂不歸骷髏流派：說明寫的是「召喚物」，掛骷髏頭像會讓人以為只對骷髏有效
 // 七個職業都抽得到的東西（全軍、靈魂流派、永久強化、成就）名字不要用亡靈法師的用語（骨、亡者、新星…）
 export const ARMY_SCHOOL = 'army';
-// 雙流派傳說：祝福寫 duo: [流派A, 流派B]，兩個流派的稀有祝福都拿到了才會出現。
-// 不算進任何一個流派的層數；抽傳說時權重拉滿，湊到兩條路的人首領波幾乎一定看得到
+// 雙流派傳說：祝福寫 duo: [流派A, 流派B]，跟其他傳說一樣隨機出。不算進任何一個流派的層數
 export const DUO_SCHOOL = 'duo';
 // 詛咒疊出來的整局乘數（見 runMods）
 export const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'speedMult', 'eliteMult', 'bossHpMult'];
@@ -78,7 +77,7 @@ export const BLESSINGS = {
     eliteHunter: { school: 'nova', name: '精英獵手', legendary: true, max: 1, per: 1, desc: () => '擊殺精英怪時新星冷卻歸零' },
     // 怨靈附身：怨靈的死變成換來一個打手，怨靈流派從「爆一下」變成「搶一隻怪過來」
     possession: { school: 'wraith', name: '怨靈附身', legendary: true, max: 1, per: POSSESS_TIME, desc: b => `怨靈爆炸時附身身邊最強的一隻怪，牠替你打 ${b.per} 秒（首領不會）` },
-    // ---- 雙流派傳說（兩個流派都到 3 層才出現）----
+    // ---- 雙流派傳說 ----
     ghostfireBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '冥火骨兵', legendary: true, max: 1, per: GHOSTFIRE_SHARE, desc: () => '怨靈光環裡的骷髏，每一擊都炸出冥火' },
     soulGaze: { school: DUO_SCHOOL, duo: ['eye', 'mage'], name: '靈視', legendary: true, max: 1, per: SOUL_GAZE_CHANCE, desc: b => `眼魔每次射擊有 ${pct(b.per)} 機率多射出一發法師的魂彈` },
     wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'nova'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },

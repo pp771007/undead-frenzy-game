@@ -131,7 +131,7 @@ Object.assign(BLESSINGS, {
     batFrenzy: { school: 'bats', name: '連咬', legendary: true, max: 1, per: 2, desc: b => `蝙蝠每次咬 ${b.per} 下` },
     // 月狼：夜裡從遠程換成近戰，狼化流派的「入夜變強」推到底
     moonWolf: { school: 'werewolf', name: '月狼', legendary: true, max: 1, per: MOONWOLF_LEECH, desc: b => `入夜時飛刃換成扇形爪擊，吸血 ×${b.per}、移速 +${pct(MOONWOLF_SPEED - 1)}` },
-    // ---- 雙流派傳說（兩個流派都到 3 層才出現）----
+    // ---- 雙流派傳說 ----
     bloodBond: { school: DUO_SCHOOL, duo: ['bloodmagic', 'kin'], name: '血之紐帶', legendary: true, max: 1, per: BLOOD_BOND_HEAL, desc: b => `血爆時，範圍裡的眷屬回 ${pct(b.per)} 血` },
     batGuard: { school: DUO_SCHOOL, duo: ['bats', 'undying'], name: '蝠群護主', legendary: true, max: 1, per: BAT_GUARD_CUT, desc: b => `身邊有蝙蝠時，牠替你擋下 ${pct(b.per)} 的傷害` },
     wolfEmbrace: { school: DUO_SCHOOL, duo: ['werewolf', 'kin'], name: '狼群初擁', legendary: true, max: 1, per: 1, desc: () => '入夜時，你親手打倒的怪一定轉化成眷屬' },

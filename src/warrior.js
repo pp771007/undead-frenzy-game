@@ -158,7 +158,7 @@ Object.assign(BLESSINGS, {
     // 延長的話跟「熊皮戰士」（不虛脫）、戰意疊在一起幾乎整局無敵（自動遊玩只走狂戰時 6 局全勝，別的流派兩成）
     unbreakable: { school: 'berserk', name: '刀槍不入', legendary: true, max: 1, per: 1, desc: () => '狂怒中血量不會掉到 1 以下（狂怒結束時剩多少就是多少）' },
     bloodRush: { school: 'berserk', name: '狂戰之血', legendary: true, max: 1, per: BLOOD_RUSH_PER_KILL, desc: b => `狂怒中大劍每砍死一隻怪，狂怒多 ${b.per} 秒` },
-    // ---- 雙流派傳說（兩個流派都到 3 層才出現）----
+    // ---- 雙流派傳說 ----
     shieldFury: { school: DUO_SCHOOL, duo: ['shieldwall', 'berserk'], name: '盾怒', legendary: true, max: 1, per: 4, desc: b => `盾兵每擋下一次攻擊，你的怒氣 +${b.per}` },
     marchingTestudo: { school: DUO_SCHOOL, duo: ['shieldwall', 'legion'], name: '移動龜甲', legendary: true, max: 1, per: 1, desc: () => '龜甲陣在移動中也生效' },
     furyVolley: { school: DUO_SCHOOL, duo: ['crossbow', 'berserk'], name: '怒射', legendary: true, max: 1, per: 2, desc: b => `你狂怒時，弩手每次多射 ${b.per} 支` },

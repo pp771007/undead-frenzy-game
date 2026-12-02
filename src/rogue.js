@@ -128,7 +128,7 @@ Object.assign(BLESSINGS, {
     // 移形換影：影子變成刺客的傳送點，影子養在目標附近就能一直貼身伏擊
     shadowSwap: { school: 'shadowschool', name: '移形換影', legendary: true, max: 1, per: SWAP_EVERY, desc: b => `影子撲向目標；每 ${b.per} 秒你和最近目標的影子換位，拿到伏擊` },
     shadowBurst: { school: 'shadowschool', name: '影爆', legendary: true, max: 1, per: 1, desc: () => '影子時間到消失時炸開，炸傷身邊的怪' },
-    // ---- 雙流派傳說（兩個流派都到 3 層才出現）----
+    // ---- 雙流派傳說 ----
     poisonAmbush: { school: DUO_SCHOOL, duo: ['assassination', 'venomschool'], name: '淬毒匕首', legendary: true, max: 1, per: 1, desc: () => '伏擊的那一刀把毒直接疊滿' },
     smokeShades: { school: DUO_SCHOOL, duo: ['shadowschool', 'smoke'], name: '煙中影', legendary: true, max: 1, per: 1, desc: () => '每放出一團煙，煙裡就站起一個影子' },
     bountyChain: { school: DUO_SCHOOL, duo: ['intel', 'assassination'], name: '連環懸賞', legendary: true, max: 1, per: 1, desc: () => '目標一倒下，馬上標記下一個（不用等）' },
