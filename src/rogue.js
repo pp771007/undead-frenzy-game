@@ -8,7 +8,12 @@
 import { getIconImage, iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, BossMonster, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, camera, classMeta, distanceSq, dropSouls, formatNumberK, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, inView, introduceOnce, metaVal, monsterGrid, onSummonDeath, pct, rareLv, ringReach, runMods, spawnFloatText, spawnParticles, stats, turnMonster, updateUI, view } from './game.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, dropSouls, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, introduceOnce, metaVal, onSummonDeath, pct, rareLv, ringReach, runMods, stats, turnMonster, updateUI } from './game.js';
+import { Sfx } from './sfx.js';
+import { spawnFloatText, spawnParticles } from './fx.js';
+import { monsterGrid } from './spatial.js';
+import { camera, inView, view } from './view.js';
+import { distanceSq, formatNumberK } from './util.js';
 import { CONFIG } from './config.js';
 
 const ROGUE = {

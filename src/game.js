@@ -5,9 +5,12 @@ import { registerServiceWorker, showVersion } from './app-update.js';
 import { CONFIG } from './config.js';
 import { CLASSES } from './registry.js';
 import { advanceWorld, frameNo, gameState, inputState, meta, setGameState, setInputState, worldTime } from './state.js';
+import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
+import { CULL_MARGIN, camera, canvas, ctx, inView, view } from './view.js';
+import { AVOID_RECALC_FRAMES, GRID_CELL, GRID_KEY_STRIDE, MAX_AVOID_NEIGHBORS, MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES, MONSTER_SEEK_MAX, TARGET_SEARCH_FRAMES, eyeTargetCounts, monsterGrid, nextAvoidSlot, rebuildEyeTargetCounts, summonCoarseGrid, summonGrid, wraithGrid } from './spatial.js';
+import { SPARK_DRAW_SCALE, SPARK_END_SIZE, ambientEffectCap, getSparkSprite, particleCap, spawnFloatText, spawnParticles } from './fx.js';
+import { Sfx } from './sfx.js';
 
-const canvas = document.getElementById('gameCanvas');
-export const ctx = canvas.getContext('2d');
 
 // ---------- 畫面與鏡頭：畫布鋪滿整個螢幕，鏡頭跟著法師，地圖無限延伸 ----------
 // 不管手機直拿還是電腦橫放，畫面裡看得到的世界面積都差不多是 VIEW_AREA（世界單位²），
@@ -23,8 +26,6 @@ const CAMERA_FOLLOW = 6;
 const CAMERA_LEAD = 70;
 const CAMERA_LEAD_FOLLOW = 2.5;
 const cameraLead = { x: 0, y: 0 };
-export const view = { cssW: 600, cssH: 400, dpr: 1, unitPx: 1, zoom: 1, w: 600, h: 400 };
-export const camera = { x: -300, y: -200 };
 function resizeCanvas() {
     const vv = window.visualViewport;
     const cssW = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
@@ -67,11 +68,6 @@ function updateCamera(deltaTime, moveVec) {
     }
     camera.x += (tx - view.w / 2 - camera.x) * k;
     camera.y += (ty - view.h / 2 - camera.y) * k;
-}
-const CULL_MARGIN = 80;
-export function inView(pos) {
-    return pos.x > camera.x - CULL_MARGIN && pos.x < camera.x + view.w + CULL_MARGIN &&
-        pos.y > camera.y - CULL_MARGIN && pos.y < camera.y + view.h + CULL_MARGIN;
 }
 
 const $id = (id) => document.getElementById(id);
@@ -1099,8 +1095,6 @@ async function loadAllImages() {
 }
 
 
-export function distanceSq(pos1, pos2) { const dx = pos1.x - pos2.x; const dy = pos1.y - pos2.y; return dx * dx + dy * dy; }
-export function normalizeVector(vec) { const mag = Math.sqrt(vec.x * vec.x + vec.y * vec.y); if (mag === 0) return { x: 0, y: 0 }; return { x: vec.x / mag, y: vec.y / mag }; }
 // 怪物從目前畫面外圍一圈生出來
 const SPAWN_MARGIN = 40;
 function getRandomPositionOutsideView() {
@@ -1114,28 +1108,11 @@ function getRandomPositionOutsideView() {
         default: return { x: left, y: randomInRange(top, bottom) };
     }
 }
-export function randomInRange(min, max) { return Math.random() * (max - min) + min; }
 function getRandomSpawnPosNearPlayer(radius = 30) {
     const angle = Math.random() * Math.PI * 2;
     const distance = Math.random() * radius;
     const c = gameState.player ? gameState.player.pos : { x: 0, y: 0 };
     return { x: c.x + Math.cos(angle) * distance, y: c.y + Math.sin(angle) * distance };
-}
-// 畫面上的數字一律走這裡：血量、回血、扣血、靈魂、結晶、費用、獎勵……
-// 遊戲裡的數值多半是小數（吸血、每秒回血、按比例扣血），直接塞進字串會印出 +1.3149999999999977
-export function formatNumberK(num) {
-    num = Math.round(num);
-    if (num < 1000) {
-        return num.toString();
-    }
-    const kNum = num / 1000;
-    let formatted = kNum.toFixed(2);
-    if (formatted.endsWith('.00')) {
-        formatted = formatted.substring(0, formatted.length - 3);
-    } else if (formatted.endsWith('0')) {
-        formatted = formatted.substring(0, formatted.length - 1);
-    }
-    return formatted + 'K';
 }
 
 // ---------- 縮好尺寸的貼圖快取（含受擊閃白、精英金光、腐屍綠） ----------
@@ -1291,328 +1268,7 @@ function renderAuraLayer() {
     for (const w of auraCells.values()) w.drawAura(g, scale, auraLayerOrigin.x, auraLayerOrigin.y);
 }
 
-// ---------- 空間格子：「找附近的怪 / 召喚物」只查附近格子，不用每隻跟全部比 ----------
-// 召喚物上千隻時，每隻跟每隻比對是平方成長；每格開始時把單位分進格子，查詢只看半徑涵蓋的格子。
-// 地圖無限延伸，所以格子用雜湊表存（只存有東西的格子）。
-const GRID_KEY_OFFSET = 32768;
-const GRID_KEY_STRIDE = 65536;
-// 找最近目標時最多往外找幾圈；超過就當作附近沒有
-const MAX_NEAREST_RINGS = 40;
-class SpatialGrid {
-    constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); }
-    key(cx, cy) { return (cx + GRID_KEY_OFFSET) * GRID_KEY_STRIDE + (cy + GRID_KEY_OFFSET); }
-    cellAt(cx, cy) { return this.map.get(this.key(cx, cy)); }
-    rebuild(items) {
-        for (const arr of this.map.values()) { arr.length = 0; this.pool.push(arr); }
-        this.map.clear();
-        this.sharedNearest.clear();
-        this.sharedAny.clear();
-        for (let i = 0; i < items.length; i++) {
-            const it = items[i];
-            // 潛行中的單位不放進格子：召喚物找目標、範圍傷害都看不到它（新星直接掃全部怪物，照樣打得到）
-            if (!it.isAlive || it.stealthed) continue;
-            const k = this.key(this.cx(it.pos.x), this.cy(it.pos.y));
-            let arr = this.map.get(k);
-            if (!arr) { arr = this.pool.pop() || []; this.map.set(k, arr); }
-            arr.push(it);
-        }
-    }
-    cx(x) { return Math.floor(x / this.cell); }
-    cy(y) { return Math.floor(y / this.cell); }
-    // fn 回傳 true 就提早結束；回傳值表示有沒有提早結束
-    forEachInRadius(pos, r, fn) {
-        const x0 = this.cx(pos.x - r), x1 = this.cx(pos.x + r);
-        const y0 = this.cy(pos.y - r), y1 = this.cy(pos.y + r);
-        for (let y = y0; y <= y1; y++) {
-            for (let x = x0; x <= x1; x++) {
-                const cell = this.cellAt(x, y);
-                if (!cell) continue;
-                for (let i = 0; i < cell.length; i++) if (fn(cell[i])) return true;
-            }
-        }
-        return false;
-    }
-    // 先看自己那一格、再看周圍 8 格；fn 回傳 true 就停。給「擠成一團時只參考最近幾個」用
-    forEachNearCenterFirst(pos, fn) {
-        const cx = this.cx(pos.x), cy = this.cy(pos.y);
-        const scan = (x, y) => {
-            const cell = this.cellAt(x, y);
-            if (!cell) return false;
-            for (let i = 0; i < cell.length; i++) if (fn(cell[i])) return true;
-            return false;
-        };
-        if (scan(cx, cy)) return;
-        for (let i = 0; i < NEIGHBOR_OFFSETS.length; i++) {
-            if (scan(cx + NEIGHBOR_OFFSETS[i][0], cy + NEIGHBOR_OFFSETS[i][1])) return;
-        }
-    }
-    anyWithin(pos, r) {
-        const rSq = r * r;
-        return this.forEachInRadius(pos, r, it => it.isAlive && distanceSq(pos, it.pos) <= rSq);
-    }
-    // 「附近有沒有」的共用版，規則同 nearestShared（怨靈的光環開關用：上百隻擠在同幾格，每隻每格都問一次）
-    anyWithinShared(pos, r) {
-        const cx = this.cx(pos.x), cy = this.cy(pos.y);
-        const k = this.key(cx, cy) * NEAREST_SHARED_RADIUS_SLOTS + (Math.round(r) % NEAREST_SHARED_RADIUS_SLOTS);
-        let v = this.sharedAny.get(k);
-        if (v === undefined) {
-            v = this.anyWithin({ x: (cx + 0.5) * this.cell, y: (cy + 0.5) * this.cell }, r);
-            this.sharedAny.set(k, v);
-        }
-        return v;
-    }
-    // 同一格裡的單位共用這一格（以格子中心為準）的搜尋結果，每次 rebuild 清空。
-    // 上千隻召喚物擠在一起時大家問的幾乎是同一個問題；誤差最多半格的對角線，對「往哪隻怪走」沒有影響
-    nearestShared(pos, maxR) {
-        const cx = this.cx(pos.x), cy = this.cy(pos.y);
-        const k = this.key(cx, cy) * NEAREST_SHARED_RADIUS_SLOTS + (Math.round(maxR) % NEAREST_SHARED_RADIUS_SLOTS);
-        if (this.sharedNearest.has(k)) {
-            const hit = this.sharedNearest.get(k);
-            if (!hit || hit.isAlive) return hit;
-        }
-        const r = this.nearest({ x: (cx + 0.5) * this.cell, y: (cy + 0.5) * this.cell }, maxR);
-        this.sharedNearest.set(k, r);
-        return r;
-    }
-    // 由內往外一圈一圈找；某一圈的格子離 pos 至少 (k-1) 格，已經找到更近的就停
-    nearest(pos, maxR = Infinity) {
-        const cx = this.cx(pos.x), cy = this.cy(pos.y);
-        let best = null, bestSq = maxR === Infinity ? Infinity : maxR * maxR;
-        const maxRing = maxR === Infinity ? MAX_NEAREST_RINGS : Math.ceil(maxR / this.cell) + 1;
-        const visit = (x, y) => {
-            const cell = this.cellAt(x, y);
-            if (!cell) return;
-            for (let i = 0; i < cell.length; i++) {
-                const it = cell[i];
-                if (!it.isAlive) continue;
-                const d = distanceSq(pos, it.pos);
-                if (d < bestSq) { bestSq = d; best = it; }
-            }
-        };
-        for (let k = 0; k <= maxRing; k++) {
-            const minDist = (k - 1) * this.cell;
-            if (minDist > 0 && minDist * minDist > bestSq) break;
-            if (k === 0) { visit(cx, cy); continue; }
-            for (let x = cx - k; x <= cx + k; x++) { visit(x, cy - k); visit(x, cy + k); }
-            for (let y = cy - k + 1; y <= cy + k - 1; y++) { visit(cx - k, y); visit(cx + k, y); }
-        }
-        return best;
-    }
-}
-const NEIGHBOR_OFFSETS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]];
-// 怪物找召喚物的搜尋半徑上限（法師死了、距離是無限大時用）
-const MONSTER_SEEK_MAX = 1000;
-// nearestShared 的快取鍵 = 格子鍵 × 這個數 + 搜尋半徑：同一格不同半徑的查詢分開存
-const NEAREST_SHARED_RADIUS_SLOTS = 1024;
-// 召喚物格子邊長要 ≥ 最大推開半徑（怨靈互推 25 × 1.5 = 37.5）
-const GRID_CELL = 40;
-// 擠成一團時推開力道早就頂到上限，參考最近這麼多個鄰居就夠；上千隻擠在一起時差別是平方 vs 線性
-const MAX_AVOID_NEIGHBORS = 12;
-const WRAITH_GRID_CELL = 75;
-export const summonGrid = new SpatialGrid(GRID_CELL);
-// 怪物從遠處找召喚物用的粗格子：搜尋半徑動輒幾百，用 40 的細格子一次要查好幾百格（每格畫面兩萬多次查表）
-const SUMMON_COARSE_CELL = 160;
-const summonCoarseGrid = new SpatialGrid(SUMMON_COARSE_CELL);
-export const monsterGrid = new SpatialGrid(GRID_CELL);
-const wraithGrid = new SpatialGrid(WRAITH_GRID_CELL);
 
-// 上千隻召喚物擠在法師身邊時，就算只查附近格子，每隻附近還是有上百隻；
-// 推開方向每隻每 AVOID_RECALC_FRAMES 格才重算一次（各自錯開），其餘沿用，肉眼看不出差別
-const AVOID_RECALC_FRAMES = 3;
-let avoidSlotCounter = 0;
-const MONSTER_RETARGET_FRAMES = 3;
-const MONSTER_FAR_RETARGET_FRAMES = 12;
-const MONSTER_FAR_DIST = 200;
-export const TARGET_SEARCH_FRAMES = 3;
-
-// 眼魔分散火力用：每格開始時統計「每隻怪被幾隻眼魔瞄準」，選目標時查表，不用每隻眼魔掃全部召喚物
-let eyeTargetCounts = new Map();
-function rebuildEyeTargetCounts(summons) {
-    eyeTargetCounts = new Map();
-    for (let i = 0; i < summons.length; i++) {
-        const s = summons[i];
-        if (s.isAlive && s.config.type === 'EyeMonster' && s.target && s.target.isAlive) {
-            eyeTargetCounts.set(s.target, (eyeTargetCounts.get(s.target) || 0) + 1);
-        }
-    }
-}
-
-// 連段音高：五聲音階（Do Re Mi Sol La）一格一格往上，爬 COMBO_PITCH_TOP 格（兩個八度）後在最上面那個八度循環，
-// 不會一路爬到刺耳；五聲音階任兩個音都不衝突，連起來像在彈旋律
-const PENTATONIC_STEPS = [0, 2, 4, 7, 9];
-const COMBO_PITCH_TOP = 10;
-const SUMMON_COMBO_BASE_HZ = 262;
-const UPGRADE_COMBO_BASE_HZ = 330;
-function comboPitch(n) {
-    let i = Math.max(0, n - 1);
-    if (i > COMBO_PITCH_TOP) i = COMBO_PITCH_TOP - PENTATONIC_STEPS.length + 1 + (i - COMBO_PITCH_TOP - 1) % PENTATONIC_STEPS.length;
-    const semis = PENTATONIC_STEPS[i % PENTATONIC_STEPS.length] + 12 * Math.floor(i / PENTATONIC_STEPS.length);
-    return Math.pow(2, semis / 12);
-}
-
-// ---------- 合成音效（不用音檔） ----------
-export const Sfx = {
-    ctx: null, master: null, noiseBuf: null, last: {},
-    unlock() {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        if (!this.ctx) {
-            this.ctx = new AC();
-            this.master = this.ctx.createGain();
-            this.master.connect(this.ctx.destination);
-            const len = this.ctx.sampleRate;
-            this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-            const d = this.noiseBuf.getChannelData(0);
-            for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-            this.setVolume(gameState.sfxVolume);
-        }
-        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { });
-    },
-    setVolume(v) { if (this.master) this.master.gain.value = v; },
-    tone(freq, dur, opt = {}) {
-        const { type = 'sine', vol = 0.2, slideTo = null, delay = 0 } = opt;
-        const t0 = this.ctx.currentTime + delay;
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = type;
-        o.frequency.setValueAtTime(freq, t0);
-        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-        g.gain.setValueAtTime(vol, t0);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-        o.connect(g); g.connect(this.master);
-        o.start(t0); o.stop(t0 + dur + 0.02);
-    },
-    noise(dur, opt = {}) {
-        const { vol = 0.2, filterFreq = 1200, delay = 0 } = opt;
-        const t0 = this.ctx.currentTime + delay;
-        const s = this.ctx.createBufferSource();
-        s.buffer = this.noiseBuf;
-        const f = this.ctx.createBiquadFilter();
-        f.type = 'lowpass'; f.frequency.value = filterFreq;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(vol, t0);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-        s.connect(f); f.connect(g); g.connect(this.master);
-        s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02);
-    },
-    // arg 原樣交給音效定義（連段音效用它決定音高）
-    play(name, arg) {
-        if (!this.ctx || this.ctx.state !== 'running' || gameState.sfxVolume <= 0) return;
-        const def = SFX_DEFS[name];
-        if (!def) return;
-        const now = this.ctx.currentTime;
-        if (this.last[name] && now - this.last[name] < def.gap) return;
-        this.last[name] = now;
-        def.fn(this, arg);
-    },
-};
-// gap = 同一種音效最短間隔（秒），一群怪同時被打時不會炸成一團噪音
-const SFX_DEFS = {
-    hit: { gap: 0.05, fn: s => s.noise(0.04, { vol: 0.07, filterFreq: 2500 }) },
-    kill: { gap: 0.04, fn: s => s.tone(520, 0.09, { type: 'triangle', vol: 0.1, slideTo: 240 }) },
-    summon: { gap: 0.06, fn: s => s.tone(220, 0.16, { vol: 0.16, slideTo: 440 }) },
-    upgrade: { gap: 0.1, fn: s => { [523, 659, 784].forEach((f, i) => s.tone(f, 0.09, { type: 'triangle', vol: 0.12, delay: i * 0.06 })); } },
-    orb: { gap: 0.03, fn: s => s.tone(880, 0.06, { vol: 0.06, slideTo: 1320 }) },
-    explode: { gap: 0.08, fn: s => { s.noise(0.35, { vol: 0.3, filterFreq: 600 }); s.tone(90, 0.3, { vol: 0.25, slideTo: 40 }); } },
-    // 煙火：升空的哨音、爆開的悶響、之後一串劈啪
-    fwLaunch: { gap: 0.1, fn: s => s.tone(500, 0.6, { type: 'sine', vol: 0.05, slideTo: 1500 }) },
-    fwBurst: { gap: 0.08, fn: s => { s.noise(0.5, { vol: 0.28, filterFreq: 450 }); s.tone(70, 0.45, { vol: 0.25, slideTo: 35 }); } },
-    fwCrackle: { gap: 0.1, fn: s => { for (let i = 0; i < 6; i++) s.noise(0.03, { vol: 0.08, filterFreq: 4000, delay: 0.25 + i * 0.07 + Math.random() * 0.05 }); } },
-    hurt: { gap: 0.15, fn: s => s.tone(160, 0.15, { type: 'square', vol: 0.08, slideTo: 90 }) },
-    bloat: { gap: 0.08, fn: s => { s.noise(0.25, { vol: 0.25, filterFreq: 800 }); s.tone(140, 0.2, { vol: 0.2, slideTo: 50 }); } },
-    slam: { gap: 0.3, fn: s => { s.noise(0.5, { vol: 0.45, filterFreq: 300 }); s.tone(60, 0.5, { vol: 0.4, slideTo: 30 }); } },
-    boss: { gap: 1, fn: s => { s.tone(110, 0.5, { type: 'sawtooth', vol: 0.15 }); s.tone(82, 0.7, { type: 'sawtooth', vol: 0.15, delay: 0.3 }); } },
-    bossDie: { gap: 1, fn: s => { s.noise(0.9, { vol: 0.4, filterFreq: 500 }); [392, 523, 659, 784].forEach((f, i) => s.tone(f, 0.18, { type: 'triangle', vol: 0.15, delay: 0.2 + i * 0.1 })); } },
-    elite: { gap: 0.2, fn: s => { s.tone(990, 0.1, { type: 'triangle', vol: 0.12 }); s.tone(1320, 0.15, { type: 'triangle', vol: 0.12, delay: 0.08 }); } },
-    wave: { gap: 0.5, fn: s => { s.tone(330, 0.12, { type: 'triangle', vol: 0.14 }); s.tone(440, 0.22, { type: 'triangle', vol: 0.14, delay: 0.12 }); } },
-    gameover: { gap: 1, fn: s => s.tone(392, 0.9, { type: 'triangle', vol: 0.2, slideTo: 130 }) },
-    nova: { gap: 0.2, fn: s => { s.tone(220, 0.45, { type: 'sawtooth', vol: 0.15, slideTo: 55 }); s.noise(0.4, { vol: 0.25, filterFreq: 900 }); } },
-    draft: { gap: 0.3, fn: s => { [660, 880, 1100].forEach((f, i) => s.tone(f, 0.25, { vol: 0.12, delay: i * 0.08 })); } },
-    pick: { gap: 0.2, fn: s => { [523, 784, 1046].forEach((f, i) => s.tone(f, 0.15, { type: 'triangle', vol: 0.14, delay: i * 0.05 })); } },
-    deny: { gap: 0.12, fn: s => { s.tone(200, 0.09, { type: 'square', vol: 0.06 }); s.tone(150, 0.12, { type: 'square', vol: 0.06, delay: 0.08 }); } },
-    tick: { gap: 0.3, fn: s => { s.tone(880, 0.08, { type: 'square', vol: 0.07 }); s.tone(440, 0.12, { type: 'triangle', vol: 0.08 }); } },
-    // 長按連段：第 n 下沿五聲音階往上爬，每下短而有打擊感（比連發間隔 150ms 短，不會糊成一團）
-    summonCombo: { gap: 0.04, fn: (s, n) => { const f = SUMMON_COMBO_BASE_HZ * comboPitch(n); s.tone(f, 0.09, { type: 'triangle', vol: 0.14, slideTo: f * 1.5 }); s.noise(0.03, { vol: 0.05, filterFreq: 4000 }); } },
-    upgradeCombo: { gap: 0.04, fn: (s, n) => { const f = UPGRADE_COMBO_BASE_HZ * comboPitch(n); s.tone(f, 0.1, { type: 'square', vol: 0.05 }); s.tone(f * 2, 0.14, { type: 'triangle', vol: 0.08 }); s.noise(0.025, { vol: 0.04, filterFreq: 6000 }); } },
-    comboMilestone: { gap: 0.3, fn: s => { [1046, 1318, 1568, 2093].forEach((f, i) => s.tone(f, 0.18, { type: 'triangle', vol: 0.1, delay: i * 0.035 })); s.noise(0.15, { vol: 0.06, filterFreq: 8000 }); } },
-    // 敵人射向法師：低沉下滑，跟法師自己高音上揚的靈魂彈分得開
-    // 鬼魂般的「咻」：一段往上滑的柔和音加一點氣音
-    mageBolt: { gap: 0.1, fn: s => { s.tone(420, 0.16, { type: 'sine', vol: 0.05, slideTo: 900 }); s.noise(0.1, { vol: 0.03, filterFreq: 2200 }); } },
-    click: { gap: 0.05, fn: s => s.tone(660, 0.05, { type: 'triangle', vol: 0.09, slideTo: 880 }) },
-    spawn: { gap: 0.3, fn: s => s.noise(0.3, { vol: 0.15, filterFreq: 500 }) },
-    splat: { gap: 0.15, fn: s => { s.noise(0.2, { vol: 0.15, filterFreq: 700 }); s.tone(140, 0.18, { vol: 0.08, slideTo: 70 }); } },
-    // 首領登場：低沉的兩聲鼓＋往下滑的長音；護甲碎裂：玻璃碎掉的亮聲＋往下掉的音
-    bossIntro: { gap: 2, fn: s => { s.noise(0.5, { vol: 0.3, filterFreq: 300 }); s.noise(0.5, { vol: 0.3, filterFreq: 300, delay: 0.35 }); s.tone(196, 1.4, { type: 'sawtooth', vol: 0.12, slideTo: 98, delay: 0.1 }); } },
-    // 招魂反轉：一聲低沉的碎裂，接一串往上翻的亮音
-    tombClaim: { gap: 0.5, fn: s => { s.noise(0.4, { vol: 0.18, filterFreq: 700 }); [330, 494, 659, 988].forEach((f, i) => s.tone(f, 0.28, { type: 'triangle', vol: 0.12, delay: 0.08 + i * 0.07 })); } },
-    armorBreak: { gap: 0.5, fn: s => { s.noise(0.35, { vol: 0.3, filterFreq: 6000 }); [1568, 1175, 880, 659].forEach((f, i) => s.tone(f, 0.16, { type: 'triangle', vol: 0.12, delay: i * 0.06 })); } },
-    // 招魂反轉：一聲低沉的碎裂，接一串往上翻的亮音
-    // 上榜：一串往上爬的和弦；煙火每炸一顆一聲悶響
-    lbCheer: { gap: 1, fn: s => { [392, 523, 659, 784, 1046].forEach((f, i) => s.tone(f, 0.3, { type: 'triangle', vol: 0.14, delay: i * 0.09 })); s.tone(1568, 0.6, { type: 'sine', vol: 0.08, delay: 0.5 }); } },
-    victory: { gap: 1, fn: s => { [523, 659, 784, 1046, 1318].forEach((f, i) => s.tone(f, 0.35, { type: 'triangle', vol: 0.16, delay: i * 0.12 })); } },
-    // 有招式瞄準主角（或主角在範圍裡）：兩聲短促的高音。所有這類招式共用這一個，點升級、看別處時用聽的也知道要閃
-    aimWarn: { gap: 0.25, fn: s => { s.tone(1760, 0.07, { type: 'square', vol: 0.07 }); s.tone(1760, 0.07, { type: 'square', vol: 0.07, delay: 0.11 }); } },
-    rumble: { gap: 0.4, fn: s => s.noise(0.5, { vol: 0.12, filterFreq: 250 }) },
-    // 刺客：消失（一陣往下沉的風聲）、伏擊（短促的金屬聲）
-    vanish: { gap: 0.3, fn: s => { s.noise(0.35, { vol: 0.16, filterFreq: 1200 }); s.tone(900, 0.3, { type: 'sine', vol: 0.07, slideTo: 220 }); } },
-    ambush: { gap: 0.15, fn: s => { s.tone(2600, 0.08, { type: 'square', vol: 0.06, slideTo: 1800 }); s.noise(0.12, { vol: 0.18, filterFreq: 5000 }); } },
-    mark: { gap: 0.2, fn: s => { s.tone(1500, 0.12, { type: 'triangle', vol: 0.1, slideTo: 2400 }); s.tone(1500, 0.12, { type: 'triangle', vol: 0.06, slideTo: 2400, delay: 0.1 }); } },
-    enemyShot: { gap: 0.15, fn: s => s.tone(420, 0.18, { type: 'sawtooth', vol: 0.07, slideTo: 160 }) },
-    dash: { gap: 0.3, fn: s => { s.noise(0.25, { vol: 0.25, filterFreq: 3000 }); s.tone(600, 0.25, { type: 'sawtooth', vol: 0.1, slideTo: 150 }); } },
-    pulse: { gap: 0.15, fn: s => s.tone(300, 0.2, { vol: 0.08, slideTo: 120 }) },
-    raise: { gap: 0.15, fn: s => s.tone(180, 0.25, { type: 'triangle', vol: 0.14, slideTo: 360 }) },
-};
-
-// ---------- 粒子 / 飄字 / 震動 ----------
-// 粒子畫成圓形光點，中心偏白、往外柔和淡出：實心方塊一多就像馬賽克。
-// 每種顏色事先畫好一張，畫的時候直接貼：上百顆同時在飛也只是貼圖
-const SPARK_PX = 24;
-const SPARK_DRAW_SCALE = 2.2;   // 光點有柔邊，要畫得比 size 大一點，看起來才一樣大
-const SPARK_END_SIZE = 0.35;    // 消失前縮到原本的幾成
-const sparkCache = new Map();
-function getSparkSprite(color) {
-    let c = sparkCache.get(color);
-    if (c) return c;
-    c = document.createElement('canvas');
-    c.width = c.height = SPARK_PX;
-    const g = c.getContext('2d'), r = SPARK_PX / 2;
-    g.fillStyle = color;
-    g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.fill();
-    const hi = g.createRadialGradient(r, r, 0, r, r, r * 0.5);
-    hi.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
-    hi.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    g.fillStyle = hi;
-    g.fillRect(0, 0, SPARK_PX, SPARK_PX);
-    // 邊緣用透明度遮罩淡出：直接把顏色漸層到 transparent，邊緣會混出一圈髒黑
-    const mask = g.createRadialGradient(r, r, r * 0.25, r, r, r);
-    mask.addColorStop(0, 'rgba(0, 0, 0, 1)');
-    mask.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    g.globalCompositeOperation = 'destination-in';
-    g.fillStyle = mask;
-    g.fillRect(0, 0, SPARK_PX, SPARK_PX);
-    sparkCache.set(color, c);
-    return c;
-}
-// 省電模式：火花粒子與「每隻都會一直放」的特效上限減半。大軍時這兩樣最多，砍一半畫面照樣熱鬧
-const SAVER_FX_SHARE = 0.5;
-export function particleCap() {
-    return meta.powerSaver ? CONFIG.visuals.maxParticles * SAVER_FX_SHARE : CONFIG.visuals.maxParticles;
-}
-export function ambientEffectCap() {
-    return meta.powerSaver ? MAX_AMBIENT_EFFECTS * SAVER_FX_SHARE : MAX_AMBIENT_EFFECTS;
-}
-export function spawnParticles(x, y, color, count, speed = 80, life = 0.5, size = 2.5) {
-    const ps = gameState.particles;
-    const cap = particleCap();
-    for (let i = 0; i < count && ps.length < cap; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const v = speed * (0.3 + Math.random() * 0.7);
-        ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, maxLife: life, color, size: size * (0.6 + Math.random() * 0.6) });
-    }
-}
-export function spawnFloatText(x, y, text, color = '#FFFFFF', size = 14, life = 0.9, icon = null) {
-    gameState.floatTexts.push({ x, y, text, color, size, life, maxLife: life, icon });
-}
 
 // ---------- 畫布上的字：跟 HTML 介面同一套黑暗奇幻襯線字，深色粗描邊 ----------
 const CANVAS_FONT_FAMILY = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
@@ -2100,7 +1756,7 @@ export class SummonUnit extends GameObject {
         }
 
         // 附近沒怪時不用每格重找（閒著的大軍每格掃一次很貴），每 TARGET_SEARCH_FRAMES 格找一次
-        if (this.searchSlot === undefined) this.searchSlot = (avoidSlotCounter++) % TARGET_SEARCH_FRAMES;
+        if (this.searchSlot === undefined) this.searchSlot = nextAvoidSlot() % TARGET_SEARCH_FRAMES;
         const searchThisFrame = (frameNo + this.searchSlot) % TARGET_SEARCH_FRAMES === 0;
         if (!this.target && searchThisFrame && !this.isRetreatingFromMonster && !this.isRetreatingToPlayer) {
             if (this.config.type === 'EyeMonster') {
@@ -2276,7 +1932,7 @@ export class SummonUnit extends GameObject {
     }
 
     cachedAvoidance(player) {
-        if (this.avoidSlot === undefined) this.avoidSlot = (avoidSlotCounter++) % AVOID_RECALC_FRAMES;
+        if (this.avoidSlot === undefined) this.avoidSlot = nextAvoidSlot() % AVOID_RECALC_FRAMES;
         if (!this.avoidCache || (frameNo + this.avoidSlot) % AVOID_RECALC_FRAMES === 0) {
             this.avoidCache = this.avoidOverlap(player);
         }
@@ -3832,7 +3488,7 @@ export class Monster extends GameObject {
         }
 
         // 每 MONSTER_RETARGET_FRAMES 格重找一次最近目標（各自錯開）；離目標還很遠的話隔久一點再找（反正都是往大軍走）；目標死了立刻重找
-        if (this.retargetSlot === undefined) this.retargetSlot = (avoidSlotCounter++) % MONSTER_FAR_RETARGET_FRAMES;
+        if (this.retargetSlot === undefined) this.retargetSlot = nextAvoidSlot() % MONSTER_FAR_RETARGET_FRAMES;
         const far = this.target && distanceSq(this.pos, this.target.pos) > MONSTER_FAR_DIST * MONSTER_FAR_DIST;
         const every = far ? MONSTER_FAR_RETARGET_FRAMES : MONSTER_RETARGET_FRAMES;
         if (!this.target || !this.target.isAlive || (frameNo + this.retargetSlot) % every === 0) {
@@ -8015,8 +7671,6 @@ class GhostfireEffect extends TimedEffect {
     }
 }
 const REVIVE_EFFECT_COLORS = { fill: '255, 213, 79', stroke: '255, 236, 179' };
-// 脈衝這類「每隻都會一直放」的特效：場上特效太多時就不再加，避免大軍時畫面與效能被淹沒
-const MAX_AMBIENT_EFFECTS = 120;
 
 const NOVA_EFFECT_EASE = 3;
 // 圈擴到距離 d 要幾秒（範圍傷害配這個圈時用）

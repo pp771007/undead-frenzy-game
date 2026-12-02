@@ -7,7 +7,12 @@
 import { ICON_OUTLINE, getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { BLESSINGS, BossMonster, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, RELIC_RADIUS, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classMeta, distanceSq, drawShaped, formatNumberK, getGlowSprite, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, randomInRange, rareLv, ringReach, setHeroImage, spawnFloatText, spawnParticles, stats, summonGrid, updateUI } from './game.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, RELIC_RADIUS, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, SlashEffect, SummonUnit, SweepEffect, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, drawShaped, getGlowSprite, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, images, onSummonDeath, pct, rareLv, ringReach, setHeroImage, stats, updateUI } from './game.js';
+import { Sfx } from './sfx.js';
+import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
+import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
+import { inView } from './view.js';
+import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 
 const DRUID = {
