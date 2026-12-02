@@ -143,7 +143,7 @@ Object.assign(BLESSINGS, {
     greenMan: { school: 'wild', name: '綠人', legendary: true, max: 1, per: GREEN_MAN_SEEDS, desc: b => `被纏住的怪死掉時迸出 ${b.per} 顆種子，把旁邊的怪也纏住` },
     // 巨石陣：四大節原本整片地圖都吃，這張把它綁在一個位置上，跟德魯伊「選地方打這一仗」同一個方向
     stonehenge: { school: 'seasons', name: '巨石陣', legendary: true, max: 1, per: HENGE_MULT, desc: b => `換節氣時在你腳下立起一圈巨石，站在圈裡節氣效果 ×${b.per}` },
-    // ---- 雙流派傳說（兩個流派都到 3 層才出現）----
+    // ---- 雙流派傳說 ----
     groveBears: { school: DUO_SCHOOL, duo: ['grove', 'bear'], name: '熊之林', legendary: true, max: 1, per: GROVE_BEAR_TAKEN, desc: b => `站在橡樹旁的熊受到的傷害 -${pct(1 - b.per)}` },
     thornWolves: { school: DUO_SCHOOL, duo: ['pack', 'wild'], name: '荊棘狼', legendary: true, max: 1, per: THORN_WOLF_ROOT, desc: b => `狼咬到的怪被藤蔓纏住 ${b.per} 秒（首領、精英不會）` },
     huntMoon: { school: DUO_SCHOOL, duo: ['seasons', 'pack'], name: '狩獵之月', legendary: true, max: 1, per: HUNT_MOON_PUPS, desc: b => `每換一次節氣，${b.per} 隻小狼加入狼群（不佔林地）` },
