@@ -6,9 +6,11 @@
 import { iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, UNIT_TYPES, addShake, afterDelay, bl, blessVal, classMeta, drawOutlinedText, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, onSummonDeath, pct, rareLv, ringReach, stats } from './game.js';
+import { BLESSINGS, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, UNIT_TYPES, addShake, afterDelay, bl, blessVal, classMeta, drawOutlinedText, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, pct, rareLv, ringReach, stats } from './game.js';
+import { onSummonDeath } from './corpse.js';
 import { SummonUnit } from './units.js';
-import { BossMonster, addWorldFx } from './bosses.js';
+import { BossMonster } from './bosses.js';
+import { addWorldFx } from './worldfx.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';

@@ -1,14 +1,51 @@
 // 怪物：外觀、精英詞綴、移動與攻擊、死亡掉落；基本的近戰怪
 import { CONFIG } from './config.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { distanceSq, normalizeVector } from './util.js';
-import { MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES, MONSTER_SEEK_MAX, nextAvoidSlot, summonCoarseGrid } from './spatial.js';
+import { distanceSq, formatNumberK, normalizeVector } from './util.js';
+import { MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES, MONSTER_SEEK_MAX, monsterGrid, nextAvoidSlot, summonCoarseGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { GameObject } from './entity.js';
-import { MONSTER_ATK_RAMP, MONSTER_HP_RAMP, MONSTER_WEAKEN, SHIELD_WALL_SPARK, addShake, bl, blessVal, classDef, dropSouls, getAffixOrbSprite, getEmberSprite, getGlowSprite, getVisualEffectFromPool, getWaveEvent, getWaveStatMultiplier, heroHiddenNow, images, metaVal, monsterRamp, runMods, shieldWallCut, stats, thiefJackpot, updateUI, waveSoulBonus } from './game.js';
+import { MONSTER_ATK_RAMP, MONSTER_HP_RAMP, MONSTER_WEAKEN, addShake, bl, blessVal, classDef, currencyIcon, dropSouls, getAffixOrbSprite, getEmberSprite, getGlowSprite, getVisualEffectFromPool, getWaveEvent, getWaveStatMultiplier, heroHiddenNow, images, metaVal, monsterRamp, runMods, stats, updateUI, waveSoulBonus } from './game.js';
 import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHitCap, overtimeBeat, overtimeMult } from './units.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
+
+// 打倒時的大噴發：一大把經驗球噴得又遠又高（一般掉落最多 4 顆、只彈一點），停一下讓人看到滿地都是，再一起被吸過來
+const THIEF_JACKPOT = { count: 36, speedMin: 170, speedMax: 430, liftMin: 160, liftMax: 330, hold: 0.8 };
+export const THIEF_JACKPOT_COLOR = '#FFD54F', THIEF_JACKPOT_SPARKS = 44, THIEF_JACKPOT_SHAKE = 9;
+export function thiefJackpot(pos, amount) {
+    dropSouls(pos.x, pos.y, amount, THIEF_JACKPOT);
+    spawnParticles(pos.x, pos.y, THIEF_JACKPOT_COLOR, THIEF_JACKPOT_SPARKS, 300, 0.9, 3.5);
+    spawnParticles(pos.x, pos.y, '#FFFDE7', THIEF_JACKPOT_SPARKS / 2, 160, 0.6, 2.5);
+    spawnFloatText(pos.x, pos.y - 30, `+${formatNumberK(amount)}`, THIEF_JACKPOT_COLOR, 24, 1.6, currencyIcon());
+    addShake(THIEF_JACKPOT_SHAKE);
+    Sfx.play('fwBurst');
+}
+// 骨盾衛兵的盾陣：身邊這麼大一圈的其他怪受到的傷害打折
+export const SHIELD_WALL_RADIUS = 55;
+export const SHIELD_WALL_FILL = 'rgba(144, 164, 174, 0.12)';
+export const SHIELD_WALL_STROKE = 'rgba(176, 190, 197, 0.55)';
+// 打在盾陣裡的怪身上冒的灰色火花：看得出「這下被擋掉一半」
+export const SHIELD_WALL_SPARK = '#CFD8DC';
+let shieldCheckFrame = -1, anyShieldGuard = false;
+// m 這一格少吃多少傷害（0 = 不在任何盾陣裡）。大軍一格打上千下，同一隻怪同一格只查一次
+export function shieldWallCut(m) {
+    // 場上沒有盾衛時（大部分時間）直接略過，不用每一下都查格子
+    if (shieldCheckFrame !== frameNo) {
+        shieldCheckFrame = frameNo;
+        anyShieldGuard = gameState.monsters.some(g => g.isAlive && g.config.wallDamageCut);
+    }
+    if (!anyShieldGuard) return 0;
+    if (m.wallFrame === frameNo) return m.wallCut;
+    let cut = 0;
+    const rSq = SHIELD_WALL_RADIUS * SHIELD_WALL_RADIUS;
+    monsterGrid.forEachInRadius(m.pos, SHIELD_WALL_RADIUS, g => {
+        if (g !== m && g.isAlive && g.config.wallDamageCut && distanceSq(g.pos, m.pos) <= rSq) cut = g.config.wallDamageCut;
+    });
+    m.wallFrame = frameNo;
+    m.wallCut = cut;
+    return cut;
+}
 
 // 怪物長什麼樣子：有專屬新圖就用新圖、不再上色；沒有就用舊圖上色代替。
 // 場上的怪物和新威脅橫幅都照這裡挑圖，兩邊才不會一個是新圖、一個是染色的舊圖

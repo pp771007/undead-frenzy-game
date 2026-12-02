@@ -1,0 +1,210 @@
+// 世界上的特效（不會傷人，只是好看）：震波、骨刺、地裂、骨片、落葉；首領招式與各職業大招共用
+import { gameState, worldTime } from './state.js';
+import { ctx } from './view.js';
+import { SHAPE_OUTLINE, images } from './game.js';
+
+export const BOSS_MARK_HOT = 'rgba(255, 235, 238, 0.95)';   // 快落下時邊框變白熱
+export const BONE_FILL = '#EFEBE9', BONE_EDGE = '#4E342E';
+// ---------- 世界上的特效（不會傷人，只是好看）：首領招式、職業大招共用 ----------
+// kind：ring 震波、spikes 骨刺、beam 光束殘影、cone 扇形火焰、slash 弧形刀光、leaves 落葉旋風、sprites 一群圖往外飛（蝙蝠之類）。
+// delay：幾秒後才出現（連斬一刀接一刀）
+export const WORLD_FX_RING_EASE = 2;   // ring 從 r0 擴到 r1 是二次方減速
+export function addWorldFx(f) {
+    gameState.worldFx.push({ delay: 0, ...f, max: f.life });
+}
+export function updateWorldFx(deltaTime) {
+    if (!gameState.worldFx.length) return;
+    for (const f of gameState.worldFx) {
+        if (f.delay > 0) { f.delay -= deltaTime; continue; }
+        f.life -= deltaTime;
+    }
+    gameState.worldFx = gameState.worldFx.filter(f => f.life > 0);
+}
+// 一叢幾根；每根的半寬（× 骨刺範圍半徑）：太細的話描邊蓋過骨白色，原尺寸看起來是一叢黑草
+const SPIKE_COUNT = 5, SPIKE_HALF_WIDTH = 0.15;
+const SPIKE_DIRT = 'rgba(62, 39, 35, 0.55)', SPIKE_SHADE = 'rgba(141, 110, 99, 0.5)';
+const SPIKE_CRACK = 'rgba(20, 12, 10, 0.75)', SPIKE_STAIN = '#C8B89A';
+// 地面裂開：從中心往外幾道折線裂縫，加一圈翻起的土
+function drawGroundCracks(x, y, r, seed) {
+    ctx.fillStyle = SPIKE_DIRT;
+    ctx.beginPath(); ctx.ellipse(x, y, r * 0.75, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = SPIKE_CRACK; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < 5; i++) {
+        const a = seed * 1.7 + i * 1.26, len = r * (0.7 + 0.35 * ((i * 0.61 + seed) % 1));
+        ctx.lineWidth = 2.2 - i * 0.2;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        for (let j = 1; j <= 3; j++) {
+            const t = j / 3, wob = (j % 2 ? 1 : -1) * 0.25;
+            ctx.lineTo(x + Math.cos(a + wob) * len * t, y + Math.sin(a + wob) * len * t * 0.45);
+        }
+        ctx.stroke();
+    }
+}
+// 一根骨刺 s：{ x, y 底部中心, h 高, w 半寬, lean 往旁邊彎多少（× 高）, barb 有沒有倒鉤, side 倒鉤長在哪一邊（1 右、-1 左） }
+const SPIKE_SEGMENTS = 7, SPIKE_BARB_AT = 3;
+function drawBoneSpike(s) {
+    const tx = s.x + s.lean * s.h, ty = s.y - s.h;
+    const at = (t) => ({ x: s.x + s.lean * s.h * t * t, y: s.y - s.h * t });
+    const half = (t) => s.w * (1 - t) ** 0.8;
+    // 外形：左右兩條邊從底部收到尖端，邊上有一點不規則（老骨頭不是光滑的錐）；倒鉤從柱身往外上方岔出一根短刺
+    const barbPts = (x0, y0, dir) => [[x0, y0 + s.w * 0.5], [x0 + dir * s.w * 1.6, y0 - s.w * 1.8], [x0, y0 - s.w * 0.4]];
+    const path = () => {
+        ctx.beginPath();
+        ctx.moveTo(s.x - s.w, s.y);
+        for (let i = 1; i < SPIKE_SEGMENTS; i++) {
+            const t = i / SPIKE_SEGMENTS, p = at(t), x = p.x - half(t) * (i % 2 ? 0.85 : 1.1);
+            if (s.barb && s.side < 0 && i === SPIKE_BARB_AT) for (const [bx, by] of barbPts(x, p.y, -1)) ctx.lineTo(bx, by);
+            else ctx.lineTo(x, p.y);
+        }
+        ctx.lineTo(tx, ty);
+        for (let i = SPIKE_SEGMENTS - 1; i >= 1; i--) {
+            const t = i / SPIKE_SEGMENTS, p = at(t), x = p.x + half(t) * (i % 2 ? 1.1 : 0.9);
+            if (s.barb && s.side > 0 && i === SPIKE_BARB_AT) for (const [bx, by] of barbPts(x, p.y, 1).reverse()) ctx.lineTo(bx, by);
+            else ctx.lineTo(x, p.y);
+        }
+        ctx.lineTo(s.x + s.w, s.y);
+        ctx.closePath();
+    };
+    ctx.lineJoin = 'round';
+    path();
+    ctx.fillStyle = BONE_FILL; ctx.fill();
+    // 背光那一半（右側）
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = SPIKE_SHADE;
+    ctx.beginPath(); ctx.moveTo(s.x + s.w * 0.1, s.y); ctx.quadraticCurveTo(s.x + s.lean * s.h * 0.3, s.y - s.h * 0.5, tx, ty); ctx.lineTo(s.x + s.w * 4, s.y - s.h); ctx.lineTo(s.x + s.w * 4, s.y); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    path();
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4; ctx.stroke();
+    // 縱向裂紋：順著柱身的兩道細線（不畫橫紋）
+    ctx.strokeStyle = SPIKE_CRACK; ctx.lineWidth = 0.8;
+    for (const [t0, t1, off] of [[0.12, 0.45, -0.25], [0.5, 0.72, 0.2]]) {
+        const a = at(t0), b = at(t1);
+        ctx.beginPath(); ctx.moveTo(a.x + off * half(t0), a.y); ctx.lineTo((a.x + b.x) / 2 + off * half(t0) * 0.3, (a.y + b.y) / 2); ctx.lineTo(b.x + off * half(t1), b.y); ctx.stroke();
+    }
+    // 根部幾片碎骨：骨頭從地裡頂出來時崩下來的
+    ctx.fillStyle = SPIKE_STAIN; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+    for (const [dx, dy, sz, rot] of [[-1.5, 0.1, 0.55, 0.6], [1.4, 0.25, 0.45, -0.9], [0.3, 0.45, 0.4, 2.2]]) {
+        const cx = s.x + dx * s.w, cy = s.y + dy * s.w, q = sz * s.w;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(rot) * q * 1.4, cy + Math.sin(rot) * q * 0.7);
+        ctx.lineTo(cx + Math.cos(rot + 2.2) * q, cy + Math.sin(rot + 2.2) * q * 0.7);
+        ctx.lineTo(cx + Math.cos(rot + 4) * q * 0.9, cy + Math.sin(rot + 4) * q * 0.7);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // 前面那一圈土蓋住骨頭的根部
+    ctx.fillStyle = SPIKE_DIRT;
+    ctx.beginPath(); ctx.ellipse(s.x, s.y + s.w * 0.15, s.w * 1.7, s.w * 0.5, 0, 0, Math.PI); ctx.fill();
+}
+const SHARD_GRAVITY = 420;
+// 一團往外炸開的骨片（worldFx 'shards'）：n 根，速度 speed 左右，往上偏一點
+export function boneShards(x, y, n, speed, life) {
+    const list = [];
+    for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, v = speed * (0.5 + Math.random() * 0.6);
+        list.push({ vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - speed * 0.5, rot: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 18, len: 6 + Math.random() * 3 });
+    }
+    addWorldFx({ kind: 'shards', x, y, list, life });
+}
+const LEAF_FILL = '#9CCC65', LEAF_EDGE = '#33691E';
+export function drawWorldFx() {
+    for (const f of gameState.worldFx) {
+        if (f.delay > 0) continue;
+        const k = 1 - f.life / f.max;
+        ctx.save();
+        if (f.kind === 'slash') {
+            // 弧形刀光：一刀從起點掃到終點，前端粗、尾端細，白芯＋顏色外框，掃完很快淡掉
+            const sweep = Math.min(1, k * 3), fade = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65;
+            const a0 = f.a - f.arc / 2, a1 = a0 + f.arc * sweep;
+            ctx.globalAlpha = fade;
+            ctx.lineCap = 'round';
+            for (const [col, wid] of [[f.color, f.width], [BOSS_MARK_HOT, f.width * 0.4]]) {
+                ctx.strokeStyle = col;
+                const steps = 8;
+                for (let i = 0; i < steps; i++) {
+                    const s0 = a0 + (a1 - a0) * i / steps, s1 = a0 + (a1 - a0) * (i + 1) / steps;
+                    ctx.lineWidth = wid * (0.25 + 0.75 * (i + 1) / steps);
+                    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, s0, s1); ctx.stroke();
+                }
+            }
+        } else if (f.kind === 'leaves') {
+            // 落葉繞著中心轉、一邊往外飄
+            ctx.globalAlpha = 1 - k * k;
+            ctx.fillStyle = LEAF_FILL; ctx.strokeStyle = LEAF_EDGE; ctx.lineWidth = 1.5;
+            for (let i = 0; i < f.count; i++) {
+                const ang = f.seed + i * Math.PI * 2 / f.count + k * f.spin, rr = f.r * (0.3 + 0.7 * k) * (0.8 + 0.4 * ((i * 0.618) % 1));
+                const lx = f.x + Math.cos(ang) * rr, ly = f.y + Math.sin(ang) * rr * 0.7 - k * 20;
+                ctx.save(); ctx.translate(lx, ly); ctx.rotate(ang * 2);
+                ctx.beginPath(); ctx.moveTo(-6, 0); ctx.quadraticCurveTo(0, -5, 6, 0); ctx.quadraticCurveTo(0, 5, -6, 0); ctx.fill(); ctx.stroke();
+                ctx.restore();
+            }
+        } else if (f.kind === 'sprites') {
+            const img = images[f.image];
+            if (img) {
+                ctx.globalAlpha = 1 - k;
+                for (const s of f.list) {
+                    const x = f.x + s.vx * k * f.max, y = f.y + s.vy * k * f.max - k * k * 40;
+                    const w = f.size * (0.7 + 0.5 * k), h = img.naturalWidth ? w * img.naturalHeight / img.naturalWidth : w;
+                    ctx.save(); ctx.translate(x, y); if (s.vx < 0) ctx.scale(-1, 1);
+                    ctx.drawImage(img, -w / 2, -h / 2 + Math.sin(worldTime * 25 + s.vx) * 2, w, h);
+                    ctx.restore();
+                }
+            }
+        }
+        if (f.kind === 'ring') {
+            const r = f.r0 + (f.r1 - f.r0) * (1 - Math.pow(1 - k, WORLD_FX_RING_EASE));
+            ctx.globalAlpha = 1 - k;
+            ctx.strokeStyle = f.color;
+            ctx.lineWidth = f.width * (1 - k) + 1;
+            ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = BOSS_MARK_HOT;
+            ctx.lineWidth = Math.max(1, f.width * 0.3 * (1 - k));
+            ctx.stroke();
+        } else if (f.kind === 'spikes') {
+            // 骨刺：地面裂開，竄出一叢細長的骨頭 —— 底部是骨頭關節的兩顆圓頭、柱身微彎帶一根倒鉤、縱向裂紋，再慢慢縮回地裡。
+            // 不畫寬底圓錐加橫紋：那是竹筍的樣子。由後往前畫（y 小的先畫），前面的蓋住後面的
+            const grow = Math.min(1, k * 5) * (1 - k * 0.6);
+            ctx.globalAlpha = 1 - k * k;
+            drawGroundCracks(f.x, f.y, f.r, f.seed);
+            const spikes = [];
+            for (let i = 0; i < SPIKE_COUNT; i++) {
+                const ang = f.seed + i * 2.4, rr = f.r * 0.55 * ((i * 0.37 + f.seed) % 1);
+                // 往外散開：離中心越遠的越往外彎，整叢像從一個點炸出來
+                const out = Math.cos(ang) * ((i * 0.37 + f.seed) % 1) + (i % 2 ? 0.25 : -0.25);
+                spikes.push({ x: f.x + Math.cos(ang) * rr, y: f.y + Math.sin(ang) * rr * 0.6, h: f.r * 1.5 * grow * (0.6 + 0.4 * ((i * 0.53) % 1)), lean: out * 0.55, w: f.r * SPIKE_HALF_WIDTH, barb: i % 3 !== 2, side: out >= 0 ? 1 : -1 });
+            }
+            spikes.sort((a, b) => a.y - b.y);
+            for (const s of spikes) if (s.h >= 2) drawBoneSpike(s);
+        } else if (f.kind === 'shards') {
+            // 骨片四散：一根根小骨頭（兩頭骨節）邊轉邊往外飛，受重力落下再淡掉
+            ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
+            ctx.fillStyle = BONE_FILL; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+            const t = k * f.max;
+            for (const s of f.list) {
+                const x = f.x + s.vx * t, y = f.y + s.vy * t + SHARD_GRAVITY * t * t / 2;
+                ctx.save(); ctx.translate(x, y); ctx.rotate(s.rot + s.spin * t);
+                const L = s.len, R = s.len * 0.32;
+                ctx.beginPath();
+                ctx.rect(-L, -R * 0.55, L * 2, R * 1.1);
+                for (const sx of [-L, L]) for (const sy of [-R * 0.6, R * 0.6]) { ctx.moveTo(sx + R, sy); ctx.arc(sx, sy, R, 0, Math.PI * 2); }
+                ctx.fill(); ctx.stroke();
+                ctx.restore();
+            }
+        } else if (f.kind === 'beam') {
+            const ex = f.x + f.dx * f.len, ey = f.y + f.dy * f.len;
+            ctx.lineCap = 'round';
+            ctx.globalAlpha = 1 - k;
+            ctx.strokeStyle = f.color;
+            ctx.lineWidth = f.w * 2 * (1 + k * 0.5);
+            ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(ex, ey); ctx.stroke();
+            ctx.strokeStyle = BOSS_MARK_HOT;
+            ctx.lineWidth = f.w * 0.6 * (1 - k);
+            ctx.stroke();
+        } else if (f.kind === 'cone') {
+            ctx.globalAlpha = 0.55 * (1 - k);
+            ctx.fillStyle = f.color;
+            ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.range * (0.7 + 0.3 * k), f.a - f.half, f.a + f.half); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+// 首領的彈幕（飛過大軍、只打主角，見 updateEnemyBolts）：給 spread 是朝 base 方向的扇形，沒給是一整圈
