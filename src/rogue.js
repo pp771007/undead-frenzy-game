@@ -6,7 +6,9 @@
 // 典故：十一世紀以阿拉穆特堡為據點的尼查里派「哈薩辛」，潛伏的菲達伊專門刺殺掌權者，以少擊眾。
 
 import { getIconImage, iconDataUrl } from './icons.js';
-import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, camera, classMeta, distanceSq, dropSouls, formatNumberK, gameState, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, inView, introduceOnce, metaVal, monsterGrid, onSummonDeath, pct, rareLv, ringReach, runMods, spawnFloatText, spawnParticles, stats, turnMonster, updateUI, view, worldTime } from './game.js';
+import { CLASSES } from './registry.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, camera, classMeta, distanceSq, dropSouls, formatNumberK, gameState, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, inView, introduceOnce, metaVal, monsterGrid, onSummonDeath, pct, rareLv, ringReach, runMods, spawnFloatText, spawnParticles, stats, turnMonster, updateUI, view, worldTime } from './game.js';
+import { CONFIG } from './config.js';
 
 const ROGUE = {
     baseHealth: 80,

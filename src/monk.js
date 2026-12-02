@@ -4,7 +4,9 @@
 // 典故：少林「七十二藝」分內功、外功、硬功、輕功、氣功五類（五個流派照這五類）；達摩面壁九年、一葦渡江；十八羅漢；十三棍僧救唐王。
 
 import { iconDataUrl } from './icons.js';
-import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, drawOutlinedText, gameState, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, rareLv, ringReach, spawnFloatText, spawnParticles, stats, worldTime } from './game.js';
+import { CLASSES } from './registry.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, drawOutlinedText, gameState, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, rareLv, ringReach, spawnFloatText, spawnParticles, stats, worldTime } from './game.js';
+import { CONFIG } from './config.js';
 
 const MONK = {
     baseHealth: 100,

@@ -5,7 +5,9 @@
 // 典故：老普林尼《博物志》記載高盧德魯伊崇拜橡樹與槲寄生，以金鐮割下槲寄生。
 
 import { ICON_OUTLINE, getIconImage } from './icons.js';
-import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, RELIC_RADIUS, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classMeta, distanceSq, drawShaped, formatNumberK, frameNo, gameState, getGlowSprite, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, randomInRange, rareLv, ringReach, setHeroImage, spawnFloatText, spawnParticles, stats, summonGrid, updateUI, worldTime } from './game.js';
+import { CLASSES } from './registry.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, RELIC_RADIUS, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classMeta, distanceSq, drawShaped, formatNumberK, frameNo, gameState, getGlowSprite, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, randomInRange, rareLv, ringReach, setHeroImage, spawnFloatText, spawnParticles, stats, summonGrid, updateUI, worldTime } from './game.js';
+import { CONFIG } from './config.js';
 
 const DRUID = {
     // 比法師（50）厚一點：野獸不像骷髏那樣人海，怪比較容易漏到德魯伊身上
