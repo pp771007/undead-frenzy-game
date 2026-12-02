@@ -6,7 +6,6 @@ import { distanceSq, randomInRange } from './util.js';
 import { CULL_MARGIN, camera, ctx, inView, view } from './view.js';
 import { GRID_KEY_STRIDE } from './spatial.js';
 import { SPARK_DRAW_SCALE, SPARK_END_SIZE, getSparkSprite, spawnParticles } from './fx.js';
-import { classDef, images, uiElements } from './game.js';
 import { drawTitleWisps, isWorldFrozen } from './app.js';
 import { appScreen } from './screens.js';
 import { drawJoystick, drawTutorial, tutorialHolding } from './hud.js';
@@ -20,6 +19,8 @@ import { drawProjectilesBatched } from './necro-skills.js';
 import { drawWorldFx } from './worldfx.js';
 import { drawRelicsGround, drawRelicsTop, relicLook } from './relics.js';
 import { getWaveEvent } from './rules.js';
+import { classDef, images } from './classes.js';
+import { uiElements } from './camera.js';
 import { TEXT_OUTLINE, drawIconLabel, drawOutlinedText } from './canvas-text.js';
 import { SPRITE_RES, drawAuraLayer, drawOffset, getGlowSprite, getSprite } from './sprites.js';
 

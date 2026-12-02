@@ -1,7 +1,7 @@
 // 這一局的規則：詛咒（通關後的自選難度）疊出來的乘數、波次事件、每波的靈魂加成
 import { CONFIG } from './config.js';
 import { gameState } from './state.js';
-import { RUN_MOD_KEYS } from './game.js';
+import { RUN_MOD_KEYS } from './blessings.js';
 
 export const CURSES = [
     { icon: 'curseBrutal', name: '兇暴', desc: '怪物血量 +25%', hpMult: 1.25 },

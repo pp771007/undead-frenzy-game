@@ -5,13 +5,16 @@ import { CLASSES, META_GLOBAL } from './registry.js';
 import { gameState, meta } from './state.js';
 import { camera } from './view.js';
 import { Sfx } from './sfx.js';
-import { ARMY_SCHOOL, BLESSINGS, CRYSTALS_PER_BOSS, CRYSTALS_PER_WAVE, DEFAULT_CLASS, META_UPGRADES, SCHOOLS, UNIT_TYPES, achievements, blessIcon, checkAchievements, classUnlocked, metaScopes, metaVal, resizeCanvas, saveMeta, selectedClass, stats, uiElements, ultEffectText, upgradeCost, upgradeDefs, upgradeLevels, upgradeLv, upgradeSpent } from './game.js';
 import { ensureMusicPlaying, isWorldFrozen, setLoopLastTime } from './app.js';
 import { COMPATIBLE_SAVE_VERSIONS, SAVE_KEY, loadGameState, resetGame, restoreSummonsFromLoad, setupNewRun, togglePause } from './runlog.js';
 import { startTutorialIfNeeded, updateUI } from './hud.js';
 import { TIER_LABELS, blessingTier, openDraft, schoolBadgeHtml } from './draft.js';
 import { closeLbCongrats, closeLeaderboard, lbPending } from './records.js';
 import { CURSES, VICTORY_CRYSTALS, curseCrystalMult } from './rules.js';
+import { DEFAULT_CLASS, UNIT_TYPES, classUnlocked, selectedClass } from './classes.js';
+import { ARMY_SCHOOL, BLESSINGS, SCHOOLS, blessIcon, ultEffectText } from './blessings.js';
+import { CRYSTALS_PER_BOSS, CRYSTALS_PER_WAVE, META_UPGRADES, achievements, checkAchievements, metaScopes, metaVal, saveMeta, stats, upgradeCost, upgradeDefs, upgradeLevels, upgradeLv, upgradeSpent } from './meta.js';
+import { resizeCanvas, uiElements } from './camera.js';
 
 // ---------- 畫面切換：標題 / 遊玩中，以及疊在上面的視窗 ----------
 export let appScreen = 'loading';

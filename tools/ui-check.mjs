@@ -5,7 +5,7 @@
 //   可用畫面 360×620 CSS px：寬度取版面的下限（index.html 的 MIN_LAYOUT_W，再窄的手機會被撐回 360），
 //   高度取「瀏覽器網頁縮放 150%」那支手機換算到 360 寬時的高度 —— 比兩支實機回報（408×673、273×469）都窄也都矮，這裡過了它們就過，
 //   系統「字型大小」讓字放大約 1.5～1.8 倍、框不變，而且那個瀏覽器不理會 text-size-adjust。
-// 遊戲用 cancelTextZoom（game.js）把放大量回去；這裡模擬放大、再呼叫一次 cancelTextZoom 驗證它算得對。
+// 遊戲用 cancelTextZoom（src/app.js）把放大量回去；這裡模擬放大、再呼叫一次 cancelTextZoom 驗證它算得對。
 // 環境變數 FIX=0 可以看「不補償」時的樣子（應該會跟那張實機截圖一樣：按鈕字變直排、數字超出框）。
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -55,7 +55,7 @@ await page.evaluate((cls) => {
     gameState.heroLevel = 30; gameState.xp = xpToNext(30) * 0.6; syncUnitLevels();
     for (const t of CLASSES[cls].cards) {
         if (UNIT_TYPES[t].upgradeOnly) continue;
-        // 成長全看卡片的職業（cardGrowth）沒有召喚卡，兵種層數是那個流派拿了幾張（見 game.js 的 unitStacks）
+        // 成長全看卡片的職業（cardGrowth）沒有召喚卡，兵種層數是那個流派拿了幾張（見 src/blessings.js 的 unitStacks）
         const card = CLASSES[cls].cardGrowth
             ? Object.keys(BLESSINGS).find(id => BLESSINGS[id].school === UNIT_TYPES[t].school && !BLESSINGS[id].rare && !BLESSINGS[id].legendary)
             : unitCardId(t);

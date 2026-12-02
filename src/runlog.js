@@ -7,7 +7,6 @@ import { advanceWorld, gameState, meta, setGameState, setInputState } from './st
 import { formatNumberK, randomInRange } from './util.js';
 import { monsterGrid, rebuildEyeTargetCounts, summonCoarseGrid, summonGrid, wraithGrid } from './spatial.js';
 import { Sfx } from './sfx.js';
-import { BLESSINGS, DEFAULT_CLASS, UNIT_TYPES, checkAchievements, classDef, emptyKillStats, emptyRunStats, emptySummonStats, emptyUnits, getMoveVector, getRandomSpawnPosNearPlayer, images, metaLv, metaScopes, metaVal, projectilePool, refreshRareTiers, releaseAchvToasts, returnProjectileToPool, returnVisualEffectToPool, runClass, saveMeta, selectedClass, snapCamera, stats, uiElements, unitCardId, updateCamera, updateSummonProduction, upgradeLevels, visualEffectPool } from './game.js';
 import { ensureMusicPlaying, isWorldFrozen, pauseMusic, setLoopLastTime, syncSettingControls } from './app.js';
 import { appScreen, bannedBlessings, canBuyAnyMeta, showConfirm, showScreen, showTitle } from './screens.js';
 import { getRunReward, getSurvivedWaves, renderRewardDetail, setTutorial, showMessage, updateTimers, updateUI } from './hud.js';
@@ -24,6 +23,10 @@ import { updateTurned, updateWraithChains } from './necro-skills.js';
 import { updateWorldFx } from './worldfx.js';
 import { RELIC_FIRST_DELAY_MAX, RELIC_FIRST_DELAY_MIN, RELIC_LIFE, showBanner, updateRelics } from './relics.js';
 import { invalidateRunMods, runMods } from './rules.js';
+import { DEFAULT_CLASS, UNIT_TYPES, classDef, emptyKillStats, emptySummonStats, emptyUnits, getMoveVector, getRandomSpawnPosNearPlayer, images, projectilePool, returnProjectileToPool, returnVisualEffectToPool, runClass, selectedClass, visualEffectPool } from './classes.js';
+import { BLESSINGS, refreshRareTiers, unitCardId, updateSummonProduction } from './blessings.js';
+import { checkAchievements, emptyRunStats, metaLv, metaScopes, metaVal, releaseAchvToasts, saveMeta, stats, upgradeLevels } from './meta.js';
+import { snapCamera, uiElements, updateCamera } from './camera.js';
 import { addShake } from './canvas-text.js';
 import { SPRITE_RES, getSprite } from './sprites.js';
 

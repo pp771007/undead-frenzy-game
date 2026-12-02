@@ -6,7 +6,6 @@
 import { getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classDef, classMeta, getMoveVector, getProjectileFromPool, getVisualEffectFromPool, pct, rareLv, stats, summonCap, unitCardId } from './game.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
@@ -22,6 +21,9 @@ import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './uni
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_TYPES } from './relics.js';
+import { OPTIONAL_ART, UNIT_TYPES, classDef, getMoveVector, getProjectileFromPool, getVisualEffectFromPool } from './classes.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, summonCap, unitCardId } from './blessings.js';
+import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -115,7 +117,7 @@ const SPEAR_PIERCE_RADIUS = 28;
 // 傳說「狂戰之血」：狂怒中每砍死一隻怪，狂怒多這麼多秒
 const BLOOD_RUSH_PER_KILL = 0.3;
 
-// ---------- 五個流派（規劃見 docs/characters.md）：各 4 張祝福，加一張稀有祝福（game.js 從 res 產生）；每個流派一張傳說 ----------
+// ---------- 五個流派（規劃見 docs/characters.md）：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說 ----------
 // 圖示名稱 = 祝福 id（icons.js）
 Object.assign(SCHOOLS, {
     shieldwall: { name: '盾牆', img: 'soldier_shield.webp', color: '#B0BEC5', rareFx: [{ name: '龜甲陣', desc: '站著不動時，盾兵圍成一圈，全軍受傷 -30%、你每秒回 2% 血' }, { name: '鐵壁', desc: '所有盾兵每 2 秒格擋一次攻擊' }] },
@@ -193,7 +195,7 @@ Object.assign(UNIT_TYPES, {
 CLASSES.warrior = {
     name: '戰士', title: '鐵血軍團長', portrait: 'warrior.webp', tagline: '少數精兵排成陣型，自己站最前線',
     // 主角站最前線，刺客的紅圈閃不開時最吃虧：同一套怪物加強下，各種強化等級都常在第 26～40 波倒給刺客、很少通關
-    // （見 game.js 的 monsterRamp），所以加強得比其他職業少
+    // （見 src/meta.js 的 monsterRamp），所以加強得比其他職業少
     monsterPressure: 0.9,
     unlock: 'wave20',
     cards: ['Shieldman', 'Spearman', 'Crossbowman'], schools: ['shieldwall', 'phalanx', 'crossbow', 'berserk', 'legion', 'soul'],
@@ -257,7 +259,7 @@ CLASSES.warrior = {
         }
         return false;
     },
-    // 成就（通關、速通、稀有祝福由 game.js 照職業產生；這裡只列戰士自己做得到的事）
+    // 成就（通關、速通、稀有祝福由 meta.js 照職業產生；這裡只列戰士自己做得到的事）
     achv: {
         win: '軍團凱旋', speed: ['強行軍', '閃電突擊', '神兵天降'],
         feats: [

@@ -1,4 +1,4 @@
-// 畫布與鏡頭：畫在哪、鏡頭在哪、某個點在不在畫面裡（鏡頭怎麼跟、畫布怎麼縮放在 game.js）
+// 畫布與鏡頭：畫在哪、鏡頭在哪、某個點在不在畫面裡（鏡頭怎麼跟、畫布怎麼縮放在 camera.js）
 
 export const canvas = document.getElementById('gameCanvas');
 export const ctx = canvas.getContext('2d');

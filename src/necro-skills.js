@@ -6,12 +6,13 @@ import { distanceSq, normalizeVector } from './util.js';
 import { ctx, inView } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
-import { BLESSINGS, GHOSTFIRE_RADIUS, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, UNIT_TYPES, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, classDef, getProjectileFromPool, rareLv, summonBlocked, summonCap, unitStacks } from './game.js';
 import { spawnUnit } from './hud.js';
 import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GhostfireEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
 import { Wraith } from './units.js';
 import { addWorldFx } from './worldfx.js';
+import { UNIT_TYPES, classDef, getProjectileFromPool, summonBlocked } from './classes.js';
+import { BLESSINGS, GHOSTFIRE_RADIUS, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, rareLv, summonCap, unitStacks } from './blessings.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
 

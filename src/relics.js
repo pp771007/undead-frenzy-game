@@ -6,12 +6,15 @@ import { distanceSq, formatNumberK, randomInRange } from './util.js';
 import { ctx, inView } from './view.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { classDef, gainXp, images, saveMeta, stats, uiElements, xpToNext } from './game.js';
 import { FRENZY_SPARK_COLOR, FRENZY_SPARK_SUMMONS } from './render.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { draftPool, grantDraft, openDraft, queueDraft } from './draft.js';
 import { isFinalWave } from './rules.js';
+import { classDef, images } from './classes.js';
+import { gainXp, xpToNext } from './blessings.js';
+import { saveMeta, stats } from './meta.js';
+import { uiElements } from './camera.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getSprite } from './sprites.js';
 

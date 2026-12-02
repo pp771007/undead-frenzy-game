@@ -5,7 +5,6 @@ import { gameState, worldTime } from './state.js';
 import { randomInRange } from './util.js';
 import { ctx, view } from './view.js';
 import { Sfx } from './sfx.js';
-import { ACHV_BOSS_CHALLENGE_WAVE, ACHV_LAST_STAND, ACHV_SPEED_SECONDS, ACHV_SPEED_WAVE, RUN_MOD_KEYS, checkAchievements, classDef, currencyIcon, getRandomPositionOutsideView, rareLv, returnProjectileToPool, returnVisualEffectToPool, saveMeta } from './game.js';
 import { hudTop } from './render.js';
 import { saveGameState } from './runlog.js';
 import { appScreen } from './screens.js';
@@ -20,6 +19,9 @@ import { ORB_HINT_MIN } from './projectiles.js';
 import { overtimeShowing } from './units.js';
 import { ALTAR_EFFECTS, introduceOnce, scheduleRelic, settleRelicsAtWaveEnd, showBanner } from './relics.js';
 import { BATS_EARLY_WAVE, getWaveEvent, isFinalWave, runMods } from './rules.js';
+import { classDef, currencyIcon, getRandomPositionOutsideView, returnProjectileToPool, returnVisualEffectToPool } from './classes.js';
+import { RUN_MOD_KEYS, rareLv } from './blessings.js';
+import { ACHV_BOSS_CHALLENGE_WAVE, ACHV_LAST_STAND, ACHV_SPEED_SECONDS, ACHV_SPEED_WAVE, checkAchievements, saveMeta } from './meta.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
 
 // 進行中的限時效果：圖示＋倒數圈，排在狀態列底下左邊。效果在身上時一直看得到，不只開頭那一下飄字

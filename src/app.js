@@ -5,7 +5,6 @@ import { registerServiceWorker, showVersion } from './app-update.js';
 import { gameState, meta } from './state.js';
 import { camera, canvas, ctx, view } from './view.js';
 import { Sfx } from './sfx.js';
-import { META_KEY, MOVE_KEYS, buildRareBlessings, buildSummonBlessings, buildUltBlessings, keysDown, loadAllImages, loadMeta, loadProgress, renderAchievements, resizeCanvas, runClass, saveMeta, setAchvClassTab, setAchvTab, trackLoad, uiElements } from './game.js';
 import { drawGame, measureHudTop, roundRect, setScreenTransform } from './render.js';
 import { SAVE_KEY, copyRunLogs, leaveToTitleFromPause, renderRunLogBtn, resetGame, setupNewRun, showPauseTab, togglePause, updateGame } from './runlog.js';
 import { appScreen, buyMeta, closeBan, closeClassGuide, closeMeta, confirmAction, continueRun, enterPlaying, handleBackButton, metaClassTab, openBan, openClassGuide, openMeta, pickClass, refreshTitle, refundMeta, renderBan, renderCurse, renderMeta, setBanTab, setConfirmAction, setMetaClassTab, showConfirm, showScreen, showTitle, startNewRun, stepCurse, toggleBan } from './screens.js';
@@ -13,6 +12,10 @@ import { endRunFromPause, handleCanvasPointerDown, handleCanvasPointerMove, hand
 import { pickBlessing, rerollDraft } from './draft.js';
 import { LB_ALL, closeLbCongrats, closeLeaderboard, continueEndless, endRunFromVictory, openLbDetail, openLeaderboard, renderLeaderboard, setLbTab } from './records.js';
 import { tapCoffinWheel } from './relics.js';
+import { MOVE_KEYS, keysDown, loadAllImages, loadProgress, runClass, trackLoad } from './classes.js';
+import { buildRareBlessings, buildSummonBlessings, buildUltBlessings } from './blessings.js';
+import { META_KEY, loadMeta, renderAchievements, saveMeta, setAchvClassTab, setAchvTab } from './meta.js';
+import { resizeCanvas, uiElements } from './camera.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, drawOutlinedText } from './canvas-text.js';
 
 // 單一一條 rAF 迴圈一直跑，依目前畫面決定要更新什麼

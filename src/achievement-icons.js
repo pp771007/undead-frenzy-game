@@ -1,6 +1,6 @@
 // 成就圖示：每個成就一張向量圖，風格跟 icons.js 一樣（深色粗描邊、平塗、一點亮部）。
 // 同一系列（波數、大軍、生涯）用同一個母題、越後面越隆重；不同系列各有自己的母題，一眼分得出是哪一類。
-// 圖鑑那一類不在這裡：直接用那隻怪的立繪（見 game.js 的 achvIconHtml）。
+// 圖鑑那一類不在這裡：直接用那隻怪的立繪（見 src/meta.js 的 achvIconHtml）。
 // 只在畫面上的 DOM 用，不進畫布的預載（不像 ICON_SVGS 那樣全部轉成 Image）。
 
 // 小零件都畫在以 (0,0) 為中心、約 ±28 的範圍，用 at() 擺到 64×64 的格子裡
@@ -175,7 +175,7 @@ const ACHV_ICON_BODIES = {
     evo_Wraith_2: `<circle cx="32" cy="32" r="28" stroke="#4db6ac" stroke-width="3"/><circle cx="32" cy="32" r="21" stroke="#80cbc4" stroke-width="3"/>${at(32, 34, 0.75, P.ghost('#b2dfdb'))}`,
     evo_Wraith_3: `<path d="${starPath(32, 34, 30, 14, 9)}" fill="${C.red}"/>${at(32, 32, 0.8, P.ghost('#ffcdd2'))}<ellipse cx="28" cy="29" rx="2.5" ry="3.2" fill="${C.red}" stroke="none"/><ellipse cx="36" cy="29" rx="2.5" ry="3.2" fill="${C.red}" stroke="none"/>`,
 
-    // ---- 稀有祝福：每個流派一張，畫的就是它的效果（祝福卡片上也用這張，見 game.js 的 buildRareBlessings）----
+    // ---- 稀有祝福：每個流派一張，畫的就是它的效果（祝福卡片上也用這張，見 src/blessings.js 的 buildRareBlessings）----
     // 斬首：骨柄的鐮刀斜斜劈下，刀鋒後面拖一道新月形的刀光
     res_skel: `<path d="M10 12 C30 14 50 28 58 50 C46 36 30 26 10 24 Z" fill="#f6f1e2" opacity="0.9"/>
         <path d="M14 58 L40 16" stroke-width="7"/><path d="M14 58 L40 16" stroke="${C.bone}" stroke-width="3.5"/>

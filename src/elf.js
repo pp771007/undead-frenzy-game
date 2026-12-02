@@ -6,7 +6,6 @@
 import { iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classMeta, getMoveVector, getVisualEffectFromPool, images, pct, rareLv, stats } from './game.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
@@ -21,6 +20,9 @@ import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { beamTo } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
+import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
+import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -70,7 +72,7 @@ const NET_TIME = 2, NET_SCALE = 1.2, NET_BOSS_SLOW = 0.5;
 const LURE_TRAP_EVERY = 0.8, LURE_TRAP_SCALE = 0.7, ELEM_TRAP_FIRE = 0.6, ELEM_TRAP_FREEZE = 1.5, ELEM_TRAP_CHAINS = 3, HAWK_MARK_MULT = 2, HAWK_MARK_TIME = 4;
 const FOXFIRE_SHARE = 0.6, FOXFIRE_SPEED = 230, FOXFIRE_SEEK = 170, FOXFIRE_RADIUS = 32, FOXFIRE_LIFE = 1.4, FOXFIRE_MAX = 30;
 
-// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（game.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 Object.assign(SCHOOLS, {
     parthian: { name: '回馬射', icon: 'parthian', color: '#80CBC4', rareFx: [{ name: '騎射', desc: '停下來 2 秒內還保有移動中的射速' }, { name: '帕提亞之箭', desc: '回頭射的箭穿透所有怪' }] },
     longbow: { name: '長弓', icon: 'longbow', color: '#A5D6A7', rareFx: [{ name: '強弓', desc: '每支箭多穿透一隻' }, { name: '鷹眼', desc: '射得越遠傷害越高（最多 ×3）' }] },
@@ -136,7 +138,7 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.elf = {
     name: '精靈弓箭手', title: '風行者', portrait: 'elf_archer.webp', tagline: '邊退邊回頭射，停下來就變弱',
-    // 同一套怪物加強下沒強化照樣通關（見 game.js 的 monsterRamp）
+    // 同一套怪物加強下沒強化照樣通關（見 src/meta.js 的 monsterRamp）
     monsterPressure: 1.3,
     unlock: 'win',
     // 戰力大多在箭術、陷阱的等級上（以前一波練一級），跟著主角升得比召喚類快

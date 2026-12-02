@@ -8,7 +8,6 @@
 import { getIconImage, iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classMeta, getProjectileFromPool, getVisualEffectFromPool, metaVal, pct, rareLv, stats } from './game.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
@@ -26,6 +25,9 @@ import { turnMonster } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { runMods } from './rules.js';
+import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool } from './classes.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
+import { classMeta, metaVal, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -79,7 +81,7 @@ const POISON_GREEN = '#76FF03', POISON_BUBBLE = '#CCFF90', POISON_BUBBLE_EDGE = 
 const POISON_GLOW_BASE = 0.35, POISON_GLOW_PER_STACK = 0.07, POISON_GLOW_MAX = 0.75, POISON_GLOW_SIZE = 1.4;  // 大小 × 圖寬
 const POISON_BUBBLES = 3, POISON_BUBBLE_RISE = 22, POISON_BUBBLE_SPEED = 0.9;
 const POISON_HIT_SPARKS = 3, POISON_DEATH_PUFF = 10;
-// 迷魂毒：發瘋幾秒、同一隻多久才能再瘋（找同伴的範圍與傷害倍率見 game.js 的 TURN_RADIUS／TURN_DMG_MULT）
+// 迷魂毒：發瘋幾秒、同一隻多久才能再瘋（找同伴的範圍與傷害倍率見 src/necro-skills.js 的 TURN_RADIUS／TURN_DMG_MULT）
 const MAD_TIME = 3, MAD_COOLDOWN = 2;
 // 疊到幾層發瘋：固定層數，不跟著毒層上限走（不然越投資劇毒、上限越高，反而越難瘋）
 const MAD_STACKS = 4;
@@ -88,7 +90,7 @@ const SWAP_EVERY = 6, SWAP_GAIN = 40;
 // 有這張傳說時，影子在這個距離內看到目標就撲過去（要小於召喚物丟掉目標的距離，不然撲一下就放掉）
 const SWAP_HUNT = 230;
 
-// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（game.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 Object.assign(SCHOOLS, {
     assassination: { name: '暗殺', icon: 'assassination', color: '#FFE57F', rareFx: [{ name: '標記', desc: '目標受到的傷害 +30%' }, { name: '死亡宣告', desc: '同時多標一個目標' }] },
     venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581', rareFx: [{ name: '腐蝕', desc: '中毒的怪受到的傷害 +20%' }, { name: '瘟疫之刃', desc: '毒傷也會爆擊' }] },
@@ -488,7 +490,7 @@ function poisonDeath(m) {
     }
 }
 
-// ---------- 傳說「迷魂毒」：毒疊滿的怪發瘋，改打身邊的怪（倒戈的機制在 game.js 的 turnMonster） ----------
+// ---------- 傳說「迷魂毒」：毒疊滿的怪發瘋，改打身邊的怪（倒戈的機制在 src/necro-skills.js 的 turnMonster） ----------
 function goMad(m) {
     m.madCd = worldTime + MAD_TIME + MAD_COOLDOWN;
     turnMonster(m, MAD_TIME, 'mad');

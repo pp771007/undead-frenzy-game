@@ -5,10 +5,13 @@ import { gameState } from './state.js';
 import { distanceSq } from './util.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_CARD_WEIGHT, ULT_SCHOOL, UNIT_CARD_WEIGHT, UNIT_SCHOOL, UNIT_TYPES, bl, blessIcon, classDef, compoundTotal, hasUlt, metaVal, rareLv, refreshRareTiers, runClass, schoolPoints, stats, syncUnitLevels, uiElements, unitCardId, unitGainText, unitOfSchool, unitStacks } from './game.js';
 import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
+import { UNIT_TYPES, classDef, runClass } from './classes.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_CARD_WEIGHT, ULT_SCHOOL, UNIT_CARD_WEIGHT, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, rareLv, refreshRareTiers, schoolPoints, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { metaVal, stats } from './meta.js';
+import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
 
 // 平常的三選一靠升級（gainXp）；打完首領波另外送一次，固定有一張傳說
