@@ -4,7 +4,9 @@
 // 滿了自動狂怒、退去後虛脫。典故：羅馬軍團的三線、龜甲陣、先擲標槍再衝鋒；維京狂戰士。
 
 import { getIconImage } from './icons.js';
-import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, Monster, OPTIONAL_ART, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classDef, classMeta, distanceSq, drawShaped, formatNumberK, frameNo, gameState, getGlowSprite, getMoveVector, getProjectileFromPool, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, inView, monsterGrid, onSummonDeath, particleCap, pct, randomInRange, rareLv, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, worldTime } from './game.js';
+import { CLASSES } from './registry.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, Monster, OPTIONAL_ART, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classDef, classMeta, distanceSq, drawShaped, formatNumberK, frameNo, gameState, getGlowSprite, getMoveVector, getProjectileFromPool, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, inView, monsterGrid, onSummonDeath, particleCap, pct, randomInRange, rareLv, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, worldTime } from './game.js';
+import { CONFIG } from './config.js';
 
 const WARRIOR = {
     // 站最前線、波與波之間不回血：血要比躲在大軍後面的法師（50）厚得多

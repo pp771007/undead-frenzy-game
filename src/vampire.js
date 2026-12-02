@@ -5,7 +5,9 @@
 // 典故：斯拉夫民間的 upir（被害者死後也起身成為同類、能化身為狼、怕大蒜與聖物）。
 
 import { getIconImage, iconDataUrl } from './icons.js';
-import { BLESSINGS, BOLT_STYLES, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, gameState, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, hudTop, images, inView, monsterGrid, monsterLook, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, updateUI, view, worldTime } from './game.js';
+import { CLASSES } from './registry.js';
+import { BLESSINGS, BOLT_STYLES, BossMonster, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, gameState, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, hudTop, images, inView, monsterGrid, monsterLook, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, updateUI, view, worldTime } from './game.js';
+import { CONFIG } from './config.js';
 
 const VAMPIRE = {
     baseHealth: 90,

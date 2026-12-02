@@ -4,7 +4,9 @@
 // 典故：帕提亞騎射手的「回馬射」；英格蘭長弓手在阿金庫爾以箭雨壓制騎士衝鋒。
 
 import { iconDataUrl } from './icons.js';
-import { BLESSINGS, BossMonster, CLASSES, CONFIG, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, beamTo, bl, blessVal, camera, classMeta, distanceSq, drawShaped, gameState, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, updateUI, view, worldTime } from './game.js';
+import { CLASSES } from './registry.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, beamTo, bl, blessVal, camera, classMeta, distanceSq, drawShaped, gameState, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, updateUI, view, worldTime } from './game.js';
+import { CONFIG } from './config.js';
 
 const ELF = {
     baseHealth: 70,
