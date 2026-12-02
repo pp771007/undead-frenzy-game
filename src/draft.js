@@ -78,9 +78,7 @@ function tierDraftOptions(tier, count) {
 }
 function rollDraftOptions(boss, tier) {
     const count = draftOptionCount();
-    // 一種兵都還沒學：這一次三選一全是召喚卡（成長全看卡片的職業：每種兵的流派各出一張）
-    if (noUnitLearned() && classDef().cardGrowth) return classDef().cards.map(unitTypeSchoolCard).filter(Boolean);
-    if (noUnitLearned()) return randomPick(draftPool('common').filter(id => BLESSINGS[id].unitCard), count);
+    if (needsFirstUnit()) return randomPick(draftPool('common').filter(id => BLESSINGS[id].unitCard), count);
     if (tier) return tierDraftOptions(tier, count);
     const legend = boss ? randomPick(draftPool('legend'), 1)[0] : null;
     const options = randomPick(draftPool('common'), count - (legend ? 1 : 0));
@@ -89,13 +87,11 @@ function rollDraftOptions(boss, tier) {
 }
 
 export function noUnitLearned() { return classCanSummon() && !classDef().cards.some(t => !UNIT_TYPES[t].upgradeOnly && unitStacks(t) > 0); }
-function unitTypeSchoolCard(type) {
-    if (UNIT_TYPES[type].upgradeOnly) return null;
-    return randomPick(draftPool('common').filter(id => BLESSINGS[id].school === UNIT_TYPES[type].school), 1)[0] || null;
-}
-// firstUnit：一種兵都還沒學，這一次全是召喚卡（標題改講「選第一種兵」、重抽沒意義不給按）
+// 靠召喚卡帶兵的職業，一種兵都還沒學時這一次全是召喚卡（標題改講「選第一種兵」、重抽沒意義不給按）。
+// 成長全看卡片的職業（cardGrowth）不走這條：每張卡都是正常隨機抽，兵種流派的卡自己會帶兵，選主角路線開局也行
+function needsFirstUnit() { return !classDef().cardGrowth && noUnitLearned(); }
 export function queueDraft(boss = false, tier = null) {
-    const firstUnit = noUnitLearned();
+    const firstUnit = needsFirstUnit();
     const options = rollDraftOptions(boss, tier);
     if (options.length > 0) gameState.pendingDraft = { options, boss, firstUnit, tier };
 }

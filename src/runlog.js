@@ -379,7 +379,7 @@ export function resetGame() {
     if (classDef().onRunStart) classDef().onRunStart();
     stats().runs++;
     saveMeta();
-    // 開局一種兵都還沒學的職業（亡靈法師）：開打前先挑第一種兵（這一次三選一全是召喚卡，見 rollDraftOptions）
+    // 開局一種兵都還沒學的職業（亡靈法師）：開打前先送一次三選一，第一張卡就決定這局往哪走
     if (noUnitLearned()) queueDraft();
     if (metaLv('headStart') > 0) { if (gameState.pendingDraft) gameState.extraDrafts++; else queueDraft(); }
     updateUI();
