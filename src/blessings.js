@@ -33,8 +33,8 @@ export function soulRotMult() { return SOUL_ROT.base + SOUL_ROT.per * Math.max(0
 export const WEAK_GAZE_TIME = 3;
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
 export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
-// 傳說「黑洞新星」：吸多遠的怪（× 新星範圍）、吸的速度、吸完幾秒後才炸
-export const BLACK_HOLE_REACH = 1.8, BLACK_HOLE_PULL = 420, BLACK_HOLE_DELAY = 0.45;
+// 傳說「連環新星」：新星每炸死一隻怪，冷卻少幾秒
+export const NOVA_CHAIN_PER_KILL = 0.5;
 // 雙流派「冥火骨兵」：冥火範圍、傷害是那一擊的幾成；「哀魂新星」傷害是新星的幾成
 export const GHOSTFIRE_RADIUS = 30, GHOSTFIRE_SHARE = 0.5, WAILING_NOVA_SHARE = 0.4;
 export const pct = (v) => `${Math.round(v * 100)}%`;
@@ -84,6 +84,8 @@ export const BLESSINGS = {
     // 新星：拿到死靈術的任何一張就學會（同兵種流派第一張學會那種兵，不用另外抽大招卡，見 hasUlt）。
     // 新星本身只是一圈傷害，其他效果各是一張卡，每張第 1 級學會、再拿變強。
     novaPower: { school: 'mage', name: '新星強化', compound: true, max: 6, per: 0.4, cdPer: 0.08, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
+    // 範圍一大，蓄力往內收的光環、炸開的光環、引爆骸骨的範圍都跟著變大（都讀 novaRadius）
+    novaReach: { school: 'mage', name: '冥域', max: 5, per: 0.12, desc: b => `新星範圍 +${pct(b.per)}` },
     // 屍爆、震波的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）。
     // 魂彈打死的怪越多、大軍陣亡越多，地上骸骨越多，下一發新星就越痛
     corpseBlast: { school: 'mage', icon: 'corpseBlast', name: '屍爆', compound: true, max: 5, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '死掉的怪和兵留下骸骨，新星把它們一起引爆',
@@ -101,7 +103,9 @@ export const BLESSINGS = {
     giantBones: { school: 'skel', name: '巨骨', legendary: true, max: 1, per: 8, desc: b => `每 ${b.per} 隻骷髏出一隻巨人` },
     // 普通卡的分裂凝視最多多射 3 發；這張是一發打穿一整群
     ricochet: { school: 'eye', name: '跳彈魔眼', legendary: true, max: 1, per: 8, desc: b => `眼魔的彈在怪之間彈射 ${b.per} 次` },
-    blackHole: { school: 'mage', name: '黑洞新星', legendary: true, max: 1, per: BLACK_HOLE_REACH, desc: () => '新星炸開前，先把周圍的怪吸到你身邊' },
+    // 連環新星：打破冷卻 —— 怪越多冷卻越快歸零，怪海裡一發接一發。打首領沒有加成（那是魂蝕的事）。
+    // 不做「把怪吸過來」：吸到身邊只是讓主角被撞（試玩回報）
+    novaChain: { school: 'mage', name: '連環新星', legendary: true, max: 1, per: NOVA_CHAIN_PER_KILL, desc: b => `新星每炸死一隻怪，冷卻少 ${b.per} 秒` },
     // 怨靈附身：怨靈的死變成換來一個打手，怨靈流派從「爆一下」變成「搶一隻怪過來」
     possession: { school: 'wraith', name: '怨靈附身', legendary: true, max: 1, per: POSSESS_TIME, desc: b => `怨靈爆炸時附身身邊最強的一隻怪，牠替你打 ${b.per} 秒（首領不會）` },
     // 噬魂：死靈術的破格 —— 魂彈打中就回血，沒有大軍的法師也能站在怪堆裡打

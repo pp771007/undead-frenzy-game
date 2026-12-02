@@ -1101,10 +1101,15 @@ Object.assign(ICON_BODIES, {
     novaPush: `<path d="${starPath(16, 34, 14, 7, 8)}" fill="#c06bf5"/><circle cx="16" cy="34" r="5" fill="#f6dcff"/>`
         + duoStroke('M30 18 C38 26 38 42 30 50', '#e1bee7', 4) + duoStroke('M38 12 C49 24 49 44 38 56', '#ce93d8', 3)
         + foe(54, 30, 0.38) + duoStroke('M44 22 L48 22 M44 38 L48 38', '#e1bee7', 2),
-    // 黑洞新星：紫黑色的漩渦核心，外面一圈斜斜的光環，三顆光點被吸進去
-    blackHole: `<ellipse cx="32" cy="34" rx="29" ry="11" transform="rotate(-18 32 34)" stroke-width="7"/><ellipse cx="32" cy="34" rx="29" ry="11" transform="rotate(-18 32 34)" stroke="#ce93d8" stroke-width="3"/>`
-        + `<circle cx="32" cy="34" r="15" fill="#311b92"/><path d="M32 34 C36 28 44 30 42 36 M32 34 C28 40 20 38 22 32" stroke="#9575cd" stroke-width="2.5"/><circle cx="32" cy="34" r="4" fill="#0e0717" stroke-width="2"/>`
-        + `${[[10, 10], [56, 14], [52, 58]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#f3e5f5" stroke-width="2"/>`).join('')}${shine(26, 28, 3, 1.6)}`,
+    // 冥域（新星範圍）：紫色新星往外推出兩圈擴大的波紋，四個方向的箭頭朝外
+    novaReach: `<circle cx="32" cy="32" r="28" stroke-width="6"/><circle cx="32" cy="32" r="28" stroke="#ce93d8" stroke-width="2.5" stroke-dasharray="5 4"/>`
+        + `<circle cx="32" cy="32" r="20" stroke-width="5"/><circle cx="32" cy="32" r="20" stroke="#e1bee7" stroke-width="2"/>`
+        + [0, 1, 2, 3].map(i => { const a = i * Math.PI / 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a); const tip = [32 + c * 30, 32 + s * 30], b1 = [32 + c * 23 - s * 5, 32 + s * 23 + c * 5], b2 = [32 + c * 23 + s * 5, 32 + s * 23 - c * 5]; return `<path d="M${tip.map(v => v.toFixed(1)).join(' ')} L${b1.map(v => v.toFixed(1)).join(' ')} L${b2.map(v => v.toFixed(1)).join(' ')} Z" fill="#f3e5f5" stroke-width="2"/>`; }).join('')
+        + `<path d="${starPath(32, 32, 15, 7, 8)}" fill="#c06bf5" stroke-width="2.5"/><circle cx="32" cy="32" r="5" fill="#f6dcff" stroke-width="2"/>${shine(27, 26, 2.2, 1.3)}`,
+    // 連環新星（傳說）：三顆紫色新星由小到大接成一串，繞著一道回轉的箭頭（一發接一發）
+    novaChain: duoStroke('M14 50 C4 38 8 18 24 12', '#e1bee7', 4) + `<path d="M20 6 L30 11 L21 18 Z" fill="#e1bee7" stroke-width="2.5"/>`
+        + `<path d="${starPath(17, 47, 11, 5, 8)}" fill="#ab47bc" stroke-width="2.2"/><path d="${starPath(31, 31, 14, 6.5, 8)}" fill="#ba68c8" stroke-width="2.4"/><path d="${starPath(47, 45, 17, 8, 8)}" fill="#c06bf5" stroke-width="2.6"/>`
+        + `<circle cx="47" cy="45" r="5.5" fill="#f6dcff" stroke-width="2"/><circle cx="31" cy="31" r="4" fill="#f6dcff" stroke="none"/><circle cx="17" cy="47" r="3" fill="#f6dcff" stroke="none"/>${shine(42, 39, 2.4, 1.4)}`,
     // 撲咬：狼頭往前撲，身後拖速度線，嘴邊一顆金色火花
     wolfPounce: duoStroke('M2 20 L14 20 M4 32 L16 32 M2 44 L14 44', '#cfd8dc', 3) + wolfHeadAt(36, 32, 1.75) + `<path d="${starPath(54, 50, 9, 3.5, 4)}" fill="#ffe0b2" stroke-width="2.2"/>`,
     // 熊爪橫掃：熊掌揮出三道弧形爪痕

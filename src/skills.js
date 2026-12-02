@@ -13,7 +13,7 @@ import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { detonateBonePiles } from './corpse.js';
 import { wailingNova } from './necro-skills.js';
 import { classDef } from './classes.js';
-import { BLACK_HOLE_DELAY, BLACK_HOLE_PULL, BLACK_HOLE_REACH, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt, novaPushStun } from './blessings.js';
+import { NOVA_CHAIN_PER_KILL, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt, novaPushStun } from './blessings.js';
 import { getNovaCooldown, getNovaDamage, metaVal, novaRadius, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
@@ -241,7 +241,7 @@ export class NovaEffect extends TimedEffect {
 // 新星的爆炸：像行星環 —— 三條寬窄不一、中間留空隙的同心光環一起往外擴，環上散著跟著轉的碎光點，中心只閃一下。
 // 環維持正圓不壓扁：外緣就是新星打得到的地方，怪被環掃到那一刻才扣血（見 novaBlast 的 ringReach）。
 // 共用的 NovaEffect 只是一個圈（怨靈脈衝、復活這些小招也用它），大招要一眼看得出「這是大招」
-const NOVA_BLAST_TIME = 0.75, NOVA_BLAST_EASE = 3;
+const NOVA_BLAST_TIME = 0.75, NOVA_BLAST_EASE = 3, NOVA_BLAST_SPARKS = 36, NOVA_BLAST_SHAKE = 7;
 const NOVA_BLAST_COLORS = { band: '206, 147, 216', inner: '225, 190, 231', light: '243, 229, 245', core: '255, 255, 255' };
 // 三條環：在主環半徑的幾成、多寬（剛炸開時；越擴越細）、亮度
 const NOVA_RINGS = [{ at: 1, w: 12, a: 1 }, { at: 0.85, w: 6, a: 0.75 }, { at: 0.72, w: 3.5, a: 0.55 }];
@@ -309,62 +309,22 @@ export function tryAutoUltimate() {
 }
 function ultCooldownMult() { return 1 - metaVal('ultMastery'); }
 
-// 新星：一圈傷害。其他效果都是另外的卡（屍爆、震波、傳說「黑洞新星」）
+// 新星：一圈傷害。其他效果都是另外的卡（冥域、屍爆、震波、傳說「連環新星」）
 export function useNova() {
-    const p = gameState.player;
     gameState.run.novas++;
     stats().novas++;
     gameState.ultCooldown = getNovaCooldown();
-    // 傳說「黑洞新星」：先把周圍的怪吸過來，等牠們被吸到身邊才炸
-    if (bl('blackHole')) {
-        const R = novaRadius() * BLACK_HOLE_REACH, rSq = R * R;
-        monsterGrid.forEachInRadius(p.pos, R, m => {
-            if (!m.isAlive || m instanceof BossMonster || distanceSq(m.pos, p.pos) > rSq) return;
-            const dir = normalizeVector({ x: p.pos.x - m.pos.x, y: p.pos.y - m.pos.y });
-            m.knockVel = { x: dir.x * BLACK_HOLE_PULL, y: dir.y * BLACK_HOLE_PULL };
-        });
-        gameState.visualEffects.push(new BlackHoleEffect(p.pos, R, BLACK_HOLE_DELAY));
-        gameState.novaPending.push({ t: BLACK_HOLE_DELAY, share: 1, main: true });
-        Sfx.play('pulse');
-    } else novaBlast(1, true);
+    novaBlast();
     ensureMusicPlaying();
     updateUI();
     return true;
 }
-// 傳說「黑洞新星」：一團紫黑色的漩渦，外圈的光點螺旋著被吸進中心，吸完那一刻新星炸開
-const BLACK_HOLE_DOTS = 18;
-class BlackHoleEffect extends TimedEffect {
-    constructor(pos, radius, duration) { super({ x: pos.x, y: pos.y }, duration); this.radius = radius; this.spin = Math.random() * Math.PI * 2; }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.radius;
-        ctx.save();
-        const core = 14 + 22 * k;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, core * 1.8);
-        g.addColorStop(0, 'rgba(20, 8, 30, 0.95)');
-        g.addColorStop(0.55, 'rgba(74, 20, 140, 0.8)');
-        g.addColorStop(1, 'rgba(206, 147, 216, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(x, y, core * 1.8, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#CE93D8'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-        for (let i = 0; i < 3; i++) {
-            const a0 = this.spin + k * 6 + i * Math.PI * 2 / 3;
-            ctx.beginPath(); ctx.arc(x, y, core * (1.1 + i * 0.25), a0, a0 + 1.6); ctx.stroke();
-        }
-        ctx.fillStyle = '#F3E5F5';
-        for (let i = 0; i < BLACK_HOLE_DOTS; i++) {
-            const a = this.spin + i / BLACK_HOLE_DOTS * Math.PI * 2 + k * 3, r = R * (1 - k) * (0.7 + 0.3 * ((i * 7) % 5) / 5) + core;
-            ctx.globalAlpha = 0.4 + 0.6 * k;
-            ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 2.5, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
-    }
-}
-// 新星真正炸開的那一下。share：傷害倍率（餘震是一半）；main：主爆才觸發狂潮、屍爆、魂引這些
-function novaBlast(share, main) {
+// 新星真正炸開的那一下
+function novaBlast() {
     const p = gameState.player;
     if (!p || !p.isAlive) return;
     const c = CONFIG.nova;
-    const dmg = getNovaDamage() * share;
+    const dmg = getNovaDamage();
     const radius = novaRadius(), rSq = radius * radius;
     const push = bl('novaPush'), stun = novaPushStun();
     let novaKills = 0;
@@ -382,30 +342,20 @@ function novaBlast(share, main) {
                 if (!(m instanceof BossMonster)) m.applySlow(1, stun);
             }
             m.takeDamage(dmg);
-            if (!m.isAlive) { novaKills++; gameState.run.novaBest = Math.max(gameState.run.novaBest, novaKills); }
+            if (m.isAlive) return;
+            novaKills++;
+            gameState.run.novaBest = Math.max(gameState.run.novaBest, novaKills);
+            // 傳說「連環新星」：炸死一隻冷卻就少一點，腳下的冷卻圈當場跳格
+            if (bl('novaChain')) gameState.ultCooldown = Math.max(0, gameState.ultCooldown - NOVA_CHAIN_PER_KILL);
         });
     });
     gameState.visualEffects.push(new NovaBlastEffect(p.pos, radius, NOVA_BLAST_COLORS));
-    spawnParticles(p.pos.x, p.pos.y, '#CE93D8', main ? 36 : 18, 260, 0.5, 3);
-    addShake(main ? 7 : 4);
+    spawnParticles(p.pos.x, p.pos.y, '#CE93D8', NOVA_BLAST_SPARKS, 260, 0.5, 3);
+    addShake(NOVA_BLAST_SHAKE);
     Sfx.play('nova');
-    if (!main) return;
     if (bl('corpseBlast')) detonateBonePiles(p.pos);
     if (bl('wailingNova')) wailingNova(dmg * WAILING_NOVA_SHARE);
 }
-// 等著炸的新星（黑洞吸完）：只在開戰中倒數，波與波之間清掉
-export function updateNovaPending(deltaTime) {
-    const list = gameState.novaPending;
-    if (!list.length) return;
-    if (gameState.betweenWaves) { list.length = 0; return; }
-    for (let i = list.length - 1; i >= 0; i--) {
-        list[i].t -= deltaTime;
-        if (list[i].t > 0) continue;
-        const n = list.splice(i, 1)[0];
-        novaBlast(n.share, n.main);
-    }
-}
-
 // 晚一點才發生的事：傷害要等畫面上的東西真的打到（箭落地、標槍飛到、刀光出現）才扣。
 // 放招當下就扣的話，怪會在箭落下之前就死掉淡出，看起來像自己消失，箭再插到空地上
 export function afterDelay(sec, fn) { gameState.delayedHits.push({ t: sec, fn }); }
