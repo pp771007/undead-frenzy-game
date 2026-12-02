@@ -942,13 +942,13 @@ export const ICON_BODIES = {
     boneBurst: `<path d="${starPath(32, 34, 28, 14, 9)}" fill="#ffb74d"/><path d="${starPath(32, 34, 18, 10, 9)}" fill="#ffe0b2" stroke="none"/>
         <path d="M32 18 C23 18 18 24 18 31 C18 36 21 39 24 40 L24 46 L40 46 L40 40 C43 39 46 36 46 31 C46 24 41 18 32 18 Z" fill="#f1ead6"/>
         <ellipse cx="27" cy="31" rx="3.5" ry="4" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="37" cy="31" rx="3.5" ry="4" fill="${ICON_OUTLINE}" stroke="none"/>`,
-    // 傳說「魂之號召」（升級時全軍補滿）：骨製號角吹出紫色的聲波，左上一顆升級的金星
-    levelRally: `<path d="M6 52 C10 44 18 40 26 38 L36 22 L48 34 L32 42 C26 46 20 54 12 58 C8 60 4 57 6 52 Z" fill="#f1ead6"/>
-        <path d="M26 38 L36 22 L48 34 L32 42 Z" fill="#cfc4a8" stroke="none"/>
-        <ellipse cx="42" cy="28" rx="9" ry="5" transform="rotate(45 42 28)" fill="#6d4c41"/><ellipse cx="42" cy="28" rx="5.5" ry="2.6" transform="rotate(45 42 28)" fill="#3e2723" stroke="none"/>
-        <path d="M18 44 L24 50 M24 40 L30 46" stroke="#b39ddb" stroke-width="3"/>${shine(14, 50, 3.5, 2)}
-        ${[9, 15].map(r => `<path d="M${(42 + r * 0.26).toFixed(1)} ${(28 - r * 0.97).toFixed(1)} A${r} ${r} 0 0 1 ${(42 + r * 0.97).toFixed(1)} ${(28 - r * 0.26).toFixed(1)}" stroke="${ICON_OUTLINE}" stroke-width="6"/><path d="M${(42 + r * 0.26).toFixed(1)} ${(28 - r * 0.97).toFixed(1)} A${r} ${r} 0 0 1 ${(42 + r * 0.97).toFixed(1)} ${(28 - r * 0.26).toFixed(1)}" stroke="#b388ff" stroke-width="3"/>`).join('')}
-        <path d="${starPath(14, 16, 10, 4.5, 5)}" fill="#ffd54f" stroke-width="3"/>`,
+    // 傳說「雙重祝福」（每次選祝福拿兩張）：兩張金框祝福卡一左一右攤開，卡面一顆經驗流派的青色星芒，各自在外側下角打了勾（都選了；勾放內側會被另一張蓋住）。
+    // 「多一張卡」是三張扇形攤開＋綠色加號（可選的多一張），這張是兩張都打勾（拿的多一張）
+    doubleDraft: [[21, 31, -13, -1], [43, 31, 13, 1]].map(([x, y, r, side]) => `<g transform="translate(${x} ${y}) rotate(${r})">`
+        + `<rect x="-13" y="-19" width="26" height="38" rx="4" fill="#e9c46a"/><rect x="-8.5" y="-14.5" width="17" height="25" rx="2" fill="#fff8e1" stroke-width="2"/>`
+        + `<path d="${starPath(0, -2, 7.5, 2.8, 4)}" fill="#80deea" stroke-width="2"/><circle cx="0" cy="-2" r="1.8" fill="#e0f7fa" stroke="none"/>`
+        + `<path d="M-9 15 L9 15" stroke="#b8860b" stroke-width="1.6"/>${shine(-7, -15, 3, 1.4)}`
+        + `<g transform="translate(${8 * side} 15)"><circle r="7.5" fill="#66bb6a" stroke-width="3"/><path d="M-3.5 0 L-0.8 2.8 L3.8 -3" stroke="#f1f8e9" stroke-width="2.6"/></g></g>`).join(''),
     giantBones: `<path d="M26 8 C14 8 7 17 7 28 C7 35 11 40 16 42 L16 52 L36 52 L36 42 C41 40 45 35 45 28 C45 17 38 8 26 8 Z" fill="#f1ead6"/>
         <ellipse cx="18" cy="28" rx="5.5" ry="6.5" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="34" cy="28" rx="5.5" ry="6.5" fill="${ICON_OUTLINE}" stroke="none"/>
         <path d="M21 52 L21 46 M26 52 L26 46 M31 52 L31 46" stroke-width="3"/>
