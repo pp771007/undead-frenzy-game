@@ -179,8 +179,6 @@ export const UNIT_SCHOOL = 'unit';
 const SUMMON_CARD_DEFAULT = { cap: 3, capPer: 2, every: 4 };
 const SUMMON_EVERY_STACK = 0.88;   // 每多一張，補兵間隔乘這個
 const SUMMON_CARD_MAX = 8;
-// 召喚卡在三選一裡比一般祝福常出現：兵是戰力的底，一局前段要湊得到
-export const UNIT_CARD_WEIGHT = 2.5;
 export function unitCardId(type) { return `unit_${type}`; }
 // 兵種疊了幾層：成長全看卡片的職業（cardGrowth）沒有召喚卡，那種兵流派的卡每拿一張就是一層（第一張就學會那種兵）；
 // 其他職業是召喚卡的張數
@@ -228,7 +226,6 @@ function summonCardDesc(type) {
 // ---------- 大招卡：每個職業的大招是一張祝福卡，抽到之後冷卻好、身邊有怪就自己放（見 tryAutoUltimate） ----------
 // 沒有按鈕：玩家只專心走位與選卡
 export const ULT_SCHOOL = 'ult';
-export const ULT_CARD_WEIGHT = 2;
 function ultCardId(cls = runClass()) { return `ult_${cls}`; }
 export function hasUlt() { return bl(ultCardId()) > 0; }
 // 大招的 hint 寫成「名字：效果」，卡片和職業介紹只要冒號後面那段
