@@ -166,8 +166,9 @@ Object.assign(UNIT_TYPES, {
 CLASSES.vampire = {
     name: '吸血鬼', title: '血月伯爵', portrait: 'vampire.webp', tagline: '吸血續命，打倒的怪站起來為你而戰',
     // 同一套怪物加強下沒強化照樣通關（見 src/meta.js 的 monsterRamp）。2 倍時怪物血量疊到四倍，
-    // 蝙蝠打不贏巫醫補血、第 49 波卡住打不完 —— 血量灌太多只會變成拖棚，不會變好玩
-    monsterPressure: 1.5,
+    // 蝙蝠打不贏巫醫補血、第 49 波卡住打不完 —— 血量灌太多只會變成拖棚，不會變好玩。
+    // 一局改成 25 波後 1.5 時局外點滿也常常打不完（屍蟲冒出來的空檔打不死、最終首領磨不掉）、1.25 時 1/3 通關，祝福重做前先降到 1.0
+    monsterPressure: 1.0,
     // unlockOld：已經沒有的舊解鎖條件（一局立下 3 份契約），舊存檔靠它解鎖的照樣算數
     unlock: 'wave30', unlockOld: 'pacts',
     // 轉化要身邊有怪才轉得到：開局光靠眷屬撐不過前幾波，蝠群一開始就會

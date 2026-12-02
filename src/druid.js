@@ -175,8 +175,9 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.druid = {
     name: '德魯伊', title: '橡樹賢者', portrait: 'druid.webp', tagline: '種下橡樹林，守著林地打這一仗',
-    // 同一套怪物加強下沒強化常常通關（見 src/meta.js 的 monsterRamp）
-    monsterPressure: 1.2,
+    // 同一套怪物加強下沒強化常常通關（見 src/meta.js 的 monsterRamp）。
+    // 一局改成 25 波後 1.2 時局外點滿也倒在第 11～19 波、1.0 時第 19～21 波（主角被射死），祝福重做前先降到 0.8
+    monsterPressure: 0.8,
     unlock: 'relics30',
     // 橡樹自己不打人：開局光有樹撐不過前幾波，狼一開始就會
     startCards: ['SacredOak', 'Wolf'],
