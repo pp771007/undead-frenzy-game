@@ -137,7 +137,7 @@ await page.evaluate(() => {
             // lost：這一波陣亡的召喚物佔開戰時大軍的比例（開戰時的數量＋這一波召的－結束時還在的）。
             // 法師躲在大軍後面時主角幾乎不掉血，壓力全落在大軍身上，只看主角掉血會以為很輕鬆
             const summonedTotal = () => Object.values(gameState.totalSummons).reduce((a, b) => a + b, 0);
-            if (!gameState.betweenWaves && (!B.cur || B.cur.wave !== gameState.currentWave)) B.cur = { wave: gameState.currentWave, start: B.t, minHp: 1, dmg: 0, peak: 0, ev: gameState.waveEvent, army0: gameState.summons.length, summoned0: summonedTotal() };
+            if (!gameState.betweenWaves && (!B.cur || B.cur.wave !== gameState.currentWave)) B.cur = { wave: gameState.currentWave, start: B.t, minHp: 1, dmg: 0, peak: 0, ev: gameState.waveEvent, army0: gameState.summons.length, summoned0: summonedTotal(), cards: Object.entries(gameState.blessings).map(([k, v]) => `${k}${v}`).join(',') };
             if (gameState.betweenWaves && B.cur && !B.cur.end) {
                 B.cur.end = B.t; B.cur.dur = +(B.cur.end - B.cur.start).toFixed(1); B.cur.summons = gameState.summons.length;
                 // 到這一波結束為止總共拿了多少經驗、幾級：拿來對升級門檻（xpToNext）跟收入曲線
@@ -374,7 +374,7 @@ for (;;) {
 }
 
 const out = await page.evaluate(() => ({
-    waves: window.__bot.waves, t: window.__bot.t, wonEndless: !!window.__bot.won, wave: gameState.currentWave, stuck: window.__bot.stuck,
+    waves: window.__bot.waves, bossEvery: CONFIG.wave.bossEvery, t: window.__bot.t, wonEndless: !!window.__bot.won, wave: gameState.currentWave, stuck: window.__bot.stuck,
     killedBy: gameState.killedBy && gameState.killedBy.config && gameState.killedBy.config.type,
     levels: window.__bot.levels || [], souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
@@ -413,7 +413,7 @@ console.log('ACHV', out.achv.length, out.achv.join(' '), 'maxArmy', out.maxArmy)
 console.log('KILLS', JSON.stringify(out.kills));
 console.log('RARE_TIERS', JSON.stringify(out.rareTiers), JSON.stringify(out.blessings));
 console.log('wave\tdur\tminHp\tdmg\tpeakMon\tsummons\tlost\tevent');
-for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv} left=${w.left}`].join('\t'));
+for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv} left=${w.left}`, ...(w.wave % out.bossEvery === 0 ? [`cards=${w.cards}`] : [])].join('\t'));
 // 遊戲自己記的對局紀錄（玩家在設定畫面複製出來的就是這一份）：拿來跟真人的局逐欄對照
 console.log('RUNLOG');
 console.log(await page.evaluate(() => formatRunLog(gameState.gameOver ? loadRunLogs().slice(-1)[0] : finishRunLog('quit'))));
