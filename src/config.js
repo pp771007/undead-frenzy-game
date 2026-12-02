@@ -449,7 +449,8 @@ export const CONFIG = {
         floatTextMinValue: 5,
     },
     nova: {
-        radius: 110, baseDamage: 35, cooldown: 18,
+        // 冷卻 12 秒：新星是整個流派的核心（拿第一張就學會），不是偶爾放一下的大招；再久的話只走新星的人兩次之間撐不住
+        radius: 110, baseDamage: 35, cooldown: 12,
         knockbackSpeed: 280, knockbackFriction: 8, bossKnockbackMult: 0.2,
         effectDuration: 0.4,
         // 大軍狂暴（新星流派「狂潮」卡、戰鼓祭壇）：frenzyDuration 秒內攻擊冷卻走 frenzyAttackRate 倍快

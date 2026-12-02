@@ -949,8 +949,6 @@ export const ICON_BODIES = {
         <path d="M18 44 L24 50 M24 40 L30 46" stroke="#b39ddb" stroke-width="3"/>${shine(14, 50, 3.5, 2)}
         ${[9, 15].map(r => `<path d="M${(42 + r * 0.26).toFixed(1)} ${(28 - r * 0.97).toFixed(1)} A${r} ${r} 0 0 1 ${(42 + r * 0.97).toFixed(1)} ${(28 - r * 0.26).toFixed(1)}" stroke="${ICON_OUTLINE}" stroke-width="6"/><path d="M${(42 + r * 0.26).toFixed(1)} ${(28 - r * 0.97).toFixed(1)} A${r} ${r} 0 0 1 ${(42 + r * 0.97).toFixed(1)} ${(28 - r * 0.26).toFixed(1)}" stroke="#b388ff" stroke-width="3"/>`).join('')}
         <path d="${starPath(14, 16, 10, 4.5, 5)}" fill="#ffd54f" stroke-width="3"/>`,
-    soulfire: `<path d="${starPath(36, 30, 26, 12, 8)}" fill="#7ff0f0"/><circle cx="36" cy="30" r="9" fill="#e8ffff"/>
-        ${duoStroke('M8 56 L26 38', '#7ff0f0', 4)}<circle cx="27" cy="37" r="5" fill="#7ff0f0" stroke-width="3"/>`,
     giantBones: `<path d="M26 8 C14 8 7 17 7 28 C7 35 11 40 16 42 L16 52 L36 52 L36 42 C41 40 45 35 45 28 C45 17 38 8 26 8 Z" fill="#f1ead6"/>
         <ellipse cx="18" cy="28" rx="5.5" ry="6.5" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="34" cy="28" rx="5.5" ry="6.5" fill="${ICON_OUTLINE}" stroke="none"/>
         <path d="M21 52 L21 46 M26 52 L26 46 M31 52 L31 46" stroke-width="3"/>
@@ -959,14 +957,10 @@ export const ICON_BODIES = {
     // 跳彈魔眼：眼魔的金色眼彈在牆上彈了兩次，每次彈開都迸出火花
     ricochet: duoStroke('M4 54 L22 20 L38 46 L48 26', '#ffe082', 3) + `${[[22, 20], [38, 46]].map(([x, y]) => `<path d="${starPath(x, y, 7, 2.6, 6)}" fill="#fff8e1" stroke-width="1.8"/>`).join('')}`
         + `<circle cx="52" cy="18" r="10" fill="#ffc400"/><ellipse cx="52" cy="18" rx="4.5" ry="6.5" fill="#fff8e1" stroke-width="1.8"/><ellipse cx="52" cy="18" rx="1.6" ry="4.6" fill="${ICON_OUTLINE}" stroke="none"/>${shine(48, 13, 2.5, 1.5)}`,
-    eliteHunter: `<path d="M12 40 L15 18 L24 28 L32 13 L40 28 L49 18 L52 40 Z" fill="#ffd54f"/><rect x="12" y="39" width="40" height="8" rx="2" fill="#e0a82e"/>` +
-        duoStroke('M32 49 L32 61 M23 55 L41 55', '#ce93d8', 3) + `<circle cx="32" cy="55" r="4" fill="#ce93d8" stroke-width="2.5"/>`,
     // 傳說「魂震」（撿經驗累積到一定量就炸一圈）：中間一顆經驗結晶，六團靈魂火朝外噴出，外圈幾段震波
     soulShock: `${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 - Math.PI / 2, x = 32 + Math.cos(a) * 19, y = 32 + Math.sin(a) * 19, d = a * 180 / Math.PI + 90; return `<path d="M0 -11 C6 -3 6 4 0 8 C-6 4 -6 -3 0 -11 Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${d.toFixed(0)})" fill="#62dbe2" stroke-width="3"/><circle cx="${(x + Math.cos(a) * 1.5).toFixed(1)}" cy="${(y + Math.sin(a) * 1.5).toFixed(1)}" r="2.2" fill="#d6fbfb" stroke="none"/>`; }).join('')}
         ${[0, 1, 2, 3, 4, 5].map(i => { const a0 = i * Math.PI / 3 - Math.PI / 2 + 0.35, a1 = a0 + 0.35, r = 29; return `<path d="M${(32 + Math.cos(a0) * r).toFixed(1)} ${(32 + Math.sin(a0) * r).toFixed(1)} A${r} ${r} 0 0 1 ${(32 + Math.cos(a1) * r).toFixed(1)} ${(32 + Math.sin(a1) * r).toFixed(1)}" stroke="#80deea" stroke-width="3"/>`; }).join('')}
         <path d="M32 21 L40 32 L32 43 L24 32 Z" fill="#b2ebf2"/><path d="M32 21 L32 43 M24 32 L40 32" stroke-width="2"/>${shine(29, 27, 2.5, 1.5)}`,
-    soulSiphon: `<path d="${HEART_PATH}" fill="#e5484d"/>
-        <path d="M32 44 C25 44 22 38 25 33 C27 30 28 27 27 22 C32 25 35 29 35 32 C37 30 38 28 38 25 C42 29 43 35 41 39 C39 42 36 44 32 44 Z" fill="#7ff0f0" stroke-width="3"/>${shine(18, 20, 4.5, 3)}`,
     soulVolley: duoStroke('M8 22 L26 22', '#7ff0f0', 4) + duoStroke('M8 34 L32 34', '#7ff0f0', 4) + duoStroke('M8 46 L26 46', '#7ff0f0', 4) +
         `<circle cx="32" cy="22" r="7" fill="#7ff0f0"/><circle cx="40" cy="34" r="8" fill="#7ff0f0"/><circle cx="32" cy="46" r="7" fill="#7ff0f0"/>
         <circle cx="40" cy="34" r="3.5" fill="#e8ffff" stroke="none"/>${shine(30, 20, 2, 1.5)}${shine(38, 31, 2.5, 1.5)}${shine(30, 44, 2, 1.5)}`,
@@ -1009,9 +1003,6 @@ function ghostAt(x, y, s, fill) {
 Object.assign(ICON_BODIES, {
     // 冥火骨兵（骷髏＋怨靈）：骷髏頭燒著怨靈青色的火
     ghostfireBones: flameAt(32, 30, 1.05, '#4db6ac', '#e0f2f1') + skullAt(32, 42, 0.55, '#26a69a'),
-    // 靈視（眼魔＋法師）：眼魔的眼睛射出一發青色魂彈
-    soulGaze: `<path d="M3 40 C10 28 34 28 41 40 C34 52 10 52 3 40 Z" fill="#f1ead6"/><circle cx="22" cy="40" r="8" fill="#26a69a"/><circle cx="22" cy="40" r="3.2" fill="${ICON_OUTLINE}" stroke="none"/>`
-        + duoStroke('M34 32 L52 14', '#7ff0f0', 4) + `<path d="${starPath(54, 12, 9, 4, 8)}" fill="#7ff0f0" stroke-width="2.5"/><circle cx="54" cy="12" r="3.5" fill="#e8ffff" stroke-width="1.8"/>${shine(16, 36, 2.5, 1.6)}`,
     // 哀魂新星（怨靈＋新星）：紫色新星的三個尖角各衝出一隻怨靈
     wailingNova: `<path d="${starPath(32, 34, 24, 11, 10)}" fill="#c06bf5"/><circle cx="32" cy="34" r="8" fill="#f6dcff"/>` + ghostAt(12, 14, 0.42, '#80cbc4') + ghostAt(52, 14, 0.42, '#80cbc4') + ghostAt(32, 56, 0.42, '#80cbc4'),
     // 盾怒（盾牆＋狂戰）：圓盾上冒出橘色怒火

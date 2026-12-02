@@ -11,7 +11,7 @@ import { updateUI } from './hud.js';
 import { ABSORB_GLOW_PER_ORB } from './units.js';
 import { BOLT_DIRECTIONS, soulShock } from './necro-skills.js';
 import { classDef, currencyIcon } from './classes.js';
-import { BLESSINGS, SOUL_SHOCK_EVERY, bl, gainXp } from './blessings.js';
+import { SOUL_SHOCK_EVERY, bl, gainXp } from './blessings.js';
 import { getMagnetRadius, stats } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -198,9 +198,6 @@ export class SoulOrb {
             if (bl('soulShock') && (gameState.soulShockOrbs = (gameState.soulShockOrbs || 0) + 1) >= SOUL_SHOCK_EVERY) {
                 gameState.soulShockOrbs = 0;
                 soulShock(player.pos);
-            }
-            if (bl('soulSiphon') && player.currentHealth < player.maxHealth) {
-                player.currentHealth = Math.min(player.maxHealth, player.currentHealth + BLESSINGS.soulSiphon.per);
             }
             Sfx.play('orb');
         }
