@@ -858,10 +858,9 @@ class TombChainEffect extends TimedEffect {
     }
 }
 
-export const getPoisonGlow = spriteOnce(() => {
+export const getPoisonGlow = spriteOnce(newCanvas => {
     const S = 64, r = S / 2;
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
+    const c = newCanvas(S, S);
     const g = c.getContext('2d');
     const grad = g.createRadialGradient(r, r, 0, r, r, r);
     grad.addColorStop(0, 'rgba(197, 225, 165, 0.9)');

@@ -27,10 +27,9 @@ import { SPRITE_RES, drawAuraLayer, drawOffset, getGlowSprite, getSprite } from 
 // ---------- 地板：無縫重複的石板（有 ground_tile.webp 就用它） ----------
 const GROUND_TILE_UNITS = 480;
 const GROUND_TILE_RES = 2;
-function buildGroundTile() {
+function buildGroundTile(newCanvas) {
     const S = GROUND_TILE_UNITS * GROUND_TILE_RES;
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
+    const c = newCanvas(S, S);
     const g = c.getContext('2d');
     if (images.ground) {
         g.drawImage(images.ground, 0, 0, S, S);
@@ -82,8 +81,8 @@ function buildGroundTile() {
     }
     return c;
 }
-const getGroundPattern = spriteOnce(() => {
-    const p = ctx.createPattern(buildGroundTile(), 'repeat');
+const getGroundPattern = spriteOnce(newCanvas => {
+    const p = ctx.createPattern(buildGroundTile(newCanvas), 'repeat');
     if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / GROUND_TILE_RES));
     return p;
 });

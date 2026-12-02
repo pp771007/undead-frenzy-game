@@ -50,6 +50,7 @@
 - **改別的模組的變數**：在擁有那個變數的模組寫一個函式來改（`setGameState`、`setLbTab`……）。import 進來的名字是唯讀的。
 - **下層要用上層的東西**：讓上層登記進 `src/registry.js` 的表（各職業登記進 `CLASSES`），或把數值表的欄位包成函式 `() => SomeMonster`（`UNIT_TYPES` 的 `Cls`）。
 - **新增模組**：加進 `main.js` 的 import 和開發工具名單。職業的 import 順序就是選職業畫面上的順序。
+- **畫布只能跟 `view.js` 拿**（事先畫好的圖用 `spriteCache()` / `spriteOnce()`）：原因寫在 `view.js` 的貼圖快取那段，自己建畫布的話 `npm run build` 會被 `eslint.config.js` 擋下。
 - 引用了別的模組沒匯出的名字，`npm run build` 會直接失敗；載入順序排錯則是開頁面時報錯。改完跑 `npm run dev` 開一次，再跑自動遊玩。
 
 ## 素材
