@@ -113,7 +113,7 @@ export const BLESSINGS = {
     // 大軍無疆：只有亡靈法師的三種兵吃得到（only），其他職業的卡池不放
     armyBoundless: { school: ARMY_SCHOOL, only: 'necro', name: '大軍無疆', legendary: true, max: 1, per: ARMY_BOUNDLESS_MULT, desc: b => `所有兵種的數量上限 ×${b.per}` },
     // ---- 雙流派傳說 ----
-    ghostfireBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '冥火骨兵', legendary: true, max: 1, per: GHOSTFIRE_SHARE, desc: b => `怨靈光環裡的骷髏，每一擊都炸出一圈冥火（${pct(b.per)} 傷害）` },
+    ghostfireBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '冥火骨兵', legendary: true, max: 1, per: GHOSTFIRE_SHARE, desc: b => `怨靈光環裡的骷髏，每一擊都炸開一圈（${pct(b.per)} 傷害）` },
     wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
     levelRally: { school: 'soul', name: '魂之號召', legendary: true, needsSummon: true, max: 1, per: 1, desc: () => '每升一級，所有兵種當場補滿' },
     soulShock: { school: 'soul', name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，身邊炸一圈靈魂衝擊，削掉怪 ${pct(SOUL_SHOCK_HP)} 血（首領 ${pct(SOUL_SHOCK_BOSS_HP)}）` },
