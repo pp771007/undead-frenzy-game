@@ -17,7 +17,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, CLEAVE_RADIUS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, SOUL_GAZE_CHANCE, WEAK_GAZE_TIME, bl, blessVal, rareLv, unitCardMult } from './blessings.js';
+import { BLESSINGS, CLEAVE_RADIUS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, SOUL_GAZE_CHANCE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, bl, blessVal, rareLv, unitCardMult } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -346,8 +346,9 @@ export class SummonUnit extends GameObject {
         }
 
         if (this.config.type === 'Wraith') {
-            let monsterInRangeForAura = monsterGrid.anyWithinShared(this.pos, this.slowRadius);
-            this.isRetreatingToPlayer = monsterInRangeForAura;
+            // 只退回大軍的範圍裡：一路退到法師身邊的話，光環全縮在中間，外圈打架的骷髏都罩不到
+            const r = armyRadius();
+            this.isRetreatingToPlayer = distanceSq(this.pos, this.playerTransform.pos) > r * r && monsterGrid.anyWithinShared(this.pos, this.slowRadius);
             if (this.isRetreatingToPlayer) {
                 this.target = null;
                 this.isReturning = false;
@@ -457,10 +458,16 @@ export class SummonUnit extends GameObject {
             finalMove.y += avoidanceVector.y;
         }
         // 閒著時一直輕輕往法師拉、再被彼此推開：大軍以法師為中心散成一圈。
-        // 不拉的話法師走一段之後兵全拖在後面，前方空著 —— 怪挑最近的打，迎面來的就全打法師
+        // 不拉的話法師走一段之後兵全拖在後面，前方空著 —— 怪挑最近的打，迎面來的就全打法師。
+        // 分層（見 eyeZoneRadius）：骷髏在眼魔區裡就往外走，眼魔在眼魔區外就加速往內走
         if (this.config.idleSpacing && !isActivelyMoving) {
             const pp = this.playerTransform.pos, dx = pp.x - this.pos.x, dy = pp.y - this.pos.y, d = Math.hypot(dx, dy);
-            if (d > 1) { finalMove.x += dx / d * IDLE_PULL_SPEED; finalMove.y += dy / d * IDLE_PULL_SPEED; }
+            if (d > 1) {
+                const type = this.config.type, inEyeZone = d < eyeZoneRadius();
+                const pull = type === 'SkeletonWarrior' && inEyeZone ? -SKEL_LEAVE_EYE_ZONE_SPEED
+                    : type === 'EyeMonster' && !inEyeZone ? EYE_GATHER_SPEED : IDLE_PULL_SPEED;
+                finalMove.x += dx / d * pull; finalMove.y += dy / d * pull;
+            }
         }
 
 
@@ -522,13 +529,10 @@ export class SummonUnit extends GameObject {
         }
     }
 
-    // 閒著時離法師多遠就要走回來（見 IDLE_SPREAD_PER_UNIT）
+    // 閒著時離法師多遠就要走回來（見 eyeZoneRadius）：眼魔只能待在眼魔區，骷髏、怨靈是整支大軍的範圍
     idleReturnDist() {
-        const s = this.config.idleSpacing, ws = this.config.wraithSpacing;
-        let r = s ? Math.max(this.config.returnDistance, s * Math.sqrt(gameState.summons.length) * IDLE_SPREAD_PER_UNIT) : this.config.returnDistance;
-        // 怨靈彼此隔得更遠，要的範圍照怨靈的隻數算
-        if (ws) r = Math.max(r, ws * Math.sqrt(gameState.units.Wraith.count) * IDLE_SPREAD_PER_UNIT);
-        return r;
+        if (!this.config.idleSpacing) return this.config.returnDistance;
+        return Math.max(this.config.returnDistance, this.config.type === 'EyeMonster' ? eyeZoneRadius() : armyRadius());
     }
     // 這一刻要跟別人保持的距離：閒著時用 idleSpacing（見 IDLE_SPREAD_PER_UNIT）
     avoidRadius() {
@@ -550,10 +554,13 @@ export class SummonUnit extends GameObject {
         const myAvoidanceForce = this.config.avoidanceForce * (!this.target && this.config.idleSpacing ? IDLE_AVOID_FORCE_MULT : 1);
 
         let neighbors = 0;
+        const eyeSlipsPast = this.config.type === 'EyeMonster' && !this.target && this.config.idleSpacing;
         summonGrid.forEachNearCenterFirst(this.pos, other => {
             if (other !== this && other.isAlive) {
                 // 怨靈跟怨靈在下面另外推
                 if (this.config.wraithSpacing && other.config.wraithSpacing) return false;
+                // 閒著的眼魔不被骷髏擋：才穿得過外圈的骷髏回到中間（骷髏那邊照樣會被眼魔推開）
+                if (eyeSlipsPast && other.config.type === 'SkeletonWarrior') return false;
                 const currentAvoidanceRadius = Math.max(myAvoidanceRadius, other.config.avoidanceRadius);
 
                 // 只看周圍 3×3 格，超過一格邊長的鄰居會時有時無（推一下、停一下地抖）
@@ -575,7 +582,7 @@ export class SummonUnit extends GameObject {
         });
         // 怨靈之間隔得比別的兵遠：光環各自展開、蓋住大軍四周，不會全疊在同一塊。
         // 這個距離比一格邊長大，從只放怨靈的格子找（怨靈少，找得起）
-        const ws = this.config.wraithSpacing;
+        const ws = this.config.wraithSpacing && wraithSpread(this.config.wraithSpacing, this.slowRadius);
         if (ws) wraithGrid.forEachInRadius(this.pos, ws, other => {
             if (other === this || !other.isAlive) return false;
             const dSq = distanceSq(this.pos, other.pos);
@@ -892,6 +899,24 @@ const IDLE_SPREAD_PER_UNIT = 0.6;
 const IDLE_PULL_SPEED = 18;
 // 閒著時互相推開的力道再乘這個：被往法師拉的時候空隙才不會被擠掉（拉力小一點的話，走一段之後兵又會拖在後面）
 const IDLE_AVOID_FORCE_MULT = 2;
+// 閒著時三種兵分層站：眼魔最脆又打遠程，躲在最裡面；骷髏圍在眼魔外面擋怪；怨靈散開，光環罩住整支大軍。
+// 眼魔區的半徑照眼魔隻數算（同上面的 √N 估法），骷髏排在它外面的環上，兩塊面積加起來就是整支大軍的半徑
+const EYE_ZONE_PAD = 20;                 // 眼魔區外多留的空隙，骷髏不會貼著眼魔
+const SKEL_LEAVE_EYE_ZONE_SPEED = 60;    // 骷髏站在眼魔區裡時往外走的速度（px/秒）
+const EYE_GATHER_SPEED = 60;             // 眼魔在眼魔區外時往內走的速度（px/秒），要比 IDLE_PULL_SPEED 快才擠得回去
+function eyeZoneRadius() {
+    return CONFIG.eyeMonster.idleSpacing * Math.sqrt(gameState.units.EyeMonster.count) * IDLE_SPREAD_PER_UNIT + EYE_ZONE_PAD;
+}
+function armyRadius() {
+    const ring = CONFIG.skeletonWarrior.idleSpacing * Math.sqrt(gameState.units.SkeletonWarrior.count) * IDLE_SPREAD_PER_UNIT;
+    return Math.hypot(eyeZoneRadius(), ring);
+}
+// 怨靈彼此要隔多遠：N 隻平均鋪滿整支大軍的圓；最少 minSpacing，
+// 最多兩個光環半徑（再遠光環之間就有空洞），也不超過冥鏈連得到的距離（鎖鏈才不會因為散開就斷掉）
+function wraithSpread(minSpacing, auraRadius) {
+    const fill = armyRadius() / (Math.sqrt(Math.max(1, gameState.units.Wraith.count)) * IDLE_SPREAD_PER_UNIT);
+    return Math.min(Math.max(minSpacing, fill), auraRadius * 2, WRAITH_CHAIN_RANGE);
+}
 // 冒出來的位置加一點亂數：完全疊在同一點的兩隻推不開（推開的方向是兩點連線，距離 0 就沒有方向）
 const SUMMON_SPAWN_JITTER = 6;
 
