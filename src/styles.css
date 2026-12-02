@@ -1755,11 +1755,6 @@ body.world-frozen #hud * {
     background: var(--gold);
 }
 
-.pip.next {
-    background: var(--gold);
-    animation: blink 0.8s infinite alternate;
-}
-
 /* 祝福的層數：進度條＋「3/6」（見 draft.js 的 levelHtml） */
 /* 進度條跟著框縮，數字不縮：手機字放大時「10/15」才不會頂出卡片 */
 .lv {
