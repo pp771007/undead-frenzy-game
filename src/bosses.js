@@ -2,13 +2,17 @@
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
-import { ctx, inView } from './view.js';
+import { ctx, inView, view } from './view.js';
 import { summonGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { BasicMeleeMonster, BloaterMonster, FastMeleeMonster, Monster } from './monsters.js';
 import { ExplosionEffect } from './effects.js';
-import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOLT_STYLES, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, BOSS_ROAR_COLORS, NovaEffect, REROLLS_PER_BOSS, SHAPE_OUTLINE, addShake, classDef, getGlowSprite, getVisualEffectFromPool, images, metaVal, runMods, showBanner, startBossIntro, stats } from './game.js';
+import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, NovaEffect, REROLLS_PER_BOSS, classDef, getGlowSprite, getVisualEffectFromPool, images, metaVal, stats } from './game.js';
+import { showBanner } from './relics.js';
+import { addShake, drawOutlinedText } from './canvas-text.js';
+import { BOLT_STYLES, SHAPE_OUTLINE } from './projectiles.js';
+import { runMods } from './rules.js';
 import { RaisedSkeletonMonster } from './foes.js';
 import { POISON_LIGHT } from './hazards.js';
 import { heroPenaltyScale, warnHero } from './units.js';
@@ -925,5 +929,52 @@ const CURSE_POOL_RADIUS = 46;
 const CURSE_POOL_LIFE = 4;
 const CURSE_POOL_DAMAGE_MULT = 0.5;
 export const BOSS_CONFIG_OF = new Map([[ColossusBoss, () => CONFIG.boss], [PlagueBoss, () => CONFIG.plagueBoss], [HunterBoss, () => CONFIG.hunterBoss], [DragonBoss, () => CONFIG.dragonBoss], [LichBoss, () => CONFIG.lichBoss]]);
+
+export const BOSS_ROAR_COLORS = { fill: '206, 147, 216', stroke: '243, 229, 245' };
+export function startBossIntro(boss) {
+    gameState.bossIntro = { boss, t: 0, dur: BOSS_FIGHT.introTime };
+    addShake(6);
+    Sfx.play('bossIntro');
+}
+// 鏡頭帶到首領身上的比例：前 25% 推過去、中間停住、最後 25% 拉回來
+export function bossIntroPan() {
+    const I = gameState.bossIntro;
+    if (!I) return 0;
+    const k = I.t / I.dur;
+    const ease = (x) => x * x * (3 - 2 * x);
+    return k < 0.25 ? ease(k / 0.25) : k > 0.75 ? ease((1 - k) / 0.25) : 1;
+}
+export function drawBossIntro() {
+    const I = gameState.bossIntro;
+    if (!I) return;
+    const k = I.t / I.dur;
+    const inK = Math.min(1, I.t / 0.3), outK = Math.min(1, (I.dur - I.t) / 0.3), a = Math.min(inK, outK);
+    const barH = view.cssH * 0.12 * a;
+    ctx.save();
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, view.cssW, barH);
+    ctx.fillRect(0, view.cssH - barH, view.cssW, barH);
+    const boss = I.boss, final = boss instanceof LichBoss;
+    const y = view.cssH * 0.68;
+    const slide = (1 - Math.min(1, I.t / 0.45)) * 40;
+    ctx.globalAlpha = a;
+    ctx.textAlign = 'center';
+    drawOutlinedText(final ? '最終決戰' : `第 ${gameState.currentWave} 波首領`, view.cssW / 2, y - 34, 15, final ? '#FF8A65' : '#E1BEE7');
+    drawOutlinedText(boss.config.name, view.cssW / 2 + slide, y, 34, '#FFF3E0');
+    const w = Math.min(view.cssW * 0.6, 240) * Math.min(1, k * 3);
+    ctx.fillStyle = final ? '#FF8A65' : '#CE93D8';
+    ctx.fillRect(view.cssW / 2 - w / 2, y + 14, w, 3);
+    drawOutlinedText('打破護甲才傷得到牠', view.cssW / 2, y + 38, 13, BOSS_ARMOR_COLOR);
+    ctx.restore();
+}
+
+export function getAliveBoss() {
+    for (let i = 0; i < gameState.monsters.length; i++) {
+        const m = gameState.monsters[i];
+        if (m.isAlive && m instanceof BossMonster) return m;
+    }
+    return null;
+}
+
 
 

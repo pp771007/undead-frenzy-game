@@ -8,7 +8,12 @@ import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { GameObject } from './entity.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
-import { ALTAR_EFFECTS, BLESSINGS, CAST_GLOW_DECAY, CAST_GLOW_SIZE, CLEAVE_RADIUS, EXECUTE_COLORS, EXECUTE_SHARDS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, ExecuteEffect, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, META_UPGRADES, NovaEffect, POSSESS_REACH, REVIVE_EFFECT_COLORS, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, SKEL_EXECUTE_HP, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, SOUL_GAZE_CHANCE, WEAK_GAZE_TIME, addShake, afterDelay, appScreen, bl, blessVal, classDef, classMeta, drawIconLabel, fireDeathRay, fireSoulBolt, getAuraSprite, getGlowSprite, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, ghostfireBurst, hudTop, metaVal, orbGlowSprite, possessNear, rareLv, recordHeroHit, ringReach, roundRect, runMods, showBanner, showGameOver, soulSplitOwner, unitCardMult, updateUI } from './game.js';
+import { BLESSINGS, CLEAVE_RADIUS, EXECUTE_COLORS, EXECUTE_SHARDS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, ExecuteEffect, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, META_UPGRADES, NovaEffect, POSSESS_REACH, REVIVE_EFFECT_COLORS, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, SKEL_EXECUTE_HP, SOUL_GAZE_CHANCE, WEAK_GAZE_TIME, afterDelay, appScreen, bl, blessVal, classDef, classMeta, fireDeathRay, getAuraSprite, getGlowSprite, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, hudTop, metaVal, rareLv, recordHeroHit, ringReach, roundRect, showGameOver, unitCardMult, updateUI } from './game.js';
+import { ALTAR_EFFECTS, showBanner } from './relics.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, fireSoulBolt, ghostfireBurst, possessNear, soulSplitOwner } from './necro-skills.js';
+import { addShake, drawIconLabel } from './canvas-text.js';
+import { orbGlowSprite } from './projectiles.js';
+import { runMods } from './rules.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
 
 // 扣血後白色殘影每秒縮短的比例；低於這個比例血條閃紅

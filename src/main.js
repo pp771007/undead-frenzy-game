@@ -14,14 +14,20 @@ import * as achievementIcons from './achievement-icons.js';
 import * as config from './config.js';
 import * as game from './game.js';
 import * as entity from './entity.js';
+import * as canvasText from './canvas-text.js';
 import * as effects from './effects.js';
+import * as rules from './rules.js';
+import * as relics from './relics.js';
 import * as worldfx from './worldfx.js';
+import * as necroSkills from './necro-skills.js';
 import * as corpse from './corpse.js';
 import * as units from './units.js';
+import * as projectiles from './projectiles.js';
 import * as monsters from './monsters.js';
 import * as hazards from './hazards.js';
 import * as foes from './foes.js';
 import * as bosses from './bosses.js';
+import * as waves from './waves.js';
 import * as warrior from './warrior.js';
 import * as druid from './druid.js';
 import * as vampire from './vampire.js';
@@ -32,8 +38,9 @@ import * as monk from './monk.js';
 // 開發工具（tools/playtest.mjs、tools/ui-check.mjs）在頁面裡直接讀寫遊戲狀態、呼叫遊戲函式。
 // 模組裡的名字不在 window 上，開發伺服器下把上面每個模組匯出的名字掛上去（getter，讀到的永遠是當下的值）；正式版整段不存在
 if (import.meta.env.DEV) {
-    const all = [registry, state, view, util, spatial, sfx, fx, storage, icons, achievementIcons, config,
-        game, entity, effects, worldfx, corpse, units, monsters, hazards, foes, bosses, warrior, druid, vampire, elf, rogue, monk];
+    const all = [registry, state, view, util, spatial, sfx, fx, storage, icons, achievementIcons, config, game,
+        entity, canvasText, effects, rules, relics, worldfx, necroSkills, corpse, units, projectiles, monsters, hazards, foes, bosses, waves,
+        warrior, druid, vampire, elf, rogue, monk];
     for (const mod of all) {
         for (const name of Object.keys(mod)) Object.defineProperty(window, name, { get: () => mod[name], configurable: true });
     }
