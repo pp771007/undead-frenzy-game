@@ -15,21 +15,18 @@ const scaledCache = spriteCache();
 export function getSprite(img, w, h, tint = null, strength = 0, flipped = false) {
     const cw = Math.max(1, Math.ceil(w * SPRITE_RES)), ch = Math.max(1, Math.ceil(h * SPRITE_RES));
     const key = `${img.src}|${cw}x${ch}|${tint}|${strength}|${flipped}`;
-    let c = scaledCache.get(key);
-    if (c) return c;
-    c = scaledCache.canvas(key, cw, ch);
-    const g = c.getContext('2d');
-    g.imageSmoothingQuality = 'high';
-    if (flipped) { g.translate(cw, 0); g.scale(-1, 1); }
-    g.drawImage(img, 0, 0, cw, ch);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    if (tint) {
-        g.globalCompositeOperation = 'source-atop';
-        g.globalAlpha = strength;
-        g.fillStyle = tint;
-        g.fillRect(0, 0, cw, ch);
-    }
-    return c;
+    return scaledCache.get(key) || scaledCache.canvas(key, cw, ch, g => {
+        g.imageSmoothingQuality = 'high';
+        if (flipped) { g.translate(cw, 0); g.scale(-1, 1); }
+        g.drawImage(img, 0, 0, cw, ch);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        if (tint) {
+            g.globalCompositeOperation = 'source-atop';
+            g.globalAlpha = strength;
+            g.fillStyle = tint;
+            g.fillRect(0, 0, cw, ch);
+        }
+    });
 }
 
 // 怨靈光環：幾百隻怨靈每格各自產生大面積漸層很貴，同一個半徑畫一次存起來重複貼
@@ -37,68 +34,56 @@ const auraCache = spriteCache();
 export function getAuraSprite(color, radius, innerRadius) {
     const r = Math.ceil(radius);
     const key = `${color}|${r}`;
-    let c = auraCache.get(key);
-    if (c) return c;
-    c = auraCache.canvas(key, r * 2, r * 2);
-    const g = c.getContext('2d');
-    const gradient = g.createRadialGradient(r, r, innerRadius, r, r, r);
-    gradient.addColorStop(0, color + '00');
-    gradient.addColorStop(0.7, color + '70');
-    gradient.addColorStop(1, color + '0F');
-    g.fillStyle = gradient;
-    g.beginPath();
-    g.arc(r, r, r, 0, Math.PI * 2);
-    g.fill();
-    return c;
+    return auraCache.get(key) || auraCache.canvas(key, r * 2, r * 2, g => {
+        const gradient = g.createRadialGradient(r, r, innerRadius, r, r, r);
+        gradient.addColorStop(0, color + '00');
+        gradient.addColorStop(0.7, color + '70');
+        gradient.addColorStop(1, color + '0F');
+        g.fillStyle = gradient;
+        g.beginPath();
+        g.arc(r, r, r, 0, Math.PI * 2);
+        g.fill();
+    });
 }
 
 // 中間實心、往外淡掉的光暈（精英詞綴用）；跟怨靈的中空光環一樣按顏色畫一次存起來
 const GLOW_SPRITE_SIZE = 64;
 const glowCache = spriteCache();
 export function getGlowSprite(color) {
-    let c = glowCache.get(color);
-    if (c) return c;
     const S = GLOW_SPRITE_SIZE, r = S / 2;
-    c = glowCache.canvas(color, S, S);
-    const g = c.getContext('2d');
-    const gradient = g.createRadialGradient(r, r, 0, r, r, r);
-    gradient.addColorStop(0, color + 'CC');
-    gradient.addColorStop(0.45, color + '55');
-    gradient.addColorStop(1, color + '00');
-    g.fillStyle = gradient;
-    g.fillRect(0, 0, S, S);
-    return c;
+    return glowCache.get(color) || glowCache.canvas(color, S, S, g => {
+        const gradient = g.createRadialGradient(r, r, 0, r, r, r);
+        gradient.addColorStop(0, color + 'CC');
+        gradient.addColorStop(0.45, color + '55');
+        gradient.addColorStop(1, color + '00');
+        g.fillStyle = gradient;
+        g.fillRect(0, 0, S, S);
+    });
 }
 
 // 分裂光球、狂暴火星：光暈＋本體事先合成一張，每顆每格只貼一次（精英潮時場上可能有上百隻精英）
 const AFFIX_SPRITE_PX = 48;
 const affixOrbCache = spriteCache();
 export function getAffixOrbSprite(color) {
-    let c = affixOrbCache.get(color);
-    if (c) return c;
     const S = AFFIX_SPRITE_PX, m = S / 2, r = S / 6;   // 貼的時候是 6 倍球半徑見方
-    c = affixOrbCache.canvas(color, S, S);
-    const g = c.getContext('2d');
-    g.drawImage(getGlowSprite(color), 0, 0, S, S);
-    g.fillStyle = color;
-    g.strokeStyle = TEXT_OUTLINE;
-    g.lineWidth = r * 0.27;
-    g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.7)';
-    g.beginPath(); g.arc(m - r * 0.3, m - r * 0.3, r * 0.35, 0, Math.PI * 2); g.fill();
-    return c;
+    return affixOrbCache.get(color) || affixOrbCache.canvas(color, S, S, g => {
+        g.drawImage(getGlowSprite(color), 0, 0, S, S);
+        g.fillStyle = color;
+        g.strokeStyle = TEXT_OUTLINE;
+        g.lineWidth = r * 0.27;
+        g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.7)';
+        g.beginPath(); g.arc(m - r * 0.3, m - r * 0.3, r * 0.35, 0, Math.PI * 2); g.fill();
+    });
 }
 const emberCache = spriteCache();
 export function getEmberSprite(glowColor) {
-    let c = emberCache.get(glowColor);
-    if (c) return c;
     const S = AFFIX_SPRITE_PX, q = S / 4;   // 貼的時候是 4 倍火星邊長見方，亮點佔中間 1/4
-    c = emberCache.canvas(glowColor, S, S);
-    const g = c.getContext('2d');
-    g.drawImage(getGlowSprite(glowColor), 0, 0, S, S);
-    g.fillStyle = FRENZY_EMBER_COLOR;
-    g.fillRect((S - q) / 2, (S - q) / 2, q, q);
-    return c;
+    return emberCache.get(glowColor) || emberCache.canvas(glowColor, S, S, g => {
+        g.drawImage(getGlowSprite(glowColor), 0, 0, S, S);
+        g.fillStyle = FRENZY_EMBER_COLOR;
+        g.fillRect((S - q) / 2, (S - q) / 2, q, q);
+    });
 }
 
 // 幾百隻怨靈的光環疊在一起，全解析度混色的像素量會讓畫布卡死；

@@ -26,19 +26,18 @@ export const SHAPE_OUTLINE = '#1b1424';
 const shapeDirSprites = {};
 function getShapeSprite(name, i) {
     const dirs = shapeDirSprites[name] || (shapeDirSprites[name] = spriteCache());
-    let c = dirs.get(i);
+    const c = dirs.get(i);
     if (c) return c;
     const S = SHAPE_SPRITES[name], k = BOLT_SPRITE_PX_PER_UNIT;
     const a = i / BOLT_DIRECTIONS * Math.PI * 2, cos = Math.cos(a), sin = Math.sin(a);
     const W = S.len + 4, H = S.wid + 4;
-    c = dirs.canvas(i, Math.ceil((Math.abs(W * cos) + Math.abs(H * sin)) * k), Math.ceil((Math.abs(W * sin) + Math.abs(H * cos)) * k));
-    const g = c.getContext('2d');
-    g.translate(c.width / 2, c.height / 2);
-    g.scale(k, k);
-    g.rotate(a);
-    g.lineJoin = 'round'; g.lineCap = 'round';
-    S.draw(g);
-    return c;
+    return dirs.canvas(i, Math.ceil((Math.abs(W * cos) + Math.abs(H * sin)) * k), Math.ceil((Math.abs(W * sin) + Math.abs(H * cos)) * k), (g, cv) => {
+        g.translate(cv.width / 2, cv.height / 2);
+        g.scale(k, k);
+        g.rotate(a);
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        S.draw(g);
+    });
 }
 // angle：飛行方向；seed：轉的起始相位（同一批飛刀不要轉得一模一樣）
 export function drawShaped(name, x, y, angle, seed) {
@@ -92,8 +91,9 @@ export const BOLT_STYLES = {
 // 最前面是光暈＋描邊彈體。畫面上幾十顆同時飛，每顆每格只貼一張圖
 const boltSprites = spriteCache();
 export function getBoltSprite(style) {
-    let c = boltSprites.get(style);
-    if (c) return c;
+    return boltSprites.get(style) || boltSprites.canvas(style, Math.ceil((BOLT_TAIL_LEN + BOLT_DRAW_SIZE) * BOLT_SPRITE_PX_PER_UNIT), Math.ceil(BOLT_DRAW_SIZE * BOLT_SPRITE_PX_PER_UNIT), (g, c) => drawBolt(g, c, style));
+}
+function drawBolt(g, c, style) {
     const S = BOLT_STYLES[style];
     const k = BOLT_SPRITE_PX_PER_UNIT;
     const G = 64, gc = G / 2;
@@ -107,8 +107,6 @@ export function getBoltSprite(style) {
     gg.fillStyle = grad;
     gg.fillRect(0, 0, G, G);
 
-    c = boltSprites.canvas(style, Math.ceil((BOLT_TAIL_LEN + BOLT_DRAW_SIZE) * k), Math.ceil(BOLT_DRAW_SIZE * k));
-    const g = c.getContext('2d');
     const hx = (BOLT_TAIL_LEN + BOLT_DRAW_SIZE / 2) * k, hy = c.height / 2;
     for (let i = BOLT_TRAIL_COUNT; i >= 1; i--) {
         const t = i / (BOLT_TRAIL_COUNT + 1);
@@ -128,7 +126,6 @@ export function getBoltSprite(style) {
     g.beginPath(); g.arc(hx, hy, r * 0.55, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#FFFFFF';
     g.beginPath(); g.arc(hx - r * 0.3, hy - r * 0.3, r * 0.22, 0, Math.PI * 2); g.fill();
-    return c;
 }
 
 
@@ -200,7 +197,7 @@ export class SoulOrb {
         }
     }
     draw(ctx) {
-        const { body: orbSprite, glow: orbGlowSprite } = getOrbSprites();
+        const orbSprite = getOrbSprite(), orbGlowSprite = getOrbGlow();
         const flying = this.attracted && this.pullTime > 0;
         // 越靠近法師越小，像被吸進身體裡
         const shrink = flying ? Math.max(0.35, Math.min(1, this.dist / 45)) : 1;
@@ -240,29 +237,31 @@ const ORB_SPRITE_PX = 48;
 const ORB_TRAIL_GHOSTS = 3;
 const ORB_TRAIL_STEP = 0.014;
 const SOUL_ORB_GLOW = [77, 208, 225];
-// 每種貨幣圖示一組：{ body 球本體, glow 光暈 }
-const orbSprites = spriteCache();
-export function getOrbSprites() {
+// 每種貨幣圖示各一張球本體、一張光暈
+const orbBodies = spriteCache(), orbGlows = spriteCache();
+export function getOrbSprite() {
     const iconName = currencyIcon();
-    return orbSprites.get(iconName) || orbSprites.build(iconName, newCanvas => buildOrbSprites(newCanvas, iconName));
+    return orbBodies.get(iconName) || orbBodies.canvas(iconName, ORB_SPRITE_PX, ORB_SPRITE_PX, g => {
+        const icon = getIconImage(iconName);
+        if (icon) g.drawImage(icon, 0, 0, ORB_SPRITE_PX, ORB_SPRITE_PX);
+        else { g.fillStyle = '#E0F7FA'; g.beginPath(); g.arc(ORB_SPRITE_PX / 2, ORB_SPRITE_PX / 2, ORB_SPRITE_PX / 3, 0, Math.PI * 2); g.fill(); }
+    });
 }
-function buildOrbSprites(newCanvas, iconName) {
-    const icon = getIconImage(iconName);
+export function getOrbGlow() {
+    const iconName = currencyIcon();
+    const glow = orbGlows.get(iconName);
+    if (glow) return glow;
+    // 顏色在這裡先取好：重畫時目前職業可能已經換了
     const [cr, cg, cb] = (classDef().currency && classDef().currency.glow) || SOUL_ORB_GLOW;
-    const orbSprite = newCanvas(ORB_SPRITE_PX, ORB_SPRITE_PX);
-    const g = orbSprite.getContext('2d');
-    if (icon) g.drawImage(icon, 0, 0, ORB_SPRITE_PX, ORB_SPRITE_PX);
-    else { g.fillStyle = '#E0F7FA'; g.beginPath(); g.arc(ORB_SPRITE_PX / 2, ORB_SPRITE_PX / 2, ORB_SPRITE_PX / 3, 0, Math.PI * 2); g.fill(); }
-    const orbGlowSprite = newCanvas(ORB_SPRITE_PX, ORB_SPRITE_PX);
-    const gg = orbGlowSprite.getContext('2d');
-    const r = ORB_SPRITE_PX / 2;
-    const grad = gg.createRadialGradient(r, r, 0, r, r, r);
-    grad.addColorStop(0, `rgba(${Math.min(255, cr + 50)}, ${Math.min(255, cg + 14)}, ${Math.min(255, cb + 9)}, 0.9)`);
-    grad.addColorStop(0.4, `rgba(${cr}, ${cg}, ${cb}, 0.35)`);
-    grad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-    gg.fillStyle = grad;
-    gg.fillRect(0, 0, ORB_SPRITE_PX, ORB_SPRITE_PX);
-    return { body: orbSprite, glow: orbGlowSprite };
+    return orbGlows.canvas(iconName, ORB_SPRITE_PX, ORB_SPRITE_PX, g => {
+        const r = ORB_SPRITE_PX / 2;
+        const grad = g.createRadialGradient(r, r, 0, r, r, r);
+        grad.addColorStop(0, `rgba(${Math.min(255, cr + 50)}, ${Math.min(255, cg + 14)}, ${Math.min(255, cb + 9)}, 0.9)`);
+        grad.addColorStop(0.4, `rgba(${cr}, ${cg}, ${cb}, 0.35)`);
+        grad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, ORB_SPRITE_PX, ORB_SPRITE_PX);
+    });
 }
 
 // 地上的經驗球最多這麼多顆：波與波之間不會自動收回，邊跑邊打的職業（精靈）不回頭撿的話一局會堆到幾千顆、畫面越來越卡。

@@ -858,17 +858,15 @@ class TombChainEffect extends TimedEffect {
     }
 }
 
-export const getPoisonGlow = spriteOnce(newCanvas => {
-    const S = 64, r = S / 2;
-    const c = newCanvas(S, S);
-    const g = c.getContext('2d');
+const POISON_GLOW_PX = 64;
+export const getPoisonGlow = spriteOnce(POISON_GLOW_PX, POISON_GLOW_PX, g => {
+    const S = POISON_GLOW_PX, r = S / 2;
     const grad = g.createRadialGradient(r, r, 0, r, r, r);
     grad.addColorStop(0, 'rgba(197, 225, 165, 0.9)');
     grad.addColorStop(0.5, 'rgba(124, 179, 66, 0.4)');
     grad.addColorStop(1, 'rgba(124, 179, 66, 0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, S, S);
-    return c;
 });
 
 export class SlimeMonster extends Monster {

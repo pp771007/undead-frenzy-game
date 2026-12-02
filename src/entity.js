@@ -1,7 +1,6 @@
 // 所有戰場單位的基礎：位置、半徑、圖、受擊閃白、畫出來
 import { CONFIG } from './config.js';
 import { images } from './classes.js';
-import { spriteGeneration } from './view.js';
 import { getSprite } from './sprites.js';
 
 export class GameObject {
@@ -71,7 +70,7 @@ export class GameObject {
 
     // 上千隻每格都會呼叫：直接比對欄位，不要每次組字串當鍵
     getCachedSprite(flipped) {
-        if (this._spriteTint !== this.tint || this._spriteStrength !== this.tintStrength || this._spriteW !== this.imageWidth || this._spriteGen !== spriteGeneration) {
+        if (this._spriteTint !== this.tint || this._spriteStrength !== this.tintStrength || this._spriteW !== this.imageWidth) {
             this._sprites = [
                 getSprite(this.image, this.imageWidth, this.imageHeight, this.tint, this.tintStrength || 0.45, false),
                 getSprite(this.image, this.imageWidth, this.imageHeight, this.tint, this.tintStrength || 0.45, true),
@@ -79,7 +78,6 @@ export class GameObject {
             this._spriteTint = this.tint;
             this._spriteStrength = this.tintStrength;
             this._spriteW = this.imageWidth;
-            this._spriteGen = spriteGeneration;
             this._flashSprites = null;
         }
         return this._sprites[flipped ? 1 : 0];

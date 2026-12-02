@@ -252,9 +252,9 @@ export function fireSoulBolt(from, target, share = 1) {
 // 繞到主角背後的那幾面畫在主角底下，看得出是一圈繞著轉
 const BONE_WARD = { orbit: 34, squash: 0.5, lift: 0.15, spin: 2.2, size: 19, depth: 0.18, popShards: 8, popSparks: 8, growSparks: 6, orbitAlpha: 0.3, px: 4 };
 const BONE_WARD_COLORS = { face: '#EFE6CC', rim: '#C9B78F', bone: '#FFFDF5', light: '#F1EAD6' };
-const getBoneWardSprite = spriteOnce(newCanvas => {
-    const S = 24, P = BONE_WARD.px, c = newCanvas(S * P, S * P);
-    const g = c.getContext('2d');
+const BONE_WARD_GRID = 24;   // 盾畫在 24×24 的格子裡，再放大 BONE_WARD.px 倍
+const getBoneWardSprite = spriteOnce(BONE_WARD_GRID * BONE_WARD.px, BONE_WARD_GRID * BONE_WARD.px, g => {
+    const S = BONE_WARD_GRID, P = BONE_WARD.px;
     g.scale(P, P); g.translate(S / 2, S / 2);
     g.lineJoin = 'round'; g.lineCap = 'round';
     const heater = (k) => {
@@ -280,7 +280,6 @@ const getBoneWardSprite = spriteOnce(newCanvas => {
     // 左上一點亮面
     g.fillStyle = 'rgba(255, 255, 255, 0.55)';
     g.beginPath(); g.ellipse(-5, -5.5, 2.2, 1.2, -0.4, 0, Math.PI * 2); g.fill();
-    return c;
 });
 function boneWardSpot(p, i, n) {
     const a = worldTime * BONE_WARD.spin + i / n * Math.PI * 2;
@@ -519,19 +518,18 @@ export const BOLT_DIRECTIONS = 32;
 const boltDirSprites = {};
 export function getBoltDirSprite(style, i) {
     const dirs = boltDirSprites[style] || (boltDirSprites[style] = spriteCache());
-    let c = dirs.get(i);
+    const c = dirs.get(i);
     if (c) return c;
     const base = getBoltSprite(style);
     const a = i / BOLT_DIRECTIONS * Math.PI * 2;
     const cos = Math.cos(a), sin = Math.sin(a);
     const W = BOLT_TAIL_LEN + BOLT_DRAW_SIZE, H = BOLT_DRAW_SIZE;
     const k = BOLT_SPRITE_PX_PER_UNIT;
-    c = dirs.canvas(i, Math.ceil((Math.abs(W * cos) + Math.abs(H * sin)) * k), Math.ceil((Math.abs(W * sin) + Math.abs(H * cos)) * k));
-    const g = c.getContext('2d');
-    g.translate(c.width / 2, c.height / 2);
-    g.rotate(a);
-    g.drawImage(base, -W * k / 2, -H * k / 2, W * k, H * k);
-    return c;
+    return dirs.canvas(i, Math.ceil((Math.abs(W * cos) + Math.abs(H * sin)) * k), Math.ceil((Math.abs(W * sin) + Math.abs(H * cos)) * k), (g, cv) => {
+        g.translate(cv.width / 2, cv.height / 2);
+        g.rotate(a);
+        g.drawImage(base, -W * k / 2, -H * k / 2, W * k, H * k);
+    });
 }
 export function drawProjectilesBatched() {
     const list = gameState.projectiles;
@@ -581,11 +579,10 @@ export const CAST_GLOW_DECAY = 6;
 export const CAST_GLOW_SIZE = 34;
 const soulSkullSprites = spriteCache();
 function getSoulSkullSprite(flipped) {
-    let c = soulSkullSprites.get(flipped);
-    if (c) return c;
+    return soulSkullSprites.get(flipped) || soulSkullSprites.canvas(flipped, SOUL_SKULL_PX, SOUL_SKULL_PX, g => drawSoulSkull(g, flipped));
+}
+function drawSoulSkull(g, flipped) {
     const P = SOUL_SKULL_PX;
-    c = soulSkullSprites.canvas(flipped, P, P);
-    const g = c.getContext('2d');
     if (flipped) { g.translate(P, 0); g.scale(-1, 1); }
     g.drawImage(getGlowSprite(SOUL_BOLT_GLOW), 0, 0, P, P);
     const u = P / 72;
@@ -616,7 +613,6 @@ function getSoulSkullSprite(flipped) {
     // 牙縫
     g.lineWidth = 2 * u;
     g.beginPath(); g.moveTo(37 * u, 50 * u); g.lineTo(37 * u, 56 * u); g.moveTo(42 * u, 50 * u); g.lineTo(42 * u, 56 * u); g.stroke();
-    return c;
 }
 // 命中：一圈青色波紋＋往外噴的碎光
 function soulBoltBurst(pos) {

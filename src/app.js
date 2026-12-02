@@ -3,7 +3,7 @@ import { SaveStore } from './storage.js';
 import { ICON_SVGS, iconHtml, preloadIconImages } from './icons.js';
 import { registerServiceWorker, showVersion } from './app-update.js';
 import { gameState, meta } from './state.js';
-import { camera, canvas, clearSpriteCaches, ctx, view } from './view.js';
+import { camera, canvas, ctx, onSpritesRestored, view } from './view.js';
 import { Sfx } from './sfx.js';
 import { drawGame, measureHudTop, roundRect, setScreenTransform } from './render.js';
 import { SAVE_KEY, copyRunLogs, leaveToTitleFromPause, renderRunLogBtn, resetGame, setupNewRun, showPauseTab, togglePause, updateGame } from './runlog.js';
@@ -380,10 +380,9 @@ function handleVisibilityChange() {
     }
 }
 
-// 顯示晶片重置後（見 view.js 的 spriteCache）：事先畫好的貼圖全部重畫；暫停中、選祝福時迴圈不會自己重畫，補畫一次。
+// 顯示晶片重置、貼圖都重畫好之後（見 view.js 的貼圖快取）：暫停中、選祝福時迴圈不會自己重畫，補畫一次。
 // 光環圖層是隔幾格才重畫，停住時格數不前進，也要丟掉重建
-function handleCanvasRestored() {
-    clearSpriteCaches();
+function handleSpritesRestored() {
     setAuraLayer(null);
     frozenFrameDrawn = false;
     if (appScreen === 'playing') drawGame();
@@ -456,7 +455,7 @@ function init() {
     canvas.addEventListener('pointerleave', handleCanvasPointerUp);
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    canvas.addEventListener('contextrestored', handleCanvasRestored);
+    onSpritesRestored(handleSpritesRestored);
     window.addEventListener('popstate', handleBackButton);
 
     // 按鍵音統一在這裡：任何按鈕一按下就響（按下不是放開，手感才即時）；停用的鈕放「不行」

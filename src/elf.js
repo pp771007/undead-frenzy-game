@@ -514,14 +514,11 @@ const TRAP_DRAW = {
     },
 };
 function trapSprite(kind) {
-    let c = trapSprites.get(kind);
-    if (c) return c;
-    c = trapSprites.canvas(kind, TRAP_SIZE * TRAP_PX, TRAP_SIZE * TRAP_PX);
-    const g = c.getContext('2d');
-    g.translate(c.width / 2, c.height / 2); g.scale(TRAP_PX, TRAP_PX);
-    g.lineJoin = 'round'; g.lineCap = 'round';
-    TRAP_DRAW[kind](g);
-    return c;
+    return trapSprites.get(kind) || trapSprites.canvas(kind, TRAP_SIZE * TRAP_PX, TRAP_SIZE * TRAP_PX, (g, c) => {
+        g.translate(c.width / 2, c.height / 2); g.scale(TRAP_PX, TRAP_PX);
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        TRAP_DRAW[kind](g);
+    });
 }
 // 觸發：爆炸是金橘火球＋碎片、冰霜是一圈冰晶往外炸、荊棘是藤蔓從地面竄出來纏住
 // 三種的圈都等速長大，半徑從 r × start 長到 r × end（荊棘長得最快，前四成時間就竄到底）

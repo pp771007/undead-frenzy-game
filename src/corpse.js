@@ -101,10 +101,9 @@ function explodeBonePile(e) {
 const BONE_PILE_LOOKS = 3, BONE_PILE_PX = 3, BONE_PILE_SIZE = 22;
 const bonePileSprites = spriteCache();
 function bonePileSprite(look) {
-    let c = bonePileSprites.get(look);
-    if (c) return c;
-    c = bonePileSprites.canvas(look, BONE_PILE_SIZE * BONE_PILE_PX, BONE_PILE_SIZE * BONE_PILE_PX);
-    const g = c.getContext('2d');
+    return bonePileSprites.get(look) || bonePileSprites.canvas(look, BONE_PILE_SIZE * BONE_PILE_PX, BONE_PILE_SIZE * BONE_PILE_PX, (g, c) => drawBonePile(g, c, look));
+}
+function drawBonePile(g, c, look) {
     g.translate(c.width / 2, c.height / 2); g.scale(BONE_PILE_PX, BONE_PILE_PX);
     g.lineJoin = 'round'; g.lineCap = 'round';
     g.fillStyle = '#EFEBE9'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.3;
@@ -120,7 +119,6 @@ function bonePileSprite(look) {
     g.beginPath(); g.arc(1 + angs[0] * 2, -2, 3.8, Math.PI, 0); g.lineTo(4.8 + angs[0] * 2, 0.5); g.lineTo(-2.8 + angs[0] * 2, 0.5); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = SHAPE_OUTLINE;
     g.beginPath(); g.arc(-0.4 + angs[0] * 2, -2, 0.9, 0, Math.PI * 2); g.arc(2.4 + angs[0] * 2, -2, 0.9, 0, Math.PI * 2); g.fill();
-    return c;
 }
 // 骸骨本身畫在地上（怪與召喚物底下）
 export function drawBonePiles() {
