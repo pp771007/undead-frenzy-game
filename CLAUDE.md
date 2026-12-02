@@ -7,6 +7,7 @@
 - **圖片一律 WebP**：用 `tools/key-chroma.py` 輸出。只有 favicon、主畫面、manifest 圖示用 PNG。
 - **改別的模組的變數**：在擁有它的模組寫一個函式來改，import 進來的名字是唯讀的。
 - **函式外面（載入當下）只用比自己先載入的模組**：`class X extends Y`、數值表裡直接放類別都算。分層順序見下面那份文件。
+- **import 遊戲模組照 `main.js` 的順序由上往下排**（主迴圈、畫面先，`entity` 最後）。排錯的症狀是開頁面時 `Cannot access 'X' before initialization`。
 
 新增模組或拆檔、改快取或版本顯示、改建置或部署 → 先讀 `docs/architecture.md`。
 

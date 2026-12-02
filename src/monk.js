@@ -6,7 +6,6 @@
 import { iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classMeta, getMoveVector, getVisualEffectFromPool, images, pct, rareLv, stats } from './game.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
@@ -20,6 +19,9 @@ import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS } from './relics.js';
+import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
+import { classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -81,7 +83,7 @@ const DIAMOND_BELOW = 0.3, DIAMOND_TAKEN = 0.5;
 // 虎嘯：連擊每滿這麼多下吼一聲，震暈身邊這一圈的怪
 const TIGER_ROAR_EVERY = 25, TIGER_ROAR_RADIUS = 80;
 
-// ---------- 五個流派（七十二藝五類）：各 4 張祝福，加一張稀有祝福（game.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 五個流派（七十二藝五類）：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 Object.assign(SCHOOLS, {
     external: { name: '外功', icon: 'external', color: '#FFAB91', rareFx: [{ name: '連環', desc: '出拳快 20%' }, { name: '千手', desc: '連擊 100 以上，每一拳都多打兩下' }] },
     hardstyle: { name: '硬功', icon: 'hardstyle', color: '#BCAAA4', rareFx: [{ name: '鐵布衫', desc: '一下不到 5% 血的攻擊不會打斷連擊' }, { name: '金鐘罩', desc: '每 8 秒擋下一次傷害，擋下時震退周圍' }] },
@@ -150,8 +152,8 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.monk = {
     name: '武僧', title: '少林拳師', portrait: 'monk.webp', tagline: '沒有手下，連擊就是一切',
-    // 武僧沒有大軍、主角站最前面挨打，普攻一下扣多少有上限（game.js 的 MELEE_HERO_HIT_RATIO）時，跟其他職業用同一套怪物加強；
-    // 調低（0.7）的話機器人沒強化也幾乎都通關（見 game.js 的 monsterRamp）
+    // 武僧沒有大軍、主角站最前面挨打，普攻一下扣多少有上限（src/units.js 的 MELEE_HERO_HIT_RATIO）時，跟其他職業用同一套怪物加強；
+    // 調低（0.7）的話機器人沒強化也幾乎都通關（見 src/meta.js 的 monsterRamp）
     monsterPressure: 1.0,
     // unlockOld：已經沒有的舊解鎖條件（連殺 1000），舊存檔靠它解鎖的照樣算數
     unlock: 'wave40', unlockOld: 'streak1000',

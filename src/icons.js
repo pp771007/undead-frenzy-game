@@ -706,7 +706,7 @@ export const ICON_BODIES = {
         ${shine(21, 22, 4, 7)}<path d="${starPath(53, 11, 8, 3, 4)}" fill="#fff3c4" stroke-width="2.5"/>`,
     summon: `<circle cx="32" cy="32" r="25" fill="#7e57c2"/><circle cx="32" cy="32" r="17" stroke="#d1c4e9" stroke-width="2.5"/><path d="M32 20 L32 44 M20 32 L44 32" stroke-width="10"/><path d="M32 20 L32 44 M20 32 L44 32" stroke="#f3e5f5" stroke-width="5"/>`,
     home: `<path d="M8 32 L32 10 L56 32 L49 32 L49 55 L15 55 L15 32 Z" fill="#f1ead6"/><rect x="27" y="38" width="10" height="17" fill="#8d6e63"/>`,
-    // 怨氣沸騰（一波拖太久，game.js 的 OVERTIME_*）：深紅火焰裡的怒目骷髏
+    // 怨氣沸騰（一波拖太久，src/units.js 的 OVERTIME_*）：深紅火焰裡的怒目骷髏
     overtime: `<path d="M32 3 C36 11 41 11 43 5 C48 13 52 17 50 25 C55 23 59 29 57 36 L57 46 L7 46 L7 36 C5 29 9 23 14 25 C12 17 16 13 21 5 C23 11 28 11 32 3 Z" fill="#b71c1c"/>
         <path d="M32 13 C35 19 39 19 41 15 C44 21 46 27 45 34 L19 34 C18 27 20 21 23 15 C25 19 29 19 32 13 Z" fill="#ff1744" stroke="none"/>
         <path d="M32 24 C21 24 13 31 13 40 C13 46 16 50 21 52 L21 60 L43 60 L43 52 C48 50 51 46 51 40 C51 31 43 24 32 24 Z" fill="#ffcdd2"/>
@@ -1158,7 +1158,7 @@ Object.assign(ICON_BODIES, {
 
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
-// 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 game.js 的 buildSummonBlessings）
+// 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）
 export const IMG_ICON = 'img:';
 export function iconHtml(name, cls = 'icon') {
     if (name.startsWith(IMG_ICON)) return `<span class="${cls}" aria-hidden="true"><img class="icon-img" src="${name.slice(IMG_ICON.length)}" alt=""></span>`;

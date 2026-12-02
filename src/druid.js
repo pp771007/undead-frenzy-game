@@ -7,7 +7,6 @@
 import { ICON_OUTLINE, getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classMeta, getVisualEffectFromPool, images, pct, rareLv, setHeroImage, stats } from './game.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
@@ -22,6 +21,9 @@ import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES } from './relics.js';
+import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
+import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -102,7 +104,7 @@ const PUP_SCALE = 0.7, PUP_TINT = '#ECEFF1', PUP_TINT_STRENGTH = 0.35;
 // 雙流派：熊之林（橡樹旁的熊受傷倍率、多近算旁邊）、荊棘狼（纏住幾秒）、狩獵之月（每次來幾隻小狼）
 const GROVE_BEAR_TAKEN = 0.5, GROVE_BEAR_RADIUS = 90, THORN_WOLF_ROOT = 0.6, HUNT_MOON_PUPS = 2;
 
-// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（game.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 Object.assign(SCHOOLS, {
     grove: { name: '聖林', img: 'sacred_oak.webp', color: '#AED581', rareFx: [{ name: '根深', desc: '橡樹受到的傷害 -40%' }, { name: '森林覺醒', desc: '第 3 階的橡樹拔根成為樹人，會走過去打' }] },
     pack: { name: '狼群', img: 'druid_wolf.webp', color: '#B0BEC5', rareFx: [{ name: '狼嚎', desc: '每 10 秒全體狼攻速 +40%，持續 4 秒' }, { name: '狼王', desc: '每 6 隻狼出一隻狼王，身邊的狼攻速 +25%' }] },
@@ -173,7 +175,7 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.druid = {
     name: '德魯伊', title: '橡樹賢者', portrait: 'druid.webp', tagline: '種下橡樹林，守著林地打這一仗',
-    // 同一套怪物加強下沒強化常常通關（見 game.js 的 monsterRamp）
+    // 同一套怪物加強下沒強化常常通關（見 src/meta.js 的 monsterRamp）
     monsterPressure: 1.2,
     unlock: 'relics30',
     // 橡樹自己不打人：開局光有樹撐不過前幾波，狼一開始就會

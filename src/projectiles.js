@@ -6,11 +6,13 @@ import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './uti
 import { ctx } from './view.js';
 import { spawnFloatText } from './fx.js';
 import { Sfx } from './sfx.js';
-import { BLESSINGS, SOUL_SHOCK_EVERY, bl, classDef, currencyIcon, gainXp, getMagnetRadius, stats } from './game.js';
 import { devHooks } from './state.js';
 import { updateUI } from './hud.js';
 import { ABSORB_GLOW_PER_ORB } from './units.js';
 import { BOLT_DIRECTIONS, soulShock } from './necro-skills.js';
+import { classDef, currencyIcon } from './classes.js';
+import { BLESSINGS, SOUL_SHOCK_EVERY, bl, gainXp } from './blessings.js';
+import { getMagnetRadius, stats } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
 

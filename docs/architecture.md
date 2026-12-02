@@ -4,7 +4,7 @@
 
 | 位置 | 放什麼 |
 |---|---|
-| `src/` | 程式（ES 模組）。`main.js` 是進入點，`game.js` 主程式，各職業一個檔，`sw.js` 離線快取，`app-update.js` 版本與更新鈕，`styles.css` 樣式 |
+| `src/` | 程式（ES 模組），一個領域一個檔：每個檔開頭一行寫它管什麼，`main.js` 照載入順序列出全部。另有 `sw.js` 離線快取、`app-update.js` 版本與更新鈕、`styles.css` 樣式 |
 | `public/` | 原樣複製到網站根目錄：圖片、音樂、`manifest.webmanifest`、平台圖示 |
 | `tools/` | 開發工具（自動遊玩、介面檢查、去背），見 `tools/README.md` |
 | `dist/` | `npm run build` 的輸出，不進 git |
@@ -35,20 +35,22 @@
 
 ## 模組怎麼拆
 
-目標是改一個東西，玩家只下載一個小檔。所以照「什麼會一起改」來拆：數值表（`CONFIG`）、各職業、各種怪、首領、各個畫面，各自一個模組。
+目標是改一個東西，玩家只下載一個小檔。所以照「什麼會一起改」來拆：數值表、各職業、各種怪、首領、各個畫面，各自一個模組。
 
-模組依載入順序分層，`main.js` 照這個順序 import：
+模組分兩群，順序都以 `main.js` 為準：
 
-**登記表 → 數值表 → 共用狀態 → 基礎類別 → 主角／召喚物／怪物／首領 → 遊戲系統 → 畫面 → 主迴圈**
+- **下層**（`registry` 登記表、`state` 共用狀態、`view`、`util`、`spatial`、`sfx`、`fx`、`config` 數值表……）：彼此單向依賴，**不 import 遊戲模組**，連只在函式裡用也不行。
+- **遊戲模組**（`app` 起到 `entity`）：在函式裡互相呼叫。`main.js` 由上層（主迴圈、畫面）往下層（基礎類別 `entity`）排。
 
-- **下層不 import 上層**，連只在函式裡用也不行：`main.js` 先載入下層時，瀏覽器會先跑完它 import 的上層，而上層一載入就要用下層的東西，那時下層還沒建好。
-- **改別的模組的變數**：在擁有那個變數的模組寫一個函式來改。import 進來的名字是唯讀的。
+規則：
+
+- **import 遊戲模組時照 `main.js` 的順序由上往下排**（上層的先 import）。互相引用的一群模組裡，最先被碰到的那個最後才跑完；先碰到上層，底層類別就先建好。排錯的症狀是開頁面時 `Cannot access 'X' before initialization`。
 - **載入當下只用下層**：函式外面的程式碼都算「載入當下」，例如 `class X extends Y`、數值表裡直接放類別或呼叫函式。
-- **下層要用上層的東西**：讓上層把它登記進 `src/registry.js` 的表（各職業登記進 `CLASSES`），或把數值表的欄位包成函式 `() => SomeMonster`（`UNIT_TYPES` 的 `Cls`）。
-- **新增模組**：照分層加進 `main.js` 的 import 和開發工具名單。職業的 import 順序就是選職業畫面上的順序。
-- 違反載入順序會在開頁面時直接報錯（`Cannot access 'X' before initialization`）。拆完跑 `npm run dev` 開一次，再跑自動遊玩。
-
-現況：登記表（`registry.js`）、數值表（`config.js`）、各職業、圖示、存檔已經是獨立模組，其餘大部分邏輯還在 `game.js`（約 1.05 萬行），正照上面的分層拆開。
+- **基礎類別不認子類別**：要分辨首領用 `m.isBoss`，不要 `instanceof BossMonster`（在怪物、召喚物、技能模組裡 import 首領會把它們繞進循環）。
+- **改別的模組的變數**：在擁有那個變數的模組寫一個函式來改（`setGameState`、`setLbTab`……）。import 進來的名字是唯讀的。
+- **下層要用上層的東西**：讓上層登記進 `src/registry.js` 的表（各職業登記進 `CLASSES`），或把數值表的欄位包成函式 `() => SomeMonster`（`UNIT_TYPES` 的 `Cls`）。
+- **新增模組**：加進 `main.js` 的 import 和開發工具名單。職業的 import 順序就是選職業畫面上的順序。
+- 引用了別的模組沒匯出的名字，`npm run build` 會直接失敗；載入順序排錯則是開頁面時報錯。改完跑 `npm run dev` 開一次，再跑自動遊玩。
 
 ## 素材
 

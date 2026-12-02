@@ -1,6 +1,6 @@
 // 所有戰場單位的基礎：位置、半徑、圖、受擊閃白、畫出來
 import { CONFIG } from './config.js';
-import { images } from './game.js';
+import { images } from './classes.js';
 import { getSprite } from './sprites.js';
 
 export class GameObject {

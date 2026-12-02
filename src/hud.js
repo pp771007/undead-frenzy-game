@@ -5,7 +5,6 @@ import { distanceSq } from './util.js';
 import { canvas, ctx, view } from './view.js';
 import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { ACHV_CHECK_EVERY, BLESSINGS, CRYSTALS_PER_BOSS, CRYSTALS_PER_WAVE, DEFAULT_CLASS, UNIT_TYPES, bl, checkAchievements, classDef, hasUlt, runClass, saveMeta, stats, summonCap, summonEvery, uiElements, unitStacks, xpToNext } from './game.js';
 import { ensureMusicPlaying } from './app.js';
 import { COUNTDOWN_SECONDS } from './render.js';
 import { showGameOver } from './runlog.js';
@@ -14,6 +13,10 @@ import { tryAutoUltimate, updateDelayedHits, updateNovaPending } from './skills.
 import { countRemainingMonsters, prepareNextWave, updateSpawner, waveLabel } from './waves.js';
 import { updateAltarSlow } from './relics.js';
 import { curseCrystalMult } from './rules.js';
+import { DEFAULT_CLASS, UNIT_TYPES, classDef, runClass } from './classes.js';
+import { BLESSINGS, bl, hasUlt, summonCap, summonEvery, unitStacks, xpToNext } from './blessings.js';
+import { ACHV_CHECK_EVERY, CRYSTALS_PER_BOSS, CRYSTALS_PER_WAVE, checkAchievements, saveMeta, stats } from './meta.js';
+import { uiElements } from './camera.js';
 import { drawOutlinedText, tidyNumbers } from './canvas-text.js';
 
 let achvCheckTimer = 0;

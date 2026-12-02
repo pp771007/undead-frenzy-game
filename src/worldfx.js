@@ -1,8 +1,8 @@
 // 世界上的特效（不會傷人，只是好看）：震波、骨刺、地裂、骨片、落葉；首領招式與各職業大招共用
 import { gameState, worldTime } from './state.js';
 import { ctx } from './view.js';
-import { images } from './game.js';
 import { SHAPE_OUTLINE } from './projectiles.js';
+import { images } from './classes.js';
 
 export const BOSS_MARK_HOT = 'rgba(255, 235, 238, 0.95)';   // 快落下時邊框變白熱
 export const BONE_FILL = '#EFEBE9', BONE_EDGE = '#4E342E';

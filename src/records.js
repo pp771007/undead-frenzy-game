@@ -6,13 +6,15 @@ import { gameState, meta } from './state.js';
 import { formatNumberK } from './util.js';
 import { getSparkSprite } from './fx.js';
 import { Sfx } from './sfx.js';
-import { checkAchievements, releaseAchvToasts, runClass, saveMeta, uiElements } from './game.js';
 import { setLoopLastTime } from './app.js';
 import { showGameOver } from './runlog.js';
 import { appScreen, showScreen } from './screens.js';
 import { getSurvivedWaves } from './hud.js';
 import { blessingChipsHtml, openDraft } from './draft.js';
 import { CURSES, VICTORY_CRYSTALS, curseCrystalMult } from './rules.js';
+import { runClass } from './classes.js';
+import { checkAchievements, releaseAchvToasts, saveMeta } from './meta.js';
+import { uiElements } from './camera.js';
 
 // ---------- 通關 ----------
 // ---------- 通關時間：每個職業各自的最快紀錄：有紀錄可破，打贏的局才有再打一次的理由 ----------

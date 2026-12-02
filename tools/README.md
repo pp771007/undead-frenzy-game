@@ -29,7 +29,7 @@ node tools/ui-check.mjs http://localhost:8765/ logs/ui           # 預設就是�
 FIX=0 node tools/ui-check.mjs http://localhost:8765/ logs/ui-raw # 看不補償字型放大時的樣子
 ```
 
-LINE 內建瀏覽器的「字型大小」會把字放大、框不變，而且不理會 `text-size-adjust`；遊戲啟動時用 `cancelTextZoom()`（`game.js`）量出倍率、把字級除回去。所以介面裡的字級請一律寫在 CSS 樣式表、用 px —— 寫在 JS 的行內樣式裡就不會被補償到。
+LINE 內建瀏覽器的「字型大小」會把字放大、框不變，而且不理會 `text-size-adjust`；遊戲啟動時用 `cancelTextZoom()`（`src/app.js`）量出倍率、把字級除回去。所以介面裡的字級請一律寫在 CSS 樣式表、用 px —— 寫在 JS 的行內樣式裡就不會被補償到。
 
 ## 出新圖
 
@@ -58,4 +58,4 @@ python tools/key-chroma.py 生好的圖.jpg public/新怪.webp flip   # 角色�
 | 藍、青、白光 | 黃 `#FFFF00` 或洋紅 |
 | 紫＋毒綠（兩個都有） | 青 `#00FFFF` |
 
-輸出後加進 `src/game.js` 的 `OPTIONAL_ART`，並在怪物設定寫 `art` 與 `artScale`。
+輸出後加進 `src/classes.js` 的 `OPTIONAL_ART`，並在怪物設定寫 `art` 與 `artScale`。

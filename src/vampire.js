@@ -7,7 +7,6 @@
 import { getIconImage, iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classMeta, getProjectileFromPool, getVisualEffectFromPool, images, pct, rareLv, stats, summonCap, unitCardId } from './game.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid, summonGrid } from './spatial.js';
@@ -24,6 +23,9 @@ import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, getWaveStatMultiplier } from
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
+import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, summonCap, unitCardId } from './blessings.js';
+import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -91,7 +93,7 @@ const STORM_TIME = 5, STORM_RADIUS = 52, STORM_SPREAD = 22, STORM_SPIN = 3.2, ST
 const BLOOD_BOND_HEAL = 0.2, BAT_GUARD_CUT = 0.25, BAT_GUARD_RADIUS = 80, BAT_GUARD_COST = 0.15;
 const MOONWOLF_RANGE = 62, MOONWOLF_ARC = Math.PI * 0.75, MOONWOLF_EVERY = 0.55, MOONWOLF_MULT = 2.4, MOONWOLF_LEECH = 2, MOONWOLF_SPEED = 1.4;
 
-// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（game.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 Object.assign(SCHOOLS, {
     bloodmagic: { name: '血魔法', icon: 'bloodmagic', color: '#B388FF', rareFx: [{ name: '血箭', desc: '血之飛刃每次多射一把' }, { name: '血祭', desc: '血量低於一半時，你的傷害加倍' }] },
     kin: { name: '眷屬', icon: 'kin', color: '#CE93D8', rareFx: [{ name: '饗宴', desc: '眷屬每打倒一隻怪，你回 1% 血' }, { name: '血親', desc: '精英怪也能轉化，而且保留精英的強度' }] },
@@ -163,7 +165,7 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.vampire = {
     name: '吸血鬼', title: '血月伯爵', portrait: 'vampire.webp', tagline: '吸血續命，打倒的怪站起來為你而戰',
-    // 同一套怪物加強下沒強化照樣通關（見 game.js 的 monsterRamp）。2 倍時怪物血量疊到四倍，
+    // 同一套怪物加強下沒強化照樣通關（見 src/meta.js 的 monsterRamp）。2 倍時怪物血量疊到四倍，
     // 蝙蝠打不贏巫醫補血、第 49 波卡住打不完 —— 血量灌太多只會變成拖棚，不會變好玩
     monsterPressure: 1.5,
     // unlockOld：已經沒有的舊解鎖條件（一局立下 3 份契約），舊存檔靠它解鎖的照樣算數
@@ -331,7 +333,7 @@ function healHero(amount) {
     }
     return healed;
 }
-// 撿到血珠：回血（經驗照算，見 game.js 的 gainXp）
+// 撿到血珠：回血（經驗照算，見 src/blessings.js 的 gainXp）
 function bloodPickup(value) {
     healHero(value * VAMPIRE.hpPerBlood * (1 + blessVal('bloodBank')));
 }
