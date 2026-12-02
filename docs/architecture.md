@@ -24,7 +24,7 @@
 ## 玩家只下載改過的檔
 
 - 輸出的檔名固定、不帶內容雜湊；Service Worker 的清單記著每個檔的內容雜湊，發新版時只下載雜湊變了的檔。設定的理由寫在 `vite.config.js` 的 `build.rolldownOptions` 與 `dontCacheBustURLsMatching` 旁邊。
-- 新版在背景下載，全部到齊才裝好；玩家按標題的「更新到新版」才切過去（`app-update.js`），切換前一律跑舊版那一整份。
+- 一發現新版，標題就出現「更新到新版」；新版在背景下載，全部到齊才裝好。玩家按了才切過去，還沒到齊就等到齊（`app-update.js`），切換前一律跑舊版那一整份。
 - `public/` 新增一種副檔名，要加進 `vite.config.js` 的 `globPatterns`，不然那種檔離線時讀不到。單檔上限是 `PRECACHE_MAX_BYTES`。
 - 背景音樂由 `src/sw.js` 另一條路由分段讀（`<audio>` 會要 Range）。
 
