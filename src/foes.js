@@ -8,9 +8,9 @@ import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { appScreen } from './screens.js';
 import { NovaEffect } from './skills.js';
-import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST } from './bosses.js';
+import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawDangerMark } from './bosses.js';
 import { POISON_LIGHT } from './hazards.js';
-import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, monsterLook } from './monsters.js';
+import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, monsterWalkCap } from './monsters.js';
 import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls, getWaveStatMultiplier } from './projectiles.js';
 import { SummonUnit, heroPenaltyScale, warnHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -420,11 +420,78 @@ export function drawEnemyBolts() {
 const GARGOYLE_SHADOW = 'rgba(0, 0, 0, 0.28)';
 // 射程到這麼遠就算後排的遠程兵（近戰兵最長的是長槍兵 46）
 const GARGOYLE_PREY_MIN_RANGE = 60;
+// 俯衝：蓄力時身上的紅光；砸地的塵土、碎石顏色；砸地震動
+const DIVE_GLOW = '#FF5252', DIVE_DUST = '#B0BEC5', DIVE_RUBBLE = '#78909C', DIVE_SHAKE = 4;
+// 石像鬼：走路比主角慢，靠俯衝砸人。鎖定目標腳下畫紅圈（跟首領的紅圈同一種畫法）→ 飛高 → 最後一下砸進圈裡 → 卡在地上轉星星。
+// 前搖照圈的半徑算（config 的 dive.windup），最慢的主角反應完也走得出圈外
 export class GargoyleMonster extends Monster {
     constructor(x, y, waveNumber, isElite) {
         super(x, y, CONFIG.gargoyle, waveNumber, isElite);
         this.flying = true;
         this.phase = Math.random() * Math.PI * 2;
+        this.diveCd = this.config.dive.cd * randomInRange(0.4, 1);
+        this.dive = null;
+    }
+    update(deltaTime, player, summons) {
+        if (!this.isAlive) return;
+        const D = this.config.dive, s = this.dive;
+        if (!s) {
+            this.diveCd -= deltaTime;
+            const t = this.target;
+            if (this.diveCd <= 0 && t && t.isAlive && distanceSq(this.pos, t.pos) <= D.reach * D.reach) {
+                this.dive = { state: 'windup', t: D.windup, sx: this.pos.x, sy: this.pos.y };
+                this.mark = { shape: 'circle', x: t.pos.x, y: t.pos.y, r: D.radius };
+                warnHero(this.mark, D.radius + player.radius);
+                return;
+            }
+            super.update(deltaTime, player, summons);
+            return;
+        }
+        this.tickStatus(deltaTime);
+        s.t -= deltaTime;
+        if (s.state === 'daze') {
+            if (s.t > 0) return;
+            this.dive = null;
+            this.diveCd = D.cd / this.speedPressure();
+            return;
+        }
+        // 最後 fall 秒從起飛點斜斜砸向圈中心
+        if (s.t < D.fall) {
+            const f = 1 - Math.max(0, s.t) / D.fall;
+            this.pos.x = s.sx + (this.mark.x - s.sx) * f;
+            this.pos.y = s.sy + (this.mark.y - s.sy) * f;
+            this.updateFacingDirection(this.mark.x - s.sx);
+        }
+        if (s.t > 0) return;
+        this.slam(player);
+    }
+    slam(player) {
+        const D = this.config.dive, m = this.mark, rSq = D.radius * D.radius;
+        summonGrid.forEachInRadius(m, D.radius, u => { if (u.isAlive && distanceSq(u.pos, m) <= rSq) u.takeDamage(this.attack * D.dmg); });
+        if (player.isAlive && distanceSq(player.pos, m) <= rSq) player.takeDamage(player.maxHealth * D.hp * heroPenaltyScale(), this);
+        addWorldFx({ kind: 'ring', x: m.x, y: m.y, r0: D.radius * 0.3, r1: D.radius * 1.3, life: 0.4, color: DIVE_DUST, width: 7 });
+        spawnParticles(m.x, m.y, DIVE_DUST, 16, 120, 0.5, 3.5);
+        spawnParticles(m.x, m.y, DIVE_RUBBLE, 8, 90, 0.6, 4);
+        addShake(DIVE_SHAKE);
+        Sfx.play('slam');
+        this.mark = null;
+        this.dive.state = 'daze';
+        this.dive.t = D.recover;
+    }
+    // 飛多高：平常浮在半空上下晃；蓄力時往上升 rise，最後 fall 秒砸到地上；砸完卡在地上
+    liftNow() {
+        const c = this.config, D = c.dive, s = this.dive;
+        const hover = c.hoverHeight + Math.sin(worldTime * c.hoverBobSpeed + this.phase) * c.hoverBob;
+        if (!s) return hover;
+        if (s.state === 'daze') return 0;
+        const top = c.hoverHeight + D.rise;
+        if (s.t < D.fall) return top * Math.max(0, s.t) / D.fall;
+        const k = Math.min(1, (D.windup - s.t) / (D.windup - D.fall));
+        return c.hoverHeight + D.rise * (1 - (1 - k) * (1 - k));
+    }
+    drawMark(ctx) {
+        const D = this.config.dive;
+        drawDangerMark(this.mark, 1 - this.dive.t / D.windup, this.dive.t);
     }
     // 先找附近的遠程兵（各職業都算：眼魔、弩手、精靈夥伴、射血彈的眷屬），沒有才照一般規則（主角或最近的召喚物）
     findTarget(player, summons) {
@@ -440,17 +507,25 @@ export class GargoyleMonster extends Monster {
     }
     draw(ctx) {
         if (!this.isAlive) return;
-        const c = this.config;
-        // 地上的影子留在原位、身體浮在上面：一眼看得出「在天上」
+        const c = this.config, s = this.dive, lift = this.liftNow();
+        // 地上的影子留在原位、身體浮在上面：一眼看得出「在天上」。飛越高影子越小
+        const shadow = Math.max(0.45, 1 - (lift - c.hoverHeight) / (c.dive.rise * 2));
         ctx.fillStyle = GARGOYLE_SHADOW;
         ctx.beginPath();
-        ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.35, this.radius * 1.1, this.radius * 0.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.35, this.radius * 1.1 * shadow, this.radius * 0.4 * shadow, 0, 0, Math.PI * 2);
         ctx.fill();
-        const lift = c.hoverHeight + Math.sin(worldTime * c.hoverBobSpeed + this.phase) * c.hoverBob;
         ctx.save();
         ctx.translate(0, -lift);
+        if (s && s.state === 'windup') {
+            // 蓄力：身上發紅光，越接近砸下越亮
+            const k = 1 - s.t / c.dive.windup, g = this.imageWidth * (1.3 + 0.5 * k);
+            ctx.globalAlpha = 0.3 + 0.6 * k;
+            ctx.drawImage(getGlowSprite(DIVE_GLOW), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
+            ctx.globalAlpha = 1;
+        }
         super.draw(ctx);
         ctx.restore();
+        if (s && s.state === 'daze') drawDazeStars(ctx, this);
     }
 }
 
@@ -831,12 +906,23 @@ export class BatMonster extends Monster {
         this.target = player.isAlive ? player : summonGrid.nearest(this.pos);
     }
     attackTarget() {
+        // 打帶跑：咬一口就往外飛開，過一下再繞回來（見 config 的 fleeTime）
+        this.fleeT = this.config.fleeTime / this.speedPressure();
         if (this.target !== gameState.player) { super.attackTarget(); return; }
         this.target.takeDamage(this.target.maxHealth * this.config.playerHpRatio * heroPenaltyScale(), this);
         this.attackCooldown = 1.0 / this.attackSpeed;
     }
     update(deltaTime, player, summons) {
         if (!this.isAlive) return;
+        if (this.fleeT > 0 && this.target && this.target.isAlive) {
+            this.tickStatus(deltaTime);
+            this.fleeT -= deltaTime;
+            const away = normalizeVector({ x: this.pos.x - this.target.pos.x, y: this.pos.y - this.target.pos.y });
+            const v = monsterWalkCap() * this.config.fleeSpeed * this.speedMultiplier * deltaTime;
+            this.pos.x += away.x * v; this.pos.y += away.y * v;
+            this.updateFacingDirection(away.x);
+            return;
+        }
         super.update(deltaTime, player, summons);
         // 左右擺動的飛行路線：一群一起飛時不會疊成一隻
         if (!this.target) return;

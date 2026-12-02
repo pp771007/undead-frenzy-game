@@ -161,7 +161,14 @@ await page.evaluate(() => {
                         const dx = p.pos.x - m.pos.x, dy = p.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
                         // 被貼身就退開（戰士不退：他要站在怪堆前砍；亡靈法師在下面整體算往哪繞，這裡先推一下會把那段蓋掉）
                         if (d < 70 && !BOT_MELEE[runClass()] && runClass() !== 'necro') { hx += dx / d; hy += dy / d; }
-                        if (m.mark && noticed(m.mark)) { const ex = p.pos.x - m.mark.x, ey = p.pos.y - m.mark.y, e = Math.hypot(ex, ey) || 1; if (e < 60) { hx += ex / e * 3; hy += ey / e * 3; } }
+                        // 怪自己的預警：赤鷲突進的紅線往垂直方向閃；刺客、屍蟲、石像鬼俯衝的紅圈往外走
+                        if (m.mark && noticed(m.mark)) {
+                            const mk = m.mark;
+                            if (mk.shape === 'line') {
+                                const tx = p.pos.x - mk.x, ty = p.pos.y - mk.y, along = tx * mk.dx + ty * mk.dy, perp = tx * -mk.dy + ty * mk.dx;
+                                if (along > -15 && along < mk.len + 15 && Math.abs(perp) < mk.w + 15) { const s = perp >= 0 ? 1 : -1; hx += -mk.dy * s * 3; hy += mk.dx * s * 3; }
+                            } else { const ex = p.pos.x - mk.x, ey = p.pos.y - mk.y, e = Math.hypot(ex, ey) || 1; if (e < (mk.r || 45) + 15) { hx += ex / e * 3; hy += ey / e * 3; } }
+                        }
                         // 首領的招式全部走地面預警（gameState.bossMarks），在下面閃
                         if (m instanceof BossMonster) continue;
                         if (m.windup > 0 && !(m instanceof BloodEyeMonster) && noticed(m)) { const R = (m.config.novaRadius || m.config.slamRadius || 80) + 20; if (d < R) { hx += dx / d * 3; hy += dy / d * 3; } }

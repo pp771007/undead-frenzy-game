@@ -207,10 +207,11 @@ function getNewcomer(wave) {
     const debuts = monsterDebuts();
     // key：怪的類別，名字與橫幅上的立繪從牠的設定拿；精英詞綴不是一種怪，自己給名字、只用圖示
     const list = [
+        { key: FastMeleeMonster, hint: '地上亮紅線就往旁邊閃', color: '#FFAB91' },
         { key: AssassinMonster, hint: '腳下出現紅圈就快走開', color: '#EF9A9A' },
         { key: BloodEyeMonster, hint: '朝你射血彈，走動就躲得掉', color: '#FF8A80' },
         { key: SoulDevourerMonster, hint: '會吃地上的經驗變大，快去撿走', color: '#80DEEA' },
-        { key: GargoyleMonster, hint: '專撲後排的遠程兵', color: '#B0BEC5' },
+        { key: GargoyleMonster, hint: '紅圈出現就走開，牠會砸下來', color: '#B0BEC5' },
         { key: TombstoneMonster, hint: '一直冒血狼，拆掉牠就換你招狼', color: '#A5D6A7' },
         { key: SlimeMonster, hint: '打死會分裂', color: '#E6EE9C' },
         { key: WitchDoctorMonster, hint: '會幫怪物補血，先殺牠', color: '#AED581' },

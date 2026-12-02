@@ -6,14 +6,14 @@ import { CLASSES } from './registry.js';
 // 照這條算的話範圍改大，前搖自動跟著變長。速度用沒有任何加成的最慢主角，移速強化與祝福都只是餘裕
 const TELEGRAPH_REACT = 0.5;
 let slowestHeroSpeed = 0;
-function telegraph(escape) {
+export function telegraph(escape) {
     if (!slowestHeroSpeed) slowestHeroSpeed = Math.min(...Object.values(CLASSES).map(c => c.hero.moveSpeed));
     return TELEGRAPH_REACT + escape / slowestHeroSpeed;
 }
 
 export const CONFIG = {
     player: {
-        // 走速要比大部分雜兵快（血狼 50、赤鷲 95、石像鬼 100），走位才甩得開；直撲法師的蝙蝠（115）刻意比法師快
+        // 怪走路不會比主角快（見 monsters.js 的 monsterWalkCap），走位一定甩得開；快的怪靠有預警的突進撲人
         baseHealth: 50, baseMoveSpeed: 110, radius: 12, color: '#03A9F4',
         imageName: 'player', imgScaleMultiplier: 4,
         // 法師自己會打：每 boltInterval 秒對 boltRange 內最近的怪射一顆靈魂彈。只靠死靈術的卡長（亡靈法師不跟著波數長）。
@@ -92,6 +92,10 @@ export const CONFIG = {
         attackRange: 18, attackSpeed: 1.2, moveSpeed: 95, color: '#FF7043',
         soulDrop: 2, waveSpeedIncreaseFactor: 0.012,
         minWave: 3, waveInterval: 1.3,
+        // 突進（只撲主角）：離主角 minReach～reach 之間、冷卻好了就蹲低（已經貼身就照常咬，不從腳邊衝出去），地上亮一條半寬 width 的紅線，沿線衝 length。
+        // 撞到主角扣最大生命的 hp；衝空撞暈 recover 秒（反打的時機），撲中只停 hitRecover 秒。
+        // 前搖照線寬算，最慢的主角反應完也走得出線外。冷卻會被 speedPressure 縮短（後期、躁動、暴走撲得更頻繁）
+        lunge: { minReach: 60, reach: 170, length: 210, width: 18, speed: 480, cd: 3.2, hp: 0.06, recover: 0.9, hitRecover: 0.4, get windup() { return telegraph(this.width); } },
     },
     bloaterMonster: {
         type: 'Bloater', name: '腐屍', baseHealth: 18, baseAttack: 14, radius: 12,
@@ -255,6 +259,10 @@ export const CONFIG = {
         // 浮在半空（地上留影子），專撲後排：先找附近的遠程兵（射程 ≥ GARGOYLE_PREY_MIN_RANGE），沒有才照一般規則找目標。
         // 不要做成「近戰打不到」這種兵種克制：召喚卡靠抽，還沒抽到遠程兵的人碰到牠只能等死
         flying: true, preySearchRadius: 320, hoverHeight: 16, hoverBob: 3, hoverBobSpeed: 5,
+        // 俯衝：目標（遠程兵或主角）在 reach 內、冷卻好了就鎖定牠腳下畫一個半徑 radius 的紅圈，飛高、最後 fall 秒砸下來。
+        // 圈裡的召喚物吃 dmg 倍攻擊、主角扣最大生命的 hp；砸完卡在地上 recover 秒（石頭身體，近戰打得到）。
+        // 前搖照半徑算；冷卻會被 speedPressure 縮短
+        dive: { reach: 220, radius: 36, cd: 4.5, dmg: 1.5, hp: 0.07, recover: 1.2, rise: 46, fall: 0.28, get windup() { return telegraph(this.radius); } },
     },
     soulDevourer: {
         type: 'SoulDevourer', name: '吞魂者', baseHealth: 60, baseAttack: 6, radius: 14,
@@ -296,9 +304,11 @@ export const CONFIG = {
         attackRange: 16, attackSpeed: 1.2, moveSpeed: 115, color: '#5D4037',
         soulDrop: 1, waveSpeedIncreaseFactor: 0.004,
         // 一單位 = 一群 flockSize 隻；不理召喚物、直撲法師。
-        // 咬法師扣固定比例：照攻擊力算的話第 40 波一群一秒就咬死法師，而牠們比法師快、跑不掉。
-        // 繞過大軍直撲主角、一口很小、一大群看得到：躲在大軍後面的職業主要的危險來源，所以出得比其他怪頻繁
-        minWave: 7, waveInterval: 2.5, flockSize: 6, wobble: 0.6, playerHpRatio: 0.03,
+        // 咬法師扣固定比例：照攻擊力算的話第 40 波一群一秒就咬死法師。
+        // 繞過大軍直撲主角、一口很小、一大群看得到：躲在大軍後面的職業主要的危險來源，所以出得比其他怪頻繁。
+        // 打帶跑：咬一口就往外飛 fleeTime 秒（走路上限的 fleeSpeed 倍，往外飛不危險）再繞回來，不會黏在主角身上一直咬；
+        // fleeTime 會被 speedPressure 縮短（後期、躁動時回來得快）
+        minWave: 7, waveInterval: 2.5, flockSize: 6, wobble: 0.6, playerHpRatio: 0.03, fleeTime: 1.1, fleeSpeed: 1.3,
     },
     witchDoctor: {
         type: 'WitchDoctor', name: '腐骨巫醫', baseHealth: 35, baseAttack: 0, radius: 12,
