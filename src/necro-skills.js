@@ -14,6 +14,7 @@ import { Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { UNIT_TYPES, classDef, getProjectileFromPool, summonBlocked } from './classes.js';
 import { BLESSINGS, GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
+import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
 
@@ -354,6 +355,22 @@ export function drawBoneWard(ctx, p, front) {
         ctx.drawImage(img, s.x - size / 2, s.y - size / 2, size, size);
     }
     ctx.globalAlpha = 1;
+}
+
+// ---------- 新星範圍：學會新星後，主角身邊一直有一圈虛線標出新星打得到的最遠處 ----------
+// 畫在地面層（怪、經驗球底下），淡到不搶畫面；虛線慢慢轉，看得出是跟著主角的範圍而不是地上的東西。冥域讓它跟著變大
+const NOVA_RANGE = { alpha: 0.55, width: 2.5, dash: [10, 8], spin: 12, color: '#CE93D8' };
+export function drawNovaRange(ctx) {
+    const p = gameState.player;
+    if (!hasUlt() || !p || !p.isAlive) return;
+    ctx.save();
+    ctx.globalAlpha = NOVA_RANGE.alpha;
+    ctx.strokeStyle = NOVA_RANGE.color;
+    ctx.lineWidth = NOVA_RANGE.width;
+    ctx.setLineDash(NOVA_RANGE.dash);
+    ctx.lineDashOffset = -worldTime * NOVA_RANGE.spin;
+    ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, novaRadius(), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
 }
 
 // ---------- 新星冷卻：主角腳下一圈魔法陣，一格一秒 ----------
