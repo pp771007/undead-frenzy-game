@@ -3,7 +3,7 @@ import { GHOST_PATH } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector } from './util.js';
-import { ctx, inView } from './view.js';
+import { ctx, inView, spriteCache, spriteOnce } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
@@ -252,9 +252,7 @@ export function fireSoulBolt(from, target, share = 1) {
 // 繞到主角背後的那幾面畫在主角底下，看得出是一圈繞著轉
 const BONE_WARD = { orbit: 34, squash: 0.5, lift: 0.15, spin: 2.2, size: 19, depth: 0.18, popShards: 8, popSparks: 8, growSparks: 6, orbitAlpha: 0.3, px: 4 };
 const BONE_WARD_COLORS = { face: '#EFE6CC', rim: '#C9B78F', bone: '#FFFDF5', light: '#F1EAD6' };
-let boneWardSprite = null;
-function getBoneWardSprite() {
-    if (boneWardSprite) return boneWardSprite;
+const getBoneWardSprite = spriteOnce(() => {
     const S = 24, P = BONE_WARD.px, c = document.createElement('canvas');
     c.width = c.height = S * P;
     const g = c.getContext('2d');
@@ -283,8 +281,8 @@ function getBoneWardSprite() {
     // 左上一點亮面
     g.fillStyle = 'rgba(255, 255, 255, 0.55)';
     g.beginPath(); g.ellipse(-5, -5.5, 2.2, 1.2, -0.4, 0, Math.PI * 2); g.fill();
-    return (boneWardSprite = c);
-}
+    return c;
+});
 function boneWardSpot(p, i, n) {
     const a = worldTime * BONE_WARD.spin + i / n * Math.PI * 2;
     return {
@@ -518,9 +516,10 @@ export class Projectile {
 // 彗星圖事先轉好 BOLT_DIRECTIONS 個方向，每張只裁到剛好包住彗星；畫的時候挑最近的方向直接貼。
 // 不在畫的時候旋轉：旋轉後貼圖每個像素都要重新取樣，實測 58 顆要 2ms，事先轉好只要 0.65ms 上下
 export const BOLT_DIRECTIONS = 32;
-const boltDirSprites = {};
+const boltDirSprites = spriteCache();
 export function getBoltDirSprite(style, i) {
-    const list = boltDirSprites[style] || (boltDirSprites[style] = []);
+    let list = boltDirSprites.get(style);
+    if (!list) boltDirSprites.set(style, list = []);
     let c = list[i];
     if (c) return c;
     const base = getBoltSprite(style);
@@ -584,10 +583,9 @@ export const MAGE_STAFF_TIP_X = 0.3;        // × 圖寬，往面向那一側
 export const MAGE_STAFF_TIP_Y = 0.12;       // × 圖高，往上
 export const CAST_GLOW_DECAY = 6;
 export const CAST_GLOW_SIZE = 34;
-const soulSkullSprites = [];
+const soulSkullSprites = spriteCache();
 function getSoulSkullSprite(flipped) {
-    const key = flipped ? 1 : 0;
-    if (soulSkullSprites[key]) return soulSkullSprites[key];
+    if (soulSkullSprites.has(flipped)) return soulSkullSprites.get(flipped);
     const P = SOUL_SKULL_PX, c = document.createElement('canvas');
     c.width = c.height = P;
     const g = c.getContext('2d');
@@ -621,7 +619,7 @@ function getSoulSkullSprite(flipped) {
     // 牙縫
     g.lineWidth = 2 * u;
     g.beginPath(); g.moveTo(37 * u, 50 * u); g.lineTo(37 * u, 56 * u); g.moveTo(42 * u, 50 * u); g.lineTo(42 * u, 56 * u); g.stroke();
-    soulSkullSprites[key] = c;
+    soulSkullSprites.set(flipped, c);
     return c;
 }
 // 命中：一圈青色波紋＋往外噴的碎光

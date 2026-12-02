@@ -2,7 +2,7 @@
 import { CONFIG, designWave } from './config.js';
 import { gameState, meta, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
-import { ctx, inView, view } from './view.js';
+import { ctx, inView, spriteOnce, view } from './view.js';
 import { monsterGrid, summonCoarseGrid, summonGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
@@ -320,7 +320,7 @@ export class SpitterMonster extends Monster {
             const k = 1 - this.throwWindup / this.config.throwWindup;
             ctx.globalAlpha = 0.25 + 0.45 * k;
             const g = this.imageWidth * 1.6;
-            if (poisonGlowSprite) ctx.drawImage(poisonGlowSprite, this.pos.x - g / 2, this.pos.y - g / 2, g, g);
+            ctx.drawImage(getPoisonGlow(),this.pos.x - g / 2, this.pos.y - g / 2, g, g);
             ctx.globalAlpha = 1;
         }
         super.draw(ctx);
@@ -858,19 +858,19 @@ class TombChainEffect extends TimedEffect {
     }
 }
 
-export let poisonGlowSprite = null;
-export function buildPoisonGlow() {
+export const getPoisonGlow = spriteOnce(() => {
     const S = 64, r = S / 2;
-    poisonGlowSprite = document.createElement('canvas');
-    poisonGlowSprite.width = poisonGlowSprite.height = S;
-    const g = poisonGlowSprite.getContext('2d');
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d');
     const grad = g.createRadialGradient(r, r, 0, r, r, r);
     grad.addColorStop(0, 'rgba(197, 225, 165, 0.9)');
     grad.addColorStop(0.5, 'rgba(124, 179, 66, 0.4)');
     grad.addColorStop(1, 'rgba(124, 179, 66, 0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, S, S);
-}
+    return c;
+});
 
 export class SlimeMonster extends Monster {
     constructor(x, y, waveNumber, isElite, gen = 0) {

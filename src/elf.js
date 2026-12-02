@@ -9,7 +9,7 @@ import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
-import { camera, inView, view } from './view.js';
+import { camera, inView, spriteCache, view } from './view.js';
 import { distanceSq, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
@@ -473,7 +473,7 @@ const TRAP_COLORS = { blast: '#FFB300', slow: '#4FC3F7', root: '#9CCC65' };
 // 陷阱長得像陷阱：爆炸是一顆帶尖刺的鐵地雷、中間一圈金色符文；冰霜是地上一個六角冰晶符印；荊棘是一圈帶刺的藤蔓套索。
 // 平常微微發光、一亮一暗（看得出「埋好了、還沒觸發」）；每種事先畫好一張，直接貼
 const TRAP_PX = 3, TRAP_SIZE = 26;
-const trapSprites = {};
+const trapSprites = spriteCache();
 const TRAP_DRAW = {
     blast(g) {
         g.fillStyle = '#455A64'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
@@ -514,14 +514,15 @@ const TRAP_DRAW = {
     },
 };
 function trapSprite(kind) {
-    if (trapSprites[kind]) return trapSprites[kind];
+    if (trapSprites.has(kind)) return trapSprites.get(kind);
     const c = document.createElement('canvas');
     c.width = c.height = TRAP_SIZE * TRAP_PX;
     const g = c.getContext('2d');
     g.translate(c.width / 2, c.height / 2); g.scale(TRAP_PX, TRAP_PX);
     g.lineJoin = 'round'; g.lineCap = 'round';
     TRAP_DRAW[kind](g);
-    return (trapSprites[kind] = c);
+    trapSprites.set(kind, c);
+    return c;
 }
 // 觸發：爆炸是金橘火球＋碎片、冰霜是一圈冰晶往外炸、荊棘是藤蔓從地面竄出來纏住
 // 三種的圈都等速長大，半徑從 r × start 長到 r × end（荊棘長得最快，前四成時間就竄到底）

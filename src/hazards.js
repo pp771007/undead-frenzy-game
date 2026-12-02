@@ -7,7 +7,7 @@ import { ctx, inView } from './view.js';
 import { summonGrid } from './spatial.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { buildPoisonGlow, poisonGlowSprite } from './foes.js';
+import { getPoisonGlow } from './foes.js';
 import { heroPenaltyScale } from './units.js';
 
 // 毒的顏色一律用綠色（大家一看就懂是毒），投手本體是紫色，兩者靠那條拋物線連在一起
@@ -57,7 +57,6 @@ function hazardStyle(h) {
 const LOB_PATH_DOTS = 12;
 
 export function drawHazards() {
-    if (!poisonGlowSprite) buildPoisonGlow();
     const t = worldTime;
     const poisonMark = getIconImage('poisonPool');
     for (const h of gameState.hazards) {
@@ -91,7 +90,6 @@ export function drawHazards() {
 // 飛行中的毒團與落點預警畫在召喚物之上：大軍擠在一起時才不會被蓋住
 export function drawLobs() {
     if (!gameState.hazards.length) return;
-    if (!poisonGlowSprite) buildPoisonGlow();
     const lob = CONFIG.spitter.lobTime;
     const poisonMark = getIconImage('poisonPool');
     for (const h of gameState.hazards) {
@@ -122,7 +120,7 @@ export function drawLobs() {
         ctx.stroke();
         ctx.setLineDash([]);
         const g = lobPoint(h, k);
-        ctx.drawImage(poisonGlowSprite, g.x - 14, g.y - 14, 28, 28);
+        ctx.drawImage(getPoisonGlow(), g.x - 14, g.y - 14, 28, 28);
         ctx.fillStyle = hazardStyle(h).mid;
         ctx.strokeStyle = hazardStyle(h).dark;
         ctx.lineWidth = 2;

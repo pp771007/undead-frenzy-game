@@ -1,7 +1,7 @@
 // 屍爆（亡靈法師）：死掉的怪與陣亡的召喚物留下骸骨，新星引爆；骸骨爆裂；召喚物陣亡時先讓墓地祭司復活
 import { gameState, worldTime } from './state.js';
 import { distanceSq, randomInRange } from './util.js';
-import { ctx, inView } from './view.js';
+import { ctx, inView, spriteCache } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
@@ -99,9 +99,9 @@ function explodeBonePile(e) {
 }
 // 一堆骸骨：兩三根交叉的骨頭加一顆小骷髏，事先畫好幾種長相
 const BONE_PILE_LOOKS = 3, BONE_PILE_PX = 3, BONE_PILE_SIZE = 22;
-const bonePileSprites = [];
+const bonePileSprites = spriteCache();
 function bonePileSprite(look) {
-    if (bonePileSprites[look]) return bonePileSprites[look];
+    if (bonePileSprites.has(look)) return bonePileSprites.get(look);
     const c = document.createElement('canvas');
     c.width = c.height = BONE_PILE_SIZE * BONE_PILE_PX;
     const g = c.getContext('2d');
@@ -120,7 +120,8 @@ function bonePileSprite(look) {
     g.beginPath(); g.arc(1 + angs[0] * 2, -2, 3.8, Math.PI, 0); g.lineTo(4.8 + angs[0] * 2, 0.5); g.lineTo(-2.8 + angs[0] * 2, 0.5); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = SHAPE_OUTLINE;
     g.beginPath(); g.arc(-0.4 + angs[0] * 2, -2, 0.9, 0, Math.PI * 2); g.arc(2.4 + angs[0] * 2, -2, 0.9, 0, Math.PI * 2); g.fill();
-    return (bonePileSprites[look] = c);
+    bonePileSprites.set(look, c);
+    return c;
 }
 // 骸骨本身畫在地上（怪與召喚物底下）
 export function drawBonePiles() {

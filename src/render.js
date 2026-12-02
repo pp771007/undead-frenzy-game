@@ -3,7 +3,7 @@ import { getIconImage } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, randomInRange } from './util.js';
-import { CULL_MARGIN, camera, ctx, inView, view } from './view.js';
+import { CULL_MARGIN, camera, ctx, inView, spriteOnce, view } from './view.js';
 import { GRID_KEY_STRIDE } from './spatial.js';
 import { SPARK_DRAW_SCALE, SPARK_END_SIZE, getSparkSprite, spawnParticles } from './fx.js';
 import { drawTitleWisps, isWorldFrozen } from './app.js';
@@ -27,7 +27,6 @@ import { SPRITE_RES, drawAuraLayer, drawOffset, getGlowSprite, getSprite } from 
 // ---------- 地板：無縫重複的石板（有 ground_tile.webp 就用它） ----------
 const GROUND_TILE_UNITS = 480;
 const GROUND_TILE_RES = 2;
-let groundPattern = null;
 function buildGroundTile() {
     const S = GROUND_TILE_UNITS * GROUND_TILE_RES;
     const c = document.createElement('canvas');
@@ -83,12 +82,13 @@ function buildGroundTile() {
     }
     return c;
 }
+const getGroundPattern = spriteOnce(() => {
+    const p = ctx.createPattern(buildGroundTile(), 'repeat');
+    if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / GROUND_TILE_RES));
+    return p;
+});
 function drawGround() {
-    if (!groundPattern) {
-        groundPattern = ctx.createPattern(buildGroundTile(), 'repeat');
-        if (groundPattern.setTransform) groundPattern.setTransform(new DOMMatrix().scale(1 / GROUND_TILE_RES));
-    }
-    ctx.fillStyle = groundPattern;
+    ctx.fillStyle = getGroundPattern();
     ctx.fillRect(camera.x - CULL_MARGIN, camera.y - CULL_MARGIN, view.w + CULL_MARGIN * 2, view.h + CULL_MARGIN * 2);
 }
 
