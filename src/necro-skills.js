@@ -13,7 +13,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { UNIT_TYPES, classDef, getProjectileFromPool, summonBlocked } from './classes.js';
-import { BLESSINGS, GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
+import { BLESSINGS, GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
 
@@ -195,7 +195,37 @@ export function rallyArmy() {
 export function drawNecroWorld(ctx) {
     drawWraithChains(ctx);
     if (bl('weakGaze')) for (const m of gameState.monsters) if (m.isAlive && m.gazedUntil > worldTime && inView(m.pos)) drawGazeMark(ctx, m);
+    if (bl('soulRot')) for (const m of gameState.monsters) if (m.isAlive && m.rot > 0 && inView(m.pos)) drawSoulRot(ctx, m);
     for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'possess' && inView(m.pos)) drawPossessed(ctx, m);
+}
+
+// ---------- 魂蝕（死靈術）：魂彈打中同一隻怪疊層，疊滿炸開 ----------
+// 層數畫成怪腳下一圈青色的格子（跟主角腳下新星冷卻圈同一種「一格一格亮」的讀法），滿了整隻怪炸出一團魂火
+const SOUL_ROT_RING = { pad: 5, squash: 0.45, gap: 0.35, width: 3, dim: 'rgba(0, 96, 100, 0.55)', lit: '#7FF0F0' };
+const SOUL_ROT_BURST = { r0: 6, r1: 38, life: 0.35, width: 6, sparks: 16 };
+function soulRotHit(m, dmg) {
+    m.rot = (m.rot || 0) + 1;
+    if (m.rot < SOUL_ROT.stacks) return;
+    m.rot = 0;
+    const { x, y } = m.pos;
+    m.takeDamage(dmg * soulRotMult());
+    addWorldFx({ kind: 'ring', x, y, r0: SOUL_ROT_BURST.r0, r1: SOUL_ROT_BURST.r1, life: SOUL_ROT_BURST.life, color: SOUL_BOLT_GLOW, width: SOUL_ROT_BURST.width });
+    soulBoltBurst({ x, y });
+    spawnParticles(x, y, SOUL_BOLT_GLOW, SOUL_ROT_BURST.sparks, 150, 0.45, 3);
+    Sfx.play('pulse');
+}
+function drawSoulRot(ctx, m) {
+    const R = SOUL_ROT_RING, rx = m.radius + R.pad, ry = rx * R.squash, n = SOUL_ROT.stacks;
+    const cx = m.pos.x, cy = m.pos.y + m.radius * 0.6, step = Math.PI * 2 / n;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = R.width;
+    for (let i = 0; i < n; i++) {
+        const s = Math.PI / 2 + i * step + R.gap / 2, e = s + step - R.gap;
+        ctx.strokeStyle = i < m.rot ? R.lit : R.dim;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, s, e); ctx.stroke();
+    }
+    ctx.restore();
 }
 
 // ---------- 稀有祝福「魂彈分裂」：魂彈命中時分裂出小魂彈 ----------
@@ -426,6 +456,7 @@ export class Projectile {
                 hit.takeDamage(this.damage);
                 if (this.owner) this.owner.healFromDamage(this.damage);
                 if (this.mage && bl('soulLeech')) soulLeechHeal();
+                if (this.mage && bl('soulRot') && hit.isAlive) soulRotHit(hit, this.damage);
                 if (this.owner && this.owner.onHit) this.owner.onHit(hit);
                 if (this.blast) this.explodeAt(hit);
                 if (this.bounces > 0 && this.bounceFrom(hit)) return;

@@ -26,6 +26,9 @@ export function soulBoltScale() { return 1 + SOUL_BLADE_SCALE * bl('soulBlade');
 export const SOUL_LEECH_HP = 0.01, ARMY_BOUNDLESS_MULT = 2;
 // 骨盾（死靈術）：碎掉的盾幾秒長回一面
 export const BONE_WARD_REGROW = 5;
+// 魂蝕（死靈術）：疊幾層炸開；炸開的傷害是幾發魂彈（第一層），之後每層多幾發
+export const SOUL_ROT = { stacks: 5, base: 4, per: 2 };
+export function soulRotMult() { return SOUL_ROT.base + SOUL_ROT.per * Math.max(0, bl('soulRot') - 1); }
 // 破綻凝視：被眼魔打中後幾秒內骷髏打牠比較痛
 export const WEAK_GAZE_TIME = 3;
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
@@ -72,6 +75,10 @@ export const BLESSINGS = {
     // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠這個流派長（不跟著波數長）
     soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 6, per: 0.35, desc: b => `法師魂彈傷害 +${pct(b.per)}，變大顆` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
+    // 魂蝕：魂彈打首領這種硬怪的爆發。打同一隻越久越痛，連射越多疊得越快；
+    // 不做射速（之後的弓箭手靠射速），也不做「受到的傷害變高」（眼魔的破綻凝視就是那個）
+    soulRot: { school: 'mage', name: '魂蝕', max: 5, per: SOUL_ROT.per, desc: b => bl('soulRot') ? `魂蝕炸開的傷害多 ${b.per} 發魂彈` : `魂彈打中同一隻怪疊滿 ${SOUL_ROT.stacks} 層就炸開，打出 ${SOUL_ROT.base} 發魂彈的傷害`,
+        totalDesc: () => `魂彈疊滿 ${SOUL_ROT.stacks} 層炸開，打出 ${soulRotMult()} 發魂彈的傷害` },
     // 骨盾：沒有大軍替你擋時的保命招。首領的招式扣的是最大血量的幾成，加血量擋不住；擋一下就是整下
     boneWard: { school: 'mage', name: '骨盾', max: 4, per: 1, desc: b => `身邊多 ${b.per} 面骨盾，擋一次傷害，碎了 ${BONE_WARD_REGROW} 秒長回來` },
     // 新星：拿到死靈術的任何一張就學會（同兵種流派第一張學會那種兵，不用另外抽大招卡，見 hasUlt）。

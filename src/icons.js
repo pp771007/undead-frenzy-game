@@ -1002,6 +1002,10 @@ Object.assign(ICON_BODIES, {
     boneShield: `<circle cx="32" cy="32" r="27" fill="#c9b78f"/><circle cx="32" cy="32" r="20" fill="#efe6cc" stroke-width="3"/>`
         + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + Math.PI / 8; return `<circle cx="${(32 + Math.cos(a) * 23.5).toFixed(1)}" cy="${(32 + Math.sin(a) * 23.5).toFixed(1)}" r="2.3" fill="#7a6644" stroke="none"/>`; }).join('')
         + skullAt(32, 33, 0.44) + shine(21, 17, 6, 2.6),
+    // 魂蝕（死靈術）：一圈五格的青色層數（四格亮、一格暗），正中間魂火炸開
+    soulRot: `<circle cx="32" cy="32" r="17" fill="#004d55"/>`
+        + [0, 1, 2, 3, 4].map(i => { const s = -Math.PI / 2 + i * Math.PI * 2 / 5 + 0.22, e = s + Math.PI * 2 / 5 - 0.44, R = 24; const p = a => `${(32 + Math.cos(a) * R).toFixed(1)} ${(32 + Math.sin(a) * R).toFixed(1)}`; return `<path d="M${p(s)} A${R} ${R} 0 0 1 ${p(e)}" stroke-width="10"/><path d="M${p(s)} A${R} ${R} 0 0 1 ${p(e)}" stroke="${i < 4 ? '#7ff0f0' : '#00606a'}" stroke-width="5.5"/>`; }).join('')
+        + `<path d="${starPath(32, 32, 13, 5.5, 8)}" fill="#7ff0f0" stroke-width="2.5"/><circle cx="32" cy="32" r="4.5" fill="#e0ffff" stroke="none"/>${shine(26, 25, 2.5, 1.5)}`,
     // 骨盾（死靈術）：三面骨頭綁成的鳶形盾（盾面三根直骨）沿著虛線軌道繞著中間的紫色身影
     boneWard: `<ellipse cx="32" cy="36" rx="25" ry="14" stroke-width="6"/><ellipse cx="32" cy="36" rx="25" ry="14" stroke="#f1ead6" stroke-width="2.5" stroke-dasharray="5 4"/>`
         + `<circle cx="32" cy="36" r="9" fill="#7e57c2"/><circle cx="32" cy="36" r="4.5" fill="#d1c4e9" stroke="none"/>`
