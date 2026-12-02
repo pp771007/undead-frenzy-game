@@ -150,7 +150,7 @@ export class ThiefMonster extends Monster {
         this.applySlow(THIEF_STUMBLE.slow, THIEF_STUMBLE.time);
         if (gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, THIEF_JACKPOT_COLOR, THIEF_STUMBLE.sparks, 120, 0.4, 2.5);
     }
-    update(deltaTime, player, summons) {
+    update(deltaTime, player) {
         if (!this.isAlive) return;
         this.tickFlash(deltaTime);
         if (this.slowTimer > 0) { this.slowTimer -= deltaTime; if (this.slowTimer <= 0) { this.speedMultiplier = 1; this.slowTimer = 0; } }
@@ -489,7 +489,7 @@ export class GargoyleMonster extends Monster {
         const k = Math.min(1, (D.windup - s.t) / (D.windup - D.fall));
         return c.hoverHeight + D.rise * (1 - (1 - k) * (1 - k));
     }
-    drawMark(ctx) {
+    drawMark() {
         const D = this.config.dive;
         drawDangerMark(this.mark, 1 - this.dive.t / D.windup, this.dive.t);
     }
@@ -1002,7 +1002,7 @@ export class CorpseWormMonster extends Monster {
         if (this.stealthed) return;
         super.takeDamage(amount);
     }
-    update(deltaTime, player, summons) {
+    update(deltaTime, player) {
         if (!this.isAlive) return;
         const c = this.config;
         this.tickFlash(deltaTime);

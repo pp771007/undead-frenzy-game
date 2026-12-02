@@ -266,9 +266,7 @@ export class Monster extends GameObject {
             this.findTarget(player, summons);
         }
 
-        let moveDirection = { x: 0, y: 0 };
-        let moveX = 0;
-        let moveY = 0;
+        let moveDirection;
 
         if (this.target) {
             const distSqToTarget = distanceSq(this.pos, this.target.pos);
@@ -283,8 +281,8 @@ export class Monster extends GameObject {
         }
 
 
-        moveX = moveDirection.x * this.moveSpeed * deltaTime;
-        moveY = moveDirection.y * this.moveSpeed * deltaTime;
+        const moveX = moveDirection.x * this.moveSpeed * deltaTime;
+        const moveY = moveDirection.y * this.moveSpeed * deltaTime;
 
         if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
             this.pos.x += moveX;
@@ -299,7 +297,7 @@ export class Monster extends GameObject {
         }
     }
 
-    findTarget(player, summons) {
+    findTarget(player) {
         // 被嘲諷（戰士的重盾兵）：這段時間只打那一隻
         if (this.tauntT > 0 && this.tauntBy && this.tauntBy.isAlive) { this.target = this.tauntBy; return; }
         let closestTarget = null;
@@ -481,7 +479,7 @@ export class FastMeleeMonster extends Monster {
         // 衝空：一團塵土，頭上開始轉星星
         if (!s.hit) spawnParticles(this.pos.x, this.pos.y, '#BCAAA4', 10, 70, 0.4, 3);
     }
-    drawMark(ctx) {
+    drawMark() {
         const L = this.config.lunge;
         drawDangerMark(this.mark, 1 - this.lunge.t / L.windup, this.lunge.t);
     }

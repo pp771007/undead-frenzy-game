@@ -21,7 +21,7 @@ export class TimedEffect {
         this.life -= deltaTime;
         if (this.life <= 0) { this.isAlive = false; }
     }
-    draw(ctx) { }
+    draw() { }
 }
 
 // 主角的範圍揮砍（戰士的大劍、德魯伊化身後的熊掌）：一道弧光從內往外掃
@@ -127,7 +127,7 @@ export class SlashEffect extends TimedEffect {
             if (colorParts && colorParts.length >= 3) {
                 rgbaColor = `rgba(${colorParts[0]}, ${colorParts[1]}, ${colorParts[2]}, ${alpha.toFixed(2)})`;
             } else { rgbaColor = `rgba(255, 255, 255, ${alpha.toFixed(2)})`; }
-        } catch (e) { rgbaColor = `rgba(255, 255, 255, ${alpha.toFixed(2)})`; }
+        } catch { rgbaColor = `rgba(255, 255, 255, ${alpha.toFixed(2)})`; }
 
         ctx.strokeStyle = rgbaColor;
         ctx.lineWidth = CONFIG.visuals.slashEffectWidth;
@@ -162,7 +162,7 @@ export class ExplosionEffect extends TimedEffect {
             if (colorParts && colorParts.length >= 3) {
                 rgbaColor = `rgba(${colorParts[0]}, ${colorParts[1]}, ${colorParts[2]}, ${alpha.toFixed(2)})`;
             } else { rgbaColor = `rgba(255, 165, 0, ${alpha.toFixed(2)})`; }
-        } catch (e) { rgbaColor = `rgba(255, 165, 0, ${alpha.toFixed(2)})`; }
+        } catch { rgbaColor = `rgba(255, 165, 0, ${alpha.toFixed(2)})`; }
 
         ctx.strokeStyle = rgbaColor;
         ctx.lineWidth = 3 + 4 * (1 - progress);

@@ -77,7 +77,7 @@ function updateRunLog(dt) {
     } else closeRunLogWave();
 }
 export function loadRunLogs() {
-    try { return JSON.parse(SaveStore.get(RUNLOG_KEY)) || []; } catch (e) { return []; }
+    try { return JSON.parse(SaveStore.get(RUNLOG_KEY)) || []; } catch { return []; }
 }
 function metaLevelsSpent() {
     return metaScopes().reduce((sum, s) => sum + Object.values(upgradeLevels(s)).reduce((a, b) => a + b, 0), 0);
@@ -99,7 +99,7 @@ export function finishRunLog(reason) {
     };
     const all = loadRunLogs();
     all.push(rec);
-    try { SaveStore.set(RUNLOG_KEY, JSON.stringify(all.slice(-RUNLOG_KEEP))); } catch (e) { }
+    try { SaveStore.set(RUNLOG_KEY, JSON.stringify(all.slice(-RUNLOG_KEEP))); } catch { /* 紀錄存不進去就算了，不影響遊戲 */ }
     return rec;
 }
 export function formatRunLog(r) {
@@ -120,12 +120,12 @@ const RUNLOG_COPIED_MS = 1500;
 export async function copyRunLogs() {
     const text = formatRunLogs(loadRunLogs());
     let ok = false;
-    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
         const ta = document.createElement('textarea');
         ta.value = text;
         document.body.appendChild(ta);
         ta.select();
-        try { ok = document.execCommand('copy'); } catch (e2) { }
+        try { ok = document.execCommand('copy'); } catch { /* 舊方法也不行：ok 維持 false，按鈕顯示複製失敗 */ }
         ta.remove();
     }
     renderRunLogBtn(ok ? '已複製' : '複製失敗');
@@ -230,7 +230,7 @@ export function saveGameState() {
     try {
         const savedString = JSON.stringify(stateToSave);
         SaveStore.set(SAVE_KEY, savedString);
-    } catch (error) {
+    } catch {
         showMessage("儲存失敗!", 1500);
     }
 }
@@ -240,7 +240,7 @@ export function loadGameState() {
     if (savedString) {
         let loadedState;
         try { loadedState = JSON.parse(savedString); }
-        catch (error) {
+        catch {
             SaveStore.remove(SAVE_KEY); return false;
         }
 

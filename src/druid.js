@@ -1032,7 +1032,7 @@ class SacredOak extends SummonUnit {
             if (fx) { fx.init(this.pos, this.target.pos); gameState.visualEffects.push(fx); }
         }
     }
-    takeDamage(amount, source = null) {
+    takeDamage(amount) {
         if (!this.isAlive) return;
         const k = rareLv('grove') >= 1 ? RES_ROOTS_TAKEN : 1;
         this.attackedT = DRUID.attackedTime;
@@ -1067,7 +1067,7 @@ export function eldestOak() {
 // ---------- 野獸 ----------
 let beastSeq = 0;
 class Beast extends SummonUnit {
-    constructor(x, y, config, level, p) {
+    constructor(x, y, config, level) {
         // 跟隨、回防、傳送都以「家」為準（見 DRUID.homeRadius）
         super(x, y, config, level, druidState().home);
         this.uid = ++beastSeq;
@@ -1167,7 +1167,7 @@ class Beast extends SummonUnit {
             }
         }
     }
-    takeDamage(amount, source = null) {
+    takeDamage(amount) {
         if (!this.isAlive) return;
         const bear = this.config.type === 'Bear';
         super.takeDamage(amount * (bear && rareLv('bear') >= 2 ? RES_BEARSPIRIT_TAKEN : 1) * (bear && bearInGrove(this) ? GROVE_BEAR_TAKEN : 1));

@@ -312,7 +312,7 @@ export async function loadAllImages() {
     try {
         await Promise.all(promises);
         gameState.imagesLoaded = true;
-    } catch (error) {
+    } catch {
         showMessage("部分圖片載入失敗，遊戲可能無法正常顯示！", 5000);
         gameState.imagesLoaded = true;
     }

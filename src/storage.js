@@ -16,7 +16,7 @@ export const SaveStore = (() => {
             const finish = v => { if (!settled) { settled = true; resolve(v); } };
             setTimeout(() => finish(null), OPEN_TIMEOUT_MS);
             let req;
-            try { req = indexedDB.open(DB_NAME, 1); } catch (e) { finish(null); return; }
+            try { req = indexedDB.open(DB_NAME, 1); } catch { finish(null); return; }
             req.onupgradeneeded = () => req.result.createObjectStore(STORE);
             req.onsuccess = () => {
                 if (settled) { req.result.close(); return; }
@@ -54,7 +54,7 @@ export const SaveStore = (() => {
     return {
         ready,
         get(key) {
-            if (!db) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+            if (!db) { try { return localStorage.getItem(key); } catch { return null; } }
             return cache.has(key) ? cache.get(key) : null;
         },
         set(key, value) {
@@ -63,7 +63,7 @@ export const SaveStore = (() => {
             write(s => s.put(value, key));
         },
         remove(key) {
-            if (!db) { try { localStorage.removeItem(key); } catch (e) { } return; }
+            if (!db) { try { localStorage.removeItem(key); } catch { /* 瀏覽器擋住存取，本來就沒東西可刪 */ } return; }
             cache.delete(key);
             write(s => s.delete(key));
         },
@@ -71,12 +71,12 @@ export const SaveStore = (() => {
         async adopt(keys) {
             if (!db) return;
             let legacy;
-            try { legacy = keys.map(k => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null); } catch (e) { return; }
+            try { legacy = keys.map(k => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null); } catch { return; }
             if (!legacy.length) return;
             const fresh = legacy.filter(([k]) => !cache.has(k));
             fresh.forEach(([k, v]) => cache.set(k, v));
             if (fresh.length && !await write(s => fresh.forEach(([k, v]) => s.put(v, k)))) return;
-            legacy.forEach(([k]) => { try { localStorage.removeItem(k); } catch (e) { } });
+            legacy.forEach(([k]) => { try { localStorage.removeItem(k); } catch { /* 刪不掉就留著，資料已經搬進新的存檔了 */ } });
         },
     };
 })();
