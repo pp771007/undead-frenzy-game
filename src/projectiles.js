@@ -6,10 +6,13 @@ import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './uti
 import { ctx } from './view.js';
 import { spawnFloatText } from './fx.js';
 import { Sfx } from './sfx.js';
+import { BLESSINGS, SOUL_SHOCK_EVERY, bl, classDef, currencyIcon, gainXp, getMagnetRadius, stats } from './game.js';
+import { devHooks } from './state.js';
+import { updateUI } from './hud.js';
 import { ABSORB_GLOW_PER_ORB } from './units.js';
-import { BLESSINGS, SOUL_SHOCK_EVERY, bl, classDef, currencyIcon, devHooks, gainXp, getGlowSprite, getMagnetRadius, stats, updateUI } from './game.js';
 import { BOLT_DIRECTIONS, soulShock } from './necro-skills.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
+import { getGlowSprite } from './sprites.js';
 
 // ---------- 有形狀的飛行物（飛刀、弩箭、箭、血刃、種子）----------
 // 魔法彈才畫成發光的彗星；實體的東西要看得出是什麼（飛刀是飛刀、箭是箭）。各職業在自己的檔案登記：

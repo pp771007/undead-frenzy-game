@@ -6,18 +6,21 @@ import { ctx, inView, view } from './view.js';
 import { monsterGrid, summonCoarseGrid, summonGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, monsterLook } from './monsters.js';
-import { DeathFadeEffect, SlashEffect, TimedEffect } from './effects.js';
+import { classDef, classMeta, getVisualEffectFromPool, images, xpToNext } from './game.js';
+import { appScreen } from './screens.js';
+import { NovaEffect } from './skills.js';
 import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, ColossusBoss, DragonBoss, HunterBoss, LichBoss, PlagueBoss } from './bosses.js';
-import { addWorldFx } from './worldfx.js';
-import { SummonUnit, heroPenaltyScale, warnHero } from './units.js';
 import { POISON_LIGHT } from './hazards.js';
-import { onSummonDeath } from './corpse.js';
-import { NovaEffect, appScreen, classDef, classMeta, getGlowSprite, getSprite, getVisualEffectFromPool, images, xpToNext } from './game.js';
-import { introduceOnce } from './relics.js';
-import { BOLT_DIRECTIONS, getBoltDirSprite } from './necro-skills.js';
-import { TEXT_OUTLINE, addShake } from './canvas-text.js';
+import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, monsterLook } from './monsters.js';
 import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls, getWaveStatMultiplier } from './projectiles.js';
+import { SummonUnit, heroPenaltyScale, warnHero } from './units.js';
+import { onSummonDeath } from './corpse.js';
+import { BOLT_DIRECTIONS, getBoltDirSprite } from './necro-skills.js';
+import { addWorldFx } from './worldfx.js';
+import { introduceOnce } from './relics.js';
+import { DeathFadeEffect, SlashEffect, TimedEffect } from './effects.js';
+import { TEXT_OUTLINE, addShake } from './canvas-text.js';
+import { getGlowSprite, getSprite } from './sprites.js';
 
 // ---------- 首領登場：首領波先清小怪，場上清光才登場 ----------
 // 小怪和首領一起出的話，首領的預警淹在怪堆裡，玩家沒辦法專心看牠出招。

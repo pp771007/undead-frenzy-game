@@ -7,21 +7,24 @@
 import { ICON_OUTLINE, getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, afterDelay, bl, blessVal, classMeta, getGlowSprite, getSurvivedWaves, getVisualEffectFromPool, images, pct, rareLv, ringReach, setHeroImage, stats, updateUI } from './game.js';
-import { RELIC_RADIUS, RELIC_TYPES } from './relics.js';
-import { addShake } from './canvas-text.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getWaveStatMultiplier } from './projectiles.js';
-import { onSummonDeath } from './corpse.js';
-import { SummonUnit } from './units.js';
-import { BossMonster } from './bosses.js';
-import { addWorldFx } from './worldfx.js';
-import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
+import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classMeta, getVisualEffectFromPool, images, pct, rareLv, setHeroImage, stats } from './game.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
 import { inView } from './view.js';
 import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
+import { getSurvivedWaves, updateUI } from './hud.js';
+import { afterDelay, ringReach } from './skills.js';
+import { BossMonster } from './bosses.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getWaveStatMultiplier } from './projectiles.js';
+import { SummonUnit } from './units.js';
+import { onSummonDeath } from './corpse.js';
+import { addWorldFx } from './worldfx.js';
+import { RELIC_RADIUS, RELIC_TYPES } from './relics.js';
+import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
+import { addShake } from './canvas-text.js';
+import { getGlowSprite } from './sprites.js';
 
 const DRUID = {
     // 比法師（50）厚一點：野獸不像骷髏那樣人海，怪比較容易漏到德魯伊身上

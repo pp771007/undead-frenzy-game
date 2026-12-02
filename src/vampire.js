@@ -7,22 +7,26 @@
 import { getIconImage, iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, afterDelay, bl, blessVal, classMeta, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, hudTop, images, pct, rareLv, ringReach, stats, summonCap, unitCardId, updateUI } from './game.js';
-import { addShake } from './canvas-text.js';
-import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, getWaveStatMultiplier } from './projectiles.js';
-import { ThiefMonster } from './foes.js';
-import { onSummonDeath } from './corpse.js';
-import { SummonUnit } from './units.js';
-import { BossMonster } from './bosses.js';
-import { addWorldFx } from './worldfx.js';
-import { SlashEffect, TimedEffect } from './effects.js';
-import { monsterLook } from './monsters.js';
+import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classMeta, getProjectileFromPool, getVisualEffectFromPool, images, pct, rareLv, stats, summonCap, unitCardId } from './game.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid, summonGrid } from './spatial.js';
 import { inView, view } from './view.js';
 import { distanceSq, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
+import { hudTop } from './render.js';
+import { updateUI } from './hud.js';
+import { afterDelay, ringReach } from './skills.js';
+import { BossMonster } from './bosses.js';
+import { ThiefMonster } from './foes.js';
+import { monsterLook } from './monsters.js';
+import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, getWaveStatMultiplier } from './projectiles.js';
+import { SummonUnit } from './units.js';
+import { onSummonDeath } from './corpse.js';
+import { addWorldFx } from './worldfx.js';
+import { SlashEffect, TimedEffect } from './effects.js';
+import { addShake } from './canvas-text.js';
+import { getGlowSprite } from './sprites.js';
 
 const VAMPIRE = {
     baseHealth: 90,

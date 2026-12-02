@@ -6,11 +6,14 @@ import { distanceSq, normalizeVector } from './util.js';
 import { ctx, inView } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
-import { addWorldFx } from './worldfx.js';
-import { Wraith } from './units.js';
+import { BLESSINGS, GHOSTFIRE_RADIUS, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, UNIT_TYPES, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, classDef, getProjectileFromPool, rareLv, summonBlocked, summonCap, unitStacks } from './game.js';
+import { spawnUnit } from './hud.js';
+import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GhostfireEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
+import { Wraith } from './units.js';
+import { addWorldFx } from './worldfx.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
-import { BLESSINGS, BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GHOSTFIRE_RADIUS, GhostfireEffect, NovaEffect, POSSESS_TIME, PULSE_EFFECT_COLORS, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, RicochetEffect, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, SoulShockEffect, UNIT_TYPES, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, afterDelay, bl, blessVal, classDef, getGlowSprite, getProjectileFromPool, novaRingReach, rareLv, spawnUnit, summonBlocked, summonCap, unitStacks } from './game.js';
+import { getGlowSprite } from './sprites.js';
 
 // ---------- 倒戈的怪：一段時間內改打身邊的怪（刺客的迷魂毒、亡靈法師的怨靈附身共用） ----------
 // 怪的攻擊流程只認 target 的 isAlive／pos／maxHealth／takeDamage：給牠一個代理目標，打下去的傷害放大後轉給真正的同伴

@@ -6,9 +6,14 @@ import { distanceSq, formatNumberK, randomInRange } from './util.js';
 import { ctx, inView } from './view.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
+import { classDef, gainXp, images, saveMeta, stats, uiElements, xpToNext } from './game.js';
+import { FRENZY_SPARK_COLOR, FRENZY_SPARK_SUMMONS } from './render.js';
+import { showScreen } from './screens.js';
+import { updateUI } from './hud.js';
+import { draftPool, grantDraft, openDraft, queueDraft } from './draft.js';
 import { isFinalWave } from './rules.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
-import { FRENZY_SPARK_COLOR, FRENZY_SPARK_SUMMONS, classDef, draftPool, gainXp, getSprite, grantDraft, images, openDraft, queueDraft, saveMeta, showScreen, stats, uiElements, updateUI, xpToNext } from './game.js';
+import { getSprite } from './sprites.js';
 
 // ---------- 詛咒：通關後解鎖的自選難度，每一級多一條規則、結晶倍率跟著提高（同 Hades 熱度 / Slay the Spire 進階） ----------
 // ---------- 戰場遺跡：開戰後在畫面外冒出一座祭壇／靈泉／寶棺，法師帶著大軍走過去站上去才生效 ----------

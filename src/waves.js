@@ -5,16 +5,22 @@ import { gameState, worldTime } from './state.js';
 import { randomInRange } from './util.js';
 import { ctx, view } from './view.js';
 import { Sfx } from './sfx.js';
-import { ArmoredMeleeMonster, BasicMeleeMonster, BloaterMonster, FastMeleeMonster, monsterLook } from './monsters.js';
+import { ACHV_BOSS_CHALLENGE_WAVE, ACHV_LAST_STAND, ACHV_SPEED_SECONDS, ACHV_SPEED_WAVE, RUN_MOD_KEYS, checkAchievements, classDef, currencyIcon, getRandomPositionOutsideView, rareLv, returnProjectileToPool, returnVisualEffectToPool, saveMeta } from './game.js';
+import { hudTop } from './render.js';
+import { saveGameState } from './runlog.js';
+import { appScreen } from './screens.js';
+import { updateUI } from './hud.js';
+import { openDraft, queueDraftIfDue } from './draft.js';
+import { showVictory } from './records.js';
 import { BOSS_ARMOR_COLOR, BOSS_FIGHT, BossMonster, LichBoss, getAliveBoss, getBossClass } from './bosses.js';
-import { overtimeShowing } from './units.js';
-import { POISON_LIGHT } from './hazards.js';
 import { AssassinMonster, BatMonster, BloodEyeMonster, CorpseWormMonster, GargoyleMonster, GravePriestMonster, ShieldGuardMonster, SlimeMonster, SoulDevourerMonster, SpitterMonster, TOMB_ALLY, ThiefMonster, TombstoneMonster, WitchDoctorMonster, bossDisplayName } from './foes.js';
-import { ACHV_BOSS_CHALLENGE_WAVE, ACHV_LAST_STAND, ACHV_SPEED_SECONDS, ACHV_SPEED_WAVE, RUN_MOD_KEYS, appScreen, checkAchievements, classDef, currencyIcon, getRandomPositionOutsideView, hudTop, openDraft, queueDraftIfDue, rareLv, returnProjectileToPool, returnVisualEffectToPool, saveGameState, saveMeta, showVictory, updateUI } from './game.js';
-import { ALTAR_EFFECTS, introduceOnce, scheduleRelic, settleRelicsAtWaveEnd, showBanner } from './relics.js';
-import { addShake, drawOutlinedText } from './canvas-text.js';
+import { POISON_LIGHT } from './hazards.js';
+import { ArmoredMeleeMonster, BasicMeleeMonster, BloaterMonster, FastMeleeMonster, monsterLook } from './monsters.js';
 import { ORB_HINT_MIN } from './projectiles.js';
+import { overtimeShowing } from './units.js';
+import { ALTAR_EFFECTS, introduceOnce, scheduleRelic, settleRelicsAtWaveEnd, showBanner } from './relics.js';
 import { BATS_EARLY_WAVE, getWaveEvent, isFinalWave, runMods } from './rules.js';
+import { addShake, drawOutlinedText } from './canvas-text.js';
 
 // 進行中的限時效果：圖示＋倒數圈，排在狀態列底下左邊。效果在身上時一直看得到，不只開頭那一下飄字
 const BUFF_CHIP_R = 15;

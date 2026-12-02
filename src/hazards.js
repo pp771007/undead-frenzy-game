@@ -7,8 +7,8 @@ import { ctx, inView } from './view.js';
 import { summonGrid } from './spatial.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { heroPenaltyScale } from './units.js';
 import { buildPoisonGlow, poisonGlowSprite } from './foes.js';
+import { heroPenaltyScale } from './units.js';
 
 // 毒的顏色一律用綠色（大家一看就懂是毒），投手本體是紫色，兩者靠那條拋物線連在一起
 const POISON_DARK = '#33691E';

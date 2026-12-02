@@ -5,11 +5,13 @@ import { ctx, inView } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
+import { BLESSINGS, BONE_BURST_RADIUS, bl, getNovaDamage, hasUlt, novaRadius, runClass } from './game.js';
+import { afterDelay, ringReach } from './skills.js';
+import { SHAPE_OUTLINE } from './projectiles.js';
 import { WORLD_FX_RING_EASE, addWorldFx, boneShards } from './worldfx.js';
-import { BLESSINGS, BONE_BURST_RADIUS, afterDelay, bl, getGlowSprite, getNovaDamage, hasUlt, novaRadius, ringReach, runClass } from './game.js';
 import { introduceOnce } from './relics.js';
 import { addShake } from './canvas-text.js';
-import { SHAPE_OUTLINE } from './projectiles.js';
+import { getGlowSprite } from './sprites.js';
 
 // 傳說「骸骨爆裂」：骷髏陣亡時炸一圈
 export function boneBurst(s) {

@@ -2,7 +2,7 @@
 import { getIconImage } from './icons.js';
 import { gameState, meta } from './state.js';
 import { ctx } from './view.js';
-import { devHooks } from './game.js';
+import { devHooks } from './state.js';
 
 // ---------- 畫布上的字：跟 HTML 介面同一套黑暗奇幻襯線字，深色粗描邊 ----------
 export const CANVAS_FONT_FAMILY = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';

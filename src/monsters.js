@@ -5,13 +5,17 @@ import { distanceSq, formatNumberK, normalizeVector } from './util.js';
 import { MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES, MONSTER_SEEK_MAX, monsterGrid, nextAvoidSlot, summonCoarseGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { GameObject } from './entity.js';
-import { MONSTER_ATK_RAMP, MONSTER_HP_RAMP, MONSTER_WEAKEN, bl, blessVal, classDef, currencyIcon, getAffixOrbSprite, getEmberSprite, getGlowSprite, getVisualEffectFromPool, heroHiddenNow, images, metaVal, monsterRamp, stats, updateUI } from './game.js';
-import { addShake } from './canvas-text.js';
+import { MONSTER_ATK_RAMP, MONSTER_HP_RAMP, bl, blessVal, classDef, currencyIcon, getVisualEffectFromPool, images, metaVal, monsterRamp, stats } from './game.js';
+import { heroHiddenNow } from './runlog.js';
+import { updateUI } from './hud.js';
+import { MONSTER_WEAKEN } from './skills.js';
 import { dropSouls, getWaveStatMultiplier } from './projectiles.js';
-import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHitCap, overtimeBeat, overtimeMult } from './units.js';
+import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
+import { addShake } from './canvas-text.js';
+import { getAffixOrbSprite, getEmberSprite, getGlowSprite } from './sprites.js';
+import { GameObject } from './entity.js';
 
 // 打倒時的大噴發：一大把經驗球噴得又遠又高（一般掉落最多 4 顆、只彈一點），停一下讓人看到滿地都是，再一起被吸過來
 const THIEF_JACKPOT = { count: 36, speedMin: 170, speedMax: 430, liftMin: 160, liftMax: 330, hold: 0.8 };
@@ -75,7 +79,6 @@ const FRENZY_EMBERS = 6;
 const FRENZY_EMBERS_ENRAGED = 11;
 const FRENZY_EMBER_SIZE = 4;
 const FRENZY_EMBER_RATE = 0.9;
-export const FRENZY_EMBER_COLOR = '#FFF59D';
 const FRENZY_BURST_SPARKS = 24;
 
 export class Monster extends GameObject {

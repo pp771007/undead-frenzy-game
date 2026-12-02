@@ -1,8 +1,8 @@
 // 會自己消失的特效：基礎類別與刀光、掃擊、爆炸、陣亡淡出
 import { CONFIG } from './config.js';
 import { gameState } from './state.js';
-import { getSprite } from './game.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
+import { getSprite } from './sprites.js';
 
 export class TimedEffect {
     constructor(pos, duration) {
