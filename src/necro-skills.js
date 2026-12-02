@@ -13,7 +13,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { UNIT_TYPES, classDef, getProjectileFromPool, summonBlocked } from './classes.js';
-import { BLESSINGS, GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
+import { BLESSINGS, GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
 
@@ -324,6 +324,37 @@ export function drawBoneWard(ctx, p, front) {
         ctx.drawImage(img, s.x - size / 2, s.y - size / 2, size, size);
     }
     ctx.globalAlpha = 1;
+}
+
+// ---------- 新星冷卻：主角腳下一圈魔法陣，一格一秒 ----------
+// 每過一秒亮一格，還剩幾格暗的就是還要等幾秒（只畫一條連續的圈的話，看得出「快好了」但數不出幾秒）。
+// 從正前方（腳尖）順時針亮起，最後幾格在主角身後；冷卻剩最後一秒整圈亮起來，接著 drawNovaCharge 的光點收進來、新星炸開
+const NOVA_GAUGE = { rx: 27, ry: 10, drop: 0.36, gap: 0.26, base: 8, seg: 4 };
+const NOVA_GAUGE_COLORS = { base: 'rgba(15, 8, 24, 0.6)', dim: '#4A2F5C', lit: '#E1BEE7', glow: 'rgba(206, 147, 216, 0.45)', ready: '#FFFFFF' };
+export function drawNovaGauge(ctx, p) {
+    if (!hasUlt()) return;
+    const max = gameState.ultCooldownMax || 1, cd = Math.max(0, gameState.ultCooldown);
+    const n = Math.max(1, Math.round(max)), elapsed = (1 - cd / max) * n;
+    const cx = p.pos.x, cy = p.pos.y + p.imageHeight * NOVA_GAUGE.drop, G = NOVA_GAUGE;
+    const ready = cd <= 1;
+    const step = Math.PI * 2 / n, a0 = Math.PI / 2;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = NOVA_GAUGE_COLORS.base; ctx.lineWidth = G.base;
+    ctx.beginPath(); ctx.ellipse(cx, cy, G.rx, G.ry, 0, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < n; i++) {
+        const s = a0 + i * step + G.gap / 2, e = a0 + (i + 1) * step - G.gap / 2;
+        const k = ready ? 1 : Math.max(0, Math.min(1, elapsed - i));
+        ctx.strokeStyle = NOVA_GAUGE_COLORS.dim; ctx.lineWidth = G.seg;
+        ctx.beginPath(); ctx.ellipse(cx, cy, G.rx, G.ry, 0, s, e); ctx.stroke();
+        if (k <= 0) continue;
+        const end = s + (e - s) * k;
+        ctx.strokeStyle = NOVA_GAUGE_COLORS.glow; ctx.lineWidth = G.seg + 4;
+        ctx.beginPath(); ctx.ellipse(cx, cy, G.rx, G.ry, 0, s, end); ctx.stroke();
+        ctx.strokeStyle = ready ? NOVA_GAUGE_COLORS.ready : NOVA_GAUGE_COLORS.lit; ctx.lineWidth = G.seg;
+        ctx.beginPath(); ctx.ellipse(cx, cy, G.rx, G.ry, 0, s, end); ctx.stroke();
+    }
+    ctx.restore();
 }
 
 // ---------- 雙流派「冥火骨兵」：怨靈光環裡的骷髏每一擊炸出冥火 ----------

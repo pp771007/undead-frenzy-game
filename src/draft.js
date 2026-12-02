@@ -125,15 +125,9 @@ function schoolChipHtml(id) {
     return `<span class="school-chip" style="--school:${S.color}">${schoolBadgeHtml(school)}<span>${S.name}</span></span>`;
 }
 
-// 層數：上限少的畫成一顆顆點；上限十幾層的點會擠出卡片，改成一條進度條＋「3/15」。
+// 層數：一律畫成進度條＋「3/6」。上限 3 層跟 15 層都放得下，同一個畫面不會一張是點、一張是條。
 // highlightNext：三選一的卡上，選了會亮起來的那一格在閃
-const LEVEL_PIPS_MAX = 5;
 function levelHtml(cur, max, highlightNext) {
-    if (max <= LEVEL_PIPS_MAX) {
-        let html = '';
-        for (let i = 0; i < max; i++) html += `<span class="${i < cur ? 'pip on' : (highlightNext && i === cur ? 'pip next' : 'pip')}"></span>`;
-        return `<span class="pips">${html}</span>`;
-    }
     const next = highlightNext && cur < max ? `<span class="lv-next" style="left:${cur / max * 100}%;width:${100 / max}%"></span>` : '';
     return `<span class="lv"><span class="lv-bar"><span class="lv-fill" style="width:${cur / max * 100}%"></span>${next}</span><span class="lv-num">${cur}/${max}</span></span>`;
 }
