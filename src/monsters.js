@@ -1,15 +1,17 @@
-// 怪物：外觀、精英詞綴、移動與攻擊、死亡掉落；基本的近戰怪
+// 怪物：外觀、精英詞綴、移動與攻擊、死亡掉落；基本的近戰怪、會突進的赤鷲
+import { ICON_OUTLINE } from './icons.js';
 import { CONFIG, designWave } from './config.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { distanceSq, normalizeVector } from './util.js';
+import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES, MONSTER_SEEK_MAX, monsterGrid, nextAvoidSlot, summonCoarseGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { heroHiddenNow } from './runlog.js';
 import { updateUI } from './hud.js';
 import { MONSTER_WEAKEN } from './skills.js';
+import { drawDangerMark } from './bosses.js';
 import { dropSouls, getWaveStatMultiplier } from './projectiles.js';
-import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHitCap, overtimeBeat, overtimeMult } from './units.js';
+import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHitCap, heroPenaltyScale, overtimeBeat, overtimeMult, warnHero } from './units.js';
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
@@ -83,6 +85,12 @@ const FRENZY_EMBERS_ENRAGED = 11;
 const FRENZY_EMBER_SIZE = 4;
 const FRENZY_EMBER_RATE = 0.9;
 const FRENZY_BURST_SPARKS = 24;
+
+// 怪走路的速度上限：這一局主角的走速（不含移速祝福）乘這個比例。比主角慢，主角靠走位一定甩得掉。
+// 波數、躁動、詛咒、精英暴走、怨氣沸騰讓怪變快的部分，超過上限就不加在走路上；
+// 會突進的怪（赤鷲、石像鬼）拿去縮短突進的冷卻（speedPressure），威脅變成「有預警、躲得掉的撲擊」，不是「跑不掉」
+const MONSTER_WALK_CAP = 0.9;
+export function monsterWalkCap() { return classDef().hero.moveSpeed * MONSTER_WALK_CAP; }
 
 export class Monster extends GameObject {
     // 首領（BossMonster）覆寫成 true：首領不加精英詞綴、倒下也不會被「亡者再起」拉起來
@@ -220,10 +228,9 @@ export class Monster extends GameObject {
         this.maxHealth = Math.round(this.maxHealth);
     }
 
-    update(deltaTime, player, summons) {
-        if (!this.isAlive) return;
+    // 受擊閃光、削弱、嘲諷、緩速、攻擊冷卻的計時；突進中的怪不走一般移動，也要照樣跑這些
+    tickStatus(deltaTime) {
         this.tickFlash(deltaTime);
-
         if (this.weakenTimer > 0) this.weakenTimer -= deltaTime;
         if (this.tauntT > 0) this.tauntT -= deltaTime;
         if (this.slowTimer > 0) {
@@ -233,9 +240,15 @@ export class Monster extends GameObject {
                 this.slowTimer = 0;
             }
         }
-        this.moveSpeed = this.baseMoveSpeed * this.speedMultiplier * overtimeMult();
-
+        this.moveSpeed = Math.min(this.baseMoveSpeed * overtimeMult(), monsterWalkCap()) * this.speedMultiplier;
         if (this.attackCooldown > 0) { this.attackCooldown -= deltaTime; }
+    }
+    // 想走多快 ÷ 走路上限（至少 1）：突進的怪拿它縮短冷卻，越後期、躁動、暴走、怨氣沸騰時撲得越頻繁
+    speedPressure() { return Math.max(1, this.baseMoveSpeed * overtimeMult() / monsterWalkCap()); }
+
+    update(deltaTime, player, summons) {
+        if (!this.isAlive) return;
+        this.tickStatus(deltaTime);
 
         if (this.knockVel) {
             this.pos.x += this.knockVel.x * deltaTime;
@@ -407,8 +420,145 @@ export class Monster extends GameObject {
 export class BasicMeleeMonster extends Monster {
     constructor(x, y, waveNumber, isElite) { super(x, y, CONFIG.basicMeleeMonster, waveNumber, isElite); }
 }
+// 赤鷲：走路比主角慢，靠突進撲人。蹲低發紅光、地上亮紅線（mark，跟首領的紅線同一種畫法）→ 沿線衝刺 → 衝空就撞暈（頭上轉星星），
+// 那是反打的時機。前搖照線寬算（config 的 lunge.windup），最慢的主角反應完也走得出線外：躲不躲得掉看技術，不看抽到什麼卡
+const LUNGE_GLOW = '#FF5252', LUNGE_GHOSTS = 3, LUNGE_GHOST_GAP = 13, LUNGE_GHOST_ALPHA = 0.6, LUNGE_SHAKE = 1.6, LUNGE_TRAIL = '#FFAB91';
+// 衝刺的速度線：[離中線幾個身體半徑, 長度, 粗細]
+const LUNGE_STREAK = '#FFE0B2', LUNGE_STREAKS = [[0, 52, 3], [0.7, 38, 2], [-0.7, 40, 2], [1.3, 24, 1.5], [-1.3, 26, 1.5]];
+const DAZE = { stars: 3, color: '#FFE082', glow: '#FFF59D', orbit: 0.5, spin: 6, size: 5.5 };
 export class FastMeleeMonster extends Monster {
-    constructor(x, y, waveNumber, isElite) { super(x, y, CONFIG.fastMeleeMonster, waveNumber, isElite); }
+    constructor(x, y, waveNumber, isElite) {
+        super(x, y, CONFIG.fastMeleeMonster, waveNumber, isElite);
+        // 錯開同一批出生的：不會一群同時撲
+        this.lungeCd = this.config.lunge.cd * randomInRange(0.4, 1);
+        this.lunge = null;
+    }
+    update(deltaTime, player, summons) {
+        if (!this.isAlive) return;
+        const L = this.config.lunge, s = this.lunge;
+        if (!s) {
+            this.lungeCd -= deltaTime;
+            const dSq = distanceSq(this.pos, player.pos);
+            if (this.lungeCd <= 0 && this.target === player && player.isAlive && !heroHiddenNow && dSq <= L.reach * L.reach && dSq >= L.minReach * L.minReach) {
+                const dir = normalizeVector({ x: player.pos.x - this.pos.x, y: player.pos.y - this.pos.y });
+                this.lunge = { state: 'windup', t: L.windup, dx: dir.x, dy: dir.y, left: L.length, hit: false };
+                this.mark = { shape: 'line', x: this.pos.x, y: this.pos.y, dx: dir.x, dy: dir.y, len: L.length, w: L.width };
+                this.updateFacingDirection(dir.x);
+                warnHero();
+                return;
+            }
+            super.update(deltaTime, player, summons);
+            return;
+        }
+        this.tickStatus(deltaTime);
+        s.t -= deltaTime;
+        if (s.state === 'windup') {
+            if (s.t > 0) return;
+            s.state = 'dash';
+            this.mark = null;
+            Sfx.play('dash');
+        } else if (s.state === 'daze') {
+            if (s.t > 0) return;
+            this.lunge = null;
+            this.lungeCd = L.cd / this.speedPressure();
+            return;
+        }
+        // 衝刺：被緩速、暈眩（震波）時一樣會慢下來或停住
+        const step = Math.min(s.left, L.speed * this.speedMultiplier * deltaTime);
+        const x0 = this.pos.x, y0 = this.pos.y;
+        this.pos.x += s.dx * step; this.pos.y += s.dy * step;
+        s.left -= step;
+        if (!s.hit && player.isAlive && segmentDistSq(x0, y0, this.pos.x, this.pos.y, player.pos) <= L.width * L.width) {
+            s.hit = true;
+            player.takeDamage(player.maxHealth * L.hp * heroPenaltyScale(), this);
+            const effect = getVisualEffectFromPool(SlashEffect);
+            if (effect) { effect.init(this.pos, player.pos); gameState.visualEffects.push(effect); }
+        }
+        if (gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, LUNGE_TRAIL, 1, 40, 0.3, 2.5);
+        if (s.left > 0) return;
+        s.state = 'daze';
+        s.t = s.hit ? L.hitRecover : L.recover;
+        // 衝空：一團塵土，頭上開始轉星星
+        if (!s.hit) spawnParticles(this.pos.x, this.pos.y, '#BCAAA4', 10, 70, 0.4, 3);
+    }
+    drawMark(ctx) {
+        const L = this.config.lunge;
+        drawDangerMark(this.mark, 1 - this.lunge.t / L.windup, this.lunge.t);
+    }
+    draw(ctx) {
+        const s = this.isAlive && this.lunge;
+        if (!s) { super.draw(ctx); return; }
+        const L = this.config.lunge, { x, y } = this.pos;
+        if (s.state === 'windup') {
+            // 蹲低、發紅光、抖：看得出「這隻要撲了」
+            const k = 1 - s.t / L.windup, g = this.imageWidth * (1.4 + 0.6 * k);
+            ctx.globalAlpha = 0.3 + 0.6 * k;
+            ctx.drawImage(getGlowSprite(LUNGE_GLOW), x - g / 2, y - g / 2, g, g);
+            ctx.globalAlpha = 1;
+            this.drawScale = 1 - 0.12 * k;
+            this.pos.x = x + Math.sin(worldTime * 60) * LUNGE_SHAKE * k;
+            super.draw(ctx);
+            this.pos.x = x;
+            this.drawScale = 1;
+            return;
+        }
+        if (s.state === 'dash') {
+            // 速度線：身後幾條錯開的亮線，衝得快的時候殘影會疊在一起，要靠線條講「在衝」
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = LUNGE_STREAK;
+            const px = -s.dy, py = s.dx;
+            for (const [off, len, w] of LUNGE_STREAKS) {
+                const bx = x + px * off * this.radius, by = y + py * off * this.radius;
+                ctx.globalAlpha = 0.75;
+                ctx.lineWidth = w;
+                ctx.beginPath(); ctx.moveTo(bx - s.dx * this.radius * 0.6, by - s.dy * this.radius * 0.6); ctx.lineTo(bx - s.dx * len, by - s.dy * len); ctx.stroke();
+            }
+            ctx.restore();
+            // 殘影：身後幾個越來越淡的自己
+            for (let i = LUNGE_GHOSTS; i >= 1; i--) {
+                this.pos.x = x - s.dx * LUNGE_GHOST_GAP * i; this.pos.y = y - s.dy * LUNGE_GHOST_GAP * i;
+                ctx.globalAlpha = LUNGE_GHOST_ALPHA * (1 - i / (LUNGE_GHOSTS + 1));
+                GameObject.prototype.draw.call(this, ctx);
+            }
+            this.pos.x = x; this.pos.y = y;
+            ctx.globalAlpha = 1;
+            super.draw(ctx);
+            return;
+        }
+        super.draw(ctx);
+        // 撞暈：頭上一圈轉的小星星（撲中只停一下，不畫）
+        if (!s.hit) drawDazeStars(ctx, this);
+    }
+}
+// 撲空撞暈（赤鷲、石像鬼）：頭上一圈轉的小星星，看得出「現在打牠不會被打」
+export function drawDazeStars(ctx, m) {
+    const hy = m.pos.y - m.imageHeight * 0.55, R = m.imageWidth * DAZE.orbit, glow = getGlowSprite(DAZE.glow), g = DAZE.size * 4;
+    ctx.strokeStyle = ICON_OUTLINE; ctx.lineWidth = 1.5;
+    for (let i = 0; i < DAZE.stars; i++) {
+        const a = worldTime * DAZE.spin + i * Math.PI * 2 / DAZE.stars;
+        const sx = m.pos.x + Math.cos(a) * R, sy = hy + Math.sin(a) * R * 0.35;
+        ctx.globalAlpha = 0.6;
+        ctx.drawImage(glow, sx - g / 2, sy - g / 2, g, g);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = DAZE.color;
+        drawStar(ctx, sx, sy, DAZE.size);
+    }
+}
+function drawStar(ctx, cx, cy, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+        const rr = i % 2 === 0 ? r : r * 0.45, a = -Math.PI / 2 + i * Math.PI / 5;
+        ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+// 點 p 到線段 (x0,y0)-(x1,y1) 的距離平方：衝刺一格可能跨過主角，只看終點會穿過去沒打到
+function segmentDistSq(x0, y0, x1, y1, p) {
+    const vx = x1 - x0, vy = y1 - y0, len = vx * vx + vy * vy;
+    const t = len > 0 ? Math.max(0, Math.min(1, ((p.x - x0) * vx + (p.y - y0) * vy) / len)) : 0;
+    const dx = x0 + vx * t - p.x, dy = y0 + vy * t - p.y;
+    return dx * dx + dy * dy;
 }
 export class ArmoredMeleeMonster extends Monster {
     constructor(x, y, waveNumber, isElite) { super(x, y, CONFIG.armoredMeleeMonster, waveNumber, isElite); }

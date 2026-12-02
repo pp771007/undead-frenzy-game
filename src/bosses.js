@@ -443,40 +443,45 @@ export function updateBossMarks(deltaTime) {
 export function drawBossMarks() {
     for (const m of gameState.bossMarks) {
         const k = 1 - m.delay / m.total;
-        const hot = m.delay < BOSS_MARK_HOT_TIME;
-        // 越接近落下閃得越快
-        const blink = 0.65 + 0.35 * Math.sin(worldTime * (8 + 20 * k));
-        ctx.save();
-        ctx.fillStyle = `${BOSS_MARK_FILL}${(0.12 + 0.22 * k).toFixed(2)})`;
-        ctx.strokeStyle = hot ? BOSS_MARK_HOT : BOSS_MARK_EDGE;
-        ctx.lineWidth = hot ? 3 : 2;
-        if (m.shape === 'circle') {
-            if (inView(m)) {
-                ctx.beginPath(); ctx.arc(m.x, m.y, m.r * k, 0, Math.PI * 2); ctx.fill();
-                ctx.globalAlpha = blink;
-                ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.stroke();
-            }
-        } else if (m.shape === 'cone') {
-            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, m.range * k, m.a - m.half, m.a + m.half); ctx.closePath(); ctx.fill();
-            ctx.globalAlpha = blink;
-            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, m.range, m.a - m.half, m.a + m.half); ctx.closePath(); ctx.stroke();
-        } else {
-            // 整條淡紅帶越來越深，中間一條亮線從起點長到終點
-            const ex = m.x + m.dx * m.len, ey = m.y + m.dy * m.len;
-            ctx.lineCap = 'round';
-            ctx.strokeStyle = `${BOSS_MARK_FILL}${(0.15 + 0.25 * k).toFixed(2)})`;
-            ctx.lineWidth = m.w * 2;
-            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(ex, ey); ctx.stroke();
-            ctx.globalAlpha = blink;
-            ctx.strokeStyle = hot ? BOSS_MARK_HOT : BOSS_MARK_EDGE;
-            ctx.lineWidth = hot ? 3 : 2;
-            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + m.dx * m.len * k, m.y + m.dy * m.len * k); ctx.stroke();
-        }
-        ctx.restore();
+        drawDangerMark(m, k, m.delay);
         // 從天上掉下來的火球／拋過來的骨塊：影子在落點越來越大
         if (m.fall && m.delay < m.fallTime) drawFallingThing(m, 1 - m.delay / m.fallTime);
         if (m.lob) drawLobbedBone(m, k);
     }
+}
+// 地上的危險預警（紅圈、紅線、扇形）：首領的招式、赤鷲的突進、石像鬼的俯衝共用同一種畫法，玩家只要認一種「紅的會打人」。
+// k：預警走了幾成（0～1）；left：還剩幾秒（最後 BOSS_MARK_HOT_TIME 秒邊線變亮）
+export function drawDangerMark(m, k, left) {
+    const hot = left < BOSS_MARK_HOT_TIME;
+    // 越接近落下閃得越快
+    const blink = 0.65 + 0.35 * Math.sin(worldTime * (8 + 20 * k));
+    ctx.save();
+    ctx.fillStyle = `${BOSS_MARK_FILL}${(0.12 + 0.22 * k).toFixed(2)})`;
+    ctx.strokeStyle = hot ? BOSS_MARK_HOT : BOSS_MARK_EDGE;
+    ctx.lineWidth = hot ? 3 : 2;
+    if (m.shape === 'circle') {
+        if (inView(m)) {
+            ctx.beginPath(); ctx.arc(m.x, m.y, m.r * k, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = blink;
+            ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.stroke();
+        }
+    } else if (m.shape === 'cone') {
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, m.range * k, m.a - m.half, m.a + m.half); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = blink;
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, m.range, m.a - m.half, m.a + m.half); ctx.closePath(); ctx.stroke();
+    } else {
+        // 整條淡紅帶越來越深，中間一條亮線從起點長到終點
+        const ex = m.x + m.dx * m.len, ey = m.y + m.dy * m.len;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `${BOSS_MARK_FILL}${(0.15 + 0.25 * k).toFixed(2)})`;
+        ctx.lineWidth = m.w * 2;
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.globalAlpha = blink;
+        ctx.strokeStyle = hot ? BOSS_MARK_HOT : BOSS_MARK_EDGE;
+        ctx.lineWidth = hot ? 3 : 2;
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + m.dx * m.len * k, m.y + m.dy * m.len * k); ctx.stroke();
+    }
+    ctx.restore();
 }
 const METEOR_CORE = '#F4FF81';
 function drawFallingThing(m, k) {
