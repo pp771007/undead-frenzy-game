@@ -250,7 +250,7 @@ CLASSES.vampire = {
         v.holyT -= dt;
         if (v.holyT > 0) return;
         v.holyT = HOLY_WATER_TICK;
-        p.takeDamage(p.maxHealth * HOLY_WATER_BURN * HOLY_WATER_TICK, null);
+        p.takeDamage(p.maxHealth * HOLY_WATER_BURN * HOLY_WATER_TICK, HOLY_WATER_KILLER);
         spawnParticles(p.pos.x, p.pos.y + 6, '#E3F2FD', 4, 40, 0.4, 3);
     },
     // 封印寶棺是吸血鬼的棺木：躺進去血全滿、立刻入夜
@@ -296,6 +296,8 @@ CLASSES.vampire = {
     },
 };
 const HOLY_WATER_TICK = 0.5, HOLY_WATER_BURN = 0.06;
+// 被聖水燙死時記的兇手：結算畫面、排行榜、對局紀錄都照怪物的格式讀兇手（config 的 type／name／imageName），圖用靈泉
+const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageName: 'relic_spring' } };
 
 // cycle：晝夜走到哪（0～dayTime+nightTime）；moonT：血月或棺木強制入夜的剩餘秒數；night：這一格是不是黑夜
 function newVampState() {
