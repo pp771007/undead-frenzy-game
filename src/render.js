@@ -3,7 +3,7 @@ import { getIconImage } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, randomInRange } from './util.js';
-import { CULL_MARGIN, camera, ctx, inView, spriteOnce, view } from './view.js';
+import { CULL_MARGIN, camera, ctx, inView, patternOnce, view } from './view.js';
 import { GRID_KEY_STRIDE } from './spatial.js';
 import { SPARK_DRAW_SCALE, SPARK_END_SIZE, getSparkSprite, spawnParticles } from './fx.js';
 import { drawTitleWisps, isWorldFrozen } from './app.js';
@@ -27,13 +27,12 @@ import { SPRITE_RES, drawAuraLayer, drawOffset, getGlowSprite, getSprite } from 
 // ---------- 地板：無縫重複的石板（有 ground_tile.webp 就用它） ----------
 const GROUND_TILE_UNITS = 480;
 const GROUND_TILE_RES = 2;
-function buildGroundTile(newCanvas) {
-    const S = GROUND_TILE_UNITS * GROUND_TILE_RES;
-    const c = newCanvas(S, S);
-    const g = c.getContext('2d');
+const GROUND_TILE_PX = GROUND_TILE_UNITS * GROUND_TILE_RES;
+function drawGroundTile(g) {
+    const S = GROUND_TILE_PX;
     if (images.ground) {
         g.drawImage(images.ground, 0, 0, S, S);
-        return c;
+        return;
     }
     // 程式畫的備用地板：暗色、低對比、大小不一的石板，角色才跳得出來。
     // 每塊石板也畫在上下左右錯開一整張的位置，跨邊界的石板接得起來，重複時看不出接縫
@@ -79,12 +78,9 @@ function buildGroundTile(newCanvas) {
         const r = (1 + rnd() * 4) * GROUND_TILE_RES;
         g.beginPath(); g.arc(rnd() * S, rnd() * S, r, 0, Math.PI * 2); g.fill();
     }
-    return c;
 }
-const getGroundPattern = spriteOnce(newCanvas => {
-    const p = ctx.createPattern(buildGroundTile(newCanvas), 'repeat');
+const getGroundPattern = patternOnce(GROUND_TILE_PX, GROUND_TILE_PX, drawGroundTile, p => {
     if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / GROUND_TILE_RES));
-    return p;
 });
 function drawGround() {
     ctx.fillStyle = getGroundPattern();

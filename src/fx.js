@@ -11,10 +11,10 @@ export const SPARK_DRAW_SCALE = 2.2;   // 光點有柔邊，要畫得比 size �
 export const SPARK_END_SIZE = 0.35;    // 消失前縮到原本的幾成
 const sparkCache = spriteCache();
 export function getSparkSprite(color) {
-    let c = sparkCache.get(color);
-    if (c) return c;
-    c = sparkCache.canvas(color, SPARK_PX, SPARK_PX);
-    const g = c.getContext('2d'), r = SPARK_PX / 2;
+    return sparkCache.get(color) || sparkCache.canvas(color, SPARK_PX, SPARK_PX, g => drawSpark(g, color));
+}
+function drawSpark(g, color) {
+    const r = SPARK_PX / 2;
     g.fillStyle = color;
     g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.fill();
     const hi = g.createRadialGradient(r, r, 0, r, r, r * 0.5);
@@ -29,7 +29,6 @@ export function getSparkSprite(color) {
     g.globalCompositeOperation = 'destination-in';
     g.fillStyle = mask;
     g.fillRect(0, 0, SPARK_PX, SPARK_PX);
-    return c;
 }
 // 省電模式：火花粒子與「每隻都會一直放」的特效上限減半。大軍時這兩樣最多，砍一半畫面照樣熱鬧
 const SAVER_FX_SHARE = 0.5;

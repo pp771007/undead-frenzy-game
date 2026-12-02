@@ -615,9 +615,7 @@ function brambleThorn(g, x, y, tx, ty, nx, ny, len, half) {
     g.closePath();
     g.fillStyle = BRAMBLE_THORN; g.fill(); g.lineWidth = 1.1; g.stroke();
 }
-const getBrambleSprite = spriteOnce(newCanvas => {
-    const c = newCanvas(BRAMBLE_W * BRAMBLE_RES, BRAMBLE_H * BRAMBLE_RES);
-    const g = c.getContext('2d');
+const getBrambleSprite = spriteOnce(BRAMBLE_W * BRAMBLE_RES, BRAMBLE_H * BRAMBLE_RES, g => {
     g.scale(BRAMBLE_RES, BRAMBLE_RES);
     g.translate(BRAMBLE_PAD, BRAMBLE_PAD);
     g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = ICON_OUTLINE;
@@ -648,7 +646,6 @@ const getBrambleSprite = spriteOnce(newCanvas => {
             brambleThorn(g, e.x, e.y, -e.ty, e.tx, e.tx, e.ty, 3.2, 1.5);
         }
     }
-    return c;
 });
 function drawBramble(ctx, img, x, y, sx, sy) {
     ctx.save();

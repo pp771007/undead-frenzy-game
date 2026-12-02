@@ -6,49 +6,71 @@ export const view = { cssW: 600, cssH: 400, dpr: 1, unitPx: 1, zoom: 1, w: 600, 
 export const camera = { x: -300, y: -200 };
 // ---------- 貼圖快取：事先畫好、之後重複貼的圖 ----------
 // 顯示晶片重置時（Windows 縮小視窗再打開就會遇到）所有畫布都被清成空白：主畫布每格重畫會自己好，
-// 快取卻會一直貼空白圖，整個戰場只剩背景色。所以每張快取都登記在這裡，app.js 收到 contextrestored 時全部丟掉，下次要貼時重畫。
-// 其他檔不能自己建畫布（eslint.config.js 擋，建置時檢查）；畫布只能從快取拿，拿到的就一定有登記：
+// 快取卻會一直貼空白圖，整個戰場只剩背景色。所以快取的圖只能在這裡畫：這裡記著每張怎麼畫，
+// 等所有畫布都恢復了（每張各自收到 contextrestored，主畫布通常最先），在同一張畫布上重畫。
+// 畫布還是同一個物件，存著它的地方（單位身上、特效裡）什麼都不用做。
+// 其他檔不能自己建畫布（eslint.config.js 擋，建置時檢查）：
 //   const cache = spriteCache();
-//   let c = cache.get(key); if (c) return c;
-//   c = cache.canvas(key, w, h);  …畫在 c 上… return c;
-const spriteCaches = [];
+//   function getX(key) { return cache.get(key) || cache.canvas(key, w, h, (g, c) => { …畫… }); }
+// 畫法在重置時會再跑一次：要用的資料在建立當下就算好讓畫法帶著，不要在畫法裡讀「現在」的狀態（目前職業之類）
+const painted = [];
+function paintCanvas(w, h, draw) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    draw(c.getContext('2d'), c);
+    // 畫完才登記：畫法裡用到的其他快取圖會排在前面，重畫時先畫好
+    painted.push({ c, draw });
+    trackLoss(c);
+    return c;
+}
+// 還沒恢復的畫布在畫什麼都不會留下，所以要等最後一張恢復才重畫
+let lostCanvases = 0;
+const restoredListeners = [];
+function trackLoss(c) {
+    c.addEventListener('contextlost', () => { lostCanvases++; });
+    c.addEventListener('contextrestored', () => { if (--lostCanvases === 0) redrawSprites(); });
+}
+trackLoss(canvas);
+// 貼圖都重畫好之後通知（停住的畫面要補畫一次）
+export function onSpritesRestored(fn) { restoredListeners.push(fn); }
 class SpriteCache {
-    constructor() {
-        this.map = new Map();
-        spriteCaches.push(this);
-    }
+    constructor() { this.map = new Map(); }
     get(key) { return this.map.get(key); }
-    // 一張已經存進快取的空白畫布
-    canvas(key, w, h) {
-        const c = newCanvas(w, h);
+    canvas(key, w, h, draw) {
+        const c = paintCanvas(w, h, draw);
         this.map.set(key, c);
         return c;
     }
-    // 存的不是單張畫布時（用畫布做成的圖樣、一組畫布）：draw(newCanvas) 回傳要存的東西
-    build(key, draw) {
-        const v = draw(newCanvas);
-        this.map.set(key, v);
-        return v;
-    }
-}
-function newCanvas(w, h) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    return c;
 }
 export function spriteCache() { return new SpriteCache(); }
 // 只有一張的快取：回傳一個取圖函式，第一次叫時才畫
-export function spriteOnce(draw) {
-    const cache = spriteCache();
-    return () => cache.get(draw) || cache.build(draw, draw);
+export function spriteOnce(w, h, draw) {
+    let c = null;
+    return () => c || (c = paintCanvas(w, h, draw));
 }
-// 不留著重複貼的畫布不用登記：每次都整張重畫的圖層、畫完就丟的中間步驟。被清空了下次重畫就回來；存起來重複貼的圖不可以用這個
+// 用一張快取圖鋪成的重複圖樣（地板）：圖樣是建立當下複製一份，來源圖重畫後圖樣要重建
+const patternResets = [];
+export function patternOnce(w, h, draw, setup) {
+    const getTile = spriteOnce(w, h, draw);
+    let pattern = null;
+    patternResets.push(() => { pattern = null; });
+    return () => {
+        if (!pattern) {
+            pattern = ctx.createPattern(getTile(), 'repeat');
+            setup(pattern);
+        }
+        return pattern;
+    };
+}
+// 不留著重複貼的畫布不用登記：每次都整張重畫的圖層、畫完就丟的中間步驟。存起來重複貼的圖不可以用這個
 export function scratchCanvas() { return document.createElement('canvas'); }
-// 單位身上存著自己的貼圖（entity.js 的 getCachedSprite），世代變了就重抓
-export let spriteGeneration = 0;
-export function clearSpriteCaches() {
-    for (const s of spriteCaches) s.map.clear();
-    spriteGeneration++;
+function redrawSprites() {
+    for (const { c, draw } of painted) {
+        c.width = c.width;   // 清空並重設畫筆狀態（位移、透明度、混色模式）
+        draw(c.getContext('2d'), c);
+    }
+    for (const reset of patternResets) reset();
+    for (const fn of restoredListeners) fn();
 }
 export const CULL_MARGIN = 80;
 export function inView(pos) {
