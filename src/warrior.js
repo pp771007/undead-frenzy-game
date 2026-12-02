@@ -5,7 +5,8 @@
 
 import { getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
-import { BLESSINGS, BossMonster, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, Monster, OPTIONAL_ART, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classDef, classMeta, distanceSq, drawShaped, formatNumberK, frameNo, gameState, getGlowSprite, getMoveVector, getProjectileFromPool, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, inView, monsterGrid, onSummonDeath, particleCap, pct, randomInRange, rareLv, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, worldTime } from './game.js';
+import { frameNo, gameState, worldTime } from './state.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, Monster, OPTIONAL_ART, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, Sfx, SlashEffect, SummonUnit, SweepEffect, TARGET_SEARCH_FRAMES, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, bl, blessVal, classDef, classMeta, distanceSq, drawShaped, formatNumberK, getGlowSprite, getMoveVector, getProjectileFromPool, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, inView, monsterGrid, onSummonDeath, particleCap, pct, randomInRange, rareLv, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId } from './game.js';
 import { CONFIG } from './config.js';
 
 const WARRIOR = {

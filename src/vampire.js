@@ -6,7 +6,8 @@
 
 import { getIconImage, iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
-import { BLESSINGS, BOLT_STYLES, BossMonster, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, gameState, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, hudTop, images, inView, monsterGrid, monsterLook, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, updateUI, view, worldTime } from './game.js';
+import { gameState, worldTime } from './state.js';
+import { BLESSINGS, BOLT_STYLES, BossMonster, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, hudTop, images, inView, monsterGrid, monsterLook, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, summonCap, summonGrid, unitCardId, updateUI, view } from './game.js';
 import { CONFIG } from './config.js';
 
 const VAMPIRE = {

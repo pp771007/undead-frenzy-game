@@ -5,7 +5,8 @@
 
 import { iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
-import { BLESSINGS, BossMonster, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, beamTo, bl, blessVal, camera, classMeta, distanceSq, drawShaped, gameState, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, updateUI, view, worldTime } from './game.js';
+import { gameState, worldTime } from './state.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, ambientEffectCap, beamTo, bl, blessVal, camera, classMeta, distanceSq, drawShaped, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, onSummonDeath, pct, randomInRange, rareLv, ringReach, spawnFloatText, spawnParticles, stats, updateUI, view } from './game.js';
 import { CONFIG } from './config.js';
 
 const ELF = {

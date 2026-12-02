@@ -5,7 +5,8 @@
 
 import { iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
-import { BLESSINGS, BossMonster, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, drawOutlinedText, gameState, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, rareLv, ringReach, spawnFloatText, spawnParticles, stats, worldTime } from './game.js';
+import { gameState, worldTime } from './state.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, drawOutlinedText, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, rareLv, ringReach, spawnFloatText, spawnParticles, stats } from './game.js';
 import { CONFIG } from './config.js';
 
 const MONK = {
