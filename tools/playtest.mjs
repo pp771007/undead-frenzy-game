@@ -317,6 +317,12 @@ await page.evaluate(() => {
             (B.hpHist ||= []).push([B.t, p.currentHealth / p.maxHealth]);
             while (B.hpHist.length && B.hpHist[0][0] < B.t - BURST_SECONDS) B.hpHist.shift();
             if (B.cur && !gameState.betweenWaves) { B.cur.minHp = Math.min(B.cur.minHp, p.currentHealth / p.maxHealth); B.cur.peak = Math.max(B.cur.peak, gameState.monsters.length); }
+            // 首領在不在魂彈射程內（亡靈法師）：首領打很久時，分得出是火力不夠還是一直閃到打不到
+            const boss = gameState.monsters.find(m => m.isAlive && m.isBoss);
+            if (B.cur && boss && typeof mageBoltRange === 'function') {
+                B.cur.bossT = (B.cur.bossT || 0) + DT;
+                if (Math.hypot(p.pos.x - boss.pos.x, p.pos.y - boss.pos.y) <= mageBoltRange() + boss.radius) B.cur.bossNear = (B.cur.bossNear || 0) + DT;
+            }
             B.maxArmy = Math.max(B.maxArmy || 0, gameState.summons.length);
             // 每升一級記下時間：看升級節奏平不平均（有沒有一段很久不升、又一次連跳好幾級）
             if (gameState.heroLevel !== B.lastLv) { (B.levels ||= []).push(+B.t.toFixed(1)); B.lastLv = gameState.heroLevel; }
@@ -413,7 +419,7 @@ console.log('ACHV', out.achv.length, out.achv.join(' '), 'maxArmy', out.maxArmy)
 console.log('KILLS', JSON.stringify(out.kills));
 console.log('RARE_TIERS', JSON.stringify(out.rareTiers), JSON.stringify(out.blessings));
 console.log('wave\tdur\tminHp\tdmg\tpeakMon\tsummons\tlost\tevent');
-for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv} left=${w.left}`, ...(w.wave % out.bossEvery === 0 ? [`cards=${w.cards}`] : [])].join('\t'));
+for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv} left=${w.left}`, ...(w.wave % out.bossEvery === 0 ? [`inRange=${Math.round((w.bossNear || 0) / Math.max(1e-6, w.bossT || 0) * 100)}%`, `cards=${w.cards}`] : [])].join('\t'));
 // 遊戲自己記的對局紀錄（玩家在設定畫面複製出來的就是這一份）：拿來跟真人的局逐欄對照
 console.log('RUNLOG');
 console.log(await page.evaluate(() => formatRunLog(gameState.gameOver ? loadRunLogs().slice(-1)[0] : finishRunLog('quit'))));
