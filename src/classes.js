@@ -8,7 +8,7 @@ import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
 import { EyeMonster, SkeletonWarrior, Wraith } from './units.js';
-import { Projectile, blockWithSoulWard, drawNecroWorld, drawSoulWard, drawSoulWardOrbit, updateSoulWard } from './necro-skills.js';
+import { Projectile, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, updateBoneWard } from './necro-skills.js';
 import { bl, pct } from './blessings.js';
 import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
@@ -41,7 +41,7 @@ export const UNIT_TYPES = {
 //               修練類職業的戰力全在技能等級上，要比召喚類高）；unitLevelMult()：再乘上的倍率（戰士的軍餉）
 //   update(dt)：每格在主角與召喚物之前跑一次；reset()：開新局、讀檔時清掉職業自己的狀態
 //   heroSpeedMult()／heroDamageTakenMult()：主角移速、受到的傷害倍率；onHeroHurt(lostFrac)：主角掉了幾成血
-//   blockHeroHit(p)：回傳 true 就整下擋掉（亡靈法師的魂盾）；drawHeroOver(ctx, p)：畫在主角上面的東西
+//   blockHeroHit(p)：回傳 true 就整下擋掉（亡靈法師的骨盾）；drawHeroOver(ctx, p)：畫在主角上面的東西
 //   drawHero(ctx, player)：畫在主角血條之後（怒氣條之類）
 //   saveExtra()／loadExtra(data)：存檔時多存、讀檔重建召喚物後還原的東西
 //   onRunStart()：開新局（不是讀檔）時跑一次，例如開局就帶的兵
@@ -90,10 +90,10 @@ Object.assign(CLASSES, {
         // 屍爆：死掉的怪也留下骸骨（陣亡的兵在 onSummonDeath 留）
         onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); },
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
-        attack: (p, dt) => { p.shootBolt(dt); updateSoulWard(p, dt); },
-        blockHeroHit: p => blockWithSoulWard(p),
-        drawHeroUnder: (ctx, p) => drawSoulWardOrbit(ctx, p),
-        drawHeroOver: (ctx, p) => drawSoulWard(ctx, p),
+        attack: (p, dt) => { p.shootBolt(dt); updateBoneWard(p, dt); },
+        blockHeroHit: p => blockWithBoneWard(p),
+        drawHeroUnder: (ctx, p) => { drawBoneWardOrbit(ctx, p); drawBoneWard(ctx, p, false); },
+        drawHeroOver: (ctx, p) => drawBoneWard(ctx, p, true),
         drawWorld: (ctx) => drawNecroWorld(ctx),
         ultimate: { name: '新星', icon: 'burst', hint: '新星：炸開身邊的怪', use: () => useNova() },
         metaUpgrades: {

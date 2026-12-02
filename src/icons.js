@@ -998,14 +998,19 @@ function ghostAt(x, y, s, fill) {
 Object.assign(ICON_BODIES, {
     // 冥火骨兵（骷髏＋怨靈）：骷髏頭燒著怨靈青色的火
     ghostfireBones: flameAt(32, 30, 1.05, '#4db6ac', '#e0f2f1') + skullAt(32, 42, 0.55, '#26a69a'),
-    // 骨盾（骷髏流派）：骨頭色的圓盾，一圈鉚釘，正中間嵌一顆骷髏頭（堅甲是灰藍色的鳶形盾，盾怒是鐵灰圓盾冒火）
+    // 舉盾（骷髏流派）：骨頭色的圓盾，一圈鉚釘，正中間嵌一顆骷髏頭（堅甲是灰藍色的鳶形盾，盾怒是鐵灰圓盾冒火，死靈術的骨盾是繞圈的骨頭鳶形盾）
     boneShield: `<circle cx="32" cy="32" r="27" fill="#c9b78f"/><circle cx="32" cy="32" r="20" fill="#efe6cc" stroke-width="3"/>`
         + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + Math.PI / 8; return `<circle cx="${(32 + Math.cos(a) * 23.5).toFixed(1)}" cy="${(32 + Math.sin(a) * 23.5).toFixed(1)}" r="2.3" fill="#7a6644" stroke="none"/>`; }).join('')
         + skullAt(32, 33, 0.44) + shine(21, 17, 6, 2.6),
-    // 魂盾（死靈術）：三顆青色魂火骷髏沿著一圈虛線軌道繞著中間的紫色護身光
-    soulWard: `<ellipse cx="32" cy="34" rx="25" ry="15" stroke-width="7"/><ellipse cx="32" cy="34" rx="25" ry="15" stroke="#7ff0f0" stroke-width="3" stroke-dasharray="6 4"/>`
-        + `<circle cx="32" cy="34" r="10" fill="#7e57c2"/><circle cx="32" cy="34" r="5" fill="#d1c4e9" stroke="none"/>`
-        + [[13, 21], [51, 21], [32, 51]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="12.5" fill="#7ff0f0"/><circle cx="${x}" cy="${y}" r="9.5" fill="#d6fbfb" stroke="none"/>${skullAt(x, y, 0.34, '#26a69a')}`).join('')
+    // 骨盾（死靈術）：三面骨頭綁成的鳶形盾（盾面三根直骨）沿著虛線軌道繞著中間的紫色身影
+    boneWard: `<ellipse cx="32" cy="36" rx="25" ry="14" stroke-width="6"/><ellipse cx="32" cy="36" rx="25" ry="14" stroke="#f1ead6" stroke-width="2.5" stroke-dasharray="5 4"/>`
+        + `<circle cx="32" cy="36" r="9" fill="#7e57c2"/><circle cx="32" cy="36" r="4.5" fill="#d1c4e9" stroke="none"/>`
+        + [[14, 22, 0.95], [50, 22, 0.95], [32, 46, 1.15]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">`
+            + '<path d="M-10 -11 H10 V-1 C10 6 5 10 0 13 C-5 10 -10 6 -10 -1 Z" fill="#c9b78f" stroke-width="3"/>'
+            + '<path d="M-7 -8 H7 V-1 C7 4 3.5 7.5 0 9.5 C-3.5 7.5 -7 4 -7 -1 Z" fill="#efe6cc" stroke="none"/>'
+            + '<path d="M-4 -5 V3 M0 -5 V7 M4 -5 V3" stroke-width="4"/><path d="M-4 -5 V3 M0 -5 V7 M4 -5 V3" stroke="#fffdf5" stroke-width="1.8"/>'
+            + [-4, 0, 4].map(bx => `<circle cx="${bx - 1.2}" cy="-5.5" r="1.5" fill="#fffdf5" stroke-width="1"/><circle cx="${bx + 1.2}" cy="-5.5" r="1.5" fill="#fffdf5" stroke-width="1"/>`).join('')
+            + '</g>').join('')
         + shine(8, 15, 2.5, 1.5),
     // 噬魂（法師的傳說，魂彈打中就回血）：一顆青色魂彈拖著尾巴撞過來，綠色的生命光點從牠身上流回來
     soulLeech: `<path d="M3 4 C14 6 26 12 34 20 L26 32 C18 22 10 12 3 4 Z" fill="#7ff0f0"/><path d="M8 7 C16 10 24 16 29 22" stroke="#d6fbfb" stroke-width="2.4"/>`
