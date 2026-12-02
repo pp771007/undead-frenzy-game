@@ -1003,6 +1003,19 @@ function ghostAt(x, y, s, fill) {
 Object.assign(ICON_BODIES, {
     // 冥火骨兵（骷髏＋怨靈）：骷髏頭燒著怨靈青色的火
     ghostfireBones: flameAt(32, 30, 1.05, '#4db6ac', '#e0f2f1') + skullAt(32, 42, 0.55, '#26a69a'),
+    // 骨盾（骷髏流派）：骨頭色的圓盾，一圈鉚釘，正中間嵌一顆骷髏頭（堅甲是灰藍色的鳶形盾，盾怒是鐵灰圓盾冒火）
+    boneShield: `<circle cx="32" cy="32" r="27" fill="#c9b78f"/><circle cx="32" cy="32" r="20" fill="#efe6cc" stroke-width="3"/>`
+        + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + Math.PI / 8; return `<circle cx="${(32 + Math.cos(a) * 23.5).toFixed(1)}" cy="${(32 + Math.sin(a) * 23.5).toFixed(1)}" r="2.3" fill="#7a6644" stroke="none"/>`; }).join('')
+        + skullAt(32, 33, 0.44) + shine(21, 17, 6, 2.6),
+    // 噬魂（法師的傳說，魂彈打中就回血）：一顆青色魂彈拖著尾巴撞過來，綠色的生命光點從牠身上流回來
+    soulLeech: `<path d="M3 4 C14 6 26 12 34 20 L26 32 C18 22 10 12 3 4 Z" fill="#7ff0f0"/><path d="M8 7 C16 10 24 16 29 22" stroke="#d6fbfb" stroke-width="2.4"/>`
+        + `<circle cx="38" cy="30" r="17" fill="#7ff0f0"/><circle cx="38" cy="30" r="12" fill="#d6fbfb" stroke="none"/>` + skullAt(38, 30, 0.36, '#26a69a')
+        + duoStroke('M26 46 C18 52 12 54 6 52', '#9ccc65', 5) + `<path d="M3 45 L6 58 L15 50 Z" fill="#9ccc65" stroke-width="2.5"/>`
+        + `<path d="M52 44 L52 60 M44 52 L60 52" stroke-width="9"/><path d="M52 44 L52 60 M44 52 L60 52" stroke="#9ccc65" stroke-width="4.5"/>${shine(31, 21, 4, 2)}`,
+    // 大軍無疆（數量上限翻倍）：代表上限的金色鎖鏈從中間斷開，三顆骷髏從斷口衝出來
+    armyBoundless: skullAt(17, 30, 0.38) + skullAt(47, 30, 0.38) + skullAt(32, 21, 0.46)
+        + [[7, 52, -14], [17, 54, 14], [47, 54, -14], [57, 52, 14]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="6.5" ry="4.4" transform="rotate(${r} ${x} ${y})" stroke-width="7.5"/><ellipse cx="${x}" cy="${y}" rx="6.5" ry="4.4" transform="rotate(${r} ${x} ${y})" stroke="#ffca28" stroke-width="3.5"/>`).join('')
+        + `<path d="${starPath(32, 52, 8, 3.2, 5)}" fill="#fff3c4" stroke-width="2.4"/>`,
     // 哀魂新星（怨靈＋新星）：紫色新星的三個尖角各衝出一隻怨靈
     wailingNova: `<path d="${starPath(32, 34, 24, 11, 10)}" fill="#c06bf5"/><circle cx="32" cy="34" r="8" fill="#f6dcff"/>` + ghostAt(12, 14, 0.42, '#80cbc4') + ghostAt(52, 14, 0.42, '#80cbc4') + ghostAt(32, 56, 0.42, '#80cbc4'),
     // 盾怒（盾牆＋狂戰）：圓盾上冒出橘色怒火

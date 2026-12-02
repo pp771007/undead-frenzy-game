@@ -66,7 +66,8 @@ export const CONFIG = {
         slowAmountMax: 0.7,
         slowAmountBase: 0.6,
         slowAmountUpgrade: 0.025,
-        slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC',
+        // auraDamage：光環每次（attackSpeed 每秒一次）對裡面每隻怪的傷害，寒冥光環再往上加
+        slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC', auraDamage: 4,
         upgradeBonus: 0.15,
         targetSearchRadius: 200, returnDistance: 40,
         avoidanceRadius: 25, idleSpacing: 38,
@@ -455,8 +456,9 @@ export const CONFIG = {
         floatTextMinValue: 5,
     },
     nova: {
-        // 冷卻 12 秒：新星是整個流派的核心（拿第一張就學會），不是偶爾放一下的大招；再久的話只走新星的人兩次之間撐不住
-        radius: 110, baseDamage: 35, cooldown: 12,
+        // 新星是整個流派的核心（拿第一張就學會），不是偶爾放一下的大招：冷卻再久的話只走新星的人兩次之間撐不住。
+        // 傷害照法師流派的輸出對齊：練滿時一發要抵得上法師一個冷卻時間的魂彈（35 時只有四分之一，首領打不動）
+        radius: 110, baseDamage: 70, cooldown: 10,
         knockbackSpeed: 280, knockbackFriction: 8, bossKnockbackMult: 0.2,
         effectDuration: 0.4,
         // 大軍狂暴（新星流派「狂潮」卡、戰鼓祭壇）：frenzyDuration 秒內攻擊冷卻走 frenzyAttackRate 倍快

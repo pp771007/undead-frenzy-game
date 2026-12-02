@@ -20,15 +20,15 @@ import { SPRITE_RES, getSprite } from './sprites.js';
 
 // ---------- 永久強化（跨局保留）：每局結束依撐過的波數與擊敗的首領拿靈魂結晶 ----------
 export const META_KEY = 'undeadFrenzy_meta';
-// 局外成長的目標：沒買任何強化打不過亡靈王，
-// 一局一局買上去會明顯變強，大約買到一半以上才通關。怪物的基本強度（MONSTER_BASE_*）跟這張表是一起調的：
-// 沒強化時被怪物壓過，戰鬥類全滿時比怪物強。數值類每一項全滿約 +30%～+80%，七個職業都吃得到；
-// 再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），體感變強主要靠這幾個。
+// 局外成長的目標：沒買任何強化打不過亡靈王（大約打到一半），一局一局買上去會明顯變強，點滿、選得好、會閃才通關。
+// 怪物的基本強度跟這張表是一起調的：局內的卡一局只有約 40 張，局外佔的份量才看得出來。
+// 傷害全滿 +150%、血量 +160%，七個職業都吃得到；再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），
+// 職業分頁還有「解鎖傳說」，讓卡池越玩越大。
 // 價格：第 n 級是 costBase × n，第一級一局就買得起
 // total(m, lv)：買了 lv 級時合計的效果，強化畫面寫「目前 …」
 export const META_UPGRADES = {
-    might: { icon: 'might', name: '全軍傷害', group: 'power', max: 8, per: 0.1, costBase: 40, desc: m => `全軍傷害 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
-    mageHp: { icon: 'heart', name: '主角血量', group: 'power', max: 6, per: 0.1, costBase: 30, desc: m => `主角血量 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
+    might: { icon: 'might', name: '全軍傷害', group: 'power', max: 10, per: 0.15, costBase: 40, desc: m => `全軍傷害 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
+    mageHp: { icon: 'heart', name: '主角血量', group: 'power', max: 8, per: 0.2, costBase: 30, desc: m => `主角血量 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     // 移速跟其他倖存者遊戲一樣給得很少（寶可夢倖存者全滿 +12%、吸血鬼倖存者 +10%）：閃招是這個遊戲的核心，
     // 給多了首領的預警圈、蝙蝠都追不上，閃避就沒有意思。首領前搖照「最慢的主角、沒有加成」算，這裡加的只是餘裕
     moveSpeed: { icon: 'swift', name: '移動速度', group: 'power', max: 5, per: 0.02, costBase: 35, desc: m => `主角移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
@@ -108,6 +108,14 @@ export const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 2.25 };
 // 首領要是每 10 波那一輪的高峰：量過的首領波反而比旁邊的波輕鬆（大軍幾秒就把首領磨掉）。
 // 照第幾隻首領加：第一隻只加一點（第一局要打得過它），越後面加越多
 export const BOSS_HP_PER_TIER = 0.25;
+// 後段加壓：職業有寫 lateRamp 的，怪物血量與攻擊從設計第 from 波（畫面第 15 波）起慢慢加，到第 full 波多 lateRamp 倍
+export const MONSTER_LATE_RAMP = { from: 30, full: 50 };
+export function lateRamp(wave) {
+    const k = classDef().lateRamp;
+    if (!k) return 1;
+    const R = MONSTER_LATE_RAMP;
+    return 1 + k * Math.min(1, Math.max(0, (designWave(wave) - R.from) / (R.full - R.from)));
+}
 export const BOSS_ATK_PER_TIER = 0.1;
 // 職業的 monsterPressure 乘在加成幅度上：同一套加成下，主角能長到兩千血的職業（武僧、戰士）沒強化照樣通關，
 // 靠大軍的死靈法師卻在中期整支軍隊被磨光，同一條曲線對不同職業差太多。用機器人（會挑同流派的祝福）一個職業一個職業量出來
@@ -397,11 +405,11 @@ export function renderAchievements() {
 export function getMagnetRadius() {
     return CONFIG.player.magnetRadius * (1 + blessVal('magnet') + metaVal('pickupRange'));
 }
-export function novaRadius() { return CONFIG.nova.radius * schoolGrowthMult('novaRange'); }
+export function novaRadius() { return CONFIG.nova.radius; }
 export function getNovaCooldown() {
     return CONFIG.nova.cooldown * (1 - BLESSINGS.novaPower.cdPer) ** bl('novaPower');
 }
 export function getNovaDamage() {
-    return Math.round(CONFIG.nova.baseDamage * (1 + blessVal('novaPower')));
+    return Math.round(CONFIG.nova.baseDamage * (1 + blessVal('novaPower')) * schoolGrowthMult('novaDamage'));
 }
 

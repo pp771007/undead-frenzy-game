@@ -65,19 +65,26 @@ Object.assign(CLASSES, {
         name: '亡靈法師', title: '亡靈法師', portrait: 'player.webp', tagline: '召喚沒有上限的骷髏大軍',
         // 整支大軍被磨光之後法師自己打不動硬怪，對怪物血量最敏感
         monsterPressure: 0.7,
+        // 後段加壓（見 lateRamp）：局外點一半的人要在後半段跟不上（沒有的話點一半的機器人 3/3 通關，後一半的局外強化可有可無）。
+        // 加在前中期的話，沒點局外的新手第一隻首領就倒（三分鐘就輸，贏不到第一場）。
+        // 幅度照無盡模式量的餘裕抓：亂選的撐到第 28 波左右（剛好過關），專心走一條路的撐到 35～40 波；加到亂選的過不了、專心走的還有餘裕
+        lateRamp: 0.7,
         // 開局不送召喚卡：開打前先跳一次三選一，三張都是兵，第一種兵自己挑（見 resetGame、rollDraftOptions）
         startCards: [],
         // 成長全看卡片：主角升級不幫兵種升級、法師與新星不跟著波數長，每張卡只強化卡上寫的東西（見 unitCardMult、compound）
         cardGrowth: true,
         // 每張流派卡都帶兵，整體比別的職業強：怪物血量、攻擊整體再乘這個，讓「局外點滿＋專心養兵＋會閃」才剛好過得去。
-        // 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度
-        monsterHpMult: 1.5, monsterAtkMult: 1.6,
+        // 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度。
+        // 用通關後的無盡模式量餘裕：亂選的撐到 27～28 波（剛好過），專心走一條路的撐到 35～45 波，兩者差約 2.5 倍；
+        // 照這個把怪物抬到亂選過不了、專心走的還有餘裕
+        monsterHpMult: 1.8, monsterAtkMult: 1.85,
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'nova', 'soul'], ultSchool: 'nova',
-        // 不帶兵的流派也跟著卡長：這個流派的卡每拿一張，卡上第二行寫的那幾項再長一點（見 schoolGrowthMult；鍵與文字在 GROWTH_LABELS）。
-        // 比例的是每張加基礎值（+15% 是基礎的 15%，不是越乘越多），heroHp 是每張加幾點法師血量。
-        // 只走法師、新星的人沒有大軍替他擋，打死他的是停在 190 外射他的血瞳（每發扣最大血量的 8%，加血沒用）：
-        // 魂彈射程 150 打不到牠、新星範圍 110 炸不到牠，所以這兩條長的是射程與範圍（自動遊玩：只加傷害或冷卻時兩條都有一半以上倒下）
-        schoolGrowth: { mage: { boltDamage: 0.15, boltRange: 0.08 }, nova: { novaRange: 0.08, heroHp: 15 } },
+        // 不帶兵的流派也跟著卡長：這個流派的卡每拿一張，卡上第二行寫的那幾項再長一點（見 schoolGrowthMult；文字在 GROWTH_TEXT）。
+        // 規則跟兵種流派一樣：每張流派卡，那個流派的核心戰力乘上同一個比例（兵是攻擊血量，法師是魂彈、新星是新星的傷害；
+        // 寫 true，比例見 blessings.js 的 SUMMON_STAT_STEP），再加一項看得見的成長（兵是數量；射程是每張加基礎值）。
+        // 法師長射程：只走法師的人沒有大軍替他擋，打死他的是停在 190 外射他的血瞳（每發扣最大血量的 8%，加血沒用），魂彈射程 150 打不到牠。
+        // 新星是指揮官：狂潮、屍爆都要有大軍才有用，所以新星卡讓每種兵多一隻（只走新星又沒有兵的話，自動遊玩三局倒兩局）
+        schoolGrowth: { mage: { boltDamage: true, boltRange: 0.08 }, nova: { novaDamage: true, armyCap: 1 } },
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
         attack: (p, dt) => p.shootBolt(dt),
         drawWorld: (ctx) => drawNecroWorld(ctx),
@@ -87,6 +94,11 @@ Object.assign(CLASSES, {
             // 大軍源源不絕：陣亡的兵補得更快（見 summonEvery）。三種兵都吃得到，不會替玩家決定第一種兵挑哪個
             summonRefill: { icon: 'summonRefill', name: '補兵速度', max: 5, per: 0.05, costBase: 30, desc: m => `補兵間隔 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
             frenzyTime: { icon: 'frenzyTime', name: '大軍狂暴時間', max: 4, per: 0.5, costBase: 30, desc: m => `新星的大軍狂暴 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
+            // 解鎖傳說（unlock）：最破格的幾張傳說要買了才會出現在卡池。玩越久、一局能湊出的搭配越多，金幣也有長期的用處；
+            // 沒解鎖的也還有九張傳說可抽（見 draft.js 的 blessingInClass）
+            unlockArmyBoundless: { icon: 'armyBoundless', name: '大軍無疆', unlock: 'armyBoundless', max: 1, per: 1, costBase: 200, desc: () => '傳說「大軍無疆」加入卡池' },
+            unlockSoulLeech: { icon: 'soulLeech', name: '噬魂', unlock: 'soulLeech', max: 1, per: 1, costBase: 150, desc: () => '傳說「噬魂」加入卡池' },
+            unlockRaiseDead: { icon: 'raiseDead', name: '亡者復甦', unlock: 'raiseDead', max: 1, per: 1, costBase: 150, desc: () => '傳說「亡者復甦」加入卡池' },
         },
     },
 });

@@ -455,7 +455,17 @@ function drawSummonsBatched() {
     }
     ctx.globalAlpha = 1;
     for (let i = 0; i < visibleSummons.length; i++) visibleSummons[i].drawHealthBar(ctx);
+    // 骨盾：還有盾的骷髏胸前掛一面小骨盾，被打掉就不見
+    const shieldImg = getIconImage('boneShield');
+    if (shieldImg) for (let i = 0; i < visibleSummons.length; i++) {
+        const s = visibleSummons[i];
+        if (!(s.shield > 0)) continue;
+        const k = s.drawScale || 1, sz = BONE_SHIELD_DRAW * k;
+        ctx.drawImage(shieldImg, s.pos.x + s.imageWidth * k * 0.12 - sz / 2, s.pos.y - sz * 0.2, sz, sz);
+    }
 }
+// 骨盾畫多大（世界單位，骷髏約 30）
+const BONE_SHIELD_DRAW = 13;
 
 export function drawGame() {
     ctx.save();
