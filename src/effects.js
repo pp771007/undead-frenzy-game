@@ -96,7 +96,8 @@ export class SlashEffect extends TimedEffect {
         this.init(attackerPos, targetPos);
     }
 
-    init(attackerPos, targetPos) {
+    init(attackerPos, targetPos, arcRadius = CONFIG.visuals.slashEffectArcRadius) {
+        this.arcRadius = arcRadius;
         const midX = (attackerPos.x + targetPos.x) / 2;
         const midY = (attackerPos.y + targetPos.y) / 2;
         super.initBase({ x: midX, y: midY }, CONFIG.visuals.slashEffectDuration);
@@ -108,8 +109,8 @@ export class SlashEffect extends TimedEffect {
         const dy = this.targetPos.y - this.startPos.y;
         this.angle = Math.atan2(dy, dx);
 
-        this.arcCenterX = this.targetPos.x - Math.cos(this.angle) * (CONFIG.visuals.slashEffectArcRadius * 0.4);
-        this.arcCenterY = this.targetPos.y - Math.sin(this.angle) * (CONFIG.visuals.slashEffectArcRadius * 0.4);
+        this.arcCenterX = this.targetPos.x - Math.cos(this.angle) * (arcRadius * 0.4);
+        this.arcCenterY = this.targetPos.y - Math.sin(this.angle) * (arcRadius * 0.4);
         return this;
     }
 
@@ -131,7 +132,7 @@ export class SlashEffect extends TimedEffect {
         ctx.strokeStyle = rgbaColor;
         ctx.lineWidth = CONFIG.visuals.slashEffectWidth;
         ctx.beginPath();
-        ctx.arc(this.arcCenterX, this.arcCenterY, CONFIG.visuals.slashEffectArcRadius, startAngle, endAngle);
+        ctx.arc(this.arcCenterX, this.arcCenterY, this.arcRadius, startAngle, endAngle);
         ctx.stroke();
     }
 }

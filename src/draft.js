@@ -9,8 +9,8 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolGrowthOf, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
-import { metaVal, stats } from './meta.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
 
@@ -36,6 +36,9 @@ function draftOptionCount() {
 // 這個職業抽得到的祝福：自己的流派，加上全軍通用的
 function blessingInClass(id) {
     const s = BLESSINGS[id].school;
+    // only：只有這個職業抽得到（全軍的傳說「大軍無疆」只對亡靈法師的三種兵設計過）
+    if (BLESSINGS[id].only && BLESSINGS[id].only !== runClass()) return false;
+    if (lockedByMeta(id)) return false;
     if (s === UNIT_SCHOOL) return !classDef().cardGrowth && classDef().cards.includes(BLESSINGS[id].unitCard);
     // 有繞著大招的流派（新星）的職業：那個流派第一張就學會大招，大招卡不另外出
     if (s === ULT_SCHOOL) return BLESSINGS[id].ultCard === runClass() && !classDef().ultSchool;
@@ -52,6 +55,11 @@ function unitSchoolLocked(s) {
     if (classDef().cardGrowth) return false;
     const type = classDef().cards.find(t => UNIT_TYPES[t].school === s);
     return !!type && bl(unitCardId(type)) === 0;
+}
+// 職業專精裡有「解鎖」這張卡的項目、而且還沒買
+function lockedByMeta(id) {
+    const defs = classDef().metaUpgrades || {};
+    return Object.keys(defs).some(k => defs[k].unlock === id && upgradeLv(runClass(), k) === 0);
 }
 // 這個職業有沒有「花錢召喚」的卡（全是修練卡的武僧沒有）
 export function classCanSummon() { return classDef().cards.some(t => !UNIT_TYPES[t].upgradeOnly); }
@@ -195,12 +203,6 @@ export function pickBlessing(id) {
     if (id === 'vitality' && gameState.player) {
         gameState.player.maxHealth += BLESSINGS.vitality.per;
         gameState.player.currentHealth = gameState.player.maxHealth;
-    }
-    // 主角流派（法師、新星）每張卡順便加的血量（卡上第二行）
-    const growth = schoolGrowthOf(BLESSINGS[id].school);
-    if (growth && growth.heroHp && gameState.player) {
-        gameState.player.maxHealth += growth.heroHp;
-        gameState.player.currentHealth += growth.heroHp;
     }
     gameState.summons.forEach(s => { if (s.isAlive) s.refreshStats(); });
     if (gameState.player) showPickFeedback(id);

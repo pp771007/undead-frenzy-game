@@ -13,7 +13,7 @@ import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_A
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
-import { CRYSTALS_PER_THIEF, MONSTER_ATK_RAMP, MONSTER_HP_RAMP, metaVal, monsterRamp, stats } from './meta.js';
+import { CRYSTALS_PER_THIEF, MONSTER_ATK_RAMP, MONSTER_HP_RAMP, lateRamp, metaVal, monsterRamp, stats } from './meta.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getAffixOrbSprite, getEmberSprite, getGlowSprite } from './sprites.js';
@@ -119,8 +119,9 @@ export class Monster extends GameObject {
             }
         }
         const cm = runMods();
-        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * (classDef().monsterHpMult || 1));
-        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * (classDef().monsterAtkMult || 1);
+        const late = lateRamp(waveNumber);
+        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * (classDef().monsterHpMult || 1) * late);
+        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * (classDef().monsterAtkMult || 1) * late;
         this.baseMoveSpeed *= cm.speedMult;
         this.moveSpeed = this.baseMoveSpeed;
         this.currentHealth = this.maxHealth;

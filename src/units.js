@@ -17,7 +17,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, CLEAVE_RADIUS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, bl, blessVal, rareLv, unitCardMult } from './blessings.js';
+import { BLESSINGS, EYE_RAY_DAMAGE, FROST_AURA_RADIUS, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, bl, blessVal, rareLv, unitCardMult } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -102,6 +102,8 @@ export class Player extends GameObject {
             const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
             pr.direction = { x: d.x * c - d.y * s, y: d.x * s + d.y * c };
             pr.homing = true;
+            pr.mage = true;
+            pr.sizeMult = soulBoltScale();
             gameState.projectiles.push(pr);
         }
         this.castGlow = 1;
@@ -290,7 +292,7 @@ export class SummonUnit extends GameObject {
         this.attackRangeSq = this.attackRange * this.attackRange;
 
         if (this.config.type === 'Wraith') {
-            this.slowRadius = Math.min(this.config.slowRadiusMax, this.config.slowRadiusBase + (this.level * this.config.slowRadiusUpgrade));
+            this.slowRadius = Math.min(this.config.slowRadiusMax, this.config.slowRadiusBase + (this.level * this.config.slowRadiusUpgrade)) + FROST_AURA_RADIUS * bl('frostAura');
             this.slowAmount = this.config.slowAmountBase + (this.level * this.config.slowAmountUpgrade);
             this.slowAmount = Math.min(this.slowAmount, this.config.slowAmountMax);
             this.slowRadiusSq = this.slowRadius * this.slowRadius;
@@ -305,7 +307,7 @@ export class SummonUnit extends GameObject {
 
         this.tint = null;
         this.tintStrength = 0;
-        this.drawScale = 1;
+        this.drawScale = type === 'SkeletonWarrior' ? boneBladeScale() : 1;
         // 傳說「巨骨」召出來的巨人：算在數值裡，選別的祝福重算時才不會被洗掉
         if (this.giant) {
             this.maxHealth *= GIANT_STAT_MULT;
@@ -728,14 +730,15 @@ export class SummonUnit extends GameObject {
             const splash = blessVal('cleave');
             if (splash > 0) {
                 const splashDmg = Math.round(dmg * splash);
-                const rSq = CLEAVE_RADIUS * CLEAVE_RADIUS;
-                monsterGrid.forEachInRadius(mainTarget.pos, CLEAVE_RADIUS, m => {
+                const R = cleaveRadius(), rSq = R * R;
+                monsterGrid.forEachInRadius(mainTarget.pos, R, m => {
                     if (m !== mainTarget && m.isAlive && distanceSq(mainTarget.pos, m.pos) <= rSq) m.takeDamage(splashDmg);
                 });
             }
             const effect = getVisualEffectFromPool(SlashEffect);
             if (effect) {
-                effect.init(this.pos, this.target.pos);
+                // 有橫掃時刀光跟著波及範圍變大
+                effect.init(this.pos, this.target.pos, splash > 0 ? cleaveRadius() * CLEAVE_ARC_SHARE : undefined);
                 gameState.visualEffects.push(effect);
             }
         }
@@ -748,8 +751,9 @@ export class SummonUnit extends GameObject {
 
     applySlowAura() {
         if (this.config.type !== 'Wraith') return;
-        const frost = blessVal('frostAura');
-        const frostDmg = frost > 0 ? Math.round(frost * (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith')) : 0;
+        // 光環本身每秒就有一點傷害（寒冥光環再加）：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲
+        const frost = this.config.auraDamage + blessVal('frostAura');
+        const frostDmg = Math.round(frost * (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith'));
         monsterGrid.forEachInRadius(this.pos, this.slowRadius, monster => {
             if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
                 monster.applySlow(this.slowAmount, this.config.slowDuration);
@@ -761,6 +765,12 @@ export class SummonUnit extends GameObject {
 
     takeDamage(amount) {
         if (!this.isAlive) return;
+        // 骨盾：還有盾就整下擋掉
+        if (this.shield > 0) {
+            this.shield--;
+            spawnParticles(this.pos.x, this.pos.y - this.imageHeight * 0.2, BONE_SHIELD_SPARK, 6, 70, 0.3, 2.5);
+            return;
+        }
         this.currentHealth -= amount;
         this.currentHealth = Math.max(0, Math.round(this.currentHealth));
         this.hitFlash = CONFIG.visuals.hitFlashDuration;
@@ -922,8 +932,12 @@ const SUMMON_SPAWN_JITTER = 6;
 export class SkeletonWarrior extends SummonUnit {
     constructor(x, y, level, playerTransform) {
         super(x, y, CONFIG.skeletonWarrior, level, playerTransform);
+        this.shield = bl('boneShield');
     }
 }
+// 橫掃的刀光半徑是波及範圍的幾成（整個範圍畫滿的話，大軍一刀一個大圈，畫面全是白線）；骨盾擋下時迸出的骨屑
+const CLEAVE_ARC_SHARE = 0.6;
+const BONE_SHIELD_SPARK = '#F1EAD6';
 
 export class EyeMonster extends SummonUnit {
     constructor(x, y, level, playerTransform) {
