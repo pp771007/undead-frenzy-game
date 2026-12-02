@@ -132,12 +132,15 @@ export function drawBonePiles() {
     }
     ctx.globalAlpha = 1;
 }
-// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，腳下的冷卻圈（drawNovaGauge）光暈越來越強，圈上冒出一圈往上的細光柱，
-// 衝到最高時新星炸開；範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。新星是時間到就放，蓄力讓人看得到「快放了」。
+// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，兩圈光環從新星打得到的範圍邊緣往主角收、越收越快越亮，柔光點跟著被吸進來；
+// 腳下的冷卻圈（drawNovaGauge）光暈越來越強、冒出一圈往上的細光柱。光環收到腳下那一刻新星往外炸開 ——
+// 收進來跟炸出去是同一個範圍，放之前就看得到會炸到哪。範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。
 // 畫在最上層：骷髏多半死在首領腳下，骸骨被首領的身體蓋住，光要透出來才看得出來；
 // 圈後半（主角身後）的光柱畫淡一點，不然會像插在主角身上
-const NOVA_CHARGE_TIME = 0.8, NOVA_CHARGE_PILLARS = 14, NOVA_PILLAR_H = 48, NOVA_PILLAR_BACK_ALPHA = 0.35;
+const NOVA_CHARGE_TIME = 1, NOVA_CHARGE_PILLARS = 14, NOVA_PILLAR_H = 48, NOVA_PILLAR_BACK_ALPHA = 0.35;
 const NOVA_CHARGE_GLOW = '#CE93D8', NOVA_CHARGE_LIGHT = '255, 255, 255', NOVA_CHARGE_HALO = '206, 147, 216';
+// 收進來的光環：第二圈晚多少才開始收；光點幾顆、多大
+const NOVA_PULL_RINGS = [0, 0.3], NOVA_PULL_MOTES = 20, NOVA_PULL_MOTE_SIZE = 22, NOVA_PULL_MOTE = '#F3E5F5';
 const BONE_MOTES = 3, BONE_MOTE_RISE = 26;
 export function drawNovaCharge() {
     const p = gameState.player, cd = gameState.ultCooldown;
@@ -152,6 +155,34 @@ export function drawNovaCharge() {
     ctx.globalAlpha = 0.5 + 0.5 * k;
     ctx.drawImage(getGlowSprite(NOVA_CHARGE_GLOW), -gs, -gs, gs * 2, gs * 2);
     ctx.restore();
+    // 往內收的光環：從新星範圍的邊緣收到腳下的冷卻圈，越收越快（二次方）
+    const R = novaRadius(), pullTo = G.rx;
+    const pullR = (q) => pullTo + (R - pullTo) * (1 - q * q);
+    for (const delay of NOVA_PULL_RINGS) {
+        const q = Math.max(0, (k - delay) / (1 - delay));
+        if (q <= 0) continue;
+        const rr = pullR(q);
+        // 第一圈收的時候，圈裡鋪一層淡紫：看得出這一圈都會被炸到
+        if (delay === 0) {
+            ctx.globalAlpha = 0.1 + 0.12 * q;
+            ctx.fillStyle = NOVA_CHARGE_GLOW;
+            ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, rr, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 0.6 + 0.4 * q;
+        ctx.strokeStyle = `rgba(${NOVA_CHARGE_HALO}, 0.75)`; ctx.lineWidth = 10 + 6 * q;
+        ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, rr, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(${NOVA_CHARGE_LIGHT}, 1)`; ctx.lineWidth = 2.5 + q;
+        ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, rr, 0, Math.PI * 2); ctx.stroke();
+    }
+    // 柔光點：沿著放射線被吸進來，各自錯開一點，比光環稍外面
+    const mote = getGlowSprite(NOVA_PULL_MOTE);
+    for (let i = 0; i < NOVA_PULL_MOTES; i++) {
+        const a = i / NOVA_PULL_MOTES * Math.PI * 2 + i * 0.37;
+        const q = Math.min(1, k * (0.85 + 0.3 * ((i * 5) % 7) / 6));
+        const r = pullR(q) * (1.05 + 0.1 * ((i * 3) % 4) / 3), s = NOVA_PULL_MOTE_SIZE * (0.7 + 0.5 * q);
+        ctx.globalAlpha = 0.6 + 0.4 * q;
+        ctx.drawImage(mote, p.pos.x + Math.cos(a) * r - s / 2, p.pos.y + Math.sin(a) * r - s / 2, s, s);
+    }
     // 光柱：圈上等距的點往上冒，越接近放出越高越亮，高低錯開一點。外面一層紫色光暈、中間一條白芯
     ctx.lineCap = 'round';
     for (let i = 0; i < NOVA_CHARGE_PILLARS; i++) {
