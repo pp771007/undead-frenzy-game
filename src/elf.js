@@ -514,14 +514,13 @@ const TRAP_DRAW = {
     },
 };
 function trapSprite(kind) {
-    if (trapSprites.has(kind)) return trapSprites.get(kind);
-    const c = document.createElement('canvas');
-    c.width = c.height = TRAP_SIZE * TRAP_PX;
+    let c = trapSprites.get(kind);
+    if (c) return c;
+    c = trapSprites.canvas(kind, TRAP_SIZE * TRAP_PX, TRAP_SIZE * TRAP_PX);
     const g = c.getContext('2d');
     g.translate(c.width / 2, c.height / 2); g.scale(TRAP_PX, TRAP_PX);
     g.lineJoin = 'round'; g.lineCap = 'round';
     TRAP_DRAW[kind](g);
-    trapSprites.set(kind, c);
     return c;
 }
 // 觸發：爆炸是金橘火球＋碎片、冰霜是一圈冰晶往外炸、荊棘是藤蔓從地面竄出來纏住

@@ -3,6 +3,7 @@ import { iconHtml } from './icons.js';
 import { CONFIG } from './config.js';
 import { CLASSES } from './registry.js';
 import { gameState, meta } from './state.js';
+import { scratchCanvas } from './view.js';
 import { formatNumberK } from './util.js';
 import { getSparkSprite } from './fx.js';
 import { Sfx } from './sfx.js';
@@ -378,7 +379,7 @@ const Fireworks = (() => {
     function start(host, bursts = FW_DEFAULT_BURSTS) {
         stop();
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        cv = document.createElement('canvas');
+        cv = scratchCanvas();
         cv.className = 'fireworks';
         host.insertBefore(cv, host.firstChild);
         g = cv.getContext('2d');

@@ -101,9 +101,9 @@ function explodeBonePile(e) {
 const BONE_PILE_LOOKS = 3, BONE_PILE_PX = 3, BONE_PILE_SIZE = 22;
 const bonePileSprites = spriteCache();
 function bonePileSprite(look) {
-    if (bonePileSprites.has(look)) return bonePileSprites.get(look);
-    const c = document.createElement('canvas');
-    c.width = c.height = BONE_PILE_SIZE * BONE_PILE_PX;
+    let c = bonePileSprites.get(look);
+    if (c) return c;
+    c = bonePileSprites.canvas(look, BONE_PILE_SIZE * BONE_PILE_PX, BONE_PILE_SIZE * BONE_PILE_PX);
     const g = c.getContext('2d');
     g.translate(c.width / 2, c.height / 2); g.scale(BONE_PILE_PX, BONE_PILE_PX);
     g.lineJoin = 'round'; g.lineCap = 'round';
@@ -120,7 +120,6 @@ function bonePileSprite(look) {
     g.beginPath(); g.arc(1 + angs[0] * 2, -2, 3.8, Math.PI, 0); g.lineTo(4.8 + angs[0] * 2, 0.5); g.lineTo(-2.8 + angs[0] * 2, 0.5); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = SHAPE_OUTLINE;
     g.beginPath(); g.arc(-0.4 + angs[0] * 2, -2, 0.9, 0, Math.PI * 2); g.arc(2.4 + angs[0] * 2, -2, 0.9, 0, Math.PI * 2); g.fill();
-    bonePileSprites.set(look, c);
     return c;
 }
 // 骸骨本身畫在地上（怪與召喚物底下）

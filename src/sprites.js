@@ -1,6 +1,6 @@
 // 縮好尺寸的貼圖快取：受擊閃白、精英金光、腐屍綠、光暈
 import { frameNo, gameState } from './state.js';
-import { CULL_MARGIN, camera, ctx, spriteCache, view } from './view.js';
+import { CULL_MARGIN, camera, ctx, scratchCanvas, spriteCache, view } from './view.js';
 import { GRID_KEY_STRIDE } from './spatial.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 
@@ -17,8 +17,7 @@ export function getSprite(img, w, h, tint = null, strength = 0, flipped = false)
     const key = `${img.src}|${cw}x${ch}|${tint}|${strength}|${flipped}`;
     let c = scaledCache.get(key);
     if (c) return c;
-    c = document.createElement('canvas');
-    c.width = cw; c.height = ch;
+    c = scaledCache.canvas(key, cw, ch);
     const g = c.getContext('2d');
     g.imageSmoothingQuality = 'high';
     if (flipped) { g.translate(cw, 0); g.scale(-1, 1); }
@@ -30,7 +29,6 @@ export function getSprite(img, w, h, tint = null, strength = 0, flipped = false)
         g.fillStyle = tint;
         g.fillRect(0, 0, cw, ch);
     }
-    scaledCache.set(key, c);
     return c;
 }
 
@@ -41,8 +39,7 @@ export function getAuraSprite(color, radius, innerRadius) {
     const key = `${color}|${r}`;
     let c = auraCache.get(key);
     if (c) return c;
-    c = document.createElement('canvas');
-    c.width = c.height = r * 2;
+    c = auraCache.canvas(key, r * 2, r * 2);
     const g = c.getContext('2d');
     const gradient = g.createRadialGradient(r, r, innerRadius, r, r, r);
     gradient.addColorStop(0, color + '00');
@@ -52,7 +49,6 @@ export function getAuraSprite(color, radius, innerRadius) {
     g.beginPath();
     g.arc(r, r, r, 0, Math.PI * 2);
     g.fill();
-    auraCache.set(key, c);
     return c;
 }
 
@@ -63,8 +59,7 @@ export function getGlowSprite(color) {
     let c = glowCache.get(color);
     if (c) return c;
     const S = GLOW_SPRITE_SIZE, r = S / 2;
-    c = document.createElement('canvas');
-    c.width = c.height = S;
+    c = glowCache.canvas(color, S, S);
     const g = c.getContext('2d');
     const gradient = g.createRadialGradient(r, r, 0, r, r, r);
     gradient.addColorStop(0, color + 'CC');
@@ -72,7 +67,6 @@ export function getGlowSprite(color) {
     gradient.addColorStop(1, color + '00');
     g.fillStyle = gradient;
     g.fillRect(0, 0, S, S);
-    glowCache.set(color, c);
     return c;
 }
 
@@ -83,8 +77,7 @@ export function getAffixOrbSprite(color) {
     let c = affixOrbCache.get(color);
     if (c) return c;
     const S = AFFIX_SPRITE_PX, m = S / 2, r = S / 6;   // 貼的時候是 6 倍球半徑見方
-    c = document.createElement('canvas');
-    c.width = c.height = S;
+    c = affixOrbCache.canvas(color, S, S);
     const g = c.getContext('2d');
     g.drawImage(getGlowSprite(color), 0, 0, S, S);
     g.fillStyle = color;
@@ -93,7 +86,6 @@ export function getAffixOrbSprite(color) {
     g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill(); g.stroke();
     g.fillStyle = 'rgba(255,255,255,0.7)';
     g.beginPath(); g.arc(m - r * 0.3, m - r * 0.3, r * 0.35, 0, Math.PI * 2); g.fill();
-    affixOrbCache.set(color, c);
     return c;
 }
 const emberCache = spriteCache();
@@ -101,13 +93,11 @@ export function getEmberSprite(glowColor) {
     let c = emberCache.get(glowColor);
     if (c) return c;
     const S = AFFIX_SPRITE_PX, q = S / 4;   // 貼的時候是 4 倍火星邊長見方，亮點佔中間 1/4
-    c = document.createElement('canvas');
-    c.width = c.height = S;
+    c = emberCache.canvas(glowColor, S, S);
     const g = c.getContext('2d');
     g.drawImage(getGlowSprite(glowColor), 0, 0, S, S);
     g.fillStyle = FRENZY_EMBER_COLOR;
     g.fillRect((S - q) / 2, (S - q) / 2, q, q);
-    emberCache.set(glowColor, c);
     return c;
 }
 
@@ -144,7 +134,7 @@ function renderAuraLayer() {
         if (!cur || s.slowRadius > cur.slowRadius) auraCells.set(k, s);
     }
     if (!auraLayer) {
-        auraLayer = document.createElement('canvas');
+        auraLayer = scratchCanvas();
         auraLayer.width = Math.ceil((view.w + CULL_MARGIN * 2) / AURA_LAYER_DIVISOR);
         auraLayer.height = Math.ceil((view.h + CULL_MARGIN * 2) / AURA_LAYER_DIVISOR);
     }

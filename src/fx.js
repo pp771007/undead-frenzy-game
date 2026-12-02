@@ -13,8 +13,7 @@ const sparkCache = spriteCache();
 export function getSparkSprite(color) {
     let c = sparkCache.get(color);
     if (c) return c;
-    c = document.createElement('canvas');
-    c.width = c.height = SPARK_PX;
+    c = sparkCache.canvas(color, SPARK_PX, SPARK_PX);
     const g = c.getContext('2d'), r = SPARK_PX / 2;
     g.fillStyle = color;
     g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.fill();
@@ -30,7 +29,6 @@ export function getSparkSprite(color) {
     g.globalCompositeOperation = 'destination-in';
     g.fillStyle = mask;
     g.fillRect(0, 0, SPARK_PX, SPARK_PX);
-    sparkCache.set(color, c);
     return c;
 }
 // 省電模式：火花粒子與「每隻都會一直放」的特效上限減半。大軍時這兩樣最多，砍一半畫面照樣熱鬧

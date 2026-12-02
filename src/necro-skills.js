@@ -252,9 +252,8 @@ export function fireSoulBolt(from, target, share = 1) {
 // 繞到主角背後的那幾面畫在主角底下，看得出是一圈繞著轉
 const BONE_WARD = { orbit: 34, squash: 0.5, lift: 0.15, spin: 2.2, size: 19, depth: 0.18, popShards: 8, popSparks: 8, growSparks: 6, orbitAlpha: 0.3, px: 4 };
 const BONE_WARD_COLORS = { face: '#EFE6CC', rim: '#C9B78F', bone: '#FFFDF5', light: '#F1EAD6' };
-const getBoneWardSprite = spriteOnce(() => {
-    const S = 24, P = BONE_WARD.px, c = document.createElement('canvas');
-    c.width = c.height = S * P;
+const getBoneWardSprite = spriteOnce(newCanvas => {
+    const S = 24, P = BONE_WARD.px, c = newCanvas(S * P, S * P);
     const g = c.getContext('2d');
     g.scale(P, P); g.translate(S / 2, S / 2);
     g.lineJoin = 'round'; g.lineCap = 'round';
@@ -516,25 +515,22 @@ export class Projectile {
 // 彗星圖事先轉好 BOLT_DIRECTIONS 個方向，每張只裁到剛好包住彗星；畫的時候挑最近的方向直接貼。
 // 不在畫的時候旋轉：旋轉後貼圖每個像素都要重新取樣，實測 58 顆要 2ms，事先轉好只要 0.65ms 上下
 export const BOLT_DIRECTIONS = 32;
-const boltDirSprites = spriteCache();
+// 每種彗星一個快取，鍵是方向編號（每格每顆都要查，不組字串當鍵）
+const boltDirSprites = {};
 export function getBoltDirSprite(style, i) {
-    let list = boltDirSprites.get(style);
-    if (!list) boltDirSprites.set(style, list = []);
-    let c = list[i];
+    const dirs = boltDirSprites[style] || (boltDirSprites[style] = spriteCache());
+    let c = dirs.get(i);
     if (c) return c;
     const base = getBoltSprite(style);
     const a = i / BOLT_DIRECTIONS * Math.PI * 2;
     const cos = Math.cos(a), sin = Math.sin(a);
     const W = BOLT_TAIL_LEN + BOLT_DRAW_SIZE, H = BOLT_DRAW_SIZE;
     const k = BOLT_SPRITE_PX_PER_UNIT;
-    c = document.createElement('canvas');
-    c.width = Math.ceil((Math.abs(W * cos) + Math.abs(H * sin)) * k);
-    c.height = Math.ceil((Math.abs(W * sin) + Math.abs(H * cos)) * k);
+    c = dirs.canvas(i, Math.ceil((Math.abs(W * cos) + Math.abs(H * sin)) * k), Math.ceil((Math.abs(W * sin) + Math.abs(H * cos)) * k));
     const g = c.getContext('2d');
     g.translate(c.width / 2, c.height / 2);
     g.rotate(a);
     g.drawImage(base, -W * k / 2, -H * k / 2, W * k, H * k);
-    list[i] = c;
     return c;
 }
 export function drawProjectilesBatched() {
@@ -585,9 +581,10 @@ export const CAST_GLOW_DECAY = 6;
 export const CAST_GLOW_SIZE = 34;
 const soulSkullSprites = spriteCache();
 function getSoulSkullSprite(flipped) {
-    if (soulSkullSprites.has(flipped)) return soulSkullSprites.get(flipped);
-    const P = SOUL_SKULL_PX, c = document.createElement('canvas');
-    c.width = c.height = P;
+    let c = soulSkullSprites.get(flipped);
+    if (c) return c;
+    const P = SOUL_SKULL_PX;
+    c = soulSkullSprites.canvas(flipped, P, P);
     const g = c.getContext('2d');
     if (flipped) { g.translate(P, 0); g.scale(-1, 1); }
     g.drawImage(getGlowSprite(SOUL_BOLT_GLOW), 0, 0, P, P);
@@ -619,7 +616,6 @@ function getSoulSkullSprite(flipped) {
     // 牙縫
     g.lineWidth = 2 * u;
     g.beginPath(); g.moveTo(37 * u, 50 * u); g.lineTo(37 * u, 56 * u); g.moveTo(42 * u, 50 * u); g.lineTo(42 * u, 56 * u); g.stroke();
-    soulSkullSprites.set(flipped, c);
     return c;
 }
 // 命中：一圈青色波紋＋往外噴的碎光

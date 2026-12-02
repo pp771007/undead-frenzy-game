@@ -615,9 +615,8 @@ function brambleThorn(g, x, y, tx, ty, nx, ny, len, half) {
     g.closePath();
     g.fillStyle = BRAMBLE_THORN; g.fill(); g.lineWidth = 1.1; g.stroke();
 }
-const getBrambleSprite = spriteOnce(() => {
-    const c = document.createElement('canvas');
-    c.width = BRAMBLE_W * BRAMBLE_RES; c.height = BRAMBLE_H * BRAMBLE_RES;
+const getBrambleSprite = spriteOnce(newCanvas => {
+    const c = newCanvas(BRAMBLE_W * BRAMBLE_RES, BRAMBLE_H * BRAMBLE_RES);
     const g = c.getContext('2d');
     g.scale(BRAMBLE_RES, BRAMBLE_RES);
     g.translate(BRAMBLE_PAD, BRAMBLE_PAD);
