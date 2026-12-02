@@ -1,4 +1,4 @@
-// 屍爆（亡靈法師）：陣亡的召喚物留下骸骨，新星引爆；骸骨爆裂；召喚物陣亡時先讓墓地祭司復活
+// 屍爆（亡靈法師）：死掉的怪與陣亡的召喚物留下骸骨，新星引爆；骸骨爆裂；召喚物陣亡時先讓墓地祭司復活
 import { gameState, worldTime } from './state.js';
 import { distanceSq, randomInRange } from './util.js';
 import { ctx, inView } from './view.js';
@@ -34,8 +34,8 @@ export function onSummonDeath(summon) {
     if (runClass() === 'necro' && bl('corpseBlast')) leaveBonePile(summon.pos);
 }
 
-// ---------- 屍爆（亡靈法師）：陣亡的召喚物留下一堆骸骨，新星把範圍內的骸骨全部引爆 ----------
-// 首領殺你越多兵、地上骨頭越多，一發新星就是反擊：大軍被打光不再只是輸。
+// ---------- 屍爆（亡靈法師）：死掉的怪與陣亡的召喚物留下一堆骸骨，新星把範圍內的骸骨全部引爆 ----------
+// 魂彈清掉的怪、首領殺掉的兵都變成下一發新星的火藥：清怪和收割接在一起，大軍被打光也不再只是輸。
 // 要把首領引到骨堆上、算準時機才放新星。炸了就沒了，不會再爬起來（使用者定的：只要屍爆，不要復活）。
 // 打首領時直接削護甲、不吃護甲的每秒上限：首領戰會把大軍磨光，不然法師一個人打不穿護甲
 const BONE_PILE = {
@@ -48,11 +48,11 @@ const BONE_PILE = {
 const BONE_PILE_GLOW = '#B39DDB', BONE_BLAST_LIGHT = '#EDE7F6', BONE_BLAST_SHARDS = 7;
 const BONE_BLAST_RING_R0 = 8, BONE_BLAST_RING_GROW = 1.2, BONE_BLAST_RING_LIFE = 0.35;
 function boneReach() { return novaRadius() * BONE_PILE.reachMult; }
-function leaveBonePile(pos) {
+export function leaveBonePile(pos) {
     const piles = gameState.bonePiles;
     if (piles.length >= BONE_PILE.max) piles.shift();
     piles.push({ x: pos.x + randomInRange(-4, 4), y: pos.y + randomInRange(-4, 4), life: BONE_PILE.life, look: Math.floor(Math.random() * BONE_PILE_LOOKS) });
-    introduceOnce('corpseBlast', '屍爆', '新星會引爆附近陣亡留下的骸骨', '#D1C4E9', 'corpseBlast');
+    introduceOnce('corpseBlast', '屍爆', '新星會引爆附近的骸骨', '#D1C4E9', 'corpseBlast');
 }
 // 新星施放時呼叫：範圍內的骸骨排進引爆佇列，離主角越遠炸得越晚
 export function detonateBonePiles(center) {

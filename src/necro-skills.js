@@ -6,13 +6,14 @@ import { distanceSq, normalizeVector } from './util.js';
 import { ctx, inView } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
+import { Sfx } from './sfx.js';
 import { spawnUnit } from './hud.js';
 import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GhostfireEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
 import { Wraith } from './units.js';
 import { addWorldFx } from './worldfx.js';
 import { UNIT_TYPES, classDef, getProjectileFromPool, summonBlocked } from './classes.js';
-import { BLESSINGS, GHOSTFIRE_RADIUS, SOUL_LEECH_HP, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
+import { BLESSINGS, GHOSTFIRE_RADIUS, SOUL_LEECH_HP, SOUL_WARD_REGROW, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, rareLv, schoolGrowthMult, summonCap, unitStacks } from './blessings.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
 
@@ -208,7 +209,7 @@ function soulSplit(m) {
     spawnParticles(m.pos.x, m.pos.y, SOUL_BOLT_GLOW, 6, 80, 0.3, 2);
 }
 export function mageBoltDamage() {
-    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade')) * schoolGrowthMult('boltDamage');
+    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade')) * schoolGrowthMult('spellDamage');
 }
 export function mageBoltRange() { return CONFIG.player.boltRange * schoolGrowthMult('boltRange'); }
 // 傳說「噬魂」：魂彈打中一隻，法師回一點血
@@ -225,6 +226,73 @@ export function fireSoulBolt(from, target, share = 1) {
     pr.mage = true;
     pr.sizeMult = soulBoltScale();
     gameState.projectiles.push(pr);
+}
+
+// ---------- 魂盾（死靈術）：身邊繞著幾團魂火，每團擋掉一次傷害，碎了慢慢長回來 ----------
+// 魂火用魂彈的骷髏頭畫（同一種魂，放出去就是魂彈、留在身邊就是盾），外面多包一圈光環、腳下畫出軌道：
+// 魂彈也是青色骷髏，不包起來的話分不出哪些在身邊擋、哪些正要飛出去
+const SOUL_WARD = { orbit: 38, squash: 0.55, lift: 0.2, spin: 2.4, size: 21, bob: 2.5, popSparks: 12, growSparks: 6, ring: 0.62, orbitAlpha: 0.35 };
+const SOUL_WARD_RING = 'rgba(127, 240, 240, 0.85)', SOUL_WARD_CORE = 'rgba(224, 255, 255, 0.18)';
+function soulWardSpot(p, i, n) {
+    const a = worldTime * SOUL_WARD.spin + i / n * Math.PI * 2;
+    return {
+        a,
+        x: p.pos.x + Math.cos(a) * SOUL_WARD.orbit,
+        y: p.pos.y - p.imageHeight * SOUL_WARD.lift + Math.sin(a) * SOUL_WARD.orbit * SOUL_WARD.squash + Math.sin(worldTime * 5 + i) * SOUL_WARD.bob,
+    };
+}
+export function updateSoulWard(p, dt) {
+    const max = bl('soulWard');
+    if (!max) return;
+    // 剛選到這張（上限變多）：當場多一團，選了就看得到
+    if (max > (p.wardMax || 0)) { p.ward = (p.ward || 0) + max - (p.wardMax || 0); p.wardMax = max; }
+    if (p.ward >= max) { p.wardT = 0; return; }
+    p.wardT = (p.wardT || 0) + dt;
+    if (p.wardT < SOUL_WARD_REGROW) return;
+    p.wardT = 0;
+    p.ward++;
+    const s = soulWardSpot(p, p.ward - 1, p.ward);
+    spawnParticles(s.x, s.y, SOUL_BOLT_GLOW, SOUL_WARD.growSparks, 50, 0.4, 2);
+}
+export function blockWithSoulWard(p) {
+    if (!(p.ward > 0)) return false;
+    const s = soulWardSpot(p, p.ward - 1, p.ward);
+    p.ward--;
+    p.wardT = 0;
+    soulBoltBurst(s);
+    spawnParticles(s.x, s.y, SOUL_BOLT_GLOW, SOUL_WARD.popSparks, 120, 0.4, 3);
+    Sfx.play('vanish');
+    return true;
+}
+// 軌道畫在主角底下：有魂盾就看得到一圈虛線，碎光了圈還在，看得出「盾在長回來」
+export function drawSoulWardOrbit(ctx, p) {
+    if (!bl('soulWard')) return;
+    ctx.save();
+    ctx.globalAlpha = SOUL_WARD.orbitAlpha;
+    ctx.strokeStyle = SOUL_BOLT_GLOW;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.lineDashOffset = -worldTime * 20;
+    ctx.beginPath();
+    ctx.ellipse(p.pos.x, p.pos.y - p.imageHeight * SOUL_WARD.lift, SOUL_WARD.orbit, SOUL_WARD.orbit * SOUL_WARD.squash, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+}
+export function drawSoulWard(ctx, p) {
+    const n = p.ward || 0;
+    if (!n) return;
+    const size = SOUL_WARD.size, r = size * SOUL_WARD.ring;
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = SOUL_WARD_RING;
+    ctx.fillStyle = SOUL_WARD_CORE;
+    for (let i = 0; i < n; i++) {
+        const s = soulWardSpot(p, i, n);
+        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 臉朝繞圈前進的方向
+        ctx.drawImage(getSoulSkullSprite(-Math.sin(s.a) < 0), s.x - size / 2, s.y - size / 2, size, size);
+    }
+    ctx.restore();
 }
 
 // ---------- 雙流派「冥火骨兵」：怨靈光環裡的骷髏每一擊炸出冥火 ----------

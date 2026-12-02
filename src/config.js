@@ -16,11 +16,10 @@ export const CONFIG = {
         // 走速要比大部分雜兵快（血狼 50、赤鷲 95、石像鬼 100），走位才甩得開；直撲法師的蝙蝠（115）刻意比法師快
         baseHealth: 50, baseMoveSpeed: 110, radius: 12, color: '#03A9F4',
         imageName: 'player', imgScaleMultiplier: 4,
-        // 法師自己會打：每 boltInterval 秒對 boltRange 內最近的怪射一顆靈魂彈。
-        // 傷害乘上怪物的波數成長倍率，任何一波都是兩三發打死一隻血狼——前期兵少時能自保、清掉落單的，
-        // 但永遠只是補刀，主力還是召喚物。
-        // 會追蹤之後幾乎發發命中（直線飛時常打歪），單發傷害從 5 降下來抵銷：不然站著不動的玩家也撐得到最後一波
-        boltDamage: 3.5, boltInterval: 0.65, boltRange: 150,
+        // 法師自己會打：每 boltInterval 秒對 boltRange 內最近的怪射一顆靈魂彈。只靠死靈術的卡長（亡靈法師不跟著波數長）。
+        // 走兵種路線時只是補刀；走死靈術時是主武器：傷害低到第一隻首領要打兩三分鐘的話（3.5 時自動遊玩量到 70～190 秒，
+        // 走骷髏約 40 秒），一局拖到 18 分鐘以上
+        boltDamage: 4.5, boltInterval: 0.65, boltRange: 150,
         // 魂火骷髏：從法杖頂端扇形射出、彎過去追目標（見 Projectile 的 homing），飛行中加速
         bolt: { projectileRadius: 5, projectileColor: '#7FF0F0', projectileSpeed: 240, boltStyle: 'soul' },
         avoidanceRadius: 15,
