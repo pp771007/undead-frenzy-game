@@ -1098,7 +1098,7 @@ Object.assign(ICON_BODIES, {
         + duoStroke('M24 42 L34 32', '#ffd54f', 4)
         + `<path d="M3 46 C9 36 29 36 35 46 C29 56 9 56 3 46 Z" fill="#f1ead6"/><circle cx="19" cy="46" r="6.5" fill="#ffc400"/><circle cx="19" cy="46" r="2.8" fill="${ICON_OUTLINE}" stroke="none"/>${shine(14, 42, 2.2, 1.4)}`,
     // 震波（新星）：紫色新星往右推出兩道震波弧，把一隻小怪震飛（身後拖速度線）
-    novaPush: `<path d="${starPath(16, 34, 14, 7, 8)}" fill="#c06bf5"/><circle cx="16" cy="34" r="5" fill="#f6dcff"/>`
+    novaPush: `<path d="${starPath(16, 34, 14, 7, 8)}" fill="#c06bf5" stroke-width="2.5"/><circle cx="16" cy="34" r="5" fill="#f6dcff" stroke-width="2"/>`
         + duoStroke('M30 18 C38 26 38 42 30 50', '#e1bee7', 4) + duoStroke('M38 12 C49 24 49 44 38 56', '#ce93d8', 3)
         + foe(54, 30, 0.38) + duoStroke('M44 22 L48 22 M44 38 L48 38', '#e1bee7', 2),
     // 冥域（新星範圍）：紫色新星往外推出兩圈擴大的波紋，四個方向的箭頭朝外
