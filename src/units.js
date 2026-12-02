@@ -6,15 +6,21 @@ import { ctx, inView, view } from './view.js';
 import { AVOID_RECALC_FRAMES, GRID_CELL, MAX_AVOID_NEIGHBORS, TARGET_SEARCH_FRAMES, eyeTargetCounts, monsterGrid, nextAvoidSlot, summonGrid, wraithGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { GameObject } from './entity.js';
-import { ExplosionEffect, SlashEffect } from './effects.js';
-import { BLESSINGS, CLEAVE_RADIUS, EXECUTE_COLORS, EXECUTE_SHARDS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, ExecuteEffect, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, META_UPGRADES, NovaEffect, POSSESS_REACH, REVIVE_EFFECT_COLORS, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, SKEL_EXECUTE_HP, SOUL_GAZE_CHANCE, WEAK_GAZE_TIME, afterDelay, appScreen, bl, blessVal, classDef, classMeta, fireDeathRay, getAuraSprite, getGlowSprite, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, hudTop, metaVal, rareLv, recordHeroHit, ringReach, roundRect, showGameOver, unitCardMult, updateUI } from './game.js';
-import { ALTAR_EFFECTS, showBanner } from './relics.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, fireSoulBolt, ghostfireBurst, possessNear, soulSplitOwner } from './necro-skills.js';
-import { addShake, drawIconLabel } from './canvas-text.js';
+import { BLESSINGS, CLEAVE_RADIUS, EYE_RAY_DAMAGE, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, META_UPGRADES, POSSESS_REACH, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, SKEL_EXECUTE_HP, SOUL_GAZE_CHANCE, WEAK_GAZE_TIME, bl, blessVal, classDef, classMeta, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, metaVal, rareLv, unitCardMult } from './game.js';
+import { hudTop, roundRect } from './render.js';
+import { recordHeroHit, showGameOver } from './runlog.js';
+import { appScreen } from './screens.js';
+import { updateUI } from './hud.js';
+import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
 import { orbGlowSprite } from './projectiles.js';
-import { runMods } from './rules.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, fireSoulBolt, ghostfireBurst, possessNear, soulSplitOwner } from './necro-skills.js';
+import { ALTAR_EFFECTS, showBanner } from './relics.js';
+import { runMods } from './rules.js';
+import { ExplosionEffect, SlashEffect } from './effects.js';
+import { addShake, drawIconLabel } from './canvas-text.js';
+import { getAuraSprite, getGlowSprite } from './sprites.js';
+import { GameObject } from './entity.js';
 
 // 扣血後白色殘影每秒縮短的比例；低於這個比例血條閃紅
 const PLAYER_HP_TRAIL_SPEED = 0.6;

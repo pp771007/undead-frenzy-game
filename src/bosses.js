@@ -6,17 +6,20 @@ import { ctx, inView, view } from './view.js';
 import { summonGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { BasicMeleeMonster, BloaterMonster, FastMeleeMonster, Monster } from './monsters.js';
-import { ExplosionEffect } from './effects.js';
-import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, NovaEffect, REROLLS_PER_BOSS, classDef, getGlowSprite, getVisualEffectFromPool, images, metaVal, stats } from './game.js';
-import { showBanner } from './relics.js';
-import { addShake, drawOutlinedText } from './canvas-text.js';
-import { BOLT_STYLES, SHAPE_OUTLINE } from './projectiles.js';
-import { runMods } from './rules.js';
+import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, classDef, getVisualEffectFromPool, images, metaVal, stats } from './game.js';
+import { REROLLS_PER_BOSS } from './draft.js';
+import { NovaEffect } from './skills.js';
 import { RaisedSkeletonMonster } from './foes.js';
 import { POISON_LIGHT } from './hazards.js';
+import { BasicMeleeMonster, BloaterMonster, FastMeleeMonster, Monster } from './monsters.js';
+import { BOLT_STYLES, SHAPE_OUTLINE } from './projectiles.js';
 import { heroPenaltyScale, warnHero } from './units.js';
 import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
+import { showBanner } from './relics.js';
+import { runMods } from './rules.js';
+import { ExplosionEffect } from './effects.js';
+import { addShake, drawOutlinedText } from './canvas-text.js';
+import { getGlowSprite } from './sprites.js';
 
 // ---------- 首領戰：登場、護甲、破防、三階段 ----------
 // 原本首領只是血比較多的怪：後期火力成倍成長，第 10、20 波首領 4～15 秒、亡靈王 1 秒多就倒（自動遊玩量的），完全沒有打首領的感覺。

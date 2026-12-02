@@ -70,6 +70,11 @@ export default defineConfig({
         // 目標瀏覽器都認得 modulepreload，不用另外載一段補丁
         modulePreload: { polyfill: false },
         rolldownOptions: {
+            // 引用了別的模組沒匯出的名字：執行時是 undefined，建置當下就擋下來，不要部署出去
+            onwarn(warning, warn) {
+                if (warning.code === 'IMPORT_IS_UNDEFINED' || warning.code === 'MISSING_EXPORT') throw new Error(warning.message);
+                warn(warning);
+            },
             output: {
                 // 每個原始檔各自輸出一個檔、檔名固定（不帶內容雜湊）：
                 // 改了哪個檔，玩家就只重新下載那個檔。版本靠 Service Worker 清單裡每個檔的內容雜湊判斷（見 src/sw.js），

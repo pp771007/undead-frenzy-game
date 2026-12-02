@@ -6,22 +6,25 @@
 import { getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, afterDelay, bl, blessVal, classDef, classMeta, getGlowSprite, getMoveVector, getProjectileFromPool, getSurvivedWaves, getVisualEffectFromPool, pct, rareLv, stats, summonCap, unitCardId } from './game.js';
-import { RELIC_TYPES } from './relics.js';
-import { addShake } from './canvas-text.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getWaveStatMultiplier } from './projectiles.js';
-import { onSummonDeath } from './corpse.js';
-import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
-import { BossMonster } from './bosses.js';
-import { addWorldFx } from './worldfx.js';
-import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
-import { Monster } from './monsters.js';
+import { BLESSINGS, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, UNIT_TYPES, bl, blessVal, classDef, classMeta, getMoveVector, getProjectileFromPool, getVisualEffectFromPool, pct, rareLv, stats, summonCap, unitCardId } from './game.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
 import { inView } from './view.js';
 import { distanceSq, formatNumberK, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
+import { getSurvivedWaves } from './hud.js';
+import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
+import { BossMonster } from './bosses.js';
+import { Monster } from './monsters.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getWaveStatMultiplier } from './projectiles.js';
+import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
+import { onSummonDeath } from './corpse.js';
+import { addWorldFx } from './worldfx.js';
+import { RELIC_TYPES } from './relics.js';
+import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
+import { addShake } from './canvas-text.js';
+import { getGlowSprite } from './sprites.js';
 
 const WARRIOR = {
     // 站最前線、波與波之間不回血：血要比躲在大軍後面的法師（50）厚得多

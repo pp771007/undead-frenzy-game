@@ -4,3 +4,6 @@
 
 // 職業：id → 定義（能掛的鉤子見 game.js 亡靈法師登記處上方的說明）
 export const CLASSES = {};
+
+// 永久強化的範圍（scope）：'g' 是全職業通用，其他是職業 id（CLASSES 的鍵）
+export const META_GLOBAL = 'g';
