@@ -8,7 +8,7 @@ import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { appScreen } from './screens.js';
 import { NovaEffect } from './skills.js';
-import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, ColossusBoss, DragonBoss, HunterBoss, LichBoss, PlagueBoss } from './bosses.js';
+import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST } from './bosses.js';
 import { POISON_LIGHT } from './hazards.js';
 import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, monsterLook } from './monsters.js';
 import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls, getWaveStatMultiplier } from './projectiles.js';
