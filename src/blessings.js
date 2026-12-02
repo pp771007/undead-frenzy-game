@@ -84,7 +84,7 @@ export const BLESSINGS = {
     // 新星：拿到死靈術的任何一張就學會（同兵種流派第一張學會那種兵，不用另外抽大招卡，見 hasUlt）。
     // 新星本身只是一圈傷害，其他效果各是一張卡，每張第 1 級學會、再拿變強。
     novaPower: { school: 'mage', name: '新星強化', compound: true, max: 6, per: 0.4, cdPer: 0.08, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
-    // 範圍一大，蓄力往內收的光環、炸開的光環、引爆骸骨的範圍都跟著變大（都讀 novaRadius）
+    // 範圍一大，範圍虛線、蓄力的引信、炸開的光環、引爆骸骨的範圍都跟著變大（都讀 novaRadius）
     novaReach: { school: 'mage', name: '冥域', max: 5, per: 0.12, desc: b => `新星範圍 +${pct(b.per)}` },
     // 屍爆、震波的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）。
     // 魂彈打死的怪越多、大軍陣亡越多，地上骸骨越多，下一發新星就越痛

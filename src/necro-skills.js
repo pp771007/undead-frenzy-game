@@ -375,7 +375,7 @@ export function drawNovaRange(ctx) {
 
 // ---------- 新星冷卻：主角腳下一圈魔法陣，一格一秒 ----------
 // 每過一秒亮一格，還剩幾格暗的就是還要等幾秒（只畫一條連續的圈的話，看得出「快好了」但數不出幾秒）。
-// 從正前方（腳尖）順時針亮起，最後幾格在主角身後；冷卻剩最後一秒整圈亮起來，接著 drawNovaCharge 的光點收進來、新星炸開
+// 從正前方（腳尖）順時針亮起，最後幾格在主角身後；冷卻剩最後一秒整圈亮起來，同時 drawNovaCharge 沿新星範圍燒一圈引信，燒滿就炸開
 export const NOVA_GAUGE = { rx: 27, ry: 10, drop: 0.36, gap: 0.26, base: 8, seg: 4 };
 const NOVA_GAUGE_COLORS = { base: 'rgba(15, 8, 24, 0.6)', dim: '#4A2F5C', lit: '#E1BEE7', glow: 'rgba(206, 147, 216, 0.45)', ready: '#FFFFFF' };
 export function drawNovaGauge(ctx, p) {

@@ -132,15 +132,17 @@ export function drawBonePiles() {
     }
     ctx.globalAlpha = 1;
 }
-// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，兩圈光環從新星打得到的範圍邊緣往主角收、越收越快越亮，柔光點跟著被吸進來；
-// 腳下的冷卻圈（drawNovaGauge）光暈越來越強、冒出一圈往上的細光柱。光環收到腳下那一刻新星往外炸開 ——
-// 收進來跟炸出去是同一個範圍，放之前就看得到會炸到哪。範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。
+// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，新星範圍那圈虛線（drawNovaRange）從腳尖那側順時針被點成實線，像引信燒一圈，
+// 前端一顆火花，燒滿一圈的那一刻新星炸開；圈內鋪一層淡紫、越閃越急，點亮的那段圈往上冒光點。
+// 腳下的冷卻圈（drawNovaGauge）光暈越來越強、冒出一圈往上的細光柱。範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。
+// 蓄力畫面裡不准出現半徑會變的圈：往內收的光環會被眼睛當成範圍，看不出新星到底打得到多遠。
 // 畫在最上層：骷髏多半死在首領腳下，骸骨被首領的身體蓋住，光要透出來才看得出來；
 // 圈後半（主角身後）的光柱畫淡一點，不然會像插在主角身上
 const NOVA_CHARGE_TIME = 1, NOVA_CHARGE_PILLARS = 14, NOVA_PILLAR_H = 48, NOVA_PILLAR_BACK_ALPHA = 0.35;
 const NOVA_CHARGE_GLOW = '#CE93D8', NOVA_CHARGE_LIGHT = '255, 255, 255', NOVA_CHARGE_HALO = '206, 147, 216';
-// 收進來的光環：第二圈晚多少才開始收；光點幾顆、多大
-const NOVA_PULL_RINGS = [0, 0.3], NOVA_PULL_MOTES = 20, NOVA_PULL_MOTE_SIZE = 22, NOVA_PULL_MOTE = '#F3E5F5';
+// 引信：火花多大；圈內閃爍從每秒 FLASH_START 次加速到 FLASH_START + 2 × FLASH_ACCEL 次；點亮那段往上冒的光點幾顆、多大、飄多高
+const NOVA_FUSE_SPARK = 30, NOVA_FLASH_START = 2, NOVA_FLASH_ACCEL = 4;
+const NOVA_RISE_MOTES = 24, NOVA_RISE_MOTE_SIZE = 16, NOVA_RISE_H = 30, NOVA_RISE_MOTE = '#F3E5F5';
 const BONE_MOTES = 3, BONE_MOTE_RISE = 26;
 export function drawNovaCharge() {
     const p = gameState.player, cd = gameState.ultCooldown;
@@ -155,33 +157,32 @@ export function drawNovaCharge() {
     ctx.globalAlpha = 0.5 + 0.5 * k;
     ctx.drawImage(getGlowSprite(NOVA_CHARGE_GLOW), -gs, -gs, gs * 2, gs * 2);
     ctx.restore();
-    // 往內收的光環：從新星範圍的邊緣收到腳下的冷卻圈，越收越快（二次方）
-    const R = novaRadius(), pullTo = G.rx;
-    const pullR = (q) => pullTo + (R - pullTo) * (1 - q * q);
-    for (const delay of NOVA_PULL_RINGS) {
-        const q = Math.max(0, (k - delay) / (1 - delay));
-        if (q <= 0) continue;
-        const rr = pullR(q);
-        // 第一圈收的時候，圈裡鋪一層淡紫：看得出這一圈都會被炸到
-        if (delay === 0) {
-            ctx.globalAlpha = 0.1 + 0.12 * q;
-            ctx.fillStyle = NOVA_CHARGE_GLOW;
-            ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, rr, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.globalAlpha = 0.6 + 0.4 * q;
-        ctx.strokeStyle = `rgba(${NOVA_CHARGE_HALO}, 0.75)`; ctx.lineWidth = 10 + 6 * q;
-        ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, rr, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = `rgba(${NOVA_CHARGE_LIGHT}, 1)`; ctx.lineWidth = 2.5 + q;
-        ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, rr, 0, Math.PI * 2); ctx.stroke();
-    }
-    // 柔光點：沿著放射線被吸進來，各自錯開一點，比光環稍外面
-    const mote = getGlowSprite(NOVA_PULL_MOTE);
-    for (let i = 0; i < NOVA_PULL_MOTES; i++) {
-        const a = i / NOVA_PULL_MOTES * Math.PI * 2 + i * 0.37;
-        const q = Math.min(1, k * (0.85 + 0.3 * ((i * 5) % 7) / 6));
-        const r = pullR(q) * (1.05 + 0.1 * ((i * 3) % 4) / 3), s = NOVA_PULL_MOTE_SIZE * (0.7 + 0.5 * q);
-        ctx.globalAlpha = 0.6 + 0.4 * q;
-        ctx.drawImage(mote, p.pos.x + Math.cos(a) * r - s / 2, p.pos.y + Math.sin(a) * r - s / 2, s, s);
+    // 圈內淡紫：只鋪在新星範圍裡，閃爍越來越急（相位是頻率的積分，才不會一加速就跳一下）
+    const R = novaRadius(), px = p.pos.x, py = p.pos.y;
+    const flash = 0.5 + 0.5 * Math.sin(Math.PI * 2 * (NOVA_FLASH_START * k + NOVA_FLASH_ACCEL * k * k));
+    ctx.globalAlpha = 0.06 + 0.1 * k + 0.1 * k * flash;
+    ctx.fillStyle = NOVA_CHARGE_GLOW;
+    ctx.beginPath(); ctx.arc(px, py, R, 0, Math.PI * 2); ctx.fill();
+    // 引信：從腳尖那側（正下方）順時針點亮，跟腳下冷卻圈亮起的方向一樣
+    const a0 = Math.PI / 2, head = a0 + Math.PI * 2 * k;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.7 + 0.3 * k;
+    ctx.strokeStyle = `rgba(${NOVA_CHARGE_HALO}, 0.75)`; ctx.lineWidth = 12;
+    ctx.beginPath(); ctx.arc(px, py, R, a0, head); ctx.stroke();
+    ctx.strokeStyle = `rgba(${NOVA_CHARGE_LIGHT}, 1)`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(px, py, R, a0, head); ctx.stroke();
+    const spark = NOVA_FUSE_SPARK * (0.85 + 0.3 * flash);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(getGlowSprite(NOVA_RISE_MOTE), px + Math.cos(head) * R - spark / 2, py + Math.sin(head) * R - spark / 2, spark, spark);
+    // 點亮的那段圈往上冒光點：只往上飄、不往內外跑，圈的大小才不會被帶偏
+    const mote = getGlowSprite(NOVA_RISE_MOTE);
+    for (let i = 0; i < NOVA_RISE_MOTES; i++) {
+        const t = i / NOVA_RISE_MOTES;
+        if (t > k) break;
+        const a = a0 + Math.PI * 2 * t, ph = (worldTime * 1.8 + ((i * 7) % 11) / 11) % 1;
+        const s = NOVA_RISE_MOTE_SIZE * (1 - 0.5 * ph);
+        ctx.globalAlpha = (1 - ph) * 0.85;
+        ctx.drawImage(mote, px + Math.cos(a) * R - s / 2, py + Math.sin(a) * R - ph * NOVA_RISE_H - s / 2, s, s);
     }
     // 光柱：圈上等距的點往上冒，越接近放出越高越亮，高低錯開一點。外面一層紫色光暈、中間一條白芯
     ctx.lineCap = 'round';
