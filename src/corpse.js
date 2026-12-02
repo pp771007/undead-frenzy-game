@@ -1,0 +1,170 @@
+// 屍爆（亡靈法師）：陣亡的召喚物留下骸骨，新星引爆；骸骨爆裂；召喚物陣亡時先讓墓地祭司復活
+import { gameState, worldTime } from './state.js';
+import { distanceSq, randomInRange } from './util.js';
+import { ctx, inView } from './view.js';
+import { monsterGrid } from './spatial.js';
+import { spawnParticles } from './fx.js';
+import { Sfx } from './sfx.js';
+import { WORLD_FX_RING_EASE, addWorldFx, boneShards } from './worldfx.js';
+import { BLESSINGS, BONE_BURST_RADIUS, SHAPE_OUTLINE, addShake, afterDelay, bl, getGlowSprite, getNovaDamage, hasUlt, introduceOnce, novaRadius, ringReach, runClass } from './game.js';
+
+// 傳說「骸骨爆裂」：骷髏陣亡時炸一圈
+export function boneBurst(s) {
+    const dmg = s.attack * BLESSINGS.boneBurst.per;
+    const rSq = BONE_BURST_RADIUS * BONE_BURST_RADIUS;
+    monsterGrid.forEachInRadius(s.pos, BONE_BURST_RADIUS, m => {
+        if (m.isAlive && distanceSq(s.pos, m.pos) <= rSq) m.takeDamage(dmg);
+    });
+    spawnParticles(s.pos.x, s.pos.y, '#FFE0B2', 8, 140, 0.35, 3);
+    Sfx.play('explode');
+}
+
+// 召喚物陣亡時：附近的墓地祭司把它復活成敵方骷髏
+export function onSummonDeath(summon) {
+    const ps = gameState.priests;
+    if (ps) for (let i = 0; i < ps.length; i++) if (ps[i].isAlive && ps[i].tryRaise(summon)) return;
+    // 被墓地祭司拉起來變敵人的不留骸骨（屍體已經被拿走了）；沒學屍爆的話骸骨引爆不了，不留
+    if (runClass() === 'necro' && bl('corpseBlast')) leaveBonePile(summon.pos);
+}
+
+// ---------- 屍爆（亡靈法師）：陣亡的召喚物留下一堆骸骨，新星把範圍內的骸骨全部引爆 ----------
+// 首領殺你越多兵、地上骨頭越多，一發新星就是反擊：大軍被打光不再只是輸。
+// 要把首領引到骨堆上、算準時機才放新星。炸了就沒了，不會再爬起來（使用者定的：只要屍爆，不要復活）。
+// 打首領時直接削護甲、不吃護甲的每秒上限：首領戰會把大軍磨光，不然法師一個人打不穿護甲
+const BONE_PILE = {
+    life: 15, fade: 3, max: 80,       // 留幾秒、最後幾秒淡掉、最多同時幾堆（超過丟最舊的）
+    reachMult: 1.5,                   // 新星半徑的幾倍內的骸骨會被引爆
+    radius: 46, dmgMult: 0.6,         // 每堆炸多大、傷害是新星的幾倍
+    armorShred: 0.08,                 // 每堆削掉首領最大護甲的幾成：十幾堆炸在首領身上就破防（大軍死光的那一發要能翻盤）
+    chainDelay: 0.004,                // 每離主角 1 單位晚幾秒炸：從主角往外一圈一圈炸開
+};
+const BONE_PILE_GLOW = '#B39DDB', BONE_BLAST_LIGHT = '#EDE7F6', BONE_BLAST_SHARDS = 7;
+const BONE_BLAST_RING_R0 = 8, BONE_BLAST_RING_GROW = 1.2, BONE_BLAST_RING_LIFE = 0.35;
+function boneReach() { return novaRadius() * BONE_PILE.reachMult; }
+function leaveBonePile(pos) {
+    const piles = gameState.bonePiles;
+    if (piles.length >= BONE_PILE.max) piles.shift();
+    piles.push({ x: pos.x + randomInRange(-4, 4), y: pos.y + randomInRange(-4, 4), life: BONE_PILE.life, look: Math.floor(Math.random() * BONE_PILE_LOOKS) });
+    introduceOnce('corpseBlast', '屍爆', '新星會引爆附近陣亡留下的骸骨', '#D1C4E9', 'corpseBlast');
+}
+// 新星施放時呼叫：範圍內的骸骨排進引爆佇列，離主角越遠炸得越晚
+export function detonateBonePiles(center) {
+    const R = boneReach(), rSq = R * R, keep = [];
+    for (const b of gameState.bonePiles) {
+        const dSq = distanceSq(b, center);
+        if (dSq > rSq) { keep.push(b); continue; }
+        gameState.boneBlasts.push({ x: b.x, y: b.y, delay: Math.sqrt(dSq) * BONE_PILE.chainDelay });
+    }
+    gameState.bonePiles = keep;
+}
+export function updateBonePiles(deltaTime) {
+    if (gameState.bonePiles.length) {
+        for (const b of gameState.bonePiles) b.life -= deltaTime;
+        gameState.bonePiles = gameState.bonePiles.filter(b => b.life > 0);
+    }
+    if (!gameState.boneBlasts.length) return;
+    for (const e of gameState.boneBlasts) {
+        e.delay -= deltaTime;
+        if (e.delay <= 0) explodeBonePile(e);
+    }
+    gameState.boneBlasts = gameState.boneBlasts.filter(e => e.delay > 0);
+}
+function explodeBonePile(e) {
+    // 屍爆第 1 級是學會，之後每級加傷害
+    const R = BONE_PILE.radius, rSq = R * R, dmg = getNovaDamage() * BONE_PILE.dmgMult * (1 + BLESSINGS.corpseBlast.per) ** Math.max(0, bl('corpseBlast') - 1);
+    // 圈擴到牠那裡才挨打（worldFx 的 ring：r0 → r1、二次方減速）
+    monsterGrid.forEachInRadius(e, R, m => {
+        const dSq = distanceSq(m.pos, e);
+        if (!m.isAlive || dSq > rSq) return;
+        afterDelay(ringReach(Math.sqrt(dSq), R, BONE_BLAST_RING_LIFE, WORLD_FX_RING_EASE, BONE_BLAST_RING_R0 / R, BONE_BLAST_RING_GROW), () => {
+            if (!m.isAlive) return;
+            if (m.isBoss) m.shredArmor(m.armorMax * BONE_PILE.armorShred);
+            m.takeDamage(dmg);
+        });
+    });
+    addWorldFx({ kind: 'ring', x: e.x, y: e.y, r0: BONE_BLAST_RING_R0, r1: R * BONE_BLAST_RING_GROW, life: BONE_BLAST_RING_LIFE, color: BONE_PILE_GLOW, width: 6 });
+    boneShards(e.x, e.y, BONE_BLAST_SHARDS, 170, 0.6);
+    spawnParticles(e.x, e.y, BONE_BLAST_LIGHT, 8, 140, 0.45, 3);
+    spawnParticles(e.x, e.y, BONE_PILE_GLOW, 6, 90, 0.4, 3);
+    addShake(2);
+    Sfx.play('explode');
+}
+// 一堆骸骨：兩三根交叉的骨頭加一顆小骷髏，事先畫好幾種長相
+const BONE_PILE_LOOKS = 3, BONE_PILE_PX = 3, BONE_PILE_SIZE = 22;
+const bonePileSprites = [];
+function bonePileSprite(look) {
+    if (bonePileSprites[look]) return bonePileSprites[look];
+    const c = document.createElement('canvas');
+    c.width = c.height = BONE_PILE_SIZE * BONE_PILE_PX;
+    const g = c.getContext('2d');
+    g.translate(c.width / 2, c.height / 2); g.scale(BONE_PILE_PX, BONE_PILE_PX);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.fillStyle = '#EFEBE9'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.3;
+    const bone = (ang, len, ox, oy) => {
+        g.save(); g.translate(ox, oy); g.rotate(ang);
+        g.beginPath(); g.rect(-len, -1, len * 2, 2);
+        for (const sx of [-len, len]) for (const sy of [-1.2, 1.2]) { g.moveTo(sx + 1.5, sy); g.arc(sx, sy, 1.5, 0, Math.PI * 2); }
+        g.fill(); g.stroke(); g.restore();
+    };
+    const angs = [[0.5, -0.6], [0.2, 2.6], [-0.4, 1.4]][look];
+    bone(angs[0], 6, -1, 3); bone(angs[1], 5, 2, 2);
+    // 小骷髏
+    g.beginPath(); g.arc(1 + angs[0] * 2, -2, 3.8, Math.PI, 0); g.lineTo(4.8 + angs[0] * 2, 0.5); g.lineTo(-2.8 + angs[0] * 2, 0.5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE;
+    g.beginPath(); g.arc(-0.4 + angs[0] * 2, -2, 0.9, 0, Math.PI * 2); g.arc(2.4 + angs[0] * 2, -2, 0.9, 0, Math.PI * 2); g.fill();
+    return (bonePileSprites[look] = c);
+}
+// 骸骨本身畫在地上（怪與召喚物底下）
+export function drawBonePiles() {
+    for (const b of gameState.bonePiles) {
+        if (!inView(b)) continue;
+        const s = BONE_PILE_SIZE;
+        ctx.globalAlpha = Math.min(1, b.life / BONE_PILE.fade) * 0.9;
+        ctx.drawImage(bonePileSprite(b.look), b.x - s / 2, b.y - s / 2, s, s);
+    }
+    ctx.globalAlpha = 1;
+}
+// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，光點從新星的範圍邊緣收進法師身上、腳下的光越來越亮，
+// 範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。新星是時間到就放，蓄力讓人看得到「快放了」。
+// 畫在最上層：骷髏多半死在首領腳下，骸骨被首領的身體蓋住，光要透出來才看得出來
+const NOVA_CHARGE_TIME = 0.8, NOVA_CHARGE_MOTES = 14, NOVA_CHARGE_TAIL = 14;
+const NOVA_CHARGE_GLOW = '#CE93D8', NOVA_CHARGE_MOTE = '#F3E5F5';
+const BONE_MOTES = 3, BONE_MOTE_RISE = 26;
+export function drawNovaCharge() {
+    const p = gameState.player, cd = gameState.ultCooldown;
+    if (runClass() !== 'necro' || !hasUlt() || !p || !p.isAlive || gameState.betweenWaves || cd <= 0 || cd > NOVA_CHARGE_TIME) return;
+    const k = 1 - cd / NOVA_CHARGE_TIME;
+    ctx.save();
+    const gs = 24 + 46 * k;
+    ctx.globalAlpha = 0.2 + 0.6 * k;
+    ctx.drawImage(getGlowSprite(NOVA_CHARGE_GLOW), p.pos.x - gs, p.pos.y - gs, gs * 2, gs * 2);
+    // 光點順著螺旋收進來，身後拖一小段尾巴
+    const R = novaRadius(), r = R * (1 - k * k) + 6;
+    ctx.strokeStyle = NOVA_CHARGE_MOTE;
+    ctx.fillStyle = NOVA_CHARGE_MOTE;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < NOVA_CHARGE_MOTES; i++) {
+        const a = i / NOVA_CHARGE_MOTES * Math.PI * 2 + k * 2;
+        const x = p.pos.x + Math.cos(a) * r, y = p.pos.y + Math.sin(a) * r;
+        const tx = p.pos.x + Math.cos(a - 0.25) * (r + NOVA_CHARGE_TAIL), ty = p.pos.y + Math.sin(a - 0.25) * (r + NOVA_CHARGE_TAIL);
+        ctx.globalAlpha = 0.35 + 0.65 * k;
+        ctx.lineWidth = 1.5 + 2 * k;
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 2 + 2 * k, 0, Math.PI * 2); ctx.fill();
+    }
+    const reach = boneReach(), rSq = reach * reach, pulse = 0.5 + 0.5 * Math.sin(worldTime * 12);
+    ctx.fillStyle = BONE_BLAST_LIGHT;
+    for (const b of bl('corpseBlast') ? gameState.bonePiles : []) {
+        if (!inView(b) || distanceSq(b, p.pos) > rSq) continue;
+        const alpha = Math.min(1, b.life / BONE_PILE.fade), s = BONE_PILE_SIZE;
+        ctx.globalAlpha = alpha * (0.3 + 0.4 * k + 0.2 * pulse);
+        ctx.drawImage(getGlowSprite(BONE_PILE_GLOW), b.x - s, b.y - s, s * 2, s * 2);
+        for (let i = 0; i < BONE_MOTES; i++) {
+            const ph = (worldTime * 1.6 + i / BONE_MOTES + b.look * 0.21) % 1;
+            ctx.globalAlpha = alpha * (1 - ph) * 0.9;
+            ctx.beginPath(); ctx.arc(b.x + (i - 1) * 5, b.y - ph * BONE_MOTE_RISE, 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+

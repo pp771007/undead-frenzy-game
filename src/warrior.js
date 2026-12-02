@@ -6,9 +6,11 @@
 import { getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
-import { BLESSINGS, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, UNIT_TYPES, addShake, afterDelay, bl, blessVal, classDef, classMeta, drawShaped, getGlowSprite, getMoveVector, getProjectileFromPool, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, onSummonDeath, pct, rareLv, stats, summonCap, unitCardId } from './game.js';
+import { BLESSINGS, DUO_SCHOOL, FALL_SHOT, FallingShotEffect, META_SUMMON_HP, OPTIONAL_ART, RELIC_TYPES, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, UNIT_TYPES, addShake, afterDelay, bl, blessVal, classDef, classMeta, drawShaped, getGlowSprite, getMoveVector, getProjectileFromPool, getSurvivedWaves, getVisualEffectFromPool, getWaveStatMultiplier, pct, rareLv, stats, summonCap, unitCardId } from './game.js';
+import { onSummonDeath } from './corpse.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
-import { BossMonster, addWorldFx } from './bosses.js';
+import { BossMonster } from './bosses.js';
+import { addWorldFx } from './worldfx.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { Monster } from './monsters.js';
 import { Sfx } from './sfx.js';
