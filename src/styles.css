@@ -9,6 +9,8 @@
     /* 小字壓在戰場上：四邊 1px 描邊＋一點落影。單純往下 2px 的陰影在小字上會像重影 */
     --text-outline: 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 1px 0 var(--ink), 0 -1px 0 var(--ink), 0 2px 2px rgba(0, 0, 0, 0.5);
     --soul: #7ff0f0;
+    /* 選了之後會多出來的那一段（祝福卡的進度條）：跟已經有的金色分開，一眼看得出還沒拿 */
+    --gain: #8fcf5a;
     --blood: #e04848;
     --panel-top: #2f2342;
     --panel-bottom: #1b1426;
@@ -1790,7 +1792,7 @@ body.world-frozen #hud * {
     position: absolute;
     top: 0;
     bottom: 0;
-    background: var(--gold);
+    background: var(--gain);
     animation: blink 0.8s infinite alternate;
 }
 
