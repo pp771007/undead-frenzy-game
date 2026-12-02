@@ -61,11 +61,6 @@ function rays(cx, cy, r1, r2, n, color, w = 3) {
     return `<path d="${d}" stroke="${color}" stroke-width="${w}"/>`;
 }
 function sparks(list, color = C.gold) { return list.map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.35, 4)}" fill="${color}" stroke-width="2"/>`).join(''); }
-function pips(n, y, color = C.gold) {
-    let s = '';
-    for (let i = 0; i < n; i++) { const x = 32 + (i - (n - 1) / 2) * 9; s += `<circle cx="${x}" cy="${y}" r="3.4" fill="${color}" stroke-width="2.5"/>`; }
-    return s;
-}
 
 const ACHV_ICON_BODIES = {
     // ---- 征途：一路走下去的景象，從日出到最後的長夜 ----
