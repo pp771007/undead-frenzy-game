@@ -1,6 +1,7 @@
 // 粒子、飄字、畫面震動：戰場上一閃即逝的小回饋
 import { CONFIG } from './config.js';
 import { gameState, meta } from './state.js';
+import { spriteCache } from './view.js';
 
 // ---------- 粒子 / 飄字 / 震動 ----------
 // 粒子畫成圓形光點，中心偏白、往外柔和淡出：實心方塊一多就像馬賽克。
@@ -8,7 +9,7 @@ import { gameState, meta } from './state.js';
 const SPARK_PX = 24;
 export const SPARK_DRAW_SCALE = 2.2;   // 光點有柔邊，要畫得比 size 大一點，看起來才一樣大
 export const SPARK_END_SIZE = 0.35;    // 消失前縮到原本的幾成
-const sparkCache = new Map();
+const sparkCache = spriteCache();
 export function getSparkSprite(color) {
     let c = sparkCache.get(color);
     if (c) return c;

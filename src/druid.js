@@ -10,7 +10,7 @@ import { frameNo, gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
-import { inView } from './view.js';
+import { inView, spriteOnce } from './view.js';
 import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { getSurvivedWaves, updateUI } from './hud.js';
@@ -596,7 +596,6 @@ const BRAMBLE_VINES = [
     { segs: [[[17, 25], [19, 18], [28, 18], [26, 10]], [[26, 10], [25, 4], [19, 4], [20, 9]]], thorns: [[0, 0.35, 1], [0, 0.72, 1], [1, 0.35, 1], [0, 0.55, -1]] },
     { segs: [[[15, 25], [15, 18], [12, 13], [15, 8]], [[15, 8], [17, 5], [16, 3], [15, 2]]], thorns: [[0, 0.3, 1], [0, 0.6, -1], [0, 0.9, 1]], tipThorn: true },
 ];
-let brambleSprite = null;
 function bezierAt(P, t) {
     const u = 1 - t;
     const x = u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0];
@@ -616,8 +615,7 @@ function brambleThorn(g, x, y, tx, ty, nx, ny, len, half) {
     g.closePath();
     g.fillStyle = BRAMBLE_THORN; g.fill(); g.lineWidth = 1.1; g.stroke();
 }
-function getBrambleSprite() {
-    if (brambleSprite) return brambleSprite;
+const getBrambleSprite = spriteOnce(() => {
     const c = document.createElement('canvas');
     c.width = BRAMBLE_W * BRAMBLE_RES; c.height = BRAMBLE_H * BRAMBLE_RES;
     const g = c.getContext('2d');
@@ -651,9 +649,8 @@ function getBrambleSprite() {
             brambleThorn(g, e.x, e.y, -e.ty, e.tx, e.tx, e.ty, 3.2, 1.5);
         }
     }
-    brambleSprite = c;
     return c;
-}
+});
 function drawBramble(ctx, img, x, y, sx, sy) {
     ctx.save();
     ctx.translate(x, y); ctx.scale(sx, sy);

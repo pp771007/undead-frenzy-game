@@ -3,7 +3,7 @@ import { SaveStore } from './storage.js';
 import { ICON_SVGS, iconHtml, preloadIconImages } from './icons.js';
 import { registerServiceWorker, showVersion } from './app-update.js';
 import { gameState, meta } from './state.js';
-import { camera, canvas, ctx, view } from './view.js';
+import { camera, canvas, clearSpriteCaches, ctx, view } from './view.js';
 import { Sfx } from './sfx.js';
 import { drawGame, measureHudTop, roundRect, setScreenTransform } from './render.js';
 import { SAVE_KEY, copyRunLogs, leaveToTitleFromPause, renderRunLogBtn, resetGame, setupNewRun, showPauseTab, togglePause, updateGame } from './runlog.js';
@@ -17,6 +17,7 @@ import { buildRareBlessings, buildSummonBlessings, buildUltBlessings } from './b
 import { META_KEY, loadMeta, renderAchievements, saveMeta, setAchvClassTab, setAchvTab } from './meta.js';
 import { resizeCanvas, uiElements } from './camera.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, drawOutlinedText } from './canvas-text.js';
+import { setAuraLayer } from './sprites.js';
 
 // 單一一條 rAF 迴圈一直跑，依目前畫面決定要更新什麼
 export let animationFrameId = null;
@@ -379,6 +380,15 @@ function handleVisibilityChange() {
     }
 }
 
+// 顯示晶片重置後（見 view.js 的 spriteCache）：事先畫好的貼圖全部重畫；暫停中、選祝福時迴圈不會自己重畫，補畫一次。
+// 光環圖層是隔幾格才重畫，停住時格數不前進，也要丟掉重建
+function handleCanvasRestored() {
+    clearSpriteCaches();
+    setAuraLayer(null);
+    frozenFrameDrawn = false;
+    if (appScreen === 'playing') drawGame();
+}
+
 function hydrateIcons() {
     document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = ICON_SVGS[el.dataset.icon] || ''; });
 }
@@ -446,6 +456,7 @@ function init() {
     canvas.addEventListener('pointerleave', handleCanvasPointerUp);
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    canvas.addEventListener('contextrestored', handleCanvasRestored);
     window.addEventListener('popstate', handleBackButton);
 
     // 按鍵音統一在這裡：任何按鈕一按下就響（按下不是放開，手感才即時）；停用的鈕放「不行」

@@ -3,7 +3,7 @@ import { getIconImage } from './icons.js';
 import { CONFIG, designWave } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
-import { ctx } from './view.js';
+import { ctx, spriteCache } from './view.js';
 import { spawnFloatText } from './fx.js';
 import { Sfx } from './sfx.js';
 import { devHooks } from './state.js';
@@ -22,9 +22,10 @@ import { getGlowSprite } from './sprites.js';
 // draw 在以中心為原點、朝右、單位是世界單位的座標系裡畫。跟彗星一樣事先轉好 BOLT_DIRECTIONS 個方向，畫的時候直接貼
 export const SHAPE_SPRITES = {};
 export const SHAPE_OUTLINE = '#1b1424';
-const shapeDirSprites = {};
+const shapeDirSprites = spriteCache();
 function getShapeSprite(name, i) {
-    const list = shapeDirSprites[name] || (shapeDirSprites[name] = []);
+    let list = shapeDirSprites.get(name);
+    if (!list) shapeDirSprites.set(name, list = []);
     if (list[i]) return list[i];
     const S = SHAPE_SPRITES[name], k = BOLT_SPRITE_PX_PER_UNIT;
     const a = i / BOLT_DIRECTIONS * Math.PI * 2, cos = Math.cos(a), sin = Math.sin(a);
@@ -91,9 +92,9 @@ export const BOLT_STYLES = {
 };
 // 預先畫好一整顆朝右的彗星：拖尾是一串越來越小、越來越淡的光暈（只有光、不帶描邊，疊起來才不會一節一節），
 // 最前面是光暈＋描邊彈體。畫面上幾十顆同時飛，每顆每格只貼一張圖
-const boltSprites = {};
+const boltSprites = spriteCache();
 export function getBoltSprite(style) {
-    if (boltSprites[style]) return boltSprites[style];
+    if (boltSprites.has(style)) return boltSprites.get(style);
     const S = BOLT_STYLES[style];
     const k = BOLT_SPRITE_PX_PER_UNIT;
     const G = 64, gc = G / 2;
@@ -130,7 +131,7 @@ export function getBoltSprite(style) {
     g.beginPath(); g.arc(hx, hy, r * 0.55, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#FFFFFF';
     g.beginPath(); g.arc(hx - r * 0.3, hy - r * 0.3, r * 0.22, 0, Math.PI * 2); g.fill();
-    boltSprites[style] = c;
+    boltSprites.set(style, c);
     return c;
 }
 
@@ -203,7 +204,7 @@ export class SoulOrb {
         }
     }
     draw(ctx) {
-        if (!orbSprite || orbSpriteFor !== currencyIcon()) buildOrbSprites();
+        const { body: orbSprite, glow: orbGlowSprite } = getOrbSprites();
         const flying = this.attracted && this.pullTime > 0;
         // 越靠近法師越小，像被吸進身體裡
         const shrink = flying ? Math.max(0.35, Math.min(1, this.dist / 45)) : 1;
@@ -242,18 +243,24 @@ function orbSize(value) { return ORB_SIZE_BASE + Math.min(ORB_SIZE_BONUS_MAX, va
 const ORB_SPRITE_PX = 48;
 const ORB_TRAIL_GHOSTS = 3;
 const ORB_TRAIL_STEP = 0.014;
-export let orbSprite = null, orbGlowSprite = null, orbSpriteFor = null;
 const SOUL_ORB_GLOW = [77, 208, 225];
-function buildOrbSprites() {
-    orbSpriteFor = currencyIcon();
-    const icon = getIconImage(orbSpriteFor);
+// 每種貨幣圖示一組：{ body 球本體, glow 光暈 }
+const orbSprites = spriteCache();
+export function getOrbSprites() {
+    const iconName = currencyIcon();
+    let o = orbSprites.get(iconName);
+    if (!o) orbSprites.set(iconName, o = buildOrbSprites(iconName));
+    return o;
+}
+function buildOrbSprites(iconName) {
+    const icon = getIconImage(iconName);
     const [cr, cg, cb] = (classDef().currency && classDef().currency.glow) || SOUL_ORB_GLOW;
-    orbSprite = document.createElement('canvas');
+    const orbSprite = document.createElement('canvas');
     orbSprite.width = orbSprite.height = ORB_SPRITE_PX;
     const g = orbSprite.getContext('2d');
     if (icon) g.drawImage(icon, 0, 0, ORB_SPRITE_PX, ORB_SPRITE_PX);
     else { g.fillStyle = '#E0F7FA'; g.beginPath(); g.arc(ORB_SPRITE_PX / 2, ORB_SPRITE_PX / 2, ORB_SPRITE_PX / 3, 0, Math.PI * 2); g.fill(); }
-    orbGlowSprite = document.createElement('canvas');
+    const orbGlowSprite = document.createElement('canvas');
     orbGlowSprite.width = orbGlowSprite.height = ORB_SPRITE_PX;
     const gg = orbGlowSprite.getContext('2d');
     const r = ORB_SPRITE_PX / 2;
@@ -263,6 +270,7 @@ function buildOrbSprites() {
     grad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
     gg.fillStyle = grad;
     gg.fillRect(0, 0, ORB_SPRITE_PX, ORB_SPRITE_PX);
+    return { body: orbSprite, glow: orbGlowSprite };
 }
 
 // 地上的經驗球最多這麼多顆：波與波之間不會自動收回，邊跑邊打的職業（精靈）不回頭撿的話一局會堆到幾千顆、畫面越來越卡。

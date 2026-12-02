@@ -1,6 +1,6 @@
 // 縮好尺寸的貼圖快取：受擊閃白、精英金光、腐屍綠、光暈
 import { frameNo, gameState } from './state.js';
-import { CULL_MARGIN, camera, ctx, view } from './view.js';
+import { CULL_MARGIN, camera, ctx, spriteCache, view } from './view.js';
 import { GRID_KEY_STRIDE } from './spatial.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 
@@ -10,12 +10,12 @@ import { TEXT_OUTLINE } from './canvas-text.js';
 export const SPRITE_RES = 2;
 // 震畫面的位移；單位直接 setTransform 時要加上它
 export const drawOffset = { x: 0, y: 0 };
-const spriteCache = new Map();
+const scaledCache = spriteCache();
 // flipped = 預先畫好朝左的版本：畫的時候不用每隻切換翻轉矩陣（數千隻時那個狀態切換會讓畫布整個卡住）
 export function getSprite(img, w, h, tint = null, strength = 0, flipped = false) {
     const cw = Math.max(1, Math.ceil(w * SPRITE_RES)), ch = Math.max(1, Math.ceil(h * SPRITE_RES));
     const key = `${img.src}|${cw}x${ch}|${tint}|${strength}|${flipped}`;
-    let c = spriteCache.get(key);
+    let c = scaledCache.get(key);
     if (c) return c;
     c = document.createElement('canvas');
     c.width = cw; c.height = ch;
@@ -30,12 +30,12 @@ export function getSprite(img, w, h, tint = null, strength = 0, flipped = false)
         g.fillStyle = tint;
         g.fillRect(0, 0, cw, ch);
     }
-    spriteCache.set(key, c);
+    scaledCache.set(key, c);
     return c;
 }
 
 // 怨靈光環：幾百隻怨靈每格各自產生大面積漸層很貴，同一個半徑畫一次存起來重複貼
-const auraCache = new Map();
+const auraCache = spriteCache();
 export function getAuraSprite(color, radius, innerRadius) {
     const r = Math.ceil(radius);
     const key = `${color}|${r}`;
@@ -58,7 +58,7 @@ export function getAuraSprite(color, radius, innerRadius) {
 
 // 中間實心、往外淡掉的光暈（精英詞綴用）；跟怨靈的中空光環一樣按顏色畫一次存起來
 const GLOW_SPRITE_SIZE = 64;
-const glowCache = new Map();
+const glowCache = spriteCache();
 export function getGlowSprite(color) {
     let c = glowCache.get(color);
     if (c) return c;
@@ -78,7 +78,7 @@ export function getGlowSprite(color) {
 
 // 分裂光球、狂暴火星：光暈＋本體事先合成一張，每顆每格只貼一次（精英潮時場上可能有上百隻精英）
 const AFFIX_SPRITE_PX = 48;
-const affixOrbCache = new Map();
+const affixOrbCache = spriteCache();
 export function getAffixOrbSprite(color) {
     let c = affixOrbCache.get(color);
     if (c) return c;
@@ -96,7 +96,7 @@ export function getAffixOrbSprite(color) {
     affixOrbCache.set(color, c);
     return c;
 }
-const emberCache = new Map();
+const emberCache = spriteCache();
 export function getEmberSprite(glowColor) {
     let c = emberCache.get(glowColor);
     if (c) return c;

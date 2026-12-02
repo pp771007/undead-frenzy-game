@@ -11,7 +11,7 @@ import { recordHeroHit, showGameOver } from './runlog.js';
 import { appScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
-import { orbGlowSprite } from './projectiles.js';
+import { getOrbSprites } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
 import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
@@ -176,10 +176,10 @@ export class Player extends GameObject {
     draw(ctx) {
         const cls = classDef();
         if (this.isAlive && cls.drawHeroUnder) cls.drawHeroUnder(ctx, this);
-        if (this.isAlive && this.absorbGlow > 0 && orbGlowSprite) {
+        if (this.isAlive && this.absorbGlow > 0) {
             const g = 70 + this.absorbGlow * 20;
             ctx.globalAlpha = Math.min(1, this.absorbGlow) * 0.75;
-            ctx.drawImage(orbGlowSprite, this.pos.x - g / 2, this.pos.y - g / 2, g, g);
+            ctx.drawImage(getOrbSprites().glow,this.pos.x - g / 2, this.pos.y - g / 2, g, g);
             ctx.globalAlpha = 1;
         }
         const alpha = this.isAlive && cls.heroAlpha ? cls.heroAlpha() : 1;
