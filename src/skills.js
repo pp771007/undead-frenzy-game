@@ -345,7 +345,7 @@ function novaBlast() {
             if (m.isAlive) return;
             novaKills++;
             gameState.run.novaBest = Math.max(gameState.run.novaBest, novaKills);
-            // 傳說「連環新星」：炸死一隻冷卻就少一點，腳下的冷卻圈當場跳格
+            // 傳說「連環新星」：炸死一隻冷卻就少一點，範圍圈上的引信當場往前跳
             if (bl('novaChain')) gameState.ultCooldown = Math.max(0, gameState.ultCooldown - NOVA_CHAIN_PER_KILL);
         });
     });

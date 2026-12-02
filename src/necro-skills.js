@@ -201,7 +201,7 @@ export function drawNecroWorld(ctx) {
 }
 
 // ---------- 魂蝕（死靈術）：魂彈打中同一隻怪疊層，疊滿炸開 ----------
-// 層數畫成怪腳下一圈青色的格子（跟主角腳下新星冷卻圈同一種「一格一格亮」的讀法），滿了整隻怪炸出一團魂火
+// 層數畫成怪腳下一圈青色的格子（一格一格亮，數得出還差幾層），滿了整隻怪炸出一團魂火
 const SOUL_ROT_RING = { pad: 5, squash: 0.45, gap: 0.35, width: 3, dim: 'rgba(0, 96, 100, 0.55)', lit: '#7FF0F0' };
 const SOUL_ROT_BURST = { r0: 6, r1: 38, life: 0.35, width: 6, sparks: 16 };
 function soulRotHit(m, dmg) {
@@ -357,50 +357,39 @@ export function drawBoneWard(ctx, p, front) {
     ctx.globalAlpha = 1;
 }
 
-// ---------- 新星範圍：學會新星後，主角身邊一直有一圈虛線標出新星打得到的最遠處 ----------
-// 畫在地面層（怪、經驗球底下），淡到不搶畫面；虛線慢慢轉，看得出是跟著主角的範圍而不是地上的東西。冥域讓它跟著變大
+// ---------- 新星範圍＋冷卻：學會新星後，主角身邊一直有一圈虛線標出新星打得到的最遠處 ----------
+// 冷卻就是沿著這圈燒的引信：從腳尖那側（正下方）順時針把虛線點成實線，燒滿一圈新星就炸開。
+// 冷卻不另外畫一圈在腳下：兩個圈講同一件事，眼睛要在兩處之間跳；而且只有這一圈的半徑是真的範圍。
+// 畫在地面層（怪、經驗球底下），淡到不搶畫面；虛線慢慢轉，看得出是跟著主角的範圍而不是地上的東西。冥域讓它跟著變大。
+// 最後一秒的變亮、火花、圈內急閃在 drawNovaCharge（畫在最上層）
 const NOVA_RANGE = { alpha: 0.55, width: 2.5, dash: [10, 8], spin: 12, color: '#CE93D8' };
+const NOVA_FUSE = { alpha: 0.75, width: 3, color: '#E1BEE7', spark: 18, sparkAlpha: 0.7 };
+export const NOVA_FUSE_START = Math.PI / 2;
+// 引信燒到哪（0～1）：冷卻走了幾成
+export function novaFuseProgress() {
+    const max = gameState.ultCooldownMax || 1;
+    return 1 - Math.min(1, Math.max(0, gameState.ultCooldown) / max);
+}
 export function drawNovaRange(ctx) {
     const p = gameState.player;
     if (!hasUlt() || !p || !p.isAlive) return;
+    const R = novaRadius(), head = NOVA_FUSE_START + Math.PI * 2 * novaFuseProgress();
     ctx.save();
     ctx.globalAlpha = NOVA_RANGE.alpha;
     ctx.strokeStyle = NOVA_RANGE.color;
     ctx.lineWidth = NOVA_RANGE.width;
     ctx.setLineDash(NOVA_RANGE.dash);
     ctx.lineDashOffset = -worldTime * NOVA_RANGE.spin;
-    ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, novaRadius(), 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
-}
-
-// ---------- 新星冷卻：主角腳下一圈魔法陣，一格一秒 ----------
-// 每過一秒亮一格，還剩幾格暗的就是還要等幾秒（只畫一條連續的圈的話，看得出「快好了」但數不出幾秒）。
-// 從正前方（腳尖）順時針亮起，最後幾格在主角身後；冷卻剩最後一秒整圈亮起來，同時 drawNovaCharge 沿新星範圍燒一圈引信，燒滿就炸開
-export const NOVA_GAUGE = { rx: 27, ry: 10, drop: 0.36, gap: 0.26, base: 8, seg: 4 };
-const NOVA_GAUGE_COLORS = { base: 'rgba(15, 8, 24, 0.6)', dim: '#4A2F5C', lit: '#E1BEE7', glow: 'rgba(206, 147, 216, 0.45)', ready: '#FFFFFF' };
-export function drawNovaGauge(ctx, p) {
-    if (!hasUlt()) return;
-    const max = gameState.ultCooldownMax || 1, cd = Math.max(0, gameState.ultCooldown);
-    const n = Math.max(1, Math.round(max)), elapsed = (1 - cd / max) * n;
-    const cx = p.pos.x, cy = p.pos.y + p.imageHeight * NOVA_GAUGE.drop, G = NOVA_GAUGE;
-    const ready = cd <= 1;
-    const step = Math.PI * 2 / n, a0 = Math.PI / 2;
-    ctx.save();
+    ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = NOVA_GAUGE_COLORS.base; ctx.lineWidth = G.base;
-    ctx.beginPath(); ctx.ellipse(cx, cy, G.rx, G.ry, 0, 0, Math.PI * 2); ctx.stroke();
-    for (let i = 0; i < n; i++) {
-        const s = a0 + i * step + G.gap / 2, e = a0 + (i + 1) * step - G.gap / 2;
-        const k = ready ? 1 : Math.max(0, Math.min(1, elapsed - i));
-        ctx.strokeStyle = NOVA_GAUGE_COLORS.dim; ctx.lineWidth = G.seg;
-        ctx.beginPath(); ctx.ellipse(cx, cy, G.rx, G.ry, 0, s, e); ctx.stroke();
-        if (k <= 0) continue;
-        const end = s + (e - s) * k;
-        ctx.strokeStyle = NOVA_GAUGE_COLORS.glow; ctx.lineWidth = G.seg + 4;
-        ctx.beginPath(); ctx.ellipse(cx, cy, G.rx, G.ry, 0, s, end); ctx.stroke();
-        ctx.strokeStyle = ready ? NOVA_GAUGE_COLORS.ready : NOVA_GAUGE_COLORS.lit; ctx.lineWidth = G.seg;
-        ctx.beginPath(); ctx.ellipse(cx, cy, G.rx, G.ry, 0, s, end); ctx.stroke();
-    }
+    ctx.globalAlpha = NOVA_FUSE.alpha;
+    ctx.strokeStyle = NOVA_FUSE.color;
+    ctx.lineWidth = NOVA_FUSE.width;
+    ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, R, NOVA_FUSE_START, head); ctx.stroke();
+    const s = NOVA_FUSE.spark;
+    ctx.globalAlpha = NOVA_FUSE.sparkAlpha;
+    ctx.drawImage(getGlowSprite(NOVA_FUSE.color), p.pos.x + Math.cos(head) * R - s / 2, p.pos.y + Math.sin(head) * R - s / 2, s, s);
     ctx.restore();
 }
 

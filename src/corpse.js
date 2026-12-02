@@ -14,7 +14,7 @@ import { BLESSINGS, BONE_BURST_RADIUS, bl, hasUlt } from './blessings.js';
 import { getNovaDamage, novaRadius } from './meta.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
-import { NOVA_GAUGE } from './necro-skills.js';
+import { NOVA_FUSE_START, novaFuseProgress } from './necro-skills.js';
 
 // 傳說「骸骨爆裂」：骷髏陣亡時炸一圈
 export function boneBurst(s) {
@@ -132,12 +132,14 @@ export function drawBonePiles() {
     }
     ctx.globalAlpha = 1;
 }
-// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，新星範圍那圈虛線（drawNovaRange）從腳尖那側順時針被點成實線，像引信燒一圈，
-// 前端一顆火花，燒滿一圈的那一刻新星炸開；圈內鋪一層淡紫、越閃越急，點亮的那段圈往上冒光點。
-// 腳下的冷卻圈（drawNovaGauge）光暈越來越強、冒出一圈往上的細光柱。範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。
+// 新星蓄力：冷卻剩最後 NOVA_CHARGE_TIME 秒，沿新星範圍燒的引信（drawNovaRange）變亮、前端火花變大，燒滿一圈的那一刻新星炸開；
+// 圈內鋪一層淡紫、越閃越急，點亮的那段圈往上冒光點。
+// 腳下一團光暈越來越強、冒出一圈往上的細光柱（正在施法）。範圍裡的骸骨跟著發光、往上冒光點（這一發會引爆它們）。
 // 蓄力畫面裡不准出現半徑會變的圈：往內收的光環會被眼睛當成範圍，看不出新星到底打得到多遠。
 // 畫在最上層：骷髏多半死在首領腳下，骸骨被首領的身體蓋住，光要透出來才看得出來；
 // 圈後半（主角身後）的光柱畫淡一點，不然會像插在主角身上
+// 腳下光柱圍成的橢圓：多寬、多扁、從主角中心往下多少（主角圖高的幾成）
+const NOVA_FEET = { rx: 27, ry: 10, drop: 0.36 };
 const NOVA_CHARGE_TIME = 1, NOVA_CHARGE_PILLARS = 14, NOVA_PILLAR_H = 48, NOVA_PILLAR_BACK_ALPHA = 0.35;
 const NOVA_CHARGE_GLOW = '#CE93D8', NOVA_CHARGE_LIGHT = '255, 255, 255', NOVA_CHARGE_HALO = '206, 147, 216';
 // 引信：火花多大；圈內閃爍從每秒 FLASH_START 次加速到 FLASH_START + 2 × FLASH_ACCEL 次；點亮那段往上冒的光點幾顆、多大、飄多高
@@ -147,10 +149,10 @@ const BONE_MOTES = 3, BONE_MOTE_RISE = 26;
 export function drawNovaCharge() {
     const p = gameState.player, cd = gameState.ultCooldown;
     if (runClass() !== 'necro' || !hasUlt() || !p || !p.isAlive || gameState.betweenWaves || cd <= 0 || cd > NOVA_CHARGE_TIME) return;
-    const k = 1 - cd / NOVA_CHARGE_TIME, G = NOVA_GAUGE;
+    const k = 1 - cd / NOVA_CHARGE_TIME, G = NOVA_FEET;
     const cx = p.pos.x, cy = p.pos.y + p.imageHeight * G.drop;
     ctx.save();
-    // 圈的光暈：壓扁成跟冷卻圈一樣的橢圓
+    // 腳下的光暈：壓扁成跟光柱一樣的橢圓
     ctx.save();
     ctx.translate(cx, cy); ctx.scale(1, G.ry / G.rx);
     const gs = G.rx * (1.6 + 0.6 * k);
@@ -163,25 +165,25 @@ export function drawNovaCharge() {
     ctx.globalAlpha = 0.06 + 0.1 * k + 0.1 * k * flash;
     ctx.fillStyle = NOVA_CHARGE_GLOW;
     ctx.beginPath(); ctx.arc(px, py, R, 0, Math.PI * 2); ctx.fill();
-    // 引信：從腳尖那側（正下方）順時針點亮，跟腳下冷卻圈亮起的方向一樣
-    const a0 = Math.PI / 2, head = a0 + Math.PI * 2 * k;
+    // 引信：drawNovaRange 已經燒到這裡，最後一秒在上面再疊一層亮的
+    const a0 = NOVA_FUSE_START, fuse = novaFuseProgress(), head = a0 + Math.PI * 2 * fuse;
     ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.7 + 0.3 * k;
+    ctx.globalAlpha = k;
     ctx.strokeStyle = `rgba(${NOVA_CHARGE_HALO}, 0.75)`; ctx.lineWidth = 12;
     ctx.beginPath(); ctx.arc(px, py, R, a0, head); ctx.stroke();
     ctx.strokeStyle = `rgba(${NOVA_CHARGE_LIGHT}, 1)`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(px, py, R, a0, head); ctx.stroke();
-    const spark = NOVA_FUSE_SPARK * (0.85 + 0.3 * flash);
+    const spark = NOVA_FUSE_SPARK * (0.5 + 0.5 * k) * (0.85 + 0.3 * flash);
     ctx.globalAlpha = 1;
     ctx.drawImage(getGlowSprite(NOVA_RISE_MOTE), px + Math.cos(head) * R - spark / 2, py + Math.sin(head) * R - spark / 2, spark, spark);
     // 點亮的那段圈往上冒光點：只往上飄、不往內外跑，圈的大小才不會被帶偏
     const mote = getGlowSprite(NOVA_RISE_MOTE);
     for (let i = 0; i < NOVA_RISE_MOTES; i++) {
         const t = i / NOVA_RISE_MOTES;
-        if (t > k) break;
+        if (t > fuse) break;
         const a = a0 + Math.PI * 2 * t, ph = (worldTime * 1.8 + ((i * 7) % 11) / 11) % 1;
         const s = NOVA_RISE_MOTE_SIZE * (1 - 0.5 * ph);
-        ctx.globalAlpha = (1 - ph) * 0.85;
+        ctx.globalAlpha = (1 - ph) * 0.85 * k;
         ctx.drawImage(mote, px + Math.cos(a) * R - s / 2, py + Math.sin(a) * R - ph * NOVA_RISE_H - s / 2, s, s);
     }
     // 光柱：圈上等距的點往上冒，越接近放出越高越亮，高低錯開一點。外面一層紫色光暈、中間一條白芯
