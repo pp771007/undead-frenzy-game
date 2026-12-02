@@ -10,6 +10,11 @@ import { CULL_MARGIN, camera, canvas, ctx, inView, view } from './view.js';
 import { AVOID_RECALC_FRAMES, GRID_CELL, GRID_KEY_STRIDE, MAX_AVOID_NEIGHBORS, MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES, MONSTER_SEEK_MAX, TARGET_SEARCH_FRAMES, eyeTargetCounts, monsterGrid, nextAvoidSlot, rebuildEyeTargetCounts, summonCoarseGrid, summonGrid, wraithGrid } from './spatial.js';
 import { SPARK_DRAW_SCALE, SPARK_END_SIZE, ambientEffectCap, getSparkSprite, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
+import { GameObject } from './entity.js';
+import { ArmoredMeleeMonster, BasicMeleeMonster, BloaterMonster, FRENZY_EMBER_COLOR, FastMeleeMonster, Monster, monsterLook } from './monsters.js';
+import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect, DeathFadeEffect, ExplosionEffect, SlashEffect, TimedEffect } from './effects.js';
+import { BOSS_ARMOR_COLOR, BOSS_BREAK_COLOR, BOSS_FIGHT, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, BossMonster, COLOSSUS_DUST, ColossusBoss, DragonBoss, HunterBoss, LichBoss, PlagueBoss, WORLD_FX_RING_EASE, addWorldFx, boneShards, drawBossMarks, drawWorldFx, getBossClass, updateBossMarks, updateWorldFx } from './bosses.js';
+import { ABSORB_GLOW_PER_ORB, EyeMonster, OVERTIME_COLOR, OVERTIME_NAME, OVERTIME_SHAKE, Player, STRAGGLER_MAX, SkeletonWarrior, SummonUnit, Wraith, drawOvertimeOverlay, heroPenaltyScale, overtimeMult, overtimeShowing, spawnOvertimeEmbers, warnHero } from './units.js';
 
 
 // ---------- 畫面與鏡頭：畫布鋪滿整個螢幕，鏡頭跟著法師，地圖無限延伸 ----------
@@ -166,15 +171,15 @@ export const uiElements = {
 };
 
 // ---------- 祝福（每 3 波 / 首領波三選一，可疊層）；圖示名稱 = 祝福 id（icons.js） ----------
-const CLEAVE_RADIUS = 35;
+export const CLEAVE_RADIUS = 35;
 // 破綻凝視：被眼魔打中後幾秒內骷髏打牠比較痛
-const WEAK_GAZE_TIME = 3;
+export const WEAK_GAZE_TIME = 3;
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
-const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
+export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
 // 傳說「黑洞新星」：吸多遠的怪（× 新星範圍）、吸的速度、吸完幾秒後才炸
 const BLACK_HOLE_REACH = 1.8, BLACK_HOLE_PULL = 420, BLACK_HOLE_DELAY = 0.45;
 // 雙流派「冥火骨兵」：冥火範圍、傷害是那一擊的幾成；「靈視」機率；「哀魂新星」傷害是新星的幾成
-const GHOSTFIRE_RADIUS = 30, GHOSTFIRE_SHARE = 0.5, SOUL_GAZE_CHANCE = 0.25, WAILING_NOVA_SHARE = 0.4;
+export const GHOSTFIRE_RADIUS = 30, GHOSTFIRE_SHARE = 0.5, SOUL_GAZE_CHANCE = 0.25, WAILING_NOVA_SHARE = 0.4;
 export const pct = (v) => `${Math.round(v * 100)}%`;
 // 全軍通用的祝福（骷髏、怨靈、眼魔都吃）：卡片標「全軍」、不算進任何流派、抽卡不加權。
 // 堅甲、嗜魂不歸骷髏流派：說明寫的是「召喚物」，掛骷髏頭像會讓人以為只對骷髏有效
@@ -249,7 +254,7 @@ function blessIcon(id) { return BLESSINGS[id].icon || id; }
 // 稀有祝福與傳說的實際數值（SCHOOLS、BLESSINGS 的說明文字跟著這裡寫）。
 // 稀有、傳說都要是「玩法變了」：一張卡只講一件事，不拿一般祝福的數字或別張卡拼起來（見 SCHOOLS 上面的說明）
 // 斬首（骷髏）：砍到血量剩這個比例以下的怪直接倒下
-const SKEL_EXECUTE_HP = 0.2;
+export const SKEL_EXECUTE_HP = 0.2;
 // 魂彈分裂（法師）：分裂幾顆、每顆幾成傷害、找多遠內的怪
 const RES_SOUL_SPLIT = 3, RES_SOUL_SPLIT_SHARE = 0.5, RES_SOUL_SPLIT_RANGE = 140;
 // 冥鏈（怨靈）：每隻怨靈連到最近的那隻（太遠不連）；鏈上的怪每秒吃怨靈爆炸傷害的幾成，每 WRAITH_CHAIN_TICK 秒結算一次
@@ -259,7 +264,7 @@ const WRAITH_CHAIN_RANGE = 260, WRAITH_CHAIN_DPS = 0.6, WRAITH_CHAIN_TICK = 0.25
 const SOUL_SHOCK_EVERY = 30, SOUL_SHOCK_RADIUS = 110, SOUL_SHOCK_HP = 0.25, SOUL_SHOCK_BOSS_HP = 0.03;
 // 眼魔的稀有祝福「死光」：每攻擊 EYE_RAY_EVERY 次多射一道直線光束，線上的怪每隻吃 EYE_RAY_DAMAGE 倍攻擊（見 fireDeathRay）。
 // 眼魔流派已經有「多射一發」「彈射」「炸開」，貫穿一整條線是另一種形狀，不是把那幾張再拼一次
-const EYE_RAY_EVERY = 3, EYE_RAY_DAMAGE = 3, EYE_RAY_LENGTH = 320, EYE_RAY_HALF_WIDTH = 10;
+export const EYE_RAY_EVERY = 3, EYE_RAY_DAMAGE = 3, EYE_RAY_LENGTH = 320, EYE_RAY_HALF_WIDTH = 10;
 export const SCHOOLS = {
     skel: { name: '骷髏', img: 'skeleton_warrior.webp', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒（首領不會）` }] },
     eye: { name: '眼魔', img: 'eye_monster.webp', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
@@ -354,7 +359,7 @@ const SCHOOL_EVERY_STACK = 0.95;
 function summonEvery(type, n) { return summonCardDef(type).every * (classDef().cardGrowth ? SCHOOL_EVERY_STACK : SUMMON_EVERY_STACK) ** (n - 1) * (1 - classMeta('summonRefill')); }
 // 成長全看卡片的職業（cardGrowth）：那種兵流派的卡第二張起，每多一張，那種兵的攻擊、血量再乘 1 + SUMMON_STAT_STEP（寫在卡上）
 const SUMMON_STAT_STEP = 0.2;
-function unitCardMult(type) {
+export function unitCardMult(type) {
     const n = unitStacks(type);
     return classDef().cardGrowth && n > 1 ? (1 + SUMMON_STAT_STEP) ** (n - 1) : 1;
 }
@@ -424,8 +429,8 @@ function buildRareBlessings() {
     }
 }
 // 傳說的細部數值（說明文字只講會影響選擇的那一個數）
-const GIANT_STAT_MULT = 3;
-const GIANT_SCALE_MULT = 1.6;
+export const GIANT_STAT_MULT = 3;
+export const GIANT_SCALE_MULT = 1.6;
 // 一般波次的三選一也有這個機率出一張傳說（首領波則是保證一張）
 const BONE_BURST_RADIUS = 40;
 
@@ -520,24 +525,24 @@ function migrateMetaTable(m) {
 // 比其他倖存者遊戲的新手（一局一半左右，約第 22～27 波）晚太多，失敗一局要花十幾分鐘，循環太慢
 // 加滿在第 15／25 波、攻擊 ×2.4 時又太早太硬（會挑祝福的機器人沒強化 0/7 通關、有人第 9 波就倒）；
 // 第 18／28 波、×2.3／×2.1 時亂挑祝福也有 4/14 通關。取兩者中間，再細的差距已經小於機器人一局一局的雜訊
-const MONSTER_ATK_RAMP = { from: 3, full: 16, mult: 2.35 };
-const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 2.25 };
+export const MONSTER_ATK_RAMP = { from: 3, full: 16, mult: 2.35 };
+export const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 2.25 };
 // 首領要是每 10 波那一輪的高峰：量過的首領波反而比旁邊的波輕鬆（大軍幾秒就把首領磨掉）。
 // 照第幾隻首領加：第一隻只加一點（第一局要打得過它），越後面加越多
-const BOSS_HP_PER_TIER = 0.25;
-const BOSS_ATK_PER_TIER = 0.1;
+export const BOSS_HP_PER_TIER = 0.25;
+export const BOSS_ATK_PER_TIER = 0.1;
 // 職業的 monsterPressure 乘在加成幅度上：同一套加成下，主角能長到兩千血的職業（武僧、戰士）沒強化照樣通關，
 // 靠大軍的死靈法師卻在中期整支軍隊被磨光，同一條曲線對不同職業差太多。用機器人（會挑同流派的祝福）一個職業一個職業量出來
 // 回傳這一波怪物的倍率（1 = 不加）
-function monsterRamp(wave, ramp) {
+export function monsterRamp(wave, ramp) {
     const t = Math.min(1, Math.max(0, (wave - ramp.from) / (ramp.full - ramp.from)));
     return 1 + (ramp.mult - 1) * t * (classDef().monsterPressure || 1);
 }
 // 倒下復活：復活時血量回幾成、身邊的怪推多遠、之後幾秒不會受傷
-const REVIVE_HP = 0.5;
-const REVIVE_PUSH_RADIUS = 160;
-const REVIVE_PUSH_DIST = 140;
-const REVIVE_SHIELD_SECONDS = 2.5;
+export const REVIVE_HP = 0.5;
+export const REVIVE_PUSH_RADIUS = 160;
+export const REVIVE_PUSH_DIST = 140;
+export const REVIVE_SHIELD_SECONDS = 2.5;
 // 前幾局就要買得起有感的強化（第一局倒在二十幾波大約拿 100 多），不要農很久才有戰力
 const CRYSTALS_PER_WAVE = 4;
 const CRYSTALS_PER_BOSS = 15;
@@ -648,9 +653,9 @@ const ACHV_LAST_STAND = 0.1;
 const ACHV_STEADY = 0.5;
 const ACHV_FLAWLESS_WAVE = 20;
 // 首領戰有登場、護甲（每階至少 5 秒）、換階段，最快也要二十幾秒：「閃電戰」以 40 秒為準
-const ACHV_BLITZ_SECONDS = 40;
+export const ACHV_BLITZ_SECONDS = 40;
 // 前兩隻首領自動遊玩都能無傷、20 秒內打倒：這兩個挑戰從這一波的首領起才算
-const ACHV_BOSS_CHALLENGE_WAVE = 30;
+export const ACHV_BOSS_CHALLENGE_WAVE = 30;
 const ACHV_LEGENDS = 3;
 const ACHV_BOSS_TOTAL = 25;
 // 精英潮一波就是幾十隻精英，一局打完會超過一千隻
@@ -1108,7 +1113,7 @@ function getRandomPositionOutsideView() {
         default: return { x: left, y: randomInRange(top, bottom) };
     }
 }
-function getRandomSpawnPosNearPlayer(radius = 30) {
+export function getRandomSpawnPosNearPlayer(radius = 30) {
     const angle = Math.random() * Math.PI * 2;
     const distance = Math.random() * radius;
     const c = gameState.player ? gameState.player.pos : { x: 0, y: 0 };
@@ -1123,7 +1128,7 @@ const SPRITE_RES = 2;
 const drawOffset = { x: 0, y: 0 };
 const spriteCache = new Map();
 // flipped = 預先畫好朝左的版本：畫的時候不用每隻切換翻轉矩陣（數千隻時那個狀態切換會讓畫布整個卡住）
-function getSprite(img, w, h, tint = null, strength = 0, flipped = false) {
+export function getSprite(img, w, h, tint = null, strength = 0, flipped = false) {
     const cw = Math.max(1, Math.ceil(w * SPRITE_RES)), ch = Math.max(1, Math.ceil(h * SPRITE_RES));
     const key = `${img.src}|${cw}x${ch}|${tint}|${strength}|${flipped}`;
     let c = spriteCache.get(key);
@@ -1147,7 +1152,7 @@ function getSprite(img, w, h, tint = null, strength = 0, flipped = false) {
 
 // 怨靈光環：幾百隻怨靈每格各自產生大面積漸層很貴，同一個半徑畫一次存起來重複貼
 const auraCache = new Map();
-function getAuraSprite(color, radius, innerRadius) {
+export function getAuraSprite(color, radius, innerRadius) {
     const r = Math.ceil(radius);
     const key = `${color}|${r}`;
     let c = auraCache.get(key);
@@ -1190,7 +1195,7 @@ export function getGlowSprite(color) {
 // 分裂光球、狂暴火星：光暈＋本體事先合成一張，每顆每格只貼一次（精英潮時場上可能有上百隻精英）
 const AFFIX_SPRITE_PX = 48;
 const affixOrbCache = new Map();
-function getAffixOrbSprite(color) {
+export function getAffixOrbSprite(color) {
     let c = affixOrbCache.get(color);
     if (c) return c;
     const S = AFFIX_SPRITE_PX, m = S / 2, r = S / 6;   // 貼的時候是 6 倍球半徑見方
@@ -1208,7 +1213,7 @@ function getAffixOrbSprite(color) {
     return c;
 }
 const emberCache = new Map();
-function getEmberSprite(glowColor) {
+export function getEmberSprite(glowColor) {
     let c = emberCache.get(glowColor);
     if (c) return c;
     const S = AFFIX_SPRITE_PX, q = S / 4;   // 貼的時候是 4 倍火星邊長見方，亮點佔中間 1/4
@@ -1272,7 +1277,7 @@ function renderAuraLayer() {
 
 // ---------- 畫布上的字：跟 HTML 介面同一套黑暗奇幻襯線字，深色粗描邊 ----------
 const CANVAS_FONT_FAMILY = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
-const TEXT_OUTLINE = '#0e0a14';
+export const TEXT_OUTLINE = '#0e0a14';
 const TEXT_OUTLINE_MAX = 11;
 function canvasFont(size, weight = 900) {
     return `${weight} ${size}px ${CANVAS_FONT_FAMILY}`;
@@ -1297,7 +1302,7 @@ export function tidyNumbers(text) {
     devHooks.onTidy?.(text);
     return typeof text === 'string' && text.includes('.') ? text.replace(LONG_DECIMAL, n => String(Math.round(Number(n)))) : text;
 }
-function drawIconLabel(iconName, text, x, y, size, color, align = 'center') {
+export function drawIconLabel(iconName, text, x, y, size, color, align = 'center') {
     text = tidyNumbers(text);
     const img = iconName ? getIconImage(iconName) : null;
     const iconSize = img ? size * 1.3 : 0;
@@ -1317,1058 +1322,6 @@ export function addShake(amount) {
     gameState.shake = Math.min(14, Math.max(gameState.shake, amount));
 }
 
-
-class GameObject {
-    constructor(x, y, radius, color, imageName = null, imgScaleMultiplier = 2.5) {
-        this.pos = { x, y };
-        this.radius = radius;
-        this.color = color;
-        this.isAlive = true;
-        this.id = `go_${Date.now()}_${Math.random()}`;
-        this.facingDirection = 1;
-        // 一定要有初值：批次繪製用 `hitFlash <= 0` 跳過，undefined 會被當成「正在閃白」
-        this.hitFlash = 0;
-        this.image = imageName && images[imageName] ? images[imageName] : null;
-        this.imgScaleMultiplier = imgScaleMultiplier;
-        this.imageWidth = this.image ? this.radius * this.imgScaleMultiplier : this.radius * 2;
-        this.imageHeight = this.image ? this.radius * this.imgScaleMultiplier : this.radius * 2;
-        if (this.image && this.image.naturalWidth > 0) {
-            this.imageHeight = this.imageWidth * (this.image.naturalHeight / this.image.naturalWidth);
-        }
-    }
-
-    draw(ctx) {
-        if (!this.isAlive) return;
-
-        if (this.image) {
-            const s = this.drawScale || 1;
-            const w = this.imageWidth * s, h = this.imageHeight * s;
-            // 上千隻時每隻 save/restore、切換矩陣、查貼圖表都很貴：左右兩張貼圖預先備好、存在自己身上，直接貼
-            const flipped = this.facingDirection < 0;
-            const x = this.pos.x - w / 2, y = this.pos.y - h / 2;
-            ctx.drawImage(this.getCachedSprite(flipped), x, y, w, h);
-            if (this.hitFlash > 0) {
-                ctx.globalAlpha = Math.min(1, this.hitFlash / CONFIG.visuals.hitFlashDuration) * 0.85;
-                ctx.drawImage(this.getFlashSprite(flipped), x, y, w, h);
-                ctx.globalAlpha = 1;
-            }
-        } else {
-            ctx.fillStyle = this.color;
-            ctx.beginPath();
-            ctx.arc(this.pos.x, this.pos.y, this.radius, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        this.drawHealthBar(ctx);
-    }
-
-    drawHealthBar(ctx) {
-        if (this.isAlive && typeof this.currentHealth === 'number' && typeof this.maxHealth === 'number' && this.currentHealth < this.maxHealth) {
-            const barWidth = this.radius * 1.6;
-            const barHeight = 4;
-            const barYOffset = this.imageHeight ? this.imageHeight * 0.5 + 5 : this.radius + 5;
-            const barX = this.pos.x - barWidth / 2;
-            const barY = this.pos.y - barYOffset;
-            const healthPercent = this.currentHealth / this.maxHealth;
-
-            ctx.fillStyle = '#555';
-            ctx.fillRect(barX, barY, barWidth, barHeight);
-            ctx.fillStyle = healthPercent > 0.5 ? '#4CAF50' : (healthPercent > 0.2 ? '#FFC107' : '#F44336');
-            ctx.fillRect(barX, barY, barWidth * healthPercent, barHeight);
-            ctx.strokeStyle = '#222';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(barX, barY, barWidth, barHeight);
-        }
-    }
-
-
-    update(deltaTime) { }
-
-    // 上千隻每格都會呼叫：直接比對欄位，不要每次組字串當鍵
-    getCachedSprite(flipped) {
-        if (this._spriteTint !== this.tint || this._spriteStrength !== this.tintStrength || this._spriteW !== this.imageWidth) {
-            this._sprites = [
-                getSprite(this.image, this.imageWidth, this.imageHeight, this.tint, this.tintStrength || 0.45, false),
-                getSprite(this.image, this.imageWidth, this.imageHeight, this.tint, this.tintStrength || 0.45, true),
-            ];
-            this._spriteTint = this.tint;
-            this._spriteStrength = this.tintStrength;
-            this._spriteW = this.imageWidth;
-            this._flashSprites = null;
-        }
-        return this._sprites[flipped ? 1 : 0];
-    }
-    getFlashSprite(flipped) {
-        if (!this._flashSprites) {
-            this._flashSprites = [
-                getSprite(this.image, this.imageWidth, this.imageHeight, '#FFFFFF', 1, false),
-                getSprite(this.image, this.imageWidth, this.imageHeight, '#FFFFFF', 1, true),
-            ];
-        }
-        return this._flashSprites[flipped ? 1 : 0];
-    }
-
-    tickFlash(deltaTime) {
-        if (this.hitFlash > 0) this.hitFlash -= deltaTime;
-    }
-
-    updateFacingDirection(moveX) {
-        if (moveX > 0.1) {
-            this.facingDirection = 1;
-        } else if (moveX < -0.1) {
-            this.facingDirection = -1;
-        }
-    }
-}
-
-// 扣血後白色殘影每秒縮短的比例；低於這個比例血條閃紅
-const PLAYER_HP_TRAIL_SPEED = 0.6;
-const PLAYER_HP_LOW = 0.3;
-const PLAYER_MAX_HIT_RATIO = 0.4;
-// 沒有預警的普攻（狼、疾行屍、石像鬼…）打主角，一下最多扣最大生命的這個比例：危險要來自「看得到一群怪圍上來」，
-// 不是一隻怪咬一口就掉四成。量過：沒強化的機器人被秒殺的局，死前 3 秒多半是一兩隻疾行屍／狼一下打滿 PLAYER_MAX_HIT_RATIO。
-// 後期怪物攻擊照樣變高（大軍一樣會被磨），只是主角要被一群同時咬才會倒；有預警的招式（首領、刺客、地刺）不受這個限制。
-// 這個上限是一大塊難度：0.1～0.15 時躲在大軍後面的職業（亡靈法師、刺客、精靈）沒強化也常常通關，
-// 而加怪物攻擊、血量補不回來（只會磨大軍，碰不到主角）。0.2 = 至少被咬五下才倒
-const MELEE_HERO_HIT_RATIO = 0.2;
-// 詛咒的「怪物攻擊 +X%」「主角血量 -X%」也要作用在上面兩個上限上：
-// 上限固定時，後期怪物攻擊早就超過上限，+30% 乘上去還是被壓回 20%；主角血量少三成，上限（最大血量的 20%）也跟著小三成，
-// 一樣被咬 5 下才倒 —— 兩種代價後期都等於沒有。所以上限 × 怪物攻擊倍率 ÷ 主角血量倍率（例：血債 20% → 26%，約 4 下倒）。
-// 刺客、首領大招、血瞳、蝙蝠、屍蟲、毒池對主角是「最大生命的固定比例」，原本兩種懲罰都碰不到（主角主要就是被這些打死的），也乘同一個倍率（heroPenaltyScale）。
-// 疊太多時封頂在 HERO_HIT_CAP_MAX，不會一下就倒
-const HERO_HIT_CAP_MAX = { melee: 0.35, any: 0.6 };
-// 招式瞄準主角時響預警音：pos/radius 給了就只在主角站在範圍裡時響（打大軍不吵）
-function warnHero(pos = null, radius = 0) {
-    const p = gameState.player;
-    if (!p || !p.isAlive) return;
-    if (pos && distanceSq(p.pos, pos) > radius * radius) return;
-    Sfx.play('aimWarn');
-}
-function heroPenaltyScale() {
-    const m = runMods();
-    return m.atkMult / m.mageHpMult;
-}
-function heroHitCap(ratio, max) {
-    return Math.min(max, ratio * heroPenaltyScale());
-}
-// 吸到靈魂時法師身上的光暈：每吸一顆加一點，每秒淡掉這麼多
-const ABSORB_GLOW_PER_ORB = 0.35;
-const ABSORB_GLOW_DECAY = 2.5;
-
-const boltTargets = [];
-export class Player extends GameObject {
-    constructor(x, y) {
-        const config = CONFIG.player, H = classDef().hero;
-        super(x, y, config.radius, config.color, H.imageName, config.imgScaleMultiplier);
-        this.maxHealth = H.baseHealth;
-        this.currentHealth = this.maxHealth;
-        this.moveSpeed = H.moveSpeed;
-        this.hpTrail = 1;
-        this.absorbGlow = 0;
-        this.boltT = 0;
-        this.castGlow = 0;
-    }
-    // 法杖頂端（世界座標）：靈魂彈從這裡射出、施法時這裡閃光。圖朝右時杖在右手邊，朝左就鏡像
-    staffTip() {
-        return { x: this.pos.x + this.facingDirection * this.imageWidth * MAGE_STAFF_TIP_X, y: this.pos.y - this.imageHeight * MAGE_STAFF_TIP_Y };
-    }
-    shootBolt(deltaTime) {
-        this.boltT -= deltaTime;
-        if (this.boltT > 0) return;
-        const P = CONFIG.player;
-        // 一次射幾顆就挑最近的幾隻，各打一隻（靈魂連射）
-        const shots = 1 + blessVal('soulVolley');
-        const rSq = P.boltRange * P.boltRange;
-        boltTargets.length = 0;
-        monsterGrid.forEachInRadius(this.pos, P.boltRange, m => {
-            if (!m.isAlive) return;
-            const d = distanceSq(this.pos, m.pos);
-            if (d <= rSq) boltTargets.push({ m, d });
-        });
-        if (!boltTargets.length) return;
-        if (boltTargets.length > shots) boltTargets.sort((a, b) => a.d - b.d);
-        this.boltT = P.boltInterval;
-        const dmg = P.boltDamage * (1 + blessVal('soulBlade'));
-        const tip = this.staffTip();
-        const n = Math.min(shots, boltTargets.length);
-        for (let i = 0; i < n; i++) {
-            const pr = getProjectileFromPool();
-            pr.init(tip.x, tip.y, boltTargets[i].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null, 0, bl('soulfire') > 0);
-            // 多發時扇形散開、一發時隨機偏一點，再由追蹤彎回目標：看起來是「放出去的魂」而不是直線射擊
-            const spread = n > 1 ? (i / (n - 1) - 0.5) * SOUL_BOLT_FAN * 2 : randomInRange(-SOUL_BOLT_WOBBLE, SOUL_BOLT_WOBBLE);
-            const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
-            pr.direction = { x: d.x * c - d.y * s, y: d.x * s + d.y * c };
-            pr.homing = true;
-            gameState.projectiles.push(pr);
-        }
-        this.castGlow = 1;
-        spawnParticles(tip.x, tip.y, SOUL_BOLT_GLOW, 5, 70, 0.3, 2.5);
-        Sfx.play('mageBolt');
-    }
-    update(deltaTime, moveVec) {
-        if (!this.isAlive) return;
-        this.tickFlash(deltaTime);
-        const ratio = this.currentHealth / this.maxHealth;
-        this.hpTrail = ratio > this.hpTrail ? ratio : Math.max(ratio, this.hpTrail - PLAYER_HP_TRAIL_SPEED * deltaTime);
-        this.absorbGlow = Math.max(0, this.absorbGlow - ABSORB_GLOW_DECAY * deltaTime);
-        const cls = classDef();
-        this.moveSpeed = cls.hero.moveSpeed * (1 + blessVal('shadowStep') + metaVal('moveSpeed')) * (cls.heroSpeedMult ? cls.heroSpeedMult() : 1);
-        this.castGlow = Math.max(0, this.castGlow - CAST_GLOW_DECAY * deltaTime);
-        const moveX = moveVec.x * this.moveSpeed * deltaTime;
-        const moveY = moveVec.y * this.moveSpeed * deltaTime;
-        this.pos.x += moveX;
-        this.pos.y += moveY;
-
-        this.updateFacingDirection(moveVec.x);
-        classDef().attack(this, deltaTime);
-    }
-    // source：打這一下的怪（毒池則是丟毒的那隻），陣亡畫面要寫是誰殺的
-    takeDamage(amount, source = null) {
-        if (!this.isAlive || gameState.reviveShield > 0) return;
-        // 單一下傷害封頂：滿血不會被一下秒掉（後期精英腐屍一爆就超過法師血量），死亡要來自看得到的壓力
-        const cls = classDef();
-        if (cls.heroDamageTakenMult) amount *= cls.heroDamageTakenMult();
-        if (gameState.wardTimer > 0) amount *= ALTAR_EFFECTS.ward.mult;
-        const lost = Math.min(amount, this.maxHealth * heroHitCap(PLAYER_MAX_HIT_RATIO, HERO_HIT_CAP_MAX.any), this.currentHealth);
-        this.currentHealth -= lost;
-        if (cls.onHeroHurt && lost > 0) cls.onHeroHurt(lost / this.maxHealth);
-        this.currentHealth = Math.max(0, Math.round(this.currentHealth));
-        if (lost > 0) recordHeroHit(lost / this.maxHealth, source, this.currentHealth / this.maxHealth);
-        const run = gameState.run;
-        run.hits++;
-        run.flags.waveHit = true;
-        run.minHp = Math.min(run.minHp, this.currentHealth / this.maxHealth);
-        this.hitFlash = CONFIG.visuals.hitFlashDuration;
-        gameState.hurtFlash = CONFIG.visuals.hurtFlashDuration;
-        addShake(4);
-        Sfx.play('hurt');
-        if (this.currentHealth <= 0 && !(cls.preventDeath && cls.preventDeath()) && !this.revive()) {
-            gameState.killedBy = source;
-            this.die();
-        }
-        updateUI();
-    }
-    // 局外的「倒下復活」：倒下時用掉一次，血回一半、把身邊的怪推開，幾秒內不會再受傷
-    revive() {
-        if (!(gameState.revivesLeft > 0)) return false;
-        gameState.revivesLeft--;
-        this.currentHealth = Math.round(this.maxHealth * REVIVE_HP);
-        gameState.reviveShield = REVIVE_SHIELD_SECONDS;
-        for (const m of gameState.monsters) {
-            const dx = m.pos.x - this.pos.x, dy = m.pos.y - this.pos.y, d = Math.hypot(dx, dy);
-            if (!m.isAlive || d > REVIVE_PUSH_RADIUS || d === 0) continue;
-            m.pos.x += dx / d * REVIVE_PUSH_DIST;
-            m.pos.y += dy / d * REVIVE_PUSH_DIST;
-        }
-        gameState.visualEffects.push(new NovaEffect({ x: this.pos.x, y: this.pos.y }, REVIVE_PUSH_RADIUS, REVIVE_EFFECT_COLORS));
-        showBanner({ text: META_UPGRADES.revive.name, sub: '倒下了，又站了起來', color: '#FFE082', life: CONFIG.wave.bannerDuration, icon: 'revive' });
-        addShake(10);
-        Sfx.play('victory');
-        return true;
-    }
-    draw(ctx) {
-        const cls = classDef();
-        if (this.isAlive && cls.drawHeroUnder) cls.drawHeroUnder(ctx, this);
-        if (this.isAlive && this.absorbGlow > 0 && orbGlowSprite) {
-            const g = 70 + this.absorbGlow * 20;
-            ctx.globalAlpha = Math.min(1, this.absorbGlow) * 0.75;
-            ctx.drawImage(orbGlowSprite, this.pos.x - g / 2, this.pos.y - g / 2, g, g);
-            ctx.globalAlpha = 1;
-        }
-        const alpha = this.isAlive && cls.heroAlpha ? cls.heroAlpha() : 1;
-        if (alpha < 1) ctx.globalAlpha = alpha;
-        super.draw(ctx);
-        ctx.globalAlpha = 1;
-        // 施法瞬間杖頭亮一下
-        if (this.isAlive && this.castGlow > 0) {
-            const tip = this.staffTip(), g = CAST_GLOW_SIZE * (0.6 + 0.4 * this.castGlow);
-            ctx.globalAlpha = this.castGlow;
-            ctx.drawImage(getGlowSprite(SOUL_BOLT_GLOW), tip.x - g / 2, tip.y - g / 2, g, g);
-            ctx.globalAlpha = 1;
-        }
-    }
-    // 法師的血條一直貼在腳下：眼睛本來就盯著法師，不用另外去看角落
-    drawHealthBar(ctx) {
-        if (!this.isAlive) return;
-        ctx.globalAlpha = 1;
-        const w = 38, h = 6;
-        const x = this.pos.x - w / 2, y = this.pos.y + this.imageHeight * 0.5 + 1;
-        const ratio = Math.max(0, this.currentHealth / this.maxHealth);
-        ctx.fillStyle = 'rgba(14, 10, 20, 0.85)';
-        roundRect(x - 1.5, y - 1.5, w + 3, h + 3, 3);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-        if (this.hpTrail > ratio) ctx.fillRect(x, y, w * this.hpTrail, h);
-        const low = ratio <= PLAYER_HP_LOW;
-        ctx.fillStyle = ratio > 0.5 ? '#66BB6A' : (low ? '#EF5350' : '#FFCA28');
-        if (low) ctx.globalAlpha = 0.6 + 0.4 * Math.sin(worldTime * 1000 / 90);
-        ctx.fillRect(x, y, w * ratio, h);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-        ctx.fillRect(x, y, w * ratio, h * 0.4);
-        const cls = classDef();
-        if (cls.drawHero) cls.drawHero(ctx, this);
-    }
-    die() {
-        this.isAlive = false;
-        gameState.gameOver = true;
-        Sfx.play('gameover');
-        showGameOver();
-    }
-    getSummonPosition() {
-        const direction = normalizeVector(getMoveVector());
-        const spawnDist = (this.imageWidth ? this.imageWidth / 2 : this.radius) + 15;
-        let spawnX = this.pos.x + spawnDist;
-        let spawnY = this.pos.y;
-        if (direction.x !== 0 || direction.y !== 0) {
-            spawnX = this.pos.x - direction.x * spawnDist;
-            spawnY = this.pos.y - direction.y * spawnDist;
-        } else {
-            spawnX = this.pos.x - this.facingDirection * spawnDist;
-            spawnY = this.pos.y;
-        }
-
-        return { x: spawnX + randomInRange(-SUMMON_SPAWN_JITTER, SUMMON_SPAWN_JITTER), y: spawnY + randomInRange(-SUMMON_SPAWN_JITTER, SUMMON_SPAWN_JITTER) };
-    }
-}
-
-export class SummonUnit extends GameObject {
-    constructor(x, y, config, level, playerTransform) {
-        super(x, y, config.radius, config.color, config.imageName, config.imgScaleMultiplier);
-        this.config = config;
-        this.playerTransform = playerTransform;
-        this.level = level;
-        this.attackCooldown = 0;
-        this.target = null;
-        this.isReturning = false;
-        this.applyLevelStats();
-        this.currentHealth = this.maxHealth;
-        this.wanderTimer = randomInRange(config.wanderIntervalMin * 0.5, config.wanderIntervalMax * 0.5);
-        this.wanderTargetPos = { ...this.pos };
-        this.isWandering = false;
-        this.buffedMoveSpeedMultiplier = 1.0;
-        this.buffedAttackSpeedMultiplier = 1.0;
-
-        if (this.config.type === 'Wraith') {
-            this.isRetreatingToPlayer = false;
-        }
-        if (this.config.type === 'EyeMonster') {
-            this.isRetreatingFromMonster = false;
-        }
-    }
-
-    // 拿到祝福時重算數值，血量照比例保留
-    refreshStats() {
-        const ratio = this.maxHealth > 0 ? this.currentHealth / this.maxHealth : 1;
-        this.computeStats();
-        this.currentHealth = Math.max(1, Math.round(this.maxHealth * ratio));
-    }
-
-    applyLevelStats() {
-        this.computeStats();
-        this.applyLevelHealthGain();
-    }
-
-    computeStats() {
-        const type = this.config.type;
-        const multiplier = (1 + this.level * this.config.upgradeBonus) * unitCardMult(type);
-        this.maxHealth = Math.round(this.config.baseHealth * multiplier * (1 + blessVal('boneArmor')) * (1 + classMeta('summonHp')));
-        let attack = (this.config.baseAttack > 0) ? (this.config.baseAttack * multiplier) : 0;
-        if (type === 'SkeletonWarrior') attack *= 1 + blessVal('boneBlade');
-        this.attack = attack;
-        this.attackSpeed = this.config.attackSpeed * (type === 'EyeMonster' ? 1 + blessVal('frenzyEye') : 1);
-        this.moveSpeed = this.config.moveSpeed * (type === 'SkeletonWarrior' ? 1 + blessVal('swiftBones') : 1);
-
-        if (this.config.type === 'EyeMonster') {
-            this.attackRange = this.config.attackRange + this.level * this.config.attackRangeUpgrade;
-        } else {
-            this.attackRange = this.config.attackRange;
-        }
-        this.attackRangeSq = this.attackRange * this.attackRange;
-
-        if (this.config.type === 'Wraith') {
-            this.slowRadius = Math.min(this.config.slowRadiusMax, this.config.slowRadiusBase + (this.level * this.config.slowRadiusUpgrade));
-            this.slowAmount = this.config.slowAmountBase + (this.level * this.config.slowAmountUpgrade);
-            this.slowAmount = Math.min(this.slowAmount, this.config.slowAmountMax);
-            this.slowRadiusSq = this.slowRadius * this.slowRadius;
-            this.buffRadius = this.slowRadius;
-            this.buffRadiusSq = this.slowRadiusSq;
-        } else {
-            this.slowRadius = 0;
-            this.slowAmount = 0;
-            this.buffRadius = 0;
-            this.buffRadiusSq = 0;
-        }
-
-        this.tint = null;
-        this.tintStrength = 0;
-        this.drawScale = 1;
-        // 傳說「巨骨」召出來的巨人：算在數值裡，選別的祝福重算時才不會被洗掉
-        if (this.giant) {
-            this.maxHealth *= GIANT_STAT_MULT;
-            this.attack *= GIANT_STAT_MULT;
-            this.drawScale *= GIANT_SCALE_MULT;
-        }
-
-        this.maxHealth = Math.round(this.maxHealth);
-    }
-
-    applyLevelHealthGain() {
-        if (this.currentHealth > 0 && this.level > 0 && this.config.upgradeBonus > 0) {
-            const healthGainPerLevel = Math.round(this.config.baseHealth * this.config.upgradeBonus);
-            if (healthGainPerLevel > 0) {
-                this.currentHealth += healthGainPerLevel;
-            }
-        }
-        this.currentHealth = Math.round(Math.min(this.currentHealth, this.maxHealth));
-    }
-
-    healFromDamage(dealt) {
-        const ls = blessVal('lifesteal');
-        if (ls > 0 && this.isAlive) this.currentHealth = Math.min(this.maxHealth, this.currentHealth + dealt * ls);
-    }
-
-    update(deltaTime, monsters, otherSummons, player) {
-        if (!this.isAlive) return;
-        this.tickFlash(deltaTime);
-
-        this.applyWraithBuff();
-
-        if (this.attackCooldown > 0) { this.attackCooldown -= deltaTime * (gameState.frenzyTimer > 0 ? CONFIG.nova.frenzyAttackRate : 1); }
-
-        if (this.config.type === 'EyeMonster') {
-            this.isRetreatingFromMonster = monsterGrid.anyWithin(this.pos, this.config.retreatCheckDistance);
-        } else {
-            this.isRetreatingFromMonster = false;
-        }
-
-        if (this.config.type === 'Wraith') {
-            let monsterInRangeForAura = monsterGrid.anyWithinShared(this.pos, this.slowRadius);
-            this.isRetreatingToPlayer = monsterInRangeForAura;
-            if (this.isRetreatingToPlayer) {
-                this.target = null;
-                this.isReturning = false;
-            }
-        }
-
-        const searchR = summonSearchRadius(this.config);
-        if (this.target && (!this.target.isAlive || distanceSq(this.pos, this.target.pos) > searchR * searchR * 1.5)) {
-            this.target = null;
-        }
-
-        // 附近沒怪時不用每格重找（閒著的大軍每格掃一次很貴），每 TARGET_SEARCH_FRAMES 格找一次
-        if (this.searchSlot === undefined) this.searchSlot = nextAvoidSlot() % TARGET_SEARCH_FRAMES;
-        const searchThisFrame = (frameNo + this.searchSlot) % TARGET_SEARCH_FRAMES === 0;
-        if (!this.target && searchThisFrame && !this.isRetreatingFromMonster && !this.isRetreatingToPlayer) {
-            if (this.config.type === 'EyeMonster') {
-                this.target = this.findBestTarget(monsters, otherSummons);
-                if (this.target) eyeTargetCounts.set(this.target, (eyeTargetCounts.get(this.target) || 0) + 1);
-            } else if (this.config.type !== 'Wraith') {
-                this.target = this.findNearestMonster();
-            }
-            if (this.target) {
-                this.isReturning = false;
-                this.isWandering = false;
-            }
-        }
-
-        if (!this.target && !this.isRetreatingFromMonster && !this.isRetreatingToPlayer) {
-            const distToPlayerSq = distanceSq(this.pos, this.playerTransform.pos);
-            const returnDist = this.idleReturnDist();
-            const returnDistSq = returnDist * returnDist;
-            if (distToPlayerSq > returnDistSq * 1.5) {
-                this.isReturning = true;
-                this.isWandering = false;
-            }
-            else if (this.isReturning && distToPlayerSq < returnDistSq * 0.8) {
-                this.isReturning = false;
-            }
-        } else if (this.target || this.isRetreatingFromMonster || this.isRetreatingToPlayer) {
-            this.isReturning = false;
-        }
-
-        let moveDirection = { x: 0, y: 0 };
-        let currentMoveSpeed = this.moveSpeed * this.buffedMoveSpeedMultiplier;
-        // 地圖無限大、法師比多數召喚物快：離太遠就加速追上，遠到出了畫面就直接傳送回身邊，
-        // 不然法師一路往前走，大軍會被甩在後面、法師一個人被圍
-        const distToPlayerSq = distanceSq(this.pos, this.playerTransform.pos);
-        if (distToPlayerSq > SUMMON_TELEPORT_DIST * SUMMON_TELEPORT_DIST && !inView(this.pos)) {
-            const p = getRandomSpawnPosNearPlayer(SUMMON_TELEPORT_SCATTER);
-            this.pos.x = p.x; this.pos.y = p.y;
-            this.target = null;
-            if (gameState.particles.length < particleCap()) spawnParticles(p.x, p.y, '#7E57C2', 4, 50, 0.4);
-        } else if (distToPlayerSq > SUMMON_CATCHUP_DIST * SUMMON_CATCHUP_DIST && !this.target) {
-            currentMoveSpeed *= SUMMON_CATCHUP_MULT;
-        }
-        let isIdle = true;
-        let moveX = 0;
-        let moveY = 0;
-
-
-        if (this.isRetreatingFromMonster && this.config.type === 'EyeMonster') {
-            isIdle = false;
-            const directionToPlayer = normalizeVector({ x: this.playerTransform.pos.x - this.pos.x, y: this.playerTransform.pos.y - this.pos.y });
-            moveDirection = directionToPlayer;
-            currentMoveSpeed *= this.config.retreatSpeedFactor;
-            this.target = null;
-        } else if (this.isRetreatingToPlayer && this.config.type === 'Wraith') {
-            isIdle = false;
-            const directionToPlayer = normalizeVector({ x: this.playerTransform.pos.x - this.pos.x, y: this.playerTransform.pos.y - this.pos.y });
-            moveDirection = directionToPlayer;
-            currentMoveSpeed *= this.config.retreatSpeedFactor;
-        }
-        else if (this.target) {
-            isIdle = false;
-            const targetDistSq = distanceSq(this.pos, this.target.pos);
-            const engageRangeSq = this.attackRangeSq;
-            if (targetDistSq > engageRangeSq * 0.95) {
-                moveDirection = normalizeVector({ x: this.target.pos.x - this.pos.x, y: this.target.pos.y - this.pos.y });
-            } else {
-                moveDirection = { x: 0, y: 0 };
-            }
-        }
-        else if (this.isReturning) {
-            isIdle = false;
-            const playerPos = this.playerTransform.pos;
-            const distToPlayerSq = distanceSq(this.pos, playerPos);
-            const returnDist = this.idleReturnDist();
-            const returnThresholdSq = returnDist * returnDist;
-            if (distToPlayerSq > returnThresholdSq * 0.5) {
-                moveDirection = normalizeVector({ x: playerPos.x - this.pos.x, y: playerPos.y - this.pos.y });
-            } else {
-                this.isReturning = false;
-                moveDirection = { x: 0, y: 0 };
-            }
-        }
-
-        const avoidanceVector = this.cachedAvoidance(player);
-
-        let finalMove = { x: moveDirection.x * currentMoveSpeed, y: moveDirection.y * currentMoveSpeed };
-
-        const isActivelyMoving = this.target || this.isRetreatingFromMonster || this.isRetreatingToPlayer;
-        if (!isActivelyMoving && (this.isReturning || this.isWandering)) {
-            finalMove.x = finalMove.x * 0.5 + avoidanceVector.x;
-            finalMove.y = finalMove.y * 0.5 + avoidanceVector.y;
-        } else {
-            finalMove.x += avoidanceVector.x;
-            finalMove.y += avoidanceVector.y;
-        }
-        // 閒著時一直輕輕往法師拉、再被彼此推開：大軍以法師為中心散成一圈。
-        // 不拉的話法師走一段之後兵全拖在後面，前方空著 —— 怪挑最近的打，迎面來的就全打法師
-        if (this.config.idleSpacing && !isActivelyMoving) {
-            const pp = this.playerTransform.pos, dx = pp.x - this.pos.x, dy = pp.y - this.pos.y, d = Math.hypot(dx, dy);
-            if (d > 1) { finalMove.x += dx / d * IDLE_PULL_SPEED; finalMove.y += dy / d * IDLE_PULL_SPEED; }
-        }
-
-
-        moveX = finalMove.x * deltaTime;
-        moveY = finalMove.y * deltaTime;
-
-        if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
-            this.pos.x += moveX;
-            this.pos.y += moveY;
-            isIdle = false;
-            this.updateFacingDirection(moveX);
-        }
-
-
-        if (isIdle && !this.isReturning) {
-            this.wanderTimer -= deltaTime;
-            if (this.wanderTimer <= 0) {
-                this.isWandering = true;
-                const angle = Math.random() * Math.PI * 2;
-                const distance = Math.random() * this.config.wanderRadius;
-                this.wanderTargetPos.x = this.pos.x + Math.cos(angle) * distance;
-                this.wanderTargetPos.y = this.pos.y + Math.sin(angle) * distance;
-                this.wanderTimer = randomInRange(this.config.wanderIntervalMin, this.config.wanderIntervalMax);
-            }
-            if (this.isWandering) {
-                const distToWanderTargetSq = distanceSq(this.pos, this.wanderTargetPos);
-                if (distToWanderTargetSq > 5 * 5) {
-                    const wanderDir = normalizeVector({ x: this.wanderTargetPos.x - this.pos.x, y: this.wanderTargetPos.y - this.pos.y });
-                    const wanderSpeed = this.moveSpeed * this.config.wanderSpeedFactor * this.buffedMoveSpeedMultiplier;
-                    const wanderAvoidance = this.cachedAvoidance(player);
-                    const wanderMoveX = (wanderDir.x * wanderSpeed + wanderAvoidance.x * 0.5) * deltaTime;
-                    const wanderMoveY = (wanderDir.y * wanderSpeed + wanderAvoidance.y * 0.5) * deltaTime;
-                    this.pos.x += wanderMoveX;
-                    this.pos.y += wanderMoveY;
-                    this.updateFacingDirection(wanderMoveX);
-                } else {
-                    this.isWandering = false;
-                }
-            }
-        } else {
-            this.isWandering = false;
-        }
-
-        if (this.attackCooldown <= 0 && !this.isRetreatingFromMonster) {
-            if (this.config.type === 'Wraith') {
-                if (monsterGrid.anyWithinShared(this.pos, this.slowRadius)) {
-                    this.applySlowAura();
-                    this.attackCooldown = 1.0 / this.attackSpeed;
-                }
-            }
-            else if (this.target) {
-                const targetDistSq = distanceSq(this.pos, this.target.pos);
-                if (targetDistSq <= this.attackRangeSq) {
-                    if (this.target.pos.x > this.pos.x + 1) this.facingDirection = 1;
-                    else if (this.target.pos.x < this.pos.x - 1) this.facingDirection = -1;
-                    this.attackTarget();
-                }
-            }
-        }
-    }
-
-    // 閒著時離法師多遠就要走回來（見 IDLE_SPREAD_PER_UNIT）
-    idleReturnDist() {
-        const s = this.config.idleSpacing, ws = this.config.wraithSpacing;
-        let r = s ? Math.max(this.config.returnDistance, s * Math.sqrt(gameState.summons.length) * IDLE_SPREAD_PER_UNIT) : this.config.returnDistance;
-        // 怨靈彼此隔得更遠，要的範圍照怨靈的隻數算
-        if (ws) r = Math.max(r, ws * Math.sqrt(gameState.units.Wraith.count) * IDLE_SPREAD_PER_UNIT);
-        return r;
-    }
-    // 這一刻要跟別人保持的距離：閒著時用 idleSpacing（見 IDLE_SPREAD_PER_UNIT）
-    avoidRadius() {
-        return !this.target && this.config.idleSpacing ? Math.max(this.config.avoidanceRadius, this.config.idleSpacing) : this.config.avoidanceRadius;
-    }
-
-    cachedAvoidance(player) {
-        if (this.avoidSlot === undefined) this.avoidSlot = nextAvoidSlot() % AVOID_RECALC_FRAMES;
-        if (!this.avoidCache || (frameNo + this.avoidSlot) % AVOID_RECALC_FRAMES === 0) {
-            this.avoidCache = this.avoidOverlap(player);
-        }
-        return this.avoidCache;
-    }
-
-    avoidOverlap(player) {
-        let totalPushX = 0;
-        let totalPushY = 0;
-        const myAvoidanceRadius = this.avoidRadius();
-        const myAvoidanceForce = this.config.avoidanceForce * (!this.target && this.config.idleSpacing ? IDLE_AVOID_FORCE_MULT : 1);
-
-        let neighbors = 0;
-        summonGrid.forEachNearCenterFirst(this.pos, other => {
-            if (other !== this && other.isAlive) {
-                // 怨靈跟怨靈在下面另外推
-                if (this.config.wraithSpacing && other.config.wraithSpacing) return false;
-                const currentAvoidanceRadius = Math.max(myAvoidanceRadius, other.config.avoidanceRadius);
-
-                // 只看周圍 3×3 格，超過一格邊長的鄰居會時有時無（推一下、停一下地抖）
-                const combinedAvoidanceRadius = Math.min(currentAvoidanceRadius, GRID_CELL);
-                const combinedAvoidanceRadiusSq = combinedAvoidanceRadius * combinedAvoidanceRadius;
-
-                const dSq = distanceSq(this.pos, other.pos);
-                if (dSq < combinedAvoidanceRadiusSq && dSq > 0.01) {
-                    const distance = Math.sqrt(dSq);
-                    const pushDirectionX = (this.pos.x - other.pos.x) / distance;
-                    const pushDirectionY = (this.pos.y - other.pos.y) / distance;
-                    const pushStrength = (1.0 - (distance / combinedAvoidanceRadius)) * (1.0 - (distance / combinedAvoidanceRadius));
-                    totalPushX += pushDirectionX * pushStrength * myAvoidanceForce;
-                    totalPushY += pushDirectionY * pushStrength * myAvoidanceForce;
-                    if (++neighbors >= MAX_AVOID_NEIGHBORS) return true;
-                }
-            }
-            return false;
-        });
-        // 怨靈之間隔得比別的兵遠：光環各自展開、蓋住大軍四周，不會全疊在同一塊。
-        // 這個距離比一格邊長大，從只放怨靈的格子找（怨靈少，找得起）
-        const ws = this.config.wraithSpacing;
-        if (ws) wraithGrid.forEachInRadius(this.pos, ws, other => {
-            if (other === this || !other.isAlive) return false;
-            const dSq = distanceSq(this.pos, other.pos);
-            if (dSq < ws * ws && dSq > 0.01) {
-                const distance = Math.sqrt(dSq), k = (1 - distance / ws) ** 2;
-                totalPushX += (this.pos.x - other.pos.x) / distance * k * myAvoidanceForce;
-                totalPushY += (this.pos.y - other.pos.y) / distance * k * myAvoidanceForce;
-            }
-            return false;
-        });
-
-        if (player && player.isAlive && this.config.playerAvoidanceForce) {
-            const combinedAvoidanceRadius = myAvoidanceRadius + CONFIG.player.avoidanceRadius;
-            const playerAvoidanceRadiusSq = combinedAvoidanceRadius * combinedAvoidanceRadius;
-            const dSqPlayer = distanceSq(this.pos, player.pos);
-
-            if (dSqPlayer < playerAvoidanceRadiusSq && dSqPlayer > 0.01) {
-                const distancePlayer = Math.sqrt(dSqPlayer);
-                const pushDirectionXPlayer = (this.pos.x - player.pos.x) / distancePlayer;
-                const pushDirectionYPlayer = (this.pos.y - player.pos.y) / distancePlayer;
-                const pushStrengthPlayer = (1.0 - (distancePlayer / combinedAvoidanceRadius)) * (1.0 - (distancePlayer / combinedAvoidanceRadius));
-                totalPushX += pushDirectionXPlayer * pushStrengthPlayer * this.config.playerAvoidanceForce;
-                totalPushY += pushDirectionYPlayer * pushStrengthPlayer * this.config.playerAvoidanceForce;
-            }
-        }
-
-        const maxAvoidanceSpeed = 180;
-        const avoidanceMagSq = totalPushX * totalPushX + totalPushY * totalPushY;
-        if (avoidanceMagSq > maxAvoidanceSpeed * maxAvoidanceSpeed) {
-            const scale = maxAvoidanceSpeed / Math.sqrt(avoidanceMagSq);
-            totalPushX *= scale;
-            totalPushY *= scale;
-        }
-
-        return { x: totalPushX, y: totalPushY };
-    }
-
-
-    findNearestMonster() {
-        return monsterGrid.nearestShared(this.pos, summonSearchRadius(this.config));
-    }
-
-    // 怨靈附近的骷髏移速加倍、眼魔攻速加倍
-    applyWraithBuff() {
-        this.buffedMoveSpeedMultiplier = 1.0;
-        this.buffedAttackSpeedMultiplier = 1.0;
-        this.auraDamageMult = 1;
-        this.inWraithAura = false;
-        const type = this.config.type;
-        if (type === 'Wraith') return;
-        const buffed = wraithGrid.forEachInRadius(this.pos, gameState.wraithBuffRadius, w =>
-            w.isAlive && distanceSq(this.pos, w.pos) <= w.buffRadiusSq);
-        if (!buffed) return;
-        this.inWraithAura = true;
-        this.auraDamageMult = 1 + blessVal('auraMight');
-        if (type === 'SkeletonWarrior') this.buffedMoveSpeedMultiplier = this.config.wraithBuffMoveSpeedMultiplier;
-        else if (type === 'EyeMonster') this.buffedAttackSpeedMultiplier = this.config.wraithBuffAttackSpeedMultiplier;
-    }
-
-    findBestTarget(monsters, otherSummons) {
-        let potentialTargets = [];
-        monsterGrid.forEachInRadius(this.pos, this.attackRange, m => {
-            if (m.isAlive && distanceSq(this.pos, m.pos) <= this.attackRangeSq) potentialTargets.push(m);
-        });
-
-
-        if (potentialTargets.length === 0) {
-            return this.findNearestMonster();
-        }
-
-        let targetCounts = {};
-        potentialTargets.forEach(pt => targetCounts[pt.id] = eyeTargetCounts.get(pt) || 0);
-
-        let minCount = Infinity;
-        potentialTargets.forEach(pt => {
-            minCount = Math.min(minCount, targetCounts[pt.id]);
-        });
-
-        let bestCandidates = potentialTargets.filter(pt => targetCounts[pt.id] === minCount);
-
-        if (bestCandidates.length === 1) {
-            return bestCandidates[0];
-        }
-
-        if (bestCandidates.length > 1) {
-            let closestTarget = null;
-            let minDistSq = Infinity;
-            bestCandidates.forEach(candidate => {
-                const dSq = distanceSq(this.pos, candidate.pos);
-                if (dSq < minDistSq) {
-                    minDistSq = dSq;
-                    closestTarget = candidate;
-                }
-            });
-            return closestTarget;
-        }
-
-        return potentialTargets[0] || null;
-    }
-
-    attackTarget() {
-        if (!this.target || !this.target.isAlive) return;
-
-        const currentAttackDamage = Math.round(this.attack * this.auraDamageMult);
-
-        if (this.config.type === 'EyeMonster') {
-            const targets = [this.target];
-            const extra = blessVal('splitGaze');
-            if (extra > 0) {
-                const others = [];
-                monsterGrid.forEachInRadius(this.pos, this.attackRange, m => {
-                    if (m.isAlive && m !== this.target && distanceSq(this.pos, m.pos) <= this.attackRangeSq) others.push(m);
-                });
-                others.sort((a, b) => distanceSq(this.pos, a.pos) - distanceSq(this.pos, b.pos));
-                for (let i = 0; i < extra; i++) targets.push(others[i] || this.target);
-            }
-            const bounces = bl('ricochet') ? BLESSINGS.ricochet.per : 0;
-            const blast = bl('eyeBlast') > 0;
-            targets.forEach(t => {
-                const projectile = getProjectileFromPool();
-                projectile.init(this.pos.x, this.pos.y, t, this.config, currentAttackDamage, this, bounces, blast);
-                gameState.projectiles.push(projectile);
-            });
-            if (bl('soulGaze') && Math.random() < SOUL_GAZE_CHANCE) fireSoulBolt(this.pos, this.target);
-            if (rareLv('eye') >= 1) {
-                // 每隻從隨機的計數起跳：同時補出來的幾隻才不會三道光束一起射
-                this.rayCount = (this.rayCount ?? Math.floor(Math.random() * EYE_RAY_EVERY)) + 1;
-                if (this.rayCount % EYE_RAY_EVERY === 0) fireDeathRay(this, this.target, currentAttackDamage * EYE_RAY_DAMAGE);
-            }
-        } else if (this.config.type === 'SkeletonWarrior') {
-            const mainTarget = this.target;
-            let dmg = currentAttackDamage;
-            if (mainTarget.gazedUntil > worldTime) dmg = Math.round(dmg * (1 + blessVal('weakGaze')));
-            mainTarget.takeDamage(dmg);
-            this.healFromDamage(dmg);
-            // 稀有祝福「斬首」：砍完還剩一點血的直接倒下（直接倒，不經過受傷減免：骨盾衛兵的盾陣也擋不住）
-            if (rareLv('skel') >= 1 && mainTarget.isAlive && !(mainTarget instanceof BossMonster) && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
-                gameState.visualEffects.push(new ExecuteEffect(mainTarget.pos, mainTarget.pos.x >= this.pos.x ? 1 : -1));
-                spawnParticles(mainTarget.pos.x, mainTarget.pos.y, EXECUTE_COLORS.shard, EXECUTE_SHARDS, 120, 0.45, 3);
-                mainTarget.currentHealth = 0;
-                mainTarget.die();
-            }
-            if (this.inWraithAura && bl('ghostfireBones')) ghostfireBurst(mainTarget.pos, dmg * GHOSTFIRE_SHARE);
-            const splash = blessVal('cleave');
-            if (splash > 0) {
-                const splashDmg = Math.round(dmg * splash);
-                const rSq = CLEAVE_RADIUS * CLEAVE_RADIUS;
-                monsterGrid.forEachInRadius(mainTarget.pos, CLEAVE_RADIUS, m => {
-                    if (m !== mainTarget && m.isAlive && distanceSq(mainTarget.pos, m.pos) <= rSq) m.takeDamage(splashDmg);
-                });
-            }
-            const effect = getVisualEffectFromPool(SlashEffect);
-            if (effect) {
-                effect.init(this.pos, this.target.pos);
-                gameState.visualEffects.push(effect);
-            }
-        }
-        let cooldownDuration = 1.0 / this.attackSpeed;
-        if (this.config.type === 'EyeMonster') {
-            cooldownDuration /= this.buffedAttackSpeedMultiplier;
-        }
-        this.attackCooldown = cooldownDuration;
-    }
-
-    applySlowAura() {
-        if (this.config.type !== 'Wraith') return;
-        const frost = blessVal('frostAura');
-        const frostDmg = frost > 0 ? Math.round(frost * (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith')) : 0;
-        monsterGrid.forEachInRadius(this.pos, this.slowRadius, monster => {
-            if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
-                monster.applySlow(this.slowAmount, this.config.slowDuration);
-                if (frostDmg) monster.takeDamage(frostDmg);
-            }
-        });
-    }
-
-
-    takeDamage(amount) {
-        if (!this.isAlive) return;
-        this.currentHealth -= amount;
-        this.currentHealth = Math.max(0, Math.round(this.currentHealth));
-        this.hitFlash = CONFIG.visuals.hitFlashDuration;
-        if (this.currentHealth <= 0) {
-            this.die();
-        }
-    }
-
-    levelUp() {
-        this.level++;
-        this.applyLevelStats();
-        updateUI();
-    }
-
-    die() {
-        if (!this.isAlive) return;
-        this.isAlive = false;
-        onSummonDeath(this);
-        spawnParticles(this.pos.x, this.pos.y, '#B0BEC5', 10, 70, 0.45);
-        if (this.config.type === 'SkeletonWarrior' && bl('boneBurst')) boneBurst(this);
-        switch (this.config.type) {
-            case 'SkeletonWarrior': gameState.units.SkeletonWarrior.count--; break;
-            case 'EyeMonster': gameState.units.EyeMonster.count--; break;
-            case 'Wraith': break;
-        }
-        if (this.config.type !== 'Wraith') {
-            updateUI();
-        }
-    }
-}
-
-// 一波打超過 OVERTIME_START 秒，場上的怪開始狂暴：之後每 OVERTIME_STEP 秒移動與攻擊再多 OVERTIME_GAIN。
-// 沒有大軍的主角跑得比硬怪快、自己又磨不死牠時，會被追著繞圈好幾分鐘，不會死也打不完。
-// 狂暴讓這種局一定分出結果；正常一波 20～90 秒，碰不到
-const OVERTIME_START = 120;
-const OVERTIME_STEP = 10;
-const OVERTIME_GAIN = 0.1;
-// 叫「怨氣沸騰」不叫狂暴：精英詞綴（腳下冒火）和大招的大軍狂暴（紫框）已經叫狂暴了。顏色也跟那兩個分開（深紅）
-const OVERTIME_NAME = '怨氣沸騰';
-const OVERTIME_COLOR = '#FF1744';
-const OVERTIME_TEXT = '#FF8A80';      // 字用淺紅：深紅字在昏暗的戰場上讀不清楚
-const OVERTIME_DEEP = 'rgba(120, 0, 20, 0.85)';
-// 開始前幾秒在畫面上方倒數，最後 OVERTIME_BLINK 秒閃：讓玩家來得及收尾，不是突然變強
-const OVERTIME_WARN = 15;
-const OVERTIME_BLINK = 5;
-const OVERTIME_HUD_Y = 58;            // 倒數／倍率那一行離狀態列頂多遠（避開首領血條）
-const OVERTIME_BEAT_HZ = 1.3;         // 四周紅光跟著心跳脈動
-const OVERTIME_VIGNETTE_MIN = 0.65;   // 剛開始的濃度，越沸騰越濃
-// 怪背後紅光 × 圖寬、濃度：怪擠成一團時一隻隻的紅光會疊成一顆大紅球、看不清怪，所以小而淡
-const OVERTIME_GLOW_SCALE = 1.5;
-const OVERTIME_GLOW_ALPHA = 0.4;
-const OVERTIME_EMBER_CHANCE = 0.05;   // 每隻畫面內的怪每格冒火星的機率
-const OVERTIME_SHAKE = 8;
-function overtimeMult() {
-    if (gameState.betweenWaves) return 1;
-    const t = worldTime - gameState.overtimeFrom - OVERTIME_START;
-    return t > 0 ? 1 + OVERTIME_GAIN * t / OVERTIME_STEP : 1;
-}
-// 心跳：一下重一下輕（0～1）
-function overtimeBeat() {
-    const ph = (worldTime * OVERTIME_BEAT_HZ) % 1;
-    const bump = (c, w) => Math.max(0, 1 - Math.abs(ph - c) / w);
-    return Math.max(bump(0.1, 0.1), bump(0.32, 0.1) * 0.6);
-}
-// 怨氣沸騰的倒數／倍率那一行現在有沒有畫出來（左上角的狀態圖示要排到它下面）
-function overtimeShowing() {
-    return appScreen === 'playing' && !gameState.betweenWaves && !!gameState.player && OVERTIME_START - (worldTime - gameState.overtimeFrom) <= OVERTIME_WARN;
-}
-function drawOvertimeOverlay() {
-    if (appScreen !== 'playing' || gameState.betweenWaves || !gameState.player) return;
-    if (!overtimeShowing()) return;
-    const left = OVERTIME_START - (worldTime - gameState.overtimeFrom);
-    const W = view.cssW, y = hudTop + OVERTIME_HUD_Y;
-    ctx.save();
-    if (left > 0) {
-        const blink = left < OVERTIME_BLINK ? 0.55 + 0.45 * Math.cos(worldTime * Math.PI * 4) : 1;
-        ctx.globalAlpha = blink;
-        drawIconLabel('overtime', `${OVERTIME_NAME} ${Math.ceil(left)}`, W / 2, y, 18, OVERTIME_TEXT);
-        ctx.restore();
-        return;
-    }
-    const lv = overtimeMult(), beat = overtimeBeat();
-    const H = view.cssH;
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.62);
-    g.addColorStop(0, 'rgba(120, 0, 20, 0)');
-    g.addColorStop(1, OVERTIME_DEEP);
-    ctx.globalAlpha = Math.min(1, OVERTIME_VIGNETTE_MIN + (lv - 1) * 0.6) * (0.7 + 0.3 * beat);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 1;
-    // 橫幅（含剛跳出來的「怨氣沸騰」）還在的時候不畫倍率，兩行字會疊在一起
-    if (gameState.banner) { ctx.restore(); return; }
-    // 倍率跟著心跳微微放大：一直在漲，不是一次性的提示
-    ctx.translate(W / 2, y);
-    ctx.scale(1 + 0.08 * beat, 1 + 0.08 * beat);
-    drawIconLabel('overtime', `怪物 ×${lv.toFixed(1)}`, 0, 0, 18, OVERTIME_TEXT);
-    ctx.restore();
-}
-// 沸騰中，畫面內的怪往上冒火星
-const OVERTIME_EMBER_RISE = 110;
-const OVERTIME_EMBER_LIFE = 0.8;
-const OVERTIME_EMBER_SIZE = 3;
-function spawnOvertimeEmbers() {
-    if (overtimeMult() <= 1) return;
-    const ps = gameState.particles;
-    for (const m of gameState.monsters) {
-        if (ps.length >= particleCap()) return;
-        if (!m.isAlive || Math.random() > OVERTIME_EMBER_CHANCE || !inView(m.pos)) continue;
-        ps.push({
-            x: m.pos.x + randomInRange(-m.radius, m.radius), y: m.pos.y - m.imageHeight * 0.2,
-            vx: randomInRange(-15, 15), vy: -OVERTIME_EMBER_RISE * (0.6 + Math.random() * 0.4),
-            life: OVERTIME_EMBER_LIFE, maxLife: OVERTIME_EMBER_LIFE, color: Math.random() < 0.5 ? OVERTIME_COLOR : '#FFAB40', size: OVERTIME_EMBER_SIZE * (0.6 + Math.random() * 0.6),
-        });
-    }
-}
-
-// 這一波的怪出完、場上只剩最後幾隻時，整支大軍放大索敵範圍去追。
-// 不然最後一隻停在所有召喚物的索敵範圍外（實測：墓地祭司隔著一隻怨靈站在法師 270 外，骷髏 150、眼魔 180、法師 150 都搆不到），波次永遠打不完
-const STRAGGLER_MAX = 3;
-// 要小於 SUMMON_TELEPORT_DIST：追出去的召喚物不能被當成「落後太遠」傳送回法師身邊
-export const STRAGGLER_SEARCH_RADIUS = 400;
-function summonSearchRadius(config) {
-    return gameState.straggling ? STRAGGLER_SEARCH_RADIUS : config.targetSearchRadius;
-}
-const SUMMON_CATCHUP_DIST = 140;
-// 回到法師身邊的移動本來會再乘 0.5（見 update 的 isReturning 分支），所以倍率要夠大，最慢的怨靈才追得上法師
-const SUMMON_CATCHUP_MULT = 3.2;
-export const SUMMON_TELEPORT_DIST = 520;
-const SUMMON_TELEPORT_SCATTER = 70;
-// 兵種設定寫了 idleSpacing 的（亡靈法師的大軍）：沒有目標時兵跟兵、兵跟法師至少隔這麼遠，看起來是一支散開的隊伍、不是黏成一團。
-// 只在閒著時放大：打架時照 avoidanceRadius 擠在怪身邊，不然近戰圍不住目標、打首領的輸出會掉。
-// 可以待的範圍也跟著兵數放大：圓裡塞 N 隻、彼此隔 s，半徑約 s × √N × 這個係數（緊密排列約 0.53，留一點鬆）
-const IDLE_SPREAD_PER_UNIT = 0.6;
-// 閒著時往法師拉的速度（px/秒）：要比互相推開的力道小很多，兵之間的空隙才撐得住
-const IDLE_PULL_SPEED = 18;
-// 閒著時互相推開的力道再乘這個：被往法師拉的時候空隙才不會被擠掉（拉力小一點的話，走一段之後兵又會拖在後面）
-const IDLE_AVOID_FORCE_MULT = 2;
-// 冒出來的位置加一點亂數：完全疊在同一點的兩隻推不開（推開的方向是兩點連線，距離 0 就沒有方向）
-const SUMMON_SPAWN_JITTER = 6;
-
-class SkeletonWarrior extends SummonUnit {
-    constructor(x, y, level, playerTransform) {
-        super(x, y, CONFIG.skeletonWarrior, level, playerTransform);
-    }
-}
-
-class EyeMonster extends SummonUnit {
-    constructor(x, y, level, playerTransform) {
-        super(x, y, CONFIG.eyeMonster, level, playerTransform);
-    }
-    // 眼魔的彈打中時由 Projectile 呼叫
-    onHit(m) { if (bl('weakGaze') && m.isAlive) m.gazedUntil = worldTime + WEAK_GAZE_TIME; }
-}
-
-class Wraith extends SummonUnit {
-    constructor(x, y, level, playerTransform) {
-        super(x, y, CONFIG.wraith, level, playerTransform);
-    }
-
-    drawAura(g, scale, offsetX, offsetY) {
-        if (!this.isAlive || !this.config.auraColor) return;
-        const r = this.slowRadius;
-        if (!inView(this.pos) && !inView({ x: this.pos.x + r, y: this.pos.y }) && !inView({ x: this.pos.x - r, y: this.pos.y })) return;
-        const d = r * 2 * scale;
-        g.drawImage(getAuraSprite(this.config.auraColor, r * scale, this.radius * 0.5 * scale), (this.pos.x - r - offsetX) * scale, (this.pos.y - r - offsetY) * scale, d, d);
-    }
-
-    attackTarget() { }
-
-    explosionDamage() {
-        const explosionDamageMultiplier = (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith');
-        return Math.round(CONFIG.wraith.explosionBaseDamage * explosionDamageMultiplier * (1 + blessVal('wraithBlast')));
-    }
-
-    update(deltaTime, monsters, otherSummons, player) {
-        super.update(deltaTime, monsters, otherSummons, player);
-    }
-
-    die() {
-        if (!this.isAlive) return;
-
-        const explosionDamage = this.explosionDamage();
-        const radius = this.slowRadius;
-        const explosionRadiusSq = radius * radius;
-
-        // 爆炸圈等速擴開（ExplosionEffect），擴到牠那裡才挨打
-        monsterGrid.forEachInRadius(this.pos, radius, monster => {
-            const dSq = distanceSq(this.pos, monster.pos);
-            if (monster.isAlive && dSq <= explosionRadiusSq) {
-                afterDelay(ringReach(Math.sqrt(dSq), radius, CONFIG.visuals.explosionEffectDuration), () => { if (monster.isAlive) monster.takeDamage(explosionDamage); });
-            }
-        });
-
-        const effect = getVisualEffectFromPool(ExplosionEffect);
-        if (effect) {
-            effect.init(this.pos, radius);
-            gameState.visualEffects.push(effect);
-        }
-        spawnParticles(this.pos.x, this.pos.y, '#FFB74D', 24, 160, 0.5, 3);
-        addShake(6);
-        Sfx.play('explode');
-
-        if (bl('possession')) possessNear(this.pos, radius * POSSESS_REACH);
-
-        this.isAlive = false;
-        gameState.units.Wraith.count--;
-        onSummonDeath(this);
-        if (Math.random() < blessVal('rebirth') && gameState.player && gameState.player.isAlive) {
-            const pos = gameState.player.getSummonPosition();
-            gameState.summons.push(new Wraith(pos.x, pos.y, gameState.units.Wraith.level, gameState.player));
-            gameState.units.Wraith.count++;
-            spawnParticles(pos.x, pos.y, '#4DB6AC', 14, 80, 0.6);
-            spawnFloatText(pos.x, pos.y - 16, '輪迴', '#80CBC4', 13);
-            Sfx.play('raise');
-        }
-        updateUI();
-    }
-}
 
 // ---------- 倒戈的怪：一段時間內改打身邊的怪（刺客的迷魂毒、亡靈法師的怨靈附身共用） ----------
 // 怪的攻擊流程只認 target 的 isAlive／pos／maxHealth／takeDamage：給牠一個代理目標，打下去的傷害放大後轉給真正的同伴
@@ -2415,7 +1368,7 @@ function updateTurned(dt) {
 }
 
 // ---------- 傳說「怨靈附身」：怨靈爆炸時附身身邊最強的一隻怪 ----------
-function possessNear(pos, reach) {
+export function possessNear(pos, reach) {
     let best = null;
     const rSq = reach * reach;
     monsterGrid.forEachInRadius(pos, reach, m => {
@@ -2552,7 +1505,7 @@ function drawNecroWorld(ctx) {
 }
 
 // ---------- 稀有祝福「魂彈分裂」：魂彈命中時分裂出小魂彈 ----------
-const soulSplitOwner = { healFromDamage() {}, onHit: (m) => soulSplit(m) };
+export const soulSplitOwner = { healFromDamage() {}, onHit: (m) => soulSplit(m) };
 function soulSplit(m) {
     const near = [], rSq = RES_SOUL_SPLIT_RANGE * RES_SOUL_SPLIT_RANGE;
     monsterGrid.forEachInRadius(m.pos, RES_SOUL_SPLIT_RANGE, o => { if (o !== m && o.isAlive && !o.stealthed && distanceSq(o.pos, m.pos) <= rSq) near.push(o); });
@@ -2565,7 +1518,7 @@ function mageBoltDamage() {
     return CONFIG.player.boltDamage * (1 + blessVal('soulBlade'));
 }
 // 一發追蹤的法師魂彈（分裂、靈視共用；不再分裂）
-function fireSoulBolt(from, target, share = 1) {
+export function fireSoulBolt(from, target, share = 1) {
     if (!target || !target.isAlive) return;
     const pr = getProjectileFromPool();
     pr.init(from.x, from.y, target, CONFIG.player.bolt, mageBoltDamage() * share, null, 0, false);
@@ -2574,7 +1527,7 @@ function fireSoulBolt(from, target, share = 1) {
 }
 
 // ---------- 雙流派「冥火骨兵」：怨靈光環裡的骷髏每一擊炸出冥火 ----------
-function ghostfireBurst(pos, dmg) {
+export function ghostfireBurst(pos, dmg) {
     const rSq = GHOSTFIRE_RADIUS * GHOSTFIRE_RADIUS;
     monsterGrid.forEachInRadius(pos, GHOSTFIRE_RADIUS, m => { if (m.isAlive && distanceSq(m.pos, pos) <= rSq) m.takeDamage(dmg); });
     if (inView(pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new GhostfireEffect(pos));
@@ -2755,9 +1708,9 @@ function drawProjectilesBatched() {
 }
 
 // ---------- 法師的魂火骷髏 ----------
-const SOUL_BOLT_GLOW = '#7FF0F0';
-const SOUL_BOLT_FAN = 0.55;          // 多發時最外側偏多少弧度
-const SOUL_BOLT_WOBBLE = 0.35;       // 單發時隨機偏多少弧度
+export const SOUL_BOLT_GLOW = '#7FF0F0';
+export const SOUL_BOLT_FAN = 0.55;          // 多發時最外側偏多少弧度
+export const SOUL_BOLT_WOBBLE = 0.35;       // 單發時隨機偏多少弧度
 const SOUL_BOLT_TURN = 7;            // 每秒最多轉幾弧度
 const SOUL_BOLT_ACCEL = 520;
 const SOUL_BOLT_MAX_SPEED = 420;
@@ -2768,10 +1721,10 @@ const SOUL_SKULL_PX = 72;            // 預先畫好的圖的像素
 const SOUL_BURST_RADIUS = 20;
 const SOUL_BURST_SPARKS = 10;
 const SOUL_HIT_COLORS = { fill: '127, 240, 240', stroke: '224, 255, 255' };
-const MAGE_STAFF_TIP_X = 0.3;        // × 圖寬，往面向那一側
-const MAGE_STAFF_TIP_Y = 0.12;       // × 圖高，往上
-const CAST_GLOW_DECAY = 6;
-const CAST_GLOW_SIZE = 34;
+export const MAGE_STAFF_TIP_X = 0.3;        // × 圖寬，往面向那一側
+export const MAGE_STAFF_TIP_Y = 0.12;       // × 圖高，往上
+export const CAST_GLOW_DECAY = 6;
+export const CAST_GLOW_SIZE = 34;
 const soulSkullSprites = [];
 function getSoulSkullSprite(flipped) {
     const key = flipped ? 1 : 0;
@@ -2936,193 +1889,6 @@ function getBoltSprite(style) {
     return c;
 }
 
-export class TimedEffect {
-    constructor(pos, duration) {
-        this.initBase(pos, duration);
-    }
-
-    initBase(pos, duration) {
-        this.pos = pos ? { ...pos } : { x: 0, y: 0 };
-        this.duration = duration || 0.1;
-        this.life = this.duration;
-        this.isAlive = true;
-        return this;
-    }
-
-    update(deltaTime) {
-        this.life -= deltaTime;
-        if (this.life <= 0) { this.isAlive = false; }
-    }
-    draw(ctx) { }
-}
-
-// 主角的範圍揮砍（戰士的大劍、德魯伊化身後的熊掌）：一道弧光從內往外掃
-// 選卡的當下，被這張卡強化的東西身上亮一下：腳下一圈光往外擴、頭上往上飄三個箭頭（流派的顏色）。
-// 由近到遠依序亮（delay），一群兵看起來像一道波傳過去；沒被強化的兵沒有反應，玩家看得出這張卡落在誰身上
-// 主角只有一個、又常被自己的兵圍住：落在主角身上的放大 BOOST_HERO_SCALE 倍
-const BOOST_TIME = 1.2, BOOST_RIPPLE_SPEED = 700, BOOST_CHEVRONS = 3, BOOST_MAX_UNITS = 60, BOOST_HERO_SCALE = 1.8;
-class BoostEffect extends TimedEffect {
-    constructor(target, color, delay) {
-        super(target.pos, BOOST_TIME + delay);
-        this.target = target; this.color = color; this.delay = delay;
-    }
-    draw(ctx) {
-        const t = this.duration - this.life - this.delay;
-        if (t < 0) return;
-        const s = this.target, k = Math.min(1, t / BOOST_TIME);
-        const r = (s.radius || 12) * (s === gameState.player ? BOOST_HERO_SCALE : 1);
-        const x = s.pos.x, y = s.pos.y;
-        ctx.save();
-        // 身上一團光：前半段亮起、後半段退掉
-        const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 1.6);
-        glow.addColorStop(0, this.color); glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.55 * Math.sin(k * Math.PI);
-        ctx.fillStyle = glow;
-        ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, Math.PI * 2); ctx.fill();
-        ctx.globalCompositeOperation = 'source-over';
-        const ring = r * (0.8 + 1.6 * (1 - (1 - k) ** 3)), feet = y + r * 0.7;
-        ctx.globalAlpha = 1 - k;
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 3.5 * (1 - k) + 1;
-        ctx.beginPath(); ctx.ellipse(x, feet, ring, ring * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        const w = r * 0.6, h = w * 0.65;
-        for (let i = 0; i < BOOST_CHEVRONS; i++) {
-            const c = k * 1.5 - i * 0.25;
-            if (c <= 0 || c >= 1) continue;
-            const cy = y - r * 0.4 - c * r * 2.4;
-            ctx.globalAlpha = Math.sin(c * Math.PI);
-            ctx.beginPath(); ctx.moveTo(x - w, cy + h); ctx.lineTo(x, cy); ctx.lineTo(x + w, cy + h);
-            ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 6; ctx.stroke();
-            ctx.strokeStyle = this.color; ctx.lineWidth = 3; ctx.stroke();
-        }
-        ctx.restore();
-    }
-}
-
-export class SweepEffect extends TimedEffect {
-    constructor() { super(null, 0.18); }
-    init(pos, angle, halfArc, range, rage) {
-        this.initBase(pos, 0.18);
-        this.angle = angle; this.halfArc = halfArc; this.range = range; this.rage = rage;
-        return this;
-    }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, 1 - k) * 0.85;
-        ctx.strokeStyle = this.rage ? '#FF9100' : '#ECEFF1';
-        ctx.lineWidth = 6 * (1 - k) + 2;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(this.pos.x, this.pos.y, this.range * (0.75 + 0.25 * k), this.angle - this.halfArc, this.angle + this.halfArc);
-        ctx.stroke();
-        ctx.restore();
-    }
-}
-
-export class SlashEffect extends TimedEffect {
-    constructor(attackerPos, targetPos) {
-        super(null, 0);
-        this.init(attackerPos, targetPos);
-    }
-
-    init(attackerPos, targetPos) {
-        const midX = (attackerPos.x + targetPos.x) / 2;
-        const midY = (attackerPos.y + targetPos.y) / 2;
-        super.initBase({ x: midX, y: midY }, CONFIG.visuals.slashEffectDuration);
-
-        this.startPos = { ...attackerPos };
-        this.targetPos = { ...targetPos };
-
-        const dx = this.targetPos.x - this.startPos.x;
-        const dy = this.targetPos.y - this.startPos.y;
-        this.angle = Math.atan2(dy, dx);
-
-        this.arcCenterX = this.targetPos.x - Math.cos(this.angle) * (CONFIG.visuals.slashEffectArcRadius * 0.4);
-        this.arcCenterY = this.targetPos.y - Math.sin(this.angle) * (CONFIG.visuals.slashEffectArcRadius * 0.4);
-        return this;
-    }
-
-
-    draw(ctx) {
-        if (!this.isAlive) return;
-        const alpha = Math.max(0, this.life / this.duration);
-        const arcAngle = CONFIG.visuals.slashEffectArcAngle;
-        const startAngle = this.angle - arcAngle / 2;
-        const endAngle = this.angle + arcAngle / 2;
-        let rgbaColor = CONFIG.visuals.slashEffectColor;
-        try {
-            const colorParts = rgbaColor.match(/\d+(\.\d+)?/g);
-            if (colorParts && colorParts.length >= 3) {
-                rgbaColor = `rgba(${colorParts[0]}, ${colorParts[1]}, ${colorParts[2]}, ${alpha.toFixed(2)})`;
-            } else { rgbaColor = `rgba(255, 255, 255, ${alpha.toFixed(2)})`; }
-        } catch (e) { rgbaColor = `rgba(255, 255, 255, ${alpha.toFixed(2)})`; }
-
-        ctx.strokeStyle = rgbaColor;
-        ctx.lineWidth = CONFIG.visuals.slashEffectWidth;
-        ctx.beginPath();
-        ctx.arc(this.arcCenterX, this.arcCenterY, CONFIG.visuals.slashEffectArcRadius, startAngle, endAngle);
-        ctx.stroke();
-    }
-}
-
-class ExplosionEffect extends TimedEffect {
-    constructor(pos, radius) {
-        super(null, 0);
-        this.init(pos, radius);
-    }
-
-    init(pos, radius) {
-        super.initBase(pos, CONFIG.visuals.explosionEffectDuration);
-        this.maxRadius = radius || 10;
-        return this;
-    }
-
-
-    draw(ctx) {
-        if (!this.isAlive) return;
-        const progress = 1 - (this.life / this.duration);
-        const currentRadius = this.maxRadius * progress;
-        const alpha = 1 - progress;
-
-        let rgbaColor = CONFIG.visuals.explosionEffectColor;
-        try {
-            const colorParts = rgbaColor.match(/\d+(\.\d+)?/g);
-            if (colorParts && colorParts.length >= 3) {
-                rgbaColor = `rgba(${colorParts[0]}, ${colorParts[1]}, ${colorParts[2]}, ${alpha.toFixed(2)})`;
-            } else { rgbaColor = `rgba(255, 165, 0, ${alpha.toFixed(2)})`; }
-        } catch (e) { rgbaColor = `rgba(255, 165, 0, ${alpha.toFixed(2)})`; }
-
-        ctx.strokeStyle = rgbaColor;
-        ctx.lineWidth = 3 + 4 * (1 - progress);
-        ctx.beginPath();
-        ctx.arc(this.pos.x, this.pos.y, currentRadius, 0, Math.PI * 2);
-        ctx.stroke();
-    }
-}
-
-
-class DeathFadeEffect extends TimedEffect {
-    constructor(obj) {
-        super(obj.pos, CONFIG.visuals.deathFadeDuration);
-        this.image = obj.image ? getSprite(obj.image, obj.imageWidth, obj.imageHeight, obj.tint, obj.tintStrength || 0.45) : null;
-        this.w = obj.imageWidth * (obj.drawScale || 1);
-        this.h = obj.imageHeight * (obj.drawScale || 1);
-        this.facing = obj.facingDirection;
-    }
-    draw(ctx) {
-        if (!this.isAlive || !this.image) return;
-        const p = 1 - this.life / this.duration;
-        ctx.save();
-        ctx.globalAlpha = 1 - p;
-        ctx.translate(this.pos.x, this.pos.y + p * 6);
-        ctx.scale(this.facing * (1 + p * 0.2), 1 - p * 0.6);
-        ctx.drawImage(this.image, -this.w / 2, -this.h / 2, this.w, this.h);
-        ctx.restore();
-    }
-}
 
 class SoulOrb {
     // pop：噴得比平常遠、高、晚一點才被吸（金魂竊賊的大噴發，見 THIEF_JACKPOT）；沒給就是一般掉落
@@ -3234,7 +2000,7 @@ function orbSize(value) { return ORB_SIZE_BASE + Math.min(ORB_SIZE_BONUS_MAX, va
 const ORB_SPRITE_PX = 48;
 const ORB_TRAIL_GHOSTS = 3;
 const ORB_TRAIL_STEP = 0.014;
-let orbSprite = null, orbGlowSprite = null, orbSpriteFor = null;
+export let orbSprite = null, orbGlowSprite = null, orbSpriteFor = null;
 const SOUL_ORB_GLOW = [77, 208, 225];
 function buildOrbSprites() {
     orbSpriteFor = currencyIcon();
@@ -3301,1518 +2067,6 @@ export function getWaveStatMultiplier(wave) {
         * Math.pow(W.endlessGrowth, Math.max(0, wave - W.finalWave));
 }
 
-// 怪物長什麼樣子：有專屬新圖就用新圖、不再上色；沒有就用舊圖上色代替。
-// 場上的怪物和新威脅橫幅都照這裡挑圖，兩邊才不會一個是新圖、一個是染色的舊圖
-export function monsterLook(config) {
-    const art = config.art && images[config.art] ? config.art : null;
-    return {
-        imageName: art || config.imageName,
-        // 新圖的留白和舊圖不同，各自有一個縮放
-        scale: art && config.artScale ? config.artScale : config.imgScaleMultiplier,
-        tint: art ? null : config.tint,
-        tintStrength: art ? 0 : config.tintStrength,
-    };
-}
-
-// 精英詞綴特效（世界單位、每秒）
-const SPLIT_ORBIT_RADIUS = 0.6;   // × 圖寬
-const SPLIT_ORBIT_SPEED = 2.4;
-const SPLIT_ORBIT_TILT = 0.35;    // 軌道壓扁成橢圓，看起來是斜著的一圈
-const SPLIT_ORB_R = 4.5;
-const FRENZY_AURA_SCALE = 1.4;    // × 圖寬
-const FRENZY_PULSE_SPEED = 6;
-const FRENZY_ENRAGED_BOOST = 1.5; // 發狂後光暈變大、火星變快
-const FRENZY_EMBERS = 6;
-const FRENZY_EMBERS_ENRAGED = 11;
-const FRENZY_EMBER_SIZE = 4;
-const FRENZY_EMBER_RATE = 0.9;
-const FRENZY_EMBER_COLOR = '#FFF59D';
-const FRENZY_BURST_SPARKS = 24;
-
-export class Monster extends GameObject {
-    constructor(x, y, config, waveNumber, isElite = false) {
-        const E = CONFIG.elite;
-        const look = monsterLook(config);
-        super(x, y, config.radius * (isElite ? E.sizeMult : 1), config.color, look.imageName, look.scale);
-        this.config = config;
-        this.isElite = isElite;
-        this.tint = isElite ? E.tint : look.tint;
-        this.tintStrength = isElite ? E.tintStrength : look.tintStrength;
-        this.waveNumber = waveNumber;
-        this.id = `m_${Date.now()}_${Math.random()}`;
-        this.attackCooldown = 0;
-        this.target = null;
-        this.speedMultiplier = 1.0;
-        this.slowTimer = 0;
-        this.applyWaveScaling(waveNumber);
-        const ev = getWaveEvent();
-        if (ev && ev.speedMult) {
-            this.baseMoveSpeed *= ev.speedMult;
-            this.moveSpeed = this.baseMoveSpeed;
-            this.attackSpeed *= ev.atkSpeedMult;
-        }
-        if (isElite) {
-            this.maxHealth = Math.round(this.maxHealth * E.hpMult);
-            this.attack *= E.atkMult;
-            if (waveNumber >= CONFIG.eliteAffix.startWave && !(this instanceof BossMonster)) {
-                const ids = Object.keys(CONFIG.eliteAffix.list);
-                this.affix = ids[Math.floor(Math.random() * ids.length)];
-                // 特效動畫的起始相位：好幾隻精英同時在場時不會整齊劃一地一起轉
-                this.fxSeed = Math.random() * 10;
-            }
-        }
-        const cm = runMods();
-        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * (classDef().monsterHpMult || 1));
-        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * (classDef().monsterAtkMult || 1);
-        this.baseMoveSpeed *= cm.speedMult;
-        this.moveSpeed = this.baseMoveSpeed;
-        this.currentHealth = this.maxHealth;
-    }
-
-    soulValue() {
-        // noSouls：招魂墓碑叫出來的血狼；bounty：墓碑被拆時被鎖鏈拖倒的那幾隻（見 claimTomb）
-        if (this.noSouls) return 0;
-        if (this.bounty) return this.bounty;
-        return this.config.soulDrop * (this.isElite ? CONFIG.elite.soulMult : 1);
-    }
-
-    draw(ctx) {
-        if (this.isElite && this.isAlive) {
-            ctx.save();
-            ctx.strokeStyle = this.affix ? CONFIG.eliteAffix.list[this.affix].color : 'rgba(255, 213, 79, 0.85)';
-            ctx.lineWidth = this.enraged ? 4 : 2;
-            ctx.beginPath();
-            ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.38, this.radius * 1.3, this.radius * 0.5, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-        }
-        // 怨氣沸騰（一波拖太久）：背後一團紅光跟著心跳脈動，越沸騰越亮
-        const ot = this.isAlive ? overtimeMult() : 1;
-        if (ot > 1) {
-            const g = this.imageWidth * OVERTIME_GLOW_SCALE;
-            ctx.globalAlpha = Math.min(1, OVERTIME_GLOW_ALPHA + (ot - 1) * 0.3) * (0.75 + 0.25 * overtimeBeat());
-            ctx.drawImage(getGlowSprite(OVERTIME_COLOR), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
-            ctx.globalAlpha = 1;
-        }
-        const fx = this.affix && this.isAlive;
-        if (fx) this.drawAffix(ctx, true);
-        super.draw(ctx);
-        if (fx) this.drawAffix(ctx, false);
-    }
-
-    // 詞綴用特效講，不寫字：分裂＝身邊繞著「之後會變成的那幾隻」小光球；狂暴＝腳下冒火，發狂後燒得更兇。
-    // behind = 畫在身體後面的那一半（光暈、繞到後方的光球）
-    drawAffix(ctx, behind) {
-        const A = CONFIG.eliteAffix.list[this.affix];
-        const t = worldTime + this.fxSeed;
-        const { x, y } = this.pos;
-        if (this.affix === 'split') {
-            // 照圖的寬度算：圖比碰撞半徑大很多，照半徑繞的話整圈都躲在身體後面
-            const R = this.imageWidth * SPLIT_ORBIT_RADIUS;
-            for (let i = 0; i < A.count; i++) {
-                const a = t * SPLIT_ORBIT_SPEED + i * Math.PI * 2 / A.count;
-                const depth = Math.sin(a);
-                if ((depth < 0) !== behind) continue;
-                const ox = x + Math.cos(a) * R, oy = y + depth * R * SPLIT_ORBIT_TILT;
-                // 繞到前面的大一點、後面的小一點，看起來是一圈在轉
-                const s = SPLIT_ORB_R * (1 + depth * 0.2);
-                ctx.drawImage(getAffixOrbSprite(A.color), ox - s * 3, oy - s * 3, s * 6, s * 6);
-            }
-            return;
-        }
-        // frenzy
-        const hot = this.enraged ? FRENZY_ENRAGED_BOOST : 1;
-        const feetY = y + this.imageHeight * 0.3;
-        if (behind) {
-            const pulse = 1 + 0.15 * Math.sin(t * FRENZY_PULSE_SPEED * hot);
-            const s = this.imageWidth * FRENZY_AURA_SCALE * hot * pulse;
-            ctx.drawImage(getGlowSprite(A.color), x - s / 2, feetY - s * 0.6, s, s);
-            return;
-        }
-        // 火星往上飄：位置直接由時間算，不存狀態
-        const n = this.enraged ? FRENZY_EMBERS_ENRAGED : FRENZY_EMBERS;
-        // 精英怪本身染成橘金色，火星要亮黃＋紅光才不會融進身體；飄到頭頂以上，在深色地面上最明顯
-        const rise = this.imageHeight * 1.2;
-        const ember = getEmberSprite(A.color);
-        for (let i = 0; i < n; i++) {
-            const ph = (t * FRENZY_EMBER_RATE * hot + i / n) % 1;
-            ctx.globalAlpha = 1 - ph;
-            const ex = x + Math.sin(i * 7.31 + t * 2) * this.imageWidth * 0.35;
-            const ey = feetY - ph * rise;
-            const es = FRENZY_EMBER_SIZE * (1 - ph * 0.5);
-            ctx.drawImage(ember, ex - es * 2, ey - es * 2, es * 4, es * 4);
-        }
-        ctx.globalAlpha = 1;
-    }
-
-    applyWaveScaling(wave) {
-        const baseStatMultiplier = getWaveStatMultiplier(wave);
-        this.maxHealth = Math.round(this.config.baseHealth * baseStatMultiplier);
-        this.attack = this.config.baseAttack * baseStatMultiplier;
-        this.attackRange = this.config.attackRange;
-        this.attackRangeSq = this.attackRange * this.attackRange;
-        this.attackSpeed = this.config.attackSpeed;
-
-        const speedIncreaseFactor = this.config.waveSpeedIncreaseFactor || 0;
-        const speedMultiplierCap = 2.0;
-        const waveSpeedMultiplier = Math.min(speedMultiplierCap, 1 + (wave * speedIncreaseFactor));
-        this.baseMoveSpeed = this.config.moveSpeed * waveSpeedMultiplier;
-
-        this.moveSpeed = this.baseMoveSpeed * this.speedMultiplier;
-        this.maxHealth = Math.round(this.maxHealth);
-    }
-
-    update(deltaTime, player, summons) {
-        if (!this.isAlive) return;
-        this.tickFlash(deltaTime);
-
-        if (this.weakenTimer > 0) this.weakenTimer -= deltaTime;
-        if (this.tauntT > 0) this.tauntT -= deltaTime;
-        if (this.slowTimer > 0) {
-            this.slowTimer -= deltaTime;
-            if (this.slowTimer <= 0) {
-                this.speedMultiplier = 1.0;
-                this.slowTimer = 0;
-            }
-        }
-        this.moveSpeed = this.baseMoveSpeed * this.speedMultiplier * overtimeMult();
-
-        if (this.attackCooldown > 0) { this.attackCooldown -= deltaTime; }
-
-        if (this.knockVel) {
-            this.pos.x += this.knockVel.x * deltaTime;
-            this.pos.y += this.knockVel.y * deltaTime;
-            const f = Math.max(0, 1 - CONFIG.nova.knockbackFriction * deltaTime);
-            this.knockVel.x *= f; this.knockVel.y *= f;
-            if (Math.abs(this.knockVel.x) + Math.abs(this.knockVel.y) < 5) this.knockVel = null;
-        }
-
-        // 每 MONSTER_RETARGET_FRAMES 格重找一次最近目標（各自錯開）；離目標還很遠的話隔久一點再找（反正都是往大軍走）；目標死了立刻重找
-        if (this.retargetSlot === undefined) this.retargetSlot = nextAvoidSlot() % MONSTER_FAR_RETARGET_FRAMES;
-        const far = this.target && distanceSq(this.pos, this.target.pos) > MONSTER_FAR_DIST * MONSTER_FAR_DIST;
-        const every = far ? MONSTER_FAR_RETARGET_FRAMES : MONSTER_RETARGET_FRAMES;
-        if (!this.target || !this.target.isAlive || (frameNo + this.retargetSlot) % every === 0) {
-            this.findTarget(player, summons);
-        }
-
-        let moveDirection = { x: 0, y: 0 };
-        let moveX = 0;
-        let moveY = 0;
-
-        if (this.target) {
-            const distSqToTarget = distanceSq(this.pos, this.target.pos);
-            if (distSqToTarget > this.attackRangeSq * 0.9) {
-                moveDirection = normalizeVector({ x: this.target.pos.x - this.pos.x, y: this.target.pos.y - this.pos.y });
-            }
-            else {
-                moveDirection = { x: 0, y: 0 };
-            }
-        } else {
-            moveDirection = { x: 0, y: 0 };
-        }
-
-
-        moveX = moveDirection.x * this.moveSpeed * deltaTime;
-        moveY = moveDirection.y * this.moveSpeed * deltaTime;
-
-        if (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) {
-            this.pos.x += moveX;
-            this.pos.y += moveY;
-            this.updateFacingDirection(moveX);
-        }
-
-        if (this.target && this.target.isAlive && this.attackCooldown <= 0 && distanceSq(this.pos, this.target.pos) <= this.attackRangeSq) {
-            if (this.target.pos.x > this.pos.x + 1) this.facingDirection = 1;
-            else if (this.target.pos.x < this.pos.x - 1) this.facingDirection = -1;
-            this.attackTarget();
-        }
-    }
-
-    findTarget(player, summons) {
-        // 被嘲諷（戰士的重盾兵）：這段時間只打那一隻
-        if (this.tauntT > 0 && this.tauntBy && this.tauntBy.isAlive) { this.target = this.tauntBy; return; }
-        let closestTarget = null;
-        let minDistanceSq = Infinity;
-
-        if (player.isAlive && !heroHiddenNow) {
-            minDistanceSq = distanceSq(this.pos, player.pos);
-            closestTarget = player;
-        }
-        // 只需要找比法師近的召喚物：搜尋半徑就是到法師的距離（沒有上限的話，離大軍很遠的怪要一圈圈查上千格）
-        const nearestSummon = summonCoarseGrid.nearest(this.pos, Math.min(Math.sqrt(minDistanceSq), MONSTER_SEEK_MAX));
-        if (this.target === player && heroHiddenNow) this.target = null;
-        if (nearestSummon && distanceSq(this.pos, nearestSummon.pos) < minDistanceSq) closestTarget = nearestSummon;
-        this.target = closestTarget;
-    }
-
-
-    attackTarget() {
-        if (!this.target || !this.target.isAlive) return;
-        let dmg = this.attack * (this.weakenTimer > 0 ? 1 - MONSTER_WEAKEN : 1) * overtimeMult();
-        if (this.target === gameState.player) dmg = Math.min(dmg, this.target.maxHealth * heroHitCap(MELEE_HERO_HIT_RATIO, HERO_HIT_CAP_MAX.melee));
-        this.target.takeDamage(dmg, this);
-
-        if (this.attackRange <= CONFIG.basicMeleeMonster.attackRange * 1.2) {
-            const effect = getVisualEffectFromPool(SlashEffect);
-            if (effect) {
-                effect.init(this.pos, this.target.pos);
-                gameState.visualEffects.push(effect);
-            }
-        }
-
-
-        this.attackCooldown = 1.0 / this.attackSpeed;
-    }
-
-    takeDamage(amount) {
-        if (!this.isAlive) return;
-        // 打在怪身上的傷害都是我方造成的：局外的「全軍傷害」與骨盾衛兵的盾陣都在這裡統一算，主角、召喚物、大招、反傷都算
-        const cut = shieldWallCut(this);
-        if (cut > 0 && gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, SHIELD_WALL_SPARK, 2, 50, 0.2, 2);
-        this.currentHealth -= amount * (1 + metaVal('might')) * (1 - cut);
-        this.currentHealth = Math.max(0, Math.round(this.currentHealth));
-        this.hitFlash = CONFIG.visuals.hitFlashDuration;
-        Sfx.play('hit');
-
-        if (this.currentHealth <= 0) { this.die(); return; }
-        if (this.affix === 'frenzy' && !this.enraged) {
-            const F = CONFIG.eliteAffix.list.frenzy;
-            if (this.currentHealth < this.maxHealth * F.threshold) {
-                this.enraged = true;
-                this.baseMoveSpeed *= F.speedMult;
-                this.attackSpeed *= F.atkSpeedMult;
-                // 發狂那一下用一大團火花講，之後腳下的火也會變大
-                spawnParticles(this.pos.x, this.pos.y, F.color, FRENZY_BURST_SPARKS, 130, 0.6, 3);
-            }
-        }
-    }
-
-    die() {
-        this.isAlive = false;
-        const st = stats(), type = this.config.type;
-        st.kills[type] = (st.kills[type] || 0) + 1;
-        st.totalKills++;
-        if (this.isElite) st.elites++;
-        gameState.run.waveKills++;
-        gameState.run.maxWaveKills = Math.max(gameState.run.maxWaveKills, gameState.run.waveKills);
-        if (type === 'Thief') gameState.run.thieves++;
-        const ev = getWaveEvent();
-        const cls = classDef();
-        if (cls.onMonsterKill) cls.onMonsterKill(this);
-        const souls = this.soulValue() * (cls.soulMult ? cls.soulMult(this) : 1) * (1 + blessVal('soulHarvest')) * (1 + metaVal('soulAffinity')) * (ev && ev.soulMult ? ev.soulMult : 1) * (1 + waveSoulBonus()) * runMods().soulMult
-            + gameState.soulCarry;
-        const whole = Math.floor(souls);
-        gameState.soulCarry = souls - whole;
-        if (type === 'Thief') thiefJackpot(this.pos, whole);
-        else dropSouls(this.pos.x, this.pos.y, whole);
-        // 亡者復甦刻意不看骷髏的上限：這張卡就是讓大軍越殺越多，被上限壓住就沒有意義（後期疊到幾百隻是預期的）
-        if (!(this instanceof BossMonster) && Math.random() < blessVal('raiseDead') && gameState.player) {
-            gameState.summons.push(new SkeletonWarrior(this.pos.x, this.pos.y, gameState.units.SkeletonWarrior.level, gameState.player));
-            gameState.units.SkeletonWarrior.count++;
-            gameState.totalSummons.SkeletonWarrior++;
-            spawnParticles(this.pos.x, this.pos.y, '#B39DDB', 14, 90, 0.6);
-            spawnFloatText(this.pos.x, this.pos.y - 16, '復甦', '#B39DDB', 13);
-            Sfx.play('raise');
-        }
-        spawnParticles(this.pos.x, this.pos.y, '#CE93D8', 8, 60, 0.6);
-        if (this.isElite) {
-            spawnParticles(this.pos.x, this.pos.y, '#FFD54F', 16, 120, 0.7, 3);
-            spawnFloatText(this.pos.x, this.pos.y - 18, '精英擊破', '#FFD54F', 13);
-            // 傳說「精英獵手」：新星馬上又能放
-            if (bl('eliteHunter') && gameState.ultCooldown > 0) {
-                gameState.ultCooldown = 0;
-                if (gameState.player) spawnParticles(gameState.player.pos.x, gameState.player.pos.y, '#CE93D8', 16, 90, 0.5, 3);
-            }
-            Sfx.play('elite');
-        }
-        if (this.affix === 'split') {
-            const S = CONFIG.eliteAffix.list.split;
-            for (let i = 0; i < S.count; i++) {
-                const a = (i / S.count) * Math.PI * 2;
-                const m = new this.constructor(this.pos.x + Math.cos(a) * 14, this.pos.y + Math.sin(a) * 14, this.waveNumber, false);
-                m.maxHealth = m.currentHealth = Math.max(1, Math.round(m.maxHealth * S.hpMult));
-                gameState.monsters.push(m);
-            }
-            spawnParticles(this.pos.x, this.pos.y, S.color, 18, 110, 0.5, 3);
-        }
-        gameState.visualEffects.push(new DeathFadeEffect(this));
-        Sfx.play('kill');
-        // 每種怪都記：結算的「擊殺」是全部加總，只記固定幾種的話新怪物會被漏算
-        gameState.totalKills[this.config.type] = (gameState.totalKills[this.config.type] || 0) + 1;
-        updateUI();
-    }
-
-    applySlow(amount, duration) {
-        const newSpeedMultiplier = 1.0 - amount;
-        if (newSpeedMultiplier < this.speedMultiplier) {
-            this.speedMultiplier = newSpeedMultiplier;
-        }
-        this.slowTimer = Math.max(this.slowTimer, duration);
-    }
-}
-
-class BasicMeleeMonster extends Monster {
-    constructor(x, y, waveNumber, isElite) { super(x, y, CONFIG.basicMeleeMonster, waveNumber, isElite); }
-}
-class FastMeleeMonster extends Monster {
-    constructor(x, y, waveNumber, isElite) { super(x, y, CONFIG.fastMeleeMonster, waveNumber, isElite); }
-}
-class ArmoredMeleeMonster extends Monster {
-    constructor(x, y, waveNumber, isElite) { super(x, y, CONFIG.armoredMeleeMonster, waveNumber, isElite); }
-}
-
-class BloaterMonster extends Monster {
-    constructor(x, y, waveNumber, isElite) {
-        super(x, y, CONFIG.bloaterMonster, waveNumber, isElite);
-        this.fuse = 0;
-    }
-    update(deltaTime, player, summons) {
-        if (!this.isAlive) return;
-        if (this.fuse > 0) {
-            this.tickFlash(deltaTime);
-            this.fuse -= deltaTime;
-            const p = 1 - this.fuse / this.config.fuseTime;
-            this.drawScale = 1 + p * 0.45 + Math.sin(p * 30) * 0.05;
-            if (this.fuse <= 0) this.explode(player, summons);
-            return;
-        }
-        super.update(deltaTime, player, summons);
-    }
-    attackTarget() {
-        this.fuse = this.config.fuseTime;
-    }
-    explode(player, summons) {
-        const r = this.config.blastRadius * (this.isElite ? CONFIG.elite.sizeMult : 1);
-        const rSq = r * r;
-        for (let i = 0; i < summons.length; i++) {
-            const s = summons[i];
-            if (s.isAlive && distanceSq(this.pos, s.pos) <= rSq) s.takeDamage(this.attack);
-        }
-        if (player.isAlive && distanceSq(this.pos, player.pos) <= rSq) player.takeDamage(this.attack, this);
-        const effect = getVisualEffectFromPool(ExplosionEffect);
-        if (effect) { effect.init(this.pos, r); gameState.visualEffects.push(effect); }
-        spawnParticles(this.pos.x, this.pos.y, '#9CCC65', 22, 140, 0.55, 3);
-        addShake(5);
-        Sfx.play('bloat');
-        // 自爆不算擊殺、不掉靈魂：要在它膨脹時先打掉才有獎勵
-        this.isAlive = false;
-    }
-}
-
-// ---------- 首領戰：登場、護甲、破防、三階段 ----------
-// 原本首領只是血比較多的怪：後期火力成倍成長，第 10、20 波首領 4～15 秒、亡靈王 1 秒多就倒（自動遊玩量的），完全沒有打首領的感覺。
-// 參考 Hades（護甲條打破才吃傷害、破了會硬直）、Halls of Torment／HoloCure（登場演出、畫面上方大血條、分階段）：
-//   登場：小怪清光後從天而降（updateBossEntrance），落地後畫面上下壓黑邊、時間變慢、鏡頭帶到首領身上報名字，首領這段時間不動也不受傷
-//   護甲：首領身上一圈金光，護甲在時完全不掉血；護甲每秒最多被削 armorMax / armorMinTime（火力再強也要打 armorMinTime 秒，大招一下打不穿）
-//   破防：護甲打光 → 首領暈 breakTime 秒、受到的傷害 ×breakMult（放大招的時候）；沒趁機打到下一階段的話護甲長回 regrow
-//   三階段：血打到 phases 的門檻就停住（破防再猛也一次只能打掉一階），換階段時怒吼震開大軍、叫出一批小怪、變強，護甲全長回來；
-//           第二階段起多出新招（config.moves 裡 phase2: true 的）；每換一階段，出招、兩招之間的空檔、彈幕都照 BOSS_PHASE_PACE 加快
-//   彈幕：兩招之間（走路、等下一招、收招站著）一直放自己的彈幕（config.barrage），只打主角、飛過大軍，所以不會跟大招疊在一起把大軍打光
-// 弱的玩家也照樣打得完：護甲量跟著首領血量（armorFrac），破防時 ×1.5 傷害；只是要多打幾輪
-const BOSS_FIGHT = {
-    armorFrac: 0.25, armorMinTime: 5, burstFrac: 0.3, breakTime: 5, breakMult: 1.5, regrow: 0.6,
-    phases: [2 / 3, 1 / 3], transitionTime: 1.6, roarRadius: 170, roarPush: 70, adds: [6, 10], phaseBuff: 1.15,
-    introTime: 2.6, introSlowmo: 0.2,
-};
-const BOSS_ARMOR_COLOR = '#FFD54F';
-const BOSS_BREAK_COLOR = '#80DEEA';
-const BOSS_PHASE_NAMES = ['', '第二階段', '最終階段'];
-// 出招節奏：一次只出一招，每招都是「前搖（身上發光、地上畫預警）→ 出招 → 收招」，收招時站著不動，是反擊的空檔。
-// 好幾招同時壓上來的話，看得到預警也閃不掉（各招各自計時時死靈法師的大軍在第 10 波首領被一口氣打光）
-// 落地後第一招前先給幾秒看清楚牠；開場各招冷卻先走掉一部分，不會一落地就全部一起好
-const BOSS_FIRST_MOVE_DELAY = 1.5;
-const BOSS_FIRST_CD = 0.5;
-// 打主角的比例照第幾隻首領打折：第一隻首領要讓第一次碰到的人學得會躲
-const BOSS_TIER_HIT = [0.7, 0.85, 1];
-const BOSS_AIM_LEN = 150;            // 彈幕前搖時畫出來的彈道線多長
-const BOSS_FINAL_PHASE = 3;
-// 第 1、2、3 階段的節奏倍率：招式冷卻、兩招之間的空檔、彈幕間隔都除以它
-// 量過：1.3、1.6 加上彈幕，第 30 波首領打掉主角六成血（原本不到三成），波與波之間又不回血，之後幾波就被刺客收掉。
-// 彈幕要的是「一直有東西要閃」，所以單發扣得少、數量多（config.barrage 的 hp）
-const BOSS_PHASE_PACE = [1, 1.2, 1.4];
-// 彈幕每多一階段，彈速再快這麼多
-const BARRAGE_SPEED_PER_PHASE = 0.12;
-export class BossMonster extends Monster {
-    constructor(x, y, waveNumber, config) {
-        super(x, y, config, waveNumber, false);
-        this.tier = Math.max(1, Math.floor(waveNumber / CONFIG.wave.bossEvery));
-        this.maxHealth = this.currentHealth = Math.round(this.maxHealth * runMods().bossHpMult * (1 + BOSS_HP_PER_TIER * this.tier));
-        this.attack *= 1 + BOSS_ATK_PER_TIER * this.tier;
-        this.spawnedAt = worldTime;
-        this.phase = 1;
-        this.armorMax = this.maxHealth * BOSS_FIGHT.armorFrac;
-        this.armor = this.armorMax;
-        this.armorBudget = 0;
-        this.breakT = 0;
-        this.transT = 0;
-        this.introPending = true;
-        this.blockFxT = 0;
-        this.cd = {};
-        for (const id in config.moves) this.cd[id] = config.moves[id].cd * BOSS_FIRST_CD;
-        this.gap = BOSS_FIRST_MOVE_DELAY;
-        this.act = null;
-        this.recover = 0;
-        this.lastMove = null;
-        this.lift = 0;       // 往上抬多高（跳起、起飛），地上留影子
-        this.fade = 1;       // 透明度（遁入陰影）
-        this.airborne = false;
-    }
-    // 飛在天上時誰都打不到、也不會被當成目標（格子不收潛行中的單位）
-    get stealthed() { return this.airborne; }
-    // 第二階段起多出新招；每一階段節奏都更快（換階段本身另外加攻擊與移速，見 nextPhase）
-    get enraged() { return this.phase >= 2; }
-    get pace() { return BOSS_PHASE_PACE[Math.min(this.phase, BOSS_PHASE_PACE.length) - 1]; }
-    get armorRate() { return this.armorMax / BOSS_FIGHT.armorMinTime; }
-    playerHit(ratio) { return ratio * BOSS_TIER_HIT[Math.min(this.tier, BOSS_TIER_HIT.length) - 1]; }
-    playerWithin(p, r) { return p.isAlive && distanceSq(this.pos, p.pos) <= r * r; }
-    playerBeyond(p, r) { return p.isAlive && distanceSq(this.pos, p.pos) >= r * r; }
-    targetWithin(r) { return !!this.target && this.target.isAlive && distanceSq(this.pos, this.target.pos) <= r * r; }
-    // 這隻首領的招式：id → { when(player) 現在能不能出、start(player) 回傳一段動作 }。id 對到 config.moves
-    buildMoves() { return {}; }
-    // 一段動作：dur 秒；tick(t, dt) 每格；done() 結束時（裡面再 startAct 就是連段，不收招）；
-    // charge 秒數內身上的光越來越亮；aim 是前搖時畫出來的彈道角度；warn 瞄準主角（響預警音）；recover 是收招站著不動多久
-    startAct(a) {
-        this.act = { t: 0, recover: 0, charge: 0, ...a };
-    }
-    // 被破防暈住、換階段時，手上那一招直接中斷（已經畫出來的預警照樣落下）
-    cancelAct() {
-        this.act = null;
-        this.recover = 0;
-        this.lift = 0;
-        this.fade = 1;
-        this.drawScale = 1;
-        this.airborne = false;
-    }
-    newCast() { return { hit: new Set(), wasIn: false, left: 0 }; }
-    // 每格在 update 之前呼叫：回傳 true 時這格不動（登場、換階段、破防暈眩中）
-    bossTick(deltaTime) {
-        if (this.introPending) {
-            this.introPending = false;
-            startBossIntro(this);
-        }
-        if (gameState.bossIntro && gameState.bossIntro.boss === this) { this.tickFlash(deltaTime); return true; }
-        this.armorBudget = Math.min(this.armorBudget + this.armorRate * deltaTime, this.armorRate * BOSS_FIGHT.burstFrac);
-        this.blockFxT -= deltaTime;
-        if (this.transT > 0) {
-            this.transT -= deltaTime;
-            this.tickFlash(deltaTime);
-            if (this.transT <= 0) { this.armor = this.armorMax; this.armorBudget = 0; }
-            return true;
-        }
-        if (this.breakT > 0) {
-            this.breakT -= deltaTime;
-            this.tickFlash(deltaTime);
-            if (this.breakT <= 0) {
-                this.armor = this.armorMax * BOSS_FIGHT.regrow;
-                this.armorBudget = 0;
-                spawnParticles(this.pos.x, this.pos.y, BOSS_ARMOR_COLOR, 18, 90, 0.5, 3);
-                spawnFloatText(this.pos.x, this.pos.y - 50, '護甲恢復', BOSS_ARMOR_COLOR, 15, 1.1, 'bossArmor');
-            }
-            return true;
-        }
-        return false;
-    }
-    get invulnerable() { return this.airborne || this.transT > 0 || !!(gameState.bossIntro && gameState.bossIntro.boss === this); }
-    takeDamage(amount) {
-        if (!this.isAlive || this.invulnerable) return;
-        if (this.armor > 0) {
-            const a = Math.min(amount, this.armor, this.armorBudget);
-            this.armor -= a;
-            this.armorBudget -= a;
-            if (this.blockFxT <= 0) {
-                this.blockFxT = 0.12;
-                spawnParticles(this.pos.x + randomInRange(-this.radius, this.radius), this.pos.y - this.radius * 0.5, BOSS_ARMOR_COLOR, 2, 70, 0.3, 2);
-            }
-            if (this.armor <= 0.5) this.breakArmor();
-            return;
-        }
-        if (this.breakT > 0) amount *= BOSS_FIGHT.breakMult;
-        // 一次只能打掉一階：打到門檻就停住、換階段
-        const floor = this.phase <= BOSS_FIGHT.phases.length ? this.maxHealth * BOSS_FIGHT.phases[this.phase - 1] : 0;
-        if (floor > 0 && this.currentHealth - amount * (1 + metaVal('might')) <= floor) {
-            this.currentHealth = Math.round(floor);
-            this.hitFlash = CONFIG.visuals.hitFlashDuration;
-            this.nextPhase();
-            return;
-        }
-        super.takeDamage(amount);
-    }
-    // 屍爆這類「直接削護甲」：不吃每秒上限（armorBudget）
-    shredArmor(amount) {
-        if (!this.isAlive || this.invulnerable || this.armor <= 0) return;
-        this.armor -= amount;
-        spawnParticles(this.pos.x, this.pos.y - this.radius * 0.5, BOSS_ARMOR_COLOR, 4, 90, 0.35, 2.5);
-        if (this.armor <= 0.5) this.breakArmor();
-    }
-    breakArmor() {
-        this.armor = 0;
-        this.breakT = BOSS_FIGHT.breakTime;
-        this.cancelAct();
-        spawnParticles(this.pos.x, this.pos.y, BOSS_ARMOR_COLOR, 40, 220, 0.8, 4);
-        spawnParticles(this.pos.x, this.pos.y, '#FFFFFF', 14, 140, 0.5, 3);
-        spawnFloatText(this.pos.x, this.pos.y - 60, '破防！', BOSS_BREAK_COLOR, 24, 1.6, 'bossBreak');
-        addShake(9);
-        Sfx.play('armorBreak');
-    }
-    nextPhase() {
-        this.phase++;
-        this.breakT = 0;
-        this.armor = 0;
-        this.transT = BOSS_FIGHT.transitionTime;
-        this.cancelAct();
-        // 換完階段馬上出招：新招在這一階才解鎖，讓玩家一進新階段就看到
-        this.gap = 0;
-        for (const id in this.cd) if (this.config.moves[id].phase2) this.cd[id] = 0;
-        this.attack *= BOSS_FIGHT.phaseBuff;
-        this.baseMoveSpeed *= BOSS_FIGHT.phaseBuff;
-        this.moveSpeed = this.baseMoveSpeed;
-        // 怒吼：震開身邊的大軍
-        const R = BOSS_FIGHT.roarRadius, rSq = R * R;
-        for (const s of gameState.summons) {
-            if (!s.isAlive) continue;
-            const dx = s.pos.x - this.pos.x, dy = s.pos.y - this.pos.y, d = Math.hypot(dx, dy);
-            if (d * d > rSq || d < 1) continue;
-            const push = BOSS_FIGHT.roarPush * (1 - d / R);
-            s.pos.x += dx / d * push; s.pos.y += dy / d * push;
-        }
-        gameState.visualEffects.push(new NovaEffect(this.pos, R, BOSS_ROAR_COLORS));
-        addWorldFx({ kind: 'ring', x: this.pos.x, y: this.pos.y, r0: this.radius, r1: R, life: 0.7, color: this.auraColor, width: 9 });
-        // 叫一批小怪
-        const n = BOSS_FIGHT.adds[Math.min(this.phase - 2, BOSS_FIGHT.adds.length - 1)];
-        for (let i = 0; i < n; i++) {
-            const a = (i / n) * Math.PI * 2, r = this.radius * 2 + 20;
-            const Cls = i % 3 === 2 ? FastMeleeMonster : BasicMeleeMonster;
-            gameState.monsters.push(new Cls(this.pos.x + Math.cos(a) * r, this.pos.y + Math.sin(a) * r, this.waveNumber, false));
-        }
-        spawnParticles(this.pos.x, this.pos.y, '#E1BEE7', 40, 200, 0.8, 4);
-        const name = BOSS_PHASE_NAMES[this.phase - 1] || '';
-        showBanner({ text: name, sub: `${this.config.name}變強了`, color: this.phase >= 3 ? '#FF8A80' : '#E1BEE7', life: CONFIG.wave.bannerDuration * 0.9, icon: 'bossPhase' });
-        addShake(12);
-        Sfx.play('boss');
-    }
-    applySlow(amount, duration) {
-        super.applySlow(amount * (1 - this.config.slowResist), duration);
-    }
-    get auraColor() { return this.config.color; }
-    update(deltaTime, player, summons) {
-        if (!this.isAlive) return;
-        if (!this.moves) this.moves = this.buildMoves();
-        const sp = this.pace;
-        for (const id in this.cd) this.cd[id] -= deltaTime * sp;
-        if (!this.act && player.isAlive) this.tickBarrage(deltaTime, player);
-        if (this.act) {
-            this.tickFlash(deltaTime);
-            const a = this.act;
-            a.t += deltaTime;
-            if (a.tick) a.tick(a.t, deltaTime);
-            if (a.t >= a.dur) {
-                this.act = null;
-                if (a.done) a.done();
-                if (!this.act) this.startRecover(a.recover);
-            }
-            return;
-        }
-        if (this.recover > 0) { this.tickFlash(deltaTime); this.recover -= deltaTime; return; }
-        this.gap -= deltaTime * sp;
-        if (this.gap <= 0 && player.isAlive) {
-            const id = this.pickMove(player);
-            if (id) {
-                this.cd[id] = this.config.moves[id].cd;
-                this.lastMove = id;
-                this.gap = this.config.moveGap;
-                const before = gameState.bossMarks.length;
-                this.startAct(this.moves[id].start(player));
-                // 瞄準主角的招（彈幕、追著主角丟的）、或預警圈罩住主角時，響預警音：看別處也聽得到要閃
-                const aimed = this.act && (this.act.aim || this.act.warn);
-                if (aimed || gameState.bossMarks.slice(before).some(m => bossMarkHits(m, player.pos))) warnHero();
-                return;
-            }
-        }
-        super.update(deltaTime, player, summons);
-    }
-    // 兩招之間的彈幕（見 BOSS_FIGHT 上面的說明、config.barrage）
-    tickBarrage(dt, player) {
-        const B = this.config.barrage;
-        if (!B) return;
-        this.barrageT = (this.barrageT ?? B.every) - dt * this.pace;
-        if (this.barrageT > 0) return;
-        this.barrageT = B.every;
-        const extra = this.phase - 1;
-        let angles;
-        if (B.kind === 'ring') {
-            const n = B.count + 2 * extra;
-            this.barrageSpin = (this.barrageSpin || 0) + Math.PI / n;
-            angles = bossBoltAngles(n, this.barrageSpin);
-        } else if (B.kind === 'spiral') {
-            this.barrageSpin = (this.barrageSpin || 0) + B.turn;
-            angles = bossBoltAngles(B.count + extra, this.barrageSpin);
-        } else {
-            const toP = Math.atan2(player.pos.y - this.pos.y, player.pos.x - this.pos.x), n = B.count + extra;
-            angles = bossBoltAngles(n, toP, B.spread * (n > 1 ? 1 : 0) * (1 + 0.2 * extra));
-        }
-        fireBossBolts(this, angles, { speed: B.speed * (1 + BARRAGE_SPEED_PER_PHASE * extra), range: B.range, hp: B.hp, style: B.style });
-        if (gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, BOLT_STYLES[B.style].body, 4, 60, 0.25, 2);
-    }
-    // 冷卻好了、條件也符合的招裡隨機挑一招；能換就不連出同一招
-    pickMove(player) {
-        const ready = [];
-        for (const id in this.moves) {
-            const M = this.config.moves[id];
-            if (this.cd[id] > 0 || (M.phase2 && !this.enraged) || !this.moves[id].when(player)) continue;
-            ready.push(id);
-        }
-        const pool = ready.length > 1 ? ready.filter(id => id !== this.lastMove) : ready;
-        return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
-    }
-    startRecover(sec) {
-        this.drawScale = 1;
-        this.lift = 0;
-        if (sec > 0) this.recover = sec;
-    }
-    faceTo(pos) { this.updateFacingDirection(pos.x - this.pos.x); }
-    drawHealthBar() { }
-    draw(ctx) {
-        if (!this.isAlive) return;
-        const a = this.act;
-        // 前搖：身上的光越來越亮
-        if (a && a.charge > 0 && a.t < a.charge) {
-            const k = a.t / a.charge, g = this.imageWidth * (1.5 + 0.7 * k);
-            ctx.globalAlpha = 0.25 + 0.55 * k;
-            ctx.drawImage(getGlowSprite(this.auraColor), this.pos.x - g / 2, this.pos.y - this.lift - g / 2, g, g);
-            ctx.globalAlpha = 1;
-        }
-        // 彈幕前搖：先把彈道畫出來，看得到空隙在哪
-        if (a && a.aim && a.t < a.charge) {
-            const k = a.t / a.charge;
-            ctx.save();
-            ctx.setLineDash([8, 7]);
-            ctx.lineCap = 'round';
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = BOSS_MARK_EDGE;
-            ctx.globalAlpha = 0.25 + 0.6 * k;
-            ctx.beginPath();
-            for (const ang of a.aim) {
-                ctx.moveTo(this.pos.x + Math.cos(ang) * this.radius, this.pos.y + Math.sin(ang) * this.radius);
-                ctx.lineTo(this.pos.x + Math.cos(ang) * BOSS_AIM_LEN, this.pos.y + Math.sin(ang) * BOSS_AIM_LEN);
-            }
-            ctx.stroke();
-            ctx.restore();
-        }
-        if (a && a.drawUnder) a.drawUnder(ctx, a.t);
-        if (this.lift > 0) {
-            const s = Math.max(0.4, 1 - this.lift / 260);
-            ctx.fillStyle = BOSS_SHADOW;
-            ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.35, this.radius * 1.6 * s, this.radius * 0.6 * s, 0, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.save();
-        if (this.fade < 1) ctx.globalAlpha = this.fade;
-        if (this.lift) ctx.translate(0, -this.lift);
-        super.draw(ctx);
-        ctx.restore();
-    }
-    die() {
-        super.die();
-        gameState.bossKills[this.constructor.name] = true;
-        stats().bosses++;
-        if (classDef().onBossKill) classDef().onBossKill(this);
-        if (gameState.currentWave >= ACHV_BOSS_CHALLENGE_WAVE && worldTime - this.spawnedAt <= ACHV_BLITZ_SECONDS) gameState.run.flags.bossBlitz = true;
-        spawnParticles(this.pos.x, this.pos.y, '#E1BEE7', 50, 220, 1.0, 4);
-        addWorldFx({ kind: 'ring', x: this.pos.x, y: this.pos.y, r0: this.radius, r1: 220, life: 0.9, color: '#E1BEE7', width: 10 });
-        spawnFloatText(this.pos.x, this.pos.y - 30, '首領擊破！', '#E1BEE7', 20, 1.6);
-        gameState.rerollsLeft += REROLLS_PER_BOSS;
-        spawnFloatText(this.pos.x, this.pos.y + 14, `+${REROLLS_PER_BOSS}`, '#90CAF9', 17, 1.6, 'reroll');
-        // 首領倒下時牠放出去還沒落下的預警一起消失：贏了就不該再被打
-        gameState.bossMarks = gameState.bossMarks.filter(m => m.source !== this);
-        addShake(14);
-        Sfx.play('bossDie');
-    }
-}
-const BOSS_SHADOW = 'rgba(0, 0, 0, 0.35)';
-function angleTo(from, to) { return Math.atan2(to.y - from.y, to.x - from.x); }
-
-// ---------- 首領的地面預警 ----------
-// 紅色越填越滿、邊框越閃越快，滿了那一下打中範圍裡的召喚物與主角。放出去就不歸首領管：首領走開也照樣落下（看得到的預警都要算數）。
-// shape 'circle'：x, y, r；'line'：從 (x, y) 往單位向量 (dx, dy) 延伸 len、半寬 w；'cone'：從 (x, y) 朝角度 a、半徑 range、半角 half。
-// dmg 打召喚物；hp 打主角（主角最大生命的比例）。同一招（cast）的預警，同一個目標最多被打一次：
-// 骨刺一串、火雨一片會重疊，各打各的話擠在一起的大軍會被同一招打好幾下。
-// 落下時：fx 'spikes' 地面竄出骨刺、'ring' 震波、'beam' 光束殘影、'cone' 扇形火焰；fall 'meteor' 最後 fallTime 秒從天上掉下來；
-// lob {sx, sy} 從那裡拋過來；after() 落下後再做的事（留毒池之類）
-const BOSS_MARK_FILL = 'rgba(229, 57, 53, ';
-const BOSS_MARK_EDGE = 'rgba(255, 82, 82, 0.9)';
-const BOSS_MARK_HOT = 'rgba(255, 235, 238, 0.95)';   // 快落下時邊框變白熱
-const BOSS_MARK_HOT_TIME = 0.25;
-const BOSS_MARK_LINE_SPARK_STEP = 28;
-const BOSS_FALL_HEIGHT = 300;
-const BOSS_LOB_ARC = 110;
-// 打召喚物打折：有護甲與三階段之後首領戰變長好幾倍，照「幾秒就倒」設計的傷害累積起來，
-// 死靈法師的大軍在第 10 波首領被打光不只一輪（176 秒、損失 129%），輸出掉下來戰鬥更長，越拖越慘
-const BOSS_SUMMON_HIT = 0.5;
-const BOSS_DODGE_TEXT = '閃過！';
-const BOSS_DODGE_COLOR = '#80DEEA';
-function addBossMark(m, cast) {
-    cast.left++;
-    gameState.bossMarks.push({ ...m, cast, total: m.delay });
-}
-export function bossMarkHits(m, pos) {
-    if (m.shape === 'circle') return distanceSq(m, pos) <= m.r * m.r;
-    const tx = pos.x - m.x, ty = pos.y - m.y;
-    if (m.shape === 'cone') {
-        const dSq = tx * tx + ty * ty;
-        if (dSq > m.range * m.range) return false;
-        const d = Math.sqrt(dSq) || 1;
-        return (tx * Math.cos(m.a) + ty * Math.sin(m.a)) / d >= Math.cos(m.half);
-    }
-    const along = tx * m.dx + ty * m.dy;
-    if (along < 0 || along > m.len) return false;
-    return Math.abs(tx * -m.dy + ty * m.dx) <= m.w;
-}
-function bossMarkReach(m) {
-    if (m.shape === 'circle') return { c: m, r: m.r };
-    if (m.shape === 'cone') return { c: m, r: m.range };
-    return { c: { x: m.x + m.dx * m.len / 2, y: m.y + m.dy * m.len / 2 }, r: m.len / 2 + m.w };
-}
-function fireBossMark(m) {
-    const cast = m.cast, { c, r } = bossMarkReach(m);
-    summonGrid.forEachInRadius(c, r, s => {
-        if (s.isAlive && !cast.hit.has(s) && bossMarkHits(m, s.pos)) { cast.hit.add(s); s.takeDamage(m.dmg * BOSS_SUMMON_HIT); }
-    });
-    const p = gameState.player;
-    if (p && p.isAlive && !cast.hit.has(p) && bossMarkHits(m, p.pos)) { cast.hit.add(p); p.takeDamage(p.maxHealth * m.hp * heroPenaltyScale(), m.source); }
-    const color = m.color;
-    if (m.shape === 'line') {
-        addWorldFx({ kind: 'beam', x: m.x, y: m.y, dx: m.dx, dy: m.dy, len: m.len, w: m.w, life: 0.35, color });
-        for (let d = 0; d <= m.len; d += BOSS_MARK_LINE_SPARK_STEP) spawnParticles(m.x + m.dx * d, m.y + m.dy * d, color, 2, 80, 0.4, 3);
-    } else if (m.shape === 'cone') {
-        addWorldFx({ kind: 'cone', x: m.x, y: m.y, a: m.a, range: m.range, half: m.half, life: 0.4, color });
-        for (let i = 0; i < 40; i++) {
-            const ang = m.a + (Math.random() * 2 - 1) * m.half, rr = Math.random() * m.range;
-            spawnParticles(m.x + Math.cos(ang) * rr, m.y + Math.sin(ang) * rr, color, 1, 50, 0.5, 4);
-        }
-    } else {
-        const effect = getVisualEffectFromPool(ExplosionEffect);
-        if (effect) { effect.init(m, m.r); gameState.visualEffects.push(effect); }
-        spawnParticles(m.x, m.y, color, 12, 130, 0.5, 3);
-        if (m.fx === 'ring' || m.fx === 'both') addWorldFx({ kind: 'ring', x: m.x, y: m.y, r0: m.r * 0.6, r1: m.r * 1.6, life: 0.45, color, width: 7 });
-        if (m.fx === 'spikes' || m.fx === 'both') addWorldFx({ kind: 'spikes', x: m.x, y: m.y, r: m.r, life: 0.5, seed: Math.random() * 10 });
-    }
-    addShake(m.shake || 4);
-    if (m.sfx) Sfx.play(m.sfx);
-    if (m.after) m.after();
-    // 這一招最後一個預警落下：主角站進去過、最後卻沒被打到 → 閃過
-    if (--cast.left === 0 && cast.wasIn && p && p.isAlive && !cast.hit.has(p)) {
-        spawnFloatText(p.pos.x, p.pos.y - 34, BOSS_DODGE_TEXT, BOSS_DODGE_COLOR, 16, 0.8);
-    }
-}
-function updateBossMarks(deltaTime) {
-    if (!gameState.bossMarks.length) return;
-    const p = gameState.player;
-    for (const m of gameState.bossMarks) {
-        m.delay -= deltaTime;
-        if (p && p.isAlive && bossMarkHits(m, p.pos)) m.cast.wasIn = true;
-        if (m.delay <= 0) fireBossMark(m);
-    }
-    gameState.bossMarks = gameState.bossMarks.filter(m => m.delay > 0);
-}
-// 畫在召喚物之上（同毒團預警）：大軍擠成一團時才不會被蓋住
-function drawBossMarks() {
-    for (const m of gameState.bossMarks) {
-        const k = 1 - m.delay / m.total;
-        const hot = m.delay < BOSS_MARK_HOT_TIME;
-        // 越接近落下閃得越快
-        const blink = 0.65 + 0.35 * Math.sin(worldTime * (8 + 20 * k));
-        ctx.save();
-        ctx.fillStyle = `${BOSS_MARK_FILL}${(0.12 + 0.22 * k).toFixed(2)})`;
-        ctx.strokeStyle = hot ? BOSS_MARK_HOT : BOSS_MARK_EDGE;
-        ctx.lineWidth = hot ? 3 : 2;
-        if (m.shape === 'circle') {
-            if (inView(m)) {
-                ctx.beginPath(); ctx.arc(m.x, m.y, m.r * k, 0, Math.PI * 2); ctx.fill();
-                ctx.globalAlpha = blink;
-                ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.stroke();
-            }
-        } else if (m.shape === 'cone') {
-            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, m.range * k, m.a - m.half, m.a + m.half); ctx.closePath(); ctx.fill();
-            ctx.globalAlpha = blink;
-            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, m.range, m.a - m.half, m.a + m.half); ctx.closePath(); ctx.stroke();
-        } else {
-            // 整條淡紅帶越來越深，中間一條亮線從起點長到終點
-            const ex = m.x + m.dx * m.len, ey = m.y + m.dy * m.len;
-            ctx.lineCap = 'round';
-            ctx.strokeStyle = `${BOSS_MARK_FILL}${(0.15 + 0.25 * k).toFixed(2)})`;
-            ctx.lineWidth = m.w * 2;
-            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(ex, ey); ctx.stroke();
-            ctx.globalAlpha = blink;
-            ctx.strokeStyle = hot ? BOSS_MARK_HOT : BOSS_MARK_EDGE;
-            ctx.lineWidth = hot ? 3 : 2;
-            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + m.dx * m.len * k, m.y + m.dy * m.len * k); ctx.stroke();
-        }
-        ctx.restore();
-        // 從天上掉下來的火球／拋過來的骨塊：影子在落點越來越大
-        if (m.fall && m.delay < m.fallTime) drawFallingThing(m, 1 - m.delay / m.fallTime);
-        if (m.lob) drawLobbedBone(m, k);
-    }
-}
-const METEOR_CORE = '#F4FF81';
-function drawFallingThing(m, k) {
-    const y = m.y - (1 - k) * BOSS_FALL_HEIGHT, s = m.r * 0.55;
-    ctx.fillStyle = BOSS_SHADOW;
-    ctx.beginPath(); ctx.ellipse(m.x, m.y, m.r * 0.6 * k, m.r * 0.25 * k, 0, 0, Math.PI * 2); ctx.fill();
-    const g = s * 4;
-    ctx.globalAlpha = 0.8;
-    ctx.drawImage(getGlowSprite(m.color), m.x - g / 2, y - g / 2 - s, g, g * 1.4);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = METEOR_CORE;
-    ctx.strokeStyle = m.color;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(m.x, y, s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-}
-const BONE_FILL = '#EFEBE9', BONE_EDGE = '#4E342E';
-function drawLobbedBone(m, k) {
-    const x = m.lob.sx + (m.x - m.lob.sx) * k, y = m.lob.sy + (m.y - m.lob.sy) * k - Math.sin(k * Math.PI) * BOSS_LOB_ARC;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(k * Math.PI * 4);
-    ctx.fillStyle = BONE_FILL;
-    ctx.strokeStyle = BONE_EDGE;
-    ctx.lineWidth = 2.5;
-    // 一根兩頭圓的骨頭
-    const L = m.r * 0.5, R = m.r * 0.18;
-    ctx.beginPath();
-    ctx.rect(-L, -R * 0.6, L * 2, R * 1.2);
-    for (const sx of [-L, L]) for (const sy of [-R * 0.7, R * 0.7]) { ctx.moveTo(sx + R, sy); ctx.arc(sx, sy, R, 0, Math.PI * 2); }
-    ctx.fill(); ctx.stroke();
-    ctx.restore();
-}
-
-// ---------- 世界上的特效（不會傷人，只是好看）：首領招式、職業大招共用 ----------
-// kind：ring 震波、spikes 骨刺、beam 光束殘影、cone 扇形火焰、slash 弧形刀光、leaves 落葉旋風、sprites 一群圖往外飛（蝙蝠之類）。
-// delay：幾秒後才出現（連斬一刀接一刀）
-const WORLD_FX_RING_EASE = 2;   // ring 從 r0 擴到 r1 是二次方減速
-export function addWorldFx(f) {
-    gameState.worldFx.push({ delay: 0, ...f, max: f.life });
-}
-function updateWorldFx(deltaTime) {
-    if (!gameState.worldFx.length) return;
-    for (const f of gameState.worldFx) {
-        if (f.delay > 0) { f.delay -= deltaTime; continue; }
-        f.life -= deltaTime;
-    }
-    gameState.worldFx = gameState.worldFx.filter(f => f.life > 0);
-}
-// 一叢幾根；每根的半寬（× 骨刺範圍半徑）：太細的話描邊蓋過骨白色，原尺寸看起來是一叢黑草
-const SPIKE_COUNT = 5, SPIKE_HALF_WIDTH = 0.15;
-const SPIKE_DIRT = 'rgba(62, 39, 35, 0.55)', SPIKE_SHADE = 'rgba(141, 110, 99, 0.5)';
-const SPIKE_CRACK = 'rgba(20, 12, 10, 0.75)', SPIKE_STAIN = '#C8B89A';
-// 地面裂開：從中心往外幾道折線裂縫，加一圈翻起的土
-function drawGroundCracks(x, y, r, seed) {
-    ctx.fillStyle = SPIKE_DIRT;
-    ctx.beginPath(); ctx.ellipse(x, y, r * 0.75, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = SPIKE_CRACK; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (let i = 0; i < 5; i++) {
-        const a = seed * 1.7 + i * 1.26, len = r * (0.7 + 0.35 * ((i * 0.61 + seed) % 1));
-        ctx.lineWidth = 2.2 - i * 0.2;
-        ctx.beginPath(); ctx.moveTo(x, y);
-        for (let j = 1; j <= 3; j++) {
-            const t = j / 3, wob = (j % 2 ? 1 : -1) * 0.25;
-            ctx.lineTo(x + Math.cos(a + wob) * len * t, y + Math.sin(a + wob) * len * t * 0.45);
-        }
-        ctx.stroke();
-    }
-}
-// 一根骨刺 s：{ x, y 底部中心, h 高, w 半寬, lean 往旁邊彎多少（× 高）, barb 有沒有倒鉤, side 倒鉤長在哪一邊（1 右、-1 左） }
-const SPIKE_SEGMENTS = 7, SPIKE_BARB_AT = 3;
-function drawBoneSpike(s) {
-    const tx = s.x + s.lean * s.h, ty = s.y - s.h;
-    const at = (t) => ({ x: s.x + s.lean * s.h * t * t, y: s.y - s.h * t });
-    const half = (t) => s.w * (1 - t) ** 0.8;
-    // 外形：左右兩條邊從底部收到尖端，邊上有一點不規則（老骨頭不是光滑的錐）；倒鉤從柱身往外上方岔出一根短刺
-    const barbPts = (x0, y0, dir) => [[x0, y0 + s.w * 0.5], [x0 + dir * s.w * 1.6, y0 - s.w * 1.8], [x0, y0 - s.w * 0.4]];
-    const path = () => {
-        ctx.beginPath();
-        ctx.moveTo(s.x - s.w, s.y);
-        for (let i = 1; i < SPIKE_SEGMENTS; i++) {
-            const t = i / SPIKE_SEGMENTS, p = at(t), x = p.x - half(t) * (i % 2 ? 0.85 : 1.1);
-            if (s.barb && s.side < 0 && i === SPIKE_BARB_AT) for (const [bx, by] of barbPts(x, p.y, -1)) ctx.lineTo(bx, by);
-            else ctx.lineTo(x, p.y);
-        }
-        ctx.lineTo(tx, ty);
-        for (let i = SPIKE_SEGMENTS - 1; i >= 1; i--) {
-            const t = i / SPIKE_SEGMENTS, p = at(t), x = p.x + half(t) * (i % 2 ? 1.1 : 0.9);
-            if (s.barb && s.side > 0 && i === SPIKE_BARB_AT) for (const [bx, by] of barbPts(x, p.y, 1).reverse()) ctx.lineTo(bx, by);
-            else ctx.lineTo(x, p.y);
-        }
-        ctx.lineTo(s.x + s.w, s.y);
-        ctx.closePath();
-    };
-    ctx.lineJoin = 'round';
-    path();
-    ctx.fillStyle = BONE_FILL; ctx.fill();
-    // 背光那一半（右側）
-    ctx.save(); ctx.clip();
-    ctx.fillStyle = SPIKE_SHADE;
-    ctx.beginPath(); ctx.moveTo(s.x + s.w * 0.1, s.y); ctx.quadraticCurveTo(s.x + s.lean * s.h * 0.3, s.y - s.h * 0.5, tx, ty); ctx.lineTo(s.x + s.w * 4, s.y - s.h); ctx.lineTo(s.x + s.w * 4, s.y); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    path();
-    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4; ctx.stroke();
-    // 縱向裂紋：順著柱身的兩道細線（不畫橫紋）
-    ctx.strokeStyle = SPIKE_CRACK; ctx.lineWidth = 0.8;
-    for (const [t0, t1, off] of [[0.12, 0.45, -0.25], [0.5, 0.72, 0.2]]) {
-        const a = at(t0), b = at(t1);
-        ctx.beginPath(); ctx.moveTo(a.x + off * half(t0), a.y); ctx.lineTo((a.x + b.x) / 2 + off * half(t0) * 0.3, (a.y + b.y) / 2); ctx.lineTo(b.x + off * half(t1), b.y); ctx.stroke();
-    }
-    // 根部幾片碎骨：骨頭從地裡頂出來時崩下來的
-    ctx.fillStyle = SPIKE_STAIN; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
-    for (const [dx, dy, sz, rot] of [[-1.5, 0.1, 0.55, 0.6], [1.4, 0.25, 0.45, -0.9], [0.3, 0.45, 0.4, 2.2]]) {
-        const cx = s.x + dx * s.w, cy = s.y + dy * s.w, q = sz * s.w;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(rot) * q * 1.4, cy + Math.sin(rot) * q * 0.7);
-        ctx.lineTo(cx + Math.cos(rot + 2.2) * q, cy + Math.sin(rot + 2.2) * q * 0.7);
-        ctx.lineTo(cx + Math.cos(rot + 4) * q * 0.9, cy + Math.sin(rot + 4) * q * 0.7);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    // 前面那一圈土蓋住骨頭的根部
-    ctx.fillStyle = SPIKE_DIRT;
-    ctx.beginPath(); ctx.ellipse(s.x, s.y + s.w * 0.15, s.w * 1.7, s.w * 0.5, 0, 0, Math.PI); ctx.fill();
-}
-const SHARD_GRAVITY = 420;
-// 一團往外炸開的骨片（worldFx 'shards'）：n 根，速度 speed 左右，往上偏一點
-function boneShards(x, y, n, speed, life) {
-    const list = [];
-    for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2, v = speed * (0.5 + Math.random() * 0.6);
-        list.push({ vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - speed * 0.5, rot: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 18, len: 6 + Math.random() * 3 });
-    }
-    addWorldFx({ kind: 'shards', x, y, list, life });
-}
-const LEAF_FILL = '#9CCC65', LEAF_EDGE = '#33691E';
-function drawWorldFx() {
-    for (const f of gameState.worldFx) {
-        if (f.delay > 0) continue;
-        const k = 1 - f.life / f.max;
-        ctx.save();
-        if (f.kind === 'slash') {
-            // 弧形刀光：一刀從起點掃到終點，前端粗、尾端細，白芯＋顏色外框，掃完很快淡掉
-            const sweep = Math.min(1, k * 3), fade = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65;
-            const a0 = f.a - f.arc / 2, a1 = a0 + f.arc * sweep;
-            ctx.globalAlpha = fade;
-            ctx.lineCap = 'round';
-            for (const [col, wid] of [[f.color, f.width], [BOSS_MARK_HOT, f.width * 0.4]]) {
-                ctx.strokeStyle = col;
-                const steps = 8;
-                for (let i = 0; i < steps; i++) {
-                    const s0 = a0 + (a1 - a0) * i / steps, s1 = a0 + (a1 - a0) * (i + 1) / steps;
-                    ctx.lineWidth = wid * (0.25 + 0.75 * (i + 1) / steps);
-                    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, s0, s1); ctx.stroke();
-                }
-            }
-        } else if (f.kind === 'leaves') {
-            // 落葉繞著中心轉、一邊往外飄
-            ctx.globalAlpha = 1 - k * k;
-            ctx.fillStyle = LEAF_FILL; ctx.strokeStyle = LEAF_EDGE; ctx.lineWidth = 1.5;
-            for (let i = 0; i < f.count; i++) {
-                const ang = f.seed + i * Math.PI * 2 / f.count + k * f.spin, rr = f.r * (0.3 + 0.7 * k) * (0.8 + 0.4 * ((i * 0.618) % 1));
-                const lx = f.x + Math.cos(ang) * rr, ly = f.y + Math.sin(ang) * rr * 0.7 - k * 20;
-                ctx.save(); ctx.translate(lx, ly); ctx.rotate(ang * 2);
-                ctx.beginPath(); ctx.moveTo(-6, 0); ctx.quadraticCurveTo(0, -5, 6, 0); ctx.quadraticCurveTo(0, 5, -6, 0); ctx.fill(); ctx.stroke();
-                ctx.restore();
-            }
-        } else if (f.kind === 'sprites') {
-            const img = images[f.image];
-            if (img) {
-                ctx.globalAlpha = 1 - k;
-                for (const s of f.list) {
-                    const x = f.x + s.vx * k * f.max, y = f.y + s.vy * k * f.max - k * k * 40;
-                    const w = f.size * (0.7 + 0.5 * k), h = img.naturalWidth ? w * img.naturalHeight / img.naturalWidth : w;
-                    ctx.save(); ctx.translate(x, y); if (s.vx < 0) ctx.scale(-1, 1);
-                    ctx.drawImage(img, -w / 2, -h / 2 + Math.sin(worldTime * 25 + s.vx) * 2, w, h);
-                    ctx.restore();
-                }
-            }
-        }
-        if (f.kind === 'ring') {
-            const r = f.r0 + (f.r1 - f.r0) * (1 - Math.pow(1 - k, WORLD_FX_RING_EASE));
-            ctx.globalAlpha = 1 - k;
-            ctx.strokeStyle = f.color;
-            ctx.lineWidth = f.width * (1 - k) + 1;
-            ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = BOSS_MARK_HOT;
-            ctx.lineWidth = Math.max(1, f.width * 0.3 * (1 - k));
-            ctx.stroke();
-        } else if (f.kind === 'spikes') {
-            // 骨刺：地面裂開，竄出一叢細長的骨頭 —— 底部是骨頭關節的兩顆圓頭、柱身微彎帶一根倒鉤、縱向裂紋，再慢慢縮回地裡。
-            // 不畫寬底圓錐加橫紋：那是竹筍的樣子。由後往前畫（y 小的先畫），前面的蓋住後面的
-            const grow = Math.min(1, k * 5) * (1 - k * 0.6);
-            ctx.globalAlpha = 1 - k * k;
-            drawGroundCracks(f.x, f.y, f.r, f.seed);
-            const spikes = [];
-            for (let i = 0; i < SPIKE_COUNT; i++) {
-                const ang = f.seed + i * 2.4, rr = f.r * 0.55 * ((i * 0.37 + f.seed) % 1);
-                // 往外散開：離中心越遠的越往外彎，整叢像從一個點炸出來
-                const out = Math.cos(ang) * ((i * 0.37 + f.seed) % 1) + (i % 2 ? 0.25 : -0.25);
-                spikes.push({ x: f.x + Math.cos(ang) * rr, y: f.y + Math.sin(ang) * rr * 0.6, h: f.r * 1.5 * grow * (0.6 + 0.4 * ((i * 0.53) % 1)), lean: out * 0.55, w: f.r * SPIKE_HALF_WIDTH, barb: i % 3 !== 2, side: out >= 0 ? 1 : -1 });
-            }
-            spikes.sort((a, b) => a.y - b.y);
-            for (const s of spikes) if (s.h >= 2) drawBoneSpike(s);
-        } else if (f.kind === 'shards') {
-            // 骨片四散：一根根小骨頭（兩頭骨節）邊轉邊往外飛，受重力落下再淡掉
-            ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
-            ctx.fillStyle = BONE_FILL; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
-            const t = k * f.max;
-            for (const s of f.list) {
-                const x = f.x + s.vx * t, y = f.y + s.vy * t + SHARD_GRAVITY * t * t / 2;
-                ctx.save(); ctx.translate(x, y); ctx.rotate(s.rot + s.spin * t);
-                const L = s.len, R = s.len * 0.32;
-                ctx.beginPath();
-                ctx.rect(-L, -R * 0.55, L * 2, R * 1.1);
-                for (const sx of [-L, L]) for (const sy of [-R * 0.6, R * 0.6]) { ctx.moveTo(sx + R, sy); ctx.arc(sx, sy, R, 0, Math.PI * 2); }
-                ctx.fill(); ctx.stroke();
-                ctx.restore();
-            }
-        } else if (f.kind === 'beam') {
-            const ex = f.x + f.dx * f.len, ey = f.y + f.dy * f.len;
-            ctx.lineCap = 'round';
-            ctx.globalAlpha = 1 - k;
-            ctx.strokeStyle = f.color;
-            ctx.lineWidth = f.w * 2 * (1 + k * 0.5);
-            ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(ex, ey); ctx.stroke();
-            ctx.strokeStyle = BOSS_MARK_HOT;
-            ctx.lineWidth = f.w * 0.6 * (1 - k);
-            ctx.stroke();
-        } else if (f.kind === 'cone') {
-            ctx.globalAlpha = 0.55 * (1 - k);
-            ctx.fillStyle = f.color;
-            ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.range * (0.7 + 0.3 * k), f.a - f.half, f.a + f.half); ctx.closePath(); ctx.fill();
-        }
-        ctx.restore();
-    }
-}
-// 首領的彈幕（飛過大軍、只打主角，見 updateEnemyBolts）：給 spread 是朝 base 方向的扇形，沒給是一整圈
-function bossBoltAngles(count, base, spread) {
-    const out = [];
-    for (let i = 0; i < count; i++) out.push(spread === undefined ? base + i / count * Math.PI * 2 : base + (count === 1 ? 0 : (i / (count - 1) - 0.5) * spread));
-    return out;
-}
-function fireBossBolts(src, angles, { speed, range, hp, style }) {
-    for (const a of angles) gameState.enemyBolts.push({ pos: { x: src.pos.x, y: src.pos.y }, dir: { x: Math.cos(a), y: Math.sin(a) }, travel: 0, source: src, speed, range, hpRatio: src.playerHit(hp), style });
-}
-
-const COLOSSUS_DUST = '#BCAAA4';
-const COLOSSUS_GLOW = '#BA68C8';
-const COLOSSUS_JUMP = 34;
-class ColossusBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.boss); }
-    get auraColor() { return COLOSSUS_GLOW; }
-    buildMoves() {
-        const M = this.config.moves;
-        return {
-            slam: { when: () => this.targetWithin(M.slam.reach), start: () => this.actSlam(M.slam) },
-            fissure: { when: p => this.playerWithin(p, M.fissure.reach), start: p => this.actFissure(p, M.fissure) },
-            throw: { when: p => this.playerBeyond(p, M.throw.minRange) && this.playerWithin(p, M.throw.reach), start: p => this.actThrow(p, M.throw) },
-            quake: { when: p => this.playerWithin(p, M.quake.reach), start: () => this.actQuake(M.quake) },
-        };
-    }
-    stompMark(cast, M, delay, shake) {
-        addBossMark({ shape: 'circle', x: this.pos.x, y: this.pos.y, r: M.radius, delay, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: COLOSSUS_GLOW, fx: 'both', sfx: 'slam', shake }, cast);
-    }
-    // 從身邊 startDist 處往角度 a 一路竄出 count 根骨刺，一根接一根
-    spikeLine(cast, M, a, count, startDist, delay, radius) {
-        const dx = Math.cos(a), dy = Math.sin(a);
-        for (let i = 0; i < count; i++) {
-            const d = startDist + M.step * (i + 0.5);
-            addBossMark({
-                shape: 'circle', x: this.pos.x + dx * d, y: this.pos.y + dy * d, r: radius,
-                delay: delay + i * M.stagger, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: COLOSSUS_DUST, fx: 'spikes', sfx: i === 0 ? 'slam' : null,
-            }, cast);
-        }
-    }
-    // 重踏：跳起來、腳下紅圈填滿時剛好落地
-    actSlam(M) {
-        this.stompMark(this.newCast(), M, M.windup, 10);
-        return { dur: M.windup, charge: M.windup, recover: M.recover, tick: (t) => { this.lift = Math.sin(t / M.windup * Math.PI) * COLOSSUS_JUMP; } };
-    }
-    // 地裂：舉拳，地上先裂出一道往主角的裂痕，再一路竄出骨刺
-    actFissure(p, M) {
-        const a = angleTo(this.pos, p.pos), len = this.radius + M.step * M.count;
-        this.faceTo(p.pos);
-        this.spikeLine(this.newCast(), M, a, M.count, this.radius, M.windup, M.radius);
-        return {
-            dur: M.windup, charge: M.windup, recover: M.recover,
-            tick: (t) => { this.drawScale = 1 + 0.12 * Math.sin(t / M.windup * Math.PI); },
-            drawUnder: (ctx, t) => {
-                const k = Math.min(1, t / M.windup);
-                ctx.save();
-                ctx.strokeStyle = BONE_EDGE; ctx.lineWidth = 4; ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(this.pos.x, this.pos.y);
-                // 鋸齒狀的裂痕往前長
-                const steps = Math.max(1, Math.round(M.count * 2 * k));
-                for (let i = 1; i <= steps; i++) {
-                    const d = len * k * i / steps, j = (i % 2 ? 1 : -1) * 6;
-                    ctx.lineTo(this.pos.x + Math.cos(a) * d - Math.sin(a) * j, this.pos.y + Math.sin(a) * d + Math.cos(a) * j);
-                }
-                ctx.stroke();
-                ctx.restore();
-            },
-        };
-    }
-    // 擲骨：連丟三塊，每塊瞄準丟出那一刻主角的位置
-    actThrow(p, M) {
-        const cast = this.newCast();
-        let thrown = 0;
-        return {
-            dur: M.every * M.count, charge: M.every, recover: M.recover, warn: true,
-            tick: (t) => {
-                const player = gameState.player;
-                while (thrown < M.count && t >= M.every * (thrown + 0.5) && player) {
-                    thrown++;
-                    this.faceTo(player.pos);
-                    const sx = this.pos.x, sy = this.pos.y - this.imageHeight * 0.4;
-                    addBossMark({ shape: 'circle', x: player.pos.x, y: player.pos.y, r: M.radius, delay: M.flight, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: COLOSSUS_DUST, fx: 'both', sfx: 'slam', lob: { sx, sy } }, cast);
-                    this.drawScale = 1.15;
-                    Sfx.play('dash');
-                }
-                this.drawScale += (1 - this.drawScale) * 0.2;
-            },
-        };
-    }
-    // 震地連踏：踩三下，每下都往十字竄骨刺，一下正十字一下斜十字
-    actQuake(M) {
-        const cast = this.newCast();
-        const base = Math.random() * Math.PI / 2;
-        for (let i = 0; i < M.stomps; i++) {
-            const at = M.windup + i * M.every;
-            this.stompMark(cast, M, at, 8);
-            for (let j = 0; j < 4; j++) this.spikeLine(cast, M, base + (i % 2) * Math.PI / 4 + j * Math.PI / 2, M.lineCount, M.radius, at + 0.1, M.lineRadius);
-        }
-        const dur = M.windup + (M.stomps - 1) * M.every;
-        return {
-            dur, charge: M.windup, recover: M.recover,
-            tick: (t) => {
-                // 每一下前都跳起來
-                const ph = t < M.windup ? t / M.windup : ((t - M.windup) % M.every) / M.every;
-                this.lift = Math.sin(ph * Math.PI) * COLOSSUS_JUMP * 0.8;
-            },
-        };
-    }
-}
-
-const PLAGUE_GREEN = '#9CCC65';
-class PlagueBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.plagueBoss); }
-    get auraColor() { return PLAGUE_GREEN; }
-    buildMoves() {
-        const M = this.config.moves;
-        return {
-            brood: { when: () => true, start: () => this.actBrood(M.brood) },
-            rain: { when: p => p.isAlive, start: () => this.actRain(M.rain) },
-            burst: { when: p => p.isAlive, start: () => this.actBurst(M.burst) },
-            erupt: { when: () => true, start: () => this.actErupt(M.erupt) },
-        };
-    }
-    // 鼓脹：整隻一脹一縮
-    swell(t, dur, times) { this.drawScale = 1 + 0.16 * Math.abs(Math.sin(t / dur * Math.PI * times)); }
-    actBrood(M) {
-        return {
-            dur: M.windup, charge: M.windup, recover: M.recover,
-            tick: (t) => this.swell(t, M.windup, 3),
-            done: () => {
-                const n = M.countBase + M.countPerTier * (this.tier - 1);
-                for (let i = 0; i < n; i++) {
-                    const a = (i / n) * Math.PI * 2;
-                    const x = this.pos.x + Math.cos(a) * M.radius, y = this.pos.y + Math.sin(a) * M.radius;
-                    gameState.monsters.push(new BloaterMonster(x, y, this.waveNumber, false));
-                    spawnParticles(x, y, PLAGUE_GREEN, 8, 60, 0.5);
-                }
-                Sfx.play('spawn');
-            },
-        };
-    }
-    // 毒團的傷害、大小、持續時間都照瘟疫投手（同一種毒），只是一次丟一圈
-    actRain(M) {
-        return {
-            dur: M.windup, charge: M.windup, recover: M.recover,
-            tick: (t) => this.swell(t, M.windup, 1),
-            done: () => {
-                const p = gameState.player, S = CONFIG.spitter;
-                if (!p) return;
-                const n = this.enraged ? M.countPhase2 : M.count;
-                for (let i = 0; i < n; i++) {
-                    const spread = i === 0 ? 0 : M.spread;
-                    gameState.hazards.push({
-                        source: this, sx: this.pos.x, sy: this.pos.y - this.imageHeight * 0.3,
-                        x: p.pos.x + randomInRange(-spread, spread), y: p.pos.y + randomInRange(-spread, spread),
-                        r: S.puddleRadius, flight: S.lobTime, life: S.puddleLife, tick: 0, dmg: this.attack * S.puddleDamageMult,
-                    });
-                }
-                spawnParticles(this.pos.x, this.pos.y - this.imageHeight * 0.3, POISON_LIGHT, 18, 100, 0.4, 3);
-                Sfx.play('splat');
-            },
-        };
-    }
-    actBurst(M) {
-        const base = Math.random() * Math.PI * 2;
-        const ring1 = bossBoltAngles(M.count, base), ring2 = bossBoltAngles(M.count, base + Math.PI / M.count);
-        const twice = this.enraged;
-        let fired = 0;
-        return {
-            dur: M.windup + (twice ? M.again : 0), charge: M.windup, recover: M.recover,
-            aim: twice ? ring1.concat(ring2) : ring1,
-            tick: (t) => {
-                if (t < M.windup) { this.swell(t, M.windup, 2); return; }
-                if (fired === 0) { fired = 1; this.burst(ring1, M); }
-                if (twice && fired === 1 && t >= M.windup + M.again) { fired = 2; this.burst(ring2, M); }
-            },
-        };
-    }
-    burst(angles, M) {
-        this.drawScale = 1;
-        fireBossBolts(this, angles, { speed: M.speed, range: M.range, hp: M.hp, style: 'plague' });
-        spawnParticles(this.pos.x, this.pos.y, PLAGUE_GREEN, 24, 150, 0.5, 3);
-        addWorldFx({ kind: 'ring', x: this.pos.x, y: this.pos.y, r0: this.radius, r1: this.radius * 3, life: 0.4, color: PLAGUE_GREEN, width: 6 });
-        addShake(5);
-        Sfx.play('splat');
-    }
-    // 膿爆：身邊大紅圈，炸開後四周留一圈毒池
-    actErupt(M) {
-        const S = CONFIG.spitter;
-        addBossMark({
-            shape: 'circle', x: this.pos.x, y: this.pos.y, r: M.radius, delay: M.windup, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp),
-            source: this, color: PLAGUE_GREEN, fx: 'ring', sfx: 'bloat', shake: 10,
-            after: () => {
-                for (let i = 0; i < M.pools; i++) {
-                    const a = i / M.pools * Math.PI * 2;
-                    gameState.hazards.push({
-                        source: this, sx: this.pos.x, sy: this.pos.y, x: this.pos.x + Math.cos(a) * M.radius, y: this.pos.y + Math.sin(a) * M.radius,
-                        r: S.puddleRadius, flight: S.lobTime * 0.3, life: S.puddleLife, tick: 0, dmg: this.attack * S.puddleDamageMult,
-                    });
-                }
-            },
-        }, this.newCast());
-        return { dur: M.windup, charge: M.windup, recover: M.recover, tick: (t) => this.swell(t, M.windup, 4) };
-    }
-}
-
-const HUNTER_SHADOW = '#7E57C2';
-const HUNTER_FADE = 0.3;
-class HunterBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.hunterBoss); }
-    get auraColor() { return HUNTER_SHADOW; }
-    buildMoves() {
-        const M = this.config.moves;
-        return {
-            dash: { when: () => this.targetWithin(M.dash.reach), start: () => this.actDash(this.target, M.dash, M.dash.windup, this.enraged ? M.dash.chain - 1 : 0) },
-            knives: { when: p => this.playerBeyond(p, M.knives.minRange) && this.playerWithin(p, M.knives.reach), start: p => this.actKnives(p, M.knives) },
-            cross: { when: p => this.playerWithin(p, M.cross.reach), start: p => this.actCross(p, M.cross) },
-        };
-    }
-    // 衝刺：紅線預警，填滿時沿線衝過去（傷害由預警落下時結算，人只是看起來衝過去）；還有連段就接著瞄主角再衝
-    actDash(target, M, windup, chainLeft) {
-        const dir = normalizeVector({ x: target.pos.x - this.pos.x, y: target.pos.y - this.pos.y });
-        const from = { x: this.pos.x, y: this.pos.y };
-        this.updateFacingDirection(dir.x);
-        addBossMark({ shape: 'line', x: from.x, y: from.y, dx: dir.x, dy: dir.y, len: M.length, w: M.width, delay: windup, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: HUNTER_SHADOW, sfx: 'dash', shake: 5 }, this.newCast());
-        return {
-            dur: windup + M.travel, charge: windup, recover: M.recover,
-            tick: (t) => {
-                if (t < windup) return;
-                const k = Math.min(1, (t - windup) / M.travel);
-                this.pos.x = from.x + dir.x * M.length * k;
-                this.pos.y = from.y + dir.y * M.length * k;
-                if (gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, HUNTER_SHADOW, 3, 40, 0.35, 3);
-            },
-            done: () => {
-                const p = gameState.player;
-                if (chainLeft > 0 && p && p.isAlive) this.startAct(this.actDash(p, M, M.chainWindup, chainLeft - 1));
-            },
-        };
-    }
-    // 影刃：先畫出扇形彈道再甩；半血後隔一下再朝主角甩第二排（錯開半格）
-    actKnives(p, M) {
-        const a = angleTo(this.pos, p.pos), step = M.spread / (M.count - 1);
-        const fan1 = bossBoltAngles(M.count, a, M.spread);
-        const twice = this.enraged;
-        let fired = 0;
-        this.faceTo(p.pos);
-        return {
-            dur: M.windup + (twice ? M.again : 0), charge: M.windup, recover: M.recover, aim: fan1,
-            tick: (t) => {
-                if (fired === 0 && t >= M.windup) { fired = 1; this.throwFan(fan1, M); }
-                const pl = gameState.player;
-                if (twice && fired === 1 && t >= M.windup + M.again && pl) {
-                    fired = 2;
-                    this.throwFan(bossBoltAngles(M.count + 1, angleTo(this.pos, pl.pos), M.spread + step), M);
-                }
-            },
-        };
-    }
-    throwFan(angles, M) {
-        fireBossBolts(this, angles, { speed: M.speed, range: M.range, hp: M.hp, style: 'shadow' });
-        spawnParticles(this.pos.x, this.pos.y, HUNTER_SHADOW, 10, 90, 0.3, 3);
-        Sfx.play('enemyShot');
-    }
-    // 影十字：遁入陰影（半透明），主角腳下交錯三道紅線；斬下後現身在交會處
-    actCross(p, M) {
-        const cast = this.newCast(), cx = p.pos.x, cy = p.pos.y;
-        const base = Math.random() * Math.PI;
-        for (let i = 0; i < M.lines; i++) {
-            const a = base + i * Math.PI / M.lines, dx = Math.cos(a), dy = Math.sin(a);
-            addBossMark({ shape: 'line', x: cx - dx * M.length / 2, y: cy - dy * M.length / 2, dx, dy, len: M.length, w: M.width, delay: M.windup, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: HUNTER_SHADOW, sfx: i === 0 ? 'dash' : null, shake: 6 }, cast);
-        }
-        spawnParticles(this.pos.x, this.pos.y, HUNTER_SHADOW, 20, 100, 0.5, 3);
-        return {
-            dur: M.windup, charge: M.windup, recover: M.recover,
-            tick: (t) => { this.fade = 1 - (1 - HUNTER_FADE) * Math.min(1, t / (M.windup * 0.4)); },
-            done: () => {
-                this.fade = 1;
-                spawnParticles(this.pos.x, this.pos.y, HUNTER_SHADOW, 16, 90, 0.4, 3);
-                this.pos.x = cx; this.pos.y = cy;
-                spawnParticles(cx, cy, HUNTER_SHADOW, 24, 140, 0.5, 3);
-                addWorldFx({ kind: 'ring', x: cx, y: cy, r0: 10, r1: 90, life: 0.4, color: HUNTER_SHADOW, width: 6 });
-            },
-        };
-    }
-}
-
-const DRAGON_FIRE = '#76FF03';
-class DragonBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.dragonBoss); }
-    get auraColor() { return DRAGON_FIRE; }
-    buildMoves() {
-        const M = this.config.moves;
-        return {
-            breath: { when: p => this.playerWithin(p, M.breath.reach), start: p => this.actBreath(p, M.breath) },
-            fly: { when: p => p.isAlive, start: p => this.actFly(p, M.fly) },
-            meteors: { when: p => p.isAlive, start: p => this.actMeteors(p, M.meteors) },
-        };
-    }
-    // 吐息：扇形預警；半血後連噴三口（中、左、右），一口接一口
-    actBreath(p, M) {
-        const a = angleTo(this.pos, p.pos), cast = this.newCast();
-        const angles = this.enraged ? [a, a - M.sweep, a + M.sweep] : [a];
-        this.faceTo(p.pos);
-        angles.forEach((ang, i) => addBossMark({ shape: 'cone', x: this.pos.x, y: this.pos.y, a: ang, range: M.range, half: M.angle / 2, delay: M.windup + i * M.sweepEvery, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: DRAGON_FIRE, sfx: 'nova', shake: 8 }, cast));
-        return { dur: M.windup + (angles.length - 1) * M.sweepEvery, charge: M.windup, recover: M.recover, tick: (t) => { this.drawScale = t < M.windup ? 1 + 0.1 * t / M.windup : 1.05; } };
-    }
-    // 飛撲：飛上天（打不到），地上紅圈標出主角起飛時站的位置，影子一路滑過去，砸下來
-    actFly(p, M) {
-        const from = { x: this.pos.x, y: this.pos.y }, land = { x: p.pos.x, y: p.pos.y };
-        addBossMark({ shape: 'circle', x: land.x, y: land.y, r: M.radius, delay: M.flight, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: COLOSSUS_DUST, fx: 'both', sfx: 'slam', shake: 12 }, this.newCast());
-        this.airborne = true;
-        this.updateFacingDirection(land.x - from.x);
-        spawnParticles(this.pos.x, this.pos.y, '#B0BEC5', 20, 120, 0.5, 3);
-        Sfx.play('dash');
-        return {
-            dur: M.flight, recover: M.recover,
-            tick: (t) => {
-                const k = Math.min(1, t / M.flight);
-                this.pos.x = from.x + (land.x - from.x) * k;
-                this.pos.y = from.y + (land.y - from.y) * k;
-                this.lift = Math.sin(k * Math.PI) * M.height;
-            },
-            done: () => { this.airborne = false; this.lift = 0; },
-        };
-    }
-    // 骨火雨：仰天一吼，火球一顆接一顆砸在主角身邊
-    actMeteors(p, M) {
-        const cast = this.newCast(), n = this.enraged ? M.countPhase2 : M.count;
-        for (let i = 0; i < n; i++) {
-            const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : Math.sqrt(Math.random()) * M.spread;
-            addBossMark({ shape: 'circle', x: p.pos.x + Math.cos(a) * r, y: p.pos.y + Math.sin(a) * r, r: M.radius, delay: M.windup + M.delay + i * M.stagger, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: DRAGON_FIRE, fx: 'ring', sfx: 'slam', fall: 'meteor', fallTime: M.fall }, cast);
-        }
-        return {
-            dur: M.windup, charge: M.windup, recover: M.recover,
-            tick: (t) => { this.drawScale = 1 + 0.15 * Math.sin(Math.min(1, t / M.windup) * Math.PI); },
-            done: () => { spawnParticles(this.pos.x, this.pos.y - this.imageHeight * 0.3, DRAGON_FIRE, 24, 140, 0.5, 3); Sfx.play('boss'); },
-        };
-    }
-}
-
-// 首領輪替：第 10 / 20 / 30 / 40 波依序出場，無盡模式之後重複（等級隨波數提高）
-const BOSS_ROTATION = [ColossusBoss, PlagueBoss, HunterBoss, DragonBoss];
-function getBossClass(wave) {
-    const tier = Math.max(1, Math.floor(wave / CONFIG.wave.bossEvery));
-    return BOSS_ROTATION[(tier - 1) % BOSS_ROTATION.length];
-}
-// 最終首領：施法型，站在遠處不普攻
-const LICH_GLOW = '#E040FB';
-class LichBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.lichBoss); }
-    get auraColor() { return LICH_GLOW; }
-    buildMoves() {
-        const M = this.config.moves;
-        return {
-            raise: { when: () => true, start: () => this.actRaise(M.raise) },
-            nova: { when: p => this.playerWithin(p, M.nova.reach) || this.targetWithin(M.nova.radius), start: () => this.actNova(M.nova) },
-            curse: { when: p => p.isAlive, start: () => this.actCurse(M.curse) },
-            beams: { when: p => p.isAlive, start: p => this.actBeams(p, M.beams) },
-            spiral: { when: p => p.isAlive, start: () => this.actSpiral(M.spiral) },
-        };
-    }
-    attackTarget() { this.attackCooldown = 1.0 / this.attackSpeed; }
-    actRaise(M) {
-        return {
-            dur: M.windup, charge: M.windup, recover: M.recover,
-            done: () => {
-                for (let i = 0; i < M.count; i++) {
-                    const a = (i / M.count) * Math.PI * 2;
-                    const x = this.pos.x + Math.cos(a) * M.radius, y = this.pos.y + Math.sin(a) * M.radius;
-                    gameState.monsters.push(new RaisedSkeletonMonster(x, y, this.waveNumber, false));
-                    spawnParticles(x, y, '#E53935', 8, 60, 0.5, 3);
-                }
-                Sfx.play('spawn');
-            },
-        };
-    }
-    actNova(M) {
-        addBossMark({ shape: 'circle', x: this.pos.x, y: this.pos.y, r: M.radius, delay: M.windup, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: LICH_GLOW, fx: 'ring', sfx: 'nova', shake: 10 }, this.newCast());
-        return { dur: M.windup, charge: M.windup, recover: M.recover };
-    }
-    actCurse(M) {
-        return {
-            dur: M.windup, charge: M.windup, recover: M.recover,
-            done: () => {
-                const p = gameState.player;
-                if (!p) return;
-                for (let i = 0; i < M.count; i++) {
-                    const off = i === 0 ? 0 : M.spread;
-                    gameState.hazards.push({
-                        kind: 'curse', source: this, sx: this.pos.x, sy: this.pos.y - this.imageHeight * 0.3,
-                        x: p.pos.x + randomInRange(-off, off), y: p.pos.y + randomInRange(-off, off),
-                        r: CURSE_POOL_RADIUS, flight: CONFIG.spitter.lobTime, life: CURSE_POOL_LIFE, tick: 0, dmg: this.attack * CURSE_POOL_DAMAGE_MULT,
-                    });
-                }
-            },
-        };
-    }
-    // 死亡光束：從身上往外射幾道、平均分開，其中一道對準主角；亡靈王站定到光束射完
-    actBeams(p, M) {
-        const cast = this.newCast(), base = angleTo(this.pos, p.pos), n = this.enraged ? M.countPhase2 : M.count;
-        for (let i = 0; i < n; i++) {
-            const a = base + i * Math.PI * 2 / n, dx = Math.cos(a), dy = Math.sin(a);
-            addBossMark({ shape: 'line', x: this.pos.x + dx * this.radius, y: this.pos.y + dy * this.radius, dx, dy, len: M.length, w: M.width, delay: M.windup, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: LICH_GLOW, sfx: i === 0 ? 'nova' : null, shake: 8 }, cast);
-        }
-        return { dur: M.windup, charge: M.windup, recover: M.recover };
-    }
-    // 靈魂螺旋：先畫出第一圈彈道，再一圈一圈噴，每圈轉一點
-    actSpiral(M) {
-        const base = Math.random() * Math.PI * 2;
-        let fired = 0;
-        return {
-            dur: M.windup + (M.waves - 1) * M.every, charge: M.windup, recover: M.recover, aim: bossBoltAngles(M.count, base),
-            tick: (t) => {
-                while (fired < M.waves && t >= M.windup + fired * M.every) {
-                    fireBossBolts(this, bossBoltAngles(M.count, base + fired * M.turn), { speed: M.speed, range: M.range, hp: M.hp, style: 'lich' });
-                    spawnParticles(this.pos.x, this.pos.y, LICH_GLOW, 10, 100, 0.35, 3);
-                    Sfx.play('enemyShot');
-                    fired++;
-                }
-            },
-        };
-    }
-}
-const CURSE_POOL_RADIUS = 46;
-const CURSE_POOL_LIFE = 4;
-const CURSE_POOL_DAMAGE_MULT = 0.5;
 
 // ---------- 首領登場：首領波先清小怪，場上清光才登場 ----------
 // 小怪和首領一起出的話，首領的預警淹在怪堆裡，玩家沒辦法專心看牠出招。
@@ -4929,7 +2183,7 @@ const THIEF_JACKPOT_COLOR = '#FFD54F', THIEF_JACKPOT_SPARKS = 44, THIEF_JACKPOT_
 // 被打中就踉蹌變慢一下：靠召喚物打的職業（亡靈法師、德魯伊）本人打不痛牠、牠又專躲召喚物，不這樣的話再會玩也抓不到（自動遊玩量的：全力追只抓到四成）。
 // 摸到第一下之後大軍追得上，接下來看的是能不能在 lifetime 內把牠趕進大軍裡
 const THIEF_STUMBLE = { slow: 0.5, time: 1, sparks: 4 };
-function thiefJackpot(pos, amount) {
+export function thiefJackpot(pos, amount) {
     dropSouls(pos.x, pos.y, amount, THIEF_JACKPOT);
     spawnParticles(pos.x, pos.y, THIEF_JACKPOT_COLOR, THIEF_JACKPOT_SPARKS, 300, 0.9, 3.5);
     spawnParticles(pos.x, pos.y, '#FFFDE7', THIEF_JACKPOT_SPARKS / 2, 160, 0.6, 2.5);
@@ -5588,7 +2842,7 @@ class TombChainEffect extends TimedEffect {
 // 毒的顏色一律用綠色（大家一看就懂是毒），投手本體是紫色，兩者靠那條拋物線連在一起
 const POISON_DARK = '#33691E';
 const POISON_MID = '#7CB342';
-const POISON_LIGHT = '#C5E1A5';
+export const POISON_LIGHT = '#C5E1A5';
 let poisonGlowSprite = null;
 function buildPoisonGlow() {
     const S = 64, r = S / 2;
@@ -5716,10 +2970,10 @@ const SHIELD_WALL_RADIUS = 55;
 const SHIELD_WALL_FILL = 'rgba(144, 164, 174, 0.12)';
 const SHIELD_WALL_STROKE = 'rgba(176, 190, 197, 0.55)';
 // 打在盾陣裡的怪身上冒的灰色火花：看得出「這下被擋掉一半」
-const SHIELD_WALL_SPARK = '#CFD8DC';
+export const SHIELD_WALL_SPARK = '#CFD8DC';
 let shieldCheckFrame = -1, anyShieldGuard = false;
 // m 這一格少吃多少傷害（0 = 不在任何盾陣裡）。大軍一格打上千下，同一隻怪同一格只查一次
-function shieldWallCut(m) {
+export function shieldWallCut(m) {
     // 場上沒有盾衛時（大部分時間）直接略過，不用每一下都查格子
     if (shieldCheckFrame !== frameNo) {
         shieldCheckFrame = frameNo;
@@ -5886,12 +3140,12 @@ class GravePriestMonster extends Monster {
 }
 const PRIEST_BEAM_TIME = 0.5;
 
-class RaisedSkeletonMonster extends Monster {
+export class RaisedSkeletonMonster extends Monster {
     constructor(x, y, waveNumber, isElite) { super(x, y, CONFIG.raisedSkeleton, waveNumber, isElite); }
 }
 
 // 傳說「骸骨爆裂」：骷髏陣亡時炸一圈
-function boneBurst(s) {
+export function boneBurst(s) {
     const dmg = s.attack * BLESSINGS.boneBurst.per;
     const rSq = BONE_BURST_RADIUS * BONE_BURST_RADIUS;
     monsterGrid.forEachInRadius(s.pos, BONE_BURST_RADIUS, m => {
@@ -6202,7 +3456,7 @@ export const RELIC_TYPES = {
 // 祭壇每座只有一種效果，冒出來時就決定：頭上的圖示就是那個效果、圈的顏色也跟著換，走過去之前就看得懂會拿到什麼。
 // 效果刻意少、各自一句話講得完（大軍變強／自己變硬／怪變慢／撿經驗），戰局中瞄一眼就認得
 // frenzy 是原本的戰鼓（各職業的 onRelic 換成自己的版本）；其他幾種所有職業都一樣
-const ALTAR_EFFECTS = {
+export const ALTAR_EFFECTS = {
     frenzy: { name: '戰鼓祭壇', hint: '站上去，大軍狂暴', icon: 'altar', color: '#E1BEE7', glow: '186, 104, 200' },
     ward: { name: '護佑祭壇', hint: '站上去，10 秒內受傷減半', icon: 'altarWard', color: '#80DEEA', glow: '0, 172, 193', time: 10, mult: 0.5 },
     slow: { name: '遲滯祭壇', hint: '站上去，全場怪物變慢', icon: 'altarSlow', color: '#C5E1A5', glow: '124, 179, 66', time: 7, amount: 0.5 },
@@ -6272,7 +3526,7 @@ function placeRelic(kind, angle, pair) {
 
 // 橫幅同一時間只放一張。hold 的（開戰前的新威脅介紹）不能被蓋掉：期間來的橫幅排隊，等它收掉再依序出。
 // 排過隊才出來的橫幅被新的蓋掉時退回隊伍最前面，不會就這樣不見（例：介紹時剛好倒下復活，又碰上開戰時的事件橫幅）
-function showBanner(b) {
+export function showBanner(b) {
     const cur = gameState.banner;
     if (cur && cur.hold) { gameState.bannerQueue.push({ ...b, queued: true }); return; }
     if (cur && cur.queued && cur.life > 0) gameState.bannerQueue.unshift(cur);
@@ -6747,7 +4001,7 @@ function curseCrystalMult(lv = gameState.curse || 0) {
     return 1 + CURSE_CRYSTAL_STEP * lv;
 }
 
-function getWaveEvent() {
+export function getWaveEvent() {
     return gameState.waveEvent ? CONFIG.waveEvents.list[gameState.waveEvent] : null;
 }
 
@@ -6782,7 +4036,7 @@ function firstTreasureWave() {
 // 怪越來越密，靈魂跟著多一點：每波 +WAVE_SOUL_STEP，封頂 WAVE_SOUL_MAX。
 // 幅度照「清怪越快拿越多」量出來的收入曲線抓：整局平均約 +20～28%，前幾波幾乎是 0、第 20 波起滿
 const WAVE_SOUL_STEP = 0.015, WAVE_SOUL_MAX = 0.3;
-function waveSoulBonus() {
+export function waveSoulBonus() {
     return Math.min(WAVE_SOUL_MAX, gameState.currentWave * WAVE_SOUL_STEP);
 }
 
@@ -6911,8 +4165,8 @@ function waveLabel(wave) {
     return gameState.endless ? `無盡 ${wave}` : `第 ${wave}/${CONFIG.wave.finalWave} 波`;
 }
 
-const BOSS_ROAR_COLORS = { fill: '206, 147, 216', stroke: '243, 229, 245' };
-function startBossIntro(boss) {
+export const BOSS_ROAR_COLORS = { fill: '206, 147, 216', stroke: '243, 229, 245' };
+export function startBossIntro(boss) {
     gameState.bossIntro = { boss, t: 0, dur: BOSS_FIGHT.introTime };
     addShake(6);
     Sfx.play('bossIntro');
@@ -7483,9 +4737,9 @@ const EYE_BLAST_COLORS = { fill: '255, 179, 0', stroke: '255, 236, 179' };
 // 眼睛只閃一下（EYE_BLAST_EYE_TIME 內睜開又淡掉）、比爆炸範圍小很多：打得激烈時一秒好幾十發，眼睛大或停久會蓋住整群怪
 const EYE_BLAST_TIME = 0.35, EYE_BLAST_EASE = 3, EYE_BLAST_EYE_TIME = 0.22, EYE_BLAST_EYE_SIZE = 0.42;
 // 斬首（骷髏的稀有祝福）：一把骨鐮從上往下劈過目標，新月形的刀光掃過去再淡掉
-const EXECUTE_TIME = 0.35, EXECUTE_SWEEP = 0.12, EXECUTE_R = 26, EXECUTE_SHARDS = 8;
-const EXECUTE_COLORS = { blade: '#F1EAD6', edge: '#FFFFFF', shard: '#E0D6BC' };
-class ExecuteEffect extends TimedEffect {
+export const EXECUTE_TIME = 0.35, EXECUTE_SWEEP = 0.12, EXECUTE_R = 26, EXECUTE_SHARDS = 8;
+export const EXECUTE_COLORS = { blade: '#F1EAD6', edge: '#FFFFFF', shard: '#E0D6BC' };
+export class ExecuteEffect extends TimedEffect {
     constructor(pos, dir) { super(pos, EXECUTE_TIME); this.dir = dir; }
     draw(ctx) {
         if (!this.isAlive) return;
@@ -7533,7 +4787,7 @@ class SoulShockEffect extends TimedEffect {
     }
 }
 // 死光（眼魔的稀有祝福）：朝目標射出一道 EYE_RAY_LENGTH 長的光束，線上的怪全部打到（含破綻凝視的標記）
-function fireDeathRay(owner, target, dmg) {
+export function fireDeathRay(owner, target, dmg) {
     const from = owner.pos, d = normalizeVector({ x: target.pos.x - from.x, y: target.pos.y - from.y });
     if (!d.x && !d.y) return;
     const to = { x: from.x + d.x * EYE_RAY_LENGTH, y: from.y + d.y * EYE_RAY_LENGTH };
@@ -7647,7 +4901,7 @@ class RicochetEffect extends TimedEffect {
 // 爆裂魔眼與魂火的爆炸半徑、彈射（眼魔、弩手、飛刀）找下一隻的距離
 const BOLT_BLAST_RADIUS = 28, BOLT_BOUNCE_RANGE = 90;
 // 被削弱的怪（刺客傳說「枕邊匕首」）攻擊力少這麼多
-const MONSTER_WEAKEN = 0.25;
+export const MONSTER_WEAKEN = 0.25;
 const PULSE_EFFECT_COLORS = { fill: '77, 182, 172', stroke: '178, 223, 219' };
 // 雙流派「冥火骨兵」的冥火：三道怨靈青色的火舌從打中的地方竄起、往上飄散（我方特效不用紅）
 const GHOSTFIRE_COLOR = '#4DB6AC', GHOSTFIRE_CORE = '#E0F2F1';
@@ -7670,12 +4924,12 @@ class GhostfireEffect extends TimedEffect {
         ctx.restore();
     }
 }
-const REVIVE_EFFECT_COLORS = { fill: '255, 213, 79', stroke: '255, 236, 179' };
+export const REVIVE_EFFECT_COLORS = { fill: '255, 213, 79', stroke: '255, 236, 179' };
 
 const NOVA_EFFECT_EASE = 3;
 // 圈擴到距離 d 要幾秒（範圍傷害配這個圈時用）
 function novaRingReach(d, R) { return ringReach(d, R, CONFIG.nova.effectDuration, NOVA_EFFECT_EASE); }
-class NovaEffect extends TimedEffect {
+export class NovaEffect extends TimedEffect {
     constructor(pos, radius, colors = NOVA_EFFECT_COLORS) {
         super(pos, CONFIG.nova.effectDuration);
         this.radius = radius;
@@ -8035,7 +5289,7 @@ function grantDraft(tier) {
 // 重抽是整局共用的次數（同吸血鬼倖存者）：開局 REROLLS_PER_RUN 次＋永久強化「重抽次數」，每打倒一隻首領再補 REROLLS_PER_BOSS 次。
 // 不用靈魂買：原本每次 20、40、60 魂而且下一次抽卡又從 20 起算，後期一波收入上千，等於想刷幾次就刷幾次，選卡沒有重量
 const REROLLS_PER_RUN = 2;
-const REROLLS_PER_BOSS = 1;
+export const REROLLS_PER_BOSS = 1;
 
 // 卡片上的流派標籤：頭像＋名字。不放流派進度點：跟名字下面「這張卡的等級」的點長得一樣、玩家看不懂；
 // 卡片上的流派標籤：看一眼就知道這張跟自己在疊的流派合不合
@@ -8945,7 +6199,7 @@ function runLogSource(source) {
     return type === 'Boss' ? `Boss:${source.lastMove || 'melee'}` : type;
 }
 // hpLeft：挨完這一下剩幾成血。在這裡就記進最低血量：致命那一下之後遊戲停了，每格的 updateRunLog 不會再跑
-function recordHeroHit(frac, source, hpLeft) {
+export function recordHeroHit(frac, source, hpLeft) {
     const L = gameState.runLog, k = runLogSource(source);
     L.hurt[k] = (L.hurt[k] || 0) + frac;
     if (L.cur && !L.cur.dur) { L.cur.dmg += frac; L.cur.minHp = Math.min(L.cur.minHp, hpLeft); }
@@ -9324,7 +6578,7 @@ function leaveToTitleFromPause() {
 
 
 // 這一格主角是不是隱身（怪找目標時每隻都要問，所以每格算一次存起來）
-let heroHiddenNow = false;
+export let heroHiddenNow = false;
 let realDeltaTime = 0;
 export function updateGame(deltaTime) {
     realDeltaTime = deltaTime;
@@ -9657,7 +6911,7 @@ function drawBossFightWorld() {
     ctx.restore();
 }
 
-function roundRect(x, y, w, h, r) {
+export function roundRect(x, y, w, h, r) {
     const rr = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
     ctx.moveTo(x + rr, y);

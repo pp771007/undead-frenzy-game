@@ -7,7 +7,11 @@
 import { getIconImage, iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, BOLT_STYLES, BossMonster, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, SlashEffect, SummonUnit, ThiefMonster, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, hudTop, images, monsterLook, onSummonDeath, pct, rareLv, ringReach, stats, summonCap, unitCardId, updateUI } from './game.js';
+import { BLESSINGS, BOLT_STYLES, DUO_SCHOOL, META_SUMMON_HP, OPTIONAL_ART, SCHOOLS, SHAPE_OUTLINE, SHAPE_SPRITES, ThiefMonster, UNIT_TYPES, addShake, afterDelay, bl, blessVal, classMeta, getGlowSprite, getProjectileFromPool, getVisualEffectFromPool, getWaveStatMultiplier, hudTop, images, onSummonDeath, pct, rareLv, ringReach, stats, summonCap, unitCardId, updateUI } from './game.js';
+import { SummonUnit } from './units.js';
+import { BossMonster, addWorldFx } from './bosses.js';
+import { SlashEffect, TimedEffect } from './effects.js';
+import { monsterLook } from './monsters.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid, summonGrid } from './spatial.js';
