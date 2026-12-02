@@ -768,7 +768,7 @@ export class SummonUnit extends GameObject {
 
     takeDamage(amount) {
         if (!this.isAlive) return;
-        // 骨盾：還有盾就整下擋掉
+        // 舉盾：還有盾就整下擋掉
         if (this.shield > 0) {
             this.shield--;
             spawnParticles(this.pos.x, this.pos.y - this.imageHeight * 0.2, BONE_SHIELD_SPARK, 6, 70, 0.3, 2.5);
@@ -938,7 +938,7 @@ export class SkeletonWarrior extends SummonUnit {
         this.shield = bl('boneShield');
     }
 }
-// 橫掃的刀光半徑是波及範圍的幾成（整個範圍畫滿的話，大軍一刀一個大圈，畫面全是白線）；骨盾擋下時迸出的骨屑
+// 橫掃的刀光半徑是波及範圍的幾成（整個範圍畫滿的話，大軍一刀一個大圈，畫面全是白線）；舉盾擋下時迸出的骨屑
 const CLEAVE_ARC_SHARE = 0.6;
 const BONE_SHIELD_SPARK = '#F1EAD6';
 

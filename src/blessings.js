@@ -24,8 +24,8 @@ export function eyeBlastRadiusMult() { return 1 + EYE_BLAST_RADIUS_STEP * Math.m
 export function soulBoltScale() { return 1 + SOUL_BLADE_SCALE * bl('soulBlade'); }
 // 傳說「噬魂」：魂彈每打中一隻回最大血量的幾成；「大軍無疆」：兵種數量上限乘幾倍
 export const SOUL_LEECH_HP = 0.01, ARMY_BOUNDLESS_MULT = 2;
-// 魂盾：碎掉的魂火幾秒長回一團
-export const SOUL_WARD_REGROW = 5;
+// 骨盾（死靈術）：碎掉的盾幾秒長回一面
+export const BONE_WARD_REGROW = 5;
 // 破綻凝視：被眼魔打中後幾秒內骷髏打牠比較痛
 export const WEAK_GAZE_TIME = 3;
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
@@ -52,8 +52,9 @@ export const BLESSINGS = {
     cleave: { school: 'skel', name: '橫掃', max: 6, per: 0.2, desc: b => `骷髏一刀砍到周圍的怪（${pct(b.per)} 傷害），刀光變大` },
     boneArmor: { school: ARMY_SCHOOL, name: '堅甲', needsSummon: true, max: 5, per: 0.3, desc: b => `召喚物血量 +${pct(b.per)}` },
     swiftBones: { school: 'skel', name: '疾骨', max: 4, per: 0.12, desc: b => `骷髏移速 +${pct(b.per)}` },
-    // 骨盾：每隻骷髏補出來時帶著幾層盾，每層擋掉一次攻擊（盾掛在骷髏身上，看得到還剩沒剩）
-    boneShield: { school: 'skel', name: '骨盾', max: 3, per: 1, desc: b => `每隻骷髏多擋 ${b.per} 次攻擊` },
+    // 舉盾：每隻骷髏補出來時帶著幾層盾，每層擋掉一次攻擊（盾掛在骷髏身上，看得到還剩沒剩）。
+    // 「骨盾」這個名字給死靈術繞著主角的那張（亡靈法師的經典招式）
+    boneShield: { school: 'skel', name: '舉盾', max: 3, per: 1, desc: b => `每隻骷髏多擋 ${b.per} 次攻擊` },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
     splitGaze: { school: 'eye', name: '分裂凝視', max: 3, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
     frenzyEye: { school: 'eye', name: '狂熱之眼', compound: true, max: 6, per: 0.2, desc: b => `眼魔攻速 +${pct(b.per)}` },
@@ -71,8 +72,8 @@ export const BLESSINGS = {
     // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠這個流派長（不跟著波數長）
     soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 6, per: 0.35, desc: b => `法師魂彈傷害 +${pct(b.per)}，變大顆` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
-    // 魂盾：沒有大軍替你擋時的保命招。首領的招式扣的是最大血量的幾成，加血量擋不住；擋一下就是整下
-    soulWard: { school: 'mage', name: '魂盾', max: 4, per: 1, desc: b => `身邊多 ${b.per} 團魂火，擋一次傷害，碎了 ${SOUL_WARD_REGROW} 秒長回來` },
+    // 骨盾：沒有大軍替你擋時的保命招。首領的招式扣的是最大血量的幾成，加血量擋不住；擋一下就是整下
+    boneWard: { school: 'mage', name: '骨盾', max: 4, per: 1, desc: b => `身邊多 ${b.per} 面骨盾，擋一次傷害，碎了 ${BONE_WARD_REGROW} 秒長回來` },
     // 新星：拿到死靈術的任何一張就學會（同兵種流派第一張學會那種兵，不用另外抽大招卡，見 hasUlt）。
     // 新星本身只是一圈傷害，其他效果各是一張卡，每張第 1 級學會、再拿變強。
     novaPower: { school: 'mage', name: '新星強化', compound: true, max: 6, per: 0.4, cdPer: 0.08, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
