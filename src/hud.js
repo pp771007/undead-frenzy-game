@@ -259,10 +259,11 @@ export function updateUI() {
 
 // updateUI 每格都跑。寫進 DOM 就算內容一模一樣，瀏覽器也要重新排版、重畫那一塊 ——
 // 量過：每格無條件重寫介面，整個瀏覽器多吃約三成顆 CPU 核心，比畫整個戰場還多。所以一律變了才寫
-// 左上角的大招冷卻圈：圈越滿越快放，最後 ULT_SOON 秒閃，放出去那一下彈一下。沒拿大招卡就不顯示
+// 左上角的大招冷卻圈：圈越滿越快放，最後 ULT_SOON 秒閃，放出去那一下彈一下。沒拿大招卡就不顯示；
+// 冷卻畫在主角身上的職業（ultimate.onHero，亡靈法師的新星）也不顯示
 const ULT_SOON = 1;
 function updateUltChip() {
-    const el = uiElements.ultChip, on = hasUlt() && !!gameState.player;
+    const el = uiElements.ultChip, on = hasUlt() && !!gameState.player && !classDef().ultimate.onHero;
     el.classList.toggle('hidden', !on);
     if (!on) return;
     const U = classDef().ultimate;

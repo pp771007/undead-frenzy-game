@@ -1758,7 +1758,7 @@ body.world-frozen #hud * {
     animation: blink 0.8s infinite alternate;
 }
 
-/* 上限十幾層的祝福：點會擠出卡片，改成進度條＋「3/15」（見 draft.js 的 levelHtml） */
+/* 祝福的層數：進度條＋「3/6」（見 draft.js 的 levelHtml） */
 /* 進度條跟著框縮，數字不縮：手機字放大時「10/15」才不會頂出卡片 */
 .lv {
     display: flex;
@@ -2398,11 +2398,6 @@ body.world-frozen #hud * {
     margin: 2px 0 1px;
 }
 
-.bless-row .pip {
-    width: 7px;
-    height: 7px;
-    border-width: 1.5px;
-}
 
 .bless-row .lv {
     justify-content: flex-start;
