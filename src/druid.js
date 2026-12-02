@@ -202,7 +202,6 @@ CLASSES.druid = {
     },
     onWaveStart: () => druidWaveStart(),
     onMonsterKill: (m) => { if (bl('greenMan') && m.rootedUntil > worldTime) greenManBurst(m); },
-    drawGround: (ctx) => drawStonehenge(ctx),
     onWaveEnd: () => {
         const d = druidState();
         d.evergreen = d.oakLostThisWave ? 0 : d.evergreen + 1;
@@ -221,7 +220,8 @@ CLASSES.druid = {
     heroDamageTakenMult: () => druidState().bearT > 0 ? DRUID.bearForm.taken : 1,
     drawHero: (ctx, p) => drawDruidHud(ctx, p),
     drawWorld: (ctx) => drawDruidWorld(ctx),
-    drawGround: (ctx) => drawDruidGround(ctx),
+    // 平鋪在地上的荊棘先畫，立著的巨石疊在上面
+    drawGround: (ctx) => { drawDruidGround(ctx); drawStonehenge(ctx); },
     // 戰場遺跡：戰鼓祭壇讓所有橡樹與野獸長大一階（加上原本的全軍狂暴）；靈泉旁的橡樹直接長到第 3 階（見 druidUpdate）
     // 德魯伊守在林地裡，遺跡冒在林地範圍內，不用丟下野獸跑去拿
     relicDist: [150, 240],
