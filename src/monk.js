@@ -6,7 +6,12 @@
 import { iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { BLESSINGS, BossMonster, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, Sfx, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, distanceSq, drawOutlinedText, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, inView, monsterGrid, normalizeVector, onSummonDeath, pct, rareLv, ringReach, spawnFloatText, spawnParticles, stats } from './game.js';
+import { BLESSINGS, BossMonster, DUO_SCHOOL, OPTIONAL_ART, RELIC_RADIUS, SCHOOLS, SHAPE_OUTLINE, SlashEffect, SummonUnit, TimedEffect, UNIT_TYPES, addShake, addWorldFx, afterDelay, bl, blessVal, classMeta, drawOutlinedText, getGlowSprite, getMoveVector, getVisualEffectFromPool, getWaveStatMultiplier, images, onSummonDeath, pct, rareLv, ringReach, stats } from './game.js';
+import { Sfx } from './sfx.js';
+import { spawnFloatText, spawnParticles } from './fx.js';
+import { monsterGrid } from './spatial.js';
+import { inView } from './view.js';
+import { distanceSq, normalizeVector } from './util.js';
 import { CONFIG } from './config.js';
 
 const MONK = {

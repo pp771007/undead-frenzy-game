@@ -1,0 +1,150 @@
+// 空間格子：找附近的怪／召喚物只查附近幾格；每格錯開重算的時機
+import { distanceSq } from './util.js';
+
+// ---------- 空間格子：「找附近的怪 / 召喚物」只查附近格子，不用每隻跟全部比 ----------
+// 召喚物上千隻時，每隻跟每隻比對是平方成長；每格開始時把單位分進格子，查詢只看半徑涵蓋的格子。
+// 地圖無限延伸，所以格子用雜湊表存（只存有東西的格子）。
+const GRID_KEY_OFFSET = 32768;
+export const GRID_KEY_STRIDE = 65536;
+// 找最近目標時最多往外找幾圈；超過就當作附近沒有
+const MAX_NEAREST_RINGS = 40;
+class SpatialGrid {
+    constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); }
+    key(cx, cy) { return (cx + GRID_KEY_OFFSET) * GRID_KEY_STRIDE + (cy + GRID_KEY_OFFSET); }
+    cellAt(cx, cy) { return this.map.get(this.key(cx, cy)); }
+    rebuild(items) {
+        for (const arr of this.map.values()) { arr.length = 0; this.pool.push(arr); }
+        this.map.clear();
+        this.sharedNearest.clear();
+        this.sharedAny.clear();
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            // 潛行中的單位不放進格子：召喚物找目標、範圍傷害都看不到它（新星直接掃全部怪物，照樣打得到）
+            if (!it.isAlive || it.stealthed) continue;
+            const k = this.key(this.cx(it.pos.x), this.cy(it.pos.y));
+            let arr = this.map.get(k);
+            if (!arr) { arr = this.pool.pop() || []; this.map.set(k, arr); }
+            arr.push(it);
+        }
+    }
+    cx(x) { return Math.floor(x / this.cell); }
+    cy(y) { return Math.floor(y / this.cell); }
+    // fn 回傳 true 就提早結束；回傳值表示有沒有提早結束
+    forEachInRadius(pos, r, fn) {
+        const x0 = this.cx(pos.x - r), x1 = this.cx(pos.x + r);
+        const y0 = this.cy(pos.y - r), y1 = this.cy(pos.y + r);
+        for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+                const cell = this.cellAt(x, y);
+                if (!cell) continue;
+                for (let i = 0; i < cell.length; i++) if (fn(cell[i])) return true;
+            }
+        }
+        return false;
+    }
+    // 先看自己那一格、再看周圍 8 格；fn 回傳 true 就停。給「擠成一團時只參考最近幾個」用
+    forEachNearCenterFirst(pos, fn) {
+        const cx = this.cx(pos.x), cy = this.cy(pos.y);
+        const scan = (x, y) => {
+            const cell = this.cellAt(x, y);
+            if (!cell) return false;
+            for (let i = 0; i < cell.length; i++) if (fn(cell[i])) return true;
+            return false;
+        };
+        if (scan(cx, cy)) return;
+        for (let i = 0; i < NEIGHBOR_OFFSETS.length; i++) {
+            if (scan(cx + NEIGHBOR_OFFSETS[i][0], cy + NEIGHBOR_OFFSETS[i][1])) return;
+        }
+    }
+    anyWithin(pos, r) {
+        const rSq = r * r;
+        return this.forEachInRadius(pos, r, it => it.isAlive && distanceSq(pos, it.pos) <= rSq);
+    }
+    // 「附近有沒有」的共用版，規則同 nearestShared（怨靈的光環開關用：上百隻擠在同幾格，每隻每格都問一次）
+    anyWithinShared(pos, r) {
+        const cx = this.cx(pos.x), cy = this.cy(pos.y);
+        const k = this.key(cx, cy) * NEAREST_SHARED_RADIUS_SLOTS + (Math.round(r) % NEAREST_SHARED_RADIUS_SLOTS);
+        let v = this.sharedAny.get(k);
+        if (v === undefined) {
+            v = this.anyWithin({ x: (cx + 0.5) * this.cell, y: (cy + 0.5) * this.cell }, r);
+            this.sharedAny.set(k, v);
+        }
+        return v;
+    }
+    // 同一格裡的單位共用這一格（以格子中心為準）的搜尋結果，每次 rebuild 清空。
+    // 上千隻召喚物擠在一起時大家問的幾乎是同一個問題；誤差最多半格的對角線，對「往哪隻怪走」沒有影響
+    nearestShared(pos, maxR) {
+        const cx = this.cx(pos.x), cy = this.cy(pos.y);
+        const k = this.key(cx, cy) * NEAREST_SHARED_RADIUS_SLOTS + (Math.round(maxR) % NEAREST_SHARED_RADIUS_SLOTS);
+        if (this.sharedNearest.has(k)) {
+            const hit = this.sharedNearest.get(k);
+            if (!hit || hit.isAlive) return hit;
+        }
+        const r = this.nearest({ x: (cx + 0.5) * this.cell, y: (cy + 0.5) * this.cell }, maxR);
+        this.sharedNearest.set(k, r);
+        return r;
+    }
+    // 由內往外一圈一圈找；某一圈的格子離 pos 至少 (k-1) 格，已經找到更近的就停
+    nearest(pos, maxR = Infinity) {
+        const cx = this.cx(pos.x), cy = this.cy(pos.y);
+        let best = null, bestSq = maxR === Infinity ? Infinity : maxR * maxR;
+        const maxRing = maxR === Infinity ? MAX_NEAREST_RINGS : Math.ceil(maxR / this.cell) + 1;
+        const visit = (x, y) => {
+            const cell = this.cellAt(x, y);
+            if (!cell) return;
+            for (let i = 0; i < cell.length; i++) {
+                const it = cell[i];
+                if (!it.isAlive) continue;
+                const d = distanceSq(pos, it.pos);
+                if (d < bestSq) { bestSq = d; best = it; }
+            }
+        };
+        for (let k = 0; k <= maxRing; k++) {
+            const minDist = (k - 1) * this.cell;
+            if (minDist > 0 && minDist * minDist > bestSq) break;
+            if (k === 0) { visit(cx, cy); continue; }
+            for (let x = cx - k; x <= cx + k; x++) { visit(x, cy - k); visit(x, cy + k); }
+            for (let y = cy - k + 1; y <= cy + k - 1; y++) { visit(cx - k, y); visit(cx + k, y); }
+        }
+        return best;
+    }
+}
+const NEIGHBOR_OFFSETS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]];
+// 怪物找召喚物的搜尋半徑上限（法師死了、距離是無限大時用）
+export const MONSTER_SEEK_MAX = 1000;
+// nearestShared 的快取鍵 = 格子鍵 × 這個數 + 搜尋半徑：同一格不同半徑的查詢分開存
+const NEAREST_SHARED_RADIUS_SLOTS = 1024;
+// 召喚物格子邊長要 ≥ 最大推開半徑（怨靈互推 25 × 1.5 = 37.5）
+export const GRID_CELL = 40;
+// 擠成一團時推開力道早就頂到上限，參考最近這麼多個鄰居就夠；上千隻擠在一起時差別是平方 vs 線性
+export const MAX_AVOID_NEIGHBORS = 12;
+const WRAITH_GRID_CELL = 75;
+export const summonGrid = new SpatialGrid(GRID_CELL);
+// 怪物從遠處找召喚物用的粗格子：搜尋半徑動輒幾百，用 40 的細格子一次要查好幾百格（每格畫面兩萬多次查表）
+const SUMMON_COARSE_CELL = 160;
+export const summonCoarseGrid = new SpatialGrid(SUMMON_COARSE_CELL);
+export const monsterGrid = new SpatialGrid(GRID_CELL);
+export const wraithGrid = new SpatialGrid(WRAITH_GRID_CELL);
+
+// 上千隻召喚物擠在法師身邊時，就算只查附近格子，每隻附近還是有上百隻；
+// 推開方向每隻每 AVOID_RECALC_FRAMES 格才重算一次（各自錯開），其餘沿用，肉眼看不出差別
+export const AVOID_RECALC_FRAMES = 3;
+let avoidSlotCounter = 0;
+// 每隻單位第一次重算時領一個號碼，照號碼錯開在哪一格重算
+export function nextAvoidSlot() { return avoidSlotCounter++; }
+export const MONSTER_RETARGET_FRAMES = 3;
+export const MONSTER_FAR_RETARGET_FRAMES = 12;
+export const MONSTER_FAR_DIST = 200;
+export const TARGET_SEARCH_FRAMES = 3;
+
+// 眼魔分散火力用：每格開始時統計「每隻怪被幾隻眼魔瞄準」，選目標時查表，不用每隻眼魔掃全部召喚物
+export let eyeTargetCounts = new Map();
+export function rebuildEyeTargetCounts(summons) {
+    eyeTargetCounts = new Map();
+    for (let i = 0; i < summons.length; i++) {
+        const s = summons[i];
+        if (s.isAlive && s.config.type === 'EyeMonster' && s.target && s.target.isAlive) {
+            eyeTargetCounts.set(s.target, (eyeTargetCounts.get(s.target) || 0) + 1);
+        }
+    }
+}
