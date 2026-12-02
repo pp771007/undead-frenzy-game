@@ -8,6 +8,10 @@
 // 需要 playwright（npm i playwright）；遊戲要先用 npm run dev 跑起來（開發伺服器才會把模組匯出的名字掛到 window，見 src/main.js）。
 // 直接讀寫遊戲的變數與函式（gameState、updateGame、trySummon…），遊戲裡改名的話這裡要跟著改。
 import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const URL = process.argv[2];
 const POLICY = process.argv[3] || 'human';
@@ -24,8 +28,18 @@ const CURSE = +(process.env.CURSE || 0);
 const ENDLESS = process.env.ENDLESS === '1';
 if (!URL) { console.error('usage: node tools/playtest.mjs <url> [human|still] [tag]'); process.exit(1); }
 
+// 錄影：VIDEO=輸出的 mp4 路徑、VIDEO_WAVES=12,30,49（打到這幾波時各錄一段）、VIDEO_SECONDS=每段幾秒（預設 30）。
+// 平常快轉不畫畫面；到了這幾波改成跟著畫面一格一格跑、照常畫，最後只把這幾段剪出來接在一起（要 ffmpeg）。
+// 用來親眼看機器人怎麼打：只看數字的話，走位的毛病（被包圍站著不動、不去打遠程怪）看不出來
+const VIDEO = process.env.VIDEO || '';
+const VIDEO_WAVES = (process.env.VIDEO_WAVES || '').split(',').filter(Boolean).map(Number);
+const VIDEO_SECONDS = +(process.env.VIDEO_SECONDS || 30);
+const VIEW = { width: 420, height: 860 };
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 420, height: 860 } });
+const videoDir = VIDEO ? mkdtempSync(join(tmpdir(), 'playtest-video-')) : null;
+const context = await browser.newContext({ viewport: VIEW, ...(VIDEO ? { recordVideo: { dir: videoDir, size: VIEW } } : {}) });
+const page = await context.newPage();
+const videoT0 = Date.now();
 page.on('pageerror', e => console.log('PAGEERROR', e.message));
 await page.goto(URL);
 await page.waitForFunction(() => typeof appScreen !== 'undefined' && appScreen === 'title', null, { timeout: 30000 });
@@ -66,11 +80,10 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
     };
 }, [POLICY, CLASS, PICK, META, FOCUS, CURSE, ENDLESS]);
 
-const SIM_SECONDS_PER_CALL = 30;
-let r;
-for (;;) {
-    r = await page.evaluate((steps) => {
-        const B = window.__bot, DT = 1 / 30, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
+// 機器人每一格做的事（選卡、走位、updateGame、記數據），回傳 null 表示還沒結束。快轉時一次跑很多格；錄影時跟著畫面一格一格跑
+await page.evaluate(() => {
+    window.__botStep = (DT) => {
+        const B = window.__bot, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
         // 刺客：離目標超過這麼遠就走過去
         const BOT_ROGUE_HUNT = 150;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
@@ -87,11 +100,10 @@ for (;;) {
         const BOT_ORBIT = { necro: true, vampire: true };
         const BOT_ORBIT_R = 55, BOT_ORBIT_RESET = 140;
         const noticed = (o) => { if (!B.seen.has(o)) B.seen.set(o, B.t); return B.t - B.seen.get(o) >= REACT; };
-        for (let i = 0; i < steps; i++) {
             if (gameState.gameOver) return { over: true };
-            if (gameState.victoryOpen) { if (B.endless) { B.won = true; continueEndless(); continue; } endRunFromVictory(); return { over: true, won: true }; }
+            if (gameState.victoryOpen) { if (B.endless) { B.won = true; continueEndless(); return null; } endRunFromVictory(); return { over: true, won: true }; }
             // 寶棺轉盤：不等動畫，直接拿抽到的獎（接著跳出來的三選一下一圈照常挑）
-            if (gameState.wheelOpen) { closeCoffinWheel(); continue; }
+            if (gameState.wheelOpen) { closeCoffinWheel(); return null; }
             if (gameState.draftOpen && gameState.pendingDraft) {
                 // 像真人一樣挑：傳說先拿；稀有卡多加分（自己在疊的流派加更多）；否則挑自己已經在疊的流派，全軍通用的算中等。
                 // 完全亂挑的話同一個設定兩局可以差三十波（有一局剛好疊成、有一局全是雜牌），拿來比較職業強弱全是雜訊
@@ -99,14 +111,19 @@ for (;;) {
                 const opts = gameState.pendingDraft.options;
                 // 那個流派的兵種召喚卡也算（骷髏流派 = 骷髏的祝福＋骷髏召喚卡）
                 const inFocus = (id) => BLESSINGS[id].school === B.focus || (BLESSINGS[id].unitCard && UNIT_TYPES[BLESSINGS[id].unitCard].school === B.focus);
-                if (B.focus) { const f = opts.find(id => inFocus(id) && BLESSINGS[id].legendary) || opts.find(inFocus); if (f) { pickBlessing(f); continue; } }
+                if (B.focus) {
+                    const f = opts.find(id => inFocus(id) && BLESSINGS[id].legendary) || opts.find(inFocus);
+                    if (f) { pickBlessing(f); return null; }
+                    // 三張都不是自己在走的流派：有重抽就重抽（真人會這樣用）
+                    if (gameState.rerollsLeft > 0 && !gameState.pendingDraft.firstUnit) { rerollDraft(); return null; }
+                }
                 const leg = opts.find(id => BLESSINGS[id].legendary);
-                if (B.pick === 'random') { pickBlessing(opts[Math.floor(Math.random() * opts.length)]); continue; }
-                if (B.pick === 'first') { pickBlessing(opts[0]); continue; }
+                if (B.pick === 'random') { pickBlessing(opts[Math.floor(Math.random() * opts.length)]); return null; }
+                if (B.pick === 'first') { pickBlessing(opts[0]); return null; }
                 // 召喚卡：越少張越想拿（兵是戰力的底）
                 const BOT_ARMY_SCORE = 1.5, BOT_RARE_SCORE = 3, BOT_JITTER = 0.5, BOT_UNIT_SCORE = 4, BOT_UNIT_DECAY = 0.4;
                 const score = (id) => { const B = BLESSINGS[id]; if (B.unitCard) return BOT_UNIT_SCORE - BOT_UNIT_DECAY * bl(id) + Math.random() * BOT_JITTER; if (B.ultCard) return BOT_UNIT_SCORE + Math.random() * BOT_JITTER; return (B.school === ARMY_SCHOOL ? BOT_ARMY_SCORE : schoolPoints(B.school)) + (B.rare ? BOT_RARE_SCORE : 0) + Math.random() * BOT_JITTER; };
-                pickBlessing(leg || opts.reduce((a, b) => score(b) > score(a) ? b : a)); continue;
+                pickBlessing(leg || opts.reduce((a, b) => score(b) > score(a) ? b : a)); return null;
             }
             const p = gameState.player;
             // lost：這一波陣亡的召喚物佔開戰時大軍的比例（開戰時的數量＋這一波召的－結束時還在的）。
@@ -129,8 +146,8 @@ for (;;) {
                     for (const m of gameState.monsters) {
                         if (!m.isAlive) continue;
                         const dx = p.pos.x - m.pos.x, dy = p.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
-                        // 被貼身就退開（戰士不退：他要站在怪堆前砍）
-                        if (d < 70 && !BOT_MELEE[runClass()]) { hx += dx / d; hy += dy / d; }
+                        // 被貼身就退開（戰士不退：他要站在怪堆前砍；亡靈法師在下面整體算往哪繞，這裡先推一下會把那段蓋掉）
+                        if (d < 70 && !BOT_MELEE[runClass()] && runClass() !== 'necro') { hx += dx / d; hy += dy / d; }
                         if (m.mark && noticed(m.mark)) { const ex = p.pos.x - m.mark.x, ey = p.pos.y - m.mark.y, e = Math.hypot(ex, ey) || 1; if (e < 60) { hx += ex / e * 3; hy += ey / e * 3; } }
                         // 首領的招式全部走地面預警（gameState.bossMarks），在下面閃
                         if (m instanceof BossMonster) continue;
@@ -195,8 +212,46 @@ for (;;) {
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = distanceSq(m.pos, p.pos); if (d < nd) { nd = d; nm = m; } }
                         if (nm && nd > BOT_FINISH_DIST * BOT_FINISH_DIST) { hx = nm.pos.x - p.pos.x; hy = nm.pos.y - p.pos.y; }
                     }
-                    // 吸血鬼不去聖水（靈泉會燙）
-                    const relic = Math.hypot(hx, hy) < 0.1 && gameState.relics.find(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring'));
+                    // 亡靈法師像真人一樣打：近戰怪靠過來就邊退邊繞（往近戰怪最少的方向走，被包圍也找得到缺口），
+                    // 身邊清乾淨了才去打站在遠處射人的怪（血瞳、吐毒怪），走到魂彈搆得到為止。
+                    // 只在貼身時才退的話，四面的推力互相抵消、被包圍時站著不動；不主動去打遠程怪的話，
+                    // 沒有大軍的打法（只走法師、新星）會被牠們一直射到死
+                    let necroBusy = false;
+                    if (runClass() === 'necro' && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
+                        // ORB_R 內的經驗球會把方向往那邊拉（邊繞邊撿，真人不會讓經驗留在地上）；首領的危險度算 BOSS_W 倍
+                        const ORB_IDLE_R = 300, KITE_R = 150, KITE_DIRS = 16, KITE_KEEP_DIR = 0.25, RANGED_FOE = 100, ORB_R = 140, ORB_W = 0.08, ORB_CAP = 1.2, BOSS_W = 2;
+                        const melee = [];
+                        let ranged = null, rd = Infinity;
+                        for (const m of gameState.monsters) {
+                            if (!m.isAlive || m.stealthed) continue;
+                            const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
+                            if ((m.config.attackRange || 0) >= RANGED_FOE && !(m instanceof BossMonster)) { if (d < rd) { rd = d; ranged = m; } }
+                            else if (d < KITE_R) melee.push({ m, d, w: m instanceof BossMonster ? BOSS_W : 1 });
+                        }
+                        if (melee.length) {
+                            // 每個方向的危險度：朝著哪隻近戰怪走、離牠多近；再偏好沿著上一次的方向，才會繞成弧線而不是左右抖
+                            let best = null, bs = Infinity;
+                            for (let k = 0; k < KITE_DIRS; k++) {
+                                const a = k * Math.PI * 2 / KITE_DIRS, ux = Math.cos(a), uy = Math.sin(a);
+                                let s = 0;
+                                for (const { m, d, w } of melee) { const c = (ux * (m.pos.x - p.pos.x) + uy * (m.pos.y - p.pos.y)) / (d || 1); if (c > -0.3) s += w * (c + 0.3) * (KITE_R - d) / KITE_R; }
+                                let orb = 0;
+                                for (const o of gameState.orbs) { const ox = o.pos.x - p.pos.x, oy = o.pos.y - p.pos.y, d = Math.hypot(ox, oy); if (d < ORB_R && d > 1) { const c = (ux * ox + uy * oy) / d; if (c > 0) orb += c * (1 - d / ORB_R); } }
+                                s -= Math.min(ORB_CAP, ORB_W * orb) + KITE_KEEP_DIR * (ux * (B.kdx || 0) + uy * (B.kdy || 0));
+                                if (s < bs) { bs = s; best = [ux, uy]; }
+                            }
+                            hx = best[0]; hy = best[1]; B.kdx = hx; B.kdy = hy; necroBusy = true;
+                        } else if (ranged && rd > mageBoltRange() * 0.85) {
+                            hx = ranged.pos.x - p.pos.x; hy = ranged.pos.y - p.pos.y; necroBusy = true;
+                        } else if (!gameState.relics.some(x => !x.done && noticed(x))) {
+                            // 身邊沒怪、也沒有要追的遠程怪或遺跡：去撿最近的經驗
+                            let best = null, bd = ORB_IDLE_R * ORB_IDLE_R;
+                            for (const o of gameState.orbs) { const d = distanceSq(o.pos, p.pos); if (d < bd) { bd = d; best = o; } }
+                            if (best) { hx = best.pos.x - p.pos.x; hy = best.pos.y - p.pos.y; }
+                        }
+                    }
+                    // 吸血鬼不去聖水（靈泉會燙）；亡靈法師身邊有近戰怪時先打完再去
+                    const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && gameState.relics.find(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring'));
                     if (relic) { hx = relic.x - p.pos.x; hy = relic.y - p.pos.y; }
                     else if (BOT_ORBIT[runClass()] && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
                         // 繞著一個定點轉：切線方向＋把半徑拉回 BOT_ORBIT_R；被別的事拉走太遠就換個中心
@@ -239,9 +294,39 @@ for (;;) {
                 return { over: true };
             }
             if (B.t > MAX_SECONDS) return { over: true };
-        }
-        return { over: false };
-    }, SIM_SECONDS_PER_CALL * 30);
+        return null;
+    };
+});
+
+const SIM_SECONDS_PER_CALL = 30;
+const SIM_DT = 1 / 30;
+// 錄到的每一段在整支原始影片裡的起訖秒數
+const segments = [];
+let r;
+for (;;) {
+    r = await page.evaluate(([steps, dt]) => {
+        for (let i = 0; i < steps; i++) { const x = window.__botStep(dt); if (x) return x; }
+        return { over: false, wave: gameState.currentWave, between: gameState.betweenWaves };
+    }, [SIM_SECONDS_PER_CALL / SIM_DT, SIM_DT]);
+    if (r.over) break;
+    const due = VIDEO ? VIDEO_WAVES.find(w => r.wave >= w && !r.between) : undefined;
+    if (due === undefined) continue;
+    VIDEO_WAVES.splice(VIDEO_WAVES.indexOf(due), 1);
+    const s0 = (Date.now() - videoT0) / 1000;
+    // 跟真的遊戲迴圈一樣：每一格 updateGame（在 __botStep 裡）→ 畫畫面 → 更新介面
+    r = await page.evaluate((sec) => new Promise(res => {
+        let last = performance.now();
+        const t0 = last;
+        const frame = (now) => {
+            const x = window.__botStep(Math.min(0.1, (now - last) / 1000));
+            last = now;
+            drawGame(); updateUI();
+            if (x || now - t0 > sec * 1000) { res(x || { over: false }); return; }
+            requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+    }), VIDEO_SECONDS);
+    segments.push([s0, (Date.now() - videoT0) / 1000]);
     if (r.over) break;
 }
 
@@ -283,4 +368,15 @@ for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg
 // 遊戲自己記的對局紀錄（玩家在設定畫面複製出來的就是這一份）：拿來跟真人的局逐欄對照
 console.log('RUNLOG');
 console.log(await page.evaluate(() => formatRunLog(gameState.gameOver ? loadRunLogs().slice(-1)[0] : finishRunLog('quit'))));
+if (VIDEO) {
+    const raw = await page.video().path();
+    await context.close();
+    if (segments.length) {
+        const cuts = segments.map(([a, b], i) => `[0:v]trim=start=${a.toFixed(2)}:end=${b.toFixed(2)},setpts=PTS-STARTPTS[v${i}]`);
+        const filter = `${cuts.join(';')};${segments.map((_, i) => `[v${i}]`).join('')}concat=n=${segments.length}:v=1:a=0[v]`;
+        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw, '-filter_complex', filter, '-map', '[v]', '-pix_fmt', 'yuv420p', VIDEO]);
+        console.log('VIDEO', VIDEO, segments.map(([a, b]) => `${(b - a).toFixed(0)}s`).join(' + '));
+    }
+    rmSync(videoDir, { recursive: true, force: true });
+}
 await browser.close();
