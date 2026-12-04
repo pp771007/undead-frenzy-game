@@ -191,7 +191,7 @@ const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
 const BLOCK = { base: 4, per: 1 };
 // 挑釁：每幾次嘲諷畫一圈（看得到嘲諷範圍變大）；一次最多畫幾個盾兵
-const TAUNT_PULSE_EVERY = 3, TAUNT_PULSE_MAX = 6;
+const TAUNT_PULSE_EVERY = 3, TAUNT_PULSE_MAX = 2;
 // 龜甲陣：受傷打折、盾兵圍成一圈的半徑（人多就撐大一點）、戰士每秒回多少血
 const TURTLE = { taken: 0.7, ringR: 28, ringPer: 2, regen: 0.02 };
 // 鷹旗：戰士身邊多遠的士兵受致命傷時撐住、留幾成血
@@ -221,7 +221,8 @@ const ARROW_RAIN = { every: 6, radius: 70, range: 280, share: 0.6, drops: 14, st
 // 千里弩（傳說）：弩手的射程
 const LONG_SHOT_RANGE = 560;
 // 巨弩（傳說）：陣型後方一台巨弩，每 every 秒射出一支巨箭，傷害 = 弩手（有幾張卡就多強）攻擊 × mult，貫穿整條線
-const BALLISTA = { every: 5, mult: 6, length: 560, width: 16, speed: 760, back: 36, aimCandidates: 12, recoil: 0.35 };
+// back：擺在陣型最後一排弩手後面，不疊在主角身上
+const BALLISTA = { every: 5, mult: 6, length: 560, width: 16, speed: 760, back: 72, aimCandidates: 12, recoil: 0.35 };
 // 怒射（雙流派）：狂怒時弩箭貫穿，飛到射程的幾倍
 const FURY_BOLT = { width: 8, reach: 1.15 };
 // 蠍弩（雙流派）：釘住幾秒、被釘住的怪挨長槍傷害幾倍
@@ -230,8 +231,9 @@ const SCORPIO = { time: 1, spearMult: 2 };
 // ---------- 狂戰：衝進怪堆 ----------
 // 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退
 const HEAVY_CHOP = { every: 3, mult: 3, multPer: 1, knock: 280 };
-// 戰吼：進入狂怒時，radius 內的怪嚇得逃開 base 秒（之後每層 +1 秒）；首領不怕，改成挨 bossMult 刀大劍
-const WAR_CRY = { radius: 130, base: 2, speed: 220, bossMult: 3 };
+// 戰吼：進入狂怒時，radius 內的怪嚇得腿軟 base 秒（之後每層 +1 秒）：原地發抖、不能動也不能打；首領不怕，改成挨 bossMult 刀大劍。
+// 不做成「嚇跑」：狂怒是衝進怪堆砍的那幾秒，把怪推開等於把自己最強的時候浪費掉
+const WAR_CRY = { radius: 130, base: 2, bossMult: 3 };
 // 連斬（稀有）：狂怒中大劍砍死怪，下一刀隔這麼久就砍
 const CHAIN_CUT_DELAY = 0.1;
 // 巨人之血（傳說）：狂怒時身體大幾倍、大劍範圍幾倍
@@ -281,8 +283,8 @@ Object.assign(BLESSINGS, {
     rageLeech: { school: 'berserk', name: '嗜血', max: 3, per: 0.01, desc: b => `大劍每砍死一隻多回 ${pct(b.per)} 血` },
     heavyChop: { school: 'berserk', name: '重劈', max: 4, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${HEAVY_CHOP.mult} 倍傷害、把怪劈退`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
-    warCry: { school: 'berserk', name: '戰吼', max: 3, per: 1, desc: b => bl('warCry') ? `怪多逃 ${b.per} 秒` : `狂怒時大吼一聲，身邊的怪嚇得逃開 ${WAR_CRY.base} 秒（首領改成挨三刀）`,
-        totalDesc: () => `狂怒時大吼，身邊的怪逃開 ${warCryTime()} 秒` },
+    warCry: { school: 'berserk', name: '戰吼', max: 3, per: 1, desc: b => bl('warCry') ? `怪多腿軟 ${b.per} 秒` : `狂怒時大吼一聲，身邊的怪嚇得腿軟 ${WAR_CRY.base} 秒、不能動也不能打（首領改成挨三刀）`,
+        totalDesc: () => `狂怒時大吼，身邊的怪腿軟 ${warCryTime()} 秒` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
     aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每波），留 ${pct(b.per)} 血` },
@@ -442,7 +444,7 @@ CLASSES.warrior = {
 };
 
 // still：戰士這一格有沒有站著不動（龜甲陣）；moving：這一格有沒有在走（挺進、方陣突擊）；
-// shots：飛行中會貫穿的直線飛彈（反射的血彈、巨弩、怒射）；feared：被戰吼嚇跑的怪；stunned：被盾擊暈住的怪
+// shots：飛行中會貫穿的直線飛彈（反射的血彈、巨弩、怒射）；feared：被戰吼嚇得腿軟的怪；stunned：被盾擊暈住的怪
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
@@ -548,7 +550,7 @@ function warriorUpdate(dt) {
             monsterGrid.forEachInRadius(s.pos, tauntR, m => { if (m.isAlive && !isBoss(m)) { m.tauntBy = s; m.tauntT = WARRIOR.tauntTime; } });
             if (pulse && pulses < TAUNT_PULSE_MAX && inView(s.pos)) {
                 pulses++;
-                addWorldFx({ kind: 'ring', x: s.pos.x, y: s.pos.y, r0: 12, r1: tauntR, life: 0.45, color: STEEL_MID, width: 3 });
+                addWorldFx({ kind: 'ring', x: s.pos.x, y: s.pos.y, r0: 12, r1: tauntR, life: 0.45, color: STEEL_MID, width: 2 });
             }
         }
     }
@@ -633,7 +635,7 @@ function warriorSwing(p, dt) {
     }
     Sfx.play('hit');
 }
-// 戰吼：進入狂怒時身邊的怪嚇得往外逃；首領不怕，改成挨幾刀大劍
+// 戰吼：進入狂怒時身邊的怪嚇得腿軟；首領不怕，改成挨幾刀大劍
 function warCry(p) {
     const w = warState(), t = warCryTime(), R = WAR_CRY.radius;
     monsterGrid.forEachInRadius(p.pos, R + 20, m => {
@@ -642,18 +644,16 @@ function warCry(p) {
         const cur = w.feared.find(f => f.m === m);
         if (cur) cur.until = Math.max(cur.until, worldTime + t);
         else w.feared.push({ m, until: worldTime + t });
+        m.applySlow(1, t);
     });
     gameState.visualEffects.push(new WarCryEffect(p));
     addShake(6);
 }
 function updateFeared() {
-    const w = warState(), p = gameState.player;
+    const w = warState();
     for (let i = w.feared.length - 1; i >= 0; i--) {
         const f = w.feared[i], m = f.m;
         if (!m.isAlive || f.until <= worldTime) { w.feared.splice(i, 1); continue; }
-        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
-        const v = m.knockVel;
-        if (!v || Math.hypot(v.x, v.y) < WAR_CRY.speed) m.knockVel = { x: dx / d * WAR_CRY.speed, y: dy / d * WAR_CRY.speed };
         m.attackCooldown = Math.max(m.attackCooldown, 0.2);
     }
 }
@@ -1328,7 +1328,7 @@ function drawDashingSpears(ctx) {
         drawShaped('longSpear', s.pos.x + ux * 14, s.pos.y + uy * 14 - 4, a, 0);
     }
 }
-// 被戰吼嚇跑的怪：頭上一滴冷汗、兩道發抖的線（不用紅：嚇跑的是敵人，不是危險）
+// 被戰吼嚇得腿軟的怪：頭上一滴冷汗、身旁兩道發抖的線（不用紅：發抖的是敵人，不是危險）
 const FEAR_DROP = '#81D4FA';
 function drawFear(ctx, m) {
     const hx = m.pos.x + m.imageWidth * 0.3, hy = m.pos.y - m.imageHeight * 0.5, bob = Math.sin(worldTime * 14) * 1.5;
