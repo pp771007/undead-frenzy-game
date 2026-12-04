@@ -22,7 +22,7 @@ import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
-import { RELIC_TYPES } from './relics.js';
+import { RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, classDef, getMoveVector, getProjectileFromPool } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints, unitCardMult } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
@@ -199,6 +199,10 @@ function berserkDuration() { return WARRIOR.berserkTime + RAGE_TIME_PER * bl('ra
 const TAUNT_PULSE_EVERY = 3, TAUNT_PULSE_MAX = 2;
 // 龜甲陣：受傷打折、盾兵圍成一圈的半徑（人多就撐大一點）、戰士每秒回多少血
 const TURTLE = { taken: 0.7, ringR: 28, ringPer: 2, regen: 0.02 };
+// 並肩：戰士身邊 radius 內每一個長槍兵，戰士和那一圈裡的長槍兵受傷都再 ×per（方陣裡的人互相掩護）。長槍兵的數量跟著長槍方陣的卡長，
+// 專心的十幾支槍圍著受傷只剩三成上下，亂拿幾張的只少一點（×0.93：專心 6/8、亂選 1/12；×0.96 時專心 2/8）。長槍方陣是唯一一派戰士本人沒有保命手段的（盾牆有龜甲、弩陣在射程外、狂戰有狂怒），
+// 長槍兵自己頂在最前面又最先死光；沒有這條時點滿專心 2/8，多半兵先死光、戰士再被雜兵打死。身邊畫出一圈朝外的槍尖，最多畫 drawn 支
+const PHALANX_COVER = { radius: 100, per: 0.93, drawn: 10, ringR: 24, len: 13, introAt: 4 };
 // 鷹旗：戰士身邊多遠的士兵受致命傷時撐住、留幾成血
 const AQUILA = { radius: 140, hp: 0.3 };
 // 反射盾：彈回去的血彈傷害是擋下它的盾兵攻擊的幾倍、飛多快多遠、貫穿的寬度
@@ -401,11 +405,11 @@ CLASSES.warrior = {
         ],
     },
     heroSpeedMult: () => warState().berserkT > 0 ? WARRIOR.berserkSpeed : warState().exhaustT > 0 ? WARRIOR.exhaustSpeed : 1,
-    heroDamageTakenMult: () => WARRIOR.armorTaken * (1 - classMeta('armor')) * (warState().berserkT > 0 ? WARRIOR.berserkTaken : 1) * turtleTaken(),
+    heroDamageTakenMult: () => WARRIOR.armorTaken * (1 - classMeta('armor')) * (warState().berserkT > 0 ? WARRIOR.berserkTaken : 1) * turtleTaken() * coverTaken(),
     onHeroHurt: (lostFrac) => addRage(lostFrac * 100 * WARRIOR.ragePerHp),
     preventDeath: () => unbreakableSave(),
     drawHero: (ctx, p) => drawWarriorHud(ctx, p),
-    drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); },
+    drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
     drawWorld: (ctx) => drawWarriorWorld(ctx),
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
@@ -457,6 +461,32 @@ function troopCount() { return classDef().cards.reduce((n, t) => n + gameState.u
 function isBoss(m) { return m instanceof BossMonster; }
 function vetFromKills(kills) { return WARRIOR.vetKills.filter(n => kills >= n).length; }
 // 龜甲陣：戰士站著不動時全軍受傷打折
+function coverTaken() { return PHALANX_COVER.per ** (warState().coverN || 0); }
+function countCover(p) {
+    const rSq = PHALANX_COVER.radius ** 2;
+    let n = 0;
+    for (const s of gameState.summons) if (s.isAlive && s instanceof Spearman && distanceSq(s.pos, p.pos) <= rSq) n++;
+    return n;
+}
+// 並肩：戰士身邊一圈朝外的槍尖（木桿＋鐵槍頭），身邊的長槍兵越多、槍尖越多，慢慢轉
+const COVER_SHAFT = '#8D6E63', COVER_TIP = '#ECEFF1';
+function drawPhalanxCover(ctx, p) {
+    const n = Math.min(warState().coverN || 0, PHALANX_COVER.drawn);
+    if (!n) return;
+    const C = PHALANX_COVER, cy = p.pos.y + p.imageHeight * 0.1;
+    ctx.save();
+    ctx.lineWidth = 1.4; ctx.strokeStyle = SHAPE_OUTLINE;
+    for (let i = 0; i < n; i++) {
+        const a = worldTime * 0.4 + i / C.drawn * Math.PI * 2;
+        ctx.save();
+        ctx.translate(p.pos.x + Math.cos(a) * C.ringR, cy + Math.sin(a) * C.ringR * 0.75);
+        ctx.rotate(a);
+        ctx.fillStyle = COVER_SHAFT; ctx.beginPath(); ctx.rect(-2, -1, C.len, 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = COVER_TIP; ctx.beginPath(); ctx.moveTo(C.len - 1, -3); ctx.lineTo(C.len + 6, 0); ctx.lineTo(C.len - 1, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+    }
+    ctx.restore();
+}
 function turtleTaken() { return rareLv('shieldwall') >= 1 && warState().still ? TURTLE.taken : 1; }
 // 被撞、被頂、被推：首領推不動，那股勁改成多挨 share 倍的傷害（不然那張卡打首領是空的）
 function shove(m, dx, dy, speed, hit, bossShare) {
@@ -517,6 +547,8 @@ function warriorUpdate(dt) {
     // 面向慢慢轉向移動方向
     const mv = getMoveVector();
     w.still = Math.hypot(mv.x, mv.y) <= 0.1;
+    w.coverN = countCover(p);
+    if (w.coverN >= PHALANX_COVER.introAt) introduceOnce('phalanxCover', '並肩', '你身邊的長槍兵越多，你和他們受的傷越少', '#CFD8DC', 'phalanx');
     if (!w.still) {
         const cur = Math.atan2(w.fy, w.fx), want = Math.atan2(mv.y, mv.x);
         let d = want - cur;
@@ -987,7 +1019,13 @@ class Soldier extends SummonUnit {
     }
 }
 class Shieldman extends Soldier { constructor(x, y, level, p) { super(x, y, CONFIG.shieldman, level, p); } }
-class Spearman extends Soldier { constructor(x, y, level, p) { super(x, y, CONFIG.spearman, level, p); } }
+class Spearman extends Soldier {
+    constructor(x, y, level, p) { super(x, y, CONFIG.spearman, level, p); }
+    takeDamage(amount, source = null) {
+        const p = gameState.player;
+        super.takeDamage(p && distanceSq(this.pos, p.pos) <= PHALANX_COVER.radius ** 2 ? amount * coverTaken() : amount, source);
+    }
+}
 class Crossbowman extends Soldier { constructor(x, y, level, p) { super(x, y, CONFIG.crossbowman, level, p); } }
 
 // ---------- 會貫穿的直線飛彈：反射的血彈、巨弩的巨箭、怒射 ----------
