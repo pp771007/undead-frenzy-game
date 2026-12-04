@@ -174,7 +174,7 @@ await page.evaluate(() => {
             return { nm, nd: real };
         };
         // 精靈：怪近到這麼近就往反方向退
-        const BOT_ELF_KITE = 170, BOT_ELF_OUT = 0.4;
+        const BOT_ELF_KITE = 170, BOT_ELF_OUT = 0.4, BOT_ELF_CLOSE = 0.95;
         // 收尾時走到離最後幾隻怪這麼近
         const BOT_FINISH_DIST = 110;
         // 德魯伊：沒有要閃的東西時，離林地（最近一棵橡樹）超過這麼遠就走回去
@@ -344,6 +344,9 @@ await page.evaluate(() => {
                             const d = Math.sqrt(nd) || 1, ax = (p.pos.x - nm.pos.x) / d, ay = (p.pos.y - nm.pos.y) / d;
                             const out = d > bowRange() * 0.8 ? -0.5 : BOT_ELF_OUT;
                             if (d < BOT_ELF_KITE) { hx = ax; hy = ay; }
+                            // 最近的怪在射程外：直接走過去。只靠側移時的往內拉，跟會保持距離的怪（墓地祭司、繞著夥伴打的野豬）
+                            // 會卡在射程邊上一起繞圈，整波一支箭都沒射出去、怪滿血卡到時間到（森林之友、打帶跑好幾局這樣輸）
+                            else if (d > bowRange() * BOT_ELF_CLOSE) { hx = -ax; hy = -ay; }
                             else { B.strafe = B.strafe || 1; if (Math.random() < 0.01) B.strafe *= -1; hx = -ay * B.strafe + ax * out; hy = ax * B.strafe + ay * out; }
                         }
                     }
