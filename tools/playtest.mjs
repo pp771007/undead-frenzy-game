@@ -130,7 +130,7 @@ await page.evaluate(() => {
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70, BOT_SHADE_NEAR = 120, BOT_SHADE_FAR = 200;
         const BOT_SMOKE_OUT = 80, BOT_SMOKE_NEAR = 100;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
-        const BOT_MELEE = { warrior: true, monk: true };
+        const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
         // 武僧照主修流派打（真人也是）：外功迎上去站在拳影射程內、硬功直接撞進怪堆（鐵牛要走著撞）、
         // 輕功繞著怪群一直跑（殘影靠走的距離生）、氣功站著蓄滿 BOT_QI_HOLD 秒再踏一步放出去
@@ -140,6 +140,9 @@ await page.evaluate(() => {
         // 戰士也照主修流派打：盾牆迎到 BOT_WALL_HOLD 就站定（龜甲陣、盾兵擋在前面）、長槍一路推進到 BOT_SPEAR_HOLD、
         // 弩陣跟最近的怪保持 BOT_BOW_NEAR～BOT_BOW_FAR（太近就往後退，陣型面向走的方向，弩手剛好在靠怪那一排）、狂戰衝進怪最密的地方
         const WAR_SCHOOLS = ['shieldwall', 'phalanx', 'crossbow', 'berserk'];
+        // 吸血鬼主修月夜（撕咬只咬貼身的怪）、血魔法（血爆炸身邊）：血量夠、或血月中，就跟狂戰一樣迎上去打（首領看得比實際近）；
+        // 不然照舊繞圈。只會繞一個定點轉的話，月夜派一場最終首領只咬得到幾口
+        const VAMP_SCHOOLS = ['bloodmagic', 'kin', 'bats', 'night'], VAMP_DIVE = { night: true, bloodmagic: true }, BOT_VAMP_HOLD = 20;
         const BOT_WALL_HOLD = 90, BOT_SPEAR_HOLD = 60, BOT_BOW_NEAR = 110, BOT_BOW_FAR = 190, BOT_DIVE_R = 120, BOT_DIVE_HP = 0.6;
         // 近戰挑要迎上去的怪：最近的那隻；武僧把首領看得比實際近（×BOT_MONK_BOSS_BIAS），真人會去打首領，
         // 不會守著身邊一隻鑽地蟲、讓站在遠處的首領一直不掉血
@@ -295,6 +298,11 @@ await page.evaluate(() => {
                             }
                         }
                     }
+                    const vampMain = runClass() === 'vampire' ? (B.focus || VAMP_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    if (VAMP_DIVE[vampMain] && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (gameState.vamp.moonT > 0 || p.currentHealth > p.maxHealth * BOT_DIVE_HP)) {
+                        const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
+                        if (nm) { if (nd > BOT_VAMP_HOLD + (nm.radius || 0)) { hx = (nm.pos.x - p.pos.x) / (nd || 1); hy = (nm.pos.y - p.pos.y) / (nd || 1); } else hold = true; }
+                    }
                     if (runClass() === 'monk' && !monkRest && !hold && Math.hypot(hx, hy) < 0.1) {
                         const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
                         if (nm) {
@@ -426,7 +434,7 @@ await page.evaluate(() => {
                     const relicRank = (x) => x.kind === 'spring' && p.currentHealth < p.maxHealth * 0.5 ? -1 : RELIC_PREF[x.kind];
                     const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && gameState.relics.filter(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring')).sort((a, b) => relicRank(a) - relicRank(b))[0];
                     if (relic) { hx = relic.x - p.pos.x; hy = relic.y - p.pos.y; }
-                    else if (BOT_ORBIT[runClass()] && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
+                    else if (BOT_ORBIT[runClass()] && !hold && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
                         // 繞著一個定點轉：切線方向＋把半徑拉回 BOT_ORBIT_R；被別的事拉走太遠就換個中心
                         if (!B.orbit || Math.hypot(p.pos.x - B.orbit.x, p.pos.y - B.orbit.y) > BOT_ORBIT_RESET) B.orbit = { x: p.pos.x - BOT_ORBIT_R, y: p.pos.y };
                         const dx = p.pos.x - B.orbit.x, dy = p.pos.y - B.orbit.y, d = Math.hypot(dx, dy) || 1, k = (BOT_ORBIT_R - d) / BOT_ORBIT_R;
