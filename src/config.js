@@ -23,8 +23,9 @@ export const CONFIG = {
         magnetRadius: 75,
     },
     skeletonWarrior: {
-        // 兵的強度量過（docs/balance.md）：36 血 5 攻時局外不點平均撐到第 17 波、點一半幾乎全破關，比曲線高四、五波
-        type: 'SkeletonWarrior', baseHealth: 27, baseAttack: 3.5, radius: 10,
+        // 兵的強度量過（docs/balance.md）：36 血 5 攻時局外不點平均撐到第 17 波、點一半幾乎全破關，比曲線高四、五波；
+        // 27 血 3.5 攻時還是第 17 波，亂選點滿也破關
+        type: 'SkeletonWarrior', baseHealth: 27, baseAttack: 2.8, radius: 10,
         imageName: 'skeleton_warrior', imgScaleMultiplier: 2.8,
         attackRange: 25, attackSpeed: 1.0, moveSpeed: 80, color: '#FFFFFF',
         upgradeBonus: 0.10,
@@ -35,7 +36,7 @@ export const CONFIG = {
         wraithBuffMoveSpeedMultiplier: 2.0,
     },
     eyeMonster: {
-        type: 'EyeMonster', baseHealth: 13.5, baseAttack: 10.5, radius: 11,
+        type: 'EyeMonster', baseHealth: 13.5, baseAttack: 8.4, radius: 11,
         imageName: 'eye_monster', imgScaleMultiplier: 2.8,
         attackRange: 150,
         attackRangeUpgrade: 3,
