@@ -538,7 +538,7 @@ export const ICON_BODIES = {
     trapper: `<ellipse cx="32" cy="50" rx="26" ry="8" fill="#5d4037"/><path d="M8 48 C8 24 24 14 32 14 C40 14 56 24 56 48" fill="none" stroke-width="8"/><path d="M8 48 C8 24 24 14 32 14 C40 14 56 24 56 48" fill="none" stroke="#90a4ae" stroke-width="4"/>
         ${[16, 24, 32, 40, 48].map(x => `<path d="M${x - 4} ${x === 32 ? 18 : x === 24 || x === 40 ? 21 : 28} L${x} ${x === 32 ? 28 : x === 24 || x === 40 ? 31 : 38} L${x + 4} ${x === 32 ? 18 : x === 24 || x === 40 ? 21 : 28}" fill="#eceff1" stroke-width="2"/>`).join('')}
         <circle cx="32" cy="50" r="6" fill="#ffcc80" stroke-width="2.5"/>`,
-    // 邊退邊射
+    // 打帶跑
     // 回身一箭：往左射出的箭在箭尖爆出一團金光
     backPower: `<path d="${starPath(11, 32, 11, 4.5, 8)}" fill="#ffd54f" stroke-width="2"/>` + bow(48, 32, 22, 180) + arrow(52, 32, 10, 32, '#eceff1', '#a5d6a7', 1.1),
     // 馬上連珠：三支箭一支接一支往前飛，尾巴拖著速度線
@@ -1196,7 +1196,7 @@ Object.assign(ICON_BODIES, {
     // 狼群初擁（狼化＋眷屬）：彎月下，被狼咬過的地方站起一個紫色眷屬
     wolfEmbrace: `<path d="M56 4 C49 4 44 9 44 16 C44 23 49 28 56 28 C52 25 50 21 50 16 C50 11 52 7 56 4 Z" fill="#fff3c4" stroke-width="2.5"/>` + ghostAt(30, 32, 0.75, '#ce93d8')
         + `<path d="M4 50 C14 44 22 46 26 52 M34 52 C40 46 50 44 60 50" stroke-width="4"/>${[[10, 50], [18, 48], [42, 48], [50, 48]].map(([x, y]) => `<path d="M${x - 3} ${y} L${x} ${y + 7} L${x + 3} ${y} Z" fill="#eceff1" stroke-width="1.6"/>`).join('')}`,
-    // 誘敵深入（邊退邊射＋陷阱）：一支回頭的箭落在一個小陷阱上
+    // 誘敵深入（打帶跑＋陷阱）：一支回頭的箭落在一個小陷阱上
     lureTrap: smallTrap(42, 46, 1) + duoStroke('M8 50 C4 30 20 14 40 16', '#80cbc4', 2.6) + arrow(42, 16, 44, 36, STEEL, '#80cbc4', 0.9),
     // 元素陷阱（元素箭＋陷阱）：陷阱上方冒出火、冰、雷三個元素
     elemTrap: smallTrap(32, 46, 1.05) + flameAt(12, 22, 0.32, '#ff7043', '#ffd54f')
@@ -1420,7 +1420,7 @@ Object.assign(ICON_BODIES, {
         + duoStroke(arcD(32, 32, 25, -60, 230), '#e1bee7', 3.2)
         + `<path d="${arrowHeadAt(32 + 25 * Math.cos(236 * Math.PI / 180), 32 + 25 * Math.sin(236 * Math.PI / 180), 326, 13, 9)}" fill="#e1bee7" stroke-width="2.4"/>`,
     // ---- 精靈（elf.js）的新卡 ----
-    // 打了就跑：身後一顆中箭的頭骨（回頭射打倒的），前面兩道青色的加速箭頭
+    // 腳底抹油：身後一顆中箭的頭骨（回頭射打倒的），前面兩道青色的加速箭頭
     backRush: skullAt(16, 40, 0.34) + arrow(40, 30, 20, 38, '#eceff1', '#80cbc4', 0.8)
         + duoStroke('M34 14 L48 28 L34 42 M46 14 L60 28 L46 42', '#b2ebf2', 3.5) + duoStroke('M30 52 L44 52 M36 58 L50 58', '#b2ebf2', 2),
     // 荊棘：一隻怪的腳被兩圈帶刺的藤蔓綁在地上，旁邊一個沙漏（綁得更久）
