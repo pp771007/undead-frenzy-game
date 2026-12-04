@@ -118,6 +118,21 @@ if (process.env.BAN) await page.evaluate((bans) => {
     for (const ban of bans.split(',')) gameState.banished.push(...Object.keys(BLESSINGS).filter(id => id === ban || BLESSINGS[id].school === ban || (BLESSINGS[id].duo || []).includes(ban)));
 }, process.env.BAN);
 
+// BOSSBY=1：記最終首領被哪一段程式打掉多少血（呼叫 takeDamage 的那一層），局末印 BOSSBY。量「亂選靠什麼打得動首領」
+if (process.env.BOSSBY === '1') await page.evaluate(() => {
+    const by = window.__bossBy = {}, td = LichBoss.prototype.takeDamage;
+    // 飛彈分得出是誰射的（魂彈 / 眼魔 / 弩兵⋯）：更新飛彈時記下現在是哪一顆
+    let proj = null;
+    const pu = Projectile.prototype.update;
+    Projectile.prototype.update = function (...a) { proj = this; try { return pu.apply(this, a); } finally { proj = null; } };
+    LichBoss.prototype.takeDamage = function (amt, ...rest) {
+        let fr = (new Error().stack.split('\n')[2] || '').trim().replace(/\?t=\d+/, '').replace(/^at /, '').replace(/https?:\/\/[^/]+\/src\//, '');
+        if (proj && fr.startsWith('Projectile.update')) fr = 'proj:' + (proj.mage ? 'soulBolt' : proj.owner?.config?.type || '?');
+        by[fr] = (by[fr] || 0) + amt;
+        return td.call(this, amt, ...rest);
+    };
+});
+
 // GOD=1：主角不會受傷。只拿來量「打完整局的收入、升級節奏」這種跟死不死無關的曲線，不能拿來判斷難度
 if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDamage = function () { return 0; }; });
 // 機器人每一格做的事（選卡、走位、updateGame、記數據），回傳 null 表示還沒結束。快轉時一次跑很多格；錄影時跟著畫面一格一格跑
@@ -544,6 +559,7 @@ const out = await page.evaluate(() => ({
     hurt: Object.fromEntries(Object.entries(window.__bot.hits.reduce((o, [, k, f]) => (o[k] = (o[k] || 0) + f, o), {})).map(([k, f]) => [k, +f.toFixed(2)])),
     decimals: Object.keys(window.__bot.decimals).slice(0, 10),
 }));
+if (process.env.BOSSBY === '1') console.log('BOSSBY', await page.evaluate(() => { const by = window.__bossBy, tot = Object.values(by).reduce((a, b) => a + b, 0) || 1; return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(' | '); }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
 if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
 console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden}`);

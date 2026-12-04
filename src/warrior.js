@@ -16,7 +16,7 @@ import { distanceSq, formatNumberK, leadPoint, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
-import { BossMonster } from './bosses.js';
+import { BossMonster, dangerExit } from './bosses.js';
 import { Monster } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
@@ -208,6 +208,7 @@ const REFLECT = { mult: 5, speed: 520, range: 380, width: 12 };
 // 拒馬：刺中的怪被頂退的速度（第一層，之後每層 +knockPer）；首領頂不動，改成多挨 bossShare 的傷害
 const BRACE = { knock: 220, knockPer: 70, bossShare: 0.3 };
 // 投槍：第一層每 every 秒、之後每層 ×(1 - everyStep)，朝刺不到、range 內最近的怪擲一根短槍（攻擊 × mult）
+const SPEAR_DODGE_MARGIN = 12;
 const THROW = { every: 4, everyStep: 0.2, range: 200, mult: 2, speed: 420, arc: 24 };
 // 槍林（稀有）：每 every 秒陣型前方整排刺出 length 遠，傷害 = 長槍兵平均攻擊 × mult；flight：槍尖刺到最遠要幾秒
 const SPEAR_WALL = { every: 2, length: 70, mult: 1.5, flight: 0.12 };
@@ -766,6 +767,9 @@ class Soldier extends SummonUnit {
             const dSq = distanceSq(this.pos, this.target.pos);
             if (dSq > this.attackRangeSq * 0.8) { gx = this.target.pos.x; gy = this.target.pos.y; } else { gx = this.pos.x; gy = this.pos.y; }
         }
+        // 長槍兵看到首領的預警就退到圈外，炸完再刺回去：槍長搆得到，不用貼在首領腳邊硬吃。
+        // 最終首領的新星一下就把貼身的整排炸光（方陣派打最終首領 189 秒死 155 隻；盾兵有格擋，只死 18 隻）
+        if (type === 'Spearman') { const out = dangerExit(this.pos, SPEAR_DODGE_MARGIN); if (out) { gx = out.x; gy = out.y; } }
         const dpx = p.pos.x - this.pos.x, dpy = p.pos.y - this.pos.y;
         if (dpx * dpx + dpy * dpy > SUMMON_TELEPORT_DIST * SUMMON_TELEPORT_DIST && !inView(this.pos)) {
             this.pos.x = this.slot.x; this.pos.y = this.slot.y; this.target = null;
