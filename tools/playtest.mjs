@@ -86,6 +86,11 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
     };
 }, [POLICY, CLASS, PICK, META, FOCUS, CURSE, ENDLESS]);
 
+// BAN=流派 id：這個流派的卡（含稀有、傳說、牽涉它的雙流派）整局都不出。量「亂選能過是不是靠某一派在撐」
+if (process.env.BAN) await page.evaluate((ban) => {
+    gameState.banished.push(...Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === ban || (BLESSINGS[id].duo || []).includes(ban)));
+}, process.env.BAN);
+
 // GOD=1：主角不會受傷。只拿來量「打完整局的收入、升級節奏」這種跟死不死無關的曲線，不能拿來判斷難度
 if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDamage = function () { return 0; }; });
 // 機器人每一格做的事（選卡、走位、updateGame、記數據），回傳 null 表示還沒結束。快轉時一次跑很多格；錄影時跟著畫面一格一格跑
@@ -96,7 +101,7 @@ await page.evaluate(() => {
         // 影跟最近的怪保持 BOT_SHADE_NEAR～BOT_SHADE_FAR（影子在前面打）；煙霧站在煙裡（BOT_SMOKE_OUT 內）就走出去放煙中殺，其他時候跟暗殺一樣追目標
         const ROGUE_SCHOOLS = ['assassination', 'venomschool', 'shadowschool', 'smoke'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70, BOT_SHADE_NEAR = 120, BOT_SHADE_FAR = 200;
-        const BOT_SMOKE_OUT = 80;
+        const BOT_SMOKE_OUT = 80, BOT_SMOKE_NEAR = 100;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true };
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
@@ -291,8 +296,13 @@ await page.evaluate(() => {
                         const r = rogueState();
                         const smoke = rogueMain === 'smoke' ? r.smokes.find(s => Math.hypot(s.x - p.pos.x, s.y - p.pos.y) < BOT_SMOKE_OUT) : null;
                         if (smoke) {
+                            // 往目標那一側走出煙（真人也是）：只往煙外走的話常常越走越遠，飛刀搆不到首領（量到首領只有兩三成時間在射程內）
                             const d = Math.hypot(smoke.x - p.pos.x, smoke.y - p.pos.y) || 1;
                             hx = (p.pos.x - smoke.x) / d; hy = (p.pos.y - smoke.y) / d;
+                            const t = r.targets.find(x => x.isAlive), td = t ? Math.hypot(t.pos.x - p.pos.x, t.pos.y - p.pos.y) : 0;
+                            if (t && td > BOT_SMOKE_NEAR) { hx += (t.pos.x - p.pos.x) / td; hy += (t.pos.y - p.pos.y) / td; }
+                            // 目標剛好在煙的另一邊：兩個方向抵消，改從側面繞出去
+                            if (Math.hypot(hx, hy) < 0.3) { const ax = (p.pos.x - smoke.x) / d, ay = (p.pos.y - smoke.y) / d; hx = -ay; hy = ax; }
                         } else if (rogueMain === 'venomschool') {
                             let n = 0, cx = 0, cy = 0;
                             monsterGrid.forEachInRadius(p.pos, BOT_VENOM_SEEK, m => { if (m.isAlive && !m.stealthed) { n++; cx += m.pos.x; cy += m.pos.y; } });
