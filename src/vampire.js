@@ -44,7 +44,7 @@ const VAMPIRE = {
     // 轉化：打倒的怪站起來的機率（入夜 ×nightConvert）；眷屬上限看眷屬卡（UNIT_TYPES.Thrall.card）
     convertChance: 0.08, nightConvert: 1.5, convertRange: 170,
     // 血月（月夜派第一張學會）：立刻入夜 duration 秒，全軍狂暴、飛刃吸血 ×leechMult、飛刃與撕咬傷害 ×heroMult
-    bloodMoon: { cooldown: 20, duration: 10, leechMult: 3, heroMult: 2.5 },
+    bloodMoon: { cooldown: 20, duration: 10, leechMult: 3, heroMult: 3 },
 };
 
 OPTIONAL_ART.vampire = 'vampire.webp';
@@ -76,7 +76,7 @@ CONFIG.thrall = { ...THRALL_COMMON, type: 'Thrall', radius: 11, color: '#CE93D8'
 // 整局沒有壓力（機器人量的），所以召喚跟眷屬差不多貴、升級也貴一截，每級長得比較少
 CONFIG.bloodBat = {
     ...THRALL_COMMON, type: 'BloodBat', imageName: 'blood_bat', color: '#9575CD', radius: 9, imgScaleMultiplier: 3.6,
-    baseHealth: 90, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
+    baseHealth: 140, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
 };
 // 血爆（血魔法第一張學會）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
 const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, missingBonus: 2.5 };
@@ -110,7 +110,7 @@ const BAT_THREAD_CHANCE = 0.2;
 // 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜時暈多遠、幾秒、每張多幾秒）
 // 倒下的眷屬記幾隻（喚回時從最近倒下的開始）
 const FALLEN_KEEP = 60;
-const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 36, VW_BITE_DAMAGE = 50;
+const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 36, VW_BITE_DAMAGE = 65;
 // 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
 const MONSTER_REACH = 30;
 const NIGHT_HOWL = { radius: 160, time: 0.6, per: 0.3 };
@@ -339,7 +339,7 @@ CLASSES.vampire = {
         ],
     },
     ultimate: {
-        name: '血月', icon: 'bloodmoon', hint: '血月降臨：立刻入夜、全軍狂暴、吸血三倍、你的傷害 ×2.5',
+        name: '血月', icon: 'bloodmoon', hint: '血月降臨：立刻入夜、全軍狂暴、吸血三倍、你的傷害 ×3',
         use: () => useBloodMoon(),
     },
 };
