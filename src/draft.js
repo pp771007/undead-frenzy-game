@@ -199,10 +199,6 @@ export function pickBlessing(id) {
     // （哪一張是學會招式、不算成長，由 schoolGrowthFlat 決定），補滿那一截
     const hpGrowth = schoolGrowthFlat('maxHp') - hpGrowthBefore;
     if (hpGrowth > 0 && gameState.player) growHeroMaxHp(hpGrowth);
-    if (id === 'vitality' && gameState.player) {
-        growHeroMaxHp(BLESSINGS.vitality.per);
-        gameState.player.currentHealth = gameState.player.maxHealth;
-    }
     gameState.summons.forEach(s => { if (s.isAlive) s.refreshStats(); });
     if (gameState.player) showPickFeedback(id);
     closeDraft();

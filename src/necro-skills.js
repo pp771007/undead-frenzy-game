@@ -9,13 +9,13 @@ import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from '.
 import { Sfx } from './sfx.js';
 import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GhostfireEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
-import { Wraith } from './units.js';
+import { SkeletonWarrior, Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
 import { GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv, schoolGrowthMult } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
-import { getGlowSprite } from './sprites.js';
+import { getGlowSprite, getSprite } from './sprites.js';
 
 // ---------- 倒戈的怪：一段時間內改打身邊的怪（刺客的迷魂毒、亡靈法師的怨靈附身共用） ----------
 // 怪的攻擊流程只認 target 的 isAlive／pos／maxHealth／takeDamage：給牠一個代理目標，打下去的傷害放大後轉給真正的同伴
@@ -181,8 +181,68 @@ export function soulShock(pos) {
     });
     gameState.visualEffects.push(new SoulShockEffect(pos));
 }
+// 挑釁：被骷髏挑釁的怪到那隻骷髏之間一條骨白色的虛線（看得出這隻怪現在在追誰），快到期時淡掉
+const TAUNT_LINE = { color: 'rgba(241, 234, 214, 0.75)', dash: [5, 4], fade: 0.4 };
+function drawBoneTaunts(ctx) {
+    ctx.save();
+    ctx.setLineDash(TAUNT_LINE.dash);
+    ctx.lineCap = 'round';
+    for (const m of gameState.monsters) {
+        const s = m.tauntBy;
+        if (!m.isAlive || !(m.tauntT > 0) || !(s instanceof SkeletonWarrior) || !s.isAlive || (!inView(m.pos) && !inView(s.pos))) continue;
+        ctx.globalAlpha = Math.min(1, m.tauntT / TAUNT_LINE.fade);
+        ctx.beginPath(); ctx.moveTo(m.pos.x, m.pos.y); ctx.lineTo(s.pos.x, s.pos.y);
+        ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 3; ctx.stroke();
+        ctx.strokeStyle = TAUNT_LINE.color; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.restore();
+}
+// 石化：怪整隻變成灰石頭（同一張圖染石灰色疊在上面），身上裂開幾道黑縫，左上一點反光；快解除時淡掉
+const STONE_LOOK = { tint: '#90A4AE', strength: 0.85, crack: '#263238', shine: 'rgba(236, 239, 241, 0.75)', fade: 0.15 };
+function drawStoned(ctx, m) {
+    const S = STONE_LOOK, sc = m.drawScale || 1, w = m.imageWidth * sc, h = m.imageHeight * sc, x = m.pos.x, y = m.pos.y, r = Math.min(w, h) * 0.38;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (m.stoneUntil - worldTime) / S.fade);
+    if (m.image) ctx.drawImage(getSprite(m.image, m.imageWidth, m.imageHeight, S.tint, S.strength, m.facingDirection < 0), x - w / 2, y - h / 2, w, h);
+    ctx.strokeStyle = S.crack; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.2, y - r); ctx.lineTo(x + r * 0.1, y - r * 0.35); ctx.lineTo(x - r * 0.35, y + r * 0.15); ctx.lineTo(x - r * 0.15, y + r * 0.7);
+    ctx.moveTo(x + r * 0.1, y - r * 0.35); ctx.lineTo(x + r * 0.6, y - r * 0.05);
+    ctx.moveTo(x - r * 0.35, y + r * 0.15); ctx.lineTo(x - r * 0.75, y + r * 0.3);
+    ctx.stroke();
+    ctx.fillStyle = S.shine;
+    ctx.beginPath(); ctx.ellipse(x - r * 0.55, y - r * 0.5, r * 0.18, r * 0.1, -0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+// 冥渦：怨靈光環裡三道往內捲的渦紋，慢慢轉（拉力越大轉越快）。
+// 只畫離主角最近的 max 隻：二十隻怨靈的光環疊在一起，每隻都畫的話整片是糾成一團的弧線（實測錄影），看不出在捲
+const VORTEX = { color: 'rgba(178, 223, 219, 0.4)', arms: 3, turn: 2.4, spin: 1.2, steps: 14, max: 5 };
+function drawVortex(ctx, w, lv) {
+    const r = w.slowRadius, base = -worldTime * VORTEX.spin * (1 + lv * 0.5);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < VORTEX.arms; i++) {
+        ctx.beginPath();
+        for (let j = 0; j <= VORTEX.steps; j++) {
+            const t = j / VORTEX.steps, rr = r * (0.95 - 0.65 * t), a = base + i * Math.PI * 2 / VORTEX.arms + t * VORTEX.turn;
+            const px = w.pos.x + Math.cos(a) * rr, py = w.pos.y + Math.sin(a) * rr;
+            if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = VORTEX.color; ctx.lineWidth = 2; ctx.stroke();
+    }
+}
 export function drawNecroWorld(ctx) {
+    const vortex = bl('wraithVortex');
+    const p = gameState.player;
+    if (vortex && p) {
+        const near = gameState.summons.filter(s => s.isAlive && s instanceof Wraith && inView(s.pos))
+            .sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos)).slice(0, VORTEX.max);
+        ctx.save();
+        for (const s of near) drawVortex(ctx, s, vortex);
+        ctx.restore();
+    }
     drawWraithChains(ctx);
+    if (bl('boneTaunt')) drawBoneTaunts(ctx);
+    if (bl('stoneGaze')) for (const m of gameState.monsters) if (m.isAlive && m.stoneUntil > worldTime && inView(m.pos)) drawStoned(ctx, m);
     if (bl('weakGaze')) for (const m of gameState.monsters) if (m.isAlive && m.gazedUntil > worldTime && inView(m.pos)) drawGazeMark(ctx, m);
     if (bl('soulRot')) for (const m of gameState.monsters) if (m.isAlive && m.rot > 0 && inView(m.pos)) drawSoulRot(ctx, m);
     for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'possess' && inView(m.pos)) drawPossessed(ctx, m);

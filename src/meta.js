@@ -447,11 +447,9 @@ export function renderAchievements() {
 export function getMagnetRadius() {
     return CONFIG.player.magnetRadius * (1 + blessVal('magnet') + metaVal('pickupRange'));
 }
-export function novaRadius() { return CONFIG.nova.radius * (1 + blessVal('novaReach')); }
-export function getNovaCooldown() {
-    return CONFIG.nova.cooldown * (1 - BLESSINGS.novaPower.cdPer) ** bl('novaPower');
-}
+export function novaRadius() { return CONFIG.nova.radius; }
+export function getNovaCooldown() { return CONFIG.nova.cooldown; }
 export function getNovaDamage() {
-    return Math.round(CONFIG.nova.baseDamage * (1 + blessVal('novaPower')) * schoolGrowthMult('spellDamage'));
+    return Math.round(CONFIG.nova.baseDamage * (1 + blessVal('soulBlade')) * schoolGrowthMult('spellDamage'));
 }
 

@@ -303,7 +303,8 @@ export class Monster extends GameObject {
             this.updateFacingDirection(moveX);
         }
 
-        if (this.target && this.target.isAlive && this.attackCooldown <= 0 && distanceSq(this.pos, this.target.pos) <= this.attackRangeSq) {
+        // 被石化（眼魔的石化凝視）的不能打
+        if (this.target && this.target.isAlive && this.attackCooldown <= 0 && !(this.stoneUntil > worldTime) && distanceSq(this.pos, this.target.pos) <= this.attackRangeSq) {
             if (this.target.pos.x > this.pos.x + 1) this.facingDirection = 1;
             else if (this.target.pos.x < this.pos.x - 1) this.facingDirection = -1;
             this.attackTarget();

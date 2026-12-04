@@ -1040,10 +1040,6 @@ export const ICON_BODIES = {
         <path d="M14 40 C8 40 6 34 9 30 C10 28 10 26 9 23 C14 25 16 28 16 31 C17 29 18 28 18 26 C22 30 22 36 20 38 C19 40 17 40 14 40 Z" fill="#62dbe2" stroke-width="3"/>`,
     magnet: duoStroke('M18 14 L18 34 C18 44 24 50 32 50 C40 50 46 44 46 34 L46 14', '#e5484d', 9) +
         `<rect x="10" y="8" width="16" height="11" fill="#cfd8dc" stroke-width="3.5"/><rect x="38" y="8" width="16" height="11" fill="#cfd8dc" stroke-width="3.5"/>`,
-    vitality: `<path d="${HEART_PATH}" fill="#e5484d" transform="translate(-2 2) scale(0.9)"/><circle cx="46" cy="44" r="13" fill="#9ccc65"/>
-        <path d="M46 37 L46 51 M39 44 L53 44" stroke="#fff" stroke-width="4.5"/>${shine(18, 22, 4.5, 3)}`,
-    novaPower: `<path d="${starPath(32, 32, 28, 13, 10)}" fill="#c06bf5"/><circle cx="32" cy="32" r="9" fill="#f6dcff"/>
-        <path d="M50 40 L50 58 M41 49 L59 49" stroke-width="9"/><path d="M50 40 L50 58 M41 49 L59 49" stroke="#ffd54f" stroke-width="4.5"/>`,
     lifesteal: `<path d="M32 6 C40 20 50 30 50 40 C50 50 42 57 32 57 C22 57 14 50 14 40 C14 30 24 20 32 6 Z" fill="#c62828"/>${shine(24, 38, 3, 6, 15)}
         <path d="M23 30 L27 43 L31 30 Z" fill="#f1ead6" stroke-width="2.5"/><path d="M33 30 L37 43 L41 30 Z" fill="#f1ead6" stroke-width="2.5"/>`,
     // 法師的靈魂彈：跟遊戲裡的彈同一個青色
@@ -1126,6 +1122,27 @@ function ghostAt(x, y, s, fill) {
     return `<g transform="translate(${x} ${y}) scale(${s}) translate(-32 -30)"><path d="${GHOST_PATH}" fill="${fill}" stroke-width="${(4 / s).toFixed(1)}"/><circle cx="26" cy="27" r="3.5" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="38" cy="27" r="3.5" fill="${ICON_OUTLINE}" stroke="none"/></g>`;
 }
 Object.assign(ICON_BODIES, {
+    // 挑釁（骷髏）：左邊骷髏張嘴大吼，吼聲一圈圈傳到右邊那隻小怪，小怪頭上冒出驚嘆號、轉頭瞪回來
+    boneTaunt: skullAt(19, 36, 0.58)
+        + duoStroke('M35 28 C39 32 39 40 35 44', '#f1ead6', 3.5) + duoStroke('M41 22 C47 29 47 43 41 50', '#f1ead6', 3.5)
+        + foe(53, 44, 0.36)
+        + `<path d="M52 8 L51 21" stroke-width="6"/><path d="M52 8 L51 21" stroke="#ffd54f" stroke-width="3"/><circle cx="50.8" cy="26.5" r="2.4" fill="#ffd54f" stroke-width="1.8"/>`
+        + `<path d="M48 36 L51 38 M58 36 L55 38" stroke-width="1.8"/>`
+        + `<path d="M14 52 L24 52" stroke-width="2.5"/>` + shine(11, 22, 3.5, 2),
+    // 石化凝視（眼魔）：上面一隻眼魔的眼睛往下瞪，兩道金光打到下面那隻小怪，小怪變成裂開的灰石頭
+    stoneGaze: `<path d="M8 17 C17 5 47 5 56 17 C47 29 17 29 8 17 Z" fill="#f1ead6"/><circle cx="32" cy="17" r="7.5" fill="#26a69a"/><circle cx="32" cy="18.5" r="3" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + duoStroke('M24 27 L22 35 M40 27 L42 35', '#ffd54f', 3)
+        + foe(32, 47, 0.62, '#90a4ae')
+        + `<path d="M29 33 L34 41 L27 48 L31 56 M34 41 L42 45 M27 48 L22 50" stroke="#263238" stroke-width="2"/>`
+        + `<path d="M16 58 L48 58" stroke="#78909c" stroke-width="3"/>`
+        + shine(24, 13, 3, 1.6) + shine(24, 40, 3, 1.8),
+    // 冥渦（怨靈）：一隻怨靈在中間，兩道青色渦紋從外圈繞半圈捲到牠身上，兩隻小怪被捲在渦紋上往裡飛（身後拖速度線）
+    wraithVortex: duoStroke('M60 30 C60 50 44 61 28 58 C17 56 12 47 15 39', '#80cbc4', 4.5)
+        + duoStroke('M4 34 C4 14 20 3 36 6 C47 8 52 17 49 25', '#80cbc4', 4.5)
+        + duoStroke('M52 39 C50 46 44 50 38 50', '#b2dfdb', 2.5) + duoStroke('M12 25 C14 18 20 14 26 14', '#b2dfdb', 2.5)
+        + foe(54, 53, 0.24) + foe(10, 11, 0.24)
+        + `<path d="M58 60 L63 62 M60 56 L64 57" stroke="#b2dfdb" stroke-width="1.8"/><path d="M6 4 L1 2 M4 8 L0 7" stroke="#b2dfdb" stroke-width="1.8"/>`
+        + `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(19 19.5) scale(0.42)" stroke-width="5.5"/><circle cx="29.5" cy="30.5" r="1.7" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="34.5" cy="30.5" r="1.7" fill="${ICON_OUTLINE}" stroke="none"/>`,
     // 冥火骨兵（骷髏＋怨靈）：骷髏頭燒著怨靈青色的火
     ghostfireBones: flameAt(32, 30, 1.05, '#4db6ac', '#e0f2f1') + skullAt(32, 42, 0.55, '#26a69a'),
     // 舉盾（骷髏流派）：骨頭色的圓盾，一圈鉚釘，正中間嵌一顆骷髏頭（堅甲是灰藍色的鳶形盾，盾怒是鐵灰圓盾冒火，死靈術的骨盾是繞圈的骨頭鳶形盾）
@@ -1224,15 +1241,6 @@ Object.assign(ICON_BODIES, {
     eyeBlast: `<path d="${starPath(42, 24, 21, 10, 9)}" fill="#ffb300"/><path d="${starPath(42, 24, 12, 6, 9)}" fill="#fff3c4" stroke="none"/>`
         + duoStroke('M24 42 L34 32', '#ffd54f', 4)
         + `<path d="M3 46 C9 36 29 36 35 46 C29 56 9 56 3 46 Z" fill="#f1ead6"/><circle cx="19" cy="46" r="6.5" fill="#ffc400"/><circle cx="19" cy="46" r="2.8" fill="${ICON_OUTLINE}" stroke="none"/>${shine(14, 42, 2.2, 1.4)}`,
-    // 震波（新星）：紫色新星往右推出兩道震波弧，把一隻小怪震飛（身後拖速度線）
-    novaPush: `<path d="${starPath(16, 34, 14, 7, 8)}" fill="#c06bf5" stroke-width="2.5"/><circle cx="16" cy="34" r="5" fill="#f6dcff" stroke-width="2"/>`
-        + duoStroke('M30 18 C38 26 38 42 30 50', '#e1bee7', 4) + duoStroke('M38 12 C49 24 49 44 38 56', '#ce93d8', 3)
-        + foe(54, 30, 0.38) + duoStroke('M44 22 L48 22 M44 38 L48 38', '#e1bee7', 2),
-    // 冥域（新星範圍）：紫色新星往外推出兩圈擴大的波紋，四個方向的箭頭朝外
-    novaReach: `<circle cx="32" cy="32" r="28" stroke-width="6"/><circle cx="32" cy="32" r="28" stroke="#ce93d8" stroke-width="2.5" stroke-dasharray="5 4"/>`
-        + `<circle cx="32" cy="32" r="20" stroke-width="5"/><circle cx="32" cy="32" r="20" stroke="#e1bee7" stroke-width="2"/>`
-        + [0, 1, 2, 3].map(i => { const a = i * Math.PI / 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a); const tip = [32 + c * 30, 32 + s * 30], b1 = [32 + c * 23 - s * 5, 32 + s * 23 + c * 5], b2 = [32 + c * 23 + s * 5, 32 + s * 23 - c * 5]; return `<path d="M${tip.map(v => v.toFixed(1)).join(' ')} L${b1.map(v => v.toFixed(1)).join(' ')} L${b2.map(v => v.toFixed(1)).join(' ')} Z" fill="#f3e5f5" stroke-width="2"/>`; }).join('')
-        + `<path d="${starPath(32, 32, 15, 7, 8)}" fill="#c06bf5" stroke-width="2.5"/><circle cx="32" cy="32" r="5" fill="#f6dcff" stroke-width="2"/>${shine(27, 26, 2.2, 1.3)}`,
     // 連環新星（傳說）：三顆紫色新星由小到大接成一串，繞著一道回轉的箭頭（一發接一發）
     novaChain: duoStroke('M14 50 C4 38 8 18 24 12', '#e1bee7', 4) + `<path d="M20 6 L30 11 L21 18 Z" fill="#e1bee7" stroke-width="2.5"/>`
         + `<path d="${starPath(17, 47, 11, 5, 8)}" fill="#ab47bc" stroke-width="2.2"/><path d="${starPath(31, 31, 14, 6.5, 8)}" fill="#ba68c8" stroke-width="2.4"/><path d="${starPath(47, 45, 17, 8, 8)}" fill="#c06bf5" stroke-width="2.6"/>`

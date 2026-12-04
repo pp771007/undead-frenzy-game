@@ -29,6 +29,15 @@ export const SOUL_ROT = { stacks: 5, base: 4, per: 2 };
 export function soulRotMult() { return SOUL_ROT.base + SOUL_ROT.per * Math.max(0, bl('soulRot') - 1); }
 // 破綻凝視：被眼魔打中後幾秒內骷髏打牠比較痛
 export const WEAK_GAZE_TIME = 3;
+// 挑釁（骷髏）：砍中的怪幾秒內只追那隻骷髏（第一層），之後每層多幾秒。遠程怪也一樣：被挑釁的血瞳不再射法師
+export const BONE_TAUNT = { base: 1, per: 0.5 };
+export function boneTauntTime() { const lv = bl('boneTaunt'); return lv ? BONE_TAUNT.base + BONE_TAUNT.per * (lv - 1) : 0; }
+// 石化凝視（眼魔）：同一隻怪被眼魔打中幾發就石化（第一層），之後每層少一發；石化幾秒（不能走也不能打），
+// 之後幾秒內不會再被石化（不然一群眼魔把前排的怪定到死）。首領不吃石化，換成多挨幾發眼魔的傷害（控制類的卡打首領才不會是空的）
+export const STONE_GAZE = { hits: 6, time: 0.8, immune: 2, bossHits: 2 };
+export function stoneGazeHits() { return STONE_GAZE.hits - Math.max(0, bl('stoneGaze') - 1); }
+// 冥渦（怨靈）：光環每跳一次，把圈裡的怪往怨靈拉，初速每層多少（拉的距離約初速 ÷ 摩擦 CONFIG.nova.knockbackFriction）
+export const WRAITH_VORTEX_PULL = 70;
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
 export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
 // 傳說「連環新星」：新星每炸死一隻怪，冷卻少幾秒
@@ -49,47 +58,48 @@ export const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'spe
 // 什麼都拿只會每條路都半吊子（專精才有爆發）。每一張都要選下去就看得到變化：數量、體型、範圍、頻率，不只是傷害數字。
 // 移速、多射幾發這種疊多了會失控的，上限低一點
 export const BLESSINGS = {
-    boneBlade: { school: 'skel', name: '骨刃', compound: true, max: 6, per: 0.3, desc: b => `骷髏傷害 +${pct(b.per)}，體型變大` },
-    cleave: { school: 'skel', name: '橫掃', max: 6, per: 0.2, desc: b => `骷髏一刀砍到周圍的怪（${pct(b.per)} 傷害），刀光變大` },
+    boneBlade: { school: 'skel', name: '骨刃', compound: true, max: 5, per: 0.3, desc: b => `骷髏傷害 +${pct(b.per)}，體型變大` },
+    cleave: { school: 'skel', name: '橫掃', max: 5, per: 0.2, desc: b => `骷髏一刀砍到周圍的怪（${pct(b.per)} 傷害），刀光變大` },
     boneArmor: { school: ARMY_SCHOOL, name: '堅甲', needsSummon: true, max: 5, per: 0.3, desc: b => `召喚物血量 +${pct(b.per)}` },
-    swiftBones: { school: 'skel', name: '疾骨', max: 4, per: 0.12, desc: b => `骷髏移速 +${pct(b.per)}` },
+    swiftBones: { school: 'skel', name: '疾骨', max: 3, per: 0.12, desc: b => `骷髏移速 +${pct(b.per)}` },
     // 舉盾：每隻骷髏補出來時帶著幾層盾，每層擋掉一次攻擊（盾掛在骷髏身上，看得到還剩沒剩）。
     // 「骨盾」這個名字給死靈術繞著主角的那張（亡靈法師的經典招式）
     boneShield: { school: 'skel', name: '舉盾', max: 3, per: 1, desc: b => `每隻骷髏多擋 ${b.per} 次攻擊` },
+    // 挑釁：骷髏把怪從法師身上拉走（被挑釁的怪到那隻骷髏之間有一條骨白色的線）
+    boneTaunt: { school: 'skel', name: '挑釁', max: 4, per: BONE_TAUNT.per, desc: b => bl('boneTaunt') ? `被挑釁的怪多追 ${b.per} 秒` : `骷髏砍中的怪 ${BONE_TAUNT.base} 秒內只追那隻骷髏`,
+        totalDesc: () => `骷髏砍中的怪 ${boneTauntTime()} 秒內只追那隻骷髏` },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
     splitGaze: { school: 'eye', name: '分裂凝視', max: 3, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
-    frenzyEye: { school: 'eye', name: '狂熱之眼', compound: true, max: 6, per: 0.2, desc: b => `眼魔攻速 +${pct(b.per)}` },
+    frenzyEye: { school: 'eye', name: '狂熱之眼', compound: true, max: 5, per: 0.2, desc: b => `眼魔攻速 +${pct(b.per)}` },
     // 第一張學會爆炸，之後每張爆炸傷害與範圍一起長（見 eyeBlastRadius）
-    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 6, per: 0.3, desc: b => bl('eyeBlast') ? `眼魔的彈爆炸傷害 +${pct(b.per)}，範圍變大` : `眼魔的彈命中時炸開，波及旁邊的怪（${pct(b.per)} 傷害）` },
+    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 5, per: 0.3, desc: b => bl('eyeBlast') ? `眼魔的彈爆炸傷害 +${pct(b.per)}，範圍變大` : `眼魔的彈命中時炸開，波及旁邊的怪（${pct(b.per)} 傷害）` },
     // 破綻凝視：眼魔替骷髏標靶，兩個流派一起養有加成
-    weakGaze: { school: 'eye', name: '破綻凝視', max: 6, per: 0.12, desc: b => `被眼魔打中的怪 ${WEAK_GAZE_TIME} 秒內受到的骷髏傷害 +${pct(b.per)}` },
-    wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 6, per: 0.35, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
-    rebirth: { school: 'wraith', name: '輪迴', max: 5, per: 0.12, desc: b => `怨靈陣亡時 ${pct(b.per)} 重生` },
+    weakGaze: { school: 'eye', name: '破綻凝視', max: 4, per: 0.12, desc: b => `被眼魔打中的怪 ${WEAK_GAZE_TIME} 秒內受到的骷髏傷害 +${pct(b.per)}` },
+    // 石化凝視：被石化的怪罩上一層裂開的灰石殼
+    stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
+        totalDesc: () => `被眼魔打中 ${stoneGazeHits()} 發就石化 ${STONE_GAZE.time} 秒` },
+    wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 5, per: 0.35, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
+    rebirth: { school: 'wraith', name: '輪迴', max: 4, per: 0.12, desc: b => `怨靈陣亡時 ${pct(b.per)} 重生` },
     // 光環範圍也是怨靈爆炸、冥鏈的範圍（見 Wraith 的 slowRadius）
-    frostAura: { school: 'wraith', name: '寒冥光環', max: 6, per: 5, desc: b => `怨靈光環持續傷害 +${b.per}，範圍變大` },
-    auraMight: { school: 'wraith', name: '冥界加持', max: 6, per: 0.12, desc: b => `怨靈光環裡的骷髏、眼魔傷害 +${pct(b.per)}` },
-    // totalDesc：暫停選單顯示累積效果時用（「並回滿」只在選的當下成立）
-    vitality: { school: 'mage', name: '不死之軀', max: 6, per: 30, desc: b => `法師血量 +${heroHpGain(b.per)} 並回滿`, totalDesc: b => `法師血量 +${heroHpGain(b.per)}` },
-    // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠這個流派長（不跟著波數長）
-    soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 6, per: 0.35, desc: b => `法師魂彈傷害 +${pct(b.per)}，變大顆` },
+    frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => `怨靈光環持續傷害 +${b.per}，範圍變大` },
+    auraMight: { school: 'wraith', name: '冥界加持', max: 4, per: 0.12, desc: b => `怨靈光環裡的骷髏、眼魔傷害 +${pct(b.per)}` },
+    // 冥渦：把怪拉進怨靈的光環、拉到骷髏的刀下，怨靈陣亡炸開時圈裡的怪更多（光環裡轉著三道往內捲的青色渦紋）
+    wraithVortex: { school: 'wraith', name: '冥渦', max: 3, per: WRAITH_VORTEX_PULL, desc: () => bl('wraithVortex') ? `拉力變成 ${bl('wraithVortex') + 1} 倍` : '怨靈光環把圈裡的怪往牠身上拉' },
+    // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠這個流派長（不跟著波數長）。
+    // 一派 5 種（SCHOOL_KINDS）：加血改成每張卡加（schoolGrowth 的 maxHp，同刺客、戰士、武僧），新星的範圍、冷卻、震飛拿掉
+    soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 5, per: 0.35, desc: b => `魂彈、新星傷害 +${pct(b.per)}，魂彈變大顆` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
     // 魂蝕：魂彈打首領這種硬怪的爆發。打同一隻越久越痛，連射越多疊得越快；
     // 不做射速（之後的弓箭手靠射速），也不做「受到的傷害變高」（眼魔的破綻凝視就是那個）
-    soulRot: { school: 'mage', name: '魂蝕', max: 5, per: SOUL_ROT.per, desc: b => bl('soulRot') ? `魂蝕炸開的傷害多 ${b.per} 發魂彈` : `魂彈打中同一隻怪疊滿 ${SOUL_ROT.stacks} 層就炸開，打出 ${SOUL_ROT.base} 發魂彈的傷害`,
+    soulRot: { school: 'mage', name: '魂蝕', max: 4, per: SOUL_ROT.per, desc: b => bl('soulRot') ? `魂蝕炸開的傷害多 ${b.per} 發魂彈` : `魂彈打中同一隻怪疊滿 ${SOUL_ROT.stacks} 層就炸開，打出 ${SOUL_ROT.base} 發魂彈的傷害`,
         totalDesc: () => `魂彈疊滿 ${SOUL_ROT.stacks} 層炸開，打出 ${soulRotMult()} 發魂彈的傷害` },
     // 骨盾：沒有大軍替你擋時的保命招。首領的招式扣的是最大血量的幾成，加血量擋不住；擋一下就是整下
-    boneWard: { school: 'mage', name: '骨盾', max: 4, per: 1, desc: b => `身邊多 ${b.per} 面骨盾，擋一次傷害，碎了 ${BONE_WARD_REGROW} 秒長回來` },
-    // 新星：拿到死靈術的任何一張就學會（同兵種流派第一張學會那種兵，不用另外抽大招卡，見 hasUlt）。
-    // 新星本身只是一圈傷害，其他效果各是一張卡，每張第 1 級學會、再拿變強。
-    novaPower: { school: 'mage', name: '新星強化', compound: true, max: 6, per: 0.4, cdPer: 0.08, desc: b => `新星傷害 +${pct(b.per)}、冷卻 -${pct(b.cdPer)}` },
-    // 範圍一大，範圍虛線、蓄力的引信、炸開的光環、引爆骸骨的範圍都跟著變大（都讀 novaRadius）
-    novaReach: { school: 'mage', name: '冥域', max: 5, per: 0.12, desc: b => `新星範圍 +${pct(b.per)}` },
-    // 屍爆、震波的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）。
+    boneWard: { school: 'mage', name: '骨盾', max: 3, per: 1, desc: b => `身邊多 ${b.per} 面骨盾，擋一次傷害，碎了 ${BONE_WARD_REGROW} 秒長回來` },
+    // 新星：拿到死靈術的任何一張就學會（同兵種流派第一張學會那種兵，見 hasUlt）。
+    // 屍爆的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）。
     // 魂彈打死的怪越多、大軍陣亡越多，地上骸骨越多，下一發新星就越痛
-    corpseBlast: { school: 'mage', icon: 'corpseBlast', name: '屍爆', compound: true, max: 5, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '死掉的怪和兵留下骸骨，新星把它們一起引爆',
+    corpseBlast: { school: 'mage', icon: 'corpseBlast', name: '屍爆', compound: true, max: 4, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '死掉的怪和兵留下骸骨，新星把它們一起引爆',
         totalDesc: () => bl('corpseBlast') > 1 ? `新星引爆骸骨，傷害 +${pct((1 + BLESSINGS.corpseBlast.per) ** (bl('corpseBlast') - 1) - 1)}` : '新星引爆地上的骸骨' },
-    novaPush: { school: 'mage', name: '震波', max: 5, per: 0.2, desc: b => bl('novaPush') ? `暈住的時間多 ${b.per} 秒` : `新星把怪震飛，並暈住 ${NOVA_PUSH_STUN} 秒`,
-        totalDesc: () => `新星把怪震飛，並暈住 ${novaPushStun()} 秒` },
     soulHarvest: { school: 'soul', name: '經驗收割', max: 4, per: 0.25, desc: b => `經驗 +${pct(b.per)}` },
     magnet: { school: 'soul', name: '牽引', max: 2, per: 0.6, desc: b => `拾取範圍 +${pct(b.per)}` },
     // needsSummon：要有召喚卡的職業才有用（武僧三張都是修練，抽到等於空卡），見 classCanSummon
@@ -117,13 +127,6 @@ export const BLESSINGS = {
     // 拿卡翻倍時每派都塞得滿，亂選、局外不點也過得了（自動遊玩：局外不點贏的局全是靠它）
     soulShock: { school: 'soul', name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，身邊炸一圈靈魂衝擊，削掉怪 ${pct(SOUL_SHOCK_HP)} 血（首領 ${pct(SOUL_SHOCK_BOSS_HP)}）` },
 };
-// 震波第一層的暈眩秒數，之後每層多 BLESSINGS.novaPush.per 秒
-const NOVA_PUSH_STUN = 0.4;
-const roundTo2 = x => Math.round(x * 100) / 100;
-export function novaPushStun() {
-    const lv = bl('novaPush');
-    return lv ? roundTo2(NOVA_PUSH_STUN + BLESSINGS.novaPush.per * (lv - 1)) : 0;
-}
 // 卡片、暫停選單、飄字的圖示：有寫 icon 的用它，其他就是祝福自己的 id
 export function blessIcon(id) { return BLESSINGS[id].icon || id; }
 
@@ -246,7 +249,7 @@ export const SUMMON_STAT_STEP = 0.12;
 // 一派 15 張的話專心跟亂選只差兩三張；25 張的話五派的職業只有六成局拿得滿
 export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
 // 還沒照 SCHOOL_SLOTS 改卡的職業：改完一個刪一個，清空後把這份清單拿掉
-const SCHOOL_SLOTS_TODO = ['necro', 'warrior', 'monk', 'druid', 'vampire', 'elf'];
+const SCHOOL_SLOTS_TODO = ['warrior', 'monk', 'druid', 'vampire', 'elf'];
 export function checkSchoolSlots() {
     for (const cls in CLASSES) {
         if (SCHOOL_SLOTS_TODO.includes(cls)) continue;
