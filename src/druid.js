@@ -70,11 +70,11 @@ CONFIG.sacredOak = {
 };
 CONFIG.wolf = {
     ...BEAST_COMMON, type: 'Wolf', imageName: 'druid_wolf', color: '#90A4AE', radius: 10, imgScaleMultiplier: 3.3,
-    baseHealth: 60, baseAttack: 19, attackRange: 24, attackSpeed: 1.3, moveSpeed: 125, upgradeBonus: 0.3,
+    baseHealth: 70, baseAttack: 19, attackRange: 24, attackSpeed: 1.3, moveSpeed: 125, upgradeBonus: 0.3,
 };
 CONFIG.bear = {
     ...BEAST_COMMON, type: 'Bear', imageName: 'druid_bear', color: '#795548', radius: 13, imgScaleMultiplier: 3.6,
-    baseHealth: 240, baseAttack: 38, attackRange: 28, attackSpeed: 0.8, moveSpeed: 105, upgradeBonus: 0.35,
+    baseHealth: 200, baseAttack: 38, attackRange: 28, attackSpeed: 0.8, moveSpeed: 105, upgradeBonus: 0.35,
 };
 
 // 樹蔭：橡樹這麼近的野獸會回血
@@ -111,7 +111,7 @@ const PUP_SCALE = 0.7, PUP_TINT = '#ECEFF1', PUP_TINT_STRENGTH = 0.35;
 // 雙流派：荊棘狼（纏住幾秒）、狩獵之月（每次來幾隻小狼）
 const THORN_WOLF_ROOT = 0.6, HUNT_MOON_PUPS = 2;
 // 落橡：每棵橡樹每 every 秒朝樹冠底下（reach 內）的怪掉橡實，從 drop 高的樹冠落下、fall 秒落地，傷害是橡樹的攻擊力
-const OAK_ACORN = { every: 1.2, reach: 120, drop: 70, fall: 0.4 };
+const OAK_ACORN = { every: 1.2, reach: 160, drop: 70, fall: 0.4 };
 // 盤根：打橡樹的怪被樹根纏住（暈）base 秒，每多一張 +per；纏過的怪隔 immune 秒才會再被纏；離樹幹多遠算「在打這棵樹」
 // pad：找怪的時候多找一圈（怪的半徑＋攻擊距離最多這麼遠）
 const OAK_ROOTS = { base: 0.8, per: 0.3, immune: 1.5, reach: 16, scan: 0.2, pad: 60 };
