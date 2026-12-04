@@ -27,8 +27,8 @@ import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { runMods } from './rules.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
-import { META_SUMMON_HP, classMeta, growHeroMaxHp, metaVal, stats } from './meta.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned } from './blessings.js';
+import { META_SUMMON_HP, classMeta, metaVal, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -274,12 +274,6 @@ CLASSES.rogue = {
     // 煙不算隱身：站在煙裡就隱身的話全場的怪都不理你，自動遊玩量到七八成時間怪都看不到主角，局外不點也過得了。
     // 隱身只有保命（遁形、斬首之後）；刺殺得手是脫身（怪追丟去砍殘影），不是隱身
     heroHidden: () => rogueState().hideT > 0,
-    // 暗殺、煙霧每張卡加血（煙霧第一張是學會煙霧彈，不加）：拿到當下就加上去、補滿那一截
-    onPick: (id) => {
-        const s = BLESSINGS[id].school, g = CLASSES.rogue.schoolGrowth[s];
-        if (!g || !g.maxHp || (CLASSES.rogue.schoolLearn[s] && schoolPoints(s) <= 1)) return;
-        growHeroMaxHp(g.maxHp);
-    },
     heroSpeedMult: () => slipping() ? 1 + ROGUE.hideSpeed : 1,
     heroAlpha: () => rogueState().hideT > 0 ? 0.45 : 1,
     drawHeroUnder: (ctx, p) => drawRogueStealthGround(ctx, p),

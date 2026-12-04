@@ -271,8 +271,8 @@ export function unitCardMult(type) {
 export const GROWTH_KINDS = {
     spellDamage: { compound: true, text: () => `魂彈、新星傷害 +${pct(SUMMON_STAT_STEP)}` },
     boltRange: { text: v => `魂彈射程 +${pct(v)}` },
-    // 主角自己的流派每張加血（武僧硬功、戰士狂戰）：升級不加血，要走那一派才厚得起來。加血由職業的 onPick 呼叫 growHeroMaxHp，
-    // 卡上寫的是乘過局外血量的實際點數
+    // 主角自己的流派每張加血（武僧硬功、戰士狂戰、刺客三派）：升級不加血，要走那一派才厚得起來。
+    // 選卡時（draft.js 的 pickBlessing）照 schoolGrowthFlat 的差加 growHeroMaxHp；卡上寫的是乘過局外血量的實際點數
     maxHp: { text: v => `最大血量 +${heroHpGain(v)}` },
 };
 function schoolGrowthOf(school) { return classDef().schoolGrowth && classDef().schoolGrowth[school]; }
