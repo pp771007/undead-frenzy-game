@@ -12,7 +12,7 @@ import { TIER_LABELS, blessingTier, openDraft, schoolBadgeHtml } from './draft.j
 import { closeLbCongrats, closeLeaderboard, lbPending } from './records.js';
 import { CURSES, VICTORY_CRYSTALS, curseCrystalMult } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classUnlocked, selectedClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, SCHOOLS, blessIcon, ultEffectText } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, SCHOOLS, blessIcon } from './blessings.js';
 import { CRYSTALS_PER_BOSS, CRYSTALS_PER_THIEF, CRYSTALS_PER_WAVE, META_UPGRADES, achievements, checkAchievements, metaScopes, metaVal, saveMeta, stats, upgradeCost, upgradeDefs, upgradeLevels, upgradeLv, upgradeSpent } from './meta.js';
 import { resizeCanvas, uiElements } from './camera.js';
 
@@ -127,29 +127,53 @@ export function startNewRun() {
 const CLASS_GUIDES = {
     necro: {
         rules: ['拿到骷髏、眼魔、怨靈流派的卡，就<b>學會那種兵、自己一直補</b>；同一種拿越多，兵越多越強', '每張卡只強化卡上寫的那種兵：<b>專心養一兩種兵</b>', '法師很脆，<b>躲在大軍後面、邊走邊打</b>'],
-        cards: ['近戰主力，便宜又耐打', '光環讓身邊的怪變慢，陣亡時爆炸', '遠程射擊，躲在後排輸出'],
+        schools: {
+            skel: '近戰主力，便宜又耐打',
+            eye: '遠程射擊，躲在後排輸出',
+            wraith: '光環讓身邊的怪變慢，陣亡時爆炸',
+            mage: '魂彈和新星，不靠兵：<b>邊走邊打</b>',
+        },
     },
     warrior: {
         rules: ['士兵跟著你<b>排成陣型</b>，面向你移動的方向；背後挨打傷害加倍', '士兵越打越老練：<b>保住老兵比補新兵重要</b>', '四個流派四種走法，<b>第一張學會那種兵或狂怒</b>'],
-        cards: ['擋血彈、拉仇恨：<b>站定</b>', '越過盾牌刺擊：<b>迎上去推進</b>', '射程長：<b>邊退邊射</b>'],
-        schools: { berserk: '練你自己的大劍，怒氣滿了狂怒：<b>衝進怪堆</b>' },
+        schools: {
+            shieldwall: '擋血彈、拉仇恨：<b>站定</b>',
+            phalanx: '越過盾牌刺擊：<b>迎上去推進</b>',
+            crossbow: '射程長：<b>邊退邊射</b>',
+            berserk: '練你自己的大劍，怒氣滿了狂怒：<b>衝進怪堆</b>',
+        },
     },
     druid: {
-        rules: ['學了橡樹卡，林地裡就會<b>定時長出新的橡樹</b>', '野獸守著最近的橡樹，離林地越遠越弱：<b>待在林地附近打</b>', '橡樹和野獸活得越久長得越大（最多 3 階）'],
-        cards: ['林地裡定時長出一棵會長大的橡樹', '快，成群包圍', '慢但血厚，擋在最前面'],
+        rules: ['學了聖林的卡，林地裡就會<b>定時長出新的橡樹</b>', '野獸守著最近的橡樹，離林地越遠越弱：<b>待在林地附近打</b>', '橡樹和野獸活得越久長得越大（最多 3 階）'],
+        schools: {
+            grove: '林地裡定時長出會長大的橡樹：<b>守著林地</b>',
+            pack: '快，成群包圍',
+            bear: '慢但血厚，擋在最前面；學會野性化身',
+            wild: '練你自己的荊棘種子，纏住小怪：<b>邊走邊撒</b>',
+        },
     },
     vampire: {
         rules: ['怪掉的是<b>血珠</b>：撿到就補血，也算經驗', '打倒的怪有機會<b>站起來變成眷屬</b>，保留原本的能力', '<b>白天會被曬傷</b>、眷屬變弱；<b>入夜</b>轉化變多、眷屬變強', '靈泉是聖水，<b>別站進去</b>'],
-        cards: ['定時把身邊最近的一隻怪變成手下', '吸血蝙蝠，吸到的血回給你', '跟著你升級：定時花一點自己的血炸開身邊，越殘越痛'],
+        schools: {
+            bloodmagic: '定時花一點自己的血炸開身邊：<b>站在怪堆裡</b>',
+            kin: '打倒的怪站起來跟你打：<b>遇到什麼怪就帶什麼兵</b>',
+            bats: '一大群吸血蝙蝠，吸到的血回給你',
+            night: '學會血月，立刻入夜、全軍狂暴：<b>等天黑</b>',
+        },
     },
     elf: {
         rules: ['<b>移動中射速 +60%</b>，停下來就掉回去', '朝背後射的箭<b>傷害 ×2</b>：邊退邊回頭射', '射程全職業最遠，但很脆：<b>別讓怪圍住</b>'],
-        cards: ['跟著你升級：箭的傷害', '跟著你升級：移動時在腳下放陷阱，爆炸、緩速、定身輪流', '靈狐、鷹輪流加入，最多 4 隻但很強'],
+        schools: {
+            longbow: '箭越射越痛，學會箭雨：<b>站遠一點</b>',
+            parthian: '回頭射更痛、射更快：<b>邊退邊射</b>',
+            trapper: '移動時在腳下放陷阱：<b>把怪引進陷阱</b>',
+            wildfriends: '靈狐、鷹輪流加入，數量少但很強',
+        },
     },
     rogue: {
         rules: ['飛刀<b>一次射三隻</b>；血量低於兩成的怪被打中<b>直接處決</b>', '金色準星是<b>目標</b>：受到的傷害 <b>×2</b>；殺掉拿賞金、追你的怪<b>追丟</b>，下一刀<b>伏擊 ×4</b>', '四個流派四種走法，<b>第一張學會那一派的本事</b>', '血掉到三成半以下<b>自動遁形</b>，20 秒一次'],
-        cards: ['影子撲向目標、替你擋刀：<b>躲在影子後面</b>'],
         schools: {
+            shadowschool: '影子撲向目標、替你擋刀：<b>躲在影子後面</b>',
             assassination: '飛刀越來越多、越來越痛：<b>追著目標打</b>',
             venomschool: '走過的路留下毒跡：<b>繞著怪群轉圈</b>',
             smoke: '定時丟煙霧彈，走出煙的那一刀最痛：<b>進煙、出煙</b>',
@@ -174,13 +198,13 @@ export function openClassGuide(id = selectedClass(), then = null) {
     uiElements.cgName.textContent = C.title === C.name ? C.name : `${C.name} · ${C.title}`;
     uiElements.cgTagline.textContent = C.tagline;
     uiElements.cgRules.innerHTML = G.rules.map(r => `<li>${r}</li>`).join('');
-    uiElements.cgCards.innerHTML = C.cards.map((t, i) => {
-        const U = UNIT_TYPES[t];
-        return `<div class="cg-card"><img src="${U.img}" alt=""><div><b>${U.name}</b><span>${G.cards[i] || ''}</span></div></div>`;
-    }).join('') + Object.entries(G.schools || {}).map(([s, text]) =>
-        `<div class="cg-card">${iconHtml(SCHOOLS[s].icon)}<div><b>${SCHOOLS[s].name}</b><span>${text}</span></div></div>`).join('');
-    const ult = C.ultimate || CLASSES.necro.ultimate;
-    uiElements.cgUlt.innerHTML = `<div class="cg-card">${iconHtml(ult.icon)}<div><b>${ult.name}</b><span>${ultEffectText(ult)}</span></div></div>`;
+    // 照職業的流派順序列：帶兵的派顯示那種兵的圖，練主角的派顯示流派圖示
+    uiElements.cgCards.innerHTML = C.schools.filter(s => G.schools[s]).map(s => {
+        const unit = C.cards.find(t => UNIT_TYPES[t].school === s);
+        const img = unit ? UNIT_TYPES[unit].img : SCHOOLS[s].img;
+        const pic = img ? `<img src="${img}" alt="">` : iconHtml(SCHOOLS[s].icon);
+        return `<div class="cg-card">${pic}<div><b>${SCHOOLS[s].name}</b><span>${G.schools[s]}</span></div></div>`;
+    }).join('');
     uiElements.cgOkBtn.textContent = then ? '開始' : '知道了';
     showScreen(uiElements.classGuide, true);
 }

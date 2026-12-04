@@ -7,7 +7,7 @@ import { spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { levelUpUnit, spawnUnit } from './hud.js';
 import { openDraft, queueDraft } from './draft.js';
-import { UNIT_TYPES, classDef, runClass, summonBlocked } from './classes.js';
+import { UNIT_TYPES, classDef, summonBlocked } from './classes.js';
 import { classMeta, heroHpGain } from './meta.js';
 
 // ---------- 祝福（每 3 波 / 首領波三選一，可疊層）；圖示名稱 = 祝福 id（icons.js） ----------
@@ -250,6 +250,7 @@ export const SUMMON_STAT_STEP = 0.12;
 export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
 export function checkSchoolSlots() {
     for (const cls in CLASSES) {
+        if (!CLASSES[cls].schools.includes(CLASSES[cls].ultSchool)) throw new Error(`${cls} 的 ultSchool（學會招式的流派）要是它自己的流派之一`);
         for (const s of CLASSES[cls].schools) {
             // 好幾個職業共用的流派（靈魂）是雜項，不算
             if (Object.values(CLASSES).filter(c => c.schools.includes(s)).length > 1) continue;
@@ -326,24 +327,11 @@ function summonCardDesc(type) {
     if (n === 0) return `每 ${every} 秒補 1 ${m}，最多 ${summonCap(type, 1)} ${m}`;
     return `最多 ${summonCap(type, n)} → ${summonCap(type, next)} ${m}，每 ${every} 秒補 1 ${m}`;
 }
-// ---------- 大招卡：每個職業的大招是一張祝福卡，抽到之後冷卻好、身邊有怪就自己放（見 tryAutoUltimate） ----------
+// ---------- 招式：每個職業的招式是某一派第一張學會的，冷卻好、身邊有怪就自己放（見 tryAutoUltimate） ----------
 // 沒有按鈕：玩家只專心走位與選卡
-export const ULT_SCHOOL = 'ult';
-function ultCardId(cls = runClass()) { return `ult_${cls}`; }
-// 繞著大招打轉的流派（亡靈法師的新星）拿過任何一張也算學會：那個流派的卡第一張就學會大招
-export function hasUlt() {
-    const s = classDef().ultSchool;
-    return bl(ultCardId()) > 0 || (!!s && schoolPoints(s) > 0);
-}
-// 大招的 hint 寫成「名字：效果」，卡片和職業介紹只要冒號後面那段
+export function hasUlt() { return schoolPoints(classDef().ultSchool) > 0; }
+// 招式的 hint 寫成「名字：效果」，卡片說明只要冒號後面那段
 export function ultEffectText(U) { return U.hint.includes('：') ? U.hint.slice(U.hint.indexOf('：') + 1) : U.hint; }
-export function buildUltBlessings() {
-    for (const [cid, c] of Object.entries(CLASSES)) {
-        const id = ultCardId(cid);
-        if (!c.ultimate || BLESSINGS[id]) continue;
-        BLESSINGS[id] = { school: ULT_SCHOOL, ultCard: cid, icon: c.ultimate.icon, name: c.ultimate.name, max: 1, desc: () => `自動施放：${ultEffectText(c.ultimate)}` };
-    }
-}
 // 各職業的兵種都登記完才建得出來（init 一開始呼叫）。修練類（武僧的拳、精靈的箭術…）沒有卡：等級跟著主角自己長
 export function buildSummonBlessings() {
     for (const c of Object.values(CLASSES)) for (const type of c.cards) {
