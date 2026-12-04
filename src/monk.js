@@ -19,10 +19,10 @@ import { SHAPE_OUTLINE } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS } from './relics.js';
-import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
+import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
 import { classMeta, stats } from './meta.js';
-import { SlashEffect, TimedEffect } from './effects.js';
+import { TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
 
@@ -251,6 +251,7 @@ CLASSES.monk = {
         if (k.arhatT > 0 || k.diamondT > 0) return 0;
         if (Math.random() < MONK.dodge + classMeta('evade')) {
             spawnFloatText(p.pos.x, p.pos.y - 30, '閃', '#E0F7FA', 12, 0.5);
+            gameState.visualEffects.push(new DodgeEffect(p));
             return 0;
         }
         return MONK.armorTaken;
@@ -260,7 +261,7 @@ CLASSES.monk = {
         const k = monkState(), p = gameState.player;
         k.waveHit = true;
         k.zenT = 0; k.stillT = 0;
-        if (rareLv('hardstyle') >= 1) { if (k.combo >= 10) spawnParticles(p.pos.x, p.pos.y, '#CFD8DC', 6, 70, 0.3, 2.5); }
+        if (rareLv('hardstyle') >= 1) { if (k.combo >= 10) ironSkinHold(p); }
         else {
             if (bl('vajraWrath') && k.combo >= VAJRA_MIN_COMBO) vajraBlast(k.combo);
             else if (k.combo >= 20) spawnFloatText(p.pos.x, p.pos.y - 40, '斷', '#90A4AE', 14, 0.7);
@@ -293,6 +294,7 @@ CLASSES.monk = {
     },
     drawGround: (ctx) => drawMonkGround(ctx),
     drawHeroUnder: (ctx, p) => drawMonkUnder(ctx, p),
+    drawHeroOver: (ctx, p) => drawMonkOver(ctx, p),
     drawHero: (ctx, p) => drawMonkHud(ctx, p),
     drawWorld: (ctx) => drawMonkWorld(ctx),
     saveExtra: () => ({ combo: monkState().combo }),
@@ -319,7 +321,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
-        fists: [], flying: [], images: [], imageDist: 0, dashes: [], trail: [], clones: [], waves: [], stunned: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0,
+        fists: [], flying: [], images: [], imageDist: 0, dashes: [], trail: [], clones: [], waves: [], stunned: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
@@ -370,6 +372,7 @@ function monkUpdate(dt) {
     k.moving = moving;
     k.diamondT = Math.max(0, k.diamondT - dt);
     k.bullT = Math.max(0, k.bullT - dt);
+    k.ironT = Math.max(0, k.ironT - dt);
     k.bellQiT = Math.max(0, k.bellQiT - dt);
     // 金身：主角整個鍍金
     const gold = k.diamondT > 0 ? DIAMOND.gold : null;
@@ -463,7 +466,7 @@ function fistHit(f) {
     if (f.kind === 'hero' && bl('heavyFist')) {
         const r = heavyFistRadius(), rSq = r * r;
         monsterGrid.forEachInRadius(m.pos, r, o => { if (o !== m && o.isAlive && distanceSq(o.pos, m.pos) <= rSq) o.takeDamage(f.dmg * HEAVY_FIST.share); });
-        gameState.visualEffects.push(new ShockRingEffect({ x: m.pos.x, y: m.pos.y }, r, FIST_COLORS.hero[0]));
+        gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;
     if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), launchSpeed(), f.dmg * LAUNCH.impactShare, bl('chainLaunch'));
@@ -649,8 +652,9 @@ function updateBulldoze(p, moving) {
         const ux = ax / ad, uy = ay / ad, dmg = BULLDOZE.damage * guardDamage() * comboMult();
         m.takeDamage(dmg);
         addCombo(1);
+        // 塵土每一撞（BULL_GLOW_TIME 內）噴一次，不是每隻怪各噴一團：一次撞進怪堆時不會整片糊掉
+        if (k.bullT <= 0) gameState.visualEffects.push(new DustPuffEffect({ x: p.pos.x + ux * reach, y: p.pos.y + uy * reach }, Math.atan2(uy, ux)));
         k.bullT = BULL_GLOW_TIME;
-        gameState.visualEffects.push(new DustPuffEffect({ x: p.pos.x + ux * reach, y: p.pos.y + uy * reach }, Math.atan2(uy, ux)));
         if (m.isAlive && !isBoss(m)) {
             if (bl('ironShoulder')) launchMonster(m, ux, uy, launchSpeed(), dmg * LAUNCH.impactShare, bl('chainLaunch'));
             else m.knockVel = { x: ux * BULLDOZE.push, y: uy * BULLDOZE.push };
@@ -693,8 +697,64 @@ function counterStrike(m) {
     // 借力是硬功的卡：吃硬功的成長，不吃外功的
     const dmg = MONK.fist.damage * guardDamage() * comboMult() * counterMult();
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(oy, ox), 1.4, 'hero'));
+    gameState.visualEffects.push(new CounterEffect(p.pos, m.pos));
     m.takeDamage(dmg);
     if (m.isAlive && !isBoss(m)) m.knockVel = { x: ox / od * COUNTER.knock, y: oy / od * COUNTER.knock };
+}
+// 借力：撲過來的勁被掌一圈轉掉 —— 一道紫色的勁從怪那邊進來，在武僧身前繞大半圈，變成金色原路甩回去（同借力的圖示）
+const COUNTER_FX = { time: 0.38, r: 15, sweep: Math.PI * 1.4 };
+class CounterEffect extends TimedEffect {
+    constructor(from, to) {
+        const a = Math.atan2(to.y - from.y, to.x - from.x);
+        super({ x: from.x + Math.cos(a) * 14, y: from.y + Math.sin(a) * 14 }, COUNTER_FX.time);
+        this.a = a; this.to = { x: to.x, y: to.y };
+    }
+    draw(ctx) {
+        const C = COUNTER_FX, k = 1 - this.life / this.duration, { x, y } = this.pos, start = this.a - C.sweep / 2, head = start + C.sweep * Math.min(1, k * 2.2);
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2);
+        // 繞的那一圈：前半紫（怪的勁）、後半金（轉回去的勁）
+        const mid = start + C.sweep * 0.45;
+        for (const [a0, a1, col] of [[start, Math.min(head, mid), '#B39DDB'], [mid, head, '#FFD54F']]) {
+            if (a1 <= a0) continue;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 6], [col, 3.2]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, C.r, a0, a1); ctx.stroke(); }
+        }
+        // 箭頭跟著繞的那一端走
+        const hx = x + Math.cos(head) * C.r, hy = y + Math.sin(head) * C.r, ta = head + Math.PI / 2;
+        ctx.fillStyle = head > mid ? '#FFD54F' : '#B39DDB'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(hx + Math.cos(ta) * 7, hy + Math.sin(ta) * 7);
+        ctx.lineTo(hx + Math.cos(ta + 2.4) * 5, hy + Math.sin(ta + 2.4) * 5);
+        ctx.lineTo(hx + Math.cos(ta - 2.4) * 5, hy + Math.sin(ta - 2.4) * 5);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        // 繞完：一道金色的勁甩回怪身上
+        if (k > 0.45) {
+            const t = (k - 0.45) / 0.55, ex = x + (this.to.x - x) * Math.min(1, t * 1.6), ey = y + (this.to.y - y) * Math.min(1, t * 1.6);
+            ctx.globalAlpha = 1 - t;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 6], ['#FFD54F', 3.4]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 閃避：武僧往旁邊一側身，原地留下一個淡青色的殘影往後散，旁邊幾道風
+const DODGE_FX = { time: 0.35, slide: 10, tint: '#E0F7FA' };
+class DodgeEffect extends TimedEffect {
+    constructor(p) { super(p.pos, DODGE_FX.time); this.face = p.facingDirection; }
+    draw(ctx) {
+        const p = gameState.player, k = 1 - this.life / this.duration, back = -this.face * DODGE_FX.slide * k, { x, y } = this.pos;
+        if (!p) return;
+        ctx.save();
+        drawFigure(ctx, p, { pos: { x: x + back, y }, face: this.face, flash: 0 }, DODGE_FX.tint, 0.6 * (1 - k));
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, lw] of [[SHAPE_OUTLINE, 3.6], [DODGE_FX.tint, 1.8]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath();
+            for (const dy of [-10, 0, 10]) { const sx = x + back - this.face * (6 + k * 10); ctx.moveTo(sx, y + dy); ctx.lineTo(sx - this.face * (10 - Math.abs(dy) * 0.4), y + dy); }
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
 }
 function updateArhats(dt) {
     const k = monkState();
@@ -704,9 +764,12 @@ function updateArhats(dt) {
         k.arhatTick = MONK.arhats.tick;
         const A = MONK.arhats, c = k.arhatPos, rSq = A.radius * A.radius;
         const dmg = A.damage * guardDamage() * comboMult(), stun = bl('crushStun') ? crushStunTime() : 0;
+        let fx = 0;
         monsterGrid.forEachInRadius(c, A.radius, m => {
             if (!m.isAlive || distanceSq(m.pos, c) > rSq) return;
             m.takeDamage(dmg);
+            // 每一輪羅漢一起出拳：打中的怪身上爆一朵拳花（太多隻時只畫前幾朵，免得滿畫面）
+            if (fx++ < ARHAT_HIT_FX) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(m.pos.y - c.y, m.pos.x - c.x), 1, 'hero'));
             if (!m.isAlive) { k.arhatKills++; return; }
             if (stun) stunMonster(m, stun, dmg);
         });
@@ -733,7 +796,7 @@ function updateCharge(dt, p, moving) {
 function releaseQi(p) {
     const k = monkState(), c = k.charge, dir = qiAimDir(p) || k.moveDir;
     fireQi(p, dir.x, dir.y, 1 + c * QI.widthPerCharge, 1 + c);
-    gameState.visualEffects.push(new ShockRingEffect({ x: p.pos.x, y: p.pos.y }, 26 + c * 10, SCHOOLS.qigong.color));
+    gameState.visualEffects.push(new QiReleaseEffect(p.pos, Math.atan2(dir.y, dir.x), c));
     addShake(2 + c * 1.5);
     Sfx.play('nova');
 }
@@ -777,7 +840,7 @@ function tigerRoar(p) {
         if (m.isAlive && !isBoss(m) && dSq <= rSq) afterDelay(ringReach(Math.sqrt(dSq), TIGER_ROAR_RADIUS, TIGER_ROAR_TIME), () => { if (m.isAlive) stunMonster(m, stun, 0); });
     });
     gameState.visualEffects.push(new TigerRoarEffect(p.pos, TIGER_ROAR_RADIUS));
-    spawnFloatText(p.pos.x, p.pos.y - 34, '虎嘯', '#FFCC80', 15, 0.8, 'tigerRoar');
+    spawnFloatText(p.pos.x, p.pos.y - TIGER_TEXT_LIFT, '虎嘯', '#FFCC80', 15, 0.8, 'tigerRoar');
 }
 
 // ---------- 拳影：朝右的拳頭貼圖（手腕纏白布、四根彎起來的指節、拇指壓在前面），畫的時候轉向飛的方向 ----------
@@ -875,19 +938,49 @@ class FistImpactEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 一圈往外推的震波（崩拳、氣功波出手）：深色描邊＋彩色環，圈內一層淡光
-class ShockRingEffect extends TimedEffect {
-    constructor(pos, radius, color) { super(pos, 0.3); this.radius = radius; this.color = color; }
+// 崩拳：拳勁在怪身上炸開 —— 中間一團壓縮的白光、一圈被震碎的空氣（環的內緣是一塊塊碎片）、
+// 一圈往外噴的集中線（漫畫的打擊框），打的那一側噴得最長
+const HEAVY_FIST_TIME = 0.32, HEAVY_FIST_SHARDS = 10, HEAVY_FIST_LINES = 14;
+class HeavyFistEffect extends TimedEffect {
+    constructor(pos, radius, a) {
+        super(pos, HEAVY_FIST_TIME); this.radius = radius; this.a = a;
+        this.lines = Array.from({ length: HEAVY_FIST_LINES }, (_, i) => ({ a: i / HEAVY_FIST_LINES * Math.PI * 2 + Math.random() * 0.3, len: 0.5 + Math.random() * 0.5 }));
+    }
     draw(ctx) {
-        const k = 1 - this.life / this.duration, e = 1 - (1 - k) * (1 - k), r = this.radius * (0.3 + 0.7 * e), { x, y } = this.pos;
+        const k = 1 - this.life / this.duration, fade = 1 - k, e = 1 - fade * fade, r = this.radius * (0.35 + 0.65 * e), { x, y } = this.pos;
+        const [base, shade, light] = FIST_COLORS.hero;
         ctx.save();
-        ctx.globalAlpha = (1 - k) * 0.25;
-        ctx.fillStyle = this.color;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1 - k;
-        for (const [col, lw] of [[SHAPE_OUTLINE, 6 * (1 - k) + 2.5], [this.color, 4 * (1 - k) + 1]]) {
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        // 壓縮的白光：一開始最亮，很快縮掉
+        ctx.globalAlpha = Math.max(0, 1 - k * 2.5);
+        ctx.drawImage(getGlowSprite(light), x - r, y - r, r * 2, r * 2);
+        ctx.fillStyle = '#FFFDF5';
+        ctx.beginPath(); ctx.arc(x, y, r * 0.35 * (1 - k), 0, Math.PI * 2); ctx.fill();
+        // 集中線：往外噴，朝出拳方向的那幾道最長
+        ctx.globalAlpha = fade;
+        for (const [col, lw] of [[SHAPE_OUTLINE, 3.6], [light, 1.8]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw * fade + 0.6;
+            ctx.beginPath();
+            for (const l of this.lines) {
+                const forward = 1 + 0.8 * Math.max(0, Math.cos(l.a - this.a)), r0 = r * (0.9 + 0.2 * k), r1 = r0 + r * 0.55 * l.len * forward;
+                ctx.moveTo(x + Math.cos(l.a) * r0, y + Math.sin(l.a) * r0);
+                ctx.lineTo(x + Math.cos(l.a) * r1, y + Math.sin(l.a) * r1);
+            }
+            ctx.stroke();
+        }
+        // 被震碎的空氣：一圈環，內緣是一塊塊往外推的三角碎片
+        for (const [col, lw] of [[SHAPE_OUTLINE, 6 * fade + 2.5], [base, 4 * fade + 1]]) {
             ctx.strokeStyle = col; ctx.lineWidth = lw;
             ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = light; ctx.strokeStyle = shade; ctx.lineWidth = 1.2;
+        for (let i = 0; i < HEAVY_FIST_SHARDS; i++) {
+            const a = i / HEAVY_FIST_SHARDS * Math.PI * 2 + this.a, w = 0.18, d = r * 0.72;
+            ctx.beginPath();
+            ctx.moveTo(x + Math.cos(a - w) * r, y + Math.sin(a - w) * r);
+            ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+            ctx.lineTo(x + Math.cos(a + w) * r, y + Math.sin(a + w) * r);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
         }
         ctx.restore();
     }
@@ -956,20 +1049,40 @@ class LandingQuakeEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 衝撞撞開怪：撞到的那一側噴出幾團塵土
+// 衝撞撞開怪：撞到的那一側噴出幾朵塵土雲（每朵是三團疊起來的土，上緣亮、下緣暗）和幾顆蹦起來的碎石
+const DUST_LOBES = [[0, 0, 1], [-0.7, 0.25, 0.75], [0.65, 0.3, 0.7]];
 class DustPuffEffect extends TimedEffect {
     constructor(pos, a) {
-        super(pos, 0.35);
-        this.puffs = Array.from({ length: 4 }, () => ({ a: a + (Math.random() - 0.5) * 1.4, v: 30 + Math.random() * 30, r: 4 + Math.random() * 3 }));
+        super(pos, 0.4);
+        this.puffs = Array.from({ length: 3 }, () => ({ a: a + (Math.random() - 0.5) * 1.8, v: 18 + Math.random() * 18, r: 3 + Math.random() * 1.5 }));
+        this.rocks = Array.from({ length: 2 }, () => ({ a: a + (Math.random() - 0.5) * 1.2, v: 30 + Math.random() * 20, h: 6 + Math.random() * 6, spin: Math.random() * 6 }));
     }
     draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, e = 1 - (1 - k) ** 2;
         ctx.save();
-        ctx.globalAlpha = (1 - k) * 0.85;
-        ctx.fillStyle = '#D7CCC8'; ctx.strokeStyle = '#8D6E63'; ctx.lineWidth = 1.5;
-        for (const p of this.puffs) {
-            const d = p.v * k, r = p.r * (1 + k * 1.2);
-            ctx.beginPath(); ctx.arc(x + Math.cos(p.a) * d, y + Math.sin(p.a) * d, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.globalAlpha = (1 - k) * 0.9;
+        const lobes = (pad, fill, dy, shrink) => {
+            for (const p of this.puffs) {
+                const d = p.v * e, cx = x + Math.cos(p.a) * d, cy = y + Math.sin(p.a) * d - k * 6, r = p.r * (1 + k * 1.3);
+                for (const [ox, oy, s] of DUST_LOBES) {
+                    ctx.beginPath(); ctx.arc(cx + ox * r, cy + oy * r + dy * r, r * s * shrink + pad, 0, Math.PI * 2);
+                    if (fill) { ctx.fillStyle = fill; ctx.fill(); } else ctx.stroke();
+                }
+            }
+        };
+        // 先描外框、再填底色、最後蓋上緣的亮面：三團接起來是一整朵
+        ctx.strokeStyle = '#6D4C41'; ctx.lineWidth = 2.4;
+        lobes(0, null, 0, 1);
+        lobes(0, '#BCAAA4', 0, 1);
+        lobes(0, '#EFEBE9', -0.22, 0.6);
+        ctx.fillStyle = '#8D6E63'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+        for (const rk of this.rocks) {
+            const rx = x + Math.cos(rk.a) * rk.v * e, ry = y + Math.sin(rk.a) * rk.v * e - Math.sin(k * Math.PI) * rk.h, a = rk.spin + k * 8;
+            ctx.beginPath();
+            ctx.moveTo(rx + Math.cos(a) * 2.8, ry + Math.sin(a) * 2.8);
+            ctx.lineTo(rx + Math.cos(a + 2.1) * 2.2, ry + Math.sin(a + 2.1) * 2.2);
+            ctx.lineTo(rx + Math.cos(a + 4.2) * 2.5, ry + Math.sin(a + 4.2) * 2.5);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
         }
         ctx.restore();
     }
@@ -1029,47 +1142,246 @@ class BellShatterEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 虎嘯：三道琥珀色的聲波弧從武僧往外一層一層推出去
-const TIGER_ROAR_COLOR = '#FFCC80', TIGER_ROAR_TIME = 0.5;
+// ---------- 虎嘯：一顆琥珀色的虎頭從武僧頭上撲出來大吼，一圈圈鋸齒狀的吼聲往外推 ----------
+// 虎頭貼圖（正面、張大嘴）：圓耳、額頭的「王」字、兩頰往外炸的白鬃、黑色虎紋、怒眼、上下獠牙；單位 0～box，畫成 res 倍解析度
+const TIGER_HEAD = { box: 80, res: 3 };
+const TIGER_ORANGE = '#FFA726', TIGER_DEEP = '#EF8A10', TIGER_WHITE = '#FFF8E1', TIGER_STRIPE = SHAPE_OUTLINE;
+const tigerHeadSprite = spriteOnce(TIGER_HEAD.box * TIGER_HEAD.res, TIGER_HEAD.box * TIGER_HEAD.res, g => {
+    g.scale(TIGER_HEAD.res, TIGER_HEAD.res);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.2;
+    // 耳朵：外圈橘、裡面深色、一撮白毛
+    for (const x of [17, 63]) {
+        g.fillStyle = TIGER_ORANGE; g.beginPath(); g.arc(x, 17, 10, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#4E342E'; g.beginPath(); g.arc(x, 18.5, 5.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = TIGER_WHITE; g.beginPath(); g.arc(x, 20, 2.8, 0, Math.PI * 2); g.fill();
+    }
+    // 兩頰往外炸的白鬃（畫在頭後面），上面兩道虎紋
+    const ruff = s => {
+        g.beginPath();
+        for (const [px, py] of [[25, 34], [38, 40], [31, 46], [40, 53], [29, 57], [34, 66], [19, 63]]) g.lineTo(40 + s * px, py);
+        g.closePath();
+    };
+    g.fillStyle = TIGER_WHITE;
+    for (const s of [-1, 1]) { ruff(s); g.fill(); g.stroke(); }
+    g.lineWidth = 2;
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(40 + s * 35, 43); g.lineTo(40 + s * 29, 45); g.moveTo(40 + s * 34, 57); g.lineTo(40 + s * 28, 57); g.stroke(); }
+    // 頭
+    g.lineWidth = 2.2;
+    const grad = g.createLinearGradient(0, 10, 0, 64);
+    grad.addColorStop(0, '#FFC170'); grad.addColorStop(0.55, TIGER_ORANGE); grad.addColorStop(1, TIGER_DEEP);
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(40, 10);
+    g.bezierCurveTo(56, 10, 66, 20, 67, 34);
+    g.bezierCurveTo(70, 44, 66, 56, 58, 62);
+    g.lineTo(22, 62);
+    g.bezierCurveTo(14, 56, 10, 44, 13, 34);
+    g.bezierCurveTo(14, 20, 24, 10, 40, 10);
+    g.closePath(); g.fill(); g.stroke();
+    // 虎紋：額頭的「王」、兩側三道往內收的紋
+    g.strokeStyle = TIGER_STRIPE; g.lineWidth = 2.3;
+    g.beginPath();
+    g.moveTo(35.5, 15.5); g.lineTo(44.5, 15.5); g.moveTo(36.5, 20); g.lineTo(43.5, 20); g.moveTo(35, 24.5); g.lineTo(45, 24.5); g.moveTo(40, 15.5); g.lineTo(40, 24.5);
+    for (const s of [-1, 1]) {
+        g.moveTo(40 + s * 26.5, 28); g.lineTo(40 + s * 19, 31);
+        g.moveTo(40 + s * 28, 37); g.lineTo(40 + s * 19, 38);
+        g.moveTo(40 + s * 26, 46); g.lineTo(40 + s * 19, 44);
+        g.moveTo(40 + s * 10, 12.5); g.lineTo(40 + s * 12, 18);
+    }
+    g.stroke();
+    // 怒眼：杏仁形的黃眼、直立的瞳孔，眉骨往中間壓
+    g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE;
+    for (const s of [-1, 1]) {
+        g.fillStyle = '#FFEE58';
+        g.beginPath(); g.moveTo(40 + s * 19, 31); g.quadraticCurveTo(40 + s * 13, 27, 40 + s * 6, 33); g.quadraticCurveTo(40 + s * 13, 36, 40 + s * 19, 31); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = SHAPE_OUTLINE;
+        g.beginPath(); g.ellipse(40 + s * 12, 32, 1.3, 2.6, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#FFFFFF';
+        g.beginPath(); g.arc(40 + s * 11.3, 31, 0.6, 0, Math.PI * 2); g.fill();
+    }
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(21, 25); g.lineTo(35, 29.5); g.moveTo(59, 25); g.lineTo(45, 29.5); g.stroke();
+    // 張開的大嘴：深色口腔、舌頭、下巴白毛
+    g.lineWidth = 2.2;
+    g.fillStyle = '#3E2723';
+    g.beginPath(); g.moveTo(26, 52); g.quadraticCurveTo(40, 49, 54, 52); g.quadraticCurveTo(55, 70, 40, 74); g.quadraticCurveTo(25, 70, 26, 52); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#8D6E63';
+    g.beginPath(); g.ellipse(40, 67.5, 7.5, 4, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = TIGER_WHITE;
+    g.beginPath(); g.moveTo(31, 71); g.quadraticCurveTo(40, 80, 49, 71); g.quadraticCurveTo(40, 76, 31, 71); g.closePath(); g.fill(); g.stroke();
+    // 獠牙：上排兩根長的、下排兩根短的
+    g.lineWidth = 1.2;
+    for (const [bx, tip, top] of [[30.5, 62, 52], [49.5, 62, 52], [33, 65.5, 71.5], [47, 65.5, 71.5]]) {
+        g.beginPath(); g.moveTo(bx - 2.3, top); g.lineTo(bx, tip); g.lineTo(bx + 2.3, top); g.closePath(); g.fill(); g.stroke();
+    }
+    // 鼻吻：兩團白色的鬍鬚墊（先描框再填，中間不留線）、鬍鬚點、鼻頭
+    g.lineWidth = 2.2;
+    const pads = () => { for (const s of [-1, 1]) { g.beginPath(); g.ellipse(40 + s * 6.5, 49, 8.5, 6, s * 0.25, 0, Math.PI * 2); g.stroke(); } };
+    pads();
+    g.fillStyle = TIGER_WHITE;
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(40 + s * 6.5, 49, 8.5, 6, s * 0.25, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = SHAPE_OUTLINE;
+    for (const [dx, dy] of [[4, 48], [7.5, 50.5], [10, 47.5]]) for (const s of [-1, 1]) { g.beginPath(); g.arc(40 + s * dx, dy, 0.8, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#4E342E'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(34.5, 41); g.lineTo(45.5, 41); g.quadraticCurveTo(46, 43.5, 40, 46.5); g.quadraticCurveTo(34, 43.5, 34.5, 41); g.closePath(); g.fill(); g.stroke();
+    // 亮部
+    g.fillStyle = 'rgba(255,255,255,0.55)';
+    g.beginPath(); g.ellipse(28, 16, 5, 2.2, -0.5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(38, 42, 2, 0.8, 0, 0, Math.PI * 2); g.fill();
+});
+// 吼聲推到牠那裡才震住（TIGER_ROAR_TIME 是第一道吼聲推到邊的時間）；虎頭比吼聲多留一下才散
+// 虎頭浮在武僧頭頂上方 TIGER_HEAD_LIFT（不蓋住身體），「虎嘯」兩個字再往上，不壓在虎頭上
+const TIGER_ROAR_COLOR = '#FFCC80', TIGER_ROAR_TIME = 0.5, TIGER_HEAD_TIME = 0.8, TIGER_HEAD_SIZE = 62, TIGER_ROAR_WAVES = 3, TIGER_ROAR_TEETH = 18;
+const TIGER_HEAD_LIFT = 44, TIGER_TEXT_LIFT = 96;
 class TigerRoarEffect extends TimedEffect {
-    constructor(pos, radius) { super({ x: pos.x, y: pos.y }, TIGER_ROAR_TIME); this.radius = radius; }
+    constructor(pos, radius) { super({ x: pos.x, y: pos.y }, TIGER_HEAD_TIME); this.radius = radius; }
     draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        const el = this.duration - this.life, k = el / this.duration, { x, y } = this.pos;
         ctx.save();
-        for (let i = 0; i < 3; i++) {
-            const t = k - i * 0.12;
+        ctx.lineJoin = 'miter';
+        for (let i = 0; i < TIGER_ROAR_WAVES; i++) {
+            const t = el / TIGER_ROAR_TIME - i * 0.22;
             if (t <= 0 || t >= 1) continue;
             const r = this.radius * t;
             ctx.globalAlpha = 1 - t;
-            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 6;
-            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = TIGER_ROAR_COLOR; ctx.lineWidth = 3.5;
-            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            for (let j = 0; j < TIGER_ROAR_TEETH * 2; j++) {
+                const a = j / (TIGER_ROAR_TEETH * 2) * Math.PI * 2 + i * 0.4, rr = r * (j % 2 ? 0.88 : 1.04);
+                ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+            }
+            ctx.closePath();
+            for (const [col, lw] of [[SHAPE_OUTLINE, 6.5 - i], [TIGER_ROAR_COLOR, 3.5 - i * 0.6]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); }
         }
+        // 虎頭：彈出來（略衝過頭再縮回），吼的時候慢慢變大、最後淡掉
+        const pop = Math.min(1, el / 0.16), back = 1 + 2.7 * (pop - 1) ** 3 + 1.7 * (pop - 1) ** 2;
+        const s = TIGER_HEAD_SIZE * (0.45 + 0.55 * back + 0.15 * k), hy = y - TIGER_HEAD_LIFT * (0.7 + 0.3 * pop);
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5) * 0.6;
+        ctx.drawImage(getGlowSprite(TIGER_ROAR_COLOR), x - s, hy - s, s * 2, s * 2);
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5) * 0.95;
+        ctx.drawImage(tigerHeadSprite(), x - s / 2, hy - s / 2, s, s);
         ctx.restore();
     }
 }
-// 傳說「爆勁」：氣功波撞到盡頭炸成一朵青色的氣爆，一圈氣流往外噴
-const QI_BURST_COLOR = '#80DEEA', QI_BURST_RAYS = 10, QI_BURST_TIME = 0.4, QI_BURST_EASE = 2;
+
+// ---------- 氣功的形：一隻青色的大手掌、祥雲捲 ----------
+// 掌的貼圖：張開的手掌（指尖朝右、掌心朝畫面），掌紋、指節、亮部。氣功波、出掌、爆勁的掌印都是它。
+// 單位：掌心在原點，含拇指橫跨 span 個單位（畫的時候拿來換算大小）
+const QI_PALM = { box: 72, res: 3, span: 40 };
+const QI_COLOR = '#80DEEA', QI_LIGHT = '#E0F7FA', QI_MID = '#26C6DA', QI_DEEP = '#00838F';
+const QI_FINGERS = [[-10.5, -25, 6], [-3.5, -31, 6.4], [3.5, -30, 6.2], [10.5, -23, 5.6]];
+const qiPalmSprite = spriteOnce(QI_PALM.box * QI_PALM.res, QI_PALM.box * QI_PALM.res, g => {
+    g.scale(QI_PALM.res, QI_PALM.res);
+    g.translate(QI_PALM.box / 2, QI_PALM.box / 2);
+    g.rotate(Math.PI / 2);   // 下面照「指尖朝上」畫，轉成指尖朝右
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const palm = () => {
+        g.beginPath();
+        g.moveTo(-13, -8); g.lineTo(13, -8); g.lineTo(13.5, 8);
+        g.quadraticCurveTo(13, 18, 6, 22); g.lineTo(-6, 22); g.quadraticCurveTo(-13, 18, -13.5, 8);
+        g.closePath();
+    };
+    const digits = (pad, style) => {
+        g.strokeStyle = style;
+        for (const [x, top, w] of QI_FINGERS) { g.lineWidth = w + pad; g.beginPath(); g.moveTo(x, -4); g.lineTo(x, top); g.stroke(); }
+        g.lineWidth = 6.6 + pad; g.beginPath(); g.moveTo(-11, 9); g.lineTo(-21, -5); g.stroke();
+    };
+    const grad = g.createRadialGradient(0, 2, 2, 0, -4, 34);
+    grad.addColorStop(0, QI_LIGHT); grad.addColorStop(0.45, QI_COLOR); grad.addColorStop(1, QI_MID);
+    // 先描整隻手的外框，再整隻填色蓋上去：手指和掌心接起來的地方不留線
+    digits(3.4, SHAPE_OUTLINE);
+    palm(); g.lineWidth = 3.4; g.strokeStyle = SHAPE_OUTLINE; g.stroke();
+    digits(0, grad);
+    palm(); g.fillStyle = grad; g.fill();
+    // 掌紋：感情線、智慧線、生命線；指節
+    g.strokeStyle = QI_DEEP; g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(13, -1); g.quadraticCurveTo(4, 0, -4, -7);
+    g.moveTo(-10, -1); g.quadraticCurveTo(0, 2, 11, 6);
+    g.moveTo(-10, -2); g.quadraticCurveTo(-4, 8, -5, 20);
+    g.stroke();
+    g.lineWidth = 1;
+    g.beginPath();
+    for (const [x, top, w] of QI_FINGERS) for (const j of [0.38, 0.68]) { const y = -4 + (top + 4) * j; g.moveTo(x - w * 0.28, y); g.lineTo(x + w * 0.28, y); }
+    g.stroke();
+    // 亮部：掌心一塊、指尖各一點
+    g.fillStyle = 'rgba(255,255,255,0.75)';
+    g.beginPath(); g.ellipse(5, -1, 2.6, 6, 0.25, 0, Math.PI * 2); g.fill();
+    for (const [x, top] of QI_FINGERS) { g.beginPath(); g.ellipse(x + 0.8, top + 2, 0.9, 1.6, 0, 0, Math.PI * 2); g.fill(); }
+});
+// 掌心在 (x, y)、指尖朝 a 的方向；size：含拇指橫跨多寬
+function drawQiPalm(ctx, x, y, a, size) {
+    const s = size / QI_PALM.span, B = QI_PALM.box * s;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(a);
+    ctx.drawImage(qiPalmSprite(), -B / 2, -B / 2, B, B);
+    ctx.restore();
+}
+// 祥雲捲：一條往後甩的尾巴接一圈往內收的螺旋（氣功專用的形狀：出掌往後噴的氣、爆勁、回龍勁折返）
+const CLOUD_CURL_TURN = Math.PI * 1.5, CLOUD_CURL_STEPS = 14;
+function cloudCurlPath(ctx, x, y, s, a, dir) {
+    const sx = x + Math.cos(a) * s, sy = y + Math.sin(a) * s, tx = -Math.sin(a) * dir, ty = Math.cos(a) * dir;
+    ctx.beginPath();
+    ctx.moveTo(sx - tx * s * 1.6, sy - ty * s * 1.6);
+    for (let i = 0; i <= CLOUD_CURL_STEPS; i++) {
+        const t = i / CLOUD_CURL_STEPS, ang = a + dir * t * CLOUD_CURL_TURN, r = s * (1 - t * 0.72);
+        ctx.lineTo(x + Math.cos(ang) * r, y + Math.sin(ang) * r);
+    }
+}
+function drawCloudCurl(ctx, x, y, s, a, dir, col, lw) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [c, w] of [[SHAPE_OUTLINE, lw + 2.6], [col, lw]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = w;
+        cloudCurlPath(ctx, x, y, s, a, dir); ctx.stroke();
+    }
+}
+// 出掌：手掌在身前亮一下往前推，身後往兩邊噴出兩團祥雲（反作用力），前方一道半圈氣浪
+const QI_RELEASE_TIME = 0.32;
+class QiReleaseEffect extends TimedEffect {
+    constructor(pos, a, power) { super(pos, QI_RELEASE_TIME); this.a = a; this.power = power; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, fade = 1 - k, e = 1 - fade * fade, { x, y } = this.pos, a = this.a;
+        const ux = Math.cos(a), uy = Math.sin(a), size = 22 + this.power * 7, push = 12 + e * 24;
+        ctx.save();
+        ctx.globalAlpha = fade * 0.7;
+        ctx.drawImage(getGlowSprite(QI_COLOR), x + ux * push - size, y + uy * push - size, size * 2, size * 2);
+        for (const s of [-1, 1]) {
+            const ang = a + Math.PI + s * 0.75, d = 8 + e * 22;
+            ctx.globalAlpha = fade;
+            drawCloudCurl(ctx, x + Math.cos(ang) * d, y + Math.sin(ang) * d, 5 + this.power * 1.5, ang - s * 1.2, -s, QI_LIGHT, 2.2);
+        }
+        const r = 16 + e * (20 + this.power * 10);
+        for (const [col, lw] of [[SHAPE_OUTLINE, 5 * fade + 2.5], [QI_COLOR, 3.5 * fade + 1]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(x, y, r, a - 1.2, a + 1.2); ctx.stroke();
+        }
+        ctx.globalAlpha = Math.min(1, fade * 1.8);
+        drawQiPalm(ctx, x + ux * push, y + uy * push, a, size);
+        ctx.restore();
+    }
+}
+// 傳說「爆勁」：掌印到了盡頭往下一拍（先放大再縮回）、一圈祥雲往外翻、一道青色氣浪
+const QI_BURST_COLOR = QI_COLOR, QI_BURST_TIME = 0.45, QI_BURST_EASE = 2, QI_BURST_CURLS = 8;
 class QiBurstEffect extends TimedEffect {
-    constructor(pos, radius) { super(pos, QI_BURST_TIME); this.radius = radius; this.spin = Math.random() * Math.PI; }
+    constructor(pos, radius, a) { super(pos, QI_BURST_TIME); this.radius = radius; this.a = a; }
     draw(ctx) {
         const k = 1 - this.life / this.duration, { x, y } = this.pos, fade = 1 - k;
         const r = this.radius * (1 - Math.pow(1 - k, QI_BURST_EASE));
         ctx.save();
-        ctx.globalAlpha = fade;
-        ctx.drawImage(getGlowSprite(QI_BURST_COLOR), x - r, y - r, r * 2, r * 2);
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = '#E0F7FA'; ctx.lineWidth = 3 * fade + 1;
-        ctx.beginPath();
-        for (let i = 0; i < QI_BURST_RAYS; i++) {
-            const a = this.spin + i / QI_BURST_RAYS * Math.PI * 2;
-            ctx.moveTo(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5);
-            ctx.lineTo(x + Math.cos(a) * r * 1.1, y + Math.sin(a) * r * 1.1);
+        ctx.globalAlpha = fade * 0.8;
+        ctx.drawImage(getGlowSprite(QI_BURST_COLOR), x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6);
+        for (const [col, lw] of [[SHAPE_OUTLINE, 7 * fade + 2.5], [QI_BURST_COLOR, 5 * fade + 1]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
         }
-        ctx.stroke();
-        ctx.strokeStyle = QI_BURST_COLOR; ctx.lineWidth = 7 * fade + 1;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = fade;
+        for (let i = 0; i < QI_BURST_CURLS; i++) {
+            const ang = i / QI_BURST_CURLS * Math.PI * 2 + this.a, dir = i % 2 ? 1 : -1;
+            drawCloudCurl(ctx, x + Math.cos(ang) * r, y + Math.sin(ang) * r, 4 + 5 * fade, ang + dir * k * 3, dir, QI_LIGHT, 2.2);
+        }
+        const slam = 1.45 - 0.45 * Math.min(1, k * 4);
+        ctx.globalAlpha = Math.min(1, fade * 1.6);
+        drawQiPalm(ctx, x, y, this.a, this.radius * 0.85 * slam);
         ctx.restore();
     }
 }
@@ -1094,6 +1406,7 @@ function drawMonkGround(ctx) {
     ctx.save();
     for (const im of k.images) drawFigure(ctx, p, im, IMAGE_TINT, IMAGE_ALPHA * im.life / im.maxLife);
     for (const c of k.clones) drawFigure(ctx, p, c, CLONE_TINT, CLONE_ALPHA);
+    if (k.arhatT > 0) drawDharmaWheel(ctx, k.arhatPos, MONK.arhats.radius, Math.min(1, k.arhatT * 2));
     // 燕子三抄：殘影化成一道竹青色的風衝回來，後面拖著越來越淡的身影
     for (const d of k.dashes) {
         const w = dashWidth();
@@ -1109,86 +1422,313 @@ function drawMonkGround(ctx) {
     ctx.restore();
 }
 
-// ---------- 腳下：入定的金光、蓄氣、氣旋、衝撞的氣勢、金身、身後那半圈金鐘 ----------
-const CHARGE_MOTES = 10, CHARGE_RING = 24, BELL_ORBIT = { rx: 26, ry: 11, size: 12, spin: 1.6 };
+// ---------- 腳下：入定的金蓮、蓄氣的八卦、氣旋、鐵牛、金身的背光、身後那半圈金鐘 ----------
+// 地面的圓畫成橢圓（俯視的斜角）：高 = 寬 × GROUND_TILT
+const GROUND_TILT = 0.42, BELL_ORBIT = { rx: 26, ry: 11, size: 12, spin: 1.6 };
 function drawMonkUnder(ctx, p) {
     const k = monkState(), { x, y } = p.pos, feet = y + p.imageHeight * 0.4;
     ctx.save();
-    if (k.zenT > 0) {
-        ctx.globalAlpha = 0.3 + 0.1 * Math.sin(worldTime * 3);
-        ctx.drawImage(getGlowSprite('#FFE082'), x - 40, y - 42, 80, 80);
-    }
     if (k.diamondT > 0) drawDiamondHalo(ctx, x, y);
     if (k.charge > 0) drawCharge(ctx, k, x, y, feet);
-    if (bl('bulldoze') && k.moving) drawBullAura(ctx, k, p);
+    if (k.zenT > 0) drawZenLotus(ctx, k, x, feet);
+    if (k.charge > 0 && rareLv('qigong') >= 1) drawQiSwirl(ctx, x, y);
+    if (bl('bulldoze') && k.moving) drawBullWall(ctx, k, p);
     ctx.restore();
     drawBells(ctx, k, x, feet, false);
 }
-// 蓄氣：氣從四周往身上收，腳下一圈氣環照蓄了幾成畫滿；蓄滿了整圈發亮
-function drawCharge(ctx, k, x, y, feet) {
-    const full = k.charge / chargeMax(), col = SCHOOLS.qigong.color;
-    for (let i = 0; i < CHARGE_MOTES; i++) {
-        const ph = (worldTime * 1.4 + i / CHARGE_MOTES) % 1, a = i * 2.4 + worldTime * 0.8, r = 46 * (1 - ph);
-        ctx.globalAlpha = ph * 0.9;
-        ctx.fillStyle = '#E0F7FA';
-        ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, 1.5 + ph * 1.5, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.globalAlpha = 0.25 + full * 0.4;
-    ctx.drawImage(getGlowSprite(col), x - 30 - full * 10, y - 30 - full * 10, 60 + full * 20, 60 + full * 20);
+
+// 入定：腳下開出一朵金蓮（側面的蓮座：後排金色花瓣、前排象牙白花瓣、底下一片蓮台），入定越久開得越大
+const LOTUS = { w: 64, h: 44, res: 3, size: 66, bloom: 0.6 };
+const lotusSprite = spriteOnce(LOTUS.w * LOTUS.res, LOTUS.h * LOTUS.res, g => {
+    g.scale(LOTUS.res, LOTUS.res);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const bx = LOTUS.w / 2, by = 34;
+    const petal = (len, deg, w) => {
+        const a = (deg - 90) * Math.PI / 180, tx = bx + Math.cos(a) * len, ty = by + Math.sin(a) * len;
+        const nx = -Math.sin(a) * w, ny = Math.cos(a) * w, mx = bx + Math.cos(a) * len * 0.45, my = by + Math.sin(a) * len * 0.45;
+        g.beginPath(); g.moveTo(bx, by);
+        g.quadraticCurveTo(mx + nx, my + ny, tx, ty);
+        g.quadraticCurveTo(mx - nx, my - ny, bx, by);
+        g.closePath();
+        return [tx, ty];
+    };
+    const row = (petals, top, bottom, vein) => {
+        for (const [len, deg, w] of petals) {
+            const grad = g.createLinearGradient(0, by - len, 0, by);
+            grad.addColorStop(0, top); grad.addColorStop(1, bottom);
+            g.fillStyle = grad; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.8;
+            const [tx, ty] = petal(len, deg, w);
+            g.fill(); g.stroke();
+            g.strokeStyle = vein; g.lineWidth = 1;
+            g.beginPath(); g.moveTo(bx + (tx - bx) * 0.25, by + (ty - by) * 0.25); g.lineTo(bx + (tx - bx) * 0.8, by + (ty - by) * 0.8); g.stroke();
+        }
+    };
+    // 蓮台：一片扁扁的金綠色圓盤
+    g.fillStyle = '#C8A24A'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.8;
+    g.beginPath(); g.ellipse(bx, by + 2, 24, 5.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    row([[24, -78, 8], [24, 78, 8], [28, -52, 9.5], [28, 52, 9.5], [30, -24, 10], [30, 24, 10]], '#FFE082', '#FFB300', '#E0A82E');
+    row([[21, -62, 9], [21, 62, 9], [25, -32, 10], [25, 32, 10], [27, 0, 10.5]], '#FFFDF5', '#FFE082', '#E8C46A');
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.beginPath(); g.ellipse(bx - 3, by - 18, 1.6, 4, -0.1, 0, Math.PI * 2); g.fill();
+});
+function drawZenLotus(ctx, k, x, feet) {
+    const open = Math.min(1, k.zenT / LOTUS.bloom), w = LOTUS.size * (0.6 + 0.4 * open), h = w * LOTUS.h / LOTUS.w;
+    ctx.globalAlpha = 0.25 + 0.1 * Math.sin(worldTime * 3);
+    ctx.drawImage(getGlowSprite('#FFE082'), x - w * 0.8, feet - w * 0.9, w * 1.6, w * 1.4);
+    ctx.globalAlpha = open * 0.95;
+    ctx.drawImage(lotusSprite(), x - w / 2, feet + 4 - h * 34 / LOTUS.h, w, h);
     ctx.globalAlpha = 1;
+}
+
+// 蓄氣：腳下一面八卦（外環、八個卦象、中間太極）照蓄了幾成變大變亮、外環亮起那幾成，四周的氣絲往身上收；蓄滿了整面發亮
+const BAGUA = { box: 72, res: 3, r: 30, min: 24, grow: 14 };
+const TRIGRAMS = [[1, 1, 1], [0, 1, 1], [1, 0, 1], [0, 0, 1], [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]];
+const baguaSprite = spriteOnce(BAGUA.box * BAGUA.res, BAGUA.box * BAGUA.res, g => {
+    g.scale(BAGUA.res, BAGUA.res);
+    g.translate(BAGUA.box / 2, BAGUA.box / 2);
+    const ring = (r, w) => { for (const [c, lw] of [[SHAPE_OUTLINE, w + 2.4], [QI_COLOR, w]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); } };
+    g.fillStyle = 'rgba(128, 222, 234, 0.18)';
+    g.beginPath(); g.arc(0, 0, BAGUA.r, 0, Math.PI * 2); g.fill();
+    ring(BAGUA.r, 2.6);
+    ring(13, 1.4);
+    // 卦象：三爻由內往外，陽爻一整條、陰爻中間斷開
+    TRIGRAMS.forEach((tri, i) => {
+        g.save();
+        g.rotate(i * Math.PI / 4);
+        tri.forEach((yang, j) => {
+            const d = -(16.5 + j * 4), half = 5.2 + j * 0.8;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 3.4], [QI_LIGHT, 1.8]]) {
+                g.strokeStyle = c; g.lineWidth = lw; g.beginPath();
+                if (yang) { g.moveTo(-half, d); g.lineTo(half, d); }
+                else { g.moveTo(-half, d); g.lineTo(-1.3, d); g.moveTo(1.3, d); g.lineTo(half, d); }
+                g.stroke();
+            }
+        });
+        g.restore();
+    });
+    // 太極：亮的一半、深的一半，各帶一顆對面顏色的眼
+    const T = 9;
+    g.fillStyle = QI_LIGHT; g.beginPath(); g.arc(0, 0, T, 0, Math.PI * 2); g.fill();
+    g.fillStyle = QI_DEEP;
+    g.beginPath(); g.arc(0, 0, T, -Math.PI / 2, Math.PI / 2); g.arc(0, T / 2, T / 2, Math.PI / 2, -Math.PI / 2, true); g.arc(0, -T / 2, T / 2, Math.PI / 2, -Math.PI / 2, false); g.fill();
+    g.fillStyle = QI_DEEP; g.beginPath(); g.arc(0, T / 2, T * 0.17, 0, Math.PI * 2); g.fill();
+    g.fillStyle = QI_LIGHT; g.beginPath(); g.arc(0, -T / 2, T * 0.17, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, T, 0, Math.PI * 2); g.stroke();
+});
+const CHARGE_WISPS = 7, CHARGE_WISP_SEGS = 6, CHARGE_WISP_REACH = 54, CHARGE_SPIN = 0.7;
+function drawCharge(ctx, k, x, y, feet) {
+    const full = k.charge / chargeMax(), done = full >= 1, r = BAGUA.min + full * BAGUA.grow, B = BAGUA.box * r / BAGUA.r;
+    ctx.save();
+    ctx.translate(x, feet); ctx.scale(1, GROUND_TILT);
+    ctx.globalAlpha = done ? 0.5 + 0.3 * Math.sin(worldTime * 10) : 0.15 + full * 0.35;
+    ctx.drawImage(getGlowSprite(QI_COLOR), -B * 0.75, -B * 0.75, B * 1.5, B * 1.5);
+    ctx.globalAlpha = 0.6 + full * 0.4;
+    ctx.save(); ctx.rotate(worldTime * CHARGE_SPIN); ctx.drawImage(baguaSprite(), -B / 2, -B / 2, B, B); ctx.restore();
+    // 蓄了幾成：外環上一道白光沿著順時針跑滿
+    ctx.globalAlpha = done ? 1 : 0.9; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = done ? 3 : 2;
+    ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + full * Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    // 氣絲：從四周螺旋著收進身體，越靠近越粗越亮
     ctx.lineCap = 'round';
-    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.ellipse(x, feet, CHARGE_RING, CHARGE_RING * 0.4, 0, -Math.PI / 2, -Math.PI / 2 + full * Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = full >= 1 ? '#E0F7FA' : col; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.ellipse(x, feet, CHARGE_RING, CHARGE_RING * 0.4, 0, -Math.PI / 2, -Math.PI / 2 + full * Math.PI * 2); ctx.stroke();
-    // 氣旋：三道氣流繞著身體轉
-    if (rareLv('qigong') >= 1) {
-        ctx.lineWidth = 3;
-        for (let j = 0; j < 3; j++) {
-            const a = -worldTime * 7 + j * Math.PI * 2 / 3, r = QI_SWIRL.radius * (0.75 + 0.1 * Math.sin(worldTime * 5 + j));
-            ctx.globalAlpha = 0.65;
-            ctx.strokeStyle = col;
-            ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, a, a + 1.3); ctx.stroke();
-            ctx.strokeStyle = '#E0F7FA'; ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.ellipse(x, y, r - 3, (r - 3) * 0.8, 0, a + 0.3, a + 1.1); ctx.stroke();
-            ctx.lineWidth = 3;
+    for (let i = 0; i < CHARGE_WISPS; i++) {
+        const ph = (worldTime * 1.3 + i / CHARGE_WISPS) % 1;
+        let px = null, py = null;
+        for (let j = 0; j <= CHARGE_WISP_SEGS; j++) {
+            const t = Math.min(1, ph + j * 0.035), ang = i * Math.PI * 2 / CHARGE_WISPS + t * 2.4, rr = CHARGE_WISP_REACH * (1 - t);
+            const sx = x + Math.cos(ang) * rr, sy = y + Math.sin(ang) * rr * 0.8;
+            if (px !== null) {
+                ctx.globalAlpha = Math.min(1, t * 2) * Math.min(1, (1 - t) * 5);
+                ctx.strokeStyle = j > CHARGE_WISP_SEGS / 2 ? QI_LIGHT : QI_COLOR; ctx.lineWidth = 0.8 + j * 0.45;
+                ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(sx, sy); ctx.stroke();
+            }
+            px = sx; py = sy;
         }
     }
+    ctx.globalAlpha = 1;
 }
-// 鐵牛：身體前方頂著一道土黃色的氣牆，撞到怪的那一下亮起來
-function drawBullAura(ctx, k, p) {
-    const r = p.radius + bulldozeReach(), a = Math.atan2(k.moveDir.y, k.moveDir.x), glow = k.bullT / BULL_GLOW_TIME;
-    const { x, y } = p.pos;
+// 氣旋（稀有）：四片頭粗尾細的青色氣刃繞著身體高速轉，刃上一道白亮的邊
+const SWIRL_BLADES = 4, SWIRL_ARC = 1.5, SWIRL_SEGS = 12, SWIRL_THICK = 8;
+function drawQiSwirl(ctx, x, y) {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (let j = 0; j < SWIRL_BLADES; j++) {
+        const a0 = -worldTime * 7 + j * Math.PI * 2 / SWIRL_BLADES, R = QI_SWIRL.radius * (0.82 + 0.08 * Math.sin(worldTime * 5 + j));
+        // 刃頭在前（轉的方向是角度變小），越往後越細
+        const pt = (t, off) => { const a = a0 + t * SWIRL_ARC, rr = R + off; return [x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8]; };
+        const half = t => SWIRL_THICK * (1 - t) * Math.min(1, t * 6 + 0.35) / 2;
+        ctx.beginPath();
+        for (let i = 0; i <= SWIRL_SEGS; i++) { const t = i / SWIRL_SEGS, [px, py] = pt(t, half(t)); ctx.lineTo(px, py); }
+        for (let i = SWIRL_SEGS; i >= 0; i--) { const t = i / SWIRL_SEGS, [px, py] = pt(t, -half(t)); ctx.lineTo(px, py); }
+        ctx.closePath();
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = QI_COLOR; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = QI_LIGHT; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 1; i <= SWIRL_SEGS * 0.7; i++) { const t = i / SWIRL_SEGS, [px, py] = pt(t, half(t) * 0.5); ctx.lineTo(px, py); }
+        ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+}
+
+// 鐵牛：身前頂著一顆半透明的鐵灰牛頭（側面、低頭往前衝、一對大彎角、金鼻環），撞到怪的那一下往前一頂、亮起來、鼻孔噴氣
+const BULL_HEAD = { box: 64, res: 3, size: 40, lunge: 5 };
+const bullHeadSprite = spriteOnce(BULL_HEAD.box * BULL_HEAD.res, BULL_HEAD.box * BULL_HEAD.res, g => {
+    g.scale(BULL_HEAD.res, BULL_HEAD.res);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2;
+    // 後面那支角、隆起的頸背
+    g.fillStyle = '#CFC4AE';
+    g.beginPath(); g.moveTo(21, 21); g.bezierCurveTo(18, 11, 26, 4, 37, 4); g.bezierCurveTo(31, 7, 28, 12, 29, 20); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#455A64';
+    g.beginPath(); g.moveTo(9, 44); g.bezierCurveTo(3, 32, 9, 20, 22, 19); g.lineTo(27, 46); g.closePath(); g.fill(); g.stroke();
+    // 耳朵（往後）
+    g.fillStyle = '#78909C';
+    g.beginPath(); g.moveTo(24, 24); g.quadraticCurveTo(15, 17, 9, 19); g.quadraticCurveTo(15, 26, 24, 27); g.closePath(); g.fill(); g.stroke();
+    // 頭
+    const grad = g.createLinearGradient(0, 16, 0, 50);
+    grad.addColorStop(0, '#B0BEC5'); grad.addColorStop(0.6, '#78909C'); grad.addColorStop(1, '#546E7A');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(15, 27); g.bezierCurveTo(18, 17, 34, 15, 42, 21);
+    g.lineTo(53, 30); g.bezierCurveTo(60, 34, 60, 44, 54, 47);
+    g.lineTo(40, 49); g.bezierCurveTo(30, 51, 18, 47, 15, 38);
+    g.closePath(); g.fill(); g.stroke();
+    // 前面那支角：從頭頂往前上方彎出去
+    const horn = g.createLinearGradient(26, 20, 50, 4);
+    horn.addColorStop(0, '#D7CCC8'); horn.addColorStop(1, '#FFFDF5');
+    g.fillStyle = horn;
+    g.beginPath(); g.moveTo(27, 21); g.bezierCurveTo(26, 9, 38, 2, 51, 6); g.bezierCurveTo(43, 7, 37, 11, 36, 20); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#A1887F'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(30, 14); g.lineTo(34, 16); g.moveTo(35, 9); g.lineTo(38, 12); g.stroke();
+    // 口鼻、鼻孔、下顎線
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2;
+    g.fillStyle = '#CFD8DC';
+    g.beginPath(); g.ellipse(52, 40, 8, 7, -0.2, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE;
+    g.beginPath(); g.ellipse(56.5, 37.5, 1.5, 2.3, 0.3, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(41, 48); g.bezierCurveTo(46, 50, 51, 49, 53, 47); g.stroke();
+    // 怒眼、壓低的眉骨
+    g.fillStyle = '#FFF8E1';
+    g.beginPath(); g.moveTo(33, 29); g.quadraticCurveTo(38, 25, 43, 29); g.quadraticCurveTo(38, 32, 33, 29); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(39, 29, 1.6, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 3; g.beginPath(); g.moveTo(32, 24.5); g.lineTo(44, 27.5); g.stroke();
+    // 金鼻環
+    for (const [c, lw] of [[SHAPE_OUTLINE, 4.2], ['#FFCA28', 2.2]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(55, 45.5, 4.5, -0.4 * Math.PI, 1.1 * Math.PI); g.stroke(); }
+    // 亮部
+    g.fillStyle = 'rgba(255,255,255,0.55)';
+    g.beginPath(); g.ellipse(27, 23, 5, 1.8, -0.35, 0, Math.PI * 2); g.fill();
+});
+// 撞得到的那半圈：腳下一道淡淡的土黃氣牆
+function drawBullWall(ctx, k, p) {
+    const r = p.radius + bulldozeReach(), a = Math.atan2(k.moveDir.y, k.moveDir.x), glow = k.bullT / BULL_GLOW_TIME, { x, y } = p.pos;
     ctx.lineCap = 'round';
-    for (const [col, lw, al] of [[SHAPE_OUTLINE, 7, 0.5], ['#BCAAA4', 5, 0.55 + glow * 0.4], ['#EFEBE9', 1.8, 0.5 + glow * 0.5]]) {
+    for (const [col, lw, al] of [[SHAPE_OUTLINE, 6, 0.35], ['#BCAAA4', 4, 0.35 + glow * 0.4]]) {
         ctx.globalAlpha = al;
-        ctx.strokeStyle = col; ctx.lineWidth = lw + glow * 2;
+        ctx.strokeStyle = col; ctx.lineWidth = lw;
         ctx.beginPath(); ctx.arc(x, y, r, a - 1.1, a + 1.1); ctx.stroke();
     }
-    // 兩側往後掃的氣流
-    ctx.globalAlpha = 0.45 + glow * 0.3;
-    ctx.strokeStyle = '#D7CCC8'; ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (const s of [-1, 1]) {
-        const a0 = a + s * 1.1;
-        ctx.moveTo(x + Math.cos(a0) * r, y + Math.sin(a0) * r);
-        ctx.quadraticCurveTo(x + Math.cos(a + s * 1.6) * r * 1.05, y + Math.sin(a + s * 1.6) * r * 1.05, x + Math.cos(a + s * 2.1) * r * 0.8, y + Math.sin(a + s * 2.1) * r * 0.8);
-    }
-    ctx.stroke();
 }
-// 不壞金身：背後一圈轉動的金色光輪
-function drawDiamondHalo(ctx, x, y) {
-    ctx.globalAlpha = 0.7;
-    ctx.drawImage(getGlowSprite(DIAMOND.gold), x - 46, y - 50, 92, 92);
+// 牛頭畫在最上層（怪和主角身體都不會蓋住它），頂在撞得到的那條邊上；往左走時上下翻過來，角才會一直朝上
+function drawBullHead(ctx, k, p) {
+    const r = p.radius + bulldozeReach(), a = Math.atan2(k.moveDir.y, k.moveDir.x), glow = k.bullT / BULL_GLOW_TIME;
+    const { x, y } = p.pos, ux = Math.cos(a), uy = Math.sin(a);
+    const s = BULL_HEAD.size * (1 + glow * 0.12), d = r + glow * BULL_HEAD.lunge, B = BULL_HEAD.box * s / BULL_HEAD.box;
+    ctx.save();
+    ctx.translate(x + ux * d, y + uy * d); ctx.rotate(a);
+    if (ux < 0) ctx.scale(1, -1);
+    ctx.globalAlpha = 0.3 + glow * 0.35;
+    ctx.drawImage(getGlowSprite('#D7CCC8'), -B * 0.6, -B * 0.6, B * 1.2, B * 1.2);
+    ctx.globalAlpha = 0.45 + glow * 0.45;
+    ctx.drawImage(bullHeadSprite(), -B * 0.55, -B * 0.5, B, B);
+    // 撞到的那一下鼻孔噴出兩團白氣
+    if (glow > 0) {
+        ctx.globalAlpha = glow * 0.8; ctx.fillStyle = '#ECEFF1';
+        for (let i = 0; i < 2; i++) { const t = 1 - glow, px = B * (0.42 + t * 0.25), py = B * (0.02 + i * 0.12 - t * 0.08); ctx.beginPath(); ctx.arc(px, py, 2 + t * 4, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(x, y - 6, 30, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = DIAMOND.gold; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x, y - 6, 30, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#FFF8E1';
-    for (let i = 0; i < 8; i++) {
-        const a = worldTime * 2 + i * Math.PI / 4;
-        ctx.beginPath(); ctx.arc(x + Math.cos(a) * 30, y - 6 + Math.sin(a) * 30, 2.5, 0, Math.PI * 2); ctx.fill();
+}
+
+// 不壞金身：身後一面火焰背光（外圈一圈金色火舌、裡面放射的光、兩道光環）慢慢轉；身體本身鍍成金色（drawMonkOver）
+const HALO = { box: 100, res: 2, size: 86, tongues: 18, rays: 24, spin: 0.35, lift: 14 };
+const haloSprite = spriteOnce(HALO.box * HALO.res, HALO.box * HALO.res, g => {
+    g.scale(HALO.res, HALO.res);
+    g.translate(HALO.box / 2, HALO.box / 2);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    // 火舌：每一條往同一個方向彎（看起來在燒、在轉）
+    const tongue = (r0, r1, w, fill, outlined) => {
+        for (let i = 0; i < HALO.tongues; i++) {
+            const a = i / HALO.tongues * Math.PI * 2, tip = a + 0.12;
+            g.beginPath();
+            g.moveTo(Math.cos(a - w) * r0, Math.sin(a - w) * r0);
+            g.quadraticCurveTo(Math.cos(a - w * 0.3) * (r0 + r1) / 2, Math.sin(a - w * 0.3) * (r0 + r1) / 2, Math.cos(tip) * r1, Math.sin(tip) * r1);
+            g.quadraticCurveTo(Math.cos(a + w * 1.1) * (r0 + r1) / 2, Math.sin(a + w * 1.1) * (r0 + r1) / 2, Math.cos(a + w) * r0, Math.sin(a + w) * r0);
+            g.closePath();
+            g.fillStyle = fill; g.fill();
+            if (outlined) { g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4; g.stroke(); }
+        }
+    };
+    tongue(35, 48, 0.17, DIAMOND.gold, true);
+    tongue(35, 43, 0.09, '#FFF59D', false);
+    const disc = g.createRadialGradient(0, 0, 4, 0, 0, 37);
+    disc.addColorStop(0, 'rgba(255, 253, 240, 0.5)'); disc.addColorStop(0.6, 'rgba(255, 236, 179, 0.25)'); disc.addColorStop(1, 'rgba(255, 213, 79, 0.3)');
+    g.fillStyle = disc;
+    g.beginPath(); g.arc(0, 0, 37, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255, 248, 225, 0.6)'; g.lineWidth = 1.2;
+    g.beginPath();
+    for (let i = 0; i < HALO.rays; i++) { const a = i / HALO.rays * Math.PI * 2; g.moveTo(Math.cos(a) * 12, Math.sin(a) * 12); g.lineTo(Math.cos(a) * 29, Math.sin(a) * 29); }
+    g.stroke();
+    for (const [r, w] of [[37, 2.6], [30, 1.4]]) {
+        for (const [c, lw] of [[SHAPE_OUTLINE, w + 2.2], ['#FFB300', w]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+    }
+});
+function drawDiamondHalo(ctx, x, y) {
+    const s = HALO.size * (1 + 0.04 * Math.sin(worldTime * 4));
+    ctx.save();
+    ctx.translate(x, y - HALO.lift); ctx.rotate(worldTime * HALO.spin);
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(haloSprite(), -s / 2, -s / 2, s, s);
+    ctx.restore();
+}
+// 鐵布衫（稀有）：被打中沒斷連擊的那一下，身體閃一下鐵灰、迸出一圈火星（金身的鍍金是主角自己的 tint，見 monkUpdate）
+const IRON_TINT = '#B0BEC5', IRON_STRENGTH = 0.85, IRON_FLASH_TIME = 0.3;
+function ironSkinHold(p) {
+    monkState().ironT = IRON_FLASH_TIME;
+    gameState.visualEffects.push(new IronSparkEffect(p.pos));
+}
+function drawMonkOver(ctx, p) {
+    const k = monkState();
+    if (k.ironT <= 0 || !p.image) return;
+    const s = p.drawScale || 1, w = p.imageWidth * s, h = p.imageHeight * s;
+    ctx.save();
+    ctx.globalAlpha = k.ironT / IRON_FLASH_TIME;
+    ctx.drawImage(getSprite(p.image, w, h, IRON_TINT, IRON_STRENGTH, p.facingDirection < 0), p.pos.x - w / 2, p.pos.y - h / 2, w, h);
+    ctx.restore();
+}
+const IRON_SPARKS = 9;
+class IronSparkEffect extends TimedEffect {
+    constructor(pos) {
+        super({ x: pos.x, y: pos.y - 4 }, 0.3);
+        this.sparks = Array.from({ length: IRON_SPARKS }, () => ({ a: Math.random() * Math.PI * 2, v: 40 + Math.random() * 40 }));
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 1 - k;
+        for (const [col, lw] of [['#455A64', 3.2], ['#FFF8E1', 1.6]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            ctx.beginPath();
+            for (const s of this.sparks) {
+                const d0 = 8 + s.v * k, d1 = d0 + 5 + 6 * (1 - k);
+                ctx.moveTo(x + Math.cos(s.a) * d0, y + Math.sin(s.a) * d0);
+                ctx.lineTo(x + Math.cos(s.a) * d1, y + Math.sin(s.a) * d1);
+            }
+            ctx.stroke();
+        }
+        ctx.restore();
     }
 }
 // 金鐘罩：金鐘繞著主角轉，在身後的那半圈畫在身體前面之前（front=false），身前的畫在身體之後；正在長回來的那口半透明
@@ -1227,21 +1767,21 @@ function drawMonkWorld(ctx) {
         else drawQiWave(ctx, q);
     }
     for (const f of k.flying) if (inView(f.m.pos)) drawLaunchStreak(ctx, f.m);
+    const p = gameState.player;
+    if (p && p.isAlive && bl('bulldoze') && k.moving) drawBullHead(ctx, k, p);
     for (const d of k.dragons) drawDragon(ctx, d);
     for (const f of k.fists) if (inView(f)) drawFist(ctx, f);
     for (const s of k.stunned) if (inView(s.m.pos)) drawDazeStars(ctx, s.m);
-    // 十八羅漢：圍成一圈
+    // 十八羅漢：圍成一圈，每一輪一起往圈裡出拳（往中間探一下）
     if (k.arhatT > 0 && images.arhat) {
         const A = MONK.arhats, img = images.arhat, w = 26, h = w * img.naturalHeight / img.naturalWidth;
+        const punch = ARHAT_LUNGE * Math.max(0, 1 - (A.tick - k.arhatTick) / ARHAT_LUNGE_TIME);
         ctx.save();
         ctx.globalAlpha = Math.min(1, k.arhatT * 2);
-        ctx.strokeStyle = 'rgba(255, 213, 79, 0.5)'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(k.arhatPos.x, k.arhatPos.y, A.radius, 0, Math.PI * 2); ctx.stroke();
         for (let i = 0; i < A.count; i++) {
             const a = i / A.count * Math.PI * 2 + worldTime * 0.3;
-            const x = k.arhatPos.x + Math.cos(a) * A.radius, y = k.arhatPos.y + Math.sin(a) * A.radius * 0.85;
-            const punch = Math.sin(worldTime * 12 + i) > 0.6 ? 3 : 0;
-            ctx.drawImage(img, x - w / 2 - Math.cos(a) * punch, y - h / 2 - Math.sin(a) * punch, w, h);
+            const x = k.arhatPos.x + Math.cos(a) * (A.radius - punch), y = k.arhatPos.y + Math.sin(a) * (A.radius - punch) * 0.85;
+            ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
         }
         ctx.restore();
     }
@@ -1270,31 +1810,41 @@ function drawLaunchStreak(ctx, m) {
     ctx.beginPath(); ctx.arc(m.pos.x, m.pos.y, r + 4, a - 0.9, a + 0.9); ctx.stroke();
     ctx.restore();
 }
-// 氣功波：一道往前彎的青色月牙，中間一條白亮的芯，後面拖兩道氣流
+// 氣功波：一隻青色大手掌指尖朝前推過去（大小照波的寬度），身後兩道漸淡的掌影、兩條左右擺動的掌風
+const QI_PALM_SCALE = 1, QI_PALM_GHOSTS = [[0.5, 0.35], [1, 0.16]], QI_STREAM = { len: 2.2, segs: 10, sway: 0.13, wave: 7, speed: 18 };
 function drawQiWave(ctx, q) {
     if (!inView(q)) return;
-    const half = q.w / 2, a = Math.atan2(q.uy, q.ux), depth = half * 0.55;
+    const a = Math.atan2(q.uy, q.ux), size = q.w * QI_PALM_SCALE;
     ctx.save();
-    ctx.translate(q.x, q.y); ctx.rotate(a);
-    ctx.globalAlpha = 0.45;
-    ctx.drawImage(getGlowSprite(SCHOOLS.qigong.color), -half * 1.2, -half * 1.2, half * 2.4, half * 2.4);
+    drawQiStreamers(ctx, q.x, q.y, q.ux, q.uy, size);
     ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = SCHOOLS.qigong.color; ctx.lineCap = 'round'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (const s of [-0.5, 0.5]) { ctx.moveTo(-depth, s * half); ctx.lineTo(-depth - 26, s * half * 0.7); }
-    ctx.stroke();
+    ctx.drawImage(getGlowSprite(QI_COLOR), q.x - size, q.y - size, size * 2, size * 2);
+    for (const [back, al] of QI_PALM_GHOSTS) {
+        ctx.globalAlpha = al;
+        drawQiPalm(ctx, q.x - q.ux * size * back, q.y - q.uy * size * back, a, size);
+    }
     ctx.globalAlpha = 0.95;
-    const grad = ctx.createLinearGradient(-depth, 0, depth, 0);
-    grad.addColorStop(0, 'rgba(38, 198, 218, 0.55)'); grad.addColorStop(0.55, SCHOOLS.qigong.color); grad.addColorStop(1, '#E0F7FA');
-    ctx.fillStyle = grad; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-depth * 0.4, -half);
-    ctx.quadraticCurveTo(depth * 2.3, 0, -depth * 0.4, half);
-    ctx.quadraticCurveTo(depth * 0.1, 0, -depth * 0.4, -half);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2, q.w * 0.08);
-    ctx.beginPath(); ctx.moveTo(depth * 0.1, -half * 0.7); ctx.quadraticCurveTo(depth * 1.75, 0, depth * 0.1, half * 0.7); ctx.stroke();
+    drawQiPalm(ctx, q.x, q.y, a, size);
     ctx.restore();
+}
+// 掌風：從手腕往後拖兩條青色氣流，越後面越細越淡
+function drawQiStreamers(ctx, x, y, ux, uy, size) {
+    const px = -uy, py = ux, S = QI_STREAM;
+    ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+        let lx = null, ly = null;
+        for (let i = 0; i <= S.segs; i++) {
+            const t = i / S.segs, back = size * 0.35 + t * size * S.len;
+            const off = side * size * (0.2 + 0.15 * t) + Math.sin(t * S.wave - worldTime * S.speed + side) * size * S.sway;
+            const sx = x - ux * back + px * off, sy = y - uy * back + py * off;
+            if (lx !== null) {
+                ctx.globalAlpha = 0.75 * (1 - t);
+                ctx.strokeStyle = t < 0.4 ? QI_LIGHT : QI_COLOR; ctx.lineWidth = size * 0.13 * (1 - t) + 1;
+                ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(sx, sy); ctx.stroke();
+            }
+            lx = sx; ly = sy;
+        }
+    }
 }
 // 金龍：龍頭（角、眼、鬚、張開的嘴）帶著一條由粗到細的金鱗身體，背上一排鰭
 const DRAGON_BODY = '#FFB74D', DRAGON_BELLY = '#FFE0B2', DRAGON_SHADE = '#E0912E', DRAGON_FIN = '#FF8F00';
@@ -1459,7 +2009,7 @@ function updateQiWaves(dt) {
                     const dSq = distanceSq(m.pos, q);
                     if (m.isAlive && dSq <= QI_BURST_RADIUS * QI_BURST_RADIUS) afterDelay(ringReach(Math.sqrt(dSq), QI_BURST_RADIUS, QI_BURST_TIME, QI_BURST_EASE), () => { if (m.isAlive) m.takeDamage(burstDmg); });
                 });
-                gameState.visualEffects.push(new QiBurstEffect({ x: q.x, y: q.y }, QI_BURST_RADIUS));
+                gameState.visualEffects.push(new QiBurstEffect({ x: q.x, y: q.y }, QI_BURST_RADIUS, Math.atan2(q.uy, q.ux)));
             }
             if (bl('returningQi')) {
                 q.back = true; q.dist = 0; q.hit = new Set(); q.trail = [];
@@ -1470,43 +2020,47 @@ function updateQiWaves(dt) {
 }
 
 // ---------- 傳說「回龍勁」：折返的氣功波 ----------
-// 回程的波拖著一條由粗到細的青色龍身（去程是直直的一段），龍頭帶一圈旋轉的氣
-const RETURN_QI_COLOR = '#26C6DA', RETURN_QI_CORE = '#E0F7FA';
+// 回程：手掌掉頭朝武僧飛回來，身後拖著兩股互相纏繞的青色氣（去程是兩條平行的掌風，一看就分得出去跟回）
+const RETURN_QI_HELIX = { twist: 1.1, spin: 14, amp: 0.38 };
 function drawReturningQi(ctx, q) {
-    const pts = [...q.trail, { x: q.x, y: q.y }];
+    const pts = [...q.trail, { x: q.x, y: q.y }], n = pts.length, size = q.w * QI_PALM_SCALE, H = RETURN_QI_HELIX;
     ctx.save();
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (let i = 1; i < pts.length; i++) {
-        const k = i / (pts.length - 1);
-        ctx.globalAlpha = 0.35 + 0.55 * k;
-        ctx.strokeStyle = RETURN_QI_COLOR; ctx.lineWidth = q.w * 0.15 + q.w * 0.4 * k;
-        ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    ctx.lineCap = 'round';
+    for (const ph of [0, Math.PI]) {
+        let lx = null, ly = null;
+        for (let i = 0; i < n; i++) {
+            const a = pts[Math.min(n - 1, i + 1)], b = pts[Math.max(0, i - 1)], dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1;
+            const t = i / Math.max(1, n - 1), off = Math.sin(i * H.twist - worldTime * H.spin + ph) * size * H.amp * t;
+            const sx = pts[i].x - dy / d * off, sy = pts[i].y + dx / d * off;
+            if (lx !== null) {
+                ctx.globalAlpha = 0.25 + 0.65 * t;
+                for (const [col, lw] of [[SHAPE_OUTLINE, size * 0.16 * t + 2.6], [ph ? QI_COLOR : QI_LIGHT, size * 0.16 * t + 1]]) {
+                    ctx.strokeStyle = col; ctx.lineWidth = lw;
+                    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(sx, sy); ctx.stroke();
+                }
+            }
+            lx = sx; ly = sy;
+        }
     }
-    ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = RETURN_QI_CORE; ctx.lineWidth = q.w * 0.12;
-    ctx.beginPath(); pts.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)); ctx.stroke();
-    // 龍頭：三道繞著頭旋轉的氣
-    const spin = worldTime * 14, r = q.w * 0.45;
-    ctx.strokeStyle = RETURN_QI_COLOR; ctx.lineWidth = 2.5;
-    for (let j = 0; j < 3; j++) {
-        const a = spin + j * Math.PI * 2 / 3;
-        ctx.beginPath(); ctx.arc(q.x, q.y, r, a, a + 1.4); ctx.stroke();
-    }
-    ctx.fillStyle = RETURN_QI_CORE;
-    ctx.beginPath(); ctx.arc(q.x, q.y, q.w * 0.18, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.drawImage(getGlowSprite(QI_COLOR), q.x - size, q.y - size, size * 2, size * 2);
+    ctx.globalAlpha = 0.95;
+    drawQiPalm(ctx, q.x, q.y, Math.atan2(q.uy, q.ux), size);
     ctx.restore();
 }
-// 折返那一下：原地捲起一圈漩渦
+// 折返那一下：三團祥雲繞著掌心捲成一個漩渦往內收
+const QI_TURN_TIME = 0.4, QI_TURN_CURLS = 3;
 class QiTurnEffect extends TimedEffect {
-    constructor(pos) { super(pos, 0.35); }
+    constructor(pos) { super(pos, QI_TURN_TIME); }
     draw(ctx) {
-        const k = 1 - this.life / this.duration;
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, r = 26 * (1 - k * 0.6);
         ctx.save();
+        ctx.globalAlpha = (1 - k) * 0.7;
+        ctx.drawImage(getGlowSprite(QI_COLOR), x - 30, y - 30, 60, 60);
         ctx.globalAlpha = 1 - k;
-        ctx.strokeStyle = RETURN_QI_COLOR; ctx.lineWidth = 3;
-        for (let j = 0; j < 4; j++) {
-            const a = k * 6 + j * Math.PI / 2, r = 8 + k * 22;
-            ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y, r, a, a + 1.2); ctx.stroke();
+        for (let j = 0; j < QI_TURN_CURLS; j++) {
+            const a = k * 7 + j * Math.PI * 2 / QI_TURN_CURLS;
+            drawCloudCurl(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r, 7 * (1 - k * 0.4), a + Math.PI / 2, 1, QI_LIGHT, 2.4);
         }
         ctx.restore();
     }
@@ -1577,6 +2131,39 @@ class VajraBlastEffect extends TimedEffect {
 }
 
 // ---------- 大招：十八羅漢陣（硬功第一張學會） ----------
+// 每一輪最多畫幾朵拳花；羅漢出拳往圈裡探多遠、探多久
+const ARHAT_HIT_FX = 10, ARHAT_LUNGE = 9, ARHAT_LUNGE_TIME = 0.15;
+// 地上的法輪：雙層金環（陣的範圍）、八根輪輻、中間輪轂，慢慢轉
+const DHARMA_SPOKES = 8, DHARMA_SPIN = 0.4;
+function drawDharmaWheel(ctx, c, r, alpha) {
+    const spin = worldTime * DHARMA_SPIN;
+    ctx.save();
+    ctx.translate(c.x, c.y); ctx.scale(1, 0.85);
+    ctx.globalAlpha = alpha * 0.18;
+    ctx.fillStyle = '#FFE082';
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.lineCap = 'round';
+    for (const [col, lw] of [[SHAPE_OUTLINE, 5], ['#FFCA28', 2.6]]) {
+        ctx.globalAlpha = alpha * 0.8;
+        ctx.strokeStyle = col; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r - 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+        // 輪輻淡一點：陣裡擠滿了怪，線太實會把整片切碎
+        ctx.globalAlpha = alpha * 0.3;
+        ctx.beginPath();
+        for (let i = 0; i < DHARMA_SPOKES; i++) { const a = spin + i * Math.PI * 2 / DHARMA_SPOKES; ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14); ctx.lineTo(Math.cos(a) * (r - 8), Math.sin(a) * (r - 8)); }
+        ctx.stroke();
+    }
+    ctx.globalAlpha = alpha * 0.8;
+    // 輪輻穿出外環的地方各一顆寶珠
+    ctx.fillStyle = '#FFE082'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+    for (let i = 0; i < DHARMA_SPOKES; i++) {
+        const a = spin + i * Math.PI * 2 / DHARMA_SPOKES;
+        ctx.beginPath(); ctx.arc(Math.cos(a) * (r - 4), Math.sin(a) * (r - 4), 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+}
 function useArhats() {
     const k = monkState(), p = gameState.player, A = MONK.arhats;
     k.arhatT = A.duration + blessVal('arhatBless'); k.arhatTick = 0; k.arhatKills = 0;
@@ -1604,8 +2191,7 @@ class StaffMonk extends SummonUnit {
         const t = this.target;
         if (!t || !t.isAlive) return;
         t.takeDamage(this.attack * schoolGrowthMult('fistPower') * comboMult());
-        const fx = getVisualEffectFromPool(SlashEffect);
-        if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
+        gameState.visualEffects.push(new StaffSwingEffect(this.pos, t.pos));
         this.attackCooldown = 1 / this.attackSpeed;
     }
     die() {
@@ -1614,5 +2200,40 @@ class StaffMonk extends SummonUnit {
         gameState.units.StaffMonk.count--;
         onSummonDeath(this);
         spawnParticles(this.pos.x, this.pos.y, '#FFB74D', 8, 60, 0.4);
+    }
+}
+// 棍僧一棍掃過去：齊眉棍（木色棍身、兩頭包銅）從身側掄一個弧打到怪身上，掃過的地方留一道淡淡的弧影，打中的那一下迸一圈木屑
+const STAFF_SWING = { time: 0.22, len: 30, from: -1.3, to: 0.5, hitAt: 0.6 };
+class StaffSwingEffect extends TimedEffect {
+    constructor(from, to) {
+        super({ x: from.x, y: from.y }, STAFF_SWING.time);
+        this.a = Math.atan2(to.y - from.y, to.x - from.x);
+        this.side = Math.random() < 0.5 ? 1 : -1;
+        this.hit = { x: to.x, y: to.y };
+    }
+    draw(ctx) {
+        const S = STAFF_SWING, k = 1 - this.life / this.duration, e = 1 - (1 - Math.min(1, k / S.hitAt)) ** 2;
+        const { x, y } = this.pos, a0 = this.a + S.from * this.side, cur = a0 + (S.to - S.from) * this.side * e;
+        ctx.save();
+        ctx.lineCap = 'round';
+        // 弧影
+        ctx.globalAlpha = 0.35 * (1 - k);
+        ctx.fillStyle = '#FFE0B2';
+        ctx.beginPath(); ctx.arc(x, y, S.len, Math.min(a0, cur), Math.max(a0, cur)); ctx.arc(x, y, S.len * 0.35, Math.max(a0, cur), Math.min(a0, cur), true); ctx.closePath(); ctx.fill();
+        // 棍身
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+        const ex = x + Math.cos(cur) * S.len, ey = y + Math.sin(cur) * S.len, bx = x - Math.cos(cur) * S.len * 0.25, by = y - Math.sin(cur) * S.len * 0.25;
+        for (const [col, lw] of [[SHAPE_OUTLINE, 5.2], ['#A1887F', 3]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke(); }
+        ctx.fillStyle = '#FFCA28'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+        for (const [px, py] of [[ex, ey], [bx, by]]) { ctx.beginPath(); ctx.arc(px, py, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        // 打中：一圈往外蹦的木屑
+        if (k >= S.hitAt) {
+            const t = (k - S.hitAt) / (1 - S.hitAt);
+            ctx.globalAlpha = 1 - t; ctx.strokeStyle = '#FFE0B2'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + this.a, d0 = 4 + t * 8, d1 = d0 + 5; ctx.moveTo(this.hit.x + Math.cos(a) * d0, this.hit.y + Math.sin(a) * d0); ctx.lineTo(this.hit.x + Math.cos(a) * d1, this.hit.y + Math.sin(a) * d1); }
+            ctx.stroke();
+        }
+        ctx.restore();
     }
 }

@@ -4,7 +4,7 @@
 // 只在畫面上的 DOM 用，不進畫布的預載（不像 ICON_SVGS 那樣全部轉成 Image）。
 
 // 小零件都畫在以 (0,0) 為中心、約 ±28 的範圍，用 at() 擺到 64×64 的格子裡
-import { ICON_BODIES, ICON_OUTLINE, duoStroke, iconSvg, shine, starPath } from './icons.js';
+import { ICON_BODIES, ICON_OUTLINE, duoStroke, iconSvg, qiPalm, shine, starPath } from './icons.js';
 
 function at(x, y, s, body, r = 0) {
     return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${body}</g>`;
@@ -436,7 +436,8 @@ Object.assign(ACHV_ICON_BODIES, {
     monk_clean: `${at(32, 36, 0.9, SITTER)}<circle cx="32" cy="34" r="26" stroke="#b2ebf2" stroke-width="3" stroke-dasharray="5 5"/>`,
     monk_zen: `<rect x="6" y="6" width="52" height="52" rx="4" fill="#8d6e63"/><path d="M6 20 L58 20 M6 34 L58 34 M22 6 L22 20 M42 20 L42 34" stroke="#6d4c41" stroke-width="2.5"/>${at(32, 42, 0.8, SITTER)}`,
     monk_arhats: `<circle cx="32" cy="32" r="24" stroke="${C.gold}" stroke-width="3"/>${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3; return at(32 + Math.cos(a) * 22, 32 + Math.sin(a) * 22, 0.28, SITTER); }).join('')}${at(32, 32, 0.4, P.skull())}`,
-    monk_qiBoss: `<path d="M4 32 L38 32" stroke="#80deea" stroke-width="12"/><path d="M4 32 L38 32" stroke="#e0f7fa" stroke-width="4"/>${at(48, 34, 0.6, P.crown())}`,
+    // 氣功波打死首領：青色大手掌一掌拍在首領的王冠上
+    monk_qiBoss: at(46, 34, 1, P.crown()) + qiPalm(19, 34, 0.56, 90),
 });
 export const ACHV_ICON_SVGS = Object.fromEntries(Object.entries(ACHV_ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 // 傳說收藏（leg_祝福id）：獎章裡放那張傳說自己的圖示。
