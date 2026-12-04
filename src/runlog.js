@@ -13,7 +13,7 @@ import { getRunReward, getSurvivedWaves, renderRewardDetail, setTutorial, showMe
 import { REROLLS_PER_RUN, noUnitLearned, queueDraft, renderBlessingDetail, renderBlessingList } from './draft.js';
 import { lbNextTargetHtml, lbRunNow, lbSubmit, openLbCongrats } from './records.js';
 import { checkWaveEndCondition, countRemainingMonsters } from './waves.js';
-import { BOSS_FIGHT, updateBossMarks } from './bosses.js';
+import { BOSS_FIGHT, updateBossMarks, updateOvertimeGrudge } from './bosses.js';
 import { GravePriestMonster, updateBossEntrance, updateEnemyBolts, updateOwnedTombs } from './foes.js';
 import { updateHazards } from './hazards.js';
 import { monsterLook } from './monsters.js';
@@ -463,7 +463,7 @@ export function updateGame(deltaTime) {
     gameState.straggling = !gameState.betweenWaves && countRemainingMonsters() <= STRAGGLER_MAX;
     if (overtimeMult() > 1 && !gameState.overtimeShown) {
         gameState.overtimeShown = true;
-        showBanner({ text: OVERTIME_NAME, sub: '拖太久了，怪會越來越快、越來越痛', color: OVERTIME_COLOR, life: CONFIG.wave.bannerDuration * 1.3, icon: 'overtime' });
+        showBanner({ text: OVERTIME_NAME, sub: '拖太久了：怪越來越痛，腳下會噴出怨氣', color: OVERTIME_COLOR, life: CONFIG.wave.bannerDuration * 1.3, icon: 'overtime' });
         addShake(OVERTIME_SHAKE);
         Sfx.play('boss');
     }
@@ -493,6 +493,7 @@ export function updateGame(deltaTime) {
     updateHazards(deltaTime);
     updateBonePiles(deltaTime);
     if (gameState.turned.length) updateTurned(deltaTime);
+    updateOvertimeGrudge(deltaTime);
     updateBossMarks(deltaTime);
     updateWorldFx(deltaTime);
     updateBossEntrance(deltaTime);
