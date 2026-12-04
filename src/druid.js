@@ -782,7 +782,7 @@ function greenManBurst(m) {
     const near = [], rSq = GREEN_MAN_REACH * GREEN_MAN_REACH;
     monsterGrid.forEachInRadius(m.pos, GREEN_MAN_REACH, o => { if (o !== m && o.isAlive && !o.stealthed && distanceSq(o.pos, m.pos) <= rSq) near.push(o); });
     near.sort((a, b) => distanceSq(a.pos, m.pos) - distanceSq(b.pos, m.pos));
-    const dmg = seedDamage() * GREEN_MAN_SHARE, radius = DRUID.seed.radius * (1 + blessVal('seedRadius'));
+    const dmg = seedDamage() * GREEN_MAN_SHARE, radius = seedRadius();
     for (let i = 0; i < GREEN_MAN_SEEDS && d.greenLive < GREEN_MAN_MAX_LIVE; i++) {
         const a = Math.random() * Math.PI * 2;
         const to = near[i] ? { x: near[i].pos.x, y: near[i].pos.y } : { x: m.pos.x + Math.cos(a) * GREEN_MAN_REACH * 0.6, y: m.pos.y + Math.sin(a) * GREEN_MAN_REACH * 0.6 };
