@@ -35,7 +35,7 @@ const DRUID = {
     moveSpeed: 100,
     // 普攻「荊棘種子」：丟向射程內最近的怪，落地在 radius 內造成傷害、纏住小怪（緩速 root、rootTime 秒）
     // 成長全看卡片：種子傷害不跟著波數長，只靠荒野的卡（schoolGrowth 的 seedPower）。彈種每一彈飛 bounceFlight 秒、拋 bounceArc 高
-    seed: { interval: 1.1, range: 190, radius: 32, damage: 6, root: 0.85, rootTime: 1.0, flight: 0.45, arc: 40, bounceFlight: 0.3, bounceArc: 22 },
+    seed: { interval: 1.1, range: 190, radius: 32, damage: 8, root: 0.85, rootTime: 1.0, flight: 0.45, arc: 40, bounceFlight: 0.3, bounceArc: 22 },
     // 橡樹與野獸每活 growEvery 秒長大一階（最多 3 階），每階血量、攻擊 +stageBonus
     growEvery: 20, maxStage: 3, stageBonus: 0.3,
     // 野獸守的是「家」：德魯伊身邊 homeRadius 內正在挨打的那棵橡樹，沒有就是最近的那棵（都沒有就跟著德魯伊）。
@@ -67,15 +67,15 @@ const BEAST_COMMON = {
 CONFIG.sacredOak = {
     ...BEAST_COMMON, type: 'SacredOak', imageName: 'sacred_oak', color: '#558B2F', radius: 15, imgScaleMultiplier: 4.2,
     // 樹人（稀有祝福「森林覺醒」）才會打：treantAttack 是那時的攻擊力
-    baseHealth: 140, baseAttack: 0, treantAttack: 14, attackRange: 34, attackSpeed: 0.7, moveSpeed: 55, upgradeBonus: 0.3,
+    baseHealth: 220, baseAttack: 0, treantAttack: 22, attackRange: 34, attackSpeed: 0.7, moveSpeed: 55, upgradeBonus: 0.3,
 };
 CONFIG.wolf = {
     ...BEAST_COMMON, type: 'Wolf', imageName: 'druid_wolf', color: '#90A4AE', radius: 10, imgScaleMultiplier: 3.3,
-    baseHealth: 40, baseAttack: 9, attackRange: 24, attackSpeed: 1.3, moveSpeed: 125, upgradeBonus: 0.3,
+    baseHealth: 60, baseAttack: 11, attackRange: 24, attackSpeed: 1.3, moveSpeed: 125, upgradeBonus: 0.3,
 };
 CONFIG.bear = {
     ...BEAST_COMMON, type: 'Bear', imageName: 'druid_bear', color: '#795548', radius: 13, imgScaleMultiplier: 3.6,
-    baseHealth: 140, baseAttack: 12, attackRange: 28, attackSpeed: 0.8, moveSpeed: 78, upgradeBonus: 0.35,
+    baseHealth: 220, baseAttack: 15, attackRange: 28, attackSpeed: 0.8, moveSpeed: 78, upgradeBonus: 0.35,
 };
 
 // 樹蔭：橡樹這麼近的野獸會回血
