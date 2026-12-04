@@ -35,7 +35,6 @@ export const META_UPGRADES = {
     // 移速跟其他倖存者遊戲一樣給得很少（寶可夢倖存者全滿 +12%、吸血鬼倖存者 +10%）：閃招是這個遊戲的核心，
     // 給多了首領的預警圈、蝙蝠都追不上，閃避就沒有意思。首領前搖照「最慢的主角、沒有加成」算，這裡加的只是餘裕
     moveSpeed: { icon: 'swift', name: '移動速度', group: 'power', max: 5, per: 0.02, costBase: 35, desc: m => `主角移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
-    soulAffinity: { icon: 'soulAffinity', name: '經驗加成', group: 'power', max: 5, per: 0.08, costBase: 40, desc: m => `經驗 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     // 經驗不會自動收回，拾取範圍直接決定一局撿得到多少（同吸血鬼倖存者的「磁鐵」）
     pickupRange: { icon: 'magnet', name: '拾取範圍', group: 'power', max: 5, per: 0.12, costBase: 25, desc: m => `拾取範圍 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     revive: { icon: 'revive', name: '倒下復活', group: 'tools', max: 1, per: 1, costBase: 500, desc: () => '每局倒下一次時復活，血量回一半' },
@@ -51,7 +50,7 @@ export const META_UPGRADES = {
 // v2 數值類改成百分比、加了傷害與復活（整張表重買）；v3「軍團體魄」移到各職業的專精（只退那一項）；
 // v4、v5 拿掉職業專精裡加召喚上限的那幾項（數量只看召喚卡），v6 拿掉亡靈法師的開局骷髏與通用的開局經驗，
 // v7 拿掉亡靈法師的大軍狂暴時間，v8 刺客的處決門檻換成劇毒的毒層上限，v9 拿掉大招冷卻（見 REMOVED_*_UPGRADES）
-const META_TABLE_VERSION = 9;
+const META_TABLE_VERSION = 10;
 const META_V1_COST_BASE = { startSouls: 30, mageHp: 30, novaMastery: 40, boneMarrow: 50, soulAffinity: 50, freeReroll: 80, banish: 60, extraChoice: 250, headStart: 150 };
 const META_V2_BONE_MARROW_COST = 35;
 // 拿掉的職業專精：從哪一版起沒有、當時的 costBase
@@ -71,6 +70,9 @@ const REMOVED_GLOBAL_UPGRADES = [
     { since: 6, id: 'startSouls', costBase: 25 },
     // 大招冷卻：大招都併進各職業的一個流派（第一張學會），只對走那一派的人有用，等於替一派加錢
     { since: 9, id: 'ultMastery', costBase: 40 },
+    // 經驗加成：多經驗＝一局多拿好幾張卡，等於加張數（balance.md 第三節）。點滿多約 10 張，亂選四派都湊到一半就過關，
+    // 拿掉後點滿亂選：精靈 10/12→3/12、武僧 5→1、刺客 2→0、亡靈法師 2→0
+    { since: 10, id: 'soulAffinity', costBase: 40 },
 ];
 // 價格公式只寫在這兩支（強化畫面、舊存檔退款、自動遊玩的買法都用）：第 n 級是 costBase × n
 export function nextLevelCost(costBase, lv) { return costBase * (lv + 1); }

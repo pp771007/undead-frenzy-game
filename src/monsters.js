@@ -16,7 +16,7 @@ import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_A
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
-import { CRYSTALS_PER_THIEF, MONSTER_ATK_MULT, MONSTER_ATK_PIVOT, MONSTER_ATK_RAMP, MONSTER_HP_MULT, MONSTER_HP_PIVOT, MONSTER_HP_RAMP, lateRamp, metaMult, metaVal, monsterRamp, stats } from './meta.js';
+import { CRYSTALS_PER_THIEF, MONSTER_ATK_MULT, MONSTER_ATK_PIVOT, MONSTER_ATK_RAMP, MONSTER_HP_MULT, MONSTER_HP_PIVOT, MONSTER_HP_RAMP, lateRamp, metaMult, monsterRamp, stats } from './meta.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getAffixOrbSprite, getEmberSprite, getGlowSprite } from './sprites.js';
@@ -42,11 +42,11 @@ export const SHIELD_WALL_STROKE = 'rgba(176, 190, 197, 0.55)';
 export const SHIELD_WALL_SPARK = '#CFD8DC';
 let shieldCheckFrame = -1, anyShieldGuard = false;
 // m 這一格少吃多少傷害（0 = 不在任何盾陣裡）。大軍一格打上千下，同一隻怪同一格只查一次
-// 撿到的靈魂（經驗）整局一律乘的加成：靈魂收割卡、局外經驗加成、波次事件、波次加成、詛咒。
+// 撿到的靈魂（經驗）整局一律乘的加成：靈魂收割卡、波次事件、波次加成、詛咒。
 // 怪物掉的、刺客刺殺賞金這類另算的靈魂都乘這個，加新的經驗加成只改這裡
 export function soulGainMult() {
     const ev = getWaveEvent();
-    return (1 + blessVal('soulHarvest')) * (1 + metaVal('soulAffinity')) * (ev && ev.soulMult ? ev.soulMult : 1) * (1 + waveSoulBonus()) * runMods().soulMult;
+    return (1 + blessVal('soulHarvest')) * (ev && ev.soulMult ? ev.soulMult : 1) * (1 + waveSoulBonus()) * runMods().soulMult;
 }
 export function shieldWallCut(m) {
     // 場上沒有盾衛時（大部分時間）直接略過，不用每一下都查格子
