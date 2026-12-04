@@ -23,6 +23,7 @@ import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES } from './projectiles.js';
 import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
+import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned, summonCap, unitStacks } from './blessings.js';
 import { META_SUMMON_HP, classMeta, heroHpScale, stats } from './meta.js';
@@ -80,6 +81,9 @@ CONFIG.bloodBat = {
 };
 // 血爆（血魔法第一張學會）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
 const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, missingBonus: 2.5 };
+// 血爆對首領：跟屍爆一樣是「一下炸開」，直接削護甲（血爆傷害 × bossShred，不吃每秒削護甲的上限）。
+// 吃上限的話每 3.5 秒一下的大傷害幾乎都被護甲吞掉，點滿專心血魔法撐得過最後一波卻常打不死最後一隻首領（4/8，輸的全是時間到）；×2 還是 4/8，×5 時 7/8、亂選 0/12
+const BLOOD_BURST_BOSS_SHRED = 5;
 
 const BAT_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
@@ -127,6 +131,8 @@ Object.assign(GROWTH_KINDS, {
     nightPower: { compound: true, text: () => `飛刃、撕咬傷害 +${pct(SUMMON_STAT_STEP)}（飛刃跟血魔法取高的）` },
     nightLen: { text: v => `黑夜 +${v} 秒` },
     biteLeech: { text: v => `撕咬吸血 +${pct(v)}` },
+    burstLeech: { text: v => `血爆傷害的 ${pct(v)} 回到你身上` },
+    nightGuard: { text: v => `入夜後受傷 -${pct(v)}` },
 });
 
 // ---------- 四個流派：各 5 種 20 張（SCHOOL_SLOTS），一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
@@ -207,7 +213,8 @@ Object.assign(UNIT_TYPES, {
         },
     },
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
-    BloodBat: { school: 'bats', card: { cap: 3, capPer: 3, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
+    // 補得快（every 1.5，同骷髏）：蝠群是一大群小兵，首領波被打光後要很快補回來；every 3 時打光要將近一分鐘才補滿，主角在那段被圍死（專心 3/8）
+    BloodBat: { school: 'bats', card: { cap: 3, capPer: 3, every: 1.5 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
 });
 
 CLASSES.vampire = {
@@ -225,9 +232,11 @@ CLASSES.vampire = {
     // 血魔法、月夜練的是吸血鬼自己：每張加血（升級不加血），傷害乘上去（飛刃兩派都乘：血魔法的血刃射的就是飛刃），再加一項看得見的（血爆變大、黑夜變長）
     schoolGrowth: {
         // 血魔法、月夜要貼著怪打：每張加的血比帶兵的派多
-        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 40 },
+        // 保命各派照自己的玩法給：血魔法靠血爆吸回來（站在怪堆裡越炸越回），月夜靠天黑（夜之軀：入夜受傷變少，黑夜也跟著卡變長）。
+        // 只靠加血時兩派點滿專心 3/8、2/8，後期一波掉好幾條血條、補不回來；夜之軀每張 2% 時月夜 6/8（1.5% 時 5/8）
+        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 40, burstLeech: 0.01 },
         // 撕咬另外加吸血：月夜要貼著怪打，後期史萊姆堆裡每秒掉的血比飛刃吸回來的多，月夜 5 局 4 局死在 19～24 波
-        night: { nightPower: true, nightLen: 1, biteLeech: 0.025, maxHp: 40 },
+        night: { nightPower: true, nightLen: 1, biteLeech: 0.025, maxHp: 40, nightGuard: 0.02 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -265,7 +274,7 @@ CLASSES.vampire = {
     onHeroOverheal: (over) => countessOverheal(over),
     heroDamageTakenMult: () => {
         if (Math.random() < blessVal('mistForm')) { const p = gameState.player; spawnFloatText(p.pos.x, p.pos.y - 30, '霧化', '#B39DDB', 12, 0.6, 'mistForm'); return 0; }
-        return batGuard() ? 1 - BAT_GUARD_CUT : 1;
+        return (batGuard() ? 1 - BAT_GUARD_CUT : 1) * (vampState().night ? 1 - schoolGrowthFlat('nightGuard') : 1);
     },
     // 血湧：挨一下就有機率立刻血爆（不花血）
     onHeroHurt: () => {
@@ -400,6 +409,7 @@ function vampUpdate(dt) {
         if (bl('batStorm')) startBatStorm();
         if (bl('moonWolf')) { spawnFloatText(p.pos.x, p.pos.y - 60, '月狼', MOONWOLF_SILVER, 15, 1.2, 'moonWolf'); spawnParticles(p.pos.x, p.pos.y, MOONWOLF_SILVER, 20, 120, 0.6, 3); }
         if (bl('nightHowl')) nightHowl(p);
+        if (schoolGrowthFlat('nightGuard') > 0) introduceOnce('nightGuard', '夜之軀', '入夜後你受的傷變少，月夜的卡越多越少', '#B39DDB', 'night');
     }
     v.stormT = Math.max(0, v.stormT - dt);
     if (wasNight !== v.night) for (const s of gameState.summons) if (s.isAlive && (s instanceof Thrall || s instanceof BloodBat)) s.refreshStats();
@@ -659,12 +669,13 @@ function heroBurst(p, radius) {
 }
 // 炸開一圈：血環擴到牠那裡才挨打（吸血也跟著那一下回）。血崩：炸死的怪原地再炸一圈，傷害一圈比一圈小
 function burstAt(center, radius, dmg) {
-    const c = { x: center.x, y: center.y }, rSq = radius * radius, leech = blessVal('bmLeech');
+    const c = { x: center.x, y: center.y }, rSq = radius * radius, leech = blessVal('bmLeech') + schoolGrowthFlat('burstLeech');
     monsterGrid.forEachInRadius(c, radius, m => {
         const dSq = distanceSq(m.pos, c);
         if (!m.isAlive || dSq > rSq) return;
         afterDelay(ringReach(Math.sqrt(dSq), radius, BLOOD_BURST_TIME, 1, BLOOD_BURST_RING_START), () => {
             if (!m.isAlive) return;
+            if (m instanceof BossMonster && m.armor > 0) m.shredArmor(dmg * BLOOD_BURST_BOSS_SHRED);
             m.takeDamage(dmg);
             if (leech) healHero(dmg * leech);
             if (!m.isAlive && rareLv('bloodmagic') >= 1) burstAt(m.pos, burstRadius() * BURST_CHAIN.radius, dmg * BURST_CHAIN.mult);
