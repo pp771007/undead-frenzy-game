@@ -239,7 +239,8 @@ CLASSES.rogue = {
     // 成長全看卡片（同亡靈法師）：主角升級不加數值、飛刀與毒不跟著波數長，每張卡只強化卡上寫的東西
     cardGrowth: true,
     startCards: [],
-    cards: ['Shadow'], schools: ['assassination', 'venomschool', 'shadowschool', 'smoke', 'soul'],
+    // 斬首（影子飛到目標身邊連斬）是暗殺的招式：暗殺第一張就學會
+    cards: ['Shadow'], schools: ['assassination', 'venomschool', 'shadowschool', 'smoke', 'soul'], ultSchool: 'assassination',
     schoolLearn: {
         venomschool: { name: '毒跡', text: `走過的地方留下一條毒，踩到的怪一層層中毒：帶著怪繞圈` },
         smoke: { name: '煙霧彈', text: `每 ${SMOKE.every} 秒腳下炸一團煙，煙裡的怪變慢；煙還在時走出去，${SMOKE.strikeKeep} 秒內每輪 ${SMOKE.strikeKnives} 把飛刀各多 ${SMOKE.strike} 傷害` },
