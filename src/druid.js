@@ -22,7 +22,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, unitCardMult } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, unitCardMult } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -34,7 +34,7 @@ const DRUID = {
     moveSpeed: 100,
     // 普攻「荊棘種子」：丟向射程內最近的怪，落地在 radius 內造成傷害、纏住小怪（緩速 root、rootTime 秒）
     // 成長全看卡片：種子傷害不跟著波數長，只靠荒野的卡（schoolGrowth 的 seedPower）。彈種每一彈飛 bounceFlight 秒、拋 bounceArc 高
-    seed: { interval: 1.1, range: 190, radius: 32, damage: 8, root: 0.85, rootTime: 1.0, flight: 0.45, arc: 40, bounceFlight: 0.3, bounceArc: 22 },
+    seed: { interval: 1.1, range: 190, radius: 32, damage: 8, root: 0.85, rootTime: 1.0, flight: 0.45, arc: 40, bounceFlight: 0.3, bounceArc: 22, bossShred: 5 },
     // 橡樹與野獸每活 growEvery 秒長大一階（最多 3 階），每階血量、攻擊 +stageBonus
     growEvery: 20, maxStage: 3, stageBonus: 0.3,
     // 野獸守的是「家」：德魯伊身邊 homeRadius 內正在挨打的那棵橡樹，沒有就是最近的那棵（都沒有就跟著德魯伊）。
@@ -100,7 +100,34 @@ const FEST_HARVEST_SOULS = 0.3;
 Object.assign(GROWTH_KINDS, {
     seedPower: { compound: true, text: () => `荊棘種子傷害 +${pct(SUMMON_STAT_STEP)}` },
     seedRadius: { text: v => `種子範圍 +${pct(v)}` },
+    oakRegen: { text: v => `橡樹每秒回 ${pct(v)} 血` },
+    acornReach: { text: v => `橡實掉落範圍 +${pct(v)}` },
+    barkGuard: { text: v => `站在橡樹旁受傷 -${pct(v)}` },
 });
+// 聖林每張卡的成長照「紮根」給：橡樹自己長回血（林木自癒）、樹冠變大（橡實掉得更遠，停在林子外施法的首領也砸得到）、
+// 站在橡樹旁的德魯伊受傷變少（樹皮護身）。專心的林子砍不倒、德魯伊守在林子裡撐得住，亂拿幾張的照樣被砍光。
+// 沒有這些時點滿專心聖林 2/8：第 20 波以後整片林子被砍光或德魯伊（不加血的 400 血）被打死，要不然最終首領站在林子外一滴血都沒掉
+const OAK_REGEN_LEAF = '#C5E1A5', OAK_REGEN_LEAF_CHANCE = 0.06;
+const BARK_LEAF = '#9CCC65', BARK_LEAF_DARK = '#558B2F', BARK_LEAVES = 6, BARK_RING = 20, BARK_SPIN = 1.2;
+function nearOak(p) { const rSq = OAK_HEAL_RADIUS * OAK_HEAL_RADIUS; return oaks().some(o => distanceSq(o.pos, p.pos) <= rSq); }
+function barkTaken() { const g = schoolGrowthFlat('barkGuard'); return g > 0 && nearOak(gameState.player) ? 1 - g : 1; }
+// 樹皮護身：德魯伊腳下一圈慢慢轉的葉子（站在橡樹旁、護身生效時才有）
+function drawBarkGuard(ctx, p) {
+    if (!(schoolGrowthFlat('barkGuard') > 0) || !nearOak(p)) return;
+    const cy = p.pos.y + p.imageHeight * 0.35;
+    ctx.save();
+    for (let i = 0; i < BARK_LEAVES; i++) {
+        const a = worldTime * BARK_SPIN + i / BARK_LEAVES * Math.PI * 2;
+        ctx.save();
+        ctx.translate(p.pos.x + Math.cos(a) * BARK_RING, cy + Math.sin(a) * BARK_RING * 0.45);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = BARK_LEAF; ctx.strokeStyle = BARK_LEAF_DARK; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(0, -5); ctx.quadraticCurveTo(4, 0, 0, 5); ctx.quadraticCurveTo(-4, 0, 0, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, 4); ctx.stroke();
+        ctx.restore();
+    }
+    ctx.restore();
+}
 
 // 綠人：每隻迸幾顆、種子傷害是普攻的幾成、迸多遠找目標；場上同時最多幾顆（一大群同時倒下時不要炸出幾百顆）
 const GREEN_MAN_SEEDS = 3, GREEN_MAN_SHARE = 0.6, GREEN_MAN_REACH = 110, GREEN_MAN_MAX_LIVE = 24;
@@ -220,7 +247,7 @@ CLASSES.druid = {
     // 化身（變成巨熊）是巨熊派的招式：巨熊第一張學會熊，同時學會化身
     cards: ['SacredOak', 'Wolf', 'Bear'], schools: ['grove', 'pack', 'bear', 'wild', 'soul'], ultSchool: 'bear',
     // 荒野練的是德魯伊自己的種子：傷害乘上去、範圍變大、最大血量加上去（不帶兵的流派，同刺客三派）
-    schoolGrowth: { wild: { seedPower: true, seedRadius: 0.05, maxHp: 10 } },
+    schoolGrowth: { wild: { seedPower: true, seedRadius: 0.05, maxHp: 10 }, grove: { oakRegen: 0.002, acornReach: 0.03, barkGuard: 0.02 } },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         bearTime: { icon: 'bearTime', name: '巨熊化身時間', max: 3, per: 1, costBase: 35, desc: m => `巨熊化身 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
@@ -247,8 +274,8 @@ CLASSES.druid = {
         return out;
     },
     heroSpeedMult: () => druidState().bearT > 0 ? DRUID.bearForm.speed : 1,
-    heroDamageTakenMult: () => druidState().bearT > 0 ? DRUID.bearForm.taken : 1,
-    drawHero: (ctx, p) => drawDruidHud(ctx, p),
+    heroDamageTakenMult: () => (druidState().bearT > 0 ? DRUID.bearForm.taken : 1) * barkTaken(),
+    drawHero: (ctx, p) => { drawBarkGuard(ctx, p); drawDruidHud(ctx, p); },
     drawWorld: (ctx) => drawDruidWorld(ctx),
     // 平鋪在地上的荊棘先畫，立著的巨石疊在上面
     drawGround: (ctx) => { drawDruidGround(ctx); drawStonehenge(ctx); },
@@ -534,6 +561,9 @@ class SeedEffect extends TimedEffect {
         let first = null;
         monsterGrid.forEachInRadius(this.to, this.radius, m => {
             if (!m.isAlive || distanceSq(m.pos, this.to) > rSq) return;
+            // 纏不住首領的藤蔓改成鑽進護甲縫：種子傷害 × bossShred 直接削護甲（不吃每秒上限，同屍爆）。
+            // 種子一顆一顆不痛，吃上限的話點滿專心荒野打最後一隻首領 4 分鐘只掉一兩成血（輸的全是時間到）
+            if (m instanceof BossMonster && m.armor > 0) m.shredArmor(this.dmg * S.bossShred);
             m.takeDamage(this.dmg);
             if (!m.isAlive) return;
             first = first || m;
@@ -1199,6 +1229,12 @@ class SacredOak extends SummonUnit {
         const before = this.stage;
         this.age += dt * growthRate();
         if (Math.floor(this.age / DRUID.growEvery) !== before && before < DRUID.maxStage) this.syncStage();
+        const regen = schoolGrowthFlat('oakRegen');
+        if (regen > 0 && this.currentHealth < this.maxHealth) {
+            this.currentHealth = Math.min(this.maxHealth, this.currentHealth + this.maxHealth * regen * dt);
+            // 回血中的樹冠飄出幾片新葉
+            if (Math.random() < OAK_REGEN_LEAF_CHANCE && inView(this.pos)) spawnParticles(this.pos.x + randomInRange(-1, 1) * this.radius, this.pos.y - this.imageHeight * 0.6, OAK_REGEN_LEAF, 1, 25, 0.8, 3);
+        }
         // 祝福「樹蔭」：身邊的野獸回血
         const heal = blessVal('oakHeal');
         if (heal > 0) {
@@ -1234,8 +1270,8 @@ class SacredOak extends SummonUnit {
     dropAcorns(dt) {
         this.acornT -= dt;
         if (this.acornT > 0) return;
-        const reachSq = OAK_ACORN.reach * OAK_ACORN.reach, near = [];
-        monsterGrid.forEachInRadius(this.pos, OAK_ACORN.reach, m => { if (m.isAlive && !m.stealthed) { const dd = distanceSq(m.pos, this.pos); if (dd <= reachSq) near.push({ m, dd }); } });
+        const reach = OAK_ACORN.reach * (1 + schoolGrowthFlat('acornReach')), reachSq = reach * reach, near = [];
+        monsterGrid.forEachInRadius(this.pos, reach, m => { if (m.isAlive && !m.stealthed) { const dd = distanceSq(m.pos, this.pos); if (dd <= reachSq) near.push({ m, dd }); } });
         if (!near.length) { this.acornT = 0; return; }
         this.acornT = OAK_ACORN.every;
         near.sort((a, b) => a.dd - b.dd);
