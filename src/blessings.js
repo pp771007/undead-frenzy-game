@@ -264,17 +264,20 @@ function schoolGrowthStacks(school) {
 }
 // 這個流派拿過任何一張（學會那一派的招式了）
 export function schoolLearned(school) { return schoolPoints(school) > 0; }
-// key：GROWTH_KINDS 裡的鍵；這個職業沒有這項成長時，比例類是 1、加數量的是 0。每張加點數的（血量）直接拿這個加總
+// key：GROWTH_KINDS 裡的鍵；這個職業沒有這項成長時，比例類是 1、加數量的是 0。每張加點數的（血量）直接拿這個加總。
+// 好幾個流派都有同一項（刺客的暗殺、煙霧都加血）就全部加起來（乘的那種就乘起來）
 export function schoolGrowthFlat(key) {
     const all = classDef().schoolGrowth || {};
-    for (const s in all) if (all[s][key]) return all[s][key] * schoolGrowthStacks(s);
-    return 0;
+    let sum = 0;
+    for (const s in all) if (all[s][key]) sum += all[s][key] * schoolGrowthStacks(s);
+    return sum;
 }
 export function schoolGrowthMult(key) {
     if (!GROWTH_KINDS[key].compound) return 1 + schoolGrowthFlat(key);
     const all = classDef().schoolGrowth || {};
-    for (const s in all) if (all[s][key]) return (1 + SUMMON_STAT_STEP) ** schoolGrowthStacks(s);
-    return 1;
+    let n = 0;
+    for (const s in all) if (all[s][key]) n += schoolGrowthStacks(s);
+    return (1 + SUMMON_STAT_STEP) ** n;
 }
 // 流派卡順便帶的兵，寫在卡片說明的第二行：還沒學就是「學會」，學過了就是多幾隻、強多少
 export function unitGainText(id) {

@@ -1,11 +1,11 @@
 // 刺客 · 阿拉穆特之影（規劃見 docs/characters.md 第 4 節）
 // 核心是「暗殺目標」：場上最有威脅的那隻怪被標成目標（邊緣有箭頭指著）。怪照常衝著刺客來，飛刀一次射好幾隻清身邊的雜兵，
-// 同時優先射目標；殺掉目標拿賞金、牠身邊的怪潰散逃跑，刺客隱身幾秒，下一把射向新目標的飛刀是伏擊 ×4。
-// 節奏：殺進怪堆 → 刺殺目標 → 消失換位置 → 伏擊下一個目標。隱身是殺出來的獎勵，不是常態（常態隱身的話怪都不理刺客，只能自己一隻隻去找）。
-// 血掉很低時自動遁形一次（有冷卻），讓脆皮的刺客敢鑽進怪堆；血量很低的怪直接處決。
+// 同時優先射目標；殺掉目標拿賞金、牠身邊的怪潰散逃跑，正在追刺客的怪追丟（轉去砍原地的殘影），下一把射向新目標的飛刀是伏擊 ×4。
+// 成長全看卡片（同亡靈法師）：四個流派＝四種走位 —— 暗殺追著目標殺、劇毒帶著怪繞圈、影子替你去殺而你躲遠、煙霧進出煙團打帶跑。
+// 主角的位置只有玩家能動：任何招式都不位移刺客本人（要衝的是影子、飛刀）。
 // 典故：十一世紀以阿拉穆特堡為據點的尼查里派「哈薩辛」，潛伏的菲達伊專門刺殺掌權者，以少擊眾。
 
-import { getIconImage, iconDataUrl } from './icons.js';
+import { getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
@@ -18,7 +18,8 @@ import { updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, dropSouls, getWaveStatMultiplier } from './projectiles.js';
+import { drawDazeStars } from './monsters.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, dropSouls } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { turnMonster } from './necro-skills.js';
@@ -26,129 +27,200 @@ import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { runMods } from './rules.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
-import { classMeta, metaVal, stats } from './meta.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
+import { META_SUMMON_HP, classMeta, metaVal, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
-import { addShake } from './canvas-text.js';
-import { getGlowSprite } from './sprites.js';
+import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
+import { getGlowSprite, getSprite } from './sprites.js';
 
 const ROGUE = {
-    baseHealth: 80,
+    baseHealth: 90,
     moveSpeed: 108,
-    // 飛刀：一次射 count 隻（射程內的目標優先，其餘挑最近的）。怪會湧上來，一把一把丟清不動
-    knife: { interval: 0.6, range: 190, damage: 6, count: 3 },
-    // 隱身：殺掉目標隱身 killHide 秒；血掉到 panicHp 以下自動遁形 panicHide 秒，冷卻 panicCd 秒。
-    // 隱身中怪看不到你、移速 +hideSpeed；伏擊＝下一把射向目標的飛刀 ×ambushMult（現身後還留著，直到射出去）
-    killHide: 2.5, panicHp: 0.35, panicHide: 2, panicCd: 20, hideSpeed: 0.2, ambushMult: 4,
-    // 隱身時每秒回最大血量的 hideRegen
+    // 飛刀：一次射 count 隻（射程內的目標優先，其餘挑最近的）。不跟著波數長：成長全看暗殺流派的卡
+    knife: { interval: 0.6, range: 190, damage: 12, count: 3 },
+    // 脫身：殺掉目標時原地留殘影，正在追你的怪追丟 slip 秒（去砍殘影），外圍的怪照樣看得到你。
+    // 不做成「怪看不到你」：那樣幾乎整場怪都不理刺客，不用走位，局外不點也通關（自動遊玩量到七成多的時間怪看不到主角）。
+    // 真的隱身只有保命：血掉到 panicHp 以下自動遁形 panicHide 秒（冷卻 panicCd 秒），和大招斬首之後。
+    // 脫身、隱身中移速 +hideSpeed；伏擊＝下一把射向目標的飛刀 ×ambushMult（留著直到射出去）
+    slip: 1.5, panicHp: 0.35, panicHide: 2, panicCd: 20, hideSpeed: 0.2, ambushMult: 4,
+    // 隱身（遁形、斬首）時每秒回最大血量的 hideRegen
     hideRegen: 0.03,
-    // 每修練一次任何一張卡，最大血量 +基礎血量的 trainHp：刺客要鑽進怪堆，怪的攻擊指數成長，血不跟著長的話後期一刀就倒
-    trainHp: 0.12,
+    // 目標受到刺客的傷害 ×targetTaken（首領一定是目標）。首領的護甲只有破防那幾秒才扣得到血，
+    // 火力低的話每輪破甲都拖很久，打完的時間跟火力的平方成反比；只加在目標身上，清雜兵不會跟著變快
+    targetTaken: 2,
     // 處決：血量低於 execute 的怪（首領除外）被飛刀打中直接處決
     execute: 0.2,
     // 雜兵只給 trashSouls 的靈魂；目標的賞金＝上一個目標之後打倒的雜兵「原本該給的」靈魂 × bountyShare（至少 bountyMin）
-    // 雜兵照常會湧上來被清掉，大部分收入還是雜兵；目標是額外的大獎，不殺也活得下去、殺了賺比較多
     trashSouls: 0.8, bountyShare: 0.6, bountyMin: 15,
-    // 目標死時，身邊 fearRadius 內的怪逃跑 fearTime 秒；下一個目標隔 markDelay 秒才標（隱身是獎勵不是常態：一輪大約十秒，隱身佔兩三成）
-    fearRadius: 150, fearTime: 3, markDelay: 6,
-    // 大招「斬首」：影子飛到目標身邊連斬 hits 下，主角留在原地（大招自動放，瞬移會把人丟進怪堆）；沒有目標就斬最近的幾隻。斬完隱身 hide 秒
-    behead: { cooldown: 18, hits: 5, damage: 14, fallback: 8, hide: 1.5 },
+    // 目標死時，身邊 fearRadius 內的怪逃跑 fearTime 秒；下一個目標隔 markDelay 秒才標
+    fearRadius: 150, fearTime: 1.2, markDelay: 6,
+    // 大招「斬首」：影子飛到目標身邊連斬 hits 下（每下是飛刀的 mult 倍），主角留在原地；沒有目標就斬最近的幾隻。斬完隱身 hide 秒
+    behead: { cooldown: 18, hits: 5, mult: 2.5, fallback: 8, hide: 1.5 },
 };
 
 OPTIONAL_ART.rogue = 'rogue.webp';
 
-// 飛刀、毒：只修練；影：召喚會消失的分身
-CONFIG.knives = { type: 'Knives', upgradeBonus: 0.15 };
-CONFIG.venom = { type: 'Venom', upgradeBonus: 0.25 };
+// 影：影子流派帶的兵（常駐、陣亡了會補）。山中老人、煙中影另外叫出來的影子會自己消失、不佔人數
 CONFIG.shadowClone = {
     type: 'Shadow', imageName: 'rogue', color: '#4527A0', radius: 11, imgScaleMultiplier: 3.3,
-    baseHealth: 60, baseAttack: 12, attackRange: 24, attackSpeed: 1.5, moveSpeed: 150, upgradeBonus: 0.3,
+    baseHealth: 70, baseAttack: 30, attackRange: 24, attackSpeed: 1.5, moveSpeed: 150, upgradeBonus: 0,
     targetSearchRadius: 200, returnDistance: 50, avoidanceRadius: 13, avoidanceForce: 100, playerAvoidanceForce: 40,
     wanderRadius: 20, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
-// 暗殺標記、爆擊、斬殺用金色：紅色是警示色，敵人頭上掛紅圈會看成「這隻很危險」而不是「這是你的目標」
+// 暗殺標記、伏擊、處決用金色：紅色是警示色，敵人頭上掛紅圈會看成「這隻很危險」而不是「這是你的目標」
 const ROGUE_MARK_COLOR = '#FFD740';
-// 影子存在幾秒（同時有幾個只看影子卡疊幾張）
-const SHADOW_LIFE = 20;
-// 毒：每層每秒傷害（跟著波數）、一層持續幾秒、最多幾層
-const POISON = { dps: 1.2, time: 3, maxStacks: 5, tick: 0.5 };
+const STEALTH_COLOR = '#B39DDB', STEALTH_DARK = '#311B92', LOST_RADIUS = 280;
+// 殘影：主角的身影留在原地慢慢淡掉；追丟的怪頭上一個上下浮動的問號
+// 殘影是染成紫色的身影：照原色半透明的話壓在暗色地板上、半途就幾乎看不見。最後 fade 秒才淡掉
+// 畫在怪上面：圍著砍它的怪會把畫在地上的殘影整個蓋住
+const AFTERIMAGE_TINT = '#B39DDB', AFTERIMAGE_TINT_STRENGTH = 0.75, AFTERIMAGE_ALPHA = 0.75, AFTERIMAGE_FADE = 0.4;
+const LOST_MARK_SIZE = 20, LOST_MARK_BOB = 3;
 
-// 傳染、傳說「瘟疫毒霧」：毒死的怪身邊這一圈；傳說「影爆」：影子消失時炸多大、傷害是伏擊的幾成
-const VENOM_CLOUD_RADIUS = 50;
-const SHADOW_BURST_RADIUS = 45, SHADOW_BURST_SHARE = 0.5;
-// 中毒看得出來：怪身上蓋一層綠光（層數越多越濃）、頭上冒毒泡（最多 POISON_BUBBLES 顆）、毒死爆一團綠霧
-const POISON_GREEN = '#76FF03', POISON_BUBBLE = '#CCFF90', POISON_BUBBLE_EDGE = '#1B5E20';
-const POISON_GLOW_BASE = 0.35, POISON_GLOW_PER_STACK = 0.07, POISON_GLOW_MAX = 0.75, POISON_GLOW_SIZE = 1.4;  // 大小 × 圖寬
-const POISON_BUBBLES = 3, POISON_BUBBLE_RISE = 22, POISON_BUBBLE_SPEED = 0.9;
-const POISON_HIT_SPARKS = 3, POISON_DEATH_PUFF = 10;
-// 迷魂毒：發瘋幾秒、同一隻多久才能再瘋（找同伴的範圍與傷害倍率見 src/necro-skills.js 的 TURN_RADIUS／TURN_DMG_MULT）
-const MAD_TIME = 3, MAD_COOLDOWN = 2;
-// 疊到幾層發瘋：固定層數，不跟著毒層上限走（不然越投資劇毒、上限越高，反而越難瘋）
-const MAD_STACKS = 4;
-// 移形換影：幾秒換一次；影子要比你離目標近這麼多才換（換了反而更遠就不換）
-const SWAP_EVERY = 6, SWAP_GAIN = 40;
-// 有這張傳說時，影子在這個距離內看到目標就撲過去（要小於召喚物丟掉目標的距離，不然撲一下就放掉）
-const SWAP_HUNT = 230;
+// ---------- 暗殺（追著目標殺） ----------
+// 斷魂刀：目標倒下時屍體炸出一圈飛刀（base 把，每張多 per 把），每把是飛刀的 mult 倍、貫穿 pierce 隻
+const DEATH_BURST = { base: 8, per: 4, mult: 2, pierce: 2, speed: 460, range: 200 };
+// 連環處決（稀有）：處決一隻就朝 range 內血最少的怪甩出一把 mult 倍的刀，夠低就再處決
+const CHAIN_EXEC = { range: 170, mult: 1.5 };
+// 回旋飛刀（傳說）：飛到射程盡頭再飛回你手上，來回都貫穿
+const BOOMERANG = { speed: 420, returnSpeed: 480 };
+// 死亡宣告（傳說）：標記中的目標血量低於 hp 被飛刀打中就處決；首領是 boss
+const DEATH_MARK = { hp: 0.5, boss: 0.15 };
 
-// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
-Object.assign(SCHOOLS, {
-    assassination: { name: '暗殺', icon: 'assassination', color: '#FFE57F', rareFx: [{ name: '標記', desc: '目標受到的傷害 +30%' }, { name: '死亡宣告', desc: '同時多標一個目標' }] },
-    venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581', rareFx: [{ name: '腐蝕', desc: '中毒的怪受到的傷害 +20%' }, { name: '瘟疫之刃', desc: '毒傷也會爆擊' }] },
-    shadowschool: { name: '影', img: 'rogue.webp', color: '#B39DDB', rareFx: [{ name: '影襲', desc: '每次隱身都多一個影子' }, { name: '千面', desc: '處決時留下一個影子' }] },
-    smoke: { name: '煙霧', icon: 'smoke', color: '#B0BEC5', rareFx: [{ name: '煙幕', desc: '隱身時放出一團煙，煙裡的怪緩速、看不到你' }, { name: '迷蹤', desc: '被打中時 30% 隱身 1.5 秒（8 秒一次）' }] },
-    intel: { name: '情報', icon: 'intel', color: '#FFE082', rareFx: [{ name: '線人網', desc: '目標優先標精英' }, { name: '鷹巢', desc: '每波第一個目標倒下時，多一次祝福' }] },
-});
-Object.assign(BLESSINGS, {
-    critChance: { school: 'assassination', name: '要害', max: 3, per: 0.08, desc: b => `飛刀 ${pct(b.per)} 機率爆擊（×2）` },
-    critDamage: { school: 'assassination', name: '致命', max: 3, per: 0.5, desc: b => `爆擊與伏擊傷害 +${pct(b.per)}` },
-    executeUp: { school: 'assassination', name: '收割', max: 3, per: 0.05, desc: b => `處決門檻 +${pct(b.per)}` },
-    ambushPower: { school: 'assassination', name: '暗刃', max: 3, per: 1, desc: b => `伏擊多打 ${b.per} 倍` },
-    poisonStacks: { school: 'venomschool', name: '層層疊毒', max: 3, per: 2, desc: b => `毒層上限 +${b.per}` },
-    poisonPower: { school: 'venomschool', name: '烈毒', max: 5, per: 0.35, desc: b => `毒傷 +${pct(b.per)}` },
-    poisonSpread: { school: 'venomschool', name: '傳染', max: 2, per: 1, desc: b => `毒死的怪把毒傳給身邊 ${b.per} 隻` },
-    poisonSlow: { school: 'venomschool', name: '麻痺', max: 3, per: 0.15, desc: b => `中毒的怪緩速 ${pct(b.per)}` },
-    shadowTime: { school: 'shadowschool', name: '長影', max: 3, per: 4, desc: b => `影子多存在 ${b.per} 秒` },
-    shadowPower: { school: 'shadowschool', name: '影刃', max: 5, per: 0.3, desc: b => `影子傷害 +${pct(b.per)}` },
-    shadowStrike: { school: 'shadowschool', name: '影殺', max: 2, per: 1, desc: b => `影子的第一擊多打 ${b.per * 2} 倍` },
-    smokeBomb: { school: 'smoke', name: '煙霧彈', max: 2, per: 1, desc: () => '一下被打掉 10% 以上的血時放出一團煙' },
-    dodge: { school: 'smoke', name: '身法', max: 3, per: 0.08, desc: b => `${pct(b.per)} 機率閃過攻擊` },
-    quickHide: { school: 'smoke', name: '遁形', max: 3, per: 4, desc: b => `危急遁形的冷卻 -${b.per} 秒` },
-    longHide: { school: 'smoke', name: '藏鋒', max: 3, per: 0.5, desc: b => `每次隱身多 ${b.per} 秒` },
-    bounty: { school: 'intel', name: '懸賞', max: 3, per: 0.3, desc: b => `目標的賞金 +${pct(b.per)}` },
-    earlyMark: { school: 'intel', name: '眼線', max: 1, per: 360, desc: () => '目標挑你身邊的怪標，不用跑去找' },
-    trashLoot: { school: 'intel', name: '順手牽羊', max: 3, per: 0.15, desc: b => `雜兵的經驗 +${pct(b.per)}` },
-    spoils: { school: 'intel', name: '戰利品', max: 2, per: 0.08, desc: b => `目標倒下時你回 ${pct(b.per)} 血` },
-    oldMan: { school: 'intel', name: '山中老人', legendary: true, max: 1, per: 3, desc: b => `目標倒下時，牠身邊 ${b.per} 隻怪倒戈成為你的影子` },
-    pillowDagger: { school: 'assassination', name: '枕邊匕首', legendary: true, max: 1, per: 160, desc: () => '目標被標記的那一刻起，牠身邊的怪攻擊力下降' },
-    boomerangKnife: { school: 'assassination', name: '回旋飛刀', legendary: true, max: 1, per: 1, desc: () => '飛刀命中後，彈到附近再打一隻' },
-    fidai: { school: 'smoke', name: '菲達伊', legendary: true, max: 1, per: 0.5, desc: b => `隱身時移速 +${pct(b.per)}，隱身中的飛刀傷害 ×${FIDAI_KNIFE}` },
-    // 迷魂毒：疊層要時間，所以要挑一隻大的一直射；換來的是牠在怪堆裡替你打
-    madVenom: { school: 'venomschool', name: '迷魂毒', legendary: true, max: 1, per: MAD_TIME, desc: b => `毒疊到 ${MAD_STACKS} 層的怪發瘋 ${b.per} 秒，改打身邊的怪（首領不會）` },
-    plagueCloud: { school: 'venomschool', name: '瘟疫毒霧', legendary: true, max: 1, per: 1, desc: () => '毒死的怪炸出一團毒霧，霧裡的怪全部中毒' },
-    // 移形換影：影子變成刺客的傳送點，影子養在目標附近就能一直貼身伏擊
-    shadowSwap: { school: 'shadowschool', name: '移形換影', legendary: true, max: 1, per: SWAP_EVERY, desc: b => `影子撲向目標；每 ${b.per} 秒你和最近目標的影子換位，拿到伏擊` },
-    shadowBurst: { school: 'shadowschool', name: '影爆', legendary: true, max: 1, per: 1, desc: () => '影子時間到消失時炸開，炸傷身邊的怪' },
-    // ---- 雙流派傳說 ----
-    poisonAmbush: { school: DUO_SCHOOL, duo: ['assassination', 'venomschool'], name: '淬毒匕首', legendary: true, max: 1, per: 1, desc: () => '伏擊的那一刀把毒直接疊滿' },
-    smokeShades: { school: DUO_SCHOOL, duo: ['shadowschool', 'smoke'], name: '煙中影', legendary: true, max: 1, per: 1, desc: () => '每放出一團煙，煙裡就站起一個影子' },
-    bountyChain: { school: DUO_SCHOOL, duo: ['intel', 'assassination'], name: '連環懸賞', legendary: true, max: 1, per: 1, desc: () => '目標一倒下，馬上標記下一個（不用等）' },
-});
-const RES_MARKED_TAKEN = 1.3;
-// 菲達伊：隱身中的飛刀都乘這個（不延長隱身：隱身時間疊太長，怪又都不理刺客了）
-const FIDAI_KNIFE = 2;
-const RES_CORRODE_TAKEN = 1.2;
-const RES_VANISH_CHANCE = 0.3, RES_VANISH_TIME = 1.5, RES_VANISH_CD = 8;
-const SMOKE_RADIUS = 70, SMOKE_TIME = 4, SMOKE_SLOW = 0.5, SMOKE_HIT = 0.1;
-const DAGGER_EVERY = 1;
+// ---------- 劇毒（帶著怪繞圈） ----------
+// 毒：每層每秒傷害、一層持續幾秒、最多幾層。不跟著波數長：成長全看劇毒流派的卡
+const POISON = { dps: 15, time: 3, maxStacks: 5, tick: 0.5 };
+// 毒跡：每走 gap 留一點、留 life 秒、半寬 width；站在上面的怪每 tick 秒疊一層
+const TRAIL = { gap: 10, life: 3, width: 18 };
+// 毒爆：毒疊滿的怪炸開，radius 內的怪挨 mult 倍「這隻每秒毒傷」、各疊 stacks 層；同一隻 cd 秒內不再爆。
+// delay：一隻一隻接著爆（看得出是連鎖，也不會一格裡遞迴爆整片）
+const TOXIC_BURST = { radius: 55, mult: 2, stacks: 2, cd: 3, delay: 0.12 };
+// 傳染：毒死的怪把毒傳給身邊幾隻（每張 per 隻）
+const SPREAD = { radius: 70, per: 2 };
+// 腐蝕（稀有）：站在毒跡上的怪受到你的傷害乘這個
+const CORRODE_TAKEN = 1.3;
+// 畫地為牢（傳說）：毒跡繞回 close 以內、圈起來的面積夠大，圈裡的怪毒疊滿、定住 root 秒
+const CAGE = { close: 26, minPoints: 14, minArea: 6000, root: 1.2, cd: 1.2 };
+// 迷魂毒（傳說）：疊到 MAD_STACKS 層發瘋幾秒、同一隻多久才能再瘋（倒戈的機制在 src/necro-skills.js 的 turnMonster）
+const MAD_TIME = 3, MAD_COOLDOWN = 2, MAD_STACKS = 4;
+
+// ---------- 影（影子替你去殺，你躲遠） ----------
+// 追獵：影子在 range 內看到目標就撲過去，遠於 near 時用 dash 倍速衝（要小於召喚物丟掉目標的距離，不然撲一下就放掉）
+const SHADOW_HUNT = { range: 230, near: 60, dash: 2.6 };
+// 影刃：你丟飛刀時，每個影子朝 range 內最近的怪丟一把，傷害是影子攻擊的 share
+const SHADOW_KNIFE = { range: 170, share: 0.6 };
+// 替身：每 every 秒（每張快 step 秒），range 內的影子替你擋下一次攻擊（那個影子散掉）
+const SHADOW_GUARD = { every: 10, step: 2, range: 130 };
+// 影爆：影子倒下時炸開，radius 內的怪挨影子攻擊的 mult 倍（每張多 multPer 倍）
+const SHADOW_BURST = { radius: 50, mult: 3, multPer: 1.5, time: 0.45, ease: 2 };
+// 影縛：影子打中的怪被纏住 base 秒（每張多 per 秒）；首領纏不住，改成那一下多挨 bossMult 倍
+const SHADOW_BIND = { base: 0.5, per: 0.25, bossMult: 1.5 };
+// 山中老人（傳說）：目標倒下時身邊 per 隻倒戈成影子，存在 life 秒
+const OLD_MAN_LIFE = 15;
+// 百鬼夜行（傳說）：每次隱身，每個影子化成一道鬼影朝目標飛去再飛回，路上 width 內的怪挨影子攻擊的 mult 倍
+const NIGHT_PARADE = { mult: 4, width: 20, speed: 620, reach: 320 };
+
+// ---------- 煙霧（進出煙團，打帶跑） ----------
+// 煙霧彈：每 every 秒在腳下炸一團（開打 first 秒後第一團），存在 life 秒、半徑 radius；煙裡的怪緩速 slow、看不到你。
+// 煙還在時走出去，之後 strikeKeep 秒內的飛刀是「煙中殺」：每把 ×strike（只有一輪的話打首領時太少，進出煙的節奏撐不起一派）
+// 煙只讓怪變慢、不讓怪看不到你：煙每 4 秒多炸一團、一團留 5 秒多，身邊幾乎一直有煙，
+// 煙裡的怪看不到的話等於常態安全（見 heroHidden 那段）。保命交給閃光彈（暈）、身法（閃）、金蟬脫殼（斗篷）
+const SMOKE = { every: 7, first: 1.5, life: 4, radius: 70, slow: 0.5, strike: 3, strikeKeep: 2 };
+// 閃光彈：煙霧彈炸開時暈住煙裡的怪 base 秒（每張多 per 秒）；首領暈不住，改成挨 bossMult 把飛刀
+const FLASH = { base: 0.6, per: 0.3, bossMult: 3 };
+// 金蟬脫殼（稀有）：煙還在時走出去，原地留下一件空斗篷 life 秒，radius 內的怪改去打它
+const DECOY = { life: 3, radius: 170 };
+// 菲達伊（傳說）：隱身或在煙裡時，穿過的怪被割喉，每隻一刀（伏擊的傷害），同一隻 cd 秒一次
+const FIDAI = { reach: 8, cd: 1.5 };
+
+// 雙流派「毒煙」：煙裡的怪每 tick 秒疊一層毒
+// 雙流派「煙中影」：每團煙站起一個影子，煙散了再多留 extra 秒
+const SMOKE_SHADE_EXTRA = 2;
+
 const ROGUE_ACHV = { targets: 100, waveTargets: 5, shadows: 6 };
 // 目標優先：首領 > 精英 > 這幾種會幫別人的怪 > 血最多的
 const TARGET_PRIORITY = { WitchDoctor: 1, GravePriest: 1, Tombstone: 1, Assassin: 1 };
 
+// ---------- 四個流派：四種走位 ----------
+Object.assign(SCHOOLS, {
+    assassination: { name: '暗殺', icon: 'assassination', color: '#FFE57F', rareFx: [{ name: '連環處決', desc: `處決一隻，就朝附近血最少的怪甩出一把刀；夠低就再處決，一路連下去` }] },
+    venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581', rareFx: [{ name: '腐蝕', desc: `站在毒跡上的怪被腐蝕：受到你的傷害 ×${CORRODE_TAKEN}` }] },
+    shadowschool: { name: '影', img: 'rogue.webp', color: '#B39DDB', rareFx: [{ name: '千面', desc: '你脫身、隱身時，所有影子下一擊也是伏擊' }] },
+    smoke: { name: '煙霧', icon: 'smoke', color: '#B0BEC5', rareFx: [{ name: '金蟬脫殼', desc: `煙還在時走出去，原地留下一件空斗篷，身邊的怪改去打它 ${DECOY.life} 秒` }] },
+});
+Object.assign(GROWTH_KINDS, {
+    knifePower: { compound: true, text: () => `飛刀傷害 +${pct(SUMMON_STAT_STEP)}` },
+    poisonPower: { compound: true, text: () => `毒傷 +${pct(SUMMON_STAT_STEP)}` },
+    trailTime: { text: v => `毒跡多留 ${pct(v)}` },
+    smokePower: { compound: true, text: () => `煙中殺、伏擊傷害 +${pct(SUMMON_STAT_STEP)}` },
+    strikeTime: { text: v => `煙中殺多 ${v} 秒` },
+});
+Object.assign(BLESSINGS, {
+    // ---- 暗殺：追著目標殺 ----
+    fanKnife: { school: 'assassination', name: '扇刀', max: 3, per: 1, desc: b => `每次多丟 ${b.per} 把飛刀` },
+    executeUp: { school: 'assassination', name: '收割', max: 3, per: 0.05, desc: b => `處決門檻 +${pct(b.per)}` },
+    ambushPower: { school: 'assassination', name: '暗刃', max: 3, per: 1, desc: b => `伏擊多打 ${b.per} 倍` },
+    manhunt: { school: 'assassination', name: '追緝', max: 3, per: 1.5, desc: b => `目標倒下後，快 ${b.per} 秒標下一個`,
+        totalDesc: () => `目標倒下後 ${markDelay()} 秒就標下一個` },
+    deathBurst: { school: 'assassination', name: '斷魂刀', max: 3, per: DEATH_BURST.per,
+        desc: b => bl('deathBurst') ? `多炸出 ${b.per} 把` : `目標倒下時，屍體炸出一圈 ${DEATH_BURST.base} 把飛刀（每把 ${DEATH_BURST.mult} 倍、貫穿）`,
+        totalDesc: () => `目標倒下時炸出 ${deathBurstCount()} 把飛刀` },
+    // ---- 劇毒：帶著怪繞圈（第一張學會毒跡） ----
+    venomKnife: { school: 'venomschool', name: '淬毒', max: 3, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
+        totalDesc: () => `飛刀命中疊 ${bl('venomKnife')} 層毒` },
+    poisonStacks: { school: 'venomschool', name: '層層疊毒', max: 3, per: 2, desc: b => `毒層上限 +${b.per}` },
+    poisonSlow: { school: 'venomschool', name: '麻痺', max: 3, per: 0.15, desc: b => `中毒的怪緩速 ${pct(b.per)}` },
+    poisonSpread: { school: 'venomschool', name: '傳染', max: 3, per: SPREAD.per, desc: b => `毒死的怪把毒傳給身邊 ${b.per} 隻` },
+    toxicBurst: { school: 'venomschool', name: '毒爆', max: 3, per: 1, desc: b => bl('toxicBurst') ? `毒爆多 ${b.per} 倍傷害` : `毒疊滿的怪炸開、毒清空重疊：炸傷身邊、身邊的怪各疊 ${TOXIC_BURST.stacks} 層（會連鎖）`,
+        totalDesc: () => `毒疊滿的怪炸開（${toxicBurstMult()} 倍）` },
+    // ---- 影：影子替你去殺 ----
+    shadowHunt: { school: 'shadowschool', name: '追獵', max: 3, per: 0.5, desc: b => bl('shadowHunt') ? `影子打目標再 +${pct(b.per)}` : `影子撲向目標，打目標傷害 +${pct(b.per)}`,
+        totalDesc: b => `影子撲向目標，打目標傷害 +${pct(b.per * bl('shadowHunt'))}` },
+    shadowKnife: { school: 'shadowschool', name: '影刃', max: 2, per: 1, desc: b => bl('shadowKnife') ? `影子多丟 ${b.per} 把` : '你丟飛刀時，每個影子也朝身邊的怪丟一把',
+        totalDesc: () => `你丟飛刀時，每個影子丟 ${bl('shadowKnife')} 把` },
+    shadowGuard: { school: 'shadowschool', name: '替身', max: 3, per: SHADOW_GUARD.step, desc: b => bl('shadowGuard') ? `快 ${b.per} 秒` : `每 ${SHADOW_GUARD.every} 秒，身邊的影子替你擋下一次攻擊`,
+        totalDesc: () => `每 ${guardEvery()} 秒，影子替你擋一次攻擊` },
+    shadowBurst: { school: 'shadowschool', name: '影爆', max: 3, per: SHADOW_BURST.multPer, desc: b => bl('shadowBurst') ? `影爆多 ${b.per} 倍` : '影子倒下時炸開，炸傷身邊的怪',
+        totalDesc: () => `影子倒下時炸開（${shadowBurstMult()} 倍）` },
+    shadowBind: { school: 'shadowschool', name: '影縛', max: 3, per: SHADOW_BIND.per, desc: b => bl('shadowBind') ? `多纏 ${b.per} 秒` : `影子打中的怪被纏住 ${SHADOW_BIND.base} 秒（首領改成多挨傷害）`,
+        totalDesc: () => `影子打中的怪被纏住 ${bindTime()} 秒` },
+    // ---- 煙霧：打帶跑（第一張學會煙霧彈） ----
+    smokeBomb: { school: 'smoke', name: '連環彈', max: 3, per: 0.15, desc: b => `煙霧彈間隔 -${pct(b.per)}`,
+        totalDesc: () => `每 ${roundTo1(smokeEvery())} 秒一團煙` },
+    flashBang: { school: 'smoke', name: '閃光彈', max: 3, per: FLASH.per, desc: b => bl('flashBang') ? `多暈 ${b.per} 秒` : `煙霧彈炸開時一道強光，暈住煙裡的怪 ${FLASH.base} 秒（首領改成挨傷害）`,
+        totalDesc: () => `煙霧彈炸開時暈住煙裡的怪 ${roundTo1(flashTime())} 秒` },
+    dodge: { school: 'smoke', name: '身法', max: 3, per: 0.08, desc: b => `${pct(b.per)} 機率閃過攻擊` },
+    longHide: { school: 'smoke', name: '藏鋒', max: 3, per: 0.5, desc: b => `怪追丟你、隱身、每團煙都多 ${b.per} 秒` },
+    smokeKnife: { school: 'smoke', name: '煙中刀', max: 3, per: 1, desc: b => `在煙裡丟的飛刀彈到 ${b.per} 隻別的怪` },
+    // ---- 傳說 ----
+    boomerangKnife: { school: 'assassination', name: '回旋飛刀', legendary: true, max: 1, per: 1, desc: () => '飛刀飛到盡頭再飛回你手上，來回都貫穿' },
+    deathMark: { school: 'assassination', name: '死亡宣告', legendary: true, max: 1, per: DEATH_MARK.hp, desc: b => `目標血量低於 ${pct(b.per)} 就處決（首領低於 ${pct(DEATH_MARK.boss)}）` },
+    // 迷魂毒：疊層要時間，所以要挑一隻大的一直射；換來的是牠在怪堆裡替你打
+    madVenom: { school: 'venomschool', name: '迷魂毒', legendary: true, max: 1, per: MAD_TIME, desc: b => `毒疊到 ${MAD_STACKS} 層的怪發瘋 ${b.per} 秒，改打身邊的怪（首領不會）` },
+    // 畫地為牢：繞圈的走法推到底 —— 毒跡把怪群圈起來，圈裡整片毒滿、定住
+    cage: { school: 'venomschool', name: '畫地為牢', legendary: true, max: 1, per: CAGE.root, desc: () => '毒跡繞成一圈時，圈裡的怪毒疊滿、定住' },
+    oldMan: { school: 'shadowschool', name: '山中老人', legendary: true, max: 1, per: 3, desc: b => `目標倒下時，牠身邊 ${b.per} 隻怪倒戈成為你的影子` },
+    nightParade: { school: 'shadowschool', name: '百鬼夜行', legendary: true, max: 1, per: NIGHT_PARADE.mult, desc: () => '每次脫身、隱身，每個影子化成鬼影朝目標飛去再飛回，貫穿路上的怪' },
+    // 菲達伊：脫身、隱身變成「衝進怪堆的時間」—— 穿過去的怪全部被割喉（主角自己走，招式不位移主角）
+    fidai: { school: 'smoke', name: '菲達伊', legendary: true, max: 1, per: 1, desc: () => '脫身、隱身或在煙裡時，你穿過的怪被割喉（伏擊的傷害）' },
+    chainSmoke: { school: 'smoke', name: '連環煙', legendary: true, max: 1, per: 1, desc: () => '煙中殺打倒怪時，那裡再炸一團煙' },
+    // ---- 雙流派傳說（兩派都學會才出） ----
+    poisonAmbush: { school: DUO_SCHOOL, duo: ['assassination', 'venomschool'], name: '淬毒匕首', legendary: true, max: 1, per: 1, desc: () => '伏擊的那一刀把毒直接疊滿' },
+    smokeShades: { school: DUO_SCHOOL, duo: ['shadowschool', 'smoke'], name: '煙中影', legendary: true, max: 1, per: 1, desc: () => '每團煙裡站起一個影子' },
+    toxicSmoke: { school: DUO_SCHOOL, duo: ['venomschool', 'smoke'], name: '毒煙', legendary: true, max: 1, per: 1, desc: () => '煙霧彈變成毒煙，煙裡的怪一直疊毒' },
+});
+const roundTo1 = x => Math.round(x * 10) / 10;
+function markDelay() { return Math.max(0.5, ROGUE.markDelay - blessVal('manhunt')); }
+function deathBurstCount() { return DEATH_BURST.base + DEATH_BURST.per * Math.max(0, bl('deathBurst') - 1); }
+function toxicBurstMult() { return TOXIC_BURST.mult + Math.max(0, bl('toxicBurst') - 1); }
+function guardEvery() { return SHADOW_GUARD.every - SHADOW_GUARD.step * Math.max(0, bl('shadowGuard') - 1); }
+function shadowBurstMult() { return SHADOW_BURST.mult + SHADOW_BURST.multPer * Math.max(0, bl('shadowBurst') - 1); }
+function bindTime() { return SHADOW_BIND.base + SHADOW_BIND.per * Math.max(0, bl('shadowBind') - 1); }
+function smokeEvery() { return SMOKE.every * (1 - BLESSINGS.smokeBomb.per) ** bl('smokeBomb'); }
+function flashTime() { return FLASH.base + FLASH.per * Math.max(0, bl('flashBang') - 1); }
+
 Object.assign(UNIT_TYPES, {
-    Knives: { cfg: () => CONFIG.knives, Cls: () => null, name: '飛刀', img: iconDataUrl('critChance'), upgradeOnly: true },
-    Venom: { cfg: () => CONFIG.venom, Cls: () => null, name: '毒', img: iconDataUrl('venomschool'), upgradeOnly: true },
     Shadow: {
-        school: 'shadowschool', card: { cap: 1, capPer: 1, every: 6 },
+        school: 'shadowschool', card: { cap: 2, capPer: 1, every: 6 },
         cfg: () => CONFIG.shadowClone, Cls: () => ShadowClone, name: '影', img: 'rogue.webp', face: [50, 8, 150],
     },
 });
@@ -156,56 +228,79 @@ Object.assign(UNIT_TYPES, {
 CLASSES.rogue = {
     name: '刺客', title: '阿拉穆特之影', portrait: 'rogue.webp', tagline: '潛進怪堆，刺殺標記的目標',
     unlock: 'elite500',
-    // 戰力大多在飛刀、毒的等級上（以前一波練一級），跟著主角升得比召喚類快
-    unitLevelPerHero: 0.7,
-    cards: ['Knives', 'Venom', 'Shadow'], schools: ['assassination', 'venomschool', 'shadowschool', 'smoke', 'intel', 'soul'],
+    // 成長全看卡片（同亡靈法師）：主角升級不加數值、飛刀與毒不跟著波數長，每張卡只強化卡上寫的東西
+    cardGrowth: true,
+    startCards: [],
+    cards: ['Shadow'], schools: ['assassination', 'venomschool', 'shadowschool', 'smoke', 'soul'],
+    schoolLearn: {
+        venomschool: { name: '毒跡', text: `走過的地方留下一條毒，踩到的怪一層層中毒：帶著怪繞圈` },
+        smoke: { name: '煙霧彈', text: `每 ${SMOKE.every} 秒腳下炸一團煙，煙裡的怪變慢；煙還在時走出去，${SMOKE.strikeKeep} 秒內飛刀 ×${SMOKE.strike}` },
+    },
+    // 暗殺、煙霧站在前線：每張加血（升級不加血）。劇毒的成長是毒跡留得更久，影的成長是影子本身
+    schoolGrowth: {
+        assassination: { knifePower: true, maxHp: 10 },
+        venomschool: { poisonPower: true, trailTime: 0.08 },
+        // 煙不跟著變大：變大的話點滿後煙一團疊一團、走不出去，煙中殺反而打不出來
+        smoke: { smokePower: true, strikeTime: 0.15, maxHp: 10 },
+    },
     metaUpgrades: {
-        longHide: { icon: 'longHide', name: '隱身時間', max: 5, per: 0.4, costBase: 30, desc: m => `每次隱身 +${m.per} 秒`, total: (m, lv) => `+${(m.per * lv).toFixed(1)} 秒` },
+        summonHp: META_SUMMON_HP,
+        longHide: { icon: 'longHide', name: '脫身時間', max: 5, per: 0.4, costBase: 30, desc: m => `怪追丟你、隱身 +${m.per} 秒`, total: (m, lv) => `+${(m.per * lv).toFixed(1)} 秒` },
         ambushPower: { icon: 'ambushPower', name: '伏擊傷害', max: 5, per: 0.3, costBase: 30, desc: m => `伏擊多打 ${m.per} 倍`, total: (m, lv) => `+${(m.per * lv).toFixed(1)} 倍` },
         executeUp: { icon: 'executeUp', name: '處決門檻', max: 5, per: 0.02, costBase: 35, desc: m => `處決門檻 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
+        // 解鎖傳說（unlock）：最破格的幾張要買了才會出現在卡池（同亡靈法師）
+        unlockDeathMark: { icon: 'deathMark', name: '死亡宣告', unlock: 'deathMark', max: 1, per: 1, costBase: 200, desc: () => '傳說「死亡宣告」加入卡池' },
+        unlockNightParade: { icon: 'nightParade', name: '百鬼夜行', unlock: 'nightParade', max: 1, per: 1, costBase: 150, desc: () => '傳說「百鬼夜行」加入卡池' },
+        unlockChainSmoke: { icon: 'chainSmoke', name: '連環煙', unlock: 'chainSmoke', max: 1, per: 1, costBase: 150, desc: () => '傳說「連環煙」加入卡池' },
     },
     hero: { imageName: 'rogue', baseHealth: ROGUE.baseHealth, moveSpeed: ROGUE.moveSpeed },
     attack: (p, dt) => rogueKnives(p, dt),
     update: (dt) => rogueUpdate(dt),
     reset: () => { gameState.rogue = newRogueState(); },
-    heroHidden: () => rogueState().hideT > 0 || inSmoke(gameState.player.pos),
-    onUpgrade: () => {
-        const p = gameState.player, gain = Math.max(1, Math.round(ROGUE.baseHealth * ROGUE.trainHp));
-        p.maxHealth += gain;
-        p.currentHealth += gain;
+    // 煙不算隱身：站在煙裡就隱身的話全場的怪都不理你，自動遊玩量到七八成時間怪都看不到主角，局外不點也過得了。
+    // 隱身只有保命（遁形、斬首之後）；刺殺得手是脫身（怪追丟去砍殘影），不是隱身
+    heroHidden: () => rogueState().hideT > 0,
+    // 暗殺、煙霧每張卡加血（煙霧第一張是學會煙霧彈，不加）：拿到當下就加上去、補滿那一截
+    onPick: (id) => {
+        const s = BLESSINGS[id].school, g = CLASSES.rogue.schoolGrowth[s];
+        if (!g || !g.maxHp || (CLASSES.rogue.schoolLearn[s] && schoolPoints(s) <= 1)) return;
+        const p = gameState.player;
+        p.maxHealth += g.maxHp;
+        p.currentHealth += g.maxHp;
     },
-    heroSpeedMult: () => rogueState().hideT > 0 ? 1 + ROGUE.hideSpeed + (bl('fidai') ? BLESSINGS.fidai.per : 0) : 1,
+    heroSpeedMult: () => slipping() ? 1 + ROGUE.hideSpeed : 1,
     heroAlpha: () => rogueState().hideT > 0 ? 0.45 : 1,
     drawHeroUnder: (ctx, p) => drawRogueStealthGround(ctx, p),
     heroDamageTakenMult: () => {
-        if (Math.random() < blessVal('dodge')) { const p = gameState.player; spawnFloatText(p.pos.x, p.pos.y - 30, '閃', '#B0BEC5', 12, 0.5); return 0; }
+        const p = gameState.player;
+        if (Math.random() < blessVal('dodge')) { spawnFloatText(p.pos.x, p.pos.y - 30, '閃', '#B0BEC5', 12, 0.5); return 0; }
+        if (shadowGuardBlock(p)) return 0;
         return 1;
     },
-    // 被打不會打斷隱身（隱身是殺出來的獎勵，時間到才現身）。血掉到三成半以下自動遁形；稀有祝福「迷蹤」被打中有機會隱身
-    onHeroHurt: (lostFrac) => {
+    // 被打不會打斷隱身（隱身是殺出來的獎勵，時間到才現身）。血掉到三成半以下自動遁形
+    onHeroHurt: () => {
         const r = rogueState(), p = gameState.player;
         if (p.isAlive && p.currentHealth < p.maxHealth * ROGUE.panicHp && r.panicT <= 0) {
-            r.panicT = Math.max(4, ROGUE.panicCd - blessVal('quickHide'));
+            r.panicT = ROGUE.panicCd;
             enterHide(ROGUE.panicHide, '遁形');
         }
-        else if (rareLv('smoke') >= 2 && r.vanishT <= 0 && Math.random() < RES_VANISH_CHANCE) { r.vanishT = RES_VANISH_CD; enterHide(RES_VANISH_TIME); }
-        if (bl('smokeBomb') && lostFrac >= SMOKE_HIT) addSmoke(p.pos, SMOKE_TIME * bl('smokeBomb'));
     },
     soulMult: (m) => {
         const r = rogueState();
         if (r.targets.includes(m)) return 0;
         r.trashValue += m.soulValue();
-        return ROGUE.trashSouls * (1 + blessVal('trashLoot'));
+        return ROGUE.trashSouls;
     },
     onMonsterKill: (m) => { if (rogueState().targets.includes(m)) targetDown(m); },
-    onWaveStart: () => { const r = rogueState(); r.markT = 0; r.waveTargets = 0; r.firstTargetThisWave = true; },
-    relicChannelMult: () => rogueState().hideT > 0 ? RELIC_STEALTH_CHANNEL : 1,
+    onWaveStart: () => { const r = rogueState(); r.markT = 0; r.waveTargets = 0; r.smokeBombT = SMOKE.first; },
+    relicChannelMult: () => slipping() ? RELIC_STEALTH_CHANNEL : 1,
     // 封印寶棺開出「情報」：下一個目標賞金加倍（原本的靈魂照給）
     onRelic: (r) => {
         if (r.kind === 'coffin') { rogueState().intelBonus = true; spawnFloatText(r.x, r.y - 52, '情報：下一個目標賞金加倍', '#FFE082', 14, 1.6, 'intel'); }
         return false;
     },
     drawHero: (ctx, p) => drawRogueHud(ctx, p),
+    drawGround: (ctx) => drawRogueGround(ctx),
     drawWorld: (ctx) => drawRogueWorld(ctx),
     drawScreen: (ctx) => drawTargetPointers(ctx),
     saveExtra: () => ({ trashValue: rogueState().trashValue }),
@@ -217,7 +312,7 @@ CLASSES.rogue = {
             ['executeElite', '處刑人', '處決一隻精英怪', 30, () => !!gameState.run.flags.rogueExecElite],
             ['oneShot', '一擊必殺', '一刀打倒滿血的目標', 50, () => !!gameState.run.flags.rogueOneShot],
             ['ghost', '來無影', `一波內刺殺 ${ROGUE_ACHV.waveTargets} 個目標`, 40, () => rogueState().waveTargets >= ROGUE_ACHV.waveTargets],
-            ['shadows', '影武者', `同時有 ${ROGUE_ACHV.shadows} 個影子`, 50, () => gameState.units.Shadow.count >= ROGUE_ACHV.shadows],
+            ['shadows', '影武者', `同時有 ${ROGUE_ACHV.shadows} 個影子`, 50, () => gameState.summons.filter(s => s.isAlive && s instanceof ShadowClone).length >= ROGUE_ACHV.shadows],
         ],
     },
     ultimate: {
@@ -227,139 +322,163 @@ CLASSES.rogue = {
 };
 const RELIC_STEALTH_CHANNEL = 3;
 
-// targets：目前標記的目標（稀有祝福「死亡宣告」時兩個）；markT：下一次標記還要等幾秒；trashValue：上一個目標之後雜兵原本該給的靈魂
+// targets：目前標記的目標；markT：下一次標記還要等幾秒；trashValue：上一個目標之後雜兵原本該給的靈魂
+// smokeIn：上一格站在哪一團煙裡（走出去時那團還在，才算「走出煙」）；trail：毒跡的點；flyKnives：直線飛的刀（斷魂刀、回旋飛刀）
 function newRogueState() {
-    return { targets: [], markT: 0, trashValue: 0, knifeT: 0, hideT: 0, hideMax: 1, panicT: 0, vanishT: 0, ambush: false, smokes: [], poisoned: [], poisonT: 0,
-        daggerT: 0, waveTargets: 0, firstTargetThisWave: true, intelBonus: false, swapT: SWAP_EVERY };
+    return { targets: [], markT: 0, trashValue: 0, knifeT: 0, hideT: 0, hideMax: 1, slipT: 0, slipMax: 1, afterimages: [], lost: [], panicT: 0, ambush: false,
+        smokes: [], smokeBombT: SMOKE.first, smokeIn: null, smokeStrikeT: 0, strikeFresh: false, chainSmoked: false, decoys: [],
+        poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0,
+        flyKnives: [], guardT: 0, bound: [], dazed: [], waveTargets: 0, intelBonus: false };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
-function inSmoke(pos) { for (const s of rogueState().smokes) if (distanceSq(s, pos) <= SMOKE_RADIUS * SMOKE_RADIUS) return true; return false; }
-function knifeDamage() {
-    return ROGUE.knife.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + gameState.units.Knives.level * CONFIG.knives.upgradeBonus);
+function isBoss(m) { return m instanceof BossMonster; }
+function smokeRadius() { return SMOKE.radius; }
+function smokeAt(pos) {
+    const R = smokeRadius();
+    for (const s of rogueState().smokes) if (distanceSq(s, pos) <= R * R) return s;
+    return null;
 }
-// 隱身 dur 秒（藏鋒加秒）；已經在隱身就延長。剛消失的那一下：煙、「隱身」字、追著你的怪頭上冒問號
-const STEALTH_COLOR = '#B39DDB', STEALTH_DARK = '#311B92', LOST_RADIUS = 280, LOST_MAX = 6;
-function enterHide(dur, label = '隱身') {
+function knifeDamage() { return ROGUE.knife.damage * schoolGrowthMult('knifePower'); }
+function knifeCount() { return ROGUE.knife.count + bl('fanKnife'); }
+function ambushMult() { return (ROGUE.ambushMult + blessVal('ambushPower') + classMeta('ambushPower')) * schoolGrowthMult('smokePower'); }
+function smokeStrikeMult() { return SMOKE.strike * schoolGrowthMult('smokePower'); }
+function onTrail(m) { return m.onTrailUntil > worldTime; }
+// 刺客這邊的傷害（飛刀、毒、影子、割喉）打在怪身上前乘的：目標（標記看穿了破綻）、腐蝕
+function hitMult(m) {
+    return (rogueState().targets.includes(m) ? ROGUE.targetTaken : 1) * (rareLv('venomschool') >= 1 && onTrail(m) ? CORRODE_TAKEN : 1);
+}
+
+function hideTime(dur) { return dur + blessVal('longHide') + classMeta('longHide'); }
+// 脫身或隱身中（移速、遺跡讀條、菲達伊都看這個）
+function slipping() { const r = rogueState(); return r.hideT > 0 || r.slipT > 0; }
+// 正在追你的怪追丟 t 秒：頭上冒問號；decoy 是牠們轉去打的東西（殘影），沒有的話（隱身）牠們本來就找不到你
+function loseChasers(t, decoy) {
     const r = rogueState(), p = gameState.player;
-    const t = dur + blessVal('longHide') + classMeta('longHide');
+    monsterGrid.forEachInRadius(p.pos, LOST_RADIUS, m => {
+        // 正在逃（潰散）的不蓋掉
+        if (!m.isAlive || m.target !== p || isBoss(m) || m.tauntT > 0) return;
+        if (decoy) { m.tauntBy = decoy; m.tauntT = t; m.target = decoy; }
+        const cur = r.lost.find(l => l.m === m);
+        if (cur) cur.until = Math.max(cur.until, worldTime + t);
+        else r.lost.push({ m, until: worldTime + t });
+    });
+}
+// 刺殺得手：脫身。原地留一個殘影，正在追你的怪追丟、轉去砍它；外圍的怪照樣看得到你
+function slipAway(dur) {
+    const r = rogueState(), p = gameState.player, t = hideTime(dur);
+    r.slipT = Math.max(r.slipT, t);
+    r.slipMax = r.slipT;
+    const img = { isAlive: true, pos: { x: p.pos.x, y: p.pos.y }, life: t, max: t, face: p.facingDirection, takeDamage() {}, radius: p.radius };
+    r.afterimages.push(img);
+    loseChasers(t, img);
+    vanish('脫身');
+}
+// 隱身 dur 秒（藏鋒加秒）：怪看不到你。只有遁形、斬首；已經在隱身就延長
+function enterHide(dur, label = '隱身') {
+    const r = rogueState(), t = hideTime(dur);
     const fresh = r.hideT <= 0;
     r.hideT = Math.max(r.hideT, t);
     r.hideMax = r.hideT;
+    loseChasers(t, null);
+    if (fresh) vanish(label);
+    else r.ambush = true;
+}
+// 消失的那一下（脫身、隱身共用）：煙、字、伏擊備好、千面、百鬼夜行
+function vanish(label) {
+    const r = rogueState(), p = gameState.player;
     r.ambush = true;
-    if (!fresh) return;
     spawnParticles(p.pos.x, p.pos.y, '#7E57C2', 22, 110, 0.6, 4);
     spawnParticles(p.pos.x, p.pos.y, '#B0BEC5', 10, 60, 0.8, 5);
     spawnFloatText(p.pos.x, p.pos.y - 44, label, STEALTH_COLOR, 15, 1.1, 'smoke');
     Sfx.play('vanish');
-    let lost = 0;
-    monsterGrid.forEachInRadius(p.pos, LOST_RADIUS, m => {
-        if (lost >= LOST_MAX || !m.isAlive || m.target !== p || m instanceof BossMonster) return;
-        lost++;
-        spawnFloatText(m.pos.x, m.pos.y - (m.imageHeight || 30) * 0.5 - 6, '?', '#ECEFF1', 16, 1.0);
-    });
-    if (rareLv('smoke') >= 1) addSmoke(p.pos, SMOKE_TIME);
-    if (rareLv('shadowschool') >= 1) spawnShadow(p.pos.x, p.pos.y, gameState.units.Shadow.level, true);
-}
-
-// 一團煙；雙流派「煙中影」：煙裡站起一個影子
-function addSmoke(pos, life) {
-    rogueState().smokes.push({ x: pos.x, y: pos.y, life });
-    if (bl('smokeShades')) {
-        const a = Math.random() * Math.PI * 2, x = pos.x + Math.cos(a) * 20, y = pos.y + Math.sin(a) * 20;
-        spawnShadow(x, y, gameState.units.Shadow.level, true);
-        spawnParticles(x, y, '#B0BEC5', 10, 50, 0.6, 4);
-    }
+    // 千面：影子下一擊也是伏擊
+    if (rareLv('shadowschool') >= 1) for (const s of gameState.summons) if (s.isAlive && s instanceof ShadowClone) s.ambush = true;
+    if (bl('nightParade')) nightParade();
 }
 
 // ---------- 每格：潛行、目標、毒、煙 ----------
 function rogueUpdate(dt) {
     const r = rogueState(), p = gameState.player;
     if (!p) return;
-    // 隱身：時間到現身（現身時一小團煙）；隱身中回血、身邊冒紫煙
     if (r.panicT > 0) r.panicT -= dt;
-    if (r.vanishT > 0) r.vanishT -= dt;
+    if (r.guardT > 0) r.guardT -= dt;
+    if (r.cageCd > 0) r.cageCd -= dt;
+    // 隱身：時間到現身（現身時一小團煙）；隱身中回血、身邊冒紫煙
     if (r.hideT > 0) {
         r.hideT -= dt;
         p.currentHealth = Math.min(p.maxHealth, p.currentHealth + p.maxHealth * ROGUE.hideRegen * dt);
         if (Math.random() < dt * 14) spawnParticles(p.pos.x + (Math.random() - 0.5) * 20, p.pos.y + 8, '#5E35B1', 1, 18, 0.7, 3);
         if (r.hideT <= 0) { r.hideT = 0; spawnParticles(p.pos.x, p.pos.y, '#7E57C2', 10, 70, 0.4, 3); }
     }
+    if (r.slipT > 0) r.slipT = Math.max(0, r.slipT - dt);
+    for (let i = r.afterimages.length - 1; i >= 0; i--) {
+        const a = r.afterimages[i];
+        a.life -= dt;
+        if (a.life <= 0) { a.isAlive = false; spawnParticles(a.pos.x, a.pos.y, STEALTH_COLOR, 8, 50, 0.5, 3); r.afterimages.splice(i, 1); }
+    }
+    // 追丟的怪：時間到、死了、或被別的東西引走（逃跑、斗篷）就不再冒問號
+    r.lost = r.lost.filter(l => l.m.isAlive && l.until > worldTime && (!l.m.tauntBy || !(l.m.tauntT > 0) || r.afterimages.includes(l.m.tauntBy)));
     // 目標：死了或不見了就清掉，隔一下再標新的
     r.targets = r.targets.filter(t => t.isAlive);
-    const want = rareLv('assassination') >= 2 ? 2 : 1;
-    if (!gameState.betweenWaves && r.targets.length < want) {
+    if (!gameState.betweenWaves && r.targets.length < 1) {
         r.markT -= dt;
         if (r.markT <= 0) markTarget();
     }
-    // 枕邊匕首：目標身邊的怪攻擊力下降
-    if (bl('pillowDagger')) {
-        r.daggerT -= dt;
-        if (r.daggerT <= 0) {
-            r.daggerT = DAGGER_EVERY;
-            for (const t of r.targets) monsterGrid.forEachInRadius(t.pos, BLESSINGS.pillowDagger.per, m => { if (m.isAlive) m.weakenTimer = DAGGER_EVERY * 1.5; });
-        }
-    }
-    // 毒
     r.poisonT -= dt;
-    if (r.poisonT <= 0) { r.poisonT = POISON.tick; tickPoison(); }
-    if (bl('shadowSwap') && !gameState.betweenWaves) { r.swapT -= dt; if (r.swapT <= 0) tryShadowSwap(); }
-    // 煙：裡面的怪緩速
-    for (let i = r.smokes.length - 1; i >= 0; i--) {
-        const s = r.smokes[i];
-        s.life -= dt;
-        if (s.life <= 0) { r.smokes.splice(i, 1); continue; }
-        monsterGrid.forEachInRadius(s, SMOKE_RADIUS, m => { if (m.isAlive && distanceSq(m.pos, s) <= SMOKE_RADIUS * SMOKE_RADIUS) m.applySlow(SMOKE_SLOW, 0.3); });
-    }
+    if (r.poisonT <= 0) { r.poisonT = POISON.tick; r.trailTick++; trailPoisonTick(); tickPoison(); }
+    if (schoolLearned('venomschool')) updateTrail(p);
+    else r.trail.length = 0;
+    updateSmoke(dt, p);
+    updateFlyKnives(dt);
+    if (bl('fidai') && (slipping() || smokeAt(p.pos))) fidaiSlash(p);
+    for (const list of [r.bound, r.dazed]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].m.isAlive || list[i].until <= worldTime) list.splice(i, 1);
 }
 
 function markTarget() {
     const r = rogueState();
-    const eliteFirst = rareLv('intel') >= 1;
     let best = null, bestScore = -1;
-    // 眼線：只挑身邊的怪（身邊沒有才放寬到全場）
-    const p = gameState.player, nearSq = bl('earlyMark') && p ? BLESSINGS.earlyMark.per ** 2 : 0;
-    const nearOk = nearSq > 0 && gameState.monsters.some(m => m.isAlive && !m.stealthed && distanceSq(m.pos, p.pos) <= nearSq);
     for (const m of gameState.monsters) {
         if (!m.isAlive || m.stealthed || r.targets.includes(m)) continue;
-        if (nearOk && !(m instanceof BossMonster) && distanceSq(m.pos, p.pos) > nearSq) continue;
-        const score = (m instanceof BossMonster ? 1e6 : 0) + (m.isElite ? (eliteFirst ? 1e5 : 1e4) : 0) + (TARGET_PRIORITY[m.config.type] ? 5e3 : 0) + m.maxHealth;
+        const score = (isBoss(m) ? 1e6 : 0) + (m.isElite ? 1e4 : 0) + (TARGET_PRIORITY[m.config.type] ? 5e3 : 0) + m.maxHealth;
         if (score > bestScore) { bestScore = score; best = m; }
     }
     if (!best) return;
     r.targets.push(best);
     best.markedFullHp = best.currentHealth >= best.maxHealth;
-    r.markT = ROGUE.markDelay;
+    r.markT = markDelay();
     spawnFloatText(best.pos.x, best.pos.y - 30, '目標', ROGUE_MARK_COLOR, 14, 1.2, 'assassination');
     Sfx.play('mark');
 }
 function targetDown(m) {
-    const r = rogueState(), p = gameState.player;
-    const bounty = Math.max(ROGUE.bountyMin, Math.round(r.trashValue * ROGUE.bountyShare * (1 + blessVal('bounty')) * (r.intelBonus ? 2 : 1) * runMods().soulMult * (1 + metaVal('soulAffinity'))));
+    const r = rogueState();
+    const bounty = Math.max(ROGUE.bountyMin, Math.round(r.trashValue * ROGUE.bountyShare * (r.intelBonus ? 2 : 1) * runMods().soulMult * (1 + metaVal('soulAffinity'))));
     r.trashValue = 0; r.intelBonus = false;
     dropSouls(m.pos.x, m.pos.y, bounty);
     spawnFloatText(m.pos.x, m.pos.y - 34, `刺殺 +${formatNumberK(bounty)}`, '#FFD54F', 16, 1.6, 'assassination');
     stats().rogueTargets = (stats().rogueTargets || 0) + 1;
     r.waveTargets++;
     if (m.markedFullHp && m.lastHitWasOneShot) gameState.run.flags.rogueOneShot = true;
-    if (bl('spoils') && p) p.currentHealth = Math.min(p.maxHealth, p.currentHealth + p.maxHealth * blessVal('spoils'));
-    if (rareLv('intel') >= 2 && r.firstTargetThisWave) { gameState.relicDrafts++; spawnFloatText(m.pos.x, m.pos.y - 52, '祝福 +1', '#FFD54F', 16, 1.6, 'draft'); }
-    r.firstTargetThisWave = false;
+    if (bl('deathBurst')) deathBurst(m.pos);
     // 身邊的怪潰散逃跑（山中老人：其中幾隻倒戈成影子）
     let turned = 0;
     monsterGrid.forEachInRadius(m.pos, ROGUE.fearRadius, o => {
         // 竊賊不倒戈：倒戈就憑空消失、大把經驗跟著沒了
-        if (!o.isAlive || o === m || o instanceof BossMonster || o instanceof ThiefMonster) return;
-        if (bl('oldMan') && turned < BLESSINGS.oldMan.per) { turned++; o.isAlive = false; spawnShadow(o.pos.x, o.pos.y, gameState.units.Shadow.level, true); return; }
+        if (!o.isAlive || o === m || isBoss(o) || o instanceof ThiefMonster) return;
+        if (bl('oldMan') && turned < BLESSINGS.oldMan.per) {
+            turned++; o.isAlive = false;
+            spawnShadow(o.pos.x, o.pos.y, OLD_MAN_LIFE);
+            gameState.visualEffects.push(new DefectEffect(o.pos));
+            return;
+        }
         const dx = o.pos.x - m.pos.x, dy = o.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
         o.tauntBy = { isAlive: true, pos: { x: o.pos.x + dx / d * 400, y: o.pos.y + dy / d * 400 }, takeDamage() {} };
         o.tauntT = ROGUE.fearTime;
     });
+    if (turned) spawnFloatText(m.pos.x, m.pos.y - 56, '倒戈', STEALTH_COLOR, 14, 1.2, 'oldMan');
     addShake(5);
     Sfx.play('boss');
-    // 刺殺得手：消失；伏擊留給下一個目標
-    enterHide(ROGUE.killHide);
-    // 雙流派「連環懸賞」：不等，馬上標下一個
-    if (bl('bountyChain')) { r.markT = 0; spawnFloatText(m.pos.x, m.pos.y - 70, '連環懸賞', '#FFE082', 14, 1.2, 'bountyChain'); }
+    // 刺殺得手：脫身；伏擊留給下一個目標
+    slipAway(ROGUE.slip);
 }
 
 // ---------- 飛刀：一次射好幾隻，射程內的目標一定分到一把；伏擊只用在射向目標的那一把 ----------
@@ -369,29 +488,56 @@ SHAPE_SPRITES.knife = {
     len: 22, wid: 8, spin: 4, streak: 12,
     draw(g) {
         g.lineWidth = 1.6; g.strokeStyle = SHAPE_OUTLINE;
-        // 刀柄＋環
         g.fillStyle = '#4E342E';
         g.beginPath(); g.rect(-8, -1.6, 6, 3.2); g.fill(); g.stroke();
         g.strokeStyle = '#A1887F'; g.lineWidth = 0.9;
         for (const x of [-6.5, -4.8, -3.1]) { g.beginPath(); g.moveTo(x, -1.6); g.lineTo(x + 0.8, 1.6); g.stroke(); }
         g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
         g.beginPath(); g.arc(-9.6, 0, 1.8, 0, Math.PI * 2); g.stroke();
-        // 護手
         g.fillStyle = '#90A4AE';
         g.beginPath(); g.rect(-2.4, -3.2, 1.6, 6.4); g.fill(); g.stroke();
-        // 刀身：上緣直、下緣斜到刀尖
         g.fillStyle = '#ECEFF1';
         g.beginPath(); g.moveTo(-0.8, -2.4); g.lineTo(8, -2.4); g.lineTo(11, 0); g.lineTo(8, 2.4); g.lineTo(-0.8, 2.4); g.closePath(); g.fill(); g.stroke();
-        // 刀刃亮線
         g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.9;
         g.beginPath(); g.moveTo(0, -0.9); g.lineTo(8.5, -0.9); g.stroke();
     },
 };
-// 飛刀命中：處決、上毒、記爆擊。Projectile 打中時呼叫 owner.healFromDamage／onHit
-const rogueKnifeOwner = { healFromDamage() {}, onHit: (m) => knifeHit(m) };
+// 金刀：斷魂刀、連環處決甩出去的刀（刀身金色、刀柄黑），一眼分得出是「卡片給的刀」不是普通飛刀
+SHAPE_SPRITES.goldKnife = {
+    len: 24, wid: 9, spin: 0, streak: 16, streakColor: '#FFE57F', glow: '#FFD740',
+    draw(g) {
+        g.lineWidth = 1.6; g.strokeStyle = SHAPE_OUTLINE;
+        g.fillStyle = '#263238';
+        g.beginPath(); g.rect(-9, -1.8, 7, 3.6); g.fill(); g.stroke();
+        g.fillStyle = '#FFB300';
+        g.beginPath(); g.rect(-2.6, -3.6, 1.8, 7.2); g.fill(); g.stroke();
+        g.fillStyle = '#FFE57F';
+        g.beginPath(); g.moveTo(-0.8, -2.6); g.lineTo(9, -2.6); g.lineTo(12, 0); g.lineTo(9, 2.6); g.lineTo(-0.8, 2.6); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#FFFDE7'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(0, -1); g.lineTo(9.5, -1); g.stroke();
+    },
+};
+// 影刃：影子丟的刀是紫黑色、刀刃一道淡紫光
+SHAPE_SPRITES.shadowKnife = {
+    len: 20, wid: 7, spin: 5, streak: 12, streakColor: '#B39DDB',
+    draw(g) {
+        g.lineWidth = 1.5; g.strokeStyle = SHAPE_OUTLINE;
+        g.fillStyle = '#212121';
+        g.beginPath(); g.rect(-7, -1.5, 5, 3); g.fill(); g.stroke();
+        g.fillStyle = '#4527A0';
+        g.beginPath(); g.moveTo(-1.5, -2.2); g.lineTo(7, -2.2); g.lineTo(10, 0); g.lineTo(7, 2.2); g.lineTo(-1.5, 2.2); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#D1C4E9'; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(-0.5, -0.8); g.lineTo(7.5, -0.8); g.stroke();
+    },
+};
+const SHADOW_KNIFE_BOLT = { projectileSpeed: 480, projectileRadius: 3, projectileColor: '#B39DDB', boltStyle: 'shadowKnife' };
+const GOLD_KNIFE_BOLT = { projectileSpeed: 560, projectileRadius: 3, projectileColor: '#FFD740', boltStyle: 'goldKnife' };
+
 const rogueTargets = [];
+const KNIFE_SPREAD = 7, HIDE_REVEAL = 0.001;
 function rogueKnives(p, dt) {
     const r = rogueState(), K = ROGUE.knife;
+    if (r.smokeStrikeT > 0) r.smokeStrikeT -= dt;
     r.knifeT -= dt;
     if (r.knifeT > 0) return;
     const range = K.range, rSq = range * range;
@@ -400,94 +546,273 @@ function rogueKnives(p, dt) {
     if (!rogueTargets.length) return;
     rogueTargets.sort((a, b) => a.d - b.d);
     r.knifeT = K.interval;
-    const n = Math.min(rogueTargets.length, K.count);
+    const strike = r.smokeStrikeT > 0, inSmoke = !!smokeAt(p.pos);
+    // 這一輪的刀：煙中殺打倒怪時，連環煙在那裡再炸一團（每次走出煙只炸一團）
+    const owner = { strike, healFromDamage() {}, onHit: (m) => {
+        knifeHit(m);
+        if (owner.strike && !r.chainSmoked && !m.isAlive && bl('chainSmoke')) { r.chainSmoked = true; addSmoke(m.pos, '連環煙'); }
+    } };
+    // 一輪丟 knifeCount 把：先一隻分一把，怪比刀少時剩下的刀再從頭分（只剩首領時整輪都射牠）
+    const n = knifeCount(), len = rogueTargets.length;
     for (let i = 0; i < n; i++) {
-        const t = rogueTargets[i].m, isTarget = rogueTargets[i].d < 0;
-        let dmg = knifeDamage();
-        let crit = false;
-        // 伏擊：隱身換來的那一刀，留給目標
+        const t = rogueTargets[i % len].m, isTarget = rogueTargets[i % len].d < 0, lap = Math.floor(i / len);
+        let dmg = knifeDamage() * hitMult(t);
+        // 伏擊：刺殺得手（或隱身）換來的那一刀，留給目標
         if (r.ambush && isTarget) {
-            const mult = ROGUE.ambushMult + blessVal('ambushPower') + classMeta('ambushPower');
-            dmg *= mult * (1 + blessVal('critDamage'));
-            r.ambush = false; crit = true;
+            const mult = ambushMult();
+            dmg *= mult;
+            r.ambush = false;
+            // 伏擊出手就現身：隱身是「消失 → 換位 → 從暗處出手」那一段，不是常態（下一格冒現身的煙）
+            if (r.hideT > 0) r.hideT = Math.min(r.hideT, HIDE_REVEAL);
             if (bl('poisonAmbush')) t.ambushPoison = true;
             spawnFloatText(t.pos.x, t.pos.y - (t.imageHeight || 30) * 0.5 - 10, `伏擊 ×${+mult.toFixed(1)}`, ROGUE_MARK_COLOR, 16, 1.0, 'ambush');
+            spawnParticles(t.pos.x, t.pos.y, ROGUE_MARK_COLOR, 6, 60, 0.3, 2);
             Sfx.play('ambush');
         }
-        else if (Math.random() < blessVal('critChance')) { dmg *= 2 * (1 + blessVal('critDamage')); crit = true; }
-        if (r.hideT > 0 && bl('fidai')) dmg *= FIDAI_KNIFE;
-        if (r.targets.includes(t) && rareLv('assassination') >= 1) dmg *= RES_MARKED_TAKEN;
-        if (t.poisonStacks > 0 && rareLv('venomschool') >= 1) dmg *= RES_CORRODE_TAKEN;
+        if (strike) dmg *= smokeStrikeMult();
         t.lastHitWasOneShot = t.currentHealth >= t.maxHealth && dmg >= t.currentHealth;
+        if (bl('boomerangKnife')) { throwBoomerang(p.pos, t, dmg, owner); continue; }
         const pr = getProjectileFromPool();
-        pr.init(p.pos.x, p.pos.y - 6, t, ROGUE_KNIFE, dmg, rogueKnifeOwner, bl('boomerangKnife') ? BLESSINGS.boomerangKnife.per : 0, false);
+        // 同一隻分到第二把以上：出手點往兩側錯開，看得出是好幾把
+        const side = lap ? (lap % 2 ? 1 : -1) * Math.ceil(lap / 2) * KNIFE_SPREAD : 0, ang = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
+        pr.init(p.pos.x - Math.sin(ang) * side, p.pos.y - 6 + Math.cos(ang) * side, t, ROGUE_KNIFE, dmg, owner, inSmoke ? bl('smokeKnife') : 0, false);
         gameState.projectiles.push(pr);
-        if (crit) spawnParticles(t.pos.x, t.pos.y, ROGUE_MARK_COLOR, 6, 60, 0.3, 2);
     }
+    if (strike && r.strikeFresh) {
+        r.strikeFresh = false;
+        spawnFloatText(p.pos.x, p.pos.y - 46, `煙中殺 ×${+smokeStrikeMult().toFixed(1)}`, '#ECEFF1', 15, 0.9, 'smoke');
+        spawnParticles(p.pos.x, p.pos.y, '#CFD8DC', 12, 90, 0.5, 4);
+    }
+    if (bl('shadowKnife')) shadowVolley();
     Sfx.play('mageBolt');
 }
-function executeThreshold() { return ROGUE.execute + blessVal('executeUp') + classMeta('executeUp'); }
+function executeThreshold(m) {
+    const boss = isBoss(m);
+    let th = boss ? 0 : ROGUE.execute + blessVal('executeUp') + classMeta('executeUp');
+    if (bl('deathMark') && rogueState().targets.includes(m)) th = Math.max(th, boss ? DEATH_MARK.boss : DEATH_MARK.hp);
+    return th;
+}
+// 飛刀（含斷魂刀、回旋飛刀、連環處決的刀）打中之後：處決、上毒
 function knifeHit(m) {
-    if (m.isAlive && !(m instanceof BossMonster) && m.currentHealth < m.maxHealth * executeThreshold()) {
+    if (m.isAlive && m.currentHealth < m.maxHealth * executeThreshold(m)) {
+        const marked = rogueState().targets.includes(m), big = isBoss(m) || (marked && m.currentHealth >= m.maxHealth * (ROGUE.execute + blessVal('executeUp') + classMeta('executeUp')));
         if (m.isElite) gameState.run.flags.rogueExecElite = true;
         const x = m.pos.x, y = m.pos.y;
-        m.takeDamage(m.currentHealth + 1);
+        m.takeDamage(m.currentHealth * 10 + 1);
         spawnFloatText(x, y - 20, '處決', '#FFE57F', 12, 0.8);
-        if (rareLv('shadowschool') >= 2) spawnShadow(x, y, gameState.units.Shadow.level, true);
+        // 死亡宣告處決的（一般處決門檻以上、或首領）：頭上蓋一個大骷髏印
+        if (big && bl('deathMark')) { gameState.visualEffects.push(new DeathMarkEffect({ x, y }, m.imageWidth || 40)); addShake(6); Sfx.play('boss'); }
+        if (rareLv('assassination') >= 1) chainExecute({ x, y }, m);
     }
-    // 每一刀都上毒，0 級就有（同飛刀：修練是讓它更強，不是解鎖）。0 級才有毒的話開局完全看不到毒，玩家不知道這張卡在做什麼
-    if (m.isAlive) {
+    if (!m.isAlive) return;
+    const stacks = bl('venomKnife');
+    if (m.ambushPoison) {
         // 雙流派「淬毒匕首」：伏擊那一刀一次疊滿，綠毒整團炸開
-        if (m.ambushPoison) {
-            m.ambushPoison = false;
-            addPoison(m, poisonCap());
-            spawnParticles(m.pos.x, m.pos.y, POISON_GREEN, 18, 90, 0.5, 3);
-            addWorldFx({ kind: 'ring', x: m.pos.x, y: m.pos.y, r0: 6, r1: 34, life: 0.35, color: POISON_GREEN, width: 5 });
-        } else addPoison(m, 1);
+        m.ambushPoison = false;
+        addPoison(m, poisonCap());
+        spawnParticles(m.pos.x, m.pos.y, POISON_GREEN, 18, 90, 0.5, 3);
+        addWorldFx({ kind: 'ring', x: m.pos.x, y: m.pos.y, r0: 6, r1: 34, life: 0.35, color: POISON_GREEN, width: 5 });
+    } else if (stacks > 0) {
+        addPoison(m, stacks);
         spawnParticles(m.pos.x, m.pos.y - 4, POISON_GREEN, POISON_HIT_SPARKS, 50, 0.3, 2);
+    }
+}
+// 連環處決（稀有）：朝附近血量比例最低的怪甩出一把金刀，金鏈子從屍體連過去
+function chainExecute(from, dead) {
+    let best = null, bestK = Infinity;
+    monsterGrid.forEachInRadius(from, CHAIN_EXEC.range, o => {
+        if (!o.isAlive || o === dead || o.stealthed) return;
+        const k = o.currentHealth / o.maxHealth;
+        if (k < bestK) { bestK = k; best = o; }
+    });
+    if (!best) return;
+    const pr = getProjectileFromPool();
+    pr.init(from.x, from.y, best, GOLD_KNIFE_BOLT, knifeDamage() * CHAIN_EXEC.mult * hitMult(best), chainOwner, 0, false);
+    gameState.projectiles.push(pr);
+    gameState.visualEffects.push(new ChainLinkEffect(from, best));
+}
+const chainOwner = { healFromDamage() {}, onHit: (m) => knifeHit(m) };
+
+// ---------- 直線飛的刀：斷魂刀（往外炸）、回旋飛刀（飛出去再回來）。貫穿，同一把刀每隻只打一次（回程重算） ----------
+function deathBurst(pos) {
+    const n = deathBurstCount(), dmg = knifeDamage() * DEATH_BURST.mult, a0 = Math.random() * Math.PI;
+    for (let i = 0; i < n; i++) {
+        const a = a0 + i / n * Math.PI * 2;
+        rogueState().flyKnives.push({ x: pos.x, y: pos.y, vx: Math.cos(a) * DEATH_BURST.speed, vy: Math.sin(a) * DEATH_BURST.speed,
+            left: DEATH_BURST.range, dmg, pierce: DEATH_BURST.pierce, hit: new Set(), sprite: 'goldKnife', seed: i });
+    }
+    gameState.visualEffects.push(new DeathBurstEffect(pos));
+    Sfx.play('nova');
+}
+function throwBoomerang(from, t, dmg, owner) {
+    const dx = t.pos.x - from.x, dy = t.pos.y - from.y, d = Math.hypot(dx, dy) || 1;
+    rogueState().flyKnives.push({ x: from.x, y: from.y - 6, vx: dx / d * BOOMERANG.speed, vy: dy / d * BOOMERANG.speed,
+        left: ROGUE.knife.range * 1.1, dmg, pierce: Infinity, hit: new Set(), sprite: 'knife', seed: Math.random() * 6, boomerang: true, owner });
+}
+const FLY_HIT_R = 12;
+function updateFlyKnives(dt) {
+    const r = rogueState(), p = gameState.player;
+    for (let i = r.flyKnives.length - 1; i >= 0; i--) {
+        const k = r.flyKnives[i];
+        if (k.back) {
+            // 回程：追著刺客飛，碰到手就收回
+            const dx = p.pos.x - k.x, dy = p.pos.y - 6 - k.y, d = Math.hypot(dx, dy) || 1;
+            if (d < 14) { r.flyKnives.splice(i, 1); continue; }
+            k.vx = dx / d * BOOMERANG.returnSpeed; k.vy = dy / d * BOOMERANG.returnSpeed;
+        }
+        const step = Math.hypot(k.vx, k.vy) * dt;
+        k.x += k.vx * dt; k.y += k.vy * dt;
+        if (!k.back) {
+            k.left -= step;
+            if (k.left <= 0) {
+                if (k.boomerang) { k.back = true; k.hit.clear(); } else { r.flyKnives.splice(i, 1); continue; }
+            }
+        }
+        let done = false;
+        monsterGrid.forEachInRadius(k, FLY_HIT_R + 30, m => {
+            if (done || !m.isAlive || m.stealthed || k.hit.has(m)) return;
+            const rr = FLY_HIT_R + m.radius;
+            if (distanceSq(m.pos, k) > rr * rr) return;
+            k.hit.add(m);
+            m.takeDamage(k.dmg * hitMult(m));
+            spawnParticles(m.pos.x, m.pos.y, k.sprite === 'goldKnife' ? ROGUE_MARK_COLOR : '#CFD8DC', 3, 60, 0.25, 2);
+            if (k.owner) k.owner.onHit(m); else knifeHit(m);
+            if (--k.pierce <= 0) done = true;
+        });
+        if (done) r.flyKnives.splice(i, 1);
     }
 }
 
 // ---------- 毒 ----------
+const POISON_GREEN = '#76FF03', POISON_BUBBLE = '#CCFF90', POISON_BUBBLE_EDGE = '#1B5E20';
+const POISON_GLOW_BASE = 0.35, POISON_GLOW_PER_STACK = 0.07, POISON_GLOW_MAX = 0.75, POISON_GLOW_SIZE = 1.4;  // 大小 × 圖寬
+const POISON_BUBBLES = 3, POISON_BUBBLE_RISE = 22, POISON_BUBBLE_SPEED = 0.9;
+const POISON_HIT_SPARKS = 3, POISON_DEATH_PUFF = 10;
 function poisonCap() { return POISON.maxStacks + blessVal('poisonStacks'); }
+function poisonDps() { return POISON.dps * schoolGrowthMult('poisonPower'); }
 function addPoison(m, stacks) {
+    if (!m.isAlive) return;
     const r = rogueState();
     if (!m.poisonStacks) { m.poisonStacks = 0; r.poisoned.push(m); }
+    const before = m.poisonStacks;
     m.poisonStacks = Math.min(poisonCap(), m.poisonStacks + stacks);
     m.poisonTime = POISON.time;
-    if (bl('madVenom') && m.poisonStacks >= MAD_STACKS && !(m instanceof BossMonster) && !(m.turnT > 0) && !(m.madCd > worldTime)) goMad(m);
-    introduceOnce('venom', '飛刀帶毒', `每刀疊一層，最多 ${poisonCap()} 層`, '#AED581', 'venomschool');
+    if (bl('madVenom') && m.poisonStacks >= MAD_STACKS && !isBoss(m) && !(m.turnT > 0) && !(m.madCd > worldTime)) goMad(m);
+    if (bl('toxicBurst') && before < poisonCap() && m.poisonStacks >= poisonCap() && !(m.burstCd > worldTime)) {
+        m.burstCd = worldTime + TOXIC_BURST.cd;
+        afterDelay(TOXIC_BURST.delay, () => toxicBurst(m));
+    }
+    introduceOnce('venom', '中毒', `一層層疊上去，最多 ${poisonCap()} 層`, '#AED581', 'venomschool');
 }
 function tickPoison() {
     const r = rogueState();
     if (!r.poisoned.length) return;
-    const per = POISON.dps * POISON.tick * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + gameState.units.Venom.level * CONFIG.venom.upgradeBonus) * (1 + blessVal('poisonPower'));
+    const per = poisonDps() * POISON.tick;
     const live = [];
     for (const m of r.poisoned) {
         if (!m.isAlive) { if (m.poisonStacks > 0) poisonDeath(m); m.poisonStacks = 0; continue; }
         m.poisonTime -= POISON.tick;
         if (m.poisonTime <= 0) { m.poisonStacks = 0; continue; }
-        let dmg = per * m.poisonStacks;
-        if (rareLv('venomschool') >= 2 && Math.random() < blessVal('critChance')) dmg *= 2 * (1 + blessVal('critDamage'));
         if (bl('poisonSlow')) m.applySlow(blessVal('poisonSlow'), POISON.tick * 2);
-        m.takeDamage(dmg);
+        m.takeDamage(per * m.poisonStacks * hitMult(m));
         if (!m.isAlive) { poisonDeath(m); m.poisonStacks = 0; continue; }
         live.push(m);
     }
     r.poisoned = live;
 }
-// 毒死的怪：傳染、傳說「瘟疫毒霧」
+// 毒死的怪：傳染（綠色毒液一道道甩到身邊的怪身上）
 function poisonDeath(m) {
     const stacks = m.poisonStacks;
     if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, POISON_GREEN, POISON_DEATH_PUFF, 70, 0.5, 3);
-    if (bl('poisonSpread')) {
-        let left = bl('poisonSpread');
-        monsterGrid.forEachInRadius(m.pos, VENOM_CLOUD_RADIUS, o => { if (left > 0 && o.isAlive && o !== m) { addPoison(o, stacks); left--; } });
+    if (!bl('poisonSpread')) return;
+    let left = blessVal('poisonSpread');
+    monsterGrid.forEachInRadius(m.pos, SPREAD.radius, o => {
+        if (left <= 0 || !o.isAlive || o === m) return;
+        left--;
+        addPoison(o, stacks);
+        if (inView(o.pos)) gameState.visualEffects.push(new VenomArcEffect(m.pos, o.pos));
+    });
+}
+// 毒爆：疊滿的那隻鼓起來炸開
+function toxicBurst(m) {
+    if (!m.isAlive) return;
+    const R = TOXIC_BURST.radius, dmg = poisonDps() * poisonCap() * toxicBurstMult();
+    // 炸完那隻的毒清空：再疊滿會再炸（單挑首領時毒爆才不是只炸一次）
+    m.poisonStacks = 0;
+    monsterGrid.forEachInRadius(m.pos, R, o => {
+        if (!o.isAlive || distanceSq(o.pos, m.pos) > R * R) return;
+        o.takeDamage(dmg * hitMult(o));
+        if (o !== m) addPoison(o, TOXIC_BURST.stacks);
+    });
+    if (inView(m.pos)) gameState.visualEffects.push(new ToxicBurstEffect(m.pos, R));
+}
+
+// 毒跡：每走 gap 留一點；站在上面的怪每 tick 疊一層（同一 tick 一隻只疊一次）
+function trailLife() { return TRAIL.life * schoolGrowthMult('trailTime'); }
+function updateTrail(p) {
+    const r = rogueState(), life = trailLife();
+    while (r.trail.length && worldTime - r.trail[0].t > life) r.trail.shift();
+    if (!r.lastPos) r.lastPos = { x: p.pos.x, y: p.pos.y };
+    r.trailDist += Math.hypot(p.pos.x - r.lastPos.x, p.pos.y - r.lastPos.y);
+    r.lastPos.x = p.pos.x; r.lastPos.y = p.pos.y;
+    if (r.trailDist >= TRAIL.gap) {
+        r.trailDist = 0;
+        r.trail.push({ x: p.pos.x, y: p.pos.y + 10, t: worldTime });
+        if (bl('cage') && r.cageCd <= 0) tryCage();
     }
-    if (bl('plagueCloud')) {
-        monsterGrid.forEachInRadius(m.pos, VENOM_CLOUD_RADIUS, o => { if (o.isAlive && distanceSq(o.pos, m.pos) <= VENOM_CLOUD_RADIUS * VENOM_CLOUD_RADIUS) addPoison(o, 1); });
-        if (inView(m.pos)) gameState.visualEffects.push(new PlagueCloudEffect(m.pos, VENOM_CLOUD_RADIUS));
+}
+// 毒跡疊毒跟毒傷同一個節拍（tickPoison 前呼叫，trailTick 是這一拍的編號），一隻怪一拍只疊一層
+function trailPoisonTick() {
+    const r = rogueState();
+    if (!r.trail.length) return;
+    const tick = r.trailTick, W = TRAIL.width;
+    for (let i = 0; i < r.trail.length; i += 2) {
+        const pt = r.trail[i];
+        monsterGrid.forEachInRadius(pt, W + 20, m => {
+            if (!m.isAlive || m.trailTickId === tick) return;
+            const rr = W + m.radius;
+            if (distanceSq(m.pos, pt) > rr * rr) return;
+            m.trailTickId = tick;
+            m.onTrailUntil = worldTime + POISON.tick * 1.6;
+            addPoison(m, 1);
+        });
     }
+}
+// 畫地為牢：剛放下的點碰到夠舊的一點、中間圈起來的面積夠大 → 圈裡的怪毒滿、定住，用掉這一圈
+function tryCage() {
+    const r = rogueState(), T = r.trail, last = T[T.length - 1], C = CAGE;
+    for (let i = 0; i < T.length - C.minPoints; i++) {
+        if (distanceSq(T[i], last) > C.close * C.close) continue;
+        const poly = T.slice(i).map(q => ({ x: q.x, y: q.y }));
+        let area = 0;
+        for (let j = 0; j < poly.length; j++) { const a = poly[j], b = poly[(j + 1) % poly.length]; area += a.x * b.y - b.x * a.y; }
+        if (Math.abs(area) / 2 < C.minArea) return;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const q of poly) { minX = Math.min(minX, q.x); minY = Math.min(minY, q.y); maxX = Math.max(maxX, q.x); maxY = Math.max(maxY, q.y); }
+        const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, R = Math.hypot(maxX - minX, maxY - minY) / 2;
+        let caught = 0;
+        monsterGrid.forEachInRadius({ x: cx, y: cy }, R, m => {
+            if (!m.isAlive || !insidePoly(m.pos, poly)) return;
+            caught++;
+            addPoison(m, poisonCap());
+            if (!isBoss(m)) m.applySlow(1, C.root);
+        });
+        gameState.visualEffects.push(new CageEffect(poly));
+        if (caught) spawnFloatText(cx, cy - 20, '畫地為牢', POISON_BUBBLE, 16, 1.2, 'cage');
+        Sfx.play('nova');
+        addShake(4);
+        r.trail.splice(0, T.length - 1);
+        r.cageCd = C.cd;
+        return;
+    }
+}
+function insidePoly(pt, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i], b = poly[j];
+        if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
 }
 
 // ---------- 傳說「迷魂毒」：毒疊滿的怪發瘋，改打身邊的怪（倒戈的機制在 src/necro-skills.js 的 turnMonster） ----------
@@ -525,121 +850,238 @@ function drawMadness(ctx, m) {
     ctx.restore();
 }
 
-// ---------- 傳說「移形換影」：和最靠近目標的影子互換位置 ----------
-function tryShadowSwap() {
-    const r = rogueState(), p = gameState.player, RETRY = 0.5;
-    r.swapT = RETRY;
-    const t = r.targets.find(m => m.isAlive);
-    if (!t) return;
-    let best = null, bestD = Infinity;
-    for (const s of gameState.summons) {
-        if (!s.isAlive || !(s instanceof ShadowClone)) continue;
-        const d = Math.hypot(s.pos.x - t.pos.x, s.pos.y - t.pos.y);
-        if (d < bestD) { bestD = d; best = s; }
+// ---------- 煙霧 ----------
+// 一團煙（label：頭上冒的字）；閃光彈暈住煙裡的怪；雙流派「煙中影」：煙裡站起一個影子
+function addSmoke(pos, label) {
+    const r = rogueState(), life = SMOKE.life + blessVal('longHide'), R = smokeRadius();
+    const s = { x: pos.x, y: pos.y, life, max: life, seed: Math.random() * 10, toxic: bl('toxicSmoke') > 0 };
+    r.smokes.push(s);
+    gameState.visualEffects.push(new SmokePopEffect(pos, R, s.toxic));
+    if (label) spawnFloatText(pos.x, pos.y - R * 0.6, label, '#ECEFF1', 13, 0.9, 'smoke');
+    if (bl('flashBang')) {
+        const t = flashTime();
+        monsterGrid.forEachInRadius(pos, R, m => {
+            if (!m.isAlive || distanceSq(m.pos, pos) > R * R) return;
+            if (isBoss(m)) m.takeDamage(knifeDamage() * FLASH.bossMult);
+            else {
+                m.applySlow(1, t);
+                // 同一隻被好幾團閃光暈到只延長時間，不重複畫星星
+                const dazed = rogueState().dazed, cur = dazed.find(d => d.m === m);
+                if (cur) cur.until = Math.max(cur.until, worldTime + t);
+                else dazed.push({ m, until: worldTime + t });
+            }
+        });
+        gameState.visualEffects.push(new FlashBangEffect(pos, R));
     }
-    if (!best || bestD + SWAP_GAIN > Math.hypot(p.pos.x - t.pos.x, p.pos.y - t.pos.y)) return;
-    const from = { x: p.pos.x, y: p.pos.y }, to = { x: best.pos.x, y: best.pos.y };
-    p.pos.x = to.x; p.pos.y = to.y;
-    best.pos.x = from.x; best.pos.y = from.y; best.target = null;
-    r.ambush = true;
-    r.swapT = SWAP_EVERY;
-    gameState.visualEffects.push(new ShadowSwapEffect(from, to));
-    spawnParticles(from.x, from.y, '#7E57C2', 12, 80, 0.45, 3);
-    spawnParticles(to.x, to.y, '#7E57C2', 12, 80, 0.45, 3);
-    spawnFloatText(to.x, to.y - 40, '換影', STEALTH_COLOR, 14, 0.9, 'shadowSwap');
+    if (bl('smokeShades')) {
+        const a = Math.random() * Math.PI * 2;
+        spawnShadow(pos.x + Math.cos(a) * 20, pos.y + Math.sin(a) * 20, life + SMOKE_SHADE_EXTRA);
+    }
     Sfx.play('vanish');
 }
-// 換位：兩點之間一上一下兩道弧線，各有一團紫影沿著弧線往對方那頭飛（看得出「是交換」不是「瞬移」）
-class ShadowSwapEffect extends TimedEffect {
-    constructor(a, b) { super(a, 0.45); this.a = a; this.b = b; }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration, { a, b } = this;
-        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-        const bend = Math.min(60, d * 0.3), nx = -dy / d * bend, ny = dx / d * bend;
-        const arcs = [[a, b, mx + nx, my + ny], [b, a, mx - nx, my - ny]];
-        // 影子頭跑在前面（前 60% 的時間飛完），後面拖一段由細到粗的尾巴，最後整條淡掉
-        const head = Math.min(1, k / 0.6), tail = Math.max(0, head - 0.45), N = 14;
-        const at = (s, e, cx, cy, t) => { const u = 1 - t; return [u * u * s.x + 2 * u * t * cx + t * t * e.x, u * u * s.y + 2 * u * t * cy + t * t * e.y]; };
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
-        for (const [s, e, cx, cy] of arcs) {
-            for (let i = 1; i <= N; i++) {
-                const t0 = tail + (head - tail) * (i - 1) / N, t1 = tail + (head - tail) * i / N, w = i / N;
-                const [x0, y0] = at(s, e, cx, cy, t0), [x1, y1] = at(s, e, cx, cy, t1);
-                ctx.strokeStyle = STEALTH_DARK; ctx.lineWidth = 3 + 6 * w;
-                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-                ctx.strokeStyle = STEALTH_COLOR; ctx.lineWidth = 1 + 3 * w;
-                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-            }
-            const [hx, hy] = at(s, e, cx, cy, head);
-            ctx.drawImage(getGlowSprite('#7E57C2'), hx - 24, hy - 24, 48, 48);
-            ctx.fillStyle = '#EDE7F6';
-            ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
+function updateSmoke(dt, p) {
+    const r = rogueState(), R = smokeRadius();
+    if (schoolLearned('smoke') && !gameState.betweenWaves) {
+        r.smokeBombT -= dt;
+        if (r.smokeBombT <= 0) { r.smokeBombT = smokeEvery(); addSmoke(p.pos, null); }
     }
+    for (let i = r.smokes.length - 1; i >= 0; i--) {
+        const s = r.smokes[i];
+        s.life -= dt;
+        if (s.life <= 0) { r.smokes.splice(i, 1); continue; }
+        monsterGrid.forEachInRadius(s, R, m => {
+            if (!m.isAlive || distanceSq(m.pos, s) > R * R) return;
+            m.applySlow(SMOKE.slow, 0.3);
+            if (s.toxic && m.smokeTox !== r.trailTick) { m.smokeTox = r.trailTick; addPoison(m, 1); }
+        });
+    }
+    // 走出煙：那團還在（不是散掉），就給一輪煙中殺；金蟬脫殼在原地留斗篷
+    const cur = smokeAt(p.pos);
+    if (!cur && r.smokeIn && r.smokeIn.life > 0 && r.smokes.includes(r.smokeIn)) {
+        if (schoolLearned('smoke')) { r.smokeStrikeT = SMOKE.strikeKeep + schoolGrowthFlat('strikeTime'); r.strikeFresh = true; r.chainSmoked = false; }
+        if (rareLv('smoke') >= 1) dropDecoy(p.pos);
+    }
+    r.smokeIn = cur;
+    for (let i = r.decoys.length - 1; i >= 0; i--) {
+        const d = r.decoys[i];
+        d.life -= dt;
+        if (d.life <= 0) { d.isAlive = false; spawnParticles(d.pos.x, d.pos.y, '#B0BEC5', 10, 60, 0.5, 4); r.decoys.splice(i, 1); }
+    }
+}
+function dropDecoy(pos) {
+    const d = { isAlive: true, pos: { x: pos.x, y: pos.y }, life: DECOY.life, takeDamage() {}, radius: 12 };
+    rogueState().decoys.push(d);
+    monsterGrid.forEachInRadius(pos, DECOY.radius, m => {
+        if (!m.isAlive || isBoss(m)) return;
+        m.tauntBy = d; m.tauntT = DECOY.life;
+    });
+    spawnFloatText(pos.x, pos.y - 40, '金蟬脫殼', ROGUE_MARK_COLOR, 14, 1.0, 'smoke');
+    spawnParticles(pos.x, pos.y, '#FFD54F', 8, 50, 0.4, 3);
+}
+// 菲達伊：隱身／煙裡穿過去的怪，每隻一刀
+function fidaiSlash(p) {
+    const reach = (p.radius || 12) + FIDAI.reach, dmg = knifeDamage() * ambushMult();
+    monsterGrid.forEachInRadius(p.pos, reach + 30, m => {
+        if (!m.isAlive || m.stealthed || m.fidaiT > worldTime) return;
+        const rr = reach + m.radius;
+        if (distanceSq(m.pos, p.pos) > rr * rr) return;
+        m.fidaiT = worldTime + FIDAI.cd;
+        m.takeDamage(dmg * hitMult(m));
+        knifeHit(m);
+        const a = Math.atan2(m.pos.y - p.pos.y, m.pos.x - p.pos.x);
+        addWorldFx({ kind: 'slash', x: m.pos.x, y: m.pos.y, a: a + Math.PI / 2, arc: Math.PI * 0.8, r: Math.max(16, (m.imageWidth || 30) * 0.45), width: 6, life: 0.28, color: ROGUE_MARK_COLOR });
+        spawnParticles(m.pos.x, m.pos.y, ROGUE_MARK_COLOR, 5, 70, 0.3, 2);
+    });
 }
 
-// 傳說「瘟疫毒霧」：毒死的地方鼓起一團綠色毒霧（幾坨圓霧疊在一起，慢慢膨脹、往上飄、淡掉），裡面冒毒泡
-const PLAGUE_PUFFS = 6, PLAGUE_DARK = '#558B2F', PLAGUE_MID = '#9CCC65', PLAGUE_LIGHT = '#DCEDC8';
-class PlagueCloudEffect extends TimedEffect {
-    constructor(pos, radius) {
-        super({ x: pos.x, y: pos.y }, 0.9);
-        this.radius = radius;
-        this.puffs = Array.from({ length: PLAGUE_PUFFS }, (_, i) => { const a = i / PLAGUE_PUFFS * Math.PI * 2 + Math.random() * 0.5; return { a, d: 0.35 + Math.random() * 0.3, s: 0.45 + Math.random() * 0.25 }; });
+// ---------- 影子 ----------
+// life：會自己消失的影子（山中老人、煙中影）幾秒後消失，不佔人數；沒給就是影子流派的常駐兵
+function spawnShadow(x, y, life = 0) {
+    const s = new ShadowClone(x, y, 0, gameState.player, life);
+    gameState.summons.push(s);
+    if (!life) gameState.units.Shadow.count++;
+    spawnParticles(x, y, '#7E57C2', 8, 60, 0.4, 2);
+    return s;
+}
+UNIT_TYPES.Shadow.summon = () => { const p = gameState.player, pos = p.getSummonPosition(); spawnShadow(pos.x, pos.y); };
+class ShadowClone extends SummonUnit {
+    constructor(x, y, level, p, life) {
+        super(x, y, CONFIG.shadowClone, level, p);
+        this.life = life;
+        this.temp = life > 0;
+        this.trail = [];
     }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.radius;
-        const grow = 0.6 + 0.4 * Math.min(1, k * 3), rise = k * 10;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, this.life / 0.35) * 0.75;
-        for (const layer of [[PLAGUE_DARK, 1.15], [PLAGUE_MID, 1], [PLAGUE_LIGHT, 0.55]]) {
-            ctx.fillStyle = layer[0];
-            ctx.beginPath();
-            for (const p of this.puffs) {
-                const px = x + Math.cos(p.a) * R * p.d * grow, py = y - rise + Math.sin(p.a) * R * p.d * grow * 0.7, pr = R * p.s * grow * layer[1] * 0.6;
-                ctx.moveTo(px + pr, py); ctx.arc(px, py, pr, 0, Math.PI * 2);
+    computeStats() {
+        super.computeStats();
+        this.baseMove = this.moveSpeed;
+        this.tint = '#311B92'; this.tintStrength = 0.6;
+    }
+    update(dt, monsters, summons, player) {
+        if (!this.isAlive) return;
+        if (this.temp) { this.life -= dt; if (this.life <= 0) { this.die(); return; } }
+        // 追獵：撲向範圍裡的目標，遠的時候用衝的（身後拖一道紫影）
+        this.dashing = false;
+        this.moveSpeed = this.baseMove;
+        if (bl('shadowHunt')) {
+            const t = rogueState().targets.find(m => m.isAlive && distanceSq(m.pos, this.pos) <= SHADOW_HUNT.range * SHADOW_HUNT.range);
+            if (t) {
+                this.target = t;
+                if (distanceSq(t.pos, this.pos) > SHADOW_HUNT.near * SHADOW_HUNT.near) { this.moveSpeed = this.baseMove * SHADOW_HUNT.dash; this.dashing = true; }
             }
-            ctx.fill();
         }
-        ctx.fillStyle = POISON_BUBBLE;
-        for (let i = 0; i < 4; i++) {
-            const ph = (k * 1.5 + i / 4) % 1;
-            ctx.beginPath(); ctx.arc(x + (i - 1.5) * 9, y - rise - ph * 22, 2.2, 0, Math.PI * 2); ctx.fill();
+        if (this.dashing) { this.trail.push({ x: this.pos.x, y: this.pos.y }); if (this.trail.length > 6) this.trail.shift(); }
+        else if (this.trail.length) this.trail.shift();
+        super.update(dt, monsters, summons, player);
+    }
+    attackTarget() {
+        const t = this.target;
+        if (!t || !t.isAlive) return;
+        let dmg = this.attack * hitMult(t);
+        if (rogueState().targets.includes(t)) dmg *= 1 + blessVal('shadowHunt');
+        // 千面：隱身時拿到的伏擊，這一擊打出去
+        if (this.ambush) {
+            this.ambush = false;
+            const mult = ambushMult();
+            dmg *= mult;
+            spawnFloatText(t.pos.x, t.pos.y - (t.imageHeight || 30) * 0.5 - 6, `伏擊 ×${+mult.toFixed(1)}`, STEALTH_COLOR, 13, 0.8, 'ambush');
         }
-        ctx.restore();
+        if (bl('shadowBind')) {
+            if (isBoss(t)) dmg *= SHADOW_BIND.bossMult;
+            else bindMonster(t, bindTime());
+        }
+        t.takeDamage(dmg);
+        const fx = getVisualEffectFromPool(SlashEffect);
+        if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
+        this.attackCooldown = 1 / this.attackSpeed;
+    }
+    die() {
+        if (!this.isAlive) return;
+        this.isAlive = false;
+        if (!this.temp) gameState.units.Shadow.count--;
+        onSummonDeath(this);
+        spawnParticles(this.pos.x, this.pos.y, '#4527A0', 10, 60, 0.4);
+        if (bl('shadowBurst')) shadowBurst(this);
+        updateUI();
     }
 }
-// 傳說「影爆」：影子縮成一點再炸開，一圈紫黑色的影刃往外甩
-const SHADOW_BURST_BLADES = 8, SHADOW_BURST_TIME = 0.45, SHADOW_BURST_EASE = 2;
-class ShadowBurstEffect extends TimedEffect {
-    constructor(pos, radius) { super({ x: pos.x, y: pos.y }, SHADOW_BURST_TIME); this.radius = radius; this.spin = Math.random() * Math.PI; }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.radius, fade = 1 - k;
-        const r = R * (1 - Math.pow(1 - k, SHADOW_BURST_EASE));
-        ctx.save();
-        ctx.globalAlpha = fade;
-        ctx.drawImage(getGlowSprite('#7E57C2'), x - r, y - r, r * 2, r * 2);
-        ctx.lineCap = 'round';
-        for (let i = 0; i < SHADOW_BURST_BLADES; i++) {
-            const a = this.spin + i / SHADOW_BURST_BLADES * Math.PI * 2 + k * 1.2;
-            const x0 = x + Math.cos(a) * r * 0.45, y0 = y + Math.sin(a) * r * 0.45, x1 = x + Math.cos(a + 0.35) * r, y1 = y + Math.sin(a + 0.35) * r;
-            ctx.strokeStyle = STEALTH_DARK; ctx.lineWidth = 6 * fade + 1;
-            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x + Math.cos(a + 0.1) * r * 0.85, y + Math.sin(a + 0.1) * r * 0.85, x1, y1); ctx.stroke();
-            ctx.strokeStyle = STEALTH_COLOR; ctx.lineWidth = 2.5 * fade + 0.5;
-            ctx.stroke();
+function bindMonster(m, t) {
+    m.applySlow(1, t);
+    const r = rogueState(), cur = r.bound.find(b => b.m === m);
+    if (cur) cur.until = Math.max(cur.until, worldTime + t);
+    else r.bound.push({ m, until: worldTime + t, seed: Math.random() * 6 });
+}
+// 影刃：每個影子朝身邊最近的怪丟刀
+function shadowVolley() {
+    const n = bl('shadowKnife');
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof ShadowClone)) continue;
+        let best = null, bd = SHADOW_KNIFE.range * SHADOW_KNIFE.range;
+        monsterGrid.forEachInRadius(s.pos, SHADOW_KNIFE.range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, s.pos); if (d < bd) { bd = d; best = m; } } });
+        if (!best) continue;
+        for (let i = 0; i < n; i++) {
+            const pr = getProjectileFromPool();
+            pr.init(s.pos.x, s.pos.y - 4, best, SHADOW_KNIFE_BOLT, s.attack * SHADOW_KNIFE.share * hitMult(best), null, i, false);
+            gameState.projectiles.push(pr);
         }
-        ctx.strokeStyle = STEALTH_COLOR; ctx.lineWidth = 3 * fade;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
     }
+}
+// 替身：冷卻好了、身邊有影子 → 那個影子撲到你面前散掉，這一下不扣血
+function shadowGuardBlock(p) {
+    const r = rogueState();
+    if (!bl('shadowGuard') || r.guardT > 0) return false;
+    let best = null, bd = SHADOW_GUARD.range * SHADOW_GUARD.range;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof ShadowClone)) continue;
+        const d = distanceSq(s.pos, p.pos);
+        if (d < bd) { bd = d; best = s; }
+    }
+    if (!best) return false;
+    r.guardT = guardEvery();
+    gameState.visualEffects.push(new ShadowGuardEffect(best.pos, p.pos));
+    best.die();
+    spawnFloatText(p.pos.x, p.pos.y - 36, '替身', STEALTH_COLOR, 14, 0.9, 'shadowGuard');
+    Sfx.play('vanish');
+    return true;
+}
+// 影爆：影子縮成一點再炸開
+function shadowBurst(s) {
+    const R = SHADOW_BURST.radius, rSq = R * R, dmg = s.attack * shadowBurstMult();
+    monsterGrid.forEachInRadius(s.pos, R, m => {
+        const dSq = distanceSq(m.pos, s.pos);
+        if (m.isAlive && dSq <= rSq) afterDelay(ringReach(Math.sqrt(dSq), R, SHADOW_BURST.time, SHADOW_BURST.ease), () => { if (m.isAlive) m.takeDamage(dmg * hitMult(m)); });
+    });
+    if (inView(s.pos)) gameState.visualEffects.push(new ShadowBurstEffect(s.pos, R));
+}
+// 百鬼夜行：每個影子化成鬼影朝目標（沒有目標就最近的怪）飛去再飛回，路上的怪挨一下
+function nightParade() {
+    const r = rogueState(), p = gameState.player;
+    let goal = r.targets.find(t => t.isAlive), flew = 0;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof ShadowClone)) continue;
+        let to = goal ? goal.pos : null;
+        if (!to) {
+            let bd = NIGHT_PARADE.reach * NIGHT_PARADE.reach;
+            monsterGrid.forEachInRadius(s.pos, NIGHT_PARADE.reach, m => { if (m.isAlive) { const d = distanceSq(m.pos, s.pos); if (d < bd) { bd = d; to = m.pos; } } });
+        }
+        if (!to) continue;
+        const dx = to.x - s.pos.x, dy = to.y - s.pos.y, d = Math.hypot(dx, dy) || 1, len = Math.min(NIGHT_PARADE.reach, d + 30);
+        const ux = dx / d, uy = dy / d, from = { x: s.pos.x, y: s.pos.y }, dmg = s.attack * NIGHT_PARADE.mult, W = NIGHT_PARADE.width;
+        monsterGrid.forEachInRadius({ x: from.x + ux * len / 2, y: from.y + uy * len / 2 }, len / 2 + W + 20, m => {
+            if (!m.isAlive) return;
+            const rx = m.pos.x - from.x, ry = m.pos.y - from.y, along = rx * ux + ry * uy;
+            if (along < 0 || along > len || Math.abs(rx * uy - ry * ux) > W + m.radius) return;
+            afterDelay(along / NIGHT_PARADE.speed, () => { if (m.isAlive) m.takeDamage(dmg * hitMult(m)); });
+        });
+        gameState.visualEffects.push(new NightParadeEffect(from, ux, uy, len, len * 2 / NIGHT_PARADE.speed));
+        flew++;
+    }
+    if (flew && inView(p.pos)) spawnFloatText(p.pos.x, p.pos.y - 60, '百鬼夜行', STEALTH_COLOR, 15, 1.1, 'nightParade');
 }
 
 // ---------- 大招：斬首 ----------
 function useBehead() {
     const r = rogueState(), p = gameState.player, B = ROGUE.behead;
-    const dmg = B.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + gameState.units.Knives.level * CONFIG.knives.upgradeBonus) * (1 + blessVal('critDamage'));
+    const dmg = knifeDamage() * B.mult;
     let victims = r.targets.filter(t => t.isAlive);
     if (!victims.length) {
         victims = gameState.monsters.filter(m => m.isAlive && !m.stealthed && inView(m.pos)).sort((a, b) => (b.isElite - a.isElite) || (distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos))).slice(0, B.fallback);
@@ -653,7 +1095,6 @@ function useBehead() {
     let kills = 0;
     victims.forEach((v, vi) => {
         const hits = v === main ? B.hits : 1;
-        const hitDmg = dmg * (r.targets.includes(v) && rareLv('assassination') >= 1 ? RES_MARKED_TAKEN : 1);
         // 刀光：主目標連砍幾刀交錯成米字，其他的一人一刀、一個接一個。每一刀的刀光出現時才扣那一刀的血
         const base = Math.random() * Math.PI, R = Math.max(BEHEAD_SLASH_R, v.imageWidth * 0.5);
         for (let i = 0; i < hits; i++) {
@@ -663,7 +1104,7 @@ function useBehead() {
                 if (!v.isAlive) return;
                 if (i === 0) spawnParticles(v.pos.x, v.pos.y, BEHEAD_SLASH, 10, 120, 0.4, 3);
                 v.lastHitWasOneShot = false;
-                v.takeDamage(hitDmg);
+                v.takeDamage(dmg * hitMult(v));
                 knifeHit(v);
                 if (!v.isAlive) { kills++; gameState.run.novaBest = Math.max(gameState.run.novaBest, kills); }
             });
@@ -682,24 +1123,311 @@ function useBehead() {
 const BEHEAD_SHADOW = STEALTH_COLOR, BEHEAD_SLASH = ROGUE_MARK_COLOR, BEHEAD_SLASH_ALT = '#FFF8E1';
 const BEHEAD_SLASH_R = 22, BEHEAD_SLASH_W = 8, BEHEAD_SLASH_GAP = 0.06;
 
-// ---------- 畫面：隱身（腳下暗影＋倒數圈、身體半透明）、伏擊、目標的準星、畫面外的箭頭、煙 ----------
-// 腳下：一灘暗影、外圈淡紫的倒數環（剩幾秒一眼看得到）。畫在主角身體之前
+// ---------- 特效 ----------
+// 斷魂刀：屍體上一圈金光往外擴，金刀從圈裡射出去
+class DeathBurstEffect extends TimedEffect {
+    constructor(pos) { super(pos, 0.35); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, r = 10 + 60 * k;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.drawImage(getGlowSprite(ROGUE_MARK_COLOR), x - r, y - r, r * 2, r * 2);
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = ROGUE_MARK_COLOR; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 連環處決：一條金鏈子從屍體一節一節伸向下一隻（跟著牠走），伸到了再淡掉
+const CHAIN_LINK_GAP = 9, CHAIN_LINK_RX = 5.5, CHAIN_LINK_RY = 3;
+class ChainLinkEffect extends TimedEffect {
+    constructor(from, to) { super(from, 0.5); this.to = to; this.end = { ...to.pos }; }
+    draw(ctx) {
+        if (this.to.isAlive) { this.end.x = this.to.pos.x; this.end.y = this.to.pos.y; }
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, dx = this.end.x - x, dy = this.end.y - y, d = Math.hypot(dx, dy) || 1;
+        const a = Math.atan2(dy, dx), reach = Math.min(1, k / 0.4), n = Math.floor(d * reach / CHAIN_LINK_GAP);
+        ctx.save();
+        ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
+        for (let i = 0; i <= n; i++) {
+            const t = i * CHAIN_LINK_GAP / d, cx = x + dx * t, cy = y + dy * t + Math.sin(t * Math.PI) * 6;
+            ctx.save();
+            ctx.translate(cx, cy); ctx.rotate(a);
+            // 一節直放、一節橫放，像真的鐵鏈
+            const flat = i % 2;
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(0, 0, CHAIN_LINK_RX, flat ? 1.2 : CHAIN_LINK_RY, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = flat ? '#FFB300' : ROGUE_MARK_COLOR; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(0, 0, CHAIN_LINK_RX, flat ? 1.2 : CHAIN_LINK_RY, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+}
+// 死亡宣告：一個大骷髏印從空中蓋下來（大→小、蓋到時震一下），外面一圈金色準星，慢慢淡掉
+class DeathMarkEffect extends TimedEffect {
+    constructor(pos, w) { super(pos, 0.8); this.size = Math.max(34, w * 0.9); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, s = this.size * (k < 0.18 ? 2 - k / 0.18 : 1), { x } = this.pos, y = this.pos.y - this.size * 0.4;
+        ctx.save();
+        ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
+        ctx.translate(x, y);
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.75, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = ROGUE_MARK_COLOR; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.75, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+            const b = i * Math.PI / 2 + k * 2;
+            ctx.beginPath(); ctx.moveTo(Math.cos(b) * s * 0.62, Math.sin(b) * s * 0.62); ctx.lineTo(Math.cos(b) * s * 0.9, Math.sin(b) * s * 0.9); ctx.stroke();
+        }
+        // 骷髏：頭蓋、下顎、兩個黑眼窩、鼻孔、牙縫
+        ctx.lineWidth = 2.5; ctx.strokeStyle = SHAPE_OUTLINE;
+        ctx.fillStyle = '#FFF8E1';
+        ctx.beginPath(); ctx.arc(0, -s * 0.08, s * 0.38, Math.PI * 0.85, Math.PI * 2.15); ctx.lineTo(s * 0.22, s * 0.28); ctx.lineTo(-s * 0.22, s * 0.28); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = SHAPE_OUTLINE;
+        for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * s * 0.15, -s * 0.06, s * 0.1, s * 0.12, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.beginPath(); ctx.moveTo(0, s * 0.06); ctx.lineTo(-s * 0.05, s * 0.15); ctx.lineTo(s * 0.05, s * 0.15); ctx.closePath(); ctx.fill();
+        ctx.lineWidth = 1.6;
+        for (const tx of [-0.1, 0, 0.1]) { ctx.beginPath(); ctx.moveTo(tx * s, s * 0.2); ctx.lineTo(tx * s, s * 0.28); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.beginPath(); ctx.ellipse(-s * 0.18, -s * 0.3, s * 0.08, s * 0.04, -0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+}
+// 山中老人：倒戈的怪被一圈紫影捲住、縮成影子站起來
+class DefectEffect extends TimedEffect {
+    constructor(pos) { super(pos, 0.6); this.spin = Math.random() * 6; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = 30 * (1 - k * 0.7);
+        ctx.save();
+        ctx.globalAlpha = 1 - k * 0.8;
+        ctx.drawImage(getGlowSprite('#7E57C2'), x - R * 1.4, y - R * 1.4, R * 2.8, R * 2.8);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const a = this.spin + k * 7 + i * Math.PI * 2 / 3;
+            for (const [col, lw] of [[STEALTH_DARK, 6], [STEALTH_COLOR, 2.5]]) {
+                ctx.strokeStyle = col; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.arc(x, y - k * 10, R, a, a + 1.6); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 傳染：一團綠毒液沿著拋物線甩到身邊那隻身上，後面拖一條細線
+class VenomArcEffect extends TimedEffect {
+    constructor(a, b) { super(a, 0.35); this.b = { ...b }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, { b } = this, h = 26;
+        const at = t => [x + (b.x - x) * t, y + (b.y - y) * t - Math.sin(t * Math.PI) * h];
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = 0; i <= 10; i++) { const [px, py] = at(Math.max(0, k - 0.4) + Math.min(k, 0.4) * i / 10); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+        ctx.stroke();
+        ctx.strokeStyle = POISON_GREEN; ctx.lineWidth = 2;
+        ctx.stroke();
+        const [hx, hy] = at(k);
+        ctx.fillStyle = POISON_BUBBLE; ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 毒爆：那隻身上的毒鼓成一顆綠泡泡，破掉時毒液往外噴成一圈水滴、地上留一圈毒漬
+const TOXIC_DROPS = 9;
+class ToxicBurstEffect extends TimedEffect {
+    constructor(pos, R) { super(pos, 0.5); this.R = R; this.spin = Math.random() * 6; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.R;
+        ctx.save();
+        if (k < 0.3) {
+            const s = 8 + 14 * (k / 0.3);
+            ctx.fillStyle = PLAGUE_MID; ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(x, y - 6, s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.beginPath(); ctx.ellipse(x - s * 0.35, y - 6 - s * 0.4, s * 0.3, s * 0.16, -0.5, 0, Math.PI * 2); ctx.fill();
+        } else {
+            const t = (k - 0.3) / 0.7, r = R * (1 - (1 - t) * (1 - t));
+            ctx.globalAlpha = 1 - t;
+            ctx.fillStyle = 'rgba(85, 139, 47, 0.35)';
+            ctx.beginPath(); ctx.ellipse(x, y + 4, r, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = POISON_GREEN; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(x, y + 4, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 1.5;
+            for (let i = 0; i < TOXIC_DROPS; i++) {
+                const a = this.spin + i / TOXIC_DROPS * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+                const px = x + dx * r, py = y - 6 + dy * r * 0.7 - Math.sin(t * Math.PI) * 14;
+                // 水滴：圓圓的頭朝外飛，尖尾巴拖在後面
+                const hr = 4, a0 = Math.atan2(dy, dx);
+                ctx.fillStyle = i % 2 ? POISON_GREEN : POISON_BUBBLE;
+                ctx.beginPath(); ctx.moveTo(px - dx * 10, py - dy * 10); ctx.arc(px, py, hr, a0 - Math.PI * 0.6, a0 + Math.PI * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 畫地為牢：圈起來的那片地閃一下綠光，沿著圈長出一根根毒綠柵欄、頂上一條橫桿，像一座牢籠
+const CAGE_BAR_EVERY = 3, CAGE_BAR_H = 34;
+const PLAGUE_MID = '#9CCC65', PLAGUE_LIGHT = '#DCEDC8';
+class CageEffect extends TimedEffect {
+    constructor(poly) { super(poly[0], 1); this.poly = poly; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, P = this.poly, rise = Math.min(1, k / 0.25), h = CAGE_BAR_H * (1 - (1 - rise) ** 2);
+        ctx.save();
+        ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+        ctx.fillStyle = `rgba(118, 255, 3, ${0.3 * (1 - k)})`;
+        ctx.beginPath(); P.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill();
+        ctx.lineCap = 'round';
+        const bars = P.filter((_, i) => i % CAGE_BAR_EVERY === 0);
+        // 柵欄：深綠描邊、亮綠桿身；頂上一條橫桿把它們連起來
+        for (const [col, lw] of [[SHAPE_OUTLINE, 7], [PLAGUE_MID, 3.5]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            for (const q of bars) { ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x, q.y - h); ctx.stroke(); }
+            ctx.beginPath(); bars.forEach((q, i) => i ? ctx.lineTo(q.x, q.y - h) : ctx.moveTo(q.x, q.y - h)); ctx.closePath(); ctx.stroke();
+        }
+        ctx.fillStyle = PLAGUE_LIGHT; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
+        for (const q of bars) { ctx.beginPath(); ctx.arc(q.x, q.y - h, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 煙霧彈炸開：一圈煙往外翻滾鼓出來，地上一圈衝擊波
+class SmokePopEffect extends TimedEffect {
+    constructor(pos, R, toxic) { super(pos, 0.4); this.R = R; this.toxic = toxic; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, r = this.R * (0.3 + 0.9 * k);
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = this.toxic ? POISON_GREEN : '#ECEFF1'; ctx.lineWidth = 4 * (1 - k) + 1;
+        ctx.beginPath(); ctx.ellipse(x, y + 6, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 閃光彈：一道白光蓋過整團煙，八道光芒往外射
+class FlashBangEffect extends TimedEffect {
+    constructor(pos, R) { super(pos, 0.35); this.R = R; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.R * 1.3;
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * 0.9;
+        ctx.drawImage(getGlowSprite('#FFFFFF'), x - R, y - R, R * 2, R * 2);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4 + 0.2, r0 = R * 0.2 + R * 0.5 * k, r1 = r0 + R * 0.35;
+            ctx.strokeStyle = '#FFF9C4'; ctx.lineWidth = 4 * (1 - k) + 1;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke();
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.arc(x, y, 10 * (1 - k) + 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+}
+// 替身：影子化成一道紫影撲到你身前，碎成一片片紫色碎片往外飛
+const GUARD_SHARDS = 8;
+class ShadowGuardEffect extends TimedEffect {
+    constructor(from, to) { super(to, 0.45); this.from = { ...from }; this.spin = Math.random() * 6; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.lineCap = 'round';
+        if (k < 0.3) {
+            const t = k / 0.3, hx = this.from.x + (x - this.from.x) * t, hy = this.from.y + (y - this.from.y) * t;
+            ctx.strokeStyle = STEALTH_DARK; ctx.lineWidth = 9;
+            ctx.beginPath(); ctx.moveTo(this.from.x + (x - this.from.x) * Math.max(0, t - 0.5), this.from.y + (y - this.from.y) * Math.max(0, t - 0.5)); ctx.lineTo(hx, hy); ctx.stroke();
+            ctx.strokeStyle = STEALTH_COLOR; ctx.lineWidth = 3.5; ctx.stroke();
+        } else {
+            const t = (k - 0.3) / 0.7, r = 8 + 34 * t;
+            ctx.globalAlpha = 1 - t;
+            ctx.drawImage(getGlowSprite('#7E57C2'), x - 30, y - 36, 60, 60);
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
+            for (let i = 0; i < GUARD_SHARDS; i++) {
+                const a = this.spin + i / GUARD_SHARDS * Math.PI * 2, cx = x + Math.cos(a) * r, cy = y - 8 + Math.sin(a) * r * 0.8, rot = a + t * 5;
+                ctx.fillStyle = i % 2 ? '#4527A0' : STEALTH_COLOR;
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(rot) * 6, cy + Math.sin(rot) * 6);
+                ctx.lineTo(cx + Math.cos(rot + 2.4) * 4, cy + Math.sin(rot + 2.4) * 4);
+                ctx.lineTo(cx + Math.cos(rot + 3.8) * 4, cy + Math.sin(rot + 3.8) * 4);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 影爆：影子縮成一點再炸開，一圈紫黑色的影刃往外甩
+const SHADOW_BURST_BLADES = 8;
+class ShadowBurstEffect extends TimedEffect {
+    constructor(pos, radius) { super(pos, SHADOW_BURST.time); this.radius = radius; this.spin = Math.random() * Math.PI; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.radius, fade = 1 - k;
+        const r = R * (1 - Math.pow(1 - k, SHADOW_BURST.ease));
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.drawImage(getGlowSprite('#7E57C2'), x - r, y - r, r * 2, r * 2);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < SHADOW_BURST_BLADES; i++) {
+            const a = this.spin + i / SHADOW_BURST_BLADES * Math.PI * 2 + k * 1.2;
+            const x0 = x + Math.cos(a) * r * 0.45, y0 = y + Math.sin(a) * r * 0.45, x1 = x + Math.cos(a + 0.35) * r, y1 = y + Math.sin(a + 0.35) * r;
+            ctx.strokeStyle = STEALTH_DARK; ctx.lineWidth = 6 * fade + 1;
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x + Math.cos(a + 0.1) * r * 0.85, y + Math.sin(a + 0.1) * r * 0.85, x1, y1); ctx.stroke();
+            ctx.strokeStyle = STEALTH_COLOR; ctx.lineWidth = 2.5 * fade + 0.5;
+            ctx.stroke();
+        }
+        ctx.strokeStyle = STEALTH_COLOR; ctx.lineWidth = 3 * fade;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 百鬼夜行：一隻鬼影（兜帽、兩顆發亮的白眼、飄動的尾巴）飛出去再飛回來，身後拖著幾個越來越淡的殘影
+const GHOST_TRAIL = 4, GHOST_TRAIL_GAP = 0.05, GHOST_SCALE = 1.5;
+function drawGhost(ctx, x, y, s, dir, wob, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y); ctx.scale(s * (dir < 0 ? -1 : 1), s);
+    ctx.lineWidth = 2.2; ctx.strokeStyle = SHAPE_OUTLINE; ctx.fillStyle = '#4527A0';
+    ctx.beginPath();
+    ctx.moveTo(-9, 2); ctx.bezierCurveTo(-10, -14, 10, -14, 9, 2);
+    // 尾巴：三個波浪往後飄
+    ctx.lineTo(12, 8 + Math.sin(wob) * 2); ctx.lineTo(4, 6); ctx.lineTo(-1, 11 + Math.sin(wob + 1.5) * 2); ctx.lineTo(-5, 6); ctx.lineTo(-12, 9 + Math.sin(wob + 3) * 2);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1A0B3D';
+    ctx.beginPath(); ctx.ellipse(1, -4, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(-1, -5, 1.6, 0, Math.PI * 2); ctx.arc(3.5, -5, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+class NightParadeEffect extends TimedEffect {
+    constructor(from, ux, uy, len, dur) { super(from, dur); this.ux = ux; this.uy = uy; this.len = len; }
+    posAt(k) { const t = k < 0.5 ? k * 2 : 2 - k * 2; return [this.pos.x + this.ux * this.len * t, this.pos.y + this.uy * this.len * t]; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, dir = (k < 0.5 ? 1 : -1) * (this.ux >= 0 ? 1 : -1);
+        for (let i = GHOST_TRAIL; i >= 0; i--) {
+            const kk = Math.max(0, k - i * GHOST_TRAIL_GAP), [x, y] = this.posAt(kk);
+            if (i) ctx.drawImage(getGlowSprite('#7E57C2'), x - 20, y - 26, 40, 40);
+            drawGhost(ctx, x, y - 10, GHOST_SCALE, dir, worldTime * 12 + i, i ? 0.25 * (1 - i / (GHOST_TRAIL + 1)) : 1);
+        }
+    }
+}
+
+// ---------- 畫面：隱身、伏擊、目標、煙、毒跡、斗篷 ----------
+// 腳下：外圈淡紫的倒數環（怪還要多久才找回你，一眼看得到）；隱身時再墊一灘暗影。畫在主角身體之前
 function drawRogueStealthGround(ctx, p) {
     const r = rogueState();
-    if (r.hideT <= 0) return;
+    if (!slipping()) return;
     const x = p.pos.x, y = p.pos.y + p.imageHeight * 0.32, R = 24;
     ctx.save();
-    ctx.globalAlpha = 0.7;
-    ctx.drawImage(getGlowSprite(STEALTH_DARK), x - 46, y - 30, 92, 60);
+    if (r.hideT > 0) {
+        ctx.globalAlpha = 0.7;
+        ctx.drawImage(getGlowSprite(STEALTH_DARK), x - 46, y - 30, 92, 60);
+    }
     ctx.globalAlpha = 0.9;
     ctx.strokeStyle = 'rgba(20, 10, 40, 0.8)'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.ellipse(x, y, R, R * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = STEALTH_COLOR; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    const k = Math.max(0, Math.min(1, r.hideT / r.hideMax));
+    const k = Math.max(0, Math.min(1, r.hideT > 0 ? r.hideT / r.hideMax : r.slipT / r.slipMax));
     ctx.beginPath(); ctx.ellipse(x, y, R, R * 0.45, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
     ctx.restore();
 }
-// 身體畫完之後：隱身時一圈忽明忽暗的紫色輪廓光；伏擊備好時頭上一把金匕首，隱身中再拉一條金色虛線指向目標
+// 身體畫完之後：隱身時一圈忽明忽暗的紫色輪廓光；伏擊備好時頭上一把金匕首，隱身中再拉一條金色虛線指向目標；
+// 煙中殺備好時，兩縷白煙繞著刺客轉
 function drawRogueHud(ctx, p) {
     const r = rogueState();
     if (r.hideT > 0) {
@@ -708,9 +1436,21 @@ function drawRogueHud(ctx, p) {
         ctx.drawImage(getGlowSprite('#7E57C2'), p.pos.x - 34, p.pos.y - 38, 68, 68);
         ctx.restore();
     }
+    if (r.smokeStrikeT > 0) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 2; i++) {
+            const a = worldTime * 6 + i * Math.PI;
+            for (const [col, lw] of [['rgba(38,50,56,0.7)', 7], ['#ECEFF1', 3.5]]) {
+                ctx.strokeStyle = col; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.ellipse(p.pos.x, p.pos.y - 4, 22, 10, 0, a, a + 1.8); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
     if (!r.ambush) return;
     const t = r.targets.find(m => m.isAlive);
-    if (r.hideT > 0 && t) {
+    if (slipping() && t) {
         ctx.save();
         ctx.globalAlpha = 0.55;
         ctx.strokeStyle = ROGUE_MARK_COLOR; ctx.lineWidth = 2; ctx.setLineDash([6, 7]); ctx.lineDashOffset = -worldTime * 30;
@@ -729,30 +1469,174 @@ function drawRogueHud(ctx, p) {
         ctx.restore();
     }
 }
-function drawRogueWorld(ctx) {
-    const r = rogueState();
-    for (const s of r.smokes) {
-        if (!inView(s)) continue;
-        ctx.save();
-        ctx.globalAlpha = Math.min(0.5, s.life * 0.3);
-        ctx.drawImage(getGlowSprite('#90A4AE'), s.x - SMOKE_RADIUS * 1.3, s.y - SMOKE_RADIUS * 1.3, SMOKE_RADIUS * 2.6, SMOKE_RADIUS * 2.6);
-        ctx.restore();
+// 一團煙：七坨煙繞著中心慢慢翻滾、呼吸，三層（深描邊、灰、亮面）疊出立體；毒煙是綠的。快散的時候變淡。
+// 整團畫在地上（怪和刺客的下面，看得到誰在煙裡），上面再蓋一層 SMOKE_HAZE 的薄霧，站在煙裡的東西像被煙罩著
+const SMOKE_HAZE = 0.22;
+const SMOKE_PUFFS = 7;
+const SMOKE_GREY = ['rgba(55, 71, 79, 0.55)', 'rgba(144, 164, 174, 0.55)', 'rgba(236, 239, 241, 0.5)'];
+const SMOKE_TOXIC = ['rgba(51, 105, 30, 0.55)', 'rgba(156, 204, 101, 0.5)', 'rgba(220, 237, 200, 0.45)'];
+function drawSmokeCloud(ctx, s, R, alpha) {
+    const k = s.life / s.max, fade = Math.min(1, s.life / 0.6, (s.max - s.life) / 0.15 + 0.3), cols = s.toxic ? SMOKE_TOXIC : SMOKE_GREY;
+    ctx.save();
+    ctx.globalAlpha = fade * alpha;
+    for (let layer = 0; layer < 3; layer++) {
+        ctx.fillStyle = cols[layer];
+        const sc = [1.12, 1, 0.55][layer], lift = layer === 2 ? -R * 0.12 : 0;
+        ctx.beginPath();
+        for (let i = 0; i <= SMOKE_PUFFS; i++) {
+            const center = i === SMOKE_PUFFS, a = s.seed + i / SMOKE_PUFFS * Math.PI * 2 + worldTime * 0.25;
+            const d = center ? 0 : R * 0.55, br = 1 + 0.08 * Math.sin(worldTime * 2 + i * 1.7 + s.seed);
+            const px = s.x + Math.cos(a) * d, py = s.y + Math.sin(a) * d * 0.6 + lift - (1 - k) * 8;
+            const pr = R * (center ? 0.55 : 0.42) * br * sc;
+            ctx.moveTo(px + pr, py); ctx.arc(px, py, pr, 0, Math.PI * 2);
+        }
+        ctx.fill();
     }
+    ctx.restore();
+}
+// 金蟬脫殼：一件空的兜帽斗篷站在原地（兜帽裡一片黑），胸口趴著一隻金蟬，快消失時變淡
+function drawDecoy(ctx, d) {
+    const x = d.pos.x, y = d.pos.y + Math.sin(worldTime * 3) * 1.5, a = Math.min(1, d.life / 0.5);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(x, y);
+    ctx.lineWidth = 2.5; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineJoin = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(0, 14, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
+    // 斗篷：下擺開叉、兩邊垂下
+    ctx.fillStyle = '#4527A0';
+    ctx.beginPath(); ctx.moveTo(-6, -16); ctx.bezierCurveTo(-14, -8, -15, 6, -13, 14); ctx.lineTo(-4, 11); ctx.lineTo(0, 14); ctx.lineTo(4, 11); ctx.lineTo(13, 14); ctx.bezierCurveTo(15, 6, 14, -8, 6, -16); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#311B92';
+    ctx.beginPath(); ctx.moveTo(-3, -14); ctx.lineTo(-5, 10); ctx.lineTo(-1, 12); ctx.closePath(); ctx.fill();
+    // 兜帽：裡面一片黑
+    ctx.fillStyle = '#5E35B1';
+    ctx.beginPath(); ctx.arc(0, -18, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0D0221';
+    ctx.beginPath(); ctx.ellipse(0, -17, 5.5, 5, 0, 0, Math.PI * 2); ctx.fill();
+    // 金蟬：金色身體、兩片半透明翅膀、兩顆小眼
+    ctx.translate(0, -2);
+    ctx.fillStyle = 'rgba(255, 248, 225, 0.75)'; ctx.lineWidth = 1.4;
+    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * 4.5, 3, 3, 7, sx * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = '#FFB300';
+    ctx.beginPath(); ctx.ellipse(0, 1, 3.4, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFE57F';
+    ctx.beginPath(); ctx.ellipse(0, -4, 3.8, 2.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = SHAPE_OUTLINE;
+    ctx.beginPath(); ctx.arc(-2.4, -4.5, 0.9, 0, Math.PI * 2); ctx.arc(2.4, -4.5, 0.9, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+// 毒跡：一條深綠描邊、亮綠芯的毒液帶，越舊越淡；上面冒幾顆毒泡
+const TRAIL_BUBBLE_EVERY = 4;
+function drawTrail(ctx) {
+    const r = rogueState(), T = r.trail, life = trailLife();
+    if (T.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [col, w, al] of [['rgba(27, 94, 32, ', TRAIL.width * 1.5, 0.45], ['rgba(156, 204, 101, ', TRAIL.width * 0.55, 0.35]]) {
+        ctx.lineWidth = w;
+        for (let i = 1; i < T.length; i++) {
+            const a = T[i - 1], b = T[i];
+            if (Math.hypot(b.x - a.x, b.y - a.y) > TRAIL.gap * 3) continue;
+            const age = (worldTime - b.t) / life;
+            ctx.strokeStyle = col + (al * Math.max(0, 1 - age)).toFixed(3) + ')';
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+    }
+    ctx.fillStyle = POISON_BUBBLE; ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 1.2;
+    for (let i = 0; i < T.length; i += TRAIL_BUBBLE_EVERY) {
+        const q = T[i], ph = (worldTime * 0.8 + i * 0.37) % 1, age = (worldTime - q.t) / life;
+        ctx.globalAlpha = Math.max(0, 1 - age) * (1 - ph);
+        ctx.beginPath(); ctx.arc(q.x + Math.sin(i) * 6, q.y - ph * 14, 2 + ph * 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+}
+// 腐蝕（稀有）：站在毒跡上的怪身上往下滴綠色毒液、腳邊冒一縷白煙
+function drawCorrode(ctx, m) {
+    const x = m.pos.x, y = m.pos.y, w = (m.imageWidth || 30) * 0.35;
+    ctx.save();
+    ctx.fillStyle = POISON_GREEN; ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
+        const ph = (worldTime * 1.4 + i / 3 + (m.pos.x % 1)) % 1, dx = (i - 1) * w * 0.7, dy = -m.imageHeight * 0.2 + ph * m.imageHeight * 0.5;
+        ctx.globalAlpha = 1 - ph * 0.6;
+        ctx.beginPath(); ctx.moveTo(x + dx, y + dy - 4); ctx.quadraticCurveTo(x + dx + 3, y + dy + 1, x + dx, y + dy + 3); ctx.quadraticCurveTo(x + dx - 3, y + dy + 1, x + dx, y + dy - 4); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+}
+// 影縛：地上一圈暗影，三條紫黑色的觸手從裡面伸出來纏住怪的腳
+function drawBind(ctx, b) {
+    const m = b.m, x = m.pos.x, y = m.pos.y + m.imageHeight * 0.3, w = Math.max(14, (m.imageWidth || 30) * 0.45);
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = STEALTH_DARK;
+    ctx.beginPath(); ctx.ellipse(x, y, w, w * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+        const sx = x + (i - 1) * w * 0.7, sway = Math.sin(worldTime * 5 + b.seed + i * 2) * 4, top = y - m.imageHeight * (0.35 + 0.1 * (i % 2));
+        for (const [col, lw] of [[SHAPE_OUTLINE, 6], ['#5E35B1', 3]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.moveTo(sx, y); ctx.quadraticCurveTo(sx + sway + (1 - i) * w * 0.8, (y + top) / 2, x + sway * 0.5, top); ctx.stroke();
+        }
+    }
+    ctx.restore();
+}
+// 地上：毒跡、煙團、空斗篷（怪和刺客畫在它們上面）
+function drawRogueGround(ctx) {
+    const r = rogueState(), R = smokeRadius();
+    drawTrail(ctx);
+    for (const s of r.smokes) if (inView(s)) drawSmokeCloud(ctx, s, R, 1);
+    for (const d of r.decoys) if (inView(d.pos)) drawDecoy(ctx, d);
+}
+// 殘影：刺客的身影留在原地，腳下一圈紫光、身上往上飄紫煙，慢慢淡掉（追丟的怪在砍它）
+function drawAfterimage(ctx, a) {
+    const p = gameState.player, k = Math.max(0, Math.min(1, a.life / AFTERIMAGE_FADE)), w = p.imageWidth, h = p.imageHeight;
+    ctx.save();
+    ctx.globalAlpha = 0.6 * k;
+    ctx.drawImage(getGlowSprite(STEALTH_DARK), a.pos.x - w * 0.8, a.pos.y - h * 0.2, w * 1.6, h * 0.8);
+    ctx.globalAlpha = 0.45 * k;
+    ctx.drawImage(getGlowSprite(STEALTH_COLOR), a.pos.x - w * 0.6, a.pos.y - h * 0.6, w * 1.2, h * 1.2);
+    // 身影一閃一閃（像訊號不穩），每閃一次往旁邊偏一點
+    const flick = 0.85 + 0.15 * Math.sin(worldTime * 18), jitter = Math.sin(worldTime * 23) * 1.5;
+    ctx.globalAlpha = AFTERIMAGE_ALPHA * k * flick;
+    ctx.drawImage(getSprite(p.image, w, h, AFTERIMAGE_TINT, AFTERIMAGE_TINT_STRENGTH, a.face < 0), a.pos.x - w / 2 + jitter, a.pos.y - h / 2, w, h);
+    // 身上往上飄、往外散的紫煙（每縷錯開時間）
+    ctx.fillStyle = STEALTH_COLOR;
+    for (let i = 0; i < 5; i++) {
+        const ph = (worldTime * 0.9 + i / 5) % 1;
+        ctx.globalAlpha = k * 0.55 * (1 - ph);
+        ctx.beginPath(); ctx.arc(a.pos.x + Math.sin(i * 2.4 + worldTime) * w * 0.25, a.pos.y + h * 0.2 - ph * h * 0.8, 3 + ph * 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+}
+// 追丟的怪頭上：淡紫色問號，深色描邊，上下浮動
+function drawLostMark(ctx, m) {
+    const x = m.pos.x, y = m.pos.y - m.imageHeight * 0.55 - 6 + Math.sin(worldTime * 6 + m.pos.x) * LOST_MARK_BOB;
+    ctx.font = `900 ${LOST_MARK_SIZE}px ${CANVAS_FONT_FAMILY}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 5; ctx.strokeStyle = TEXT_OUTLINE;
+    ctx.strokeText('?', x, y);
+    ctx.fillStyle = STEALTH_COLOR;
+    ctx.fillText('?', x, y);
+}
+function drawRogueWorld(ctx) {
+    const r = rogueState(), R = smokeRadius();
+    for (const s of r.smokes) if (inView(s)) drawSmokeCloud(ctx, s, R, SMOKE_HAZE);
+    for (const b of r.bound) if (inView(b.m.pos)) drawBind(ctx, b);
     // 目標頭上的金色準星
     for (const t of r.targets) {
         if (!t.isAlive || !inView(t.pos)) continue;
-        const R = Math.max(16, t.imageWidth * 0.45), a = worldTime * 2;
+        const RR = Math.max(16, t.imageWidth * 0.45), a = worldTime * 2;
         ctx.save();
         ctx.strokeStyle = ROGUE_MARK_COLOR; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(t.pos.x, t.pos.y, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(t.pos.x, t.pos.y, RR, 0, Math.PI * 2); ctx.stroke();
         for (let i = 0; i < 4; i++) {
             const b = a + i * Math.PI / 2;
-            ctx.beginPath(); ctx.moveTo(t.pos.x + Math.cos(b) * (R - 6), t.pos.y + Math.sin(b) * (R - 6)); ctx.lineTo(t.pos.x + Math.cos(b) * (R + 6), t.pos.y + Math.sin(b) * (R + 6)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(t.pos.x + Math.cos(b) * (RR - 6), t.pos.y + Math.sin(b) * (RR - 6)); ctx.lineTo(t.pos.x + Math.cos(b) * (RR + 6), t.pos.y + Math.sin(b) * (RR + 6)); ctx.stroke();
         }
         ctx.restore();
     }
-    // 中毒的怪：身上一層綠光（層數越多越濃），頭上一串往上飄的毒泡（層數越多越多顆）
-    const glow = getGlowSprite(POISON_GREEN);
+    // 中毒的怪：身上一層綠光（層數越多越濃），頭上一串往上飄的毒泡（層數越多越多顆）；腐蝕中的往下滴毒
+    const glow = getGlowSprite(POISON_GREEN), corrode = rareLv('venomschool') >= 1;
     for (const m of r.poisoned) {
         if (!m.isAlive || !(m.poisonStacks > 0) || !inView(m.pos)) continue;
         const g = m.imageWidth * POISON_GLOW_SIZE;
@@ -767,9 +1651,27 @@ function drawRogueWorld(ctx) {
             ctx.globalAlpha = 1 - ph * 0.8;
             ctx.beginPath(); ctx.arc(m.pos.x + (i - (n - 1) / 2) * 7, top - ph * POISON_BUBBLE_RISE, 3 + ph * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
+        ctx.globalAlpha = 1;
+        if (corrode && onTrail(m)) drawCorrode(ctx, m);
     }
     ctx.globalAlpha = 1;
+    for (const d of r.dazed) if (inView(d.m.pos)) drawDazeStars(ctx, d.m);
+    for (const a of r.afterimages) if (inView(a.pos)) drawAfterimage(ctx, a);
+    for (const l of r.lost) if (inView(l.m.pos)) drawLostMark(ctx, l.m);
     for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'mad' && inView(m.pos)) drawMadness(ctx, m);
+    // 影子：追獵衝刺時身後一串紫影；千面拿到伏擊時頭上一把小金匕首
+    const amb = getIconImage('ambush');
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof ShadowClone) || !inView(s.pos)) continue;
+        s.trail.forEach((q, i) => {
+            ctx.globalAlpha = 0.12 + 0.1 * i;
+            ctx.drawImage(getGlowSprite('#7E57C2'), q.x - 14, q.y - 20, 28, 28);
+        });
+        ctx.globalAlpha = 1;
+        if (s.ambush && amb) ctx.drawImage(amb, s.pos.x - 8, s.pos.y - s.imageHeight * 0.5 - 18, 16, 16);
+    }
+    // 直線飛的刀
+    for (const k of r.flyKnives) if (inView(k)) drawShaped(k.sprite, k.x, k.y, Math.atan2(k.vy, k.vx), k.seed);
 }
 // 目標在畫面外時，邊緣一個金箭頭指著牠
 function drawTargetPointers(ctx) {
@@ -785,68 +1687,5 @@ function drawTargetPointers(ctx) {
         ctx.fillStyle = ROGUE_MARK_COLOR; ctx.strokeStyle = '#1b1424'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -9); ctx.lineTo(-4, 0); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
-    }
-}
-
-// ---------- 影子：會自己消失的分身 ----------
-function spawnShadow(x, y, level, free) {
-    const s = new ShadowClone(x, y, level, gameState.player);
-    gameState.summons.push(s);
-    gameState.units.Shadow.count++;
-    if (free) spawnParticles(x, y, '#7E57C2', 8, 60, 0.4, 2);
-    return s;
-}
-UNIT_TYPES.Shadow.summon = (level) => { const p = gameState.player, pos = p.getSummonPosition(); spawnShadow(pos.x, pos.y, level, false); };
-class ShadowClone extends SummonUnit {
-    constructor(x, y, level, p) {
-        super(x, y, CONFIG.shadowClone, level, p);
-        this.life = SHADOW_LIFE + blessVal('shadowTime');
-        this.firstHit = true;
-    }
-    computeStats() {
-        super.computeStats();
-        this.attack *= 1 + blessVal('shadowPower');
-        this.tint = '#311B92'; this.tintStrength = 0.6;
-    }
-    update(dt, monsters, summons, player) {
-        if (!this.isAlive) return;
-        this.life -= dt;
-        if (this.life <= 0) { this.fade(); return; }
-        // 移形換影：影子撲向目標，刺客才換得過去
-        if (bl('shadowSwap')) {
-            const t = rogueState().targets.find(m => m.isAlive && distanceSq(m.pos, this.pos) <= SWAP_HUNT * SWAP_HUNT);
-            if (t) this.target = t;
-        }
-        super.update(dt, monsters, summons, player);
-    }
-    attackTarget() {
-        const t = this.target;
-        if (!t || !t.isAlive) return;
-        let dmg = this.attack;
-        if (this.firstHit) { dmg *= 1 + blessVal('shadowStrike') * 2; this.firstHit = false; }
-        t.takeDamage(dmg);
-        const fx = getVisualEffectFromPool(SlashEffect);
-        if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
-        this.attackCooldown = 1 / this.attackSpeed;
-    }
-    // 時間到：傳說「影爆」讓影子消失前炸開
-    fade() {
-        if (bl('shadowBurst')) {
-            const rSq = SHADOW_BURST_RADIUS * SHADOW_BURST_RADIUS, dmg = this.attack * ROGUE.ambushMult * SHADOW_BURST_SHARE;
-            monsterGrid.forEachInRadius(this.pos, SHADOW_BURST_RADIUS, m => {
-                const dSq = distanceSq(m.pos, this.pos);
-                if (m.isAlive && dSq <= rSq) afterDelay(ringReach(Math.sqrt(dSq), SHADOW_BURST_RADIUS, SHADOW_BURST_TIME, SHADOW_BURST_EASE), () => { if (m.isAlive) m.takeDamage(dmg); });
-            });
-            gameState.visualEffects.push(new ShadowBurstEffect(this.pos, SHADOW_BURST_RADIUS));
-        }
-        this.die();
-    }
-    die() {
-        if (!this.isAlive) return;
-        this.isAlive = false;
-        gameState.units.Shadow.count--;
-        onSummonDeath(this);
-        spawnParticles(this.pos.x, this.pos.y, '#4527A0', 10, 60, 0.4);
-        updateUI();
     }
 }

@@ -648,49 +648,24 @@ export const ICON_BODIES = {
     intel: `<path d="M12 8 L44 8 L52 16 L52 58 L12 58 Z" fill="#fff3e0"/><path d="M44 8 L44 16 L52 16" fill="#ffe0b2"/><path d="M18 22 L44 22 M18 30 L44 30 M18 38 L34 38" stroke="#8d6e63" stroke-width="2.5"/>
         <circle cx="40" cy="46" r="8" fill="none" stroke="#ffc400" stroke-width="3"/><path d="M46 52 L54 60" stroke="#ffc400" stroke-width="4"/>`,
     // 暗殺
-    // 要害：飛刀的刀尖閃出會心一擊的星
-    critChance: `<path d="${starPath(46, 18, 14, 5, 4)}" fill="#ffd740" stroke-width="2.5"/>${shine(42, 14, 2, 1.5)}` + placeAt(10, 56, -48, throwKnifeL(40)),
-    // 致命：飛刀插進一大團爆開的金光，旁邊往上的箭頭
-    critDamage: `<path d="${starPath(40, 24, 20, 9, 10)}" fill="#ffab00" stroke-width="2.5"/><path d="${starPath(40, 24, 10, 5, 10)}" fill="#fff8e1" stroke="none"/>` + placeAt(6, 58, -45, throwKnifeL(40))
-        + duoStroke('M54 60 L54 46 M48 52 L54 46 L60 52', '#ffd740', 3),
     executeUp: `<path d="M20 8 L20 60" stroke-width="5"/><path d="M20 8 L20 60" stroke="#6d4c41" stroke-width="2.5"/><path d="M20 10 C36 6 52 12 54 26 C44 22 32 24 20 30 Z" fill="#b0bec5"/>
         <rect x="34" y="44" width="22" height="8" rx="2" fill="#ffca28"/><rect x="34" y="44" width="6" height="8" rx="2" fill="#8d5a00" stroke="none"/>`,
     ambushPower: `<path d="M8 48 C16 30 48 30 56 48 Z" fill="#311b92"/><path d="M20 42 L26 38 M44 42 L38 38" stroke="#ffd740" stroke-width="3.5"/>
         <path d="M44 6 L28 30" stroke-width="5"/><path d="M44 6 L28 30" stroke="#eceff1" stroke-width="2.5"/>${duoStroke('M52 18 L52 30 M46 24 L58 24', '#ffd54f', 2.5)}`,
     // 劇毒
     poisonStacks: `${[[20, 46], [32, 30], [44, 46]].map(([x, y]) => `<path d="M${x} ${y - 14} C${x + 6} ${y - 4} ${x + 10} ${y} ${x + 10} ${y + 5} C${x + 10} ${y + 11} ${x + 5} ${y + 14} ${x} ${y + 14} C${x - 5} ${y + 14} ${x - 10} ${y + 11} ${x - 10} ${y + 5} C${x - 10} ${y} ${x - 6} ${y - 4} ${x} ${y - 14} Z" fill="#7cb342"/>`).join('')}`,
-    poisonPower: `<path d="M24 6 L40 6 L40 18 C50 24 54 34 50 44 C46 54 38 58 32 58 C26 58 18 54 14 44 C10 34 14 24 24 18 Z" fill="#558b2f"/><path d="M24 6 L40 6" stroke-width="5"/>
-        ${[[24, 40], [36, 46], [38, 32]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#c5e1a5" stroke-width="2"/>`).join('')}${duoStroke('M54 22 L54 8 M49 13 L54 8 L59 13', '#ffd54f', 2.5)}`,
     poisonSpread: `<circle cx="32" cy="32" r="10" fill="#7cb342"/>${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3; return `<circle cx="${(32 + Math.cos(a) * 22).toFixed(1)}" cy="${(32 + Math.sin(a) * 22).toFixed(1)}" r="5" fill="#9ccc65" stroke-width="2"/><path d="M${(32 + Math.cos(a) * 12).toFixed(1)} ${(32 + Math.sin(a) * 12).toFixed(1)} L${(32 + Math.cos(a) * 17).toFixed(1)} ${(32 + Math.sin(a) * 17).toFixed(1)}" stroke="#c5e1a5" stroke-width="2.5"/>`; }).join('')}`,
     poisonSlow: `<ellipse cx="32" cy="36" rx="18" ry="14" fill="#aed581"/><path d="M24 34 L28 34 M36 34 L40 34" stroke-width="2.5"/><path d="M26 42 C30 40 34 44 38 42" stroke-width="2.5"/>
         ${[[12, 18], [52, 18], [32, 10]].map(([x, y]) => `<path d="M${x - 5} ${y} L${x + 5} ${y} M${x} ${y - 5} L${x} ${y + 5}" stroke="#4fc3f7" stroke-width="2.5"/>`).join('')}`,
-    // 影
-    shadowTime: `<circle cx="24" cy="24" r="9" fill="#5e35b1"/><path d="M12 58 L12 38 C12 32 36 32 36 38 L36 58 Z" fill="#5e35b1"/>
-        <circle cx="46" cy="44" r="14" fill="#fff3e0"/><path d="M46 36 L46 44 L52 48" stroke-width="3"/>`,
-    shadowPower: `<circle cx="26" cy="18" r="9" fill="#4527a0"/><path d="M14 58 L14 34 C14 28 38 28 38 34 L38 58 Z" fill="#4527a0"/><path d="M40 40 L56 14" stroke-width="5"/><path d="M40 40 L56 14" stroke="#b39ddb" stroke-width="2.5"/>
-        ${duoStroke('M54 56 L54 44 M49 49 L54 44 L59 49', '#ffd54f', 2.5)}`,
-    shadowStrike: `<circle cx="20" cy="20" r="8" fill="#4527a0"/><path d="M10 54 L10 34 C10 28 30 28 30 34 L30 54 Z" fill="#4527a0"/>${[0, 1, 2].map(i => `<path d="M${34 + i * 7} ${16 + i * 4} L${44 + i * 7} ${40 + i * 4}" stroke="#ffd740" stroke-width="3.5"/>`).join('')}`,
     // 煙霧
     smokeBomb: `<circle cx="28" cy="40" r="16" fill="#37474f"/><path d="M28 24 L32 12" stroke-width="4"/><path d="M32 12 L38 8" stroke="#ffd54f" stroke-width="3"/>
         <path d="M44 18 C40 12 48 6 52 12 C58 10 60 18 56 22" fill="#cfd8dc"/>${shine(22, 34, 4, 3)}`,
     dodge: `<circle cx="20" cy="20" r="8" fill="#b0bec5" opacity="0.5"/><path d="M10 52 L10 34 C10 28 30 28 30 34 L30 52 Z" fill="#b0bec5" opacity="0.5"/><circle cx="40" cy="20" r="8" fill="#78909c"/><path d="M30 52 L30 34 C30 28 50 28 50 34 L50 52 Z" fill="#78909c"/>
-        <path d="M2 40 L22 40" stroke="#e53935" stroke-width="3"/><path d="M22 40 L16 36 M22 40 L16 44" stroke="#e53935" stroke-width="3"/>`,
-    quickHide: `<circle cx="26" cy="22" r="9" fill="#5e35b1" opacity="0.6"/><path d="M14 58 L14 38 C14 32 38 32 38 38 L38 58 Z" fill="#5e35b1" opacity="0.6"/>${boltAt(48, 30)}`,
+        <path d="M2 40 L22 40" stroke="#eceff1" stroke-width="3"/><path d="M22 40 L16 36 M22 40 L16 44" stroke="#eceff1" stroke-width="3"/>`,
     longHide: `<path d="M8 40 C2 40 2 28 12 28 C12 16 28 12 34 20 C40 12 56 16 54 28 C62 30 62 40 54 40 Z" fill="#78909c"/><circle cx="32" cy="48" r="12" fill="#fff3e0"/><path d="M32 40 L32 48 L38 52" stroke-width="3"/>`,
-    // 情報
-    bounty: `<path d="M10 6 L54 6 L54 58 L10 58 Z" fill="#ffe0b2"/><path d="M18 14 L46 14" stroke="#8d6e63" stroke-width="3"/><circle cx="32" cy="32" r="10" fill="#bcaaa4"/><path d="M26 30 L30 32 M38 30 L34 32" stroke-width="2"/>
-        <path d="M18 48 L40 48" stroke="#ffc400" stroke-width="4"/><circle cx="50" cy="50" r="9" fill="#ffd54f" stroke-width="2.5"/><circle cx="50" cy="50" r="4.5" stroke="#e0a82e" stroke-width="2"/>`,
-    earlyMark: `<circle cx="32" cy="34" r="22" fill="#eceff1"/><circle cx="32" cy="34" r="12" fill="#5d4037"/><circle cx="32" cy="34" r="5" fill="#1b1424" stroke="none"/>${shine(26, 28, 3, 2)}
-        <path d="M8 34 C14 22 22 16 32 12 C42 16 50 22 56 34" stroke-width="3"/>`,
-    trashLoot: `<path d="M18 26 C8 34 10 54 24 56 L40 56 C54 54 56 34 46 26 Z" fill="#8d6e63"/><path d="M22 26 L42 26 L38 18 L26 18 Z" fill="#6d4c41"/>
-        <circle cx="32" cy="42" r="7" fill="#ffd54f" stroke-width="2.5"/><path d="M48 10 L58 4 M50 18 L60 16" stroke="#ffd54f" stroke-width="3"/>`,
-    spoils: `<path d="M8 30 L56 30 L52 56 L12 56 Z" fill="#8d6e63"/><path d="M8 30 L14 18 L50 18 L56 30" fill="#a1887f"/>
-        <path d="M32 50 C24 44 20 40 22 36 C24 32 30 32 32 36 C34 32 40 32 42 36 C44 40 40 44 32 50 Z" fill="#e53935" stroke-width="2"/>`,
     // 傳說
     oldMan: `<path d="M14 58 L22 22 L32 8 L42 22 L50 58 Z" fill="#37474f"/><path d="M24 26 C28 32 36 32 40 26" fill="#cfd8dc"/><path d="M26 34 C28 46 36 46 38 34" fill="#eceff1"/>
         <path d="M28 22 L30 24 M36 22 L34 24" stroke="#ffd54f" stroke-width="2.5"/><path d="M8 50 C14 44 20 46 22 52" stroke="#b39ddb" stroke-width="3"/>`,
-    pillowDagger: `<path d="M6 40 C6 30 14 26 32 26 C50 26 58 30 58 40 C58 50 50 54 32 54 C14 54 6 50 6 40 Z" fill="#e1bee7"/><path d="M14 40 C24 36 40 36 50 40" stroke="#ce93d8" stroke-width="2.5"/>
-        <path d="M34 8 L34 36" stroke-width="5"/><path d="M34 8 L34 36" stroke="#eceff1" stroke-width="2.5"/><path d="M28 10 L40 10" stroke-width="4"/><path d="M28 10 L40 10" stroke="#ffd54f" stroke-width="2"/>`,
     fidai: `<path d="M32 6 L56 18 L50 50 L32 60 L14 50 L8 18 Z" fill="#212121"/><path d="M20 28 L28 32 M44 28 L36 32" stroke="#ffd740" stroke-width="3.5"/><path d="M8 18 L32 6 L56 18 L32 22 Z" fill="#424242"/>
         <path d="M2 58 L14 46 M62 58 L50 46" stroke="#b39ddb" stroke-width="3"/>`,
     // 迷魂毒：中毒發綠的小怪，眼睛轉成漩渦、咧嘴傻笑，頭上一圈毒綠漩渦和兩顆星
@@ -700,11 +675,6 @@ export const ICON_BODIES = {
         <path d="M53 44 C53 48 55 50 55 52 C55 55 51 55 51 52 C51 50 53 48 53 44 Z" fill="#76ff03" stroke-width="1.8"/>`
         + duoStroke('M32 12 C35 12 36 9 33.5 7.5 C30 6 26 9 27.5 13 C29 17 37 17 39 11 C40.5 6 35 2 29 3.5', '#b2ff59', 2.4)
         + `${[[14, 8], [50, 9]].map(([x, y]) => `<path d="${starPath(x, y, 5, 2, 4)}" fill="#fff59d" stroke-width="1.6"/>`).join('')}`,
-    // 移形換影：刺客和一個紫色影子，中間上下兩道弧形箭頭互相指向對方
-    shadowSwap: `${[[15, 40, '#455a64', 1], [49, 40, '#7e57c2', 0.75]].map(([x, y, c, o]) => `<g transform="translate(${x} ${y}) scale(0.8)" opacity="${o}"><path d="M-12 22 L-12 0 C-12 -6 -8 -10 0 -24 C8 -10 12 -6 12 0 L12 22 Z" fill="${c}"/>
-            <ellipse cx="0" cy="-8" rx="6" ry="5" fill="#1b1424" stroke="none"/><path d="M-4 -9 L-1.5 -7.5 M4 -9 L1.5 -7.5" stroke="#ffd740" stroke-width="2"/></g>`).join('')}`
-        + duoStroke('M18 14 C24 4 40 4 46 14', '#b39ddb', 3) + `<path d="M50 20 L42 15 L49 10 Z" fill="#b39ddb" stroke-width="2"/>`
-        + duoStroke('M46 60 C40 64 24 64 18 58', '#b39ddb', 3) + `<path d="M13 53 L22 56 L16 62 Z" fill="#b39ddb" stroke-width="2"/>`,
     // ---- 武僧（monk.js）----
     // 大招「十八羅漢陣」：一圈金色小人
     arhats: `<circle cx="32" cy="32" r="22" stroke="#ffd54f" stroke-width="3" stroke-dasharray="3 4"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, x = 32 + Math.cos(a) * 22, y = 32 + Math.sin(a) * 22; return `<circle cx="${x.toFixed(1)}" cy="${(y - 3).toFixed(1)}" r="3.5" fill="#ffcc80" stroke-width="2"/><path d="M${(x - 4).toFixed(1)} ${(y + 5).toFixed(1)} L${(x + 4).toFixed(1)} ${(y + 5).toFixed(1)} L${x.toFixed(1)} ${(y - 1).toFixed(1)} Z" fill="#ffa726" stroke-width="2"/>`; }).join('')}
@@ -1152,6 +1122,17 @@ function wolfHeadAt(x, y, s, fill = '#90a4ae', eye = '#ffd54f') {
     return `<g transform="translate(${x} ${y}) scale(${s})"><path d="${WOLF_HEAD}" fill="${fill}" stroke-width="${(2.6 / s * s).toFixed(1)}"/><path d="M-9 -9 L-8 -12 L-6 -7 Z M9 -9 L8 -12 L6 -7 Z" fill="#cfd8dc" stroke="none"/>`
         + `<circle cx="-5" cy="0" r="2" fill="${eye}" stroke="none"/><circle cx="5" cy="0" r="2" fill="${eye}" stroke="none"/><path d="M-2 7 L0 9 L2 7" stroke-width="1.6"/></g>`;
 }
+// 刺客的卡用：金刀、影刃（飛刀換色）、兜帽影子、白眼鬼影
+const GOLD_KNIFE_L = throwKnifeL(24).replaceAll(`fill="${STEEL}"`, 'fill="#ffd740"');
+const SHADOW_KNIFE_L = throwKnifeL(30).replaceAll(`fill="${STEEL}"`, 'fill="#5e35b1"').replaceAll(`stroke="${EDGE_SHINE}"`, 'stroke="#d1c4e9"');
+function shadeAt(x, y, s, fill, lean = 0) {
+    return `<g transform="translate(${x} ${y}) skewX(${-lean}) scale(${s})"><path d="M-12 22 L-12 0 C-12 -6 -8 -10 0 -24 C8 -10 12 -6 12 0 L12 22 Z" fill="${fill}" stroke-width="${(2.5 / s).toFixed(1)}"/>`
+        + `<ellipse cx="0" cy="-8" rx="6" ry="5" fill="#1b1424" stroke="none"/><path d="M-4 -9 L-1.5 -7.5 M4 -9 L1.5 -7.5" stroke="#ffd740" stroke-width="2"/></g>`;
+}
+function ghostEyesAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s}) translate(-32 -30)"><path d="${GHOST_PATH}" fill="#5e35b1" stroke-width="${(4 / s).toFixed(1)}"/><ellipse cx="32" cy="27" rx="10" ry="7" fill="#1b1424" stroke="none"/>`
+        + `<circle cx="27" cy="27" r="3" fill="#ffffff" stroke="none"/><circle cx="37" cy="27" r="3" fill="#ffffff" stroke="none"/></g>`;
+}
 function ghostAt(x, y, s, fill) {
     return `<g transform="translate(${x} ${y}) scale(${s}) translate(-32 -30)"><path d="${GHOST_PATH}" fill="${fill}" stroke-width="${(4 / s).toFixed(1)}"/><circle cx="26" cy="27" r="3.5" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="38" cy="27" r="3.5" fill="${ICON_OUTLINE}" stroke="none"/></g>`;
 }
@@ -1208,9 +1189,6 @@ Object.assign(ICON_BODIES, {
     // 煙中影（影＋煙霧）：一團灰煙裡站起一個紫色的影子
     smokeShades: `<g transform="translate(32 36) scale(0.85)" opacity="0.9"><circle cx="0" cy="-14" r="9" fill="#5e35b1"/><path d="M-12 22 L-12 0 C-12 -6 12 -6 12 0 L12 22 Z" fill="#5e35b1"/><path d="M-4 -15 L-1 -13 M4 -15 L1 -13" stroke="#ffd740" stroke-width="2"/></g>`
         + `<path d="M4 54 C2 46 10 42 16 46 C16 38 26 36 30 42 C34 36 46 38 46 46 C52 42 62 46 60 54 Z" fill="#b0bec5"/><path d="M10 50 C14 48 18 49 20 51 M36 49 C40 47 44 48 46 50" stroke="#eceff1" stroke-width="2"/>`,
-    // 連環懸賞（情報＋暗殺）：兩個金色準星用鐵鍊串在一起
-    bountyChain: `${[[16, 20], [48, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="12" stroke-width="7"/><circle cx="${x}" cy="${y}" r="12" stroke="#ffd740" stroke-width="3"/>${duoStroke(`M${x} ${y - 16} L${x} ${y - 8} M${x} ${y + 8} L${x} ${y + 16} M${x - 16} ${y} L${x - 8} ${y} M${x + 8} ${y} L${x + 16} ${y}`, '#ffd740', 2.5)}<circle cx="${x}" cy="${y}" r="3" fill="#ffd740" stroke-width="2"/>`).join('')}`
-        + `${[[26, 28], [32, 32], [38, 36]].map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="4.5" ry="2.8" transform="rotate(${35 + i * 10} ${x} ${y})" stroke-width="5"/><ellipse cx="${x}" cy="${y}" rx="4.5" ry="2.8" transform="rotate(${35 + i * 10} ${x} ${y})" stroke="#90a4ae" stroke-width="2.2"/>`).join('')}`,
     // 熊之林（聖林＋巨熊）：熊頭蹲在一棵橡樹前，身邊兩片葉子
     groveBears: `<path d="M28 44 L28 30 L36 30 L36 44 Z" fill="#6d4c41"/><circle cx="32" cy="18" r="15" fill="#558b2f"/><circle cx="18" cy="24" r="9" fill="#7cb342"/><circle cx="46" cy="24" r="9" fill="#7cb342"/>
         <circle cx="20" cy="38" r="6" fill="#8d6e63"/><circle cx="44" cy="38" r="6" fill="#8d6e63"/><ellipse cx="32" cy="48" rx="16" ry="13" fill="#8d6e63"/><ellipse cx="32" cy="53" rx="7" ry="5" fill="#bcaaa4"/>
@@ -1290,9 +1268,66 @@ Object.assign(ICON_BODIES, {
         + duoStroke('M22 36 L28 32 L30 36 L42 26', '#ffe082', 2.5),
     // 回旋飛刀：一把飛刀射出去，一道彎弧箭頭繞回來
     boomerangKnife: placeAt(8, 22, 0, throwKnifeL(40)) + duoStroke('M50 26 C62 36 54 56 32 54 C20 53 12 46 12 38', '#ffd740', 3) + `<path d="M6 40 L12 32 L18 40 Z" fill="#ffd740" stroke-width="2.4"/>`,
-    // 瘟疫毒霧：一團綠色毒霧，中間一顆小骷髏，上面冒毒泡
-    plagueCloud: `<path d="M6 48 C2 40 8 32 16 34 C16 24 28 20 34 28 C38 20 52 22 52 32 C60 32 62 44 56 48 Z" fill="#9ccc65"/><path d="M14 44 C20 40 26 42 30 46 M36 42 C42 38 48 40 50 44" stroke="#dcedc8" stroke-width="2.4"/>`
-        + skullAt(32, 40, 0.32) + `<circle cx="20" cy="16" r="4" fill="#ccff90" stroke-width="2"/><circle cx="44" cy="12" r="3" fill="#ccff90" stroke-width="2"/><circle cx="32" cy="8" r="2.4" fill="#ccff90" stroke-width="1.8"/>`,
+    // ---- 刺客的卡（rogue.js）：用到 skullAt，要放在 SKULL_SHAPE 之後 ----
+    // 扇刀：三把飛刀從同一點扇形甩出去，外圈一道金色的甩刀弧
+    fanKnife: duoStroke('M38 8 C52 14 58 28 56 42', '#ffd740', 2.5)
+        + placeAt(10, 54, -12, throwKnifeL(42)) + placeAt(10, 54, -45, throwKnifeL(44)) + placeAt(10, 54, -78, throwKnifeL(42)),
+    // 追緝：一張通緝令，上面的怪被金色準星框住，右下兩道往前的箭頭（下一個目標來得快）
+    manhunt: `<path d="M10 8 L50 6 L52 58 L12 58 Z" fill="#ffe0b2"/><path d="M10 8 L14 12 L12 16 M52 58 L48 54" stroke-width="2.5"/><circle cx="31" cy="9" r="3" fill="#8d6e63" stroke-width="2"/>`
+        + foe(31, 30, 0.42, '#a1887f')
+        + `<circle cx="31" cy="30" r="13" stroke="#ffc400" stroke-width="3"/><path d="M31 13 L31 19 M31 41 L31 47 M14 30 L20 30 M42 30 L48 30" stroke="#ffc400" stroke-width="3"/>`
+        + duoStroke('M36 54 L42 48 L36 42 M46 54 L52 48 L46 42', '#ffd740', 3),
+    // 斷魂刀：骷髏頭炸開一圈金光，六把金刀往外射
+    deathBurst: `<path d="${starPath(32, 34, 20, 10, 10)}" fill="#fff59d" stroke-width="2.2"/>` + skullAt(32, 34, 0.36)
+        + [0, 1, 2, 3, 4, 5].map(i => { const a = i * 60 - 90, r = 15; return placeAt(+(32 + Math.cos(a * Math.PI / 180) * r).toFixed(1), +(34 + Math.sin(a * Math.PI / 180) * r).toFixed(1), a, GOLD_KNIFE_L); }).join(''),
+    // 淬毒：一把飛刀刀身泡過綠毒，刀尖往下滴兩滴
+    venomKnife: placeAt(8, 56, -40, throwKnifeL(50)) + `<path d="M26 40 L44 25 L48 30 L30 45 Z" fill="#76ff03" opacity="0.75" stroke="none"/>`
+        + `${[[36, 44, 1], [46, 50, 0.8]].map(([x, y, s]) => `<path d="M${x} ${y - 7 * s} C${x + 5 * s} ${y} ${x + 5 * s} ${y + 5 * s} ${x} ${y + 6 * s} C${x - 5 * s} ${y + 5 * s} ${x - 5 * s} ${y} ${x} ${y - 7 * s} Z" fill="#76ff03" stroke-width="2"/>`).join('')}`,
+    // 毒爆：一顆鼓到極限的綠毒泡爆開，鋸齒狀的爆光、毒液往外噴成水滴
+    toxicBurst: `<path d="${starPath(32, 32, 29, 16, 10)}" fill="#c6ff00" stroke-width="2.5"/><circle cx="32" cy="32" r="13" fill="#7cb342"/>${shine(27, 26, 4, 2.5)}`
+        + [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + 0.5, x = 32 + Math.cos(a) * 26, y = 32 + Math.sin(a) * 26, dx = Math.cos(a), dy = Math.sin(a);
+            return `<path d="M${(x - dx * 7).toFixed(1)} ${(y - dy * 7).toFixed(1)} Q${(x + dy * 4).toFixed(1)} ${(y - dx * 4).toFixed(1)} ${(x + dx * 3).toFixed(1)} ${(y + dy * 3).toFixed(1)} Q${(x - dy * 4).toFixed(1)} ${(y + dx * 4).toFixed(1)} ${(x - dx * 7).toFixed(1)} ${(y - dy * 7).toFixed(1)} Z" fill="#76ff03" stroke-width="2"/>`; }).join(''),
+    // 追獵：一個紫影往前撲，身後拖著速度線，前方一個金色準星
+    shadowHunt: duoStroke('M2 30 L14 30 M4 40 L14 40 M6 50 L16 50', '#b39ddb', 2.5) + shadeAt(26, 40, 0.95, '#5e35b1', 22)
+        + `<circle cx="49" cy="20" r="10" stroke="#ffc400" stroke-width="3"/><path d="M49 6 L49 12 M49 28 L49 34 M35 20 L41 20 M57 20 L63 20" stroke="#ffc400" stroke-width="3"/>`,
+    // 影刃：紫影甩出一把紫黑色的刀，刀後一道淡紫的軌跡
+    shadowKnife: shadeAt(20, 40, 0.9, '#5e35b1') + duoStroke('M30 34 C38 26 44 22 50 20', '#b39ddb', 2) + placeAt(36, 30, -32, SHADOW_KNIFE_L),
+    // 替身：刺客（灰兜帽）躲在後面，前面的紫影被一下打碎，裂成碎片
+    shadowGuard: shadeAt(18, 42, 0.72, '#78909c') + shadeAt(38, 38, 0.92, '#7e57c2')
+        + `<path d="M34 22 L40 32 L36 40 L42 50" stroke="#ede7f6" stroke-width="2.5"/>`
+        + `<path d="${starPath(55, 22, 9, 4, 6)}" fill="#ffffff" stroke-width="2.2"/>`
+        + `${[[56, 40, 0.4], [50, 50, -0.6], [58, 54, 1.2]].map(([x, y, r]) => `<path d="M${x} ${y - 4} L${x + 4} ${y + 3} L${x - 3} ${y + 3} Z" transform="rotate(${(r * 57).toFixed(0)} ${x} ${y})" fill="#b39ddb" stroke-width="1.8"/>`).join('')}`,
+    // 影縛：怪腳下一灘暗影，三條紫黑色觸手伸出來纏住牠
+    shadowBind: `<ellipse cx="32" cy="52" rx="24" ry="8" fill="#311b92"/>` + foe(32, 28, 0.62, '#a1887f')
+        + duoStroke('M14 52 C10 40 22 38 20 30', '#5e35b1', 3.5) + duoStroke('M50 52 C56 40 42 38 46 28', '#5e35b1', 3.5) + duoStroke('M32 54 C26 46 40 42 32 34', '#5e35b1', 3.5),
+    // 閃光彈：一顆圓滾滾的手雷，背後炸出白黃色的強光
+    flashBang: `<path d="${starPath(38, 26, 26, 10, 8)}" fill="#fff59d" stroke-width="2.5"/><circle cx="38" cy="26" r="8" fill="#ffffff" stroke="none"/>`
+        + `<circle cx="24" cy="42" r="15" fill="#546e7a"/><path d="M16 34 L32 50 M14 44 L26 56" stroke="#37474f" stroke-width="2"/><rect x="20" y="22" width="8" height="7" rx="1.5" fill="#90a4ae" stroke-width="2.5"/>`
+        + `<circle cx="32" cy="22" r="4" stroke="#ffd54f" stroke-width="2.5"/>${shine(18, 36, 4, 2.5)}`,
+    // 煙中刀：一把飛刀從灰煙裡射出來，打中後一道弧線彈向下一隻
+    smokeKnife: `<path d="M4 54 C0 46 6 38 14 40 C14 30 26 28 30 36 C36 32 44 38 40 46 C46 48 44 58 36 58 L10 58 C6 58 4 56 4 54 Z" fill="#90a4ae"/><path d="M12 50 C18 46 24 48 28 52" stroke="#eceff1" stroke-width="3"/>`
+        + placeAt(22, 38, -40, throwKnifeL(30)) + duoStroke('M48 14 C60 18 62 32 56 42', '#eceff1', 2.5) + `<path d="M50 40 L57 46 L60 37 Z" fill="#eceff1" stroke-width="2"/>`,
+    // 死亡宣告：金色準星框住一顆骷髏頭，底下一條只剩一半的血條
+    deathMark: `<circle cx="32" cy="28" r="23" stroke="#ffc400" stroke-width="3.5"/><path d="M32 2 L32 10 M32 46 L32 54 M6 28 L14 28 M50 28 L58 28" stroke="#ffc400" stroke-width="3.5"/>` + skullAt(32, 28, 0.5)
+        + `<rect x="12" y="52" width="40" height="8" rx="2" fill="#37474f" stroke-width="2.5"/><rect x="14" y="54" width="18" height="4" fill="#ffd740" stroke="none"/><path d="M32 50 L32 62" stroke="#ffffff" stroke-width="2"/>`,
+    // 畫地為牢：地上一圈毒跡，沿著圈長出一根根毒綠柵欄，牢裡關著一隻怪
+    cage: `<ellipse cx="32" cy="50" rx="25" ry="9" stroke-width="7"/><ellipse cx="32" cy="50" rx="25" ry="9" stroke="#76ff03" stroke-width="3.5"/>`
+        + [[16, 44], [48, 44], [32, 41]].map(([x, y]) => duoStroke(`M${x} ${y} L${x} ${y - 28}`, '#9ccc65', 3)).join('')
+        + foe(32, 36, 0.45, '#a1887f')
+        + [[9, 50], [55, 50], [22, 57], [42, 57]].map(([x, y]) => duoStroke(`M${x} ${y} L${x} ${y - 32}`, '#9ccc65', 3)).join('')
+        + `<ellipse cx="32" cy="20" rx="24" ry="7" stroke-width="7"/><ellipse cx="32" cy="20" rx="24" ry="7" stroke="#9ccc65" stroke-width="3"/>`,
+    // 百鬼夜行：三隻紫色鬼影排成一列往準星飛去，後面的越來越淡
+    nightParade: duoStroke('M4 58 L20 46 M10 62 L24 52', '#b39ddb', 2)
+        + [[16, 46, 0.42, 0.45], [28, 34, 0.5, 0.7], [41, 22, 0.58, 1]].map(([x, y, s, o]) => `<g opacity="${o}">${ghostEyesAt(x, y, s)}</g>`).join('')
+        + `<circle cx="54" cy="12" r="7" stroke="#ffc400" stroke-width="3"/><path d="M54 2 L54 6 M54 18 L54 22 M44 12 L48 12 M60 12 L64 12" stroke="#ffc400" stroke-width="2.5"/>`,
+    // 連環煙：三團煙一團比一團大，一條金色的路線把它們串起來，每團頂上一顆火星
+    chainSmoke: duoStroke('M14 50 C18 46 22 44 26 42 M34 34 C38 30 40 28 44 26', '#ffd740', 2.5)
+        + [[14, 52, 0.4], [30, 39, 0.52], [44, 25, 0.62]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s}) translate(-32 -36)"><path d="M10 44 C2 44 2 30 12 30 C12 18 28 14 34 22 C40 14 56 18 54 30 C62 32 62 44 54 44 Z" fill="#90a4ae" stroke-width="${(4 / s).toFixed(1)}"/><path d="M22 36 C26 32 32 34 34 38" stroke="#eceff1" stroke-width="${(3 / s).toFixed(1)}"/></g>`).join('')
+        + `${[[20, 42], [36, 28], [52, 12]].map(([x, y]) => `<path d="${starPath(x, y, 5, 2, 4)}" fill="#fff59d" stroke-width="1.6"/>`).join('')}`,
+    // 毒煙：一團綠色的煙，裡面冒著毒泡、底下滴毒
+    toxicSmoke: `<path d="M8 46 C0 46 0 30 10 30 C10 16 28 12 34 20 C40 12 58 16 56 30 C64 32 64 46 56 46 Z" fill="#9ccc65"/><path d="M20 38 C24 34 30 36 32 40" stroke="#dcedc8" stroke-width="3"/>`
+        + `${[[22, 12, 4], [36, 5, 3], [47, 13, 3.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ccff90" stroke-width="2"/>`).join('')}`
+        + `<path d="M26 50 C30 56 30 60 26 60 C22 60 22 56 26 50 Z M42 50 C45 54 45 57 42 57 C39 57 39 54 42 50 Z" fill="#76ff03" stroke-width="2"/>`,
     // 影爆：紫色影子剪影炸開，一圈影刃往外甩
     shadowBurst: `<path d="${starPath(32, 34, 30, 18, 8)}" fill="#7e57c2"/><path d="${starPath(32, 34, 20, 12, 8)}" fill="#b39ddb" stroke="none"/>`
         + `<g transform="translate(32 38) scale(0.6)"><circle cx="0" cy="-14" r="9" fill="#311b92"/><path d="M-12 22 L-12 0 C-12 -6 12 -6 12 0 L12 22 Z" fill="#311b92"/><path d="M-4 -15 L-1 -13 M4 -15 L1 -13" stroke="#ffd740" stroke-width="2.4"/></g>`,

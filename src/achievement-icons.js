@@ -389,11 +389,25 @@ Object.assign(ACHV_ICON_BODIES, {
     rogue_speed28: `${at(22, 34, 0.8, HOOD())}<path d="M42 22 L58 22 M44 34 L60 34 M42 46 L58 46" stroke="#b39ddb" stroke-width="3.5"/>`,
     rogue_speed24: `${at(18, 40, 0.6, HOOD('#4527a0'))}${at(38, 30, 0.75, HOOD())}${at(54, 50, 0.5, P.bolt())}`,
     rogue_speed20: `${at(32, 32, 0.9, HOOD('#1a0b4d'))}${at(52, 12, 0.5, P.bolt())}${sparks([[10, 10, 4], [56, 52, 4]], '#b39ddb')}`,
-    rogue_res_assassination: `${RETICLE}${at(32, 32, 0.8, DAGGER(), 45)}`,
-    rogue_res_venomschool: `${at(32, 34, 1, P.drop('#7cb342'))}<circle cx="32" cy="40" r="7" fill="#f1f8e9" stroke-width="2.5"/><circle cx="29" cy="39" r="1.8" fill="${C.ink}" stroke="none"/><circle cx="35" cy="39" r="1.8" fill="${C.ink}" stroke="none"/>`,
+    // 連環處決：三顆骷髏斜斜排成一串，一條金鏈子一節一節把它們串起來，第一顆插著飛刀
+    rogue_res_assassination: [[18, 46], [24, 40], [40, 24], [46, 18]].map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="6.5" ry="${i % 2 ? 2 : 4}" transform="rotate(-45 ${x} ${y})" fill="none" stroke-width="6"/><ellipse cx="${x}" cy="${y}" rx="6.5" ry="${i % 2 ? 2 : 4}" transform="rotate(-45 ${x} ${y})" fill="none" stroke="${i % 2 ? C.goldDark : C.gold}" stroke-width="3"/>`).join('')
+        + `${at(11, 53, 0.3, P.skull())}${at(32, 32, 0.3, P.skull())}${at(53, 11, 0.3, P.skull())}${at(15, 59, 0.5, DAGGER(), -135)}`
+        + `${[[4, 40], [24, 18]].map(([x, y]) => `<path d="${starPath(x, y, 4.5, 1.8, 4)}" fill="#fff59d" stroke-width="1.5"/>`).join('')}`,
+    // 腐蝕：一隻怪站在毒跡上，下半身被腐蝕得往下滴綠毒，頭頂冒白煙
+    rogue_res_venomschool: `<ellipse cx="32" cy="54" rx="26" ry="7" fill="#7cb342"/><ellipse cx="26" cy="53" rx="8" ry="2" fill="#c5e1a5" stroke="none"/>`
+        + `${at(32, 30, 0.85, P.ghost('#b39ddb'))}<path d="M20 40 C22 46 26 44 27 48 C28 52 32 50 32 46 C33 50 37 52 38 48 C39 44 42 46 44 40 L44 36 L20 36 Z" fill="#9ccc65" stroke="none"/>`
+        + `<path d="M20 40 C22 46 26 44 27 48 C28 52 32 50 32 46 C33 50 37 52 38 48 C39 44 42 46 44 40" fill="none" stroke-width="2.4"/>`
+        + `${[[27, 54, 1], [38, 52, 0.8]].map(([x, y, s]) => `<path d="M${x} ${y - 6 * s} C${x + 4 * s} ${y - 1} ${x + 4 * s} ${y + 3 * s} ${x} ${y + 4 * s} C${x - 4 * s} ${y + 3 * s} ${x - 4 * s} ${y - 1} ${x} ${y - 6 * s} Z" fill="#76ff03" stroke-width="1.8"/>`).join('')}`
+        + duoStroke('M24 8 C20 4 26 2 24 -2', '#eceff1', 2.2) + duoStroke('M40 10 C36 6 42 4 40 0', '#eceff1', 2.2),
     rogue_res_shadowschool: `${[[14, 0.55, 0.5], [50, 0.55, 0.5], [24, 0.7, 0.75], [40, 0.7, 0.75], [32, 0.9, 1]].map(([x, s, o]) => `<g opacity="${o}">${at(x, 34, s, HOOD())}</g>`).join('')}`,
-    rogue_res_smoke: `<path d="M8 44 C0 44 0 30 10 30 C10 18 26 14 32 22 C38 14 54 18 52 30 C60 32 60 44 52 44 Z" fill="#90a4ae"/>${at(32, 34, 0.5, HOOD())}`,
-    rogue_res_intel: `<path d="M10 10 L46 10 L54 18 L54 58 L10 58 Z" fill="#fff3e0"/><path d="M18 22 L46 22 M18 30 L46 30" stroke="${C.wood}" stroke-width="2.5"/>${at(40, 44, 0.45, P.crown())}`,
+    // 金蟬脫殼：一件空的兜帽斗篷站在一縷煙上（兜帽裡一片黑），一隻金蟬張著翅膀從斗篷裡飛出來
+    rogue_res_smoke: `<path d="M4 58 C4 52 12 50 16 54 C20 48 30 50 30 56 C34 52 42 54 40 60 Z" fill="#b0bec5"/>`
+        + `<path d="M18 22 C10 30 8 44 10 56 L18 52 L23 57 L28 52 L36 56 C38 44 36 30 28 22 Z" fill="#4527a0"/><path d="M20 26 L17 50 L21 52 Z" fill="#311b92" stroke="none"/>`
+        + `<circle cx="23" cy="20" r="10" fill="#5e35b1"/><ellipse cx="23" cy="21" rx="6" ry="5.5" fill="#0d0221" stroke="none"/>`
+        + duoStroke('M30 30 C36 26 38 22 42 18', '#ffe57f', 2)
+        + `<g transform="translate(48 14) rotate(35)"><ellipse cx="-6" cy="2" rx="4.5" ry="10" transform="rotate(-25 -6 2)" fill="#fff8e1" opacity="0.85" stroke-width="2"/><ellipse cx="6" cy="2" rx="4.5" ry="10" transform="rotate(25 6 2)" fill="#fff8e1" opacity="0.85" stroke-width="2"/>`
+        + `<ellipse cx="0" cy="3" rx="4.5" ry="9" fill="#ffb300" stroke-width="2.2"/><ellipse cx="0" cy="-5" rx="5.5" ry="3.5" fill="#ffe57f" stroke-width="2.2"/><circle cx="-3.2" cy="-6" r="1.4" fill="${C.ink}" stroke="none"/><circle cx="3.2" cy="-6" r="1.4" fill="${C.ink}" stroke="none"/>`
+        + `<path d="M-3 4 L3 4 M-3 8 L3 8" stroke="#e0a82e" stroke-width="1.5"/></g>`,
     rogue_targets: `${RETICLE}${at(32, 34, 0.5, P.skull())}${[[10, 10], [54, 10], [10, 54], [54, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="#ffc400" stroke-width="2"/>`).join('')}`,
     rogue_executeElite: `<path d="M18 8 L18 60" stroke-width="5"/><path d="M18 8 L18 60" stroke="#6d4c41" stroke-width="2.5"/><path d="M18 10 C34 6 52 12 54 28 C44 24 30 26 18 32 Z" fill="${C.steel}"/>${at(42, 48, 0.4, P.crown())}`,
     rogue_oneShot: `${at(32, 34, 1.2, DAGGER(), 45)}${sparks([[48, 14, 7]], '#ffc400')}<path d="M8 56 L22 42" stroke="#ffc400" stroke-width="3"/>`,
