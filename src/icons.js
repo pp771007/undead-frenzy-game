@@ -114,9 +114,29 @@ function foe(x, y, s, fill = '#b39ddb') {
 // 武僧的拳頭（外功 punchPower 那顆），以拳心 (x,y) 為中心
 const FIST_BODY = `<path d="M12 24 C12 16 18 12 24 12 L40 12 C46 12 50 16 50 22 L50 38 C50 48 42 54 32 54 L22 54 C14 54 10 48 10 40 Z" fill="#ffcc80"/><path d="M20 12 L20 28 M30 12 L30 28 M40 12 L40 28" stroke-width="3"/>
         <path d="M14 38 C20 40 34 40 40 36" stroke="#8d6e63" stroke-width="3"/>`;
-function fistAt(x, y, s, opacity = 1) { return `<g transform="translate(${x} ${y}) scale(${s}) translate(-30 -33)" opacity="${opacity}">${FIST_BODY}</g>`; }
+function fistAt(x, y, s, opacity = 1, fill = '#ffcc80') { return `<g transform="translate(${x} ${y}) scale(${s}) translate(-30 -33)" opacity="${opacity}">${FIST_BODY.replace('#ffcc80', fill)}</g>`; }
 // 武僧小人（輕功、內功那幾張的同一個人）
 function monkAt(x, y, s, opacity = 1) { return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${opacity}"><path d="M-9 14 L-9 1 C-9 -6 9 -6 9 1 L9 14 Z" fill="#ffa726"/><circle cx="0" cy="-11" r="6.5" fill="#ffcc80"/></g>`; }
+// 殘影、分身：同一個武僧小人，染成輕功的竹青色（分身比殘影深、而且是實心的）
+const IMAGE_ROBE = '#c5e1a5', IMAGE_HEAD = '#dcedc8', CLONE_ROBE = '#9ccc65';
+function monkTint(x, y, s, opacity, robe = IMAGE_ROBE) { return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${opacity}"><path d="M-9 14 L-9 1 C-9 -6 9 -6 9 1 L9 14 Z" fill="${robe}"/><circle cx="0" cy="-11" r="6.5" fill="${IMAGE_HEAD}"/></g>`; }
+// 被打飛的小怪：身後三道速度線（dx, dy：飛的方向，長度 1）
+function flungFoe(x, y, s, dx, dy, fill = '#b39ddb') {
+    const R = 15 * s, L = 11, px = -dy, py = dx;
+    const d = [-1, 0, 1].map(o => {
+        const ox = px * o * R * 0.6, oy = py * o * R * 0.6;
+        return `M${(x - dx * R + ox).toFixed(1)} ${(y - dy * R + oy).toFixed(1)} L${(x - dx * (R + L) + ox).toFixed(1)} ${(y - dy * (R + L) + oy).toFixed(1)}`;
+    }).join(' ');
+    return duoStroke(d, '#ffe0b2', 2) + foe(x, y, s, fill);
+}
+// 銅鐘（金鐘罩、金鐘氣場）：掛環、一排鐘乳、腰帶、鐘口厚邊、鐘錘，以 (x, y) 為中心
+function bellAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s}) translate(-32 -33)"><path d="M27 9 C27 2 37 2 37 9" stroke-width="3.5"/>`
+        + `<path d="M20 15 C20 6 44 6 44 15 L46 36 C46 43 51 46 56 48 L8 48 C13 46 18 43 18 36 Z" fill="#ffca28"/>`
+        + `<path d="M19 27 L45 27" stroke="#b07a18" stroke-width="2.5"/>${[24, 29, 34, 39].map(cx => `<circle cx="${cx + 0.5}" cy="19.5" r="1.8" fill="#ffe082" stroke-width="1.4"/>`).join('')}`
+        + `<rect x="6" y="46" width="52" height="7" rx="2.5" fill="#e0a82e"/><circle cx="32" cy="59" r="4" fill="#8d6e63" stroke-width="2.5"/>`
+        + `${shine(25, 22, 2.5, 6, 8)}</g>`;
+}
 
 export const ICON_BODIES = {
     heart: `<path d="${HEART_PATH}" fill="#e5484d"/>${shine(21, 22, 5, 3.5)}`,
@@ -591,47 +611,93 @@ export const ICON_BODIES = {
     // 大招「十八羅漢陣」：一圈金色小人
     arhats: `<circle cx="32" cy="32" r="22" stroke="#ffd54f" stroke-width="3" stroke-dasharray="3 4"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, x = 32 + Math.cos(a) * 22, y = 32 + Math.sin(a) * 22; return `<circle cx="${x.toFixed(1)}" cy="${(y - 3).toFixed(1)}" r="3.5" fill="#ffcc80" stroke-width="2"/><path d="M${(x - 4).toFixed(1)} ${(y + 5).toFixed(1)} L${(x + 4).toFixed(1)} ${(y + 5).toFixed(1)} L${x.toFixed(1)} ${(y - 1).toFixed(1)} Z" fill="#ffa726" stroke-width="2"/>`; }).join('')}
         <circle cx="32" cy="32" r="6" fill="#ffe082" stroke-width="2.5"/>`,
-    // 流派（七十二藝五類）
+    // 流派（七十二藝的四類）：外功金橘、硬功土褐、輕功竹青、氣功青
     external: `<path d="M16 26 C16 18 22 14 28 14 L44 14 C50 14 54 18 54 24 L54 40 C54 50 46 56 36 56 L26 56 C18 56 14 50 14 42 Z" fill="#ffcc80"/>
-        <path d="M24 14 L24 30 M34 14 L34 30 M44 14 L44 30" stroke-width="3"/><path d="M14 36 C20 36 24 32 24 28" stroke-width="3"/>${[0, 1, 2].map(i => `<path d="M${6 - i} ${18 + i * 12} L${12 - i} ${18 + i * 12}" stroke="#ffab91" stroke-width="3"/>`).join('')}`,
+        <path d="M24 14 L24 30 M34 14 L34 30 M44 14 L44 30" stroke-width="3"/><path d="M14 36 C20 36 24 32 24 28" stroke-width="3"/>${[0, 1, 2].map(i => `<path d="M${6 - i} ${18 + i * 12} L${12 - i} ${18 + i * 12}" stroke="#ffb74d" stroke-width="3"/>`).join('')}`,
     hardstyle: `<path d="M32 6 C20 6 12 14 12 30 C12 46 22 58 32 58 C42 58 52 46 52 30 C52 14 44 6 32 6 Z" fill="#a1887f"/><path d="M20 22 L44 22 M18 32 L46 32 M20 42 L44 42" stroke="#6d4c41" stroke-width="3"/>${shine(22, 16, 4, 2.5)}`,
-    lightfoot: `<path d="M10 46 C18 40 26 42 30 50" stroke="#b2ebf2" stroke-width="3"/><path d="M30 34 C38 28 46 30 50 38" stroke="#b2ebf2" stroke-width="3"/>
-        <path d="M34 48 L48 48 L52 54 L30 54 Z" fill="#8d6e63"/><path d="M48 18 C52 10 60 10 62 16 C56 16 54 18 52 24 Z" fill="#eceff1"/><path d="M4 22 L16 22 M8 30 L18 30" stroke="#b2ebf2" stroke-width="3"/>`,
-    internal: `<circle cx="32" cy="32" r="24" fill="#fff8e1"/><path d="M32 8 C44 8 44 32 32 32 C20 32 20 56 32 56 C18 56 8 46 8 32 C8 18 18 8 32 8 Z" fill="#3e2723"/>
-        <circle cx="32" cy="20" r="4" fill="#fff8e1" stroke="none"/><circle cx="32" cy="44" r="4" fill="#3e2723" stroke="none"/><circle cx="32" cy="32" r="24" fill="none" stroke-width="3.5"/>`,
+    lightfoot: `<path d="M10 46 C18 40 26 42 30 50" stroke="#c5e1a5" stroke-width="3"/><path d="M30 34 C38 28 46 30 50 38" stroke="#c5e1a5" stroke-width="3"/>
+        <path d="M34 48 L48 48 L52 54 L30 54 Z" fill="#8d6e63"/><path d="M48 18 C52 10 60 10 62 16 C56 16 54 18 52 24 Z" fill="#eceff1"/><path d="M4 22 L16 22 M8 30 L18 30" stroke="#c5e1a5" stroke-width="3"/>`,
     qigong: `<path d="M6 32 C14 18 30 16 40 24" stroke="#80deea" stroke-width="7"/><path d="M6 32 C14 46 30 48 40 40" stroke="#80deea" stroke-width="7"/><circle cx="46" cy="32" r="12" fill="#e0f7fa"/><circle cx="46" cy="32" r="6" fill="#80deea" stroke="none"/>`,
     // 外功
-    punchPower: `<path d="M12 24 C12 16 18 12 24 12 L40 12 C46 12 50 16 50 22 L50 38 C50 48 42 54 32 54 L22 54 C14 54 10 48 10 40 Z" fill="#ffcc80"/><path d="M20 12 L20 28 M30 12 L30 28 M40 12 L40 28" stroke-width="3"/>
-        <path d="M14 38 C20 40 34 40 40 36" stroke="#8d6e63" stroke-width="3"/>${duoStroke('M56 40 L56 26 M51 31 L56 26 L61 31', '#ffd54f', 2.5)}`,
-    // 無盡連打：拳頭打出一串越來越大的打擊星，最上面那顆還在往上長
-    comboCap: fistAt(22, 42, 0.72) + `${[[42, 46, 5], [48, 32, 6.5], [54, 16, 8]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.42, 6)}" fill="#ffb74d" stroke-width="2"/>`).join('')}` + duoStroke('M44 10 L44 2 M40 6 L44 2 L48 6', '#ffd54f', 2.2),
-    comboGain: `${[12, 26, 40].map((x, i) => `<rect x="${x}" y="${44 - i * 12}" width="10" height="${12 + i * 12}" rx="2" fill="${['#ffcc80', '#ffab91', '#ff7043'][i]}"/>`).join('')}${duoStroke('M54 50 L54 16 M48 22 L54 16 L60 22', '#ffd54f', 3)}`,
+    // 崩拳：拳頭打進一圈金橘色的震波，震波外圍的地面裂開
+    heavyFist: duoStroke('M2 24 L10 24 M2 34 L7 34 M2 44 L10 44', '#ffb74d', 2.5)
+        + `<path d="M46 12 L44 6 L48 2 M62 24 L58 21 M61 46 L64 50 M47 56 L45 62 M32 50 L28 54" stroke-width="2.5"/>`
+        + `<circle cx="46" cy="34" r="15" stroke-width="8"/><circle cx="46" cy="34" r="15" stroke="#ffb74d" stroke-width="4"/>`
+        + `<path d="${starPath(46, 34, 10, 4.5, 8)}" fill="#fff3e0" stroke-width="2"/>`
+        + `<g transform="rotate(90 23 34)">${fistAt(23, 34, 0.62)}</g>`,
     flurry: `${[[16, 20], [30, 32], [44, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="#ffcc80"/><path d="M${x - 4} ${y - 6} L${x - 4} ${y + 2} M${x + 2} ${y - 6} L${x + 2} ${y + 2}" stroke-width="2"/>`).join('')}
-        <path d="M50 8 L58 4 M54 14 L62 12" stroke="#ffab91" stroke-width="3"/>`,
+        <path d="M50 8 L58 4 M54 14 L62 12" stroke="#ffb74d" stroke-width="3"/>`,
+    // 撼山：拳頭往上一頂，小怪沿著長長的虛線飛過一座山頭
+    launchPower: `<path d="M36 58 L46 40 L52 48 L56 42 L64 58 Z" fill="#a1887f" stroke-width="2.5"/><path d="M46 40 L44 46 L48 47" stroke="#6d4c41" stroke-width="2"/>`
+        + `<path d="M16 46 Q22 8 50 12" stroke="#ffb74d" stroke-width="3" stroke-dasharray="4 4"/>`
+        + `<g transform="rotate(30 13 52)">${fistAt(13, 52, 0.4)}</g>`
+        + flungFoe(50, 14, 0.42, 0.95, -0.3),
+    // 連環撞：三隻小怪排成一串，一隻撞一隻，撞的地方各炸一朵花
+    chainLaunch: flungFoe(12, 50, 0.38, 0.72, -0.7) + foe(32, 32, 0.38) + foe(52, 14, 0.38)
+        + [[22, 41], [42, 23]].map(([x, y]) => `<path d="${starPath(x, y, 6.5, 2.8, 6)}" fill="#ffe082" stroke-width="2"/>`).join('')
+        + duoStroke('M58 30 L62 34 M44 4 L48 0', '#ffb74d', 2.2),
+    // 落地震：小怪砸在地上，地面裂開一圈、碎石往兩邊噴
+    impactQuake: `<ellipse cx="32" cy="50" rx="27" ry="9" stroke-width="7"/><ellipse cx="32" cy="50" rx="27" ry="9" stroke="#d7ccc8" stroke-width="3.5"/>`
+        + `<path d="M32 51 L22 57 M32 51 L44 58 M32 51 L16 48 M32 51 L49 47" stroke="#5d4037" stroke-width="2"/>`
+        + `<g transform="translate(32 46) scale(1.15 0.82) translate(-32 -46)">${foe(32, 34, 0.48)}</g>`
+        + `<path d="M6 36 L11 31 L15 35 L11 39 Z M50 30 L56 27 L59 33 L53 36 Z M14 22 L17 19 L20 22 L17 25 Z" fill="#a1887f" stroke-width="2"/>`
+        + duoStroke('M26 2 L26 10 M38 2 L38 10', '#ffe0b2', 2),
     // 硬功
     // 銅色的上身：胸肌、腹肌
     ironBody: `<path d="M8 20 C14 12 22 10 32 12 C42 10 50 12 56 20 L50 40 C46 52 40 58 32 58 C24 58 18 52 14 40 Z" fill="#c58b4f"/>
         <path d="M18 24 C22 30 28 30 31 26 M46 24 C42 30 36 30 33 26 M26 38 L38 38 M26 46 L38 46 M32 32 L32 52" stroke="#7b4a1e" stroke-width="2.5"/>${shine(20, 20, 4, 2.5)}`,
-    counter: `<path d="M8 40 L28 40" stroke="#e53935" stroke-width="4"/><path d="M28 40 L22 34 M28 40 L22 46" stroke="#e53935" stroke-width="4"/>
-        <path d="M34 20 C34 14 38 10 44 10 L52 10 C56 10 58 14 58 18 L58 30 C58 38 52 42 46 42 L40 42 C36 42 34 38 34 34 Z" fill="#ffcc80"/>${duoStroke('M40 52 L20 52 M26 46 L20 52 L26 58', '#ffd54f', 3)}`,
-    steadfast: `<path d="M8 58 L56 58 L44 24 L32 8 L20 24 Z" fill="#8d6e63"/><path d="M20 24 L32 32 L44 24" stroke="#6d4c41" stroke-width="3"/><path d="M32 8 L32 32" stroke="#a1887f" stroke-width="2"/>${shine(26, 20, 3, 2)}`,
-    stoneSkin: `<path d="M32 58 C14 46 6 34 12 22 C18 10 28 12 32 20 C36 12 46 10 52 22 C58 34 50 46 32 58 Z" fill="#9e9e9e"/><path d="M20 28 L28 34 L24 42 M40 26 L36 36 L44 40" stroke="#616161" stroke-width="2.5"/>`,
+    // 借力：小怪撲過來的那股紫色勁道，被手掌一圈轉成金色、原路打回去
+    counter: foe(12, 30, 0.42) + duoStroke('M22 22 C34 12 48 14 52 24', '#b39ddb', 3.5) + `<path d="M52 24 L45 22 L50 17 Z" fill="#b39ddb" stroke-width="1.8"/>`
+        + `<g transform="translate(48 36) scale(0.9)"><path d="M-8 10 L-8 -10 C-8 -12.5 -4.5 -12.5 -4.5 -10 L-4.5 -3 L-3.5 -13 C-3.5 -15.5 0 -15.5 0 -13 L0 -3 L1 -12 C1 -14.5 4.5 -14.5 4.5 -12 L4.5 -2 L5.5 -8 C5.5 -10.5 9 -10.5 9 -8 L9 4 C9 10 5 14 0 14 C-5 14 -8 12 -8 10 Z" fill="#ffcc80" stroke-width="2.4"/></g>`
+        + duoStroke('M44 54 C34 60 22 56 20 44', '#ffd54f', 4) + `<path d="M20 42 L15 50 L25 50 Z" fill="#ffd54f" stroke-width="2"/>`
+        + `<path d="${starPath(14, 36, 6, 2.6, 6)}" fill="#fff8e1" stroke-width="1.8"/>`,
+    // 鐵牛：鐵灰色的牛頭，一對大彎角、鼻環，腳下揚起塵土
+    bulldoze: `<path d="M18 20 C8 22 2 14 4 4 C10 12 16 14 22 14 Z M46 20 C56 22 62 14 60 4 C54 12 48 14 42 14 Z" fill="#f1ead6"/>`
+        + `<path d="M15 19 L7 25 L16 28 Z M49 19 L57 25 L48 28 Z" fill="#78909c" stroke-width="2.5"/>`
+        + `<path d="M18 16 C22 10 42 10 46 16 L48 36 C48 48 42 56 32 56 C22 56 16 48 16 36 Z" fill="#90a4ae"/>`
+        + `<path d="M21 25 L28 29 M43 25 L36 29" stroke-width="3.5"/><circle cx="26" cy="33" r="2.2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="38" cy="33" r="2.2" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<ellipse cx="32" cy="46" rx="12" ry="8" fill="#cfd8dc"/><circle cx="27" cy="46" r="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="37" cy="46" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<path d="M26 52 C26 60 38 60 38 52" stroke-width="5"/><path d="M26 52 C26 60 38 60 38 52" stroke="#ffca28" stroke-width="2.5"/>`
+        + `<path d="M0 62 C-1 55 5 52 9 56 C11 52 17 54 15 62 Z M64 62 C65 55 59 52 55 56 C53 52 47 54 49 62 Z" fill="#d7ccc8" stroke-width="2"/>${shine(24, 18, 4, 2)}`,
+    // 金鐘罩：一口銅鐘（掛環、一圈鐘乳、腰帶、鐘口厚邊、鐘錘）
+    goldBell: bellAt(32, 33, 1),
+    // 千斤墜：一塊帶提把的石秤砣往下砸，底下的小怪被壓扁、頭上冒星星
+    crushStun: duoStroke('M20 0 L20 6 M32 0 L32 4 M44 0 L44 6', '#cfd8dc', 2)
+        + `<path d="M26 12 C26 5 38 5 38 12" stroke-width="3.5"/>`
+        + `<path d="M17 12 L47 12 L53 33 L11 33 Z" fill="#78909c"/><path d="M14 23 L50 23" stroke="#546e7a" stroke-width="2.5"/>${shine(21, 17, 3.5, 1.6, -10)}`
+        + `<path d="M8 56 C8 45 18 41 32 41 C46 41 56 45 56 56 Z" fill="#b39ddb"/><path d="M24 47 L28 51 M28 47 L24 51 M36 47 L40 51 M40 47 L36 51" stroke-width="2.2"/>`
+        + [[10, 40], [54, 40]].map(([x, y]) => `<path d="${starPath(x, y, 6, 2.4, 5)}" fill="#fff176" stroke-width="2"/>`).join(''),
     // 輕功
-    // 縱躍：武僧沿著一道長弧跳出去，身後留著殘影
-    blinkRange: `<path d="M10 56 Q30 0 52 50" stroke="#b2ebf2" stroke-width="3" stroke-dasharray="4 4"/>` + monkAt(12, 46, 0.7, 0.3) + monkAt(28, 26, 0.8, 0.55) + monkAt(50, 42, 1)
-        + `<ellipse cx="50" cy="58" rx="9" ry="2.5" fill="#b2ebf2" stroke="none" opacity="0.6"/>`,
-    evade: `<path d="M24 58 L24 34 C24 26 30 22 36 22 C42 22 46 26 46 34 L46 58" fill="#ffcc80"/><circle cx="36" cy="14" r="7" fill="#ffcc80"/><path d="M4 30 L22 36" stroke="#e53935" stroke-width="3"/><path d="M22 36 L14 30 M22 36 L14 40" stroke="#e53935" stroke-width="3"/>
-        <path d="M50 30 C56 34 56 42 50 46" stroke="#b2ebf2" stroke-width="3"/>`,
-    swift: `<path d="M24 14 L36 14 L36 38 L50 44 C56 46 56 54 50 54 L24 54 Z" fill="#8d6e63"/><path d="M24 44 L52 44" stroke-width="3"/><path d="M4 26 L16 26 M2 36 L14 36 M6 46 L18 46" stroke="#b2ebf2" stroke-width="3.5"/>`,
-    // 踏影：一拳接一拳，前面兩拳還留著殘影
-    quickStep: fistAt(16, 34, 0.55, 0.3) + fistAt(27, 34, 0.6, 0.55) + fistAt(42, 34, 0.7) + `<path d="M2 22 L10 22 M2 34 L8 34 M2 46 L10 46" stroke="#b2ebf2" stroke-width="2.5"/>`,
-    // 內功
+    // 幻影：武僧身後排著一串越來越淡的竹青殘影
+    moreImages: [0.45, 0.65, 0.85].map((o, i) => monkTint(11 + i * 10, 38, 1.15, o)).join('') + monkAt(47, 38, 1.25)
+        + `<path d="M4 59 L60 59" stroke="#c5e1a5" stroke-width="3" stroke-dasharray="3 5"/>`,
+    // 疾影：竹青殘影連打三拳，拳一拳比一拳實
+    quickImages: monkTint(14, 38, 1.35, 0.9)
+        + [0.35, 0.6, 1].map((o, i) => `<g transform="rotate(90 ${32 + i * 11} ${32 + i})">${fistAt(32 + i * 11, 32 + i, 0.34, o, '#c5e1a5')}</g>`).join('')
+        + duoStroke('M30 50 L42 50 M36 57 L50 57', '#c5e1a5', 2.5),
+    // 燕子三抄：一隻竹青色的燕子拖著風，折回來飛向武僧
+    imageDash: monkAt(10, 48, 1.1) + duoStroke('M62 4 C60 16 54 24 46 26 M62 22 C58 30 52 34 44 34', '#c5e1a5', 2.5)
+        + `<g transform="translate(32 28) rotate(-20) scale(1.5)"><path d="M-14 0 C-8 -5 4 -5 10 -2 L20 -9 L15 0 L20 9 L10 2 C4 5 -8 5 -14 0 Z" fill="#c5e1a5" stroke-width="2"/>`
+        + `<path d="M-3 -2 L4 -18 L11 -3 Z M-3 2 L3 15 L10 3 Z" fill="#9ccc65" stroke-width="1.8"/><path d="M-14 0 C-10 1 -6 2 -2 2" stroke="#f1f8e9" stroke-width="1.4"/><circle cx="-9" cy="-1" r="1.3" fill="${ICON_OUTLINE}" stroke="none"/></g>`,
+    // 迷蹤：竹青殘影被一圈虛線圍著，兩邊的小怪都轉頭衝向它
+    decoy: `<circle cx="32" cy="38" r="18" stroke="#c5e1a5" stroke-width="3" stroke-dasharray="4 4"/>` + monkTint(32, 38, 1.4, 0.8)
+        + foe(9, 13, 0.3) + foe(55, 13, 0.3) + duoStroke('M15 19 L21 25 M49 19 L43 25', '#c5e1a5', 2.5)
+        + `<path d="M17 21 L22 26 L23 20 Z M47 21 L42 26 L41 20 Z" fill="#c5e1a5" stroke-width="1.5"/>`,
+    swift: `<path d="M24 14 L36 14 L36 38 L50 44 C56 46 56 54 50 54 L24 54 Z" fill="#8d6e63"/><path d="M24 44 L52 44" stroke-width="3"/><path d="M4 26 L16 26 M2 36 L14 36 M6 46 L18 46" stroke="#c5e1a5" stroke-width="3.5"/>`,
+    // 閃避：武僧往旁邊一側身，原地留下淡淡的殘影，紫色的爪擊從殘影穿過去
+    evade: monkAt(24, 38, 1.5, 0.3) + monkAt(42, 38, 1.5)
+        + duoStroke('M2 26 C14 30 24 34 34 36 M4 38 C14 40 22 42 30 42 M2 50 C12 50 20 48 28 46', '#b39ddb', 3)
+        + duoStroke('M56 26 C60 30 60 40 56 44', '#c5e1a5', 2.5),
+    // 入定（局外強化「入定回血」）
     zenHeal: `<path d="M12 50 C12 40 22 36 32 36 C42 36 52 40 52 50 Z" fill="#ffa726"/><circle cx="32" cy="24" r="10" fill="#ffcc80"/><path d="M28 24 L30 24 M34 24 L36 24" stroke-width="2"/>${duoStroke('M52 8 L52 22 M45 15 L59 15', '#81c784', 3)}`,
-    zenCharge: `<circle cx="32" cy="32" r="22" stroke="#ffd54f" stroke-width="5" stroke-dasharray="100 40"/><path d="M12 48 C12 40 20 36 32 36 C44 36 52 40 52 48 Z" fill="#ffa726"/><circle cx="32" cy="24" r="8" fill="#ffcc80"/>`,
-    zenFast: `<path d="M12 52 C12 42 22 38 32 38 C42 38 52 42 52 52 Z" fill="#ffa726"/><circle cx="32" cy="26" r="9" fill="#ffcc80"/>${boltAt(52, 18)}`,
-    zenPulse: `${[24, 16].map(r => `<circle cx="32" cy="38" r="${r}" stroke="#ffd54f" stroke-width="3" opacity="${r === 24 ? 0.5 : 0.9}"/>`).join('')}<path d="M22 50 C22 42 26 38 32 38 C38 38 42 42 42 50 Z" fill="#ffa726"/><circle cx="32" cy="30" r="6" fill="#ffcc80"/>`,
+    // 無盡連打（局外強化「連擊加成上限」）：拳頭打出一串越來越大的打擊星，最上面那顆還在往上長
+    comboCap: fistAt(22, 42, 0.72) + `${[[42, 46, 5], [48, 32, 6.5], [54, 16, 8]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.42, 6)}" fill="#ffb74d" stroke-width="2"/>`).join('')}` + duoStroke('M44 10 L44 2 M40 6 L44 2 L48 6', '#ffd54f', 2.2),
     // 氣功
-    qiPower: `<circle cx="32" cy="32" r="16" fill="#80deea"/><circle cx="32" cy="32" r="8" fill="#e0f7fa"/>${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3; return `<path d="M${(32 + Math.cos(a) * 20).toFixed(1)} ${(32 + Math.sin(a) * 20).toFixed(1)} L${(32 + Math.cos(a) * 28).toFixed(1)} ${(32 + Math.sin(a) * 28).toFixed(1)}" stroke="#80deea" stroke-width="3"/>`; }).join('')}`,
+    // 吐納：站著的武僧把四周的青色氣流吸進身體，胸口一個綠色的補血十字
+    breathHeal: monkAt(32, 40, 1.65)
+        + duoStroke('M2 12 C10 4 20 10 20 22', '#80deea', 2.5) + duoStroke('M62 12 C54 4 44 10 44 22', '#80deea', 2.5) + duoStroke('M4 52 C2 42 8 36 16 38', '#80deea', 2.2) + duoStroke('M60 52 C62 42 56 36 48 38', '#80deea', 2.2)
+        + `<path d="M20 22 L16 18 L22 17 Z M44 22 L48 18 L42 17 Z" fill="#80deea" stroke-width="1.6"/>` + duoStroke('M32 37 L32 49 M26 43 L38 43', '#81c784', 3),
+    zenCharge: `<circle cx="32" cy="32" r="22" stroke="#80deea" stroke-width="5" stroke-dasharray="100 40"/><path d="M12 48 C12 40 20 36 32 36 C44 36 52 40 52 48 Z" fill="#ffa726"/><circle cx="32" cy="24" r="8" fill="#ffcc80"/>`,
     // 雙掌：兩隻張開的手掌往前推，各推出一道氣功波
     qiCount: `${[[16, 44], [42, 50]].map(([x, y]) => `<circle cx="${x + 1}" cy="${y - 27}" r="8.5" fill="#80deea"/><circle cx="${x + 1}" cy="${y - 27}" r="4" fill="#e0f7fa" stroke="none"/><path d="M${x - 9} ${y - 36} C${x - 4} ${y - 42} ${x + 6} ${y - 42} ${x + 11} ${y - 36}" stroke="#80deea" stroke-width="2.2"/><g transform="translate(${x} ${y})"><path d="M-8 10 L-8 -10 C-8 -12.5 -4.5 -12.5 -4.5 -10 L-4.5 -3 L-3.5 -13 C-3.5 -15.5 0 -15.5 0 -13 L0 -3 L1 -12 C1 -14.5 4.5 -14.5 4.5 -12 L4.5 -2 L5.5 -8 C5.5 -10.5 9 -10.5 9 -8 L9 4 C9 10 5 14 0 14 C-5 14 -8 12 -8 10 Z" fill="#ffcc80" stroke-width="2.4"/><path d="M-8 3 L-13 -2 C-14.5 -4 -12 -6 -10.5 -4.5 L-8 -2" fill="#ffcc80" stroke-width="2.2"/></g>`).join('')}`,
     // 排山：又寬又厚的一道氣功波，旁邊標著寬度
@@ -641,10 +707,6 @@ export const ICON_BODIES = {
     qiFreq: fistAt(22, 42, 0.72) + `<circle cx="46" cy="18" r="12" fill="#80deea"/><circle cx="46" cy="18" r="5.5" fill="#e0f7fa" stroke="none"/>`
         + `<path d="M34 12 C36 2 54 2 58 12 M58 24 C56 34 38 34 34 24" stroke="#e0f7fa" stroke-width="2.4"/>`,
     // 傳說
-    bodhidharma: `<rect x="6" y="6" width="52" height="52" rx="4" fill="#8d6e63"/><path d="M6 20 L58 20 M6 34 L58 34 M6 48 L58 48 M22 6 L22 20 M42 20 L42 34 M22 34 L22 48 M42 48 L42 58" stroke="#6d4c41" stroke-width="2.5"/>
-        <path d="M18 54 C18 44 24 40 32 40 C40 40 46 44 46 54 Z" fill="#ffa726"/><circle cx="32" cy="32" r="8" fill="#ffcc80"/><path d="${starPath(32, 14, 6, 2.2, 4)}" fill="#ffe082" stroke-width="2"/>`,
-    reedCrossing: `<path d="M2 48 C16 42 30 54 44 48 C52 44 58 46 62 48 L62 62 L2 62 Z" fill="#4fc3f7"/><path d="M14 44 L50 40" stroke-width="5"/><path d="M14 44 L50 40" stroke="#aed581" stroke-width="2.5"/>
-        <path d="M30 40 L30 26 C30 20 38 20 38 26 L38 40" fill="#ffa726"/><circle cx="34" cy="16" r="6" fill="#ffcc80"/>`,
     thirteenMonks: `${[[10, 40], [22, 34], [34, 40], [46, 34], [56, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y - 10}" r="4.5" fill="#ffcc80" stroke-width="2"/><path d="M${x - 5} ${y + 10} L${x - 5} ${y} C${x - 5} ${y - 4} ${x + 5} ${y - 4} ${x + 5} ${y} L${x + 5} ${y + 10} Z" fill="#ffa726" stroke-width="2"/>`).join('')}
         <path d="M4 54 L60 46" stroke-width="4"/><path d="M4 54 L60 46" stroke="#8d6e63" stroke-width="2"/>`,
     // 金剛怒目：一串佛珠在右邊斷開、珠子飛出去，中間炸開一團琥珀金的震波
@@ -1034,14 +1096,15 @@ Object.assign(ICON_BODIES, {
         ${[14, 32, 50].map(x => `<path d="M${x} 30 L${x} 42" stroke-width="5"/><path d="M${x} 30 L${x} 42" stroke="${WOOD}" stroke-width="2.5"/>`).join('')}` + duoStroke('M6 52 L52 52', '#81c784', 3.5) + `<path d="M50 45 L60 52 L50 59 Z" fill="#81c784" stroke-width="2.5"/>`,
     // 怒射（弩陣＋狂戰）：弩一次射出三支帶火的弩箭
     furyVolley: crossbow(16, 50, -45, 0.8) + `${[[26, 30, 40, 8], [30, 34, 54, 16], [34, 40, 58, 34]].map(([a, b, c, d]) => arrow(a, b, c, d, '#ffcc80', '#ffab40', 0.8)).join('')}` + flameAt(56, 52, 0.28, '#ff6d00', '#ffd54f'),
-    // 如影隨形（外功＋輕功）：一顆拳頭往前衝，身後拖著兩道青色殘影
-    shadowFist: fistAt(18, 34, 0.5, 0.35) + fistAt(28, 32, 0.6, 0.6) + fistAt(42, 30, 0.75) + duoStroke('M2 20 L14 20 M4 44 L14 44', '#b2ebf2', 3),
-    // 丹田爆發（內功＋氣功）：盤坐的武僧雙掌推出一道很寬的金色氣功波
-    dantianBurst: `<circle cx="14" cy="42" r="10" fill="#ffd54f" opacity="0.5" stroke="none"/>` + monkAt(14, 40, 1)
-        + [[30, 10, 6], [42, 16, 5], [54, 22, 4]].map(([x, h, w]) => duoStroke(`M${x - 6} ${38 - h} Q${x + 4} 37 ${x - 6} ${36 + h}`, '#ffd54f', w)).join('')
-        + `<path d="M26 37 L58 37" stroke="#fff8e1" stroke-width="3" opacity="0.8"/>`,
-    // 鐵拳（硬功＋外功）：一顆灰鐵色的拳頭，指節發亮，外面一圈鐵環
-    ironFist: `<circle cx="32" cy="34" r="27" stroke-width="7"/><circle cx="32" cy="34" r="27" stroke="#b0bec5" stroke-width="3" stroke-dasharray="10 5"/>` + `<g transform="translate(32 34) scale(0.75) translate(-30 -33)">${FIST_BODY.replace('#ffcc80', '#90a4ae')}</g>` + shine(24, 26, 4, 2),
+    // 如影隨形（外功＋輕功）：竹青殘影的拳頭打中小怪，小怪被打飛
+    shadowFist: fistAt(14, 40, 0.42, 0.35, '#c5e1a5') + `<g transform="rotate(90 28 38)">${fistAt(28, 38, 0.5, 1, '#c5e1a5')}</g>`
+        + `<path d="${starPath(40, 34, 7, 3, 7)}" fill="#f1f8e9" stroke-width="2"/>` + flungFoe(52, 22, 0.38, 0.8, -0.6) + duoStroke('M2 26 L10 26 M4 52 L12 52', '#c5e1a5', 2.5),
+    // 鐵山靠（硬功＋外功）：武僧側身用鐵灰的肩頭撞出去，被撞的小怪往外飛
+    ironShoulder: `<g transform="rotate(-20 20 42)">${monkAt(20, 42, 1.5)}</g>` + `<circle cx="30" cy="31" r="7.5" fill="#90a4ae"/>${shine(28, 28, 2.2, 1.4)}`
+        + `<path d="${starPath(41, 27, 9, 4, 8)}" fill="#fff3e0" stroke-width="2"/>` + flungFoe(54, 17, 0.36, 0.8, -0.6)
+        + duoStroke('M2 50 L10 48 M4 58 L12 56', '#bcaaa4', 2.5),
+    // 金鐘氣場（硬功＋氣功）：一口銅鐘往外震出兩道青色的月牙氣功波
+    bellQi: bellAt(20, 34, 0.6) + [0, 1].map(i => duoStroke(`M${38 + i * 11} ${14 - i * 3} Q${52 + i * 11} 34 ${38 + i * 11} ${54 + i * 3}`, '#80deea', 5 - i * 1.5)).join(''),
     // 淬毒匕首（暗殺＋劇毒）：一把飛刀滴著綠毒，刀尖一顆金色伏擊星
     poisonAmbush: placeAt(8, 56, -45, throwKnifeL(52)) + `<path d="M28 34 C26 40 30 42 30 44 C30 47 25 47 25 44 C25 42 28 40 28 34 Z M40 24 C38 30 42 32 42 34 C42 37 37 37 37 34 C37 32 40 30 40 24 Z" fill="#76ff03" stroke-width="1.8"/>`
         + `<path d="${starPath(50, 12, 10, 4, 4)}" fill="#ffd740" stroke-width="2.2"/>`,
@@ -1150,15 +1213,20 @@ Object.assign(ICON_BODIES, {
     // 羅漢加持：一尊金色羅漢，旁邊一個沙漏
     arhatBless: `<circle cx="26" cy="34" r="20" fill="#ffd54f" opacity="0.35" stroke="none"/>` + `<g transform="translate(26 36) scale(1.6)"><path d="M-9 14 L-9 1 C-9 -6 9 -6 9 1 L9 14 Z" fill="#ffca28"/><circle cx="0" cy="-11" r="6.5" fill="#ffe082"/></g>`
         + `<path d="M44 8 L60 8 L60 12 C60 18 54 20 54 24 C54 28 60 30 60 36 L60 40 L44 40 L44 36 C44 30 50 28 50 24 C50 20 44 18 44 12 Z" fill="#fff8e1"/><path d="M47 37 L57 37 L52 30 Z" fill="#ffca28" stroke="none"/>`,
-    // 無影步：三個腳印越來越淡，最前面一顆亮晶晶的星
-    phantomStep: duoStroke('M4 60 C14 50 22 44 34 34', '#e0f7fa', 2.5)
-        + `${[[12, 50, 0.3, -1], [24, 38, 0.6, 1], [38, 26, 1, -1]].map(([x, y, o, side]) => `<g opacity="${o}" transform="translate(${x + side * 4} ${y}) rotate(40)"><path d="M0 -11 C6 -11 7 -2 5 6 C4 11 -4 11 -5 6 C-7 -2 -6 -11 0 -11 Z" fill="#80deea" stroke-width="2.6"/><path d="M-2 -6 L2 -6" stroke="#e0f7fa" stroke-width="2"/></g>`).join('')}`
-        + `<path d="${starPath(52, 14, 12, 4.5, 4)}" fill="#ffffff" stroke-width="2.4"/>${shine(50, 12, 2, 1.2)}`,
+    // 無影分身：三個實心的竹青分身排在武僧身後，跟著一起出拳
+    shadowClones: [[12, 50], [22, 41], [32, 32]].map(([x, y]) => monkTint(x, y, 1.05, 1, CLONE_ROBE) + `<g transform="rotate(90 ${x + 12} ${y - 3})">${fistAt(x + 12, y - 3, 0.22, 1, IMAGE_ROBE)}</g>`).join('')
+        + monkAt(45, 23, 1.15) + `<g transform="rotate(90 58 20)">${fistAt(58, 20, 0.26)}</g>`,
     // 龍拳：拳頭外面纏著一條金橘色的龍身，龍頭在拳前
     dragonFist: fistAt(30, 36, 0.62) + duoStroke('M6 54 C2 38 18 28 30 34 C42 40 56 30 50 14', '#ffb74d', 4.5)
         + `<path d="M44 10 L58 6 L54 18 Z" fill="#ffb74d" stroke-width="2.5"/><circle cx="52" cy="11" r="1.6" fill="${ICON_OUTLINE}" stroke="none"/>`,
-    // 金剛不壞：金色菱形護身，裡面一尊盤坐的武僧
-    diamondBody: `<path d="M32 4 L58 32 L32 60 L6 32 Z" fill="#ffca28"/><path d="M32 12 L50 32 L32 52 L14 32 Z" fill="#fff8e1" stroke-width="2.5"/>` + monkAt(32, 34, 1.1) + shine(22, 22, 3, 1.8),
+    // 不壞金身：一尊盤坐的金身，頭後一圈放光的光輪，底下石台
+    diamondBody: `<circle cx="32" cy="24" r="22" fill="#fff8e1" opacity="0.55" stroke="none"/>`
+        + `<path d="${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `M${(32 + Math.cos(a) * 17).toFixed(1)} ${(24 + Math.sin(a) * 17).toFixed(1)} L${(32 + Math.cos(a) * 26).toFixed(1)} ${(24 + Math.sin(a) * 26).toFixed(1)}`; }).join(' ')}" stroke="#ffd54f" stroke-width="2.5"/>`
+        + `<circle cx="32" cy="24" r="14" stroke="#ffd54f" stroke-width="3"/>`
+        + `<rect x="10" y="52" width="44" height="9" rx="2" fill="#8d6e63"/><path d="M14 56.5 L50 56.5" stroke="#6d4c41" stroke-width="2"/>`
+        + `<path d="M12 52 C12 40 21 35 32 35 C43 35 52 40 52 52 Z" fill="#ffca28"/><path d="M22 46 C26 49 38 49 42 46" stroke="#b07a18" stroke-width="2.5"/>`
+        + `<circle cx="32" cy="24" r="9" fill="#ffd54f"/><path d="M27 24 Q28.5 25.5 30 24 M34 24 Q35.5 25.5 37 24" stroke-width="1.8"/><circle cx="32" cy="14.5" r="2.4" fill="#ffd54f" stroke-width="2"/>`
+        + shine(27, 20, 2.5, 1.6) + shine(20, 44, 3, 2),
     // 爆勁：一道青色氣功波打到盡頭炸開
     qiBurst: [[10, 10, 5], [22, 14, 4.5], [34, 16, 4]].map(([x, h, w]) => duoStroke(`M${x - 6} ${32 - h} Q${x + 4} 32 ${x - 6} ${32 + h}`, '#80deea', w)).join('')
         + `<path d="${starPath(48, 32, 16, 8, 10)}" fill="#80deea"/><circle cx="48" cy="32" r="6" fill="#e0f7fa" stroke-width="2.2"/>`,
