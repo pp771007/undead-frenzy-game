@@ -15,12 +15,12 @@ import { updateUI } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
-import { SummonUnit } from './units.js';
+import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { beamTo } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, unitCardMult } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned, unitCardMult } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -34,6 +34,8 @@ const ELF = {
     bow: { range: 300, interval: 0.75, damage: 12, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
     // 回馬射：箭的方向跟移動方向的夾角餘弦小於 backDot 就算朝後，傷害 ×backMult
     backDot: -0.3, backMult: 2,
+    // 移動中每秒回最大血量的 moveRegen（停下來就不回）：其他職業都有自己回血的辦法，精靈原本沒有，血量一波一波往下掉、到首領波只剩一半
+    moveRegen: 0.006,
     // 陷阱（陷阱派第一張學會）：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
     trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 40, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
     // 箭雨（長弓派第一張學會）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
@@ -133,7 +135,10 @@ Object.assign(GROWTH_KINDS, {
     arrowRange: { text: v => `射程 +${pct(v)}` },
     trapPower: { compound: true, text: () => `陷阱傷害 +${pct(SUMMON_STAT_STEP)}` },
     trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
+    backMult: { text: v => `回頭射傷害 +${pct(v)}` },
 });
+// 移動回血時腳下冒出的葉子：每隔幾秒一撮
+const MOVE_REGEN_LEAF = { every: 0.45, color: '#A5D6A7' };
 const FIRE_BASE = 0.3, ICE_BASE = 0.3, ICE_TIME = 1.5, THUNDER_RADIUS = 90, THUNDER_SHARE = 0.5;
 const MOONBEAM_WIDTH = 40, MOONBEAM_LENGTH = 900, MOONBEAM_DAMAGE = 90;
 const STAMPEDE_WIDTH = 70, STAMPEDE_SPEED = 420, STAMPEDE_DAMAGE = 40;
@@ -159,8 +164,10 @@ CLASSES.elf = {
     },
     schoolGrowth: {
         longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10 },
-        parthian: { arrowPower: true, maxHp: 10 },
-        trapper: { trapPower: true, trapRadius: 0.04, maxHp: 10 },
+        parthian: { arrowPower: true, backMult: 0.15, maxHp: 10 },
+        // 陷阱派的箭也跟著長：陷阱要怪踩上去才炸，首領不一定走過來，只靠陷阱的話首領波打不完
+        trapper: { trapPower: true, arrowPower: true, trapRadius: 0.04, maxHp: 10 },
+        wildfriends: { maxHp: 10 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -236,6 +243,11 @@ function elfUpdate(dt) {
         e.movingT = Math.max(0, e.movingT - dt);
         e.stillT += dt;
         if (e.stillT > ELF.bow.keepMoving && !gameState.betweenWaves) e.waveStill = true;
+    }
+    if (moving && !gameState.betweenWaves && p.currentHealth < p.maxHealth) {
+        healHero(p.maxHealth * ELF.moveRegen * dt);
+        e.leafT = (e.leafT || 0) - dt;
+        if (e.leafT <= 0) { e.leafT = MOVE_REGEN_LEAF.every; spawnParticles(p.pos.x, p.pos.y + p.imageHeight * 0.35, MOVE_REGEN_LEAF.color, 2, 30, 0.6, 2.5); }
     }
     e.galeT = Math.max(0, e.galeT - dt);
     e.rushT = Math.max(0, e.rushT - dt);
@@ -319,7 +331,7 @@ function fireArrow(x, y, target, dmg, elem) {
     // 朝身後射（跟移動方向相反）＝回馬射
     const back = elfMoving() && (dir.x * e.mx + dir.y * e.my) < ELF.backDot;
     const pierce = (rareLv('longbow') >= 1 ? 1 : 0) + (back && rareLv('parthian') >= 1 ? 999 : 0);
-    gameState.visualEffects.push(new Arrow(x, y, dir, target, dmg * (back ? ELF.backMult + blessVal('backPower') : 1), pierce, back, elem, bl('windBow') && elfMoving(), bl('noReturn') ? BLESSINGS.noReturn.per : 0));
+    gameState.visualEffects.push(new Arrow(x, y, dir, target, dmg * (back ? ELF.backMult + blessVal('backPower') + schoolGrowthFlat('backMult') : 1), pierce, back, elem, bl('windBow') && elfMoving(), bl('noReturn') ? BLESSINGS.noReturn.per : 0));
 }
 
 // 箭：直線飛、碰到怪就打（可以穿透）；不用 Projectile 是因為要穿透、要記「是不是回頭射」
