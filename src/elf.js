@@ -31,14 +31,14 @@ const ELF = {
     moveSpeed: 100,
     // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
     // 不跟著波數長：長弓（arrowPower）、陷阱（trapArrow）、回馬射（backArrow，只算回頭射的箭）各自一條成長，箭的傷害取最高的那條（arrowMult）
-    bow: { range: 300, interval: 0.75, damage: 18, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
+    bow: { range: 300, interval: 0.75, damage: 15, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
     // 回馬射：箭的方向跟移動方向的夾角餘弦小於 backDot 就算朝後，傷害 ×backMult。
     // 0 = 夾角超過 90 度就算：-0.3 的時候主角比首領快、退到射程邊緣就變成繞圈，繞圈射的是側面，一場首領戰 160 支箭只有 11 支算回頭射
     backDot: 0, backMult: 2,
     // 移動中每秒回最大血量的 moveRegen（停下來就不回）：其他職業都有自己回血的辦法，精靈原本沒有，血量一波一波往下掉、到首領波只剩一半
     moveRegen: 0.006,
     // 陷阱（陷阱派第一張學會）：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
-    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 130, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
+    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 100, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
     // 箭雨（長弓派第一張學會）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
     rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 24 },
 };
@@ -168,7 +168,7 @@ CLASSES.elf = {
     },
     schoolGrowth: {
         longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10 },
-        parthian: { backArrow: true, backMult: 0.2, maxHp: 10 },
+        parthian: { backArrow: true, backMult: 0.3, maxHp: 10 },
         // 陷阱派的箭也跟著長：陷阱要怪踩上去才炸，首領不一定走過來，只靠陷阱的話首領波打不完
         trapper: { trapPower: true, trapArrow: true, trapRadius: 0.04, maxHp: 10 },
         wildfriends: { maxHp: 10 },
