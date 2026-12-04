@@ -256,8 +256,9 @@ export const ICON_BODIES = {
     // 掃槍：一槍串起兩隻怪
     spearSweep: foe(19, 40, 0.5) + foe(40, 28, 0.5) + spear(2, 52, 62, 12, 16) + `<path d="${starPath(20, 40, 5, 2, 4)}" fill="#ffd54f" stroke-width="1.6"/><path d="${starPath(40, 28, 5, 2, 4)}" fill="#ffd54f" stroke-width="1.6"/>`,
     // 挺進：長槍往前刺，槍下兩道往前走的綠箭頭（邊走邊刺）
-    spearAdvance: spear(4, 30, 62, 30, 18) + duoStroke('M10 42 L20 50 L10 58 M26 42 L36 50 L26 58 M42 42 L52 50 L42 58', '#81c784', 3.5)
-        + duoStroke('M8 14 L22 14 M4 20 L16 20', '#eceff1', 2.5),
+    spearAdvance: foe(52, 22, 0.5) + spear(2, 28, 48, 22, 16) + `<path d="${starPath(45, 22, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>`
+        + duoStroke('M10 40 L20 48 L10 56 M26 40 L36 48 L26 56 M42 40 L52 48 L42 56', '#81c784', 3.5)
+        + duoStroke('M4 14 L16 14 M2 20 L10 20', '#eceff1', 2.5),
     // 投槍：一根短槍沿虛線弧飛過去插中遠處的小怪
     spearThrow: duoStroke('M6 54 C16 14 38 6 50 26', '#ffe0b2', 2.5).replace(/stroke-width="(\d+\.?\d*)"/g, 'stroke-width="$1" stroke-dasharray="5 5"')
         + foe(50, 44, 0.48) + spear(30, 6, 52, 34, 14, 4)
@@ -308,22 +309,18 @@ export const ICON_BODIES = {
         <path d="M24 34 L24 50 M40 34 L40 50" stroke-width="4"/><path d="M14 30 L50 30" stroke-width="4"/>
         <path d="M10 18 C14 4 50 4 54 18 C46 12 18 12 10 18 Z" fill="#1565c0"/>${shine(20, 26, 4, 2.5)}`,
     // 反射盾：方盾擋住一顆血彈，血彈變成金色沿弧線彈回去
-    reflectShield: scutumAt(22, 34, 1.15)
-        + `<circle cx="54" cy="12" r="6" fill="#ef5350" stroke-width="2.5" opacity="0.45"/>`
-        + duoStroke('M50 18 L38 30', '#ef9a9a', 2).replace(/<path/g, '<path stroke-dasharray="3 4"')
-        + duoStroke('M38 34 C46 46 54 46 60 38', '#ffd54f', 3) + `<path d="M62 30 L61 41 L52 37 Z" fill="#ffd54f" stroke-width="2"/>`
-        + `<path d="${starPath(37, 32, 8, 3, 6)}" fill="#fff59d" stroke-width="2"/>`,
+    reflectShield: scutumAt(20, 34, 1.15)
+        + duoStroke('M60 6 L44 24', '#ef9a9a', 2) + `<path d="M48 18 C52 14 56 16 56 20 C56 24 52 26 48 22 C47 21 47 19 48 18 Z" fill="#e53935" stroke-width="2.2"/>`
+        + duoStroke('M36 38 C44 52 54 54 60 46', '#ffd54f', 3) + `<path d="M62 37 L61 49 L52 44 Z" fill="#ffd54f" stroke-width="2"/>`
+        + `<circle cx="47" cy="50.5" r="4.5" fill="#ffca28" stroke-width="2"/>${shine(46, 49, 1.6, 1, 0)}`
+        + `<path d="${starPath(35, 33, 9, 3.4, 6)}" fill="#fff59d" stroke-width="2"/>`,
     // 方陣突擊：三支長槍放平一起往前衝，前面一隻小怪被撞飛
     phalanxCharge: [16, 32, 48].map(y => spear(2, y + 4, 44, y - 2, 14, 4)).join('')
         + duoStroke('M2 10 L14 10 M2 26 L10 26 M2 42 L12 42 M2 58 L14 58', '#eceff1', 2.5) + flungFoe(54, 20, 0.42, 0.7, -0.7),
     // 巨弩：架在兩個輪子上的攻城弩，鋼弓臂、絞盤、一支巨箭架在溝槽上
-    ballista: `<circle cx="16" cy="50" r="9" fill="${WOOD_DARK}"/><circle cx="44" cy="50" r="9" fill="${WOOD_DARK}"/>`
-        + `<path d="M16 42 L16 58 M8 50 L24 50 M44 42 L44 58 M36 50 L52 50" stroke="${WOOD}" stroke-width="2.4"/>`
-        + `<path d="M8 40 L52 32 L54 40 L10 48 Z" fill="${WOOD}"/>` + placeAt(10, 36, -10, `<circle cx="0" cy="0" r="5" fill="${BRASS}" stroke-width="2.4"/><path d="M0 -9 L0 9" stroke-width="3"/>`)
-        + `<path d="M40 14 C50 20 50 30 46 36 C50 42 50 50 42 56" stroke-width="9"/><path d="M40 14 C50 20 50 30 46 36 C50 42 50 50 42 56" stroke="#78909c" stroke-width="5"/>`
-        + `<path d="M40 14 L22 34 L42 56" stroke="#eceff1" stroke-width="1.6"/>`
-        + placeAt(16, 34, -10, rodL(44, 5, '#6d4c41') + `<path d="M50 0 L40 -7 L43 0 L40 7 Z" fill="${STEEL}" stroke-width="2.2"/><path d="M2 0 L-4 -6 L6 -2 Z M2 0 L-4 6 L6 2 Z" fill="#42a5f5" stroke-width="1.8"/>`)
-        + shine(26, 38, 4, 1.6, -10),
+    ballista: `<path d="M6 46 L58 46 L54 52 L10 52 Z" fill="${WOOD_DARK}"/><path d="M22 46 L28 32 M42 46 L36 32" stroke-width="5"/><path d="M22 46 L28 32 M42 46 L36 32" stroke="${WOOD}" stroke-width="2.4"/>`
+        + `${[16, 48].map(x => `<circle cx="${x}" cy="54" r="7.5" fill="${WOOD}"/><circle cx="${x}" cy="54" r="2.5" fill="${BRASS}" stroke-width="1.8"/><path d="M${x - 5} 54 L${x - 3} 54 M${x + 3} 54 L${x + 5} 54 M${x} 49 L${x} 51 M${x} 57 L${x} 59" stroke="${WOOD_DARK}" stroke-width="1.6"/>`).join('')}`
+        + crossbow(31, 27, -12, 1.25),
     // 千里弩：弩射出一條長長的虛線，一路飛到畫面另一角的靶心
     longShot: crossbow(12, 52, -45, 0.75)
         + `<path d="M22 42 L50 14" stroke-width="5" stroke-dasharray="3 5"/><path d="M22 42 L50 14" stroke="#ffd54f" stroke-width="2.2" stroke-dasharray="3 5"/>`
