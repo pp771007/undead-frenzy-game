@@ -34,7 +34,7 @@ const VAMPIRE = {
     baseHealth: 90,
     moveSpeed: 100,
     // 普攻「血之飛刃」：射程內最近的怪，命中時吸 leech 的傷害回血。不跟著波數長：月夜派的卡每張乘上去（bladePower）
-    blade: { interval: 0.7, range: 170, damage: 16, leech: 0.1 },
+    blade: { interval: 0.7, range: 170, damage: 16, leech: 0.15 },
     // 撿到 1 點血珠補幾點血（補滿才存進血池）。月夜、血魔法要貼著怪打，靠這個撐住
     hpPerBlood: 1,
     // 晝夜：只有開戰中才走時間；白天 dayTime 秒、黑夜 nightTime 秒輪流
@@ -61,7 +61,7 @@ const THRALL_COMMON = {
     upgradeBonus: 0.15, projectileSpeed: 300, projectileRadius: 4, projectileColor: VAMP_ATTACK_COLOR, boltStyle: 'nightblade',
 };
 // 生前的血量、攻擊乘上這個倍數（怪的基礎值是給「一大群」用的，眷屬一隻要頂一隻）；沒有攻擊力的怪（巫醫、血瞳）給 minAtk
-const THRALL_HP_MULT = 7, THRALL_ATK_MULT = 3.5, THRALL_MIN_HP = 56, THRALL_MIN_ATK = 9;
+const THRALL_HP_MULT = 6, THRALL_ATK_MULT = 3.5, THRALL_MIN_HP = 48, THRALL_MIN_ATK = 9;
 const THRALL_RANGED_RANGE = 150;
 // 眷屬保留原本的能力：照怪的種類分幾種打法（沒列到的：射程夠遠就是遠程，其他近戰）
 const THRALL_ARCHE = { WitchDoctor: 'mender', GravePriest: 'mender', Bloater: 'bomber', CorpseWorm: 'burrower', BloodEye: 'ranged', Spitter: 'ranged' };
@@ -223,8 +223,8 @@ CLASSES.vampire = {
     // 血魔法、月夜練的是吸血鬼自己：每張加血（升級不加血），傷害乘上去（飛刃兩派都乘：血魔法的血刃射的就是飛刃），再加一項看得見的（血爆變大、黑夜變長）
     schoolGrowth: {
         // 血魔法、月夜要貼著怪打：每張加的血比帶兵的派多
-        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 16 },
-        night: { bladePower: true, nightLen: 1, maxHp: 16 },
+        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 24 },
+        night: { bladePower: true, nightLen: 1, maxHp: 24 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,

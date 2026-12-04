@@ -53,11 +53,11 @@ const COMPANION_COMMON = {
     wanderRadius: 30, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
 CONFIG.companion = { ...COMPANION_COMMON, type: 'Companion', imageName: 'spirit_fox', color: '#FFCC80', radius: 12, imgScaleMultiplier: 3.6,
-    baseHealth: 160, baseAttack: 30, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
+    baseHealth: 160, baseAttack: 38, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
 };
 // 鷹：從高空俯衝，攻擊距離長、出手慢但很痛
 CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius: 11, imgScaleMultiplier: 3.8,
-    baseHealth: 110, baseAttack: 65, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
+    baseHealth: 110, baseAttack: 80, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
 
 // 傳說「穿心」：爆擊機率與倍率；「連環爆破」：多近的陷阱會被引爆、一顆接一顆的間隔；「破風箭」：回頭射把怪推開的速度
 const HEART_SHOT_CHANCE = 0.25, HEART_SHOT_MULT = 2.5, HEART_SHOT_COLOR = '#FFF59D';
@@ -167,7 +167,7 @@ CLASSES.elf = {
     schoolGrowth: {
         longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10 },
         // 回馬射只乘回頭射的箭，不跟長弓、陷阱共用 arrowPower：共用的話三派亂拿也疊滿，亂選 4/5 過關、專心走回馬射 1/5
-        parthian: { backArrow: true, backMult: 0.15, maxHp: 10 },
+        parthian: { backArrow: true, backMult: 0.2, maxHp: 10 },
         // 陷阱派的箭也跟著長：陷阱要怪踩上去才炸，首領不一定走過來，只靠陷阱的話首領波打不完
         trapper: { trapPower: true, arrowPower: true, trapRadius: 0.04, maxHp: 10 },
         wildfriends: { maxHp: 10 },
