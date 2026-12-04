@@ -138,7 +138,7 @@ export class Player extends GameObject {
         if (gameState.wardTimer > 0) amount *= ALTAR_EFFECTS.ward.mult;
         const lost = Math.min(amount, this.maxHealth * heroHitCap(PLAYER_MAX_HIT_RATIO, HERO_HIT_CAP_MAX.any), this.currentHealth);
         this.currentHealth -= lost;
-        if (cls.onHeroHurt && lost > 0) cls.onHeroHurt(lost / this.maxHealth);
+        if (cls.onHeroHurt && lost > 0) cls.onHeroHurt(lost / this.maxHealth, source);
         this.currentHealth = Math.max(0, Math.round(this.currentHealth));
         if (lost > 0) recordHeroHit(lost / this.maxHealth, source, this.currentHealth / this.maxHealth);
         const run = gameState.run;

@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolLearned, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -46,7 +46,8 @@ function blessingInClass(id) {
     if (BLESSINGS[id].needsSummon && !classCanSummon()) return false;
     // needsUlt：只對大招有用的卡（化身時間…），拿到大招卡之前抽到等於空卡
     if (BLESSINGS[id].needsUlt && !hasUlt()) return false;
-    if (s === DUO_SCHOOL) return BLESSINGS[id].duo.every(d => classDef().schools.includes(d) && !unitSchoolLocked(d));
+    // 成長全看卡片的職業：兩個流派都拿過才出（一邊都沒有的話，那張是把一條沒走的路接到另一條上，拿了等於空卡）
+    if (s === DUO_SCHOOL) return BLESSINGS[id].duo.every(d => classDef().schools.includes(d) && !unitSchoolLocked(d) && (!classDef().cardGrowth || schoolLearned(d)));
     return s === ARMY_SCHOOL || classDef().schools.includes(s);
 }
 // 兵種流派（骷髏、巨熊…）：那種兵的召喚卡還沒學，整條流派（祝福、稀有、傳說）都不出，抽到等於空卡；雙流派傳說兩邊各看一次
@@ -199,6 +200,7 @@ export function pickBlessing(id) {
     picks[id] = (picks[id] || 0) + 1;
     if (BLESSINGS[id].legendary) stats().legends[id] = true;
     refreshRareTiers();
+    if (classDef().onPick && gameState.player) classDef().onPick(id);
     if (id === 'vitality' && gameState.player) {
         gameState.player.maxHealth += BLESSINGS.vitality.per;
         gameState.player.currentHealth = gameState.player.maxHealth;

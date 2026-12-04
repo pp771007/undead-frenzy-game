@@ -40,7 +40,7 @@ export const UNIT_TYPES = {
 //   startCards：開局就學會的召喚卡（沒寫就是第一張）；unitLevelPerHero：主角每升 1 級，兵種升幾級（沒寫照 UNIT_LEVEL_PER_HERO；
 //               修練類職業的戰力全在技能等級上，要比召喚類高）；unitLevelMult()：再乘上的倍率（戰士的軍餉）
 //   update(dt)：每格在主角與召喚物之前跑一次；reset()：開新局、讀檔時清掉職業自己的狀態
-//   heroSpeedMult()／heroDamageTakenMult()：主角移速、受到的傷害倍率；onHeroHurt(lostFrac)：主角掉了幾成血
+//   heroSpeedMult()／heroDamageTakenMult()：主角移速、受到的傷害倍率；onHeroHurt(lostFrac, source)：主角掉了幾成血、被誰打的（沒有就是 null）；onPick(id)：選了一張祝福之後
 //   blockHeroHit(p)：回傳 true 就整下擋掉（亡靈法師的骨盾）；drawHeroOver(ctx, p)：畫在主角上面的東西
 //   drawHero(ctx, player)：畫在主角血條之後（怒氣條之類）
 //   saveExtra()／loadExtra(data)：存檔時多存、讀檔重建召喚物後還原的東西
