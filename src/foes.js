@@ -10,7 +10,7 @@ import { appScreen } from './screens.js';
 import { NovaEffect } from './skills.js';
 import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawDangerMark } from './bosses.js';
 import { POISON_LIGHT } from './hazards.js';
-import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, monsterWalkCap } from './monsters.js';
+import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, MONSTER_WALK_CAP } from './monsters.js';
 import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls, getWaveStatMultiplier } from './projectiles.js';
 import { SummonUnit, heroPenaltyScale, warnHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -915,7 +915,7 @@ export class BatMonster extends Monster {
             this.tickStatus(deltaTime);
             this.fleeT -= deltaTime;
             const away = normalizeVector({ x: this.pos.x - this.target.pos.x, y: this.pos.y - this.target.pos.y });
-            const v = monsterWalkCap() * this.config.fleeSpeed * this.speedMultiplier * deltaTime;
+            const v = MONSTER_WALK_CAP * this.config.fleeSpeed * this.speedMultiplier * deltaTime;
             this.pos.x += away.x * v; this.pos.y += away.y * v;
             this.updateFacingDirection(away.x);
             return;

@@ -1,19 +1,16 @@
 // 平衡數值：主角、召喚物、怪物、波次、掉落。調難度改這裡
-import { CLASSES } from './registry.js';
-
-// 地上的預警（首領的紅圈、紅線、扇形，屍蟲鑽出的圈）要亮多久：看到預警到開始走的反應時間，加上最慢的主角走出範圍要的時間。
+// 地上的預警（首領的紅圈、紅線、扇形，屍蟲鑽出的圈）要亮多久：看到預警到開始走的反應時間，加上走出範圍要的時間。
 // 不要憑手感調秒數：手感會越調越短（重踏紅圈半徑 85、前搖 1.0 秒時，德魯伊站在圈中心反應完只剩 0.5 秒、只走得了 44，被玩家反映太快），
-// 照這條算的話範圍改大，前搖自動跟著變長。速度用沒有任何加成的最慢主角，移速強化與祝福都只是餘裕
-const TELEGRAPH_REACT = 0.5;
-let slowestHeroSpeed = 0;
+// 照這條算的話範圍改大，前搖自動跟著變長。走出範圍的速度是固定的數字、不看職業（每個職業看到的招一樣快）：
+// 比主角的最低走速（monsters.js 的 HERO_MIN_MOVE_SPEED）慢一點，移速強化與祝福都只是餘裕
+const TELEGRAPH_REACT = 0.5, TELEGRAPH_ESCAPE_SPEED = 88;
 export function telegraph(escape) {
-    if (!slowestHeroSpeed) slowestHeroSpeed = Math.min(...Object.values(CLASSES).map(c => c.hero.moveSpeed));
-    return TELEGRAPH_REACT + escape / slowestHeroSpeed;
+    return TELEGRAPH_REACT + escape / TELEGRAPH_ESCAPE_SPEED;
 }
 
 export const CONFIG = {
     player: {
-        // 怪走路不會比主角快（見 monsters.js 的 monsterWalkCap），走位一定甩得開；快的怪靠有預警的突進撲人
+        // 怪走路不會比主角快（見 monsters.js 的 MONSTER_WALK_CAP），走位一定甩得開；快的怪靠有預警的突進撲人
         baseHealth: 50, baseMoveSpeed: 110, radius: 12, color: '#03A9F4',
         imageName: 'player', imgScaleMultiplier: 4,
         // 法師自己會打：每 boltInterval 秒對 boltRange 內最近的怪射一顆靈魂彈。只靠死靈術的卡長（亡靈法師不跟著波數長）。

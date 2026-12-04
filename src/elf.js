@@ -138,8 +138,6 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.elf = {
     name: '精靈弓箭手', title: '風行者', portrait: 'elf_archer.webp', tagline: '邊退邊回頭射，停下來就變弱',
-    // 同一套怪物加強下沒強化照樣通關（見 src/meta.js 的 monsterRamp）
-    monsterPressure: 1.3,
     unlock: 'win',
     // 戰力大多在箭術、陷阱的等級上（以前一波練一級），跟著主角升得比召喚類快
     unitLevelPerHero: 0.7,

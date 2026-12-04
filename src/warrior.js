@@ -31,7 +31,7 @@ import { getGlowSprite } from './sprites.js';
 const WARRIOR = {
     // 站最前線、波與波之間不回血：血要比躲在大軍後面的法師（50）厚得多
     baseHealth: 120,
-    moveSpeed: 92,
+    moveSpeed: 100,
     // 大劍橫掃：每 swingInterval 秒砍一次面向前方 swingArc 弧度內、swingRange 內的所有怪
     swingInterval: 0.85, swingRange: 52, swingArc: Math.PI * 1.1, swingDamage: 7,
     // 大劍每砍死一隻回最大血量的 killHeal，一刀最多 killHealMax
@@ -194,9 +194,6 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.warrior = {
     name: '戰士', title: '鐵血軍團長', portrait: 'warrior.webp', tagline: '少數精兵排成陣型，自己站最前線',
-    // 主角站最前線，刺客的紅圈閃不開時最吃虧：同一套怪物加強下，各種強化等級都常在第 26～40 波倒給刺客、很少通關
-    // （見 src/meta.js 的 monsterRamp），所以加強得比其他職業少
-    monsterPressure: 0.9,
     unlock: 'wave20',
     cards: ['Shieldman', 'Spearman', 'Crossbowman'], schools: ['shieldwall', 'phalanx', 'crossbow', 'berserk', 'legion', 'soul'],
     hero: { imageName: 'warrior', baseHealth: WARRIOR.baseHealth, moveSpeed: WARRIOR.moveSpeed },

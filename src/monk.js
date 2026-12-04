@@ -152,9 +152,6 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.monk = {
     name: '武僧', title: '少林拳師', portrait: 'monk.webp', tagline: '沒有手下，連擊就是一切',
-    // 武僧沒有大軍、主角站最前面挨打，普攻一下扣多少有上限（src/units.js 的 MELEE_HERO_HIT_RATIO）時，跟其他職業用同一套怪物加強；
-    // 調低（0.7）的話機器人沒強化也幾乎都通關（見 src/meta.js 的 monsterRamp）
-    monsterPressure: 1.0,
     // unlockOld：已經沒有的舊解鎖條件（連殺 1000），舊存檔靠它解鎖的照樣算數
     unlock: 'wave40', unlockOld: 'streak1000',
     // 三張都是修練：戰力全在拳、步、氣的等級上（以前一波練一級），跟著主角升得比召喚類快
