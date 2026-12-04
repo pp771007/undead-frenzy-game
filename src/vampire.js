@@ -33,7 +33,7 @@ import { getGlowSprite } from './sprites.js';
 const VAMPIRE = {
     baseHealth: 90,
     moveSpeed: 100,
-    // 普攻「血之飛刃」：射程內最近的怪，命中時吸 leech 的傷害回血。不跟著波數長：月夜派的卡每張乘上去（bladePower）
+    // 普攻「血之飛刃」：射程內最近的怪，命中時吸 leech 的傷害回血。不跟著波數長：血魔法（bladePower）、月夜（nightPower）各自一條成長，取高的那條（bladeMult）
     blade: { interval: 0.7, range: 170, damage: 16, leech: 0.15 },
     // 撿到 1 點血珠補幾點血（補滿才存進血池）。月夜、血魔法要貼著怪打，靠這個撐住
     hpPerBlood: 1,
@@ -123,7 +123,8 @@ const COUNTESS_MAX = 2;
 Object.assign(GROWTH_KINDS, {
     burstPower: { compound: true, text: () => `血爆傷害 +${pct(SUMMON_STAT_STEP)}` },
     burstRadius: { text: v => `血爆範圍 +${pct(v)}` },
-    bladePower: { compound: true, text: () => `飛刃、撕咬傷害 +${pct(SUMMON_STAT_STEP)}` },
+    bladePower: { compound: true, text: () => `飛刃傷害 +${pct(SUMMON_STAT_STEP)}（跟月夜取高的）` },
+    nightPower: { compound: true, text: () => `飛刃、撕咬傷害 +${pct(SUMMON_STAT_STEP)}（飛刃跟血魔法取高的）` },
     nightLen: { text: v => `黑夜 +${v} 秒` },
     biteLeech: { text: v => `撕咬吸血 +${pct(v)}` },
 });
@@ -226,7 +227,7 @@ CLASSES.vampire = {
         // 血魔法、月夜要貼著怪打：每張加的血比帶兵的派多
         bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 40 },
         // 撕咬另外加吸血：月夜要貼著怪打，後期史萊姆堆裡每秒掉的血比飛刃吸回來的多，月夜 5 局 4 局死在 19～24 波
-        night: { bladePower: true, nightLen: 1, biteLeech: 0.025, maxHp: 40 },
+        night: { nightPower: true, nightLen: 1, biteLeech: 0.025, maxHp: 40 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -361,7 +362,9 @@ function thrallCap() { return summonCap('Thrall', unitStacks('Thrall')); }
 function nightTime() { return VAMPIRE.nightTime + schoolGrowthFlat('nightLen'); }
 // 飛刃、撕咬跟眷屬一樣：黑夜變強、白天變弱（nightMult）；血月期間再乘上去
 function heroNightMult() { return nightMult() * (vampState().moonT > 0 ? VAMPIRE.bloodMoon.heroMult : 1); }
-function bladeDamage() { return VAMPIRE.blade.damage * schoolGrowthMult('bladePower') * heroNightMult(); }
+// 兩派各自一條、取高的：共用一條的話兩派各拿幾張跟專心拿一派一樣痛，亂選 3/5 過關
+function bladeMult() { return Math.max(schoolGrowthMult('bladePower'), schoolGrowthMult('nightPower')); }
+function bladeDamage() { return VAMPIRE.blade.damage * bladeMult() * heroNightMult(); }
 function convertChance() {
     return (VAMPIRE.convertChance + blessVal('kinRate') + classMeta('kinRate')) * (vampState().night ? VAMPIRE.nightConvert : 1);
 }
@@ -426,7 +429,7 @@ function vampBite(p, dt) {
     if (!biteTargets.length) return;
     v.biteT = VW_BITE_EVERY;
     biteTargets.sort((a, b) => a.d - b.d);
-    const dmg = VW_BITE_DAMAGE * schoolGrowthMult('bladePower') * heroNightMult();
+    const dmg = VW_BITE_DAMAGE * schoolGrowthMult('nightPower') * heroNightMult();
     for (let i = 0; i < Math.min(bl('vwBite'), biteTargets.length); i++) {
         const m = biteTargets[i].m;
         m.heroBlowAt = worldTime;
