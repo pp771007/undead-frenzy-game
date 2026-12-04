@@ -20,8 +20,8 @@ import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
-import { classMeta, growHeroMaxHp, stats } from './meta.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned } from './blessings.js';
+import { classMeta, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -224,11 +224,6 @@ CLASSES.monk = {
     attack: (p, dt) => monkPunch(p, dt),
     update: (dt) => monkUpdate(dt),
     reset: () => { gameState.monk = newMonkState(); },
-    // 硬功每張卡加血：拿到當下就加上去、補滿那一截
-    onPick: (id) => {
-        const gain = BLESSINGS[id].school === 'hardstyle' ? growthHpGain() : 0;
-        if (gain > 0) growHeroMaxHp(gain);
-    },
     onWaveStart: () => {
         const k = monkState();
         k.waveHit = false;
@@ -352,8 +347,6 @@ function guardDamage() { return schoolGrowthMult('guardPower'); }
 function bulldozeReach() { return BULLDOZE.reach + BULLDOZE.reachPer * Math.max(0, bl('bulldoze') - 1); }
 function crushStunTime() { return CRUSH_STUN.base + CRUSH_STUN.per * Math.max(0, bl('crushStun') - 1); }
 function counterMult() { return COUNTER.base + Math.max(0, bl('counter') - 1); }
-// 硬功下一張卡加多少血（第一張是學會羅漢陣，不加）
-function growthHpGain() { return schoolPoints('hardstyle') > 1 ? CLASSES.monk.schoolGrowth.hardstyle.maxHp : 0; }
 function chargeMax() { return CHARGE.max + blessVal('zenCharge'); }
 function qiDamage() { return QI.damage * schoolGrowthMult('qiDamage'); }
 function qiLength() { return QI.length * schoolGrowthMult('qiRange'); }

@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolLearned, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolGrowthFlat, schoolLearned, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { growHeroMaxHp, metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -182,6 +182,7 @@ export function rerollDraft() {
 // 放逐：這張整局不再出現，原位換一張同稀有度的新卡
 export function pickBlessing(id) {
     if (!gameState.pendingDraft || !gameState.pendingDraft.options.includes(id)) return;
+    const hpGrowthBefore = schoolGrowthFlat('maxHp');
     gameState.blessings[id] = bl(id) + 1;
     gameState.run.picks++;
     // 新學會的兵種：下一格就生第一隻，不用等一整個間隔
@@ -194,7 +195,10 @@ export function pickBlessing(id) {
     picks[id] = (picks[id] || 0) + 1;
     if (BLESSINGS[id].legendary) stats().legends[id] = true;
     refreshRareTiers();
-    if (classDef().onPick && gameState.player) classDef().onPick(id);
+    // 流派每張卡加血（GROWTH_KINDS.maxHp）：拿卡前後的合計差多少就加多少，跟卡上第二行的文字是同一個算法
+    // （哪一張是學會招式、不算成長，由 schoolGrowthFlat 決定），補滿那一截
+    const hpGrowth = schoolGrowthFlat('maxHp') - hpGrowthBefore;
+    if (hpGrowth > 0 && gameState.player) growHeroMaxHp(hpGrowth);
     if (id === 'vitality' && gameState.player) {
         growHeroMaxHp(BLESSINGS.vitality.per);
         gameState.player.currentHealth = gameState.player.maxHealth;
