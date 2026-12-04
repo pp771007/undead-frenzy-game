@@ -92,8 +92,11 @@ if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDa
 await page.evaluate(() => {
     window.__botStep = (DT) => {
         const B = window.__bot, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
-        // 刺客：離目標超過這麼遠就走過去
-        const BOT_ROGUE_HUNT = 150;
+        // 刺客照主修流派走（真人也是）：暗殺追著目標、走到離牠 BOT_ROGUE_HUNT 內；劇毒繞著身邊怪群的中心轉 BOT_VENOM_ORBIT 的圈（毒跡圍起來）；
+        // 影跟最近的怪保持 BOT_SHADE_NEAR～BOT_SHADE_FAR（影子在前面打）；煙霧站在煙裡（BOT_SMOKE_OUT 內）就走出去放煙中殺，其他時候跟暗殺一樣追目標
+        const ROGUE_SCHOOLS = ['assassination', 'venomschool', 'shadowschool', 'smoke'];
+        const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70, BOT_SHADE_NEAR = 120, BOT_SHADE_FAR = 200;
+        const BOT_SMOKE_OUT = 80;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true };
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
@@ -283,10 +286,32 @@ await page.evaluate(() => {
                             else { B.strafe = B.strafe || 1; if (Math.random() < 0.01) B.strafe *= -1; hx = -ay * B.strafe + (d > bowRange() * 0.8 ? -ax * 0.5 : 0); hy = ax * B.strafe + (d > bowRange() * 0.8 ? -ay * 0.5 : 0); }
                         }
                     }
-                    // 刺客：去追標記的目標（收入幾乎全靠牠），走到飛刀射程內
-                    if (runClass() === 'rogue' && Math.hypot(hx, hy) < 0.1) {
-                        const t = rogueState().targets.find(x => x.isAlive);
-                        if (t && distanceSq(t.pos, p.pos) > BOT_ROGUE_HUNT * BOT_ROGUE_HUNT) { hx = t.pos.x - p.pos.x; hy = t.pos.y - p.pos.y; }
+                    const rogueMain = runClass() === 'rogue' ? (B.focus || ROGUE_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    if (rogueMain && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
+                        const r = rogueState();
+                        const smoke = rogueMain === 'smoke' ? r.smokes.find(s => Math.hypot(s.x - p.pos.x, s.y - p.pos.y) < BOT_SMOKE_OUT) : null;
+                        if (smoke) {
+                            const d = Math.hypot(smoke.x - p.pos.x, smoke.y - p.pos.y) || 1;
+                            hx = (p.pos.x - smoke.x) / d; hy = (p.pos.y - smoke.y) / d;
+                        } else if (rogueMain === 'venomschool') {
+                            let n = 0, cx = 0, cy = 0;
+                            monsterGrid.forEachInRadius(p.pos, BOT_VENOM_SEEK, m => { if (m.isAlive && !m.stealthed) { n++; cx += m.pos.x; cy += m.pos.y; } });
+                            if (n > 0) {
+                                const dx = p.pos.x - cx / n, dy = p.pos.y - cy / n, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, pull = (BOT_VENOM_ORBIT - d) / BOT_VENOM_ORBIT;
+                                hx = -uy + ux * pull; hy = ux + uy * pull;
+                            }
+                        } else if (rogueMain === 'shadowschool') {
+                            let nm = null, nd = Infinity;
+                            for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
+                            if (nm) {
+                                const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
+                                if (nd < BOT_SHADE_NEAR) { hx = -ux; hy = -uy; } else if (nd > BOT_SHADE_FAR) { hx = ux; hy = uy; } else hold = true;
+                            }
+                        } else {
+                            // 暗殺（和煙霧沒有煙的時候）：去追標記的目標（收入幾乎全靠牠），走到飛刀射程內
+                            const t = r.targets.find(x => x.isAlive);
+                            if (t && distanceSq(t.pos, p.pos) > BOT_ROGUE_HUNT * BOT_ROGUE_HUNT) { hx = t.pos.x - p.pos.x; hy = t.pos.y - p.pos.y; }
+                        }
                     }
                     // 只剩最後幾隻、而且沒有要閃的東西：走過去收尾。站在原地的話，停在射程外的遠程怪（血瞳 190）永遠打不到，這一波收不掉
                     // 剩下的怪都在遠處（例：兩隻巫醫互補血、站在大軍搆不到的地方，首領又等著場上清空才下來）也一樣走過去，真人會帶大軍過去
@@ -381,6 +406,8 @@ await page.evaluate(() => {
             const h0 = p.currentHealth;
             updateGame(DT);
             B.t += DT;
+            // 主角有多少時間怪看不到（刺客的隱身、煙）：太多的話怪都不打你，不點局外也過得了
+            if (heroHiddenNow) B.hid = (B.hid || 0) + DT;
             if (B.cur && p.currentHealth < h0) B.cur.dmg += (h0 - p.currentHealth) / p.maxHealth;
             // 最近 BURST_SECONDS 秒的血量：死的時候看是不是「半血以上幾秒內就歸零」（被秒殺，玩家來不及反應）
             const BURST_SECONDS = 3;
@@ -456,6 +483,7 @@ const out = await page.evaluate(() => ({
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
     units: Object.fromEntries(Object.entries(gameState.units).filter(([, u]) => u.count || u.level).map(([t, u]) => [t, `${u.count}@L${u.level}`])),
     hero: Math.round(gameState.player.maxHealth),
+    hidden: +((window.__bot.hid || 0) / Math.max(1, window.__bot.t)).toFixed(2),
     // 這一局主力是哪個流派（層數最多的；全軍通用與契約不算）
     build: Object.keys(SCHOOLS).map(s => [s, schoolPoints(s)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || 'none',
     burst: !gameState.player.isAlive && (window.__bot.hpHist || []).some(([, f]) => f >= 0.5),
@@ -471,7 +499,7 @@ const out = await page.evaluate(() => ({
 }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
 if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
-console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy}`);
+console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden}`);
 console.log('BUILD', out.build);
 if (!r.won) console.log('BURST', out.burst, JSON.stringify(out.lastHits));
 console.log('HURT', JSON.stringify(out.hurt));
