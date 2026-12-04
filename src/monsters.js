@@ -177,6 +177,7 @@ export class Monster extends GameObject {
         if (fx) this.drawAffix(ctx, true);
         super.draw(ctx);
         if (fx) this.drawAffix(ctx, false);
+        if (this.dazeUntil > worldTime && this.isAlive) drawDazeStars(ctx, this);
     }
 
     // 詞綴用特效講，不寫字：分裂＝身邊繞著「之後會變成的那幾隻」小光球；狂暴＝腳下冒火，發狂後燒得更兇。
@@ -429,9 +430,11 @@ export class Monster extends GameObject {
     }
     // 暈（武僧、戰士的暈、刺客的閃光、亡靈法師的石化、德魯伊的纏根）：不能動也不能打。
     // 只讓牠不能動（applySlow(1)）的話，貼在主角身上的怪頭上轉著星星照樣在咬人
-    stun(duration) {
+    // 頭上的暈星星由怪自己畫（draw）；石化、樹根纏住、熊抱這種有自己外觀的傳 stars: false
+    stun(duration, { stars = true } = {}) {
         this.applySlow(1, duration);
         this.stunUntil = Math.max(this.stunUntil || 0, worldTime + duration);
+        if (stars) this.dazeUntil = Math.max(this.dazeUntil || 0, worldTime + duration);
     }
 }
 

@@ -18,7 +18,7 @@ import { updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
-import { drawDazeStars, soulGainMult } from './monsters.js';
+import { soulGainMult } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, dropSouls } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -334,7 +334,7 @@ function newRogueState() {
     return { targets: [], markT: 0, trashValue: 0, knifeT: 0, hideT: 0, hideMax: 1, slipT: 0, slipMax: 1, afterimages: [], lost: [], panicT: 0, ambush: false,
         smokes: [], smokeBombT: SMOKE.first, smokeIn: null, smokeStrikeT: 0, strikeFresh: false, chainSmoked: false, decoys: [],
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0,
-        flyKnives: [], guardT: 0, bound: [], dazed: [], waveTargets: 0, intelBonus: false, wisps: [], smokeBolts: [], wispT: 0 };
+        flyKnives: [], guardT: 0, bound: [], waveTargets: 0, intelBonus: false, wisps: [], smokeBolts: [], wispT: 0 };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
 function isBoss(m) { return m instanceof BossMonster; }
@@ -438,7 +438,7 @@ function rogueUpdate(dt) {
     updateWisps(dt, p);
     updateFlyKnives(dt);
     if (bl('fidai') && (slipping() || smokeAt(p.pos))) fidaiSlash(p);
-    for (const list of [r.bound, r.dazed]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].m.isAlive || list[i].until <= worldTime) list.splice(i, 1);
+    for (let i = r.bound.length - 1; i >= 0; i--) if (!r.bound[i].m.isAlive || r.bound[i].until <= worldTime) r.bound.splice(i, 1);
 }
 
 function markTarget() {
@@ -904,10 +904,6 @@ function addSmoke(pos, label) {
             if (isBoss(m)) m.takeDamage(knifeDamage() * FLASH.bossMult);
             else {
                 m.stun(t);
-                // 同一隻被好幾團閃光暈到只延長時間，不重複畫星星
-                const dazed = rogueState().dazed, cur = dazed.find(d => d.m === m);
-                if (cur) cur.until = Math.max(cur.until, worldTime + t);
-                else dazed.push({ m, until: worldTime + t });
             }
         });
         gameState.visualEffects.push(new FlashBangEffect(pos, R));
@@ -1818,7 +1814,6 @@ function drawRogueWorld(ctx) {
         if (corrode && onTrail(m)) drawCorrode(ctx, m);
     }
     ctx.globalAlpha = 1;
-    for (const d of r.dazed) if (inView(d.m.pos)) drawDazeStars(ctx, d.m);
     for (const a of r.afterimages) if (inView(a.pos)) drawAfterimage(ctx, a);
     for (const l of r.lost) if (inView(l.m.pos)) drawLostMark(ctx, l.m);
     for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'mad' && inView(m.pos)) drawMadness(ctx, m);
