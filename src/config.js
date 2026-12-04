@@ -23,7 +23,8 @@ export const CONFIG = {
         magnetRadius: 75,
     },
     skeletonWarrior: {
-        type: 'SkeletonWarrior', baseHealth: 36, baseAttack: 5, radius: 10,
+        // 兵的強度量過（docs/balance.md）：36 血 5 攻時局外不點平均撐到第 17 波、點一半幾乎全破關，比曲線高四、五波
+        type: 'SkeletonWarrior', baseHealth: 27, baseAttack: 3.5, radius: 10,
         imageName: 'skeleton_warrior', imgScaleMultiplier: 2.8,
         attackRange: 25, attackSpeed: 1.0, moveSpeed: 80, color: '#FFFFFF',
         upgradeBonus: 0.10,
@@ -34,7 +35,7 @@ export const CONFIG = {
         wraithBuffMoveSpeedMultiplier: 2.0,
     },
     eyeMonster: {
-        type: 'EyeMonster', baseHealth: 18, baseAttack: 15, radius: 11,
+        type: 'EyeMonster', baseHealth: 13.5, baseAttack: 10.5, radius: 11,
         imageName: 'eye_monster', imgScaleMultiplier: 2.8,
         attackRange: 150,
         attackRangeUpgrade: 3,
@@ -52,7 +53,7 @@ export const CONFIG = {
         wraithBuffAttackSpeedMultiplier: 2.0,
     },
     wraith: {
-        type: 'Wraith', baseHealth: 15, baseAttack: 0, radius: 11,
+        type: 'Wraith', baseHealth: 11, baseAttack: 0, radius: 11,
         imageName: 'wraith', imgScaleMultiplier: 2.4,
         attackRange: 0,
         slowRadiusBase: 110,
@@ -63,7 +64,7 @@ export const CONFIG = {
         slowAmountBase: 0.6,
         slowAmountUpgrade: 0.025,
         // auraDamage：光環每次（attackSpeed 每秒一次）對裡面每隻怪的傷害，寒冥光環再往上加
-        slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC', auraDamage: 4,
+        slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC', auraDamage: 3,
         upgradeBonus: 0.15,
         targetSearchRadius: 200, returnDistance: 40,
         avoidanceRadius: 25, idleSpacing: 38,
@@ -75,7 +76,7 @@ export const CONFIG = {
         wanderRadius: 35, wanderSpeedFactor: 0.25, wanderIntervalMin: 2.0, wanderIntervalMax: 4.0,
         buffRadiusProperty: 'slowRadius',
         auraColor: '#4DB6AC',
-        explosionBaseDamage: 45,
+        explosionBaseDamage: 32,
     },
     basicMeleeMonster: {
         type: 'BasicMelee', name: '血狼', baseHealth: 7, baseAttack: 4, radius: 12,
