@@ -8,12 +8,11 @@ import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { ensureMusicPlaying } from './app.js';
 import { flashUltChip, updateUI } from './hud.js';
-import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { detonateBonePiles } from './corpse.js';
 import { wailingNova } from './necro-skills.js';
 import { classDef } from './classes.js';
-import { NOVA_CHAIN_PER_KILL, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt, novaPushStun } from './blessings.js';
+import { NOVA_CHAIN_PER_KILL, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt } from './blessings.js';
 import { getNovaCooldown, getNovaDamage, novaRadius, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
@@ -320,24 +319,15 @@ export function useNova() {
 function novaBlast() {
     const p = gameState.player;
     if (!p || !p.isAlive) return;
-    const c = CONFIG.nova;
     const dmg = getNovaDamage();
     const radius = novaRadius(), rSq = radius * radius;
-    const push = bl('novaPush'), stun = novaPushStun();
     let novaKills = 0;
-    const cx = p.pos.x, cy = p.pos.y;
-    // 圈擴到牠那裡才挨打、被推開（見 ringReach）
+    // 圈擴到牠那裡才挨打（見 ringReach）
     monsterGrid.forEachInRadius(p.pos, radius, m => {
         const dSq = distanceSq(m.pos, p.pos);
         if (!m.isAlive || dSq > rSq) return;
         afterDelay(ringReach(Math.sqrt(dSq), radius, NOVA_BLAST_TIME, NOVA_BLAST_EASE), () => {
             if (!m.isAlive) return;
-            if (push) {
-                const dir = normalizeVector({ x: m.pos.x - cx, y: m.pos.y - cy });
-                const kb = c.knockbackSpeed * (m instanceof BossMonster ? c.bossKnockbackMult : 1);
-                m.knockVel = { x: dir.x * kb, y: dir.y * kb };
-                if (!(m instanceof BossMonster)) m.applySlow(1, stun);
-            }
             m.takeDamage(dmg);
             if (m.isAlive) return;
             novaKills++;

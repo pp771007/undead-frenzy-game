@@ -11,13 +11,14 @@ import { recordHeroHit, showGameOver } from './runlog.js';
 import { appScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
-import { getOrbGlow } from './projectiles.js';
+import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
+import { getOrbGlow, getWaveStatMultiplier } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
 import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, EYE_RAY_DAMAGE, FROST_AURA_RADIUS, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, bl, blessVal, rareLv, unitCardMult } from './blessings.js';
+import { BLESSINGS, EYE_RAY_DAMAGE, FROST_AURA_RADIUS, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits, unitCardMult } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -733,6 +734,10 @@ export class SummonUnit extends GameObject {
             if (mainTarget.gazedUntil > worldTime) dmg = Math.round(dmg * (1 + blessVal('weakGaze')));
             mainTarget.takeDamage(dmg);
             this.healFromDamage(dmg);
+            // 挑釁：還沒被別人嘲諷的才搶得過來（戰士重盾兵、刺客殘影那些不會被骷髏蓋掉）
+            if (bl('boneTaunt') && mainTarget.isAlive && !mainTarget.isBoss && !(mainTarget.tauntT > 0)) {
+                mainTarget.tauntBy = this; mainTarget.tauntT = boneTauntTime(); mainTarget.target = this;
+            }
             // 稀有祝福「斬首」：砍完還剩一點血的直接倒下（直接倒，不經過受傷減免：骨盾衛兵的盾陣也擋不住）
             if (rareLv('skel') >= 1 && mainTarget.isAlive && !mainTarget.isBoss && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
                 gameState.visualEffects.push(new ExecuteEffect(mainTarget.pos, mainTarget.pos.x >= this.pos.x ? 1 : -1));
@@ -768,9 +773,15 @@ export class SummonUnit extends GameObject {
         // 光環本身每秒就有一點傷害（寒冥光環再加）：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲
         const frost = this.config.auraDamage + blessVal('frostAura');
         const frostDmg = Math.round(frost * (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith'));
+        const pull = WRAITH_VORTEX_PULL * bl('wraithVortex');
         monsterGrid.forEachInRadius(this.pos, this.slowRadius, monster => {
             if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
                 monster.applySlow(this.slowAmount, this.config.slowDuration);
+                // 冥渦：已經貼在怨靈身上的不拉（拉過頭會從另一邊甩出去）
+                if (pull && !monster.isBoss) {
+                    const dx = this.pos.x - monster.pos.x, dy = this.pos.y - monster.pos.y, d = Math.hypot(dx, dy);
+                    if (d > this.radius * 2) monster.knockVel = { x: dx / d * pull, y: dy / d * pull };
+                }
                 if (frostDmg) monster.takeDamage(frostDmg);
             }
         });
@@ -952,13 +963,84 @@ export class SkeletonWarrior extends SummonUnit {
 // 橫掃的刀光半徑是波及範圍的幾成（整個範圍畫滿的話，大軍一刀一個大圈，畫面全是白線）；舉盾擋下時迸出的骨屑
 const CLEAVE_ARC_SHARE = 0.6;
 const BONE_SHIELD_SPARK = '#F1EAD6';
+// 石化那一下迸出的石屑
+const STONE_DUST = '#B0BEC5';
 
 export class EyeMonster extends SummonUnit {
     constructor(x, y, level, playerTransform) {
         super(x, y, CONFIG.eyeMonster, level, playerTransform);
     }
     // 眼魔的彈打中時由 Projectile 呼叫
-    onHit(m) { if (bl('weakGaze') && m.isAlive) m.gazedUntil = worldTime + WEAK_GAZE_TIME; }
+    onHit(m) {
+        if (!m.isAlive) return;
+        if (bl('weakGaze')) m.gazedUntil = worldTime + WEAK_GAZE_TIME;
+        if (bl('stoneGaze') && !(m.stoneImmuneUntil > worldTime) && (m.stoneHits = (m.stoneHits || 0) + 1) >= stoneGazeHits()) {
+            m.stoneHits = 0;
+            spawnParticles(m.pos.x, m.pos.y - m.imageHeight * 0.3, STONE_DUST, 8, 60, 0.4, 2.5);
+            if (m.isBoss) { m.takeDamage(this.attack * STONE_GAZE.bossHits); return; }
+            m.applySlow(1, STONE_GAZE.time);
+            m.stoneUntil = worldTime + STONE_GAZE.time;
+            m.stoneImmuneUntil = m.stoneUntil + STONE_GAZE.immune;
+        }
+    }
+}
+
+// 我方的招魂狼（招魂反轉，見 foes.js 的招魂墓碑）：跟敵方的血狼同一張圖、染成天藍，腳下一圈天藍；
+// 不算進任何兵種（不是卡片帶的兵）、時間到自己散掉。
+// 放這裡不放 foes.js：class 在載入當下就要 SummonUnit，而從 projectiles 先碰到這個檔時，foes.js 會在這個檔跑完之前先跑
+export class TombWolf extends SummonUnit {
+    constructor(x, y, wave, p) {
+        super(x, y, CONFIG.tombWolf, 0, p);
+        this.wave = wave;
+        this.life = TOMB_CLAIM.wolfLife;
+        this.refreshStats();
+        this.currentHealth = this.maxHealth;
+    }
+    // 數值自己算：牠不是卡片帶的兵，SummonUnit 的算法會去查牠的卡片（查不到）
+    computeStats() {
+        const C = CONFIG.tombWolf, k = getWaveStatMultiplier(Math.max(1, this.wave || gameState.currentWave));
+        this.maxHealth = Math.round(C.baseHealth * TOMB_CLAIM.wolfHpMult * k * (1 + classMeta('summonHp')));
+        this.attack = C.baseAttack * TOMB_CLAIM.wolfAtkMult * k;
+        this.attackSpeed = C.attackSpeed;
+        this.moveSpeed = C.moveSpeed;
+        this.attackRange = C.attackRange;
+        this.attackRangeSq = C.attackRange * C.attackRange;
+        this.slowRadius = 0; this.slowAmount = 0; this.buffRadius = 0; this.buffRadiusSq = 0;
+        this.tint = TOMB_ALLY; this.tintStrength = TOMB_ALLY_TINT; this.drawScale = 1;
+    }
+    update(deltaTime, ...rest) {
+        if (!this.isAlive) return;
+        if (!gameState.betweenWaves) {
+            this.life -= deltaTime;
+            if (this.life <= 0) { this.fade(); return; }
+        }
+        super.update(deltaTime, ...rest);
+    }
+    attackTarget() {
+        const t = this.target;
+        if (!t || !t.isAlive) return;
+        const dmg = Math.round(this.attack * (this.auraDamageMult || 1));
+        t.takeDamage(dmg);
+        this.healFromDamage(dmg);
+        const fx = getVisualEffectFromPool(SlashEffect);
+        if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
+        this.attackCooldown = 1 / this.attackSpeed;
+    }
+    // 時間到：化成一縷天藍散掉（不算陣亡、祭司也拉不起來）
+    fade() {
+        this.isAlive = false;
+        spawnParticles(this.pos.x, this.pos.y, TOMB_ALLY, 8, 50, 0.5, 2.5);
+    }
+    die() {
+        this.isAlive = false;
+        onSummonDeath(this);
+        spawnParticles(this.pos.x, this.pos.y, TOMB_ALLY, 10, 70, 0.45);
+    }
+    drawHealthBar(ctx) {
+        ctx.strokeStyle = 'rgba(79, 195, 247, 0.8)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.38, this.radius * 1.1, this.radius * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+        super.drawHealthBar(ctx);
+    }
 }
 
 export class Wraith extends SummonUnit {

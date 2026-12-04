@@ -11,15 +11,13 @@ import { NovaEffect } from './skills.js';
 import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawDangerMark } from './bosses.js';
 import { POISON_LIGHT } from './hazards.js';
 import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, MONSTER_WALK_CAP } from './monsters.js';
-import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls, getWaveStatMultiplier } from './projectiles.js';
-import { SummonUnit, heroPenaltyScale, warnHero } from './units.js';
-import { onSummonDeath } from './corpse.js';
+import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls } from './projectiles.js';
+import { TombWolf, heroPenaltyScale, warnHero } from './units.js';
 import { BOLT_DIRECTIONS, getBoltDirSprite } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { xpToNext } from './blessings.js';
-import { classMeta } from './meta.js';
 import { DeathFadeEffect, SlashEffect, TimedEffect } from './effects.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -667,10 +665,10 @@ export class TombstoneMonster extends Monster {
 //   1. 拆的那一刻，牠招出來還活著的狼被鎖鏈一條條拖倒，每隻噴 bountyShare × 墓碑的經驗（越拖越多狼、越危險，拆的時候噴得越多）
 //   2. 墓碑翻成你的顏色，接下來 life 秒每 spawnInterval 秒替你招 spawnCount 隻狼（同時最多 maxAlive 隻），每隻活 wolfLife 秒
 // 我方的顏色用天藍：敵方墓碑是灰石綠火、牠的狼是紅的；戰鬥畫面上紅色只留給敵人（見 CLAUDE.md）
-const TOMB_CLAIM = { life: 15, spawnInterval: 2.5, spawnCount: 2, maxAlive: 8, wolfLife: 20, wolfHpMult: 4, wolfAtkMult: 2, bountyShare: 0.3, novaRadius: 130 };
+export const TOMB_CLAIM = { life: 15, spawnInterval: 2.5, spawnCount: 2, maxAlive: 8, wolfLife: 20, wolfHpMult: 4, wolfAtkMult: 2, bountyShare: 0.3, novaRadius: 130 };
 export const TOMB_ALLY = '#4FC3F7';
 const TOMB_ALLY_LIGHT = '#E1F5FE';
-const TOMB_ALLY_TINT = 0.6;           // 狼與墓碑染天藍的強度：原圖是紅狼、灰石，要一眼看得出換邊了
+export const TOMB_ALLY_TINT = 0.6;           // 狼與墓碑染天藍的強度：原圖是紅狼、灰石，要一眼看得出換邊了
 const TOMB_CLAIM_COLORS = { fill: '79, 195, 247', stroke: '225, 245, 254' };
 const TOMB_CHAIN_TIME = 0.55;         // 鎖鏈從墓碑射到每隻狼、狼化成經驗的這一段多長
 const TOMB_CHAIN_STAGGER = 0.05;      // 每條鎖鏈之間錯開一點，看得出是一條一條拖過去的
@@ -763,61 +761,6 @@ export function drawOwnedTombs() {
     }
 }
 
-// 我方的招魂狼：跟敵方的血狼同一張圖、染成天藍，腳下一圈天藍；不算進任何兵種（不是卡片帶的兵）、時間到自己散掉
-class TombWolf extends SummonUnit {
-    constructor(x, y, wave, p) {
-        super(x, y, CONFIG.tombWolf, 0, p);
-        this.wave = wave;
-        this.life = TOMB_CLAIM.wolfLife;
-        this.refreshStats();
-        this.currentHealth = this.maxHealth;
-    }
-    // 數值自己算：牠不是卡片帶的兵，SummonUnit 的算法會去查牠的卡片（查不到）
-    computeStats() {
-        const C = CONFIG.tombWolf, k = getWaveStatMultiplier(Math.max(1, this.wave || gameState.currentWave));
-        this.maxHealth = Math.round(C.baseHealth * TOMB_CLAIM.wolfHpMult * k * (1 + classMeta('summonHp')));
-        this.attack = C.baseAttack * TOMB_CLAIM.wolfAtkMult * k;
-        this.attackSpeed = C.attackSpeed;
-        this.moveSpeed = C.moveSpeed;
-        this.attackRange = C.attackRange;
-        this.attackRangeSq = C.attackRange * C.attackRange;
-        this.slowRadius = 0; this.slowAmount = 0; this.buffRadius = 0; this.buffRadiusSq = 0;
-        this.tint = TOMB_ALLY; this.tintStrength = TOMB_ALLY_TINT; this.drawScale = 1;
-    }
-    update(deltaTime, ...rest) {
-        if (!this.isAlive) return;
-        if (!gameState.betweenWaves) {
-            this.life -= deltaTime;
-            if (this.life <= 0) { this.fade(); return; }
-        }
-        super.update(deltaTime, ...rest);
-    }
-    attackTarget() {
-        const t = this.target;
-        if (!t || !t.isAlive) return;
-        const dmg = Math.round(this.attack * (this.auraDamageMult || 1));
-        t.takeDamage(dmg);
-        this.healFromDamage(dmg);
-        const fx = getVisualEffectFromPool(SlashEffect);
-        if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
-        this.attackCooldown = 1 / this.attackSpeed;
-    }
-    // 時間到：化成一縷天藍散掉（不算陣亡、祭司也拉不起來）
-    fade() {
-        this.isAlive = false;
-        spawnParticles(this.pos.x, this.pos.y, TOMB_ALLY, 8, 50, 0.5, 2.5);
-    }
-    die() {
-        this.isAlive = false;
-        onSummonDeath(this);
-        spawnParticles(this.pos.x, this.pos.y, TOMB_ALLY, 10, 70, 0.45);
-    }
-    drawHealthBar(ctx) {
-        ctx.strokeStyle = 'rgba(79, 195, 247, 0.8)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.38, this.radius * 1.1, this.radius * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
-        super.drawHealthBar(ctx);
-    }
-}
 
 // 鎖鏈：從墓碑射向牠招的每一隻狼，一節一節的天藍光，打到的那一刻狼那邊炸一圈
 class TombChainEffect extends TimedEffect {
