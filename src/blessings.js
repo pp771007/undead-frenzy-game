@@ -44,7 +44,9 @@ export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
 export const NOVA_CHAIN_PER_KILL = 0.5;
 // 雙流派「冥火骨兵」：冥火範圍、傷害是那一擊的幾成；「哀魂新星」傷害是新星的幾成
 export const GHOSTFIRE_RADIUS = 30, GHOSTFIRE_SHARE = 0.5, WAILING_NOVA_SHARE = 0.4;
-export const pct = (v) => `${Math.round(v * 100)}%`;
+// 10% 以下留一位小數：四捨五入成整數的話 0.2% 寫成 0%、2.5% 寫成 3%，卡上的數字跟實際不一樣
+const PCT_DECIMAL_BELOW = 10;
+export const pct = (v) => { const x = v * 100; return `${Math.abs(x) < PCT_DECIMAL_BELOW ? +x.toFixed(1) : Math.round(x)}%`; };
 // 全軍通用的祝福（骷髏、怨靈、眼魔都吃）：卡片標「全軍」、不算進任何流派。
 // 堅甲、嗜魂不歸骷髏流派：說明寫的是「召喚物」，掛骷髏頭像會讓人以為只對骷髏有效
 // 七個職業都抽得到的東西（全軍、靈魂流派、永久強化、成就）名字不要用亡靈法師的用語（骨、亡者、新星…）
@@ -317,13 +319,17 @@ export function unitGainText(id) {
         if (type) parts.push(`學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`);
         if (parts.length) return parts.join('<br>');
     }
+    // 帶兵的流派也有 schoolGrowth 時兩樣都寫（兵多幾隻、強多少＋那一派自己的成長）：只寫一樣的話另一樣照樣生效、卡上看不到
+    const parts = [];
+    if (type) {
+        const U = UNIT_TYPES[type], n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
+        const stat = `${U.statName || UNIT_STAT_NAME} +${pct(SUMMON_STAT_STEP)}`;
+        // 越後面給越多隻（capAccel）的兵，前幾張可能不多一隻：只寫有變的那項，不寫「3→3 隻」
+        parts.push(now === next ? `${U.name}${stat}` : `${U.name} ${now}→${next} ${unitMeasure(type)}、${stat}`);
+    }
     // 某一項這張沒有變化時 text 回空字串（精靈長弓要好幾張才多 1 支箭），不寫
-    if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).filter(Boolean).join('，');
-    if (!type) return '';
-    const U = UNIT_TYPES[type], n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
-    const stat = `${U.statName || UNIT_STAT_NAME} +${pct(SUMMON_STAT_STEP)}`;
-    // 越後面給越多隻（capAccel）的兵，前幾張可能不多一隻：只寫有變的那項，不寫「3→3 隻」
-    return now === next ? `${U.name}${stat}` : `${U.name} ${now}→${next} ${unitMeasure(type)}、${stat}`;
+    if (growth) parts.push(...Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).filter(Boolean));
+    return parts.join('，');
 }
 const UNIT_STAT_NAME = '攻擊血量', UNIT_MEASURE = '隻';
 function unitMeasure(type) { return UNIT_TYPES[type].measure || UNIT_MEASURE; }
