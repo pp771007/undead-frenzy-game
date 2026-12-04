@@ -16,7 +16,7 @@ export const CONFIG = {
         // 法師自己會打：每 boltInterval 秒對 boltRange 內最近的怪射一顆靈魂彈。只靠死靈術的卡長（亡靈法師不跟著波數長）。
         // 走兵種路線時只是補刀；走死靈術時是主武器。4.5（3.5 時第一隻首領要打兩三分鐘）。
         // 6.5 量過不要：首領沒有變快打，倒是局外沒點的人從第 5 波撐到第 20 波（局外就沒分量了）
-        boltDamage: 4.5, boltInterval: 0.65, boltRange: 150,
+        boltDamage: 3.9, boltInterval: 0.65, boltRange: 150,
         // 魂火骷髏：從法杖頂端扇形射出、彎過去追目標（見 Projectile 的 homing），飛行中加速
         bolt: { projectileRadius: 5, projectileColor: '#7FF0F0', projectileSpeed: 240, boltStyle: 'soul' },
         avoidanceRadius: 15,
@@ -24,8 +24,8 @@ export const CONFIG = {
     },
     skeletonWarrior: {
         // 兵的強度量過（docs/balance.md）：36 血 5 攻時局外不點平均撐到第 17 波、點一半幾乎全破關，比曲線高四、五波；
-        // 27 血 3.5 攻時還是第 17 波，亂選點滿也破關
-        type: 'SkeletonWarrior', baseHealth: 27, baseAttack: 2.8, radius: 10,
+        // 27 血 2.8 攻時還是第 16 波、點一半全破關、亂選點滿 8 局全過
+        type: 'SkeletonWarrior', baseHealth: 23, baseAttack: 2.1, radius: 10,
         imageName: 'skeleton_warrior', imgScaleMultiplier: 2.8,
         attackRange: 25, attackSpeed: 1.0, moveSpeed: 80, color: '#FFFFFF',
         upgradeBonus: 0.10,
@@ -36,7 +36,7 @@ export const CONFIG = {
         wraithBuffMoveSpeedMultiplier: 2.0,
     },
     eyeMonster: {
-        type: 'EyeMonster', baseHealth: 13.5, baseAttack: 8.4, radius: 11,
+        type: 'EyeMonster', baseHealth: 11.5, baseAttack: 6.3, radius: 11,
         imageName: 'eye_monster', imgScaleMultiplier: 2.8,
         attackRange: 150,
         attackRangeUpgrade: 3,
@@ -54,7 +54,7 @@ export const CONFIG = {
         wraithBuffAttackSpeedMultiplier: 2.0,
     },
     wraith: {
-        type: 'Wraith', baseHealth: 11, baseAttack: 0, radius: 11,
+        type: 'Wraith', baseHealth: 9.5, baseAttack: 0, radius: 11,
         imageName: 'wraith', imgScaleMultiplier: 2.4,
         attackRange: 0,
         slowRadiusBase: 110,
@@ -65,7 +65,7 @@ export const CONFIG = {
         slowAmountBase: 0.6,
         slowAmountUpgrade: 0.025,
         // auraDamage：光環每次（attackSpeed 每秒一次）對裡面每隻怪的傷害，寒冥光環再往上加
-        slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC', auraDamage: 3,
+        slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC', auraDamage: 2.3,
         upgradeBonus: 0.15,
         targetSearchRadius: 200, returnDistance: 40,
         avoidanceRadius: 25, idleSpacing: 38,
@@ -77,7 +77,7 @@ export const CONFIG = {
         wanderRadius: 35, wanderSpeedFactor: 0.25, wanderIntervalMin: 2.0, wanderIntervalMax: 4.0,
         buffRadiusProperty: 'slowRadius',
         auraColor: '#4DB6AC',
-        explosionBaseDamage: 32,
+        explosionBaseDamage: 24,
     },
     basicMeleeMonster: {
         type: 'BasicMelee', name: '血狼', baseHealth: 7, baseAttack: 4, radius: 12,
@@ -466,7 +466,7 @@ export const CONFIG = {
     nova: {
         // 新星是整個流派的核心（拿第一張就學會），不是偶爾放一下的大招：冷卻再久的話只走新星的人兩次之間撐不住。
         // 傷害照法師流派的輸出對齊：練滿時一發要抵得上法師一個冷卻時間的魂彈（35 時只有四分之一，首領打不動）
-        radius: 110, baseDamage: 70, cooldown: 10,
+        radius: 110, baseDamage: 60, cooldown: 10,
         knockbackFriction: 8, bossKnockbackMult: 0.2,
         effectDuration: 0.4,
         // 大軍狂暴（新星流派「狂潮」卡、戰鼓祭壇）：frenzyDuration 秒內攻擊冷卻走 frenzyAttackRate 倍快
