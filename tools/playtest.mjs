@@ -178,7 +178,7 @@ await page.evaluate(() => {
         // 收尾時走到離最後幾隻怪這麼近
         const BOT_FINISH_DIST = 110;
         // 德魯伊：沒有要閃的東西時，離林地（最近一棵橡樹）超過這麼遠就走回去
-        const BOT_GROVE_RETURN = 110;
+        const BOT_GROVE_RETURN = 110, BOT_GROVE_LURE = 15;
         // 躲在大軍裡的職業：打仗時沒事做就在原地附近繞小圈（真人是 Z 字走位），一直在動但不走遠。
         // 刺客標的是出手前那一刻主角站的位置，站著不動就一定被刺中；繞圈的話出手時早就走開了，大軍也跟得上
         const BOT_ORBIT = { necro: true, vampire: true };
@@ -325,7 +325,11 @@ await page.evaluate(() => {
                             if (nd > BOT_WAR_HOLD) { hx = ux; hy = uy; } else { hx = ux * 0.05; hy = uy * 0.05; }
                         }
                     }
-                    if (runClass() === 'druid' && Math.hypot(hx, hy) < 0.1) {
+                    // 只剩最後幾隻（清場、首領）而且等了 BOT_GROVE_LURE 秒都不過來，就離開林地走過去打：橡樹不會走，停在遠處的首領
+                    // （最終首領幾乎站著施法）永遠打不到，一直守著的話一整場首領一滴血都沒掉（點滿專心聖林輸的全是時間到）。
+                    // 一剩下就走的話第一隻首領（會走過來）被德魯伊自己送上門，聖林前期只有橡樹，3/8 倒在第 5 波。真人會先在林地等牠過來
+                    B.straggleSince = gameState.straggling ? B.straggleSince ?? B.t : null;
+                    if (runClass() === 'druid' && !(B.t - (B.straggleSince ?? B.t) >= BOT_GROVE_LURE) && Math.hypot(hx, hy) < 0.1) {
                         let oak = null, od = Infinity;
                         // 守著最老那棵（林地中心）：種樹也只種在它旁邊
                         oak = eldestOak(); od = oak ? distanceSq(oak.pos, p.pos) : Infinity;
