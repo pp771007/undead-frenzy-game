@@ -75,7 +75,9 @@ Object.assign(CLASSES, {
         // 規則跟兵種流派一樣：每張流派卡，那個流派的核心戰力乘上同一個比例（兵是攻擊血量，死靈術是魂彈和新星的傷害；
         // 寫 true，比例見 blessings.js 的 SUMMON_STAT_STEP），再加一項看得見的成長（兵是數量；射程是每張加基礎值）。
         // 長射程：只走死靈術的人沒有大軍替他擋，打死他的是停在 190 外射他的血瞳（每發扣最大血量的 8%，加血沒用），魂彈射程 150 打不到牠。
-        schoolGrowth: { mage: { spellDamage: true, boltRange: 0.08, maxHp: 15 } },
+        // 加血每張 6（主角底血 50 的 12%，跟其他職業每張 8～21% 同一級）：每張 15 時亂選順手拿七、八張死靈術，主角血量變三倍多，
+        // 帶著三種兵的大軍又有一身厚血，亂選過關 14/24；改 6 之後亂選 4/12、專心死靈術 8/9
+        schoolGrowth: { mage: { spellDamage: true, boltRange: 0.08, maxHp: 6 } },
         // 屍爆：死掉的怪也留下骸骨（陣亡的兵在 onSummonDeath 留）
         onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); },
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
