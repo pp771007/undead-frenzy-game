@@ -11,6 +11,7 @@ import { appScreen, buyMeta, closeBan, closeClassGuide, closeMeta, confirmAction
 import { endRunFromPause, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, tutorial, updateTutorial, updateUI } from './hud.js';
 import { pickBlessing, rerollDraft } from './draft.js';
 import { LB_ALL, closeLbCongrats, closeLeaderboard, continueEndless, endRunFromVictory, openLbDetail, openLeaderboard, renderLeaderboard, setLbTab } from './records.js';
+import { checkHeroSpeeds } from './monsters.js';
 import { tapCoffinWheel } from './relics.js';
 import { MOVE_KEYS, keysDown, loadAllImages, loadProgress, runClass, trackLoad } from './classes.js';
 import { buildRareBlessings, buildSummonBlessings, buildUltBlessings } from './blessings.js';
@@ -430,6 +431,7 @@ export function cancelTextZoom() {
 }
 
 function init() {
+    checkHeroSpeeds();
     buildRareBlessings();
     buildSummonBlessings();
     buildUltBlessings();

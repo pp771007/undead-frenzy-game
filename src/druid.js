@@ -31,7 +31,7 @@ import { getGlowSprite } from './sprites.js';
 const DRUID = {
     // 比法師（50）厚一點：野獸不像骷髏那樣人海，怪比較容易漏到德魯伊身上
     baseHealth: 80,
-    moveSpeed: 88,
+    moveSpeed: 100,
     // 普攻「荊棘種子」：丟向射程內最近的怪，落地在 radius 內造成傷害、纏住小怪（緩速 root、rootTime 秒）
     seed: { interval: 1.1, range: 190, radius: 32, damage: 5, root: 0.85, rootTime: 1.0, flight: 0.45 },
     // 橡樹與野獸每活 growEvery 秒長大一階（最多 3 階），每階血量、攻擊 +stageBonus
@@ -175,9 +175,6 @@ Object.assign(UNIT_TYPES, {
 
 CLASSES.druid = {
     name: '德魯伊', title: '橡樹賢者', portrait: 'druid.webp', tagline: '種下橡樹林，守著林地打這一仗',
-    // 同一套怪物加強下沒強化常常通關（見 src/meta.js 的 monsterRamp）。
-    // 一局改成 25 波後 1.2 時局外點滿也倒在第 11～19 波、1.0 時第 19～21 波（主角被射死），祝福重做前先降到 0.8
-    monsterPressure: 0.8,
     unlock: 'relics30',
     // 橡樹自己不打人：開局光有樹撐不過前幾波，狼一開始就會
     startCards: ['SacredOak', 'Wolf'],

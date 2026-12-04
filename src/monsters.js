@@ -1,4 +1,5 @@
 // 怪物：外觀、精英詞綴、移動與攻擊、死亡掉落；基本的近戰怪、會突進的赤鷲
+import { CLASSES } from './registry.js';
 import { ICON_OUTLINE } from './icons.js';
 import { CONFIG, designWave } from './config.js';
 import { frameNo, gameState, worldTime } from './state.js';
@@ -15,7 +16,7 @@ import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_A
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
-import { CRYSTALS_PER_THIEF, MONSTER_ATK_RAMP, MONSTER_HP_RAMP, lateRamp, metaVal, monsterRamp, stats } from './meta.js';
+import { CRYSTALS_PER_THIEF, MONSTER_ATK_MULT, MONSTER_ATK_RAMP, MONSTER_HP_MULT, MONSTER_HP_RAMP, lateRamp, metaVal, monsterRamp, stats } from './meta.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getAffixOrbSprite, getEmberSprite, getGlowSprite } from './sprites.js';
@@ -86,11 +87,17 @@ const FRENZY_EMBER_SIZE = 4;
 const FRENZY_EMBER_RATE = 0.9;
 const FRENZY_BURST_SPARKS = 24;
 
-// 怪走路的速度上限：這一局主角的走速（不含移速祝福）乘這個比例。比主角慢，主角靠走位一定甩得掉。
+// 怪走路的速度上限：固定的數字，不看這一局是哪個職業 —— 怪是獨立的個體，每個職業看到的怪一樣快。
+// 反過來由主角遷就怪：每個職業的基礎走速至少 HERO_MIN_MOVE_SPEED（比怪快一成），靠走位一定甩得掉（開頁面時 checkHeroSpeeds 檢查，太慢就報錯）。
 // 波數、躁動、詛咒、精英暴走、怨氣沸騰讓怪變快的部分，超過上限就不加在走路上；
 // 會突進的怪（赤鷲、石像鬼）拿去縮短突進的冷卻（speedPressure），威脅變成「有預警、躲得掉的撲擊」，不是「跑不掉」
-const MONSTER_WALK_CAP = 0.9;
-export function monsterWalkCap() { return classDef().hero.moveSpeed * MONSTER_WALK_CAP; }
+export const MONSTER_WALK_CAP = 90, HERO_MIN_MOVE_SPEED = 100;
+export function checkHeroSpeeds() {
+    for (const id in CLASSES) {
+        const v = CLASSES[id].hero.moveSpeed;
+        if (v < HERO_MIN_MOVE_SPEED) throw new Error(`${id} 的主角走速 ${v} 低於 HERO_MIN_MOVE_SPEED（${HERO_MIN_MOVE_SPEED}），甩不掉怪`);
+    }
+}
 
 export class Monster extends GameObject {
     // 首領（BossMonster）覆寫成 true：首領不加精英詞綴、倒下也不會被「亡者再起」拉起來
@@ -128,8 +135,8 @@ export class Monster extends GameObject {
         }
         const cm = runMods();
         const late = lateRamp(waveNumber);
-        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * (classDef().monsterHpMult || 1) * late);
-        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * (classDef().monsterAtkMult || 1) * late;
+        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * MONSTER_HP_MULT * late);
+        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * MONSTER_ATK_MULT * late;
         this.baseMoveSpeed *= cm.speedMult;
         this.moveSpeed = this.baseMoveSpeed;
         this.currentHealth = this.maxHealth;
@@ -240,11 +247,11 @@ export class Monster extends GameObject {
                 this.slowTimer = 0;
             }
         }
-        this.moveSpeed = Math.min(this.baseMoveSpeed * overtimeMult(), monsterWalkCap()) * this.speedMultiplier;
+        this.moveSpeed = Math.min(this.baseMoveSpeed * overtimeMult(), MONSTER_WALK_CAP) * this.speedMultiplier;
         if (this.attackCooldown > 0) { this.attackCooldown -= deltaTime; }
     }
     // 想走多快 ÷ 走路上限（至少 1）：突進的怪拿它縮短冷卻，越後期、躁動、暴走、怨氣沸騰時撲得越頻繁
-    speedPressure() { return Math.max(1, this.baseMoveSpeed * overtimeMult() / monsterWalkCap()); }
+    speedPressure() { return Math.max(1, this.baseMoveSpeed * overtimeMult() / MONSTER_WALK_CAP); }
 
     update(deltaTime, player, summons) {
         if (!this.isAlive) return;

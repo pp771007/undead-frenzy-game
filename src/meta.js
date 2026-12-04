@@ -106,27 +106,31 @@ function migrateMetaTable(m) {
 // 比其他倖存者遊戲的新手（一局一半左右，約第 22～27 波）晚太多，失敗一局要花十幾分鐘，循環太慢
 // 加滿在第 15／25 波、攻擊 ×2.4 時又太早太硬（會挑祝福的機器人沒強化 0/7 通關、有人第 9 波就倒）；
 // 第 18／28 波、×2.3／×2.1 時亂挑祝福也有 4/14 通關。取兩者中間，再細的差距已經小於機器人一局一局的雜訊
-export const MONSTER_ATK_RAMP = { from: 3, full: 16, mult: 2.35 };
-export const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 2.25 };
+// 每個職業看到的怪一樣強：怪物的數字一律不看職業。職業之間的強弱差別只調主角那一側（走速、兵、招式、祝福），不准動怪物。
+// 數值照亡靈法師（成長全看卡片）「局外點滿＋專心選＋會閃才剛好過」量的；其他職業照設計原則重做時，去配合這條曲線
+export const MONSTER_ATK_RAMP = { from: 3, full: 16, mult: 1.945 };
+export const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 1.875 };
+// 怪物血量、攻擊整體再乘：每一波都乘，後期也有效（上面那條只管前中期）。
+// 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度。
+// 用通關後的無盡模式量餘裕：亂選的撐到 27～28 波（剛好過），專心走一條路的撐到 35～45 波
+export const MONSTER_HP_MULT = 1.8, MONSTER_ATK_MULT = 1.85;
 // 首領要是每 10 波那一輪的高峰：量過的首領波反而比旁邊的波輕鬆（大軍幾秒就把首領磨掉）。
 // 照第幾隻首領加：第一隻只加一點（第一局要打得過它），越後面加越多
 export const BOSS_HP_PER_TIER = 0.25;
-// 後段加壓：職業有寫 lateRamp 的，怪物血量與攻擊從設計第 from 波（畫面第 15 波）起慢慢加，到第 full 波多 lateRamp 倍
-export const MONSTER_LATE_RAMP = { from: 30, full: 50 };
+// 後段加壓：怪物血量與攻擊從設計第 from 波（畫面第 15 波）起慢慢加，到第 full 波多 mult 倍。
+// 局外點一半的人要在後半段跟不上（沒有的話點一半的機器人 3/3 通關，後一半的局外強化可有可無）；
+// 加在前中期的話，沒點局外的新手第一隻首領就倒（三分鐘就輸，贏不到第一場）
+export const MONSTER_LATE_RAMP = { from: 30, full: 50, mult: 0.7 };
 export function lateRamp(wave) {
-    const k = classDef().lateRamp;
-    if (!k) return 1;
     const R = MONSTER_LATE_RAMP;
-    return 1 + k * Math.min(1, Math.max(0, (designWave(wave) - R.from) / (R.full - R.from)));
+    return 1 + R.mult * Math.min(1, Math.max(0, (designWave(wave) - R.from) / (R.full - R.from)));
 }
 export const BOSS_ATK_PER_TIER = 0.1;
-// 職業的 monsterPressure 乘在加成幅度上：同一套加成下，主角能長到兩千血的職業（武僧、戰士）沒強化照樣通關，
-// 靠大軍的死靈法師卻在中期整支軍隊被磨光，同一條曲線對不同職業差太多。用機器人（會挑同流派的祝福）一個職業一個職業量出來
 // 回傳這一波怪物的倍率（1 = 不加）
 // ramp 的 from、full 是設計波數（見 CONFIG.wave.pace）
 export function monsterRamp(wave, ramp) {
     const t = Math.min(1, Math.max(0, (designWave(wave) - ramp.from) / (ramp.full - ramp.from)));
-    return 1 + (ramp.mult - 1) * t * (classDef().monsterPressure || 1);
+    return 1 + (ramp.mult - 1) * t;
 }
 // 倒下復活：復活時血量回幾成、身邊的怪推多遠、之後幾秒不會受傷
 export const REVIVE_HP = 0.5;

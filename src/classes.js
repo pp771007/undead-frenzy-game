@@ -60,26 +60,13 @@ export const UNIT_TYPES = {
 //   relicChannelMult()：站在遺跡上讀條的速度倍率（刺客隱身時快三倍）
 //   relicDist：[最近, 最遠]，遺跡離主角多遠冒出來（德魯伊守林地，冒在林地裡）
 //   buffs()：[{ icon, t, color }]，職業自己的限時效果，跟狂暴一起排在狀態列底下顯示倒數
-//   monsterPressure：怪物隨波數加強的幅度倍率（預設 1，見 monsterRamp），用來讓各職業沒強化時的難度曲線差不多
-//   monsterHpMult／monsterAtkMult：怪物血量、攻擊整體再乘幾倍（每一波都乘，後期也有效；monsterPressure 只管前中期）
 Object.assign(CLASSES, {
     necro: {
         name: '亡靈法師', title: '亡靈法師', portrait: 'player.webp', tagline: '召喚沒有上限的骷髏大軍',
-        // 整支大軍被磨光之後法師自己打不動硬怪，對怪物血量最敏感
-        monsterPressure: 0.7,
-        // 後段加壓（見 lateRamp）：局外點一半的人要在後半段跟不上（沒有的話點一半的機器人 3/3 通關，後一半的局外強化可有可無）。
-        // 加在前中期的話，沒點局外的新手第一隻首領就倒（三分鐘就輸，贏不到第一場）。
-        // 幅度照無盡模式量的餘裕抓：亂選的撐到第 28 波左右（剛好過關），專心走一條路的撐到 35～40 波；加到亂選的過不了、專心走的還有餘裕
-        lateRamp: 0.7,
         // 開局一隻兵都沒有：開打前先跳一次普通的三選一（見 resetGame），抽到兵種流派的卡就帶兵，抽到主角路線也能開局
         startCards: [],
         // 成長全看卡片：主角升級不幫兵種升級、法師與新星不跟著波數長，每張卡只強化卡上寫的東西（見 unitCardMult、compound）
         cardGrowth: true,
-        // 每張流派卡都帶兵，整體比別的職業強：怪物血量、攻擊整體再乘這個，讓「局外點滿＋專心養兵＋會閃」才剛好過得去。
-        // 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度。
-        // 用通關後的無盡模式量餘裕：亂選的撐到 27～28 波（剛好過），專心走一條路的撐到 35～45 波，兩者差約 2.5 倍；
-        // 照這個把怪物抬到亂選過不了、專心走的還有餘裕
-        monsterHpMult: 1.8, monsterAtkMult: 1.85,
         // 三條兵種路線＋一條不靠召喚的死靈術（魂彈、新星、屍爆都在這一派，第一張就學會新星）
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'soul'], ultSchool: 'mage',
         // 不帶兵的流派也跟著卡長：這個流派的卡每拿一張，卡上第二行寫的那幾項再長一點（見 schoolGrowthMult；文字在 GROWTH_TEXT）。
