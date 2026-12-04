@@ -12,7 +12,7 @@ import { Sfx } from './sfx.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
 import { inView } from './view.js';
-import { distanceSq, formatNumberK, randomInRange } from './util.js';
+import { distanceSq, formatNumberK, leadPoint, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
@@ -229,7 +229,7 @@ const LONG_SHOT_RANGE = 560;
 // back：擺在陣型最後一排弩手後面，不疊在主角身上
 const BALLISTA = { every: 5, mult: 6, length: 560, width: 16, speed: 760, back: 72, aimCandidates: 12, recoil: 0.35 };
 // 怒射（雙流派）：狂怒時弩箭貫穿，飛到射程的幾倍
-const FURY_BOLT = { width: 8, reach: 1.15 };
+const FURY_BOLT = { width: 8, reach: 1.15 }, FURY_BOLT_SPEED = 1.3;
 // 蠍弩（雙流派）：釘住幾秒、被釘住的怪挨長槍傷害幾倍
 const SCORPIO = { time: 1, spearMult: 2 };
 
@@ -862,8 +862,9 @@ class Soldier extends SummonUnit {
             const pierce = bl('furyVolley') && w.berserkT > 0;
             for (const target of targets) {
                 if (pierce) {
-                    const dx = target.pos.x - this.pos.x, dy = target.pos.y - this.pos.y, d = Math.hypot(dx, dy) || 1;
-                    addShot({ x: this.pos.x, y: this.pos.y, dx: dx / d, dy: dy / d, speed: c.projectileSpeed * 1.3, range: this.attackRange * FURY_BOLT.reach, width: FURY_BOLT.width, dmg, sprite: 'furyBolt', owner: this });
+                    const aim = leadPoint(this.pos.x, this.pos.y, target, c.projectileSpeed * FURY_BOLT_SPEED);
+                    const dx = aim.x - this.pos.x, dy = aim.y - this.pos.y, d = Math.hypot(dx, dy) || 1;
+                    addShot({ x: this.pos.x, y: this.pos.y, dx: dx / d, dy: dy / d, speed: c.projectileSpeed * FURY_BOLT_SPEED, range: this.attackRange * FURY_BOLT.reach, width: FURY_BOLT.width, dmg, sprite: 'furyBolt', owner: this });
                     continue;
                 }
                 const pr = getProjectileFromPool();

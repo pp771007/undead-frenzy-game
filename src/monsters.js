@@ -117,6 +117,8 @@ export class Monster extends GameObject {
         this.tint = isElite ? E.tint : look.tint;
         this.tintStrength = isElite ? E.tintStrength : look.tintStrength;
         this.waveNumber = waveNumber;
+        // 這一格量到的移動速度（主迴圈量，給 leadPoint 預判瞄準用）
+        this.lastX = x; this.lastY = y; this.velX = 0; this.velY = 0;
         this.id = `m_${Date.now()}_${Math.random()}`;
         this.attackCooldown = 0;
         this.target = null;

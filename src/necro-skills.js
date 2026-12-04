@@ -2,7 +2,7 @@
 import { GHOST_PATH } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
-import { distanceSq, normalizeVector } from './util.js';
+import { distanceSq, leadPoint, normalizeVector } from './util.js';
 import { ctx, inView, spriteCache, spriteOnce } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
@@ -482,7 +482,7 @@ export class Projectile {
         this.target = target;
         this.speed = shooterConfig.projectileSpeed;
         this.damage = damage;
-        this.targetPos = target ? { ...target.pos } : { x: 0, y: 0 };
+        this.targetPos = target ? leadPoint(startX, startY, target, this.speed) : { x: 0, y: 0 };
         this.direction = target ? normalizeVector({ x: this.targetPos.x - startX, y: this.targetPos.y - startY }) : { x: 0, y: 0 };
         return this;
     }

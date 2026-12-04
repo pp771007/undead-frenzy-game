@@ -9,7 +9,7 @@ import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
 import { camera, inView, spriteCache, view } from './view.js';
-import { distanceSq, randomInRange } from './util.js';
+import { distanceSq, leadPoint, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay, ringReach } from './skills.js';
@@ -337,8 +337,8 @@ function nextElement() {
     return owned[e.elem];
 }
 function fireArrow(x, y, target, elem) {
-    const e = elfState();
-    const dx = target.pos.x - x, dy = target.pos.y - y, d = Math.hypot(dx, dy) || 1;
+    const e = elfState(), aim = leadPoint(x, y, target, ELF.bow.speed);
+    const dx = aim.x - x, dy = aim.y - y, d = Math.hypot(dx, dy) || 1;
     const dir = { x: dx / d, y: dy / d };
     // 朝身後射（跟移動方向相反）＝回馬射
     const back = elfMoving() && (dir.x * e.mx + dir.y * e.my) < ELF.backDot;
