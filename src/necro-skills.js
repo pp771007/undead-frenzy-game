@@ -234,7 +234,7 @@ export function mageBoltRange() { return CONFIG.player.boltRange * schoolGrowthM
 // 傳說「噬魂」：魂彈打中一隻，法師回一點血
 function soulLeechHeal() {
     const p = gameState.player;
-    if (p && p.isAlive && p.currentHealth < p.maxHealth) p.currentHealth = Math.min(p.maxHealth, p.currentHealth + p.maxHealth * SOUL_LEECH_HP);
+    if (p) p.heal(p.maxHealth * SOUL_LEECH_HP);
 }
 // 一發追蹤的法師魂彈（魂彈分裂用；不再分裂）
 export function fireSoulBolt(from, target, share = 1) {

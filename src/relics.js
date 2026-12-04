@@ -400,7 +400,7 @@ export function updateRelics(deltaTime) {
                 // 血量可能是小數：照整數補（最後一點補到滿為止），回了幾點才會是整數
                 const whole = Math.min(Math.floor(r.healFrac), Math.ceil(p.maxHealth - p.currentHealth));
                 if (whole > 0) {
-                    p.currentHealth = Math.min(p.maxHealth, p.currentHealth + whole);
+                    p.heal(whole);
                     r.healFrac -= whole;
                     r.pool -= whole / p.maxHealth;
                     r.healShown += whole;

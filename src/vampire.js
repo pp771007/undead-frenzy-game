@@ -20,7 +20,7 @@ import { BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
 import { monsterLook } from './monsters.js';
 import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, getWaveStatMultiplier } from './projectiles.js';
-import { SummonUnit } from './units.js';
+import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
@@ -205,6 +205,7 @@ CLASSES.vampire = {
     },
     onBossKill: () => { if (!vampState().night) gameState.run.flags.vampDayBoss = true; },
     heroSpeedMult: () => (1 + blessVal('vwSpeed')) * (vampState().night && rareLv('werewolf') >= 1 ? RES_WOLFWALK_SPEED : 1) * (moonWolfActive() ? MOONWOLF_SPEED : 1),
+    onHeroOverheal: (over) => countessOverheal(over),
     heroDamageTakenMult: () => {
         const v = vampState();
         if (v.batFormT > 0) return 0;
@@ -317,19 +318,12 @@ function sacrificeMult() {
 }
 
 // ---------- 血的經濟 ----------
-function healHero(amount) {
-    const p = gameState.player;
-    if (!p || !p.isAlive || amount <= 0) return 0;
-    const room = p.maxHealth - p.currentHealth;
-    const healed = Math.min(room, amount);
-    p.currentHealth += healed;
-    // 伯爵夫人：溢出的部分一點一點長成最大血量
-    if (bl('countess') && amount > room) {
-        const v = vampState(), cap = VAMPIRE.baseHealth * heroHpScale() * COUNTESS_MAX;
-        const gain = Math.min((amount - room) * BLESSINGS.countess.per, cap - v.bonusHp);
-        if (gain > 0) { v.bonusHp += gain; p.maxHealth = Math.round(p.maxHealth + gain); }
-    }
-    return healed;
+// 伯爵夫人：補滿以上的部分一點一點長成最大血量（主角的 onHeroOverheal）
+function countessOverheal(over) {
+    if (!bl('countess')) return;
+    const p = gameState.player, v = vampState(), cap = VAMPIRE.baseHealth * heroHpScale() * COUNTESS_MAX;
+    const gain = Math.min(over * BLESSINGS.countess.per, cap - v.bonusHp);
+    if (gain > 0) { v.bonusHp += gain; p.maxHealth = Math.round(p.maxHealth + gain); }
 }
 // 撿到血珠：回血（經驗照算，見 src/blessings.js 的 gainXp）
 function bloodPickup(value) {

@@ -412,7 +412,7 @@ function rogueUpdate(dt) {
     // 隱身：時間到現身（現身時一小團煙）；隱身中回血、身邊冒紫煙
     if (r.hideT > 0) {
         r.hideT -= dt;
-        p.currentHealth = Math.min(p.maxHealth, p.currentHealth + p.maxHealth * ROGUE.hideRegen * dt);
+        p.heal(p.maxHealth * ROGUE.hideRegen * dt);
         if (Math.random() < dt * 14) spawnParticles(p.pos.x + (Math.random() - 0.5) * 20, p.pos.y + 8, '#5E35B1', 1, 18, 0.7, 3);
         if (r.hideT <= 0) { r.hideT = 0; spawnParticles(p.pos.x, p.pos.y, '#7E57C2', 10, 70, 0.4, 3); }
     }

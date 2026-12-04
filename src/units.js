@@ -59,6 +59,8 @@ export const ABSORB_GLOW_PER_ORB = 0.35;
 const ABSORB_GLOW_DECAY = 2.5;
 
 const boltTargets = [];
+// 給「主角在不在都可能呼叫」的地方（吸血、回血類的祝福）；主角在時就是 gameState.player.heal
+export function healHero(amount) { return gameState.player ? gameState.player.heal(amount) : 0; }
 export class Player extends GameObject {
     constructor(x, y) {
         const config = CONFIG.player, H = classDef().hero;
@@ -127,6 +129,17 @@ export class Player extends GameObject {
 
         this.updateFacingDirection(moveVec.x);
         classDef().attack(this, deltaTime);
+    }
+    // 主角回血一律走這裡（受傷走 takeDamage）：補不超過最大血量；補滿以上的部分交給職業的 onHeroOverheal（吸血鬼伯爵夫人）。
+    // 回傳實際補了多少
+    heal(amount) {
+        if (!this.isAlive || amount <= 0) return 0;
+        const room = this.maxHealth - this.currentHealth;
+        const healed = Math.min(room, amount);
+        this.currentHealth += healed;
+        const cls = classDef();
+        if (amount > room && cls.onHeroOverheal) cls.onHeroOverheal(amount - room);
+        return healed;
     }
     // source：打這一下的怪（毒池則是丟毒的那隻），陣亡畫面要寫是誰殺的
     takeDamage(amount, source = null) {
