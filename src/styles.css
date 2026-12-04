@@ -2073,7 +2073,7 @@ body.world-frozen #hud * {
     padding: 4px 0 8px;
 }
 
-/* 頭像在上、名字在下：一格放得下四個字的流派名（長槍方陣、軍團紀律） */
+/* 頭像在上、名字在下：一格放得下四個字的流派名（長槍方陣） */
 .ban-tab {
     position: relative;
     justify-content: center;

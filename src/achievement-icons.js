@@ -294,21 +294,16 @@ Object.assign(ACHV_ICON_BODIES, {
         ${at(50, 20, 0.62, P.bolt())}<path d="M2 26 L10 26 M2 36 L10 36" stroke="${C.sky}" stroke-width="3.5"/>`,
     warrior_speed20: `<path d="M12 30 C2 22 4 10 12 6 C12 14 16 20 22 22 Z M52 30 C62 22 60 10 52 6 C52 14 48 20 42 22 Z" fill="${C.white}"/>
         ${at(32, 36, 0.8, HELM())}${at(54, 50, 0.4, P.bolt())}${sparks([[8, 50, 4], [32, 4, 3]], C.white)}`,
-    // 五個流派的稀有祝福：各畫那張祝福的景象（祝福卡片上也用這張）
+    // 四個流派的稀有祝福：各畫那張祝福的景象（祝福卡片上也用這張）
     warrior_res_shieldwall: `${at(14, 34, 0.62, SCUTUM())}${at(50, 34, 0.62, SCUTUM())}${at(32, 32, 0.72, SCUTUM(WAR_RED_DARK))}<path d="M2 58 L62 58" stroke-width="4"/>`,
     warrior_res_phalanx: `${[10, 20, 30, 40, 50].map((x, i) => `<g transform="translate(${x + 6} ${26 - i % 2 * 4}) rotate(35)">${JAVELIN(48)}</g>`).join('')}
         <path d="M4 46 L60 46 L60 58 L4 58 Z" fill="${C.steelDark}"/>${[12, 26, 40, 54].map(x => `<circle cx="${x}" cy="52" r="3" fill="${C.gold}" stroke-width="2"/>`).join('')}`,
     warrior_res_crossbow: `<path d="M10 20 C4 20 4 10 12 10 C14 2 28 2 30 8 C36 2 48 4 48 12 C58 12 58 22 50 22 Z" fill="#90a4ae"/>
         ${[[14, 34], [27, 40], [40, 34], [53, 40], [20, 52], [46, 52]].map(([x, y]) => `<g transform="translate(${x} ${y}) rotate(180)">${JAVELIN(18)}</g>`).join('')}
         <path d="M4 62 L60 62" stroke-width="4"/>`,
-    // 熊皮戰士：火焰前面一顆披著的熊頭
-    warrior_res_berserk: `${at(14, 30, 0.7, P.flame('#ff9100', C.orange), -20)}${at(50, 30, 0.7, P.flame('#ff9100', C.orange), 20)}${at(32, 22, 0.8, P.flame('#ff9100', C.orange))}
-        <circle cx="18" cy="26" r="7" fill="${C.woodDark}"/><circle cx="46" cy="26" r="7" fill="${C.woodDark}"/><circle cx="18" cy="26" r="3" fill="${C.wood}" stroke="none"/><circle cx="46" cy="26" r="3" fill="${C.wood}" stroke="none"/>
-        <path d="M14 40 C14 26 22 22 32 22 C42 22 50 26 50 40 C50 52 42 58 32 58 C22 58 14 52 14 40 Z" fill="${C.woodDark}"/>
-        <ellipse cx="32" cy="48" rx="9" ry="7" fill="${C.wood}"/><ellipse cx="32" cy="44" rx="4" ry="3" fill="${C.ink}" stroke="none"/>
-        <path d="M21 36 L27 39 M43 36 L37 39" stroke="${C.gold}" stroke-width="3.5"/>`,
-    warrior_res_legion: `<path d="M6 16 L58 16 M6 30 L58 30" stroke="${C.steelDark}" stroke-width="5"/><path d="M6 44 L58 44" stroke="${WAR_RED}" stroke-width="7"/>
-        ${at(32, 40, 0.62, P.sword(), 0)}<path d="M2 58 L62 58" stroke-width="4"/>${sparks([[52, 52, 4]])}`,
+    // 連斬：大劍一口氣劈出三道金黃刀光，刀光底下三顆骷髏
+    warrior_res_berserk: `${[[10, 0], [0, 0], [-10, 0]].map(([o]) => `<path d="M${8 + o} ${50 + o * 0.2} C${20 + o} ${30 + o} ${34 + o} ${16 + o} ${54 + o} ${8 + o * 0.2}" stroke-width="8"/><path d="M${8 + o} ${50 + o * 0.2} C${20 + o} ${30 + o} ${34 + o} ${16 + o} ${54 + o} ${8 + o * 0.2}" stroke="#ffd600" stroke-width="4"/>`).join('')}
+        ${at(14, 56, 0.28, P.skull())}${at(32, 58, 0.28, P.skull())}${at(50, 56, 0.28, P.skull())}${at(48, 22, 0.62, P.sword(), 45)}${sparks([[58, 4, 4]])}`,
     // 戰士自己做得到的事
     warrior_veterans: `${at(32, 40, 0.86, HELM())}${[16, 32, 48].map(x => `<path d="${starPath(x, 10, 7, 3, 5)}" fill="${C.gold}" stroke-width="2"/>`).join('')}`,
     warrior_noLoss: `<path d="M2 50 L62 50" stroke-width="4"/>${at(26, 30, 0.86, SCUTUM())}
@@ -317,9 +312,9 @@ Object.assign(ACHV_ICON_BODIES, {
         <path d="M30 46 C30 50 28 52 28 54 C28 56 32 56 32 54 C32 52 30 50 30 46 Z" fill="#e65100" stroke-width="1.5"/>`,
     warrior_javelin: `${[-36, -20, -4, 12, 28].map((r, i) => `<g transform="translate(${14 + i * 9} ${30 + Math.abs(i - 2) * 4}) rotate(${r + 160})">${JAVELIN(40)}</g>`).join('')}
         ${at(32, 54, 0.3, P.skull())}${at(16, 56, 0.24, P.skull())}${at(48, 56, 0.24, P.skull())}`,
-    // 開局那四個人：兩個盾兵、一個長槍兵、一個弩手，頭盔冠毛顏色照兵種
-    warrior_noRecruit: `<rect x="4" y="6" width="56" height="54" rx="8" fill="${C.goldDark}"/>
-        ${[[19, 21, WAR_RED], [45, 21, WAR_RED], [19, 46, C.steelDark], [45, 46, C.wood]].map(([x, y, c]) => at(x, y, 0.44, HELM(c))).join('')}`,
+    // 孤身陷陣：一頂頭盔站在正中間，四周圍滿骷髏
+    warrior_solo: `${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + Math.PI / 8; return at(+(32 + Math.cos(a) * 24).toFixed(1), +(34 + Math.sin(a) * 22).toFixed(1), 0.24, P.skull()); }).join('')}
+        ${at(32, 34, 0.62, HELM())}`,
 });
 // ---- 職業：德魯伊（druid.js）。母題是橡樹與林地：綠葉、樹幹、四色節氣 ----
 const OAK = (leaf = '#558b2f', trunk = '#6d4c41') => `<path d="M-5 28 L-4 4 L4 4 L5 28 Z" fill="${trunk}"/><circle cx="0" cy="-8" r="16" fill="${leaf}"/><circle cx="-12" cy="0" r="9" fill="${leaf}"/><circle cx="12" cy="0" r="9" fill="${leaf}"/>${shine(-6, -16, 4, 2.5)}`;

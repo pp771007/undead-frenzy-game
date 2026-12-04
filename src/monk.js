@@ -136,7 +136,6 @@ Object.assign(GROWTH_KINDS, {
     imagePower: { compound: true, text: () => `殘影傷害 +${pct(SUMMON_STAT_STEP)}` },
     imageLife: { text: v => `殘影多留 ${pct(v)}` },
     guardPower: { compound: true, text: () => `羅漢陣、衝撞、借力傷害 +${pct(SUMMON_STAT_STEP)}` },
-    maxHp: { text: v => `最大血量 +${v}` },
     qiDamage: { compound: true, text: () => `氣功波傷害 +${pct(SUMMON_STAT_STEP)}` },
     qiRange: { text: v => `氣功波射程 +${pct(v)}` },
 });

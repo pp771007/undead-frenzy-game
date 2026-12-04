@@ -102,6 +102,10 @@ await page.evaluate(() => {
         const MONK_SCHOOLS = ['external', 'hardstyle', 'lightfoot', 'qigong'];
         // BOT_LIGHT_R：繞圈的半徑，要比殘影出拳的距離（70）近，留下的殘影才打得到
         const BOT_QI_HOLD = 1.6, BOT_QI_STEP = 0.2, BOT_LIGHT_R = 55, BOT_QI_REACH = 180;
+        // 戰士也照主修流派打：盾牆迎到 BOT_WALL_HOLD 就站定（龜甲陣、盾兵擋在前面）、長槍一路推進到 BOT_SPEAR_HOLD、
+        // 弩陣跟最近的怪保持 BOT_BOW_NEAR～BOT_BOW_FAR（太近就往後退，陣型面向走的方向，弩手剛好在靠怪那一排）、狂戰衝進怪最密的地方
+        const WAR_SCHOOLS = ['shieldwall', 'phalanx', 'crossbow', 'berserk'];
+        const BOT_WALL_HOLD = 90, BOT_SPEAR_HOLD = 60, BOT_BOW_NEAR = 110, BOT_BOW_FAR = 190, BOT_DIVE_R = 120, BOT_DIVE_HP = 0.6;
         // 近戰挑要迎上去的怪：最近的那隻；武僧把首領看得比實際近（×BOT_MONK_BOSS_BIAS），真人會去打首領，
         // 不會守著身邊一隻鑽地蟲、讓站在遠處的首領一直不掉血
         const BOT_MONK_BOSS_BIAS = 0.4;
@@ -111,7 +115,7 @@ await page.evaluate(() => {
                 if (!m.isAlive || m.stealthed) continue;
                 const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
                 if (d >= maxD) continue;
-                const w = runClass() === 'monk' && m instanceof BossMonster ? d * BOT_MONK_BOSS_BIAS : d;
+                const w = BOT_MELEE[runClass()] && m instanceof BossMonster ? d * BOT_MONK_BOSS_BIAS : d;
                 if (w < nd) { nd = w; nm = m; real = d; }
             }
             return { nm, nd: real };
@@ -204,7 +208,7 @@ await page.evaluate(() => {
                         if (along > -15 && along < mk.len + 15 && Math.abs(perp) < mk.w + 15) { const s = perp >= 0 ? 1 : -1; hx += -mk.dy * s * 3; hy += mk.dx * s * 3; }
                     }
                     for (const bo of gameState.enemyBolts) { if (!noticed(bo)) continue; const tx = p.pos.x - bo.pos.x, ty = p.pos.y - bo.pos.y, along = tx * bo.dir.x + ty * bo.dir.y; if (along < 0) continue; const perp = tx * -bo.dir.y + ty * bo.dir.x; if (Math.abs(perp) < 30 && along < 200) { const s = perp >= 0 ? 1 : -1; hx += -bo.dir.y * s * 3; hy += bo.dir.x * s * 3; } }
-                    // 戰士：沒有要閃的東西時迎上去打（陣型面向走的方向，逃跑等於把背後讓給怪），走到 BOT_WAR_HOLD 內就站定讓陣型接戰。
+                    // 近戰（戰士照流派、武僧外功）：沒有要閃的東西時迎上去打（戰士陣型面向走的方向，逃跑等於把背後讓給怪），走到 BOT_WAR_HOLD 內就站定。
                     // 殘血也不撤：撤退會一路逃、整波拖到卡關，真人也不會這樣打
                     const BOT_WAR_HOLD = 55, BOT_WAR_SEEK = 400;
                     // 武僧殘血、身邊又沒怪：站著不動入定回血
@@ -216,7 +220,8 @@ await page.evaluate(() => {
                         monsterGrid.forEachInRadius(p.pos, BOT_MONK_CROWD_R, m => { if (m.isAlive && distanceSq(m.pos, p.pos) < BOT_MONK_CROWD_R * BOT_MONK_CROWD_R) { n++; cx += m.pos.x; cy += m.pos.y; } });
                         if (n >= BOT_MONK_CROWD) { hx = p.pos.x - cx / n; hy = p.pos.y - cy / n; }
                     }
-                    let monkHold = false;
+                    // hold：這一格刻意站著不動（不要被下面「沒事就去撿經驗」拉走）
+                    let hold = false;
                     if (monkMain && !monkRest && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (monkMain === 'qigong' || monkMain === 'lightfoot' || monkMain === 'hardstyle')) {
                         const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
                         if (nm) {
@@ -228,11 +233,34 @@ await page.evaluate(() => {
                             else {
                                 B.qiT = (B.qiT || 0) + DECIDE;
                                 if (B.qiT > BOT_QI_HOLD + BOT_QI_STEP) B.qiT = 0;
-                                if (B.qiT > BOT_QI_HOLD) { hx = -ux; hy = -uy; } else monkHold = true;
+                                if (B.qiT > BOT_QI_HOLD) { hx = -ux; hy = -uy; } else hold = true;
                             }
                         }
                     }
-                    if (BOT_MELEE[runClass()] && !monkRest && !monkHold && Math.hypot(hx, hy) < 0.1) {
+                    const warMain = runClass() === 'warrior' ? (B.focus || WAR_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    if (warMain && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
+                        if (warMain === 'crossbow') {
+                            let nm = null, nd = Infinity;
+                            for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
+                            if (nm && nd < BOT_WAR_SEEK) {
+                                const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
+                                if (nd < BOT_BOW_NEAR) { hx = -ux; hy = -uy; } else if (nd > BOT_BOW_FAR) { hx = ux; hy = uy; } else hold = true;
+                            }
+                        } else if (warMain === 'berserk' && (gameState.war.berserkT > 0 || (gameState.war.exhaustT <= 0 && p.currentHealth > p.maxHealth * BOT_DIVE_HP))) {
+                            // 狂戰：狂怒中、或沒虛脫而且血還夠，就往身邊怪最多的那一團的中心走；虛脫或殘血時跟長槍一樣站在怪群邊上砍（真人也是）
+                            let n = 0, cx = 0, cy = 0;
+                            monsterGrid.forEachInRadius(p.pos, BOT_DIVE_R, m => { if (m.isAlive && !m.stealthed) { n++; cx += m.pos.x; cy += m.pos.y; } });
+                            if (n > 0) { hx = cx / n - p.pos.x; hy = cy / n - p.pos.y; if (Math.hypot(hx, hy) < 8) hold = true; }
+                            else { const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK); if (nm) { hx = (nm.pos.x - p.pos.x) / (nd || 1); hy = (nm.pos.y - p.pos.y) / (nd || 1); } }
+                        } else {
+                            const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
+                            if (nm) {
+                                const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
+                                if (nd > (warMain === 'shieldwall' ? BOT_WALL_HOLD : BOT_SPEAR_HOLD)) { hx = ux; hy = uy; } else hold = true;
+                            }
+                        }
+                    }
+                    if (runClass() === 'monk' && !monkRest && !hold && Math.hypot(hx, hy) < 0.1) {
                         const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
                         if (nm) {
                             const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
@@ -342,7 +370,7 @@ await page.evaluate(() => {
                         const dx = p.pos.x - B.orbit.x, dy = p.pos.y - B.orbit.y, d = Math.hypot(dx, dy) || 1, k = (BOT_ORBIT_R - d) / BOT_ORBIT_R;
                         hx = -dy / d + k * dx / d; hy = dx / d + k * dy / d;
                     }
-                    else if (!monkHold && Math.hypot(hx, hy) < 0.1) { let best = null, bd = 1e9; for (const o of gameState.orbs) { const d = distanceSq(o.pos, p.pos); if (d < bd) { bd = d; best = o; } } if (best && (bd < 250 * 250 || gameState.betweenWaves)) { hx = (best.pos.x - p.pos.x) * 0.01; hy = (best.pos.y - p.pos.y) * 0.01; } }
+                    else if (!hold && Math.hypot(hx, hy) < 0.1) { let best = null, bd = 1e9; for (const o of gameState.orbs) { const d = distanceSq(o.pos, p.pos); if (d < bd) { bd = d; best = o; } } if (best && (bd < 250 * 250 || gameState.betweenWaves)) { hx = (best.pos.x - p.pos.x) * 0.01; hy = (best.pos.y - p.pos.y) * 0.01; } }
                     const mag = Math.hypot(hx, hy);
                     inputState.movementVector = mag > 0 ? { x: hx / mag * Math.min(1, mag), y: hy / mag * Math.min(1, mag) } : { x: 0, y: 0 };
                 }
