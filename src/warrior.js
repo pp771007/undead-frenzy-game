@@ -804,17 +804,21 @@ class Soldier extends SummonUnit {
         stunMonster(t, BASH.stun, hit);
         if (inView(this.pos)) gameState.visualEffects.push(new ShieldBashEffect(this, t.pos));
     }
-    // 投槍：刺不到的怪就擲一根短槍過去，落地才扣血
+    // 投槍：刺不到的怪就擲一根短槍過去，落地才扣血。投得到首領就先投首領（同弩兵）：
+    // 最終首領站在遠處一直叫骷髏，投最近的話全投在骷髏身上
     tryThrow(dt) {
         this.throwT -= dt;
         if (this.throwT > 0) return;
-        let best = null, bd = THROW.range * THROW.range;
+        let best = null, bd = THROW.range * THROW.range, boss = null, bossD = 0;
         const minSq = this.attackRangeSq;
         monsterGrid.forEachInRadius(this.pos, THROW.range, m => {
             if (!m.isAlive || m.stealthed) return;
             const d = distanceSq(this.pos, m.pos);
-            if (d > minSq && d < bd) { bd = d; best = m; }
+            if (d <= minSq || d >= THROW.range * THROW.range) return;
+            if (m.isBoss && !boss) { boss = m; bossD = d; }
+            if (d < bd) { bd = d; best = m; }
         });
+        if (boss) { best = boss; bd = bossD; }
         if (!best) return;
         this.throwT = throwEvery();
         const m = best, dmg = this.attack * THROW.mult * (isPinned(m) ? SCORPIO.spearMult : 1), flight = Math.sqrt(bd) / THROW.speed;
