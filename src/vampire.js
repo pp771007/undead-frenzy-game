@@ -34,7 +34,7 @@ const VAMPIRE = {
     baseHealth: 90,
     moveSpeed: 100,
     // 普攻「血之飛刃」：射程內最近的怪，命中時吸 leech 的傷害回血。不跟著波數長：月夜派的卡每張乘上去（bladePower）
-    blade: { interval: 0.8, range: 170, damage: 6, leech: 0.15 },
+    blade: { interval: 0.7, range: 170, damage: 14, leech: 0.15 },
     // 撿到 1 點血珠補幾點血（補滿才存進血池）
     hpPerBlood: 1,
     // 晝夜：只有開戰中才走時間；白天 dayTime 秒、黑夜 nightTime 秒輪流
@@ -61,7 +61,7 @@ const THRALL_COMMON = {
     upgradeBonus: 0.15, projectileSpeed: 300, projectileRadius: 4, projectileColor: VAMP_ATTACK_COLOR, boltStyle: 'nightblade',
 };
 // 生前的血量、攻擊乘上這個倍數（怪的基礎值是給「一大群」用的，眷屬一隻要頂一隻）；沒有攻擊力的怪（巫醫、血瞳）給 minAtk
-const THRALL_HP_MULT = 2.5, THRALL_ATK_MULT = 2, THRALL_MIN_HP = 20, THRALL_MIN_ATK = 5;
+const THRALL_HP_MULT = 5, THRALL_ATK_MULT = 4, THRALL_MIN_HP = 40, THRALL_MIN_ATK = 10;
 const THRALL_RANGED_RANGE = 150;
 // 眷屬保留原本的能力：照怪的種類分幾種打法（沒列到的：射程夠遠就是遠程，其他近戰）
 const THRALL_ARCHE = { WitchDoctor: 'mender', GravePriest: 'mender', Bloater: 'bomber', CorpseWorm: 'burrower', BloodEye: 'ranged', Spitter: 'ranged' };
@@ -76,10 +76,10 @@ CONFIG.thrall = { ...THRALL_COMMON, type: 'Thrall', radius: 11, color: '#CE93D8'
 // 整局沒有壓力（機器人量的），所以召喚跟眷屬差不多貴、升級也貴一截，每級長得比較少
 CONFIG.bloodBat = {
     ...THRALL_COMMON, type: 'BloodBat', imageName: 'blood_bat', color: '#9575CD', radius: 9, imgScaleMultiplier: 3.6,
-    baseHealth: 28, baseAttack: 6, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
+    baseHealth: 60, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
 };
 // 血爆（血魔法第一張學會）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
-const BLOOD_BURST = { interval: 5, radius: 80, damage: 10, hpCost: 0.04, missingBonus: 1.5 };
+const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 45, hpCost: 0.04, missingBonus: 1.5 };
 
 const BAT_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
@@ -108,7 +108,7 @@ const BAT_MIST = { radius: 38, slow: 0.35, time: 1, per: 0.75, tick: 0.1, hold: 
 const BAT_SPLIT = { every: 8, life: 8, scale: 0.72 };
 const BAT_THREAD_CHANCE = 0.2;
 // 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜時暈多遠、幾秒、每張多幾秒）
-const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 36, VW_BITE_DAMAGE = 9;
+const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 36, VW_BITE_DAMAGE = 50;
 // 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
 const MONSTER_REACH = 30;
 const NIGHT_HOWL = { radius: 160, time: 0.6, per: 0.3 };
@@ -212,9 +212,9 @@ CLASSES.vampire = {
     schoolLearn: {
         bloodmagic: { name: '血爆', text: `每 ${BLOOD_BURST.interval} 秒花 ${pct(BLOOD_BURST.hpCost)} 的血炸開身邊，血越少越痛` },
     },
-    // 血魔法、月夜練的是吸血鬼自己：每張加血（升級不加血），傷害乘上去，再加一項看得見的（血爆變大、黑夜變長）
+    // 血魔法、月夜練的是吸血鬼自己：每張加血（升級不加血），傷害乘上去（飛刃兩派都乘：血魔法的血刃射的就是飛刃），再加一項看得見的（血爆變大、黑夜變長）
     schoolGrowth: {
-        bloodmagic: { burstPower: true, burstRadius: 0.05, maxHp: 10 },
+        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 10 },
         night: { bladePower: true, nightLen: 1, maxHp: 10 },
     },
     metaUpgrades: {
@@ -348,7 +348,8 @@ function vampState() { return gameState.vamp || (gameState.vamp = newVampState()
 function thrallCap() { return summonCap('Thrall', unitStacks('Thrall')); }
 // 黑夜多長：月夜派每張多 nightLen 秒
 function nightTime() { return VAMPIRE.nightTime + schoolGrowthFlat('nightLen'); }
-function bladeDamage() { return VAMPIRE.blade.damage * schoolGrowthMult('bladePower'); }
+// 飛刃、撕咬跟眷屬一樣：黑夜變強、白天變弱（nightMult）
+function bladeDamage() { return VAMPIRE.blade.damage * schoolGrowthMult('bladePower') * nightMult(); }
 function convertChance() {
     return (VAMPIRE.convertChance + blessVal('kinRate') + classMeta('kinRate')) * (vampState().night ? VAMPIRE.nightConvert : 1);
 }
@@ -413,7 +414,7 @@ function vampBite(p, dt) {
     if (!biteTargets.length) return;
     v.biteT = VW_BITE_EVERY;
     biteTargets.sort((a, b) => a.d - b.d);
-    const dmg = VW_BITE_DAMAGE * schoolGrowthMult('bladePower');
+    const dmg = VW_BITE_DAMAGE * schoolGrowthMult('bladePower') * nightMult();
     for (let i = 0; i < Math.min(bl('vwBite'), biteTargets.length); i++) {
         const m = biteTargets[i].m;
         m.heroBlowAt = worldTime;
