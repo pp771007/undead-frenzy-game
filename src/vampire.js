@@ -224,7 +224,7 @@ CLASSES.vampire = {
     schoolGrowth: {
         // 血魔法、月夜要貼著怪打：每張加的血比帶兵的派多
         bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 24 },
-        night: { bladePower: true, nightLen: 1, maxHp: 24 },
+        night: { bladePower: true, nightLen: 1, maxHp: 32 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
