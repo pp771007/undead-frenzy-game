@@ -252,6 +252,8 @@ export function unitCardMult(type) {
 export const GROWTH_KINDS = {
     spellDamage: { compound: true, text: () => `魂彈、新星傷害 +${pct(SUMMON_STAT_STEP)}` },
     boltRange: { text: v => `魂彈射程 +${pct(v)}` },
+    // 主角自己的流派每張加血（武僧硬功、戰士狂戰）：升級不加血，要走那一派才厚得起來。加血由職業的 onPick 做
+    maxHp: { text: v => `最大血量 +${v}` },
 };
 function schoolGrowthOf(school) { return classDef().schoolGrowth && classDef().schoolGrowth[school]; }
 // 這個流派第一張卡學會的招式（{ name, text }）；沒有就是 null

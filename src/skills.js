@@ -155,7 +155,7 @@ export class EyeBlastEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 彈射（跳彈魔眼、跳彈弩、回旋飛刀…）：彈離開的那一點閃一顆四角火花，再拉一道短光痕指向下一個目標，看得出「彈過去了」。顏色跟著那顆彈
+// 彈射（跳彈魔眼、回旋飛刀…）：彈離開的那一點閃一顆四角火花，再拉一道短光痕指向下一個目標，看得出「彈過去了」。顏色跟著那顆彈
 const RICOCHET_TIME = 0.3, RICOCHET_STAR = 15, RICOCHET_STREAK = 34;
 export class RicochetEffect extends TimedEffect {
     constructor(pos, toward, color) {

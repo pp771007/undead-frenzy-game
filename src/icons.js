@@ -86,6 +86,21 @@ function greatswordL(len) {
         + `<path d="M14.5 -4.5 L${len - 7} -4.5 L${len} 0 L${len - 7} 4.5 L14.5 4.5 Z" fill="${STEEL}" stroke-width="2.5"/>`
         + `<path d="M17 0 L${len - 9} 0" stroke="${STEEL_DARK}" stroke-width="1.6"/><path d="M17 -2.6 L${len - 10} -2.6" stroke="${EDGE_SHINE}" stroke-width="1.2"/>`;
 }
+// 羅馬方盾（戰士盾兵那面，同遊戲裡盾擊、格擋畫的盾）：藍底、金邊、金盾心、上下一道盾脊；以盾心為中心、高約 36 × s，rot 轉幾度
+function scutumAt(x, y, s, rot = 0) {
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">`
+        + `<path d="M-12 -18 C-15.5 -6 -15.5 6 -12 18 L12 18 C15.5 6 15.5 -6 12 -18 Z" fill="#1e88e5" stroke-width="${(3.5 / s).toFixed(1)}"/>`
+        + `<path d="M-9 -14.5 C-11.5 -5 -11.5 5 -9 14.5 L9 14.5 C11.5 5 11.5 -5 9 -14.5 Z" stroke="#ffd54f" stroke-width="1.8"/>`
+        + `<path d="M0 -14.5 L0 -5.5 M0 5.5 L0 14.5" stroke="#ffd54f" stroke-width="1.8"/>`
+        + `<circle cx="0" cy="0" r="5" fill="#ffd54f" stroke-width="2.2"/>${shine(-5.5, -9, 2, 4.5, 10)}</g>`;
+}
+// 戰士的頭盔（戰士本人）：鋼盔、護頰、藍色羽冠；以盔心為中心
+function legionHelmAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})">`
+        + `<path d="M-14 -10 C-16 -20 -6 -26 0 -26 C6 -26 16 -20 14 -10 C8 -15 -8 -15 -14 -10 Z" fill="#1e88e5"/>`
+        + `<path d="M-14 -6 C-14 -16 14 -16 14 -6 L14 8 L8 14 L6 2 L-6 2 L-8 14 L-14 8 Z" fill="${STEEL}"/>`
+        + `<path d="M-14 -4 L14 -4" stroke="${BRASS}" stroke-width="2.5"/><path d="M0 -12 L0 2" stroke="${STEEL_DARK}" stroke-width="2"/>${shine(-7, -9, 3, 1.8)}</g>`;
+}
 // 飛刀（刺客）：環形柄頭、纏布握把、小護手、單刃；朝 +x
 function throwKnifeL(len) {
     return `<circle cx="-2" cy="0" r="3.2" stroke-width="4.5"/><circle cx="-2" cy="0" r="3.2" stroke="${BRASS}" stroke-width="2"/>`
@@ -217,34 +232,44 @@ export const ICON_BODIES = {
         <path d="M18 25 C7 35 7 54 21 57 L41 57 C55 54 55 35 44 25 Z" fill="#c9a15c"/><path d="M19 25 L45 25" stroke-width="5"/>
         <path d="M24 38 C26 44 26 50 24 54" stroke="#a5814a" stroke-width="2.5"/>
         <circle cx="45" cy="48" r="10" fill="#ffd54f"/><circle cx="45" cy="48" r="5.5" stroke="#e0a82e" stroke-width="2.5"/>`,
-    // ---- 戰士的五個流派（warrior.js）----
-    // 流派「軍團紀律」：藍底金邊的軍旗
-    legion: `<path d="M16 6 L16 60" stroke-width="4"/><path d="M16 8 L52 8 L52 40 L16 40 Z" fill="#1565c0"/><path d="M16 40 L22 46 L28 40 L34 46 L40 40 L46 46 L52 40" stroke="#ffd54f" stroke-width="3"/>
-        <path d="M34 16 L37 22 L44 23 L39 28 L40 35 L34 31 L28 35 L29 28 L24 23 L31 22 Z" fill="#ffd54f" stroke-width="2"/><circle cx="16" cy="6" r="4" fill="#ffd54f" stroke-width="2.5"/>`,
+    // ---- 戰士的四個流派（warrior.js）----
     // 盾牆
-    wallThick: `<circle cx="32" cy="32" r="27" fill="#607d8b"/><circle cx="32" cy="32" r="21" fill="#90a4ae" stroke-width="3"/><circle cx="32" cy="32" r="14" fill="#b0bec5" stroke-width="3"/>
-        <circle cx="32" cy="32" r="5" fill="#eceff1" stroke-width="2.5"/>${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3; return `<circle cx="${(32 + Math.cos(a) * 24).toFixed(1)}" cy="${(32 + Math.sin(a) * 24).toFixed(1)}" r="2" fill="#eceff1" stroke="none"/>`; }).join('')}${shine(22, 20, 4, 2.5)}`,
+    // 盾擊：一面羅馬方盾往右猛推，撞上的小怪頭上冒星星
+    shieldBash: duoStroke('M2 22 L14 22 M4 32 L12 32 M2 42 L14 42', '#cfd8dc', 3) + foe(50, 30, 0.5)
+        + `${[[44, 12], [54, 10], [60, 18]].map(([x, y]) => `<path d="${starPath(x, y, 4.5, 1.8, 5)}" fill="#ffd54f" stroke-width="1.6"/>`).join('')}`
+        + scutumAt(27, 33, 1.1, 12) + `<path d="${starPath(41, 34, 7, 2.6, 6)}" fill="#fff59d" stroke-width="2"/>`,
+    // 格擋：方盾正面擋下一支箭，箭斷成兩截彈開、撞擊點迸出火星
+    ironWall: scutumAt(26, 34, 1.15) + arrow(62, 4, 44, 22, STEEL, '#b0bec5', 0.9)
+        + placeAt(46, 40, 60, rodL(12, 3.2, WOOD) + `<path d="M12 0 L4 -5 L6 0 L4 5 Z" fill="${STEEL}" stroke-width="2"/>`)
+        + `<path d="${starPath(40, 27, 9, 3.5, 6)}" fill="#fff59d" stroke-width="2"/>` + duoStroke('M50 30 L58 32 M47 36 L54 42', '#fff59d', 2),
+    // 長槍方陣
     wallSpikes: `${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<path d="M${(32 + Math.cos(a - 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a - 0.2) * 20).toFixed(1)} L${(32 + Math.cos(a) * 30).toFixed(1)} ${(32 + Math.sin(a) * 30).toFixed(1)} L${(32 + Math.cos(a + 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a + 0.2) * 20).toFixed(1)} Z" fill="#cfd8dc" stroke-width="2.5"/>`; }).join('')}
         <circle cx="32" cy="32" r="20" fill="#78909c"/><circle cx="32" cy="32" r="7" fill="#42a5f5" stroke-width="2.5"/>`,
     wallTaunt: `<path d="M8 10 L36 4 L36 50 C26 56 14 52 8 44 Z" fill="#90a4ae"/><path d="M20 16 L22 32 M21 38 L21 41" stroke="#ffd54f" stroke-width="5"/>
         <path d="M44 20 C48 24 48 32 44 36 M50 14 C57 22 57 34 50 42 M56 8 C66 20 66 36 56 48" stroke="#ffcc80" stroke-width="3"/>`,
-    wallRotate: `<path d="M8 14 L26 10 L26 40 C20 44 12 42 8 36 Z" fill="#90a4ae"/><path d="M38 24 L56 20 L56 50 C50 54 42 52 38 46 Z" fill="#78909c"/>
-        <path d="M30 6 C44 4 52 10 54 16" stroke="#81c784" stroke-width="3.5"/><path d="M54 16 L48 14 L54 9 Z" fill="#81c784" stroke-width="2"/>
-        <path d="M34 58 C20 60 12 54 10 48" stroke="#81c784" stroke-width="3.5"/><path d="M10 48 L16 50 L10 55 Z" fill="#81c784" stroke-width="2"/>`,
     // 長槍方陣
     // 長槍：一支長槍＋旁邊一把兩頭的量尺
     spearLength: spear(6, 50, 52, 4, 18) + duoStroke('M22 60 L60 22 M22 60 L22 51 M22 60 L31 60 M60 22 L51 22 M60 22 L60 31', '#ffd54f', 3),
-    // 破甲：槍尖捅穿裂開的盾，碎片飛出
-    spearPower: `<path d="M6 24 L30 16 L38 40 C33 54 20 58 10 50 Z" fill="#90a4ae"/><path d="M11 28 L28 22 L33 40 C30 49 21 52 14 47 Z" fill="#b0bec5" stroke="none"/><path d="M21 21 L25 31 L18 37 L23 47" stroke-width="2.5"/>
-        <path d="M42 50 L49 48 L46 55 Z M46 38 L52 40 L47 44 Z" fill="#b0bec5" stroke-width="2"/>` + spear(62, 2, 25, 37, 17) + `<path d="${starPath(24, 38, 8, 3, 4)}" fill="#ffd54f" stroke-width="2"/>`,
     // 拒馬：一根橫木上架兩組交叉、削尖的木樁
     spearBrace: [20, 44].map(cx => spear(cx + 12, 60, cx - 9, 14, 10, 4.5, '#ffe0b2', false) + spear(cx - 12, 60, cx + 9, 14, 10, 4.5, '#ffe0b2', false)).join('')
         + placeAt(4, 46, 0, rodL(56, 9, WOOD_DARK)) + `<ellipse cx="9" cy="46" rx="2.5" ry="4.5" fill="#a1887f" stroke-width="2"/><ellipse cx="55" cy="46" rx="2.5" ry="4.5" fill="#a1887f" stroke-width="2"/>`,
     // 掃槍：一槍串起兩隻怪
     spearSweep: foe(19, 40, 0.5) + foe(40, 28, 0.5) + spear(2, 52, 62, 12, 16) + `<path d="${starPath(20, 40, 5, 2, 4)}" fill="#ffd54f" stroke-width="1.6"/><path d="${starPath(40, 28, 5, 2, 4)}" fill="#ffd54f" stroke-width="1.6"/>`,
+    // 挺進：長槍往前刺，槍下兩道往前走的綠箭頭（邊走邊刺）
+    spearAdvance: spear(4, 30, 62, 30, 18) + duoStroke('M10 42 L20 50 L10 58 M26 42 L36 50 L26 58 M42 42 L52 50 L42 58', '#81c784', 3.5)
+        + duoStroke('M8 14 L22 14 M4 20 L16 20', '#eceff1', 2.5),
+    // 投槍：一根短槍沿虛線弧飛過去插中遠處的小怪
+    spearThrow: duoStroke('M6 54 C16 14 38 6 50 26', '#ffe0b2', 2.5).replace(/stroke-width="(\d+\.?\d*)"/g, 'stroke-width="$1" stroke-dasharray="5 5"')
+        + foe(50, 44, 0.48) + spear(30, 6, 52, 34, 14, 4)
+        + `<path d="${starPath(51, 36, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>`,
     // 弩陣
     bowReload: crossbow(26, 32, -45, 1.05) + duoStroke('M46 40 C58 38 62 52 54 58 C48 62 40 60 38 54', '#81c784', 3) + `<path d="M38 54 L33 46 L43 47 Z" fill="#81c784" stroke-width="2"/>`,
-    bowPower: `<path d="${starPath(50, 14, 13, 5, 8)}" fill="#ffd54f" stroke-width="2.2"/>` + crossbow(28, 38, -50, 1.15),
+    // 重弩：一支粗弩箭把小怪往後推飛（身後三道速度線）
+    bowPower: crossbow(16, 48, -30, 0.85) + arrow(30, 38, 46, 28, STEEL, '#90caf9', 0.9) + flungFoe(50, 22, 0.5, 0.82, -0.57)
+        + `<path d="${starPath(45, 28, 7, 2.6, 6)}" fill="#fff59d" stroke-width="1.8"/>`,
+    // 護衛射擊：弩箭射中撲向戰士的小怪，戰士頭盔旁冒出綠色的回血
+    guardShot: legionHelmAt(20, 42, 0.95) + foe(46, 36, 0.48) + arrow(22, 6, 44, 30, STEEL, '#90caf9', 0.9)
+        + `<path d="${starPath(44, 31, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>` + duoStroke('M48 54 L60 54 M54 48 L54 60', '#81c784', 3.5),
     bowRange: crossbow(18, 46, -45, 0.85) + `<path d="M34 30 L46 18" stroke-width="5" stroke-dasharray="4 4"/><path d="M34 30 L46 18" stroke="#ffd54f" stroke-width="2.5" stroke-dasharray="4 4"/>`
         + `<circle cx="54" cy="10" r="8" fill="#42a5f5"/><circle cx="54" cy="10" r="4.5" fill="#fff8e1" stroke-width="2"/><circle cx="54" cy="10" r="1.6" fill="#42a5f5" stroke="none"/>`,
     bowVolley: crossbow(18, 48, -45, 0.85) + arrow(28, 28, 42, 6, STEEL, '#90caf9', 0.8) + arrow(32, 32, 56, 14, STEEL, '#90caf9', 0.8) + arrow(36, 38, 60, 32, STEEL, '#90caf9', 0.8),
@@ -253,28 +278,25 @@ export const ICON_BODIES = {
         <path d="M32 54 C24 54 20 46 24 38 C26 34 28 32 28 26 C34 30 38 36 38 42 C38 48 36 54 32 54 Z" fill="#ffd54f" stroke="none"/>${duoStroke('M48 26 L58 16 M58 16 L50 16 M58 16 L58 24', '#ffd54f', 3)}`,
     rageLength: `<path d="M16 6 L48 6 M16 58 L48 58" stroke-width="5"/><path d="M19 8 C19 22 30 26 30 32 C30 38 19 42 19 56 L45 56 C45 42 34 38 34 32 C34 26 45 22 45 8 Z" fill="#ffe0b2"/>
         <path d="M23 18 L41 18 C40 25 34 28 32 31 C30 28 24 25 23 18 Z" fill="#ef6c00" stroke="none"/><path d="M22 54 C24 44 40 44 42 54 Z" fill="#ef6c00" stroke="none"/><path d="M32 33 L32 46" stroke="#ef6c00" stroke-width="2"/>`,
-    // 旋風斬：大劍外面一圈旋轉的刀風
-    rageCleave: duoStroke('M8 34 A24 24 0 0 1 50 16', '#ffab40', 3.5) + `<path d="M55 21 L45 16 L54 10 Z" fill="#ffab40" stroke-width="2"/>`
-        + duoStroke('M56 30 A24 24 0 0 1 14 48', '#ffab40', 3.5) + `<path d="M9 43 L19 48 L10 54 Z" fill="#ffab40" stroke-width="2"/>` + placeAt(16, 50, -45, greatswordL(46)),
+    // 巨劍：一把比圖還長的大劍，旁邊一把兩頭的量尺
+    rageCleave: placeAt(6, 58, -45, greatswordL(72)) + duoStroke('M30 62 L62 30 M30 62 L30 54 M30 62 L38 62 M62 30 L54 30 M62 30 L62 38', '#ffd54f', 3),
     // 嗜血：大劍砍下去，血回到自己的心
     rageLeech: placeAt(9, 9, 45, greatswordL(38))
         + `<path d="M40 34 C43 38 45 40 45 43 C45 46 43 48 40 48 C37 48 35 46 35 43 C35 40 37 38 40 34 Z" fill="#e5484d" stroke-width="2"/>`
         + `<g transform="translate(26 28) scale(0.58)"><path d="${HEART_PATH}" fill="#e5484d" stroke-width="5"/>${shine(21, 22, 5, 3.5)}</g>`,
-    // 軍團紀律
-    // 操練：稻草人靶，胸口畫著靶心，旁邊一道劍痕
-    legionDrill: placeAt(30, 62, -90, rodL(44, 5, WOOD)) + placeAt(8, 30, 0, rodL(44, 4.5, WOOD))
-        + `<ellipse cx="30" cy="39" rx="11" ry="14" fill="#d7b98a"/><path d="M20 33 L40 33 M19 45 L41 45" stroke="#a1887f" stroke-width="2.2"/>
-        <circle cx="30" cy="39" r="6" fill="#1e88e5" stroke-width="2"/><circle cx="30" cy="39" r="2.4" fill="#ffd54f" stroke="none"/>
-        <circle cx="30" cy="16" r="8" fill="#d7b98a"/><path d="M25 14 L28 17 M28 14 L25 17 M32 14 L35 17 M35 14 L32 17" stroke-width="1.8"/>${shine(26, 34, 2.5, 4, 20)}`
-        + duoStroke('M44 54 L60 38', '#eceff1', 2.5) + duoStroke('M48 58 L62 44', '#eceff1', 2),
-    legionPay: `<ellipse cx="32" cy="50" rx="18" ry="6" fill="#e0a82e"/><ellipse cx="32" cy="42" rx="18" ry="6" fill="#ffd54f"/><ellipse cx="32" cy="34" rx="18" ry="6" fill="#e0a82e"/><ellipse cx="32" cy="26" rx="18" ry="6" fill="#ffd54f"/>
-        <path d="M6 8 L22 22 M58 8 L42 22" stroke-width="5"/><path d="M6 8 L22 22 M58 8 L42 22" stroke="#cfd8dc" stroke-width="2.5"/>${shine(26, 24, 4, 2)}`,
-    legionVet: `<path d="M20 4 L32 18 L44 4 L44 14 L32 28 L20 14 Z" fill="#1565c0"/><circle cx="32" cy="42" r="16" fill="#ffd54f"/>
-        <path d="${starPath(32, 42, 10, 4.5, 5)}" fill="#fff8e1" stroke-width="2.5"/><path d="M22 58 L32 52 L42 58" stroke="#e0a82e" stroke-width="3"/>`,
+    // 重劈：大劍劍尖朝下砸進地面，地面裂開、碎石往兩邊噴
+    heavyChop: `<ellipse cx="32" cy="54" rx="28" ry="7" fill="#6d4c41"/><path d="M32 54 L18 60 M32 54 L47 60 M32 54 L10 52 M32 54 L55 51" stroke-width="2.6"/>`
+        + placeAt(32, 2, 90, greatswordL(52))
+        + duoStroke('M14 22 L20 30 M50 22 L44 30 M10 36 L18 40 M54 36 L46 40', '#ffe0b2', 2.5)
+        + `${[[12, 46, 3.4], [54, 45, 3], [20, 42, 2.2], [46, 41, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`,
+    // 戰吼：戴牛角盔的戰士張大嘴怒吼，嘴前一層層橘色聲波
+    warCry: `<path d="M8 22 C2 14 4 6 10 2 C10 10 14 14 18 16 Z M44 22 C50 14 48 6 42 2 C42 10 38 14 34 16 Z" fill="#fff3c4"/>`
+        + `<path d="M8 30 C8 12 44 12 44 30 L44 42 C44 52 36 58 26 58 C16 58 8 52 8 42 Z" fill="#ffcc80"/>`
+        + `<path d="M7 26 C7 12 45 12 45 26 L45 30 L7 30 Z" fill="${STEEL}"/><path d="M26 14 L26 30" stroke="${STEEL_DARK}" stroke-width="2.5"/><path d="M7 29 L45 29" stroke="${BRASS}" stroke-width="3"/>`
+        + `<path d="M13 36 L22 38 M39 36 L30 38" stroke-width="3.5"/>`
+        + `<path d="M17 44 C17 41 35 41 35 44 L33 53 C30 56 22 56 19 53 Z" fill="#4e342e"/><path d="M19 44 L33 44" stroke="#fff8e1" stroke-width="2.4"/>`
+        + duoStroke('M48 36 C52 40 52 46 48 50 M54 30 C61 37 61 49 54 56', '#ffab40', 3) + shine(16, 20, 3.5, 2),
     // 傳說
-    valhalla: `<path d="M8 36 C2 24 6 12 14 10 C12 20 16 28 22 30 Z M56 36 C62 24 58 12 50 10 C52 20 48 28 42 30 Z" fill="#fff8e1"/>
-        <path d="M32 12 C18 12 14 24 14 36 L50 36 C50 24 46 12 32 12 Z" fill="#ffd54f"/><rect x="12" y="34" width="40" height="8" rx="2" fill="#e0a82e"/>
-        <path d="M18 42 L18 52 C24 58 40 58 46 52 L46 42" fill="#b0bec5"/>${[[32, 4, 4], [6, 52, 3], [58, 50, 3]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.35, 4)}" fill="#fff8e1" stroke-width="1.5"/>`).join('')}`,
     // 鷹旗：羅馬軍團的金鷹旗 —— 展翅金鷹、月桂環、藍色銘牌
     aquila: placeAt(32, 63, -90, rodL(34, 5, WOOD))
         + `<circle cx="32" cy="44" r="8" stroke-width="5.5"/><circle cx="32" cy="44" r="8" stroke="#7cb342" stroke-width="2.6"/>
@@ -285,6 +307,34 @@ export const ICON_BODIES = {
     spartans: `<path d="M8 34 C8 14 56 14 56 34 L56 46 C50 50 46 56 44 60 L20 60 C18 56 14 50 8 46 Z" fill="#e0a82e"/>
         <path d="M24 34 L24 50 M40 34 L40 50" stroke-width="4"/><path d="M14 30 L50 30" stroke-width="4"/>
         <path d="M10 18 C14 4 50 4 54 18 C46 12 18 12 10 18 Z" fill="#1565c0"/>${shine(20, 26, 4, 2.5)}`,
+    // 反射盾：方盾擋住一顆血彈，血彈變成金色沿弧線彈回去
+    reflectShield: scutumAt(22, 34, 1.15)
+        + `<circle cx="54" cy="12" r="6" fill="#ef5350" stroke-width="2.5" opacity="0.45"/>`
+        + duoStroke('M50 18 L38 30', '#ef9a9a', 2).replace(/<path/g, '<path stroke-dasharray="3 4"')
+        + duoStroke('M38 34 C46 46 54 46 60 38', '#ffd54f', 3) + `<path d="M62 30 L61 41 L52 37 Z" fill="#ffd54f" stroke-width="2"/>`
+        + `<path d="${starPath(37, 32, 8, 3, 6)}" fill="#fff59d" stroke-width="2"/>`,
+    // 方陣突擊：三支長槍放平一起往前衝，前面一隻小怪被撞飛
+    phalanxCharge: [16, 32, 48].map(y => spear(2, y + 4, 44, y - 2, 14, 4)).join('')
+        + duoStroke('M2 10 L14 10 M2 26 L10 26 M2 42 L12 42 M2 58 L14 58', '#eceff1', 2.5) + flungFoe(54, 20, 0.42, 0.7, -0.7),
+    // 巨弩：架在兩個輪子上的攻城弩，鋼弓臂、絞盤、一支巨箭架在溝槽上
+    ballista: `<circle cx="16" cy="50" r="9" fill="${WOOD_DARK}"/><circle cx="44" cy="50" r="9" fill="${WOOD_DARK}"/>`
+        + `<path d="M16 42 L16 58 M8 50 L24 50 M44 42 L44 58 M36 50 L52 50" stroke="${WOOD}" stroke-width="2.4"/>`
+        + `<path d="M8 40 L52 32 L54 40 L10 48 Z" fill="${WOOD}"/>` + placeAt(10, 36, -10, `<circle cx="0" cy="0" r="5" fill="${BRASS}" stroke-width="2.4"/><path d="M0 -9 L0 9" stroke-width="3"/>`)
+        + `<path d="M40 14 C50 20 50 30 46 36 C50 42 50 50 42 56" stroke-width="9"/><path d="M40 14 C50 20 50 30 46 36 C50 42 50 50 42 56" stroke="#78909c" stroke-width="5"/>`
+        + `<path d="M40 14 L22 34 L42 56" stroke="#eceff1" stroke-width="1.6"/>`
+        + placeAt(16, 34, -10, rodL(44, 5, '#6d4c41') + `<path d="M50 0 L40 -7 L43 0 L40 7 Z" fill="${STEEL}" stroke-width="2.2"/><path d="M2 0 L-4 -6 L6 -2 Z M2 0 L-4 6 L6 2 Z" fill="#42a5f5" stroke-width="1.8"/>`)
+        + shine(26, 38, 4, 1.6, -10),
+    // 千里弩：弩射出一條長長的虛線，一路飛到畫面另一角的靶心
+    longShot: crossbow(12, 52, -45, 0.75)
+        + `<path d="M22 42 L50 14" stroke-width="5" stroke-dasharray="3 5"/><path d="M22 42 L50 14" stroke="#ffd54f" stroke-width="2.2" stroke-dasharray="3 5"/>`
+        + `<circle cx="54" cy="10" r="9" fill="#eceff1"/><circle cx="54" cy="10" r="5.5" fill="#42a5f5" stroke-width="2.2"/><circle cx="54" cy="10" r="2" fill="#eceff1" stroke-width="1.6"/>`
+        + `<path d="M4 14 L4 4 L14 4 M60 60 L60 50 M60 60 L50 60" stroke="#ffd54f" stroke-width="3"/>`,
+    // 巨人之血：一個頂天立地的戰士（頭盔、寬肩），腳邊的小怪只到他的膝蓋，身後一圈金色怒光
+    giantBlood: `<circle cx="30" cy="30" r="27" fill="#ffd54f" opacity="0.35" stroke="none"/>`
+        + `<path d="M12 62 L12 40 C12 32 18 28 30 28 C42 28 48 32 48 40 L48 62 Z" fill="#78909c"/><path d="M20 30 L30 44 L40 30" stroke="${BRASS}" stroke-width="3"/>`
+        + `<path d="M12 40 L4 52 M48 40 L56 50" stroke-width="7"/><path d="M12 40 L4 52 M48 40 L56 50" stroke="#ffcc80" stroke-width="3.5"/>`
+        + legionHelmAt(30, 22, 0.78) + foe(56, 56, 0.28)
+        + duoStroke('M58 30 L58 18 M54 22 L58 17 L62 22', '#ffab40', 2.6),
     // 蠍弩：一支粗弩箭斜斜穿過小怪、釘進裂開的地面
     scorpio: `<ellipse cx="34" cy="54" rx="26" ry="7" fill="#6d4c41"/><ellipse cx="30" cy="52" rx="14" ry="3" fill="#8d6e63" stroke="none"/>`
         + `<g transform="translate(7.3 9.6) scale(0.8)"><path d="${GHOST_PATH}" fill="#b39ddb" stroke-width="3"/>
@@ -1142,11 +1192,10 @@ Object.assign(ICON_BODIES, {
     wailingNova: `<path d="${starPath(32, 34, 24, 11, 10)}" fill="#c06bf5"/><circle cx="32" cy="34" r="8" fill="#f6dcff"/>` + ghostAt(12, 14, 0.42, '#80cbc4') + ghostAt(52, 14, 0.42, '#80cbc4') + ghostAt(32, 56, 0.42, '#80cbc4'),
     // 盾怒（盾牆＋狂戰）：圓盾上冒出橘色怒火
     shieldFury: flameAt(32, 22, 0.75, '#ff6d00', '#ffd54f') + `<circle cx="32" cy="42" r="19" fill="#607d8b"/><circle cx="32" cy="42" r="13" fill="#90a4ae" stroke-width="3"/><circle cx="32" cy="42" r="5" fill="#ffab40" stroke-width="2.5"/>${shine(24, 34, 4, 2.2)}`,
-    // 移動龜甲（盾牆＋軍團紀律）：三面盾舉過頭頂連成屋頂，底下一道往前的箭頭
-    marchingTestudo: `${[12, 32, 52].map(x => `<rect x="${x - 10}" y="12" width="20" height="16" rx="3" fill="#1e88e5"/><rect x="${x - 7}" y="15" width="14" height="10" rx="2" stroke="#ffd54f" stroke-width="1.8"/><circle cx="${x}" cy="20" r="2.2" fill="#ffd54f" stroke-width="1.5"/>`).join('')}
-        ${[14, 32, 50].map(x => `<path d="M${x} 30 L${x} 42" stroke-width="5"/><path d="M${x} 30 L${x} 42" stroke="${WOOD}" stroke-width="2.5"/>`).join('')}` + duoStroke('M6 52 L52 52', '#81c784', 3.5) + `<path d="M50 45 L60 52 L50 59 Z" fill="#81c784" stroke-width="2.5"/>`,
-    // 怒射（弩陣＋狂戰）：弩一次射出三支帶火的弩箭
-    furyVolley: crossbow(16, 50, -45, 0.8) + `${[[26, 30, 40, 8], [30, 34, 54, 16], [34, 40, 58, 34]].map(([a, b, c, d]) => arrow(a, b, c, d, '#ffcc80', '#ffab40', 0.8)).join('')}` + flameAt(56, 52, 0.28, '#ff6d00', '#ffd54f'),
+    // 怒射（弩陣＋狂戰）：一支拖著金黃怒火的弩箭一路貫穿兩隻小怪
+    furyVolley: crossbow(12, 52, -45, 0.75) + duoStroke('M20 44 L58 6', '#ffab40', 5) + duoStroke('M20 44 L58 6', '#ffd54f', 1.5).replace(/<path[^>]*stroke-width="6.5"\/>/, '')
+        + foe(31, 33, 0.42) + foe(45, 19, 0.42) + arrow(36, 28, 60, 4, STEEL, '#ffab40', 0.9)
+        + `${[[31, 33], [45, 19]].map(([x, y]) => `<path d="${starPath(x, y, 5, 2, 4)}" fill="#fff59d" stroke-width="1.5"/>`).join('')}`,
     // 如影隨形（外功＋輕功）：竹青殘影的拳頭打中小怪，小怪被打飛
     shadowFist: fistAt(14, 40, 0.42, 0.35, '#c5e1a5') + `<g transform="rotate(90 28 38)">${fistAt(28, 38, 0.5, 1, '#c5e1a5')}</g>`
         + `<path d="${starPath(40, 34, 7, 3, 7)}" fill="#f1f8e9" stroke-width="2"/>` + flungFoe(52, 22, 0.38, 0.8, -0.6) + duoStroke('M2 26 L10 26 M4 52 L12 52', '#c5e1a5', 2.5),
@@ -1233,15 +1282,6 @@ Object.assign(ICON_BODIES, {
         + duoStroke('M8 40 C4 46 4 52 8 56', '#d7ccc8', 3) + duoStroke('M56 40 C60 46 60 52 56 56', '#d7ccc8', 3) + bearPawAt(32, 30, 1.25),
     // 狂咬：狼頭旁邊兩排咬痕疊在一起
     wolfFrenzy: wolfHeadAt(20, 30, 1.25) + biteAt(46, 22, 0.95) + biteAt(48, 46, 0.95),
-    // 狂戰之血：大劍插在一顆骷髏旁，劍身捲著橘色怒火
-    bloodRush: flameAt(30, 26, 0.8, '#ff9100', '#ffd54f') + placeAt(30, 6, 90, greatswordL(50)) + skullAt(48, 50, 0.42),
-    // 跳彈弩：弩箭命中第一隻後沿虛線彈到下一隻
-    ricochetBolt: `<path d="M24 36 L46 12 L50 44" stroke-width="7" stroke-dasharray="6 5"/><path d="M24 36 L46 12 L50 44" stroke="#90caf9" stroke-width="3.5" stroke-dasharray="6 5"/>`
-        + foe(22, 42, 0.42) + foe(50, 52, 0.42) + arrow(2, 8, 20, 28, STEEL, '#90caf9', 1.1)
-        + `<path d="${starPath(22, 34, 8, 3, 4)}" fill="#fff59d" stroke-width="2"/><path d="${starPath(46, 12, 7, 2.8, 4)}" fill="#fff59d" stroke-width="2"/>`,
-    // 凱旋：月桂冠圍著一顆金星
-    triumph: [-1, 1].map(side => `${[0, 1, 2, 3, 4].map(i => { const a = Math.PI / 2 + side * (0.5 + i * 0.42), x = 32 + Math.cos(a) * 22, y = 34 + Math.sin(a) * 22; return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="6" ry="3.2" transform="rotate(${(a * 180 / Math.PI + side * 60).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="#7cb342" stroke-width="2.2"/>`; }).join('')}`).join('')
-        + `<path d="${starPath(32, 32, 14, 6, 5)}" fill="#ffd54f" stroke-width="3"/>${shine(28, 26, 3, 1.8)}`,
     // 破風箭：一支箭帶著三道旋風往右，把小怪往後推
     pushArrow: duoStroke('M4 22 C10 16 16 28 22 22 M2 34 C10 28 16 40 24 34 M4 46 C10 40 16 52 22 46', '#b2ebf2', 2.6) + arrow(14, 34, 44, 34, STEEL, '#80cbc4', 0.95) + foe(54, 30, 0.34),
     // 穿心：一支箭斜斜射穿靶心，靶心爆出一顆白光
