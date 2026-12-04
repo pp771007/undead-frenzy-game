@@ -110,7 +110,7 @@ const BAT_THREAD_CHANCE = 0.2;
 // 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜時暈多遠、幾秒、每張多幾秒）
 // 倒下的眷屬記幾隻（喚回時從最近倒下的開始）
 const FALLEN_KEEP = 60;
-const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 36, VW_BITE_DAMAGE = 110;
+const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 50, VW_BITE_DAMAGE = 110;
 // 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
 const MONSTER_REACH = 30;
 const NIGHT_HOWL = { radius: 160, time: 0.6, per: 0.3 };
