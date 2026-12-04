@@ -249,7 +249,7 @@ export const SUMMON_STAT_STEP = 0.12;
 // 一派 15 張的話專心跟亂選只差兩三張；25 張的話五派的職業只有六成局拿得滿
 export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
 // 還沒照 SCHOOL_SLOTS 改卡的職業：改完一個刪一個，清空後把這份清單拿掉
-const SCHOOL_SLOTS_TODO = ['warrior', 'monk', 'druid', 'vampire', 'elf'];
+const SCHOOL_SLOTS_TODO = ['monk', 'druid', 'vampire', 'elf'];
 export function checkSchoolSlots() {
     for (const cls in CLASSES) {
         if (SCHOOL_SLOTS_TODO.includes(cls)) continue;

@@ -242,6 +242,11 @@ export const ICON_BODIES = {
     ironWall: scutumAt(26, 34, 1.15) + arrow(62, 4, 44, 22, STEEL, '#b0bec5', 0.9)
         + placeAt(46, 40, 60, rodL(12, 3.2, WOOD) + `<path d="M12 0 L4 -5 L6 0 L4 5 Z" fill="${STEEL}" stroke-width="2"/>`)
         + `<path d="${starPath(40, 27, 9, 3.5, 6)}" fill="#fff59d" stroke-width="2"/>` + duoStroke('M50 30 L58 32 M47 36 L54 42', '#fff59d', 2),
+    // 大盾：一面比人還高的羅馬方盾擋在前面，後面只露出一頂小小的軍團盔；右上一顆血彈撞上盾面炸開
+    towerShield: legionHelmAt(55, 55, 0.52) + scutumAt(24, 33, 1.5)
+        + `<circle cx="56" cy="10" r="5" fill="#e53935" stroke-width="2.2"/><circle cx="54.5" cy="8.5" r="1.6" fill="#ffcdd2" stroke="none"/>`
+        + duoStroke('M60 4 L63 1', '#ef9a9a', 2)
+        + `<path d="${starPath(45, 17, 8, 3, 6)}" fill="#fff59d" stroke-width="2"/>` + duoStroke('M51 22 L56 27 M49 12 L54 7', '#fff59d', 2),
     // 長槍方陣
     wallSpikes: `${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<path d="M${(32 + Math.cos(a - 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a - 0.2) * 20).toFixed(1)} L${(32 + Math.cos(a) * 30).toFixed(1)} ${(32 + Math.sin(a) * 30).toFixed(1)} L${(32 + Math.cos(a + 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a + 0.2) * 20).toFixed(1)} Z" fill="#cfd8dc" stroke-width="2.5"/>`; }).join('')}
         <circle cx="32" cy="32" r="20" fill="#78909c"/><circle cx="32" cy="32" r="7" fill="#42a5f5" stroke-width="2.5"/>`,
@@ -277,8 +282,6 @@ export const ICON_BODIES = {
     // 狂戰
     rageGain: `<path d="M32 60 C16 60 8 48 14 34 C18 26 18 18 14 6 C24 12 30 20 30 28 C34 22 36 16 36 8 C48 18 54 32 48 46 C44 54 40 60 32 60 Z" fill="#ff6d00"/>
         <path d="M32 54 C24 54 20 46 24 38 C26 34 28 32 28 26 C34 30 38 36 38 42 C38 48 36 54 32 54 Z" fill="#ffd54f" stroke="none"/>${duoStroke('M48 26 L58 16 M58 16 L50 16 M58 16 L58 24', '#ffd54f', 3)}`,
-    rageLength: `<path d="M16 6 L48 6 M16 58 L48 58" stroke-width="5"/><path d="M19 8 C19 22 30 26 30 32 C30 38 19 42 19 56 L45 56 C45 42 34 38 34 32 C34 26 45 22 45 8 Z" fill="#ffe0b2"/>
-        <path d="M23 18 L41 18 C40 25 34 28 32 31 C30 28 24 25 23 18 Z" fill="#ef6c00" stroke="none"/><path d="M22 54 C24 44 40 44 42 54 Z" fill="#ef6c00" stroke="none"/><path d="M32 33 L32 46" stroke="#ef6c00" stroke-width="2"/>`,
     // 巨劍：一把比圖還長的大劍，旁邊一把兩頭的量尺
     rageCleave: placeAt(6, 58, -45, greatswordL(72)) + duoStroke('M30 62 L62 30 M30 62 L30 54 M30 62 L38 62 M62 30 L54 30 M62 30 L62 38', '#ffd54f', 3),
     // 嗜血：大劍砍下去，血回到自己的心
