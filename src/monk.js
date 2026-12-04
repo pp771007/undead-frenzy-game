@@ -16,7 +16,7 @@ import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { drawDazeStars } from './monsters.js';
 import { SHAPE_OUTLINE } from './projectiles.js';
-import { SummonUnit } from './units.js';
+import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
@@ -325,10 +325,6 @@ function addCombo(n) {
     k.combo += n;
     k.bestCombo = Math.max(k.bestCombo, k.combo);
     if (bl('tigerRoar') && Math.floor(k.combo / TIGER_ROAR_EVERY) > Math.floor(before / TIGER_ROAR_EVERY)) tigerRoar(gameState.player);
-}
-function healHero(amount) {
-    const p = gameState.player;
-    if (p && p.currentHealth < p.maxHealth) p.currentHealth = Math.min(p.maxHealth, p.currentHealth + amount);
 }
 // 各流派的核心數字（卡片的成長乘上去，見 schoolGrowth）
 function fistDamage() { return MONK.fist.damage * schoolGrowthMult('fistPower'); }

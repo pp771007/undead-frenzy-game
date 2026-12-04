@@ -380,7 +380,7 @@ function druidUpdate(dt) {
     }
     // 初春：全體回血
     const imbolc = festivalStrength('imbolc');
-    if (imbolc > 0 && p.currentHealth < p.maxHealth) p.currentHealth = Math.min(p.maxHealth, p.currentHealth + p.maxHealth * FEST_IMBOLC_HERO * imbolc * dt);
+    if (imbolc > 0) p.heal(p.maxHealth * FEST_IMBOLC_HERO * imbolc * dt);
     // 狼嚎：定時全體狼加攻速
     if (rareLv('pack') >= 1) {
         d.howlCd -= dt;
@@ -433,7 +433,7 @@ function druidUpdate(dt) {
         if (distanceSq(k, p.pos) > SICKLE_PICK_RADIUS * SICKLE_PICK_RADIUS) continue;
         d.sickles.splice(i, 1);
         const heal = Math.round(p.maxHealth * BLESSINGS.goldenSickle.per);
-        p.currentHealth = Math.min(p.maxHealth, p.currentHealth + heal);
+        p.heal(heal);
         gameState.frenzyTimer = Math.max(gameState.frenzyTimer, SICKLE_FRENZY);
         spawnFloatText(p.pos.x, p.pos.y - 30, `槲寄生 +${formatNumberK(heal)}`, '#C5E1A5', 14, 1.2, 'goldenSickle');
         spawnParticles(k.x, k.y, '#FFF59D', 16, 90, 0.6, 3);

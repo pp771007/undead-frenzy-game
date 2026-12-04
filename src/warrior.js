@@ -549,7 +549,7 @@ function warriorUpdate(dt) {
     }
     // 龜甲陣：站著不動時戰士回血（身上冒小小的綠色光點）
     if (rareLv('shieldwall') >= 1 && w.still && p.currentHealth < p.maxHealth) {
-        p.currentHealth = Math.min(p.maxHealth, p.currentHealth + p.maxHealth * TURTLE.regen * dt);
+        p.heal(p.maxHealth * TURTLE.regen * dt);
         if (Math.random() < dt * 6) spawnParticles(p.pos.x + randomInRange(-10, 10), p.pos.y, '#A5D6A7', 1, 25, 0.6, 3);
     }
     // 龜甲陣：站著不動時，前排的盾兵收攏成一圈圍住戰士（從面向那一側開始排）
@@ -609,7 +609,7 @@ function warriorSwing(p, dt) {
     if (kills > 0 && p.currentHealth < p.maxHealth) {
         const per = WARRIOR.killHeal + blessVal('rageLeech');
         const heal = Math.max(1, Math.round(p.maxHealth * Math.min(WARRIOR.killHealMax + blessVal('rageLeech') * 3, kills * per)));
-        p.currentHealth = Math.min(p.maxHealth, p.currentHealth + heal);
+        p.heal(heal);
         spawnFloatText(p.pos.x, p.pos.y - 26, `+${formatNumberK(heal)}`, '#81C784', 12, 0.6);
     }
     // 連斬：狂怒中砍死了怪，下一刀馬上接上
@@ -906,7 +906,7 @@ class Soldier extends SummonUnit {
         const p = gameState.player;
         if (crossbow && bl('guardShot') && p && distanceSq(m.pos, p.pos) <= GUARD_SHOT_RADIUS * GUARD_SHOT_RADIUS && p.currentHealth < p.maxHealth) {
             const heal = Math.max(1, Math.round(p.maxHealth * blessVal('guardShot')));
-            p.currentHealth = Math.min(p.maxHealth, p.currentHealth + heal);
+            p.heal(heal);
             spawnFloatText(p.pos.x, p.pos.y - 26, `+${formatNumberK(heal)}`, '#81C784', 12, 0.6);
         }
         this.kills++;
