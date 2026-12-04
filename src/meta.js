@@ -12,7 +12,7 @@ import { classCanSummon } from './draft.js';
 import { migrateLbNames, migrateLbPace, seedLeaderboard } from './records.js';
 import { monsterLook } from './monsters.js';
 import { RELIC_TYPES } from './relics.js';
-import { CURSES } from './rules.js';
+import { CURSES, runMods } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, images, runClass, selectedClass } from './classes.js';
 import { BLESSINGS, bl, blessVal, pct, rareId, schoolGrowthMult, unitOfSchool, unitStacks } from './blessings.js';
 import { uiElements } from './camera.js';
@@ -22,13 +22,16 @@ import { SPRITE_RES, getSprite } from './sprites.js';
 export const META_KEY = 'undeadFrenzy_meta';
 // 局外成長的目標：沒買任何強化打不過亡靈王（大約打到一半），一局一局買上去會明顯變強，點滿、選得好、會閃才通關。
 // 怪物的基本強度跟這張表是一起調的：局內的卡一局只有約 40 張，局外佔的份量才看得出來。
-// 傷害全滿 +150%、血量 +160%，七個職業都吃得到；再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），
+// 傷害、血量每級是「乘」上去的（compound，用 metaMult 讀）：每買一級都比原本強同樣的比例，跟局內卡的 ×1.12 一樣。
+// 加法的話第 1 級是強 25%、第 10 級只強 8%（325% → 350%），感覺越後面買的越沒用：
+// 量出來局外花前四分之一的結晶就從第 14 波跳到第 23 波，之後四分之三都卡在最後一隻首領前面。
+// 全滿傷害約 ×4.8、血量約 ×4（跟怪物的 MONSTER_HP_PIVOT、MONSTER_ATK_PIVOT 一起調），七個職業都吃得到；再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），
 // 職業分頁還有「解鎖傳說」，讓卡池越玩越大。
-// 價格：第 n 級是 costBase × n，第一級一局就買得起
+// 價格：第 n 級是 costBase × n，第一級一局就買得起；撐得越遠一局賺越多，越後面的級越貴才不會一下就點滿
 // total(m, lv)：買了 lv 級時合計的效果，強化畫面寫「目前 …」
 export const META_UPGRADES = {
-    might: { icon: 'might', name: '全軍傷害', group: 'power', max: 10, per: 0.15, costBase: 40, desc: m => `全軍傷害 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
-    mageHp: { icon: 'heart', name: '主角血量', group: 'power', max: 8, per: 0.2, costBase: 30, desc: m => `主角血量 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
+    might: { icon: 'might', name: '全軍傷害', group: 'power', compound: true, max: 10, per: 0.17, costBase: 40, desc: m => `全軍傷害 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
+    mageHp: { icon: 'heart', name: '主角血量', group: 'power', compound: true, max: 8, per: 0.19, costBase: 30, desc: m => `主角血量 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
     // 移速跟其他倖存者遊戲一樣給得很少（寶可夢倖存者全滿 +12%、吸血鬼倖存者 +10%）：閃招是這個遊戲的核心，
     // 給多了首領的預警圈、蝙蝠都追不上，閃避就沒有意思。首領前搖照「最慢的主角、沒有加成」算，這裡加的只是餘裕
     moveSpeed: { icon: 'swift', name: '移動速度', group: 'power', max: 5, per: 0.02, costBase: 35, desc: m => `主角移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
@@ -47,8 +50,8 @@ export const META_UPGRADES = {
 // 強化表換過兩次，舊存檔買過、新表沒有的都照當時的價錢退還結晶：
 // v2 數值類改成百分比、加了傷害與復活（整張表重買）；v3「軍團體魄」移到各職業的專精（只退那一項）；
 // v4、v5 拿掉職業專精裡加召喚上限的那幾項（數量只看召喚卡），v6 拿掉亡靈法師的開局骷髏與通用的開局經驗，
-// v7 拿掉亡靈法師的大軍狂暴時間（見 REMOVED_*_UPGRADES）
-const META_TABLE_VERSION = 7;
+// v7 拿掉亡靈法師的大軍狂暴時間，v8 刺客的處決門檻換成劇毒的毒層上限（見 REMOVED_*_UPGRADES）
+const META_TABLE_VERSION = 8;
 const META_V1_COST_BASE = { startSouls: 30, mageHp: 30, novaMastery: 40, boneMarrow: 50, soulAffinity: 50, freeReroll: 80, banish: 60, extraChoice: 250, headStart: 150 };
 const META_V2_BONE_MARROW_COST = 35;
 // 拿掉的職業專精：從哪一版起沒有、當時的 costBase
@@ -59,6 +62,8 @@ const REMOVED_CLASS_UPGRADES = [
     { since: 6, cls: 'necro', id: 'vanguard', costBase: 40 },
     // 大軍狂暴時間：加長的是新星讓大軍狂暴的「狂潮」卡，新星併進不靠召喚的死靈術之後那張卡拿掉了
     { since: 7, cls: 'necro', id: 'frenzyTime', costBase: 30 },
+    // 處決門檻：刺客的局外強化一派一項，伏擊傷害已經是暗殺的，劇毒一項都沒有（點局外劇毒只吃得到通用的，曲線最平）
+    { since: 8, cls: 'rogue', id: 'executeUp', costBase: 35 },
 ];
 // 拿掉的通用強化（v2 以後的表）
 const REMOVED_GLOBAL_UPGRADES = [
@@ -112,8 +117,13 @@ export const MONSTER_ATK_RAMP = { from: 3, full: 16, mult: 1.945 };
 export const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 1.875 };
 // 怪物血量、攻擊整體再乘：每一波都乘，後期也有效（上面那條只管前中期）。
 // 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度。
-// 用通關後的無盡模式量餘裕：亂選的撐到 27～28 波（剛好過），專心走一條路的撐到 35～45 波
 export const MONSTER_HP_MULT = 1.8, MONSTER_ATK_MULT = 1.85;
+// 支點加壓：跟局外的傷害、血量（might、mageHp 的 per）一起調，以「局外點滿」為支點：兩邊同比例加大，點滿的人跟怪的差距不變，
+// 點得少的人變弱 —— 曲線變陡。沒有這條、局外每級 ×1.14／×1.16 時，刺客局外點一半就打到最後一隻首領（規範要第 18～21 波）。
+// 從畫面第 5 波（設計第 10 波）之後才加：前五波只有局內的卡在比，局外還拉不開差距，
+// 整局都乘的話不點局外的新手 16 局有 4 局倒在第 5 波（規範要第一局就打得過第一隻首領）
+export const MONSTER_HP_PIVOT = { from: 10, full: 20, mult: 1.3 };
+export const MONSTER_ATK_PIVOT = { from: 10, full: 20, mult: 1.22 };
 // 首領要是每 10 波那一輪的高峰：量過的首領波反而比旁邊的波輕鬆（大軍幾秒就把首領磨掉）。
 // 照第幾隻首領加：第一隻只加一點（第一局要打得過它），越後面加越多
 export const BOSS_HP_PER_TIER = 0.25;
@@ -164,7 +174,25 @@ export function saveMeta() {
 // 存檔庫是非同步開的，開場（boot）讀完才把存的內容填進來
 Object.assign(meta, defaultMeta());
 export function metaLv(id) { return meta.upgrades[id] || 0; }
-export function metaVal(id) { return META_UPGRADES[id].per * metaLv(id); }
+// 加法的強化用 metaVal（合計加多少），乘法的（compound）用 metaMult（合計的倍率）；讀錯就報錯
+export function metaVal(id) {
+    if (META_UPGRADES[id].compound) throw new Error(`${id} 是乘法的局外強化，用 metaMult`);
+    return META_UPGRADES[id].per * metaLv(id);
+}
+export function metaMult(id) {
+    if (!META_UPGRADES[id].compound) throw new Error(`${id} 是加法的局外強化，用 metaVal`);
+    return (1 + META_UPGRADES[id].per) ** metaLv(id);
+}
+// 主角的血量一律乘局外的「主角血量」與詛咒：開局的基礎血量、卡片加的血都一樣。
+// 卡片加血各職業各寫一處（刺客、戰士、武僧的流派、通用的不死之軀），寫成固定點數直接加的話吃不到局外：
+// 怪物攻擊照局外點滿的血量調（MONSTER_ATK_PIVOT），靠卡片加血的流派點滿反而越打越薄。加血一律走 growHeroMaxHp
+export function heroHpScale() { return metaMult('mageHp') * runMods().mageHpMult; }
+export function heroHpGain(points) { return Math.round(points * heroHpScale()); }
+export function growHeroMaxHp(points) {
+    const p = gameState.player, gain = heroHpGain(points);
+    p.maxHealth += gain;
+    p.currentHealth += gain;
+}
 
 // ---------- 職業專精：每個職業自己的永久強化，等級各職業分開記，結晶跟通用強化共用 ----------
 // 同類遊戲（靈石倖存者）也是「共用天賦＋每個角色一小塊專屬」：強化的是那個職業自己的特色，

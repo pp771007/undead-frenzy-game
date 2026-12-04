@@ -25,7 +25,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, summonCap, unitCardId } from './blessings.js';
-import { META_SUMMON_HP, classMeta, stats } from './meta.js';
+import { META_SUMMON_HP, classMeta, heroHpScale, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -325,7 +325,7 @@ function healHero(amount) {
     p.currentHealth += healed;
     // 伯爵夫人：溢出的部分一點一點長成最大血量
     if (bl('countess') && amount > room) {
-        const v = vampState(), cap = VAMPIRE.baseHealth * COUNTESS_MAX;
+        const v = vampState(), cap = VAMPIRE.baseHealth * heroHpScale() * COUNTESS_MAX;
         const gain = Math.min((amount - room) * BLESSINGS.countess.per, cap - v.bonusHp);
         if (gain > 0) { v.bonusHp += gain; p.maxHealth = Math.round(p.maxHealth + gain); }
     }

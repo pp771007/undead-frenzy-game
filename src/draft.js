@@ -10,7 +10,7 @@ import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
 import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolLearned, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
-import { metaVal, stats, upgradeLv } from './meta.js';
+import { growHeroMaxHp, metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
 
@@ -196,7 +196,7 @@ export function pickBlessing(id) {
     refreshRareTiers();
     if (classDef().onPick && gameState.player) classDef().onPick(id);
     if (id === 'vitality' && gameState.player) {
-        gameState.player.maxHealth += BLESSINGS.vitality.per;
+        growHeroMaxHp(BLESSINGS.vitality.per);
         gameState.player.currentHealth = gameState.player.maxHealth;
     }
     gameState.summons.forEach(s => { if (s.isAlive) s.refreshStats(); });

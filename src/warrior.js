@@ -25,7 +25,7 @@ import { addWorldFx } from './worldfx.js';
 import { RELIC_TYPES } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, classDef, getMoveVector, getProjectileFromPool } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints, unitCardMult } from './blessings.js';
-import { META_SUMMON_HP, classMeta, stats } from './meta.js';
+import { META_SUMMON_HP, classMeta, growHeroMaxHp, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -360,9 +360,7 @@ CLASSES.warrior = {
     // 狂戰每張卡加血（第一張是學會狂怒，不加）：拿到當下就加上去、補滿那一截
     onPick: (id) => {
         if (BLESSINGS[id].school !== 'berserk' || schoolPoints('berserk') <= 1) return;
-        const gain = CLASSES.warrior.schoolGrowth.berserk.maxHp, p = gameState.player;
-        p.maxHealth += gain;
-        p.currentHealth += gain;
+        growHeroMaxHp(CLASSES.warrior.schoolGrowth.berserk.maxHp);
     },
     // 每波開始：鷹旗重新可用
     onWaveStart: () => {

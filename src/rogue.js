@@ -28,16 +28,16 @@ import { introduceOnce } from './relics.js';
 import { runMods } from './rules.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
-import { META_SUMMON_HP, classMeta, metaVal, stats } from './meta.js';
+import { META_SUMMON_HP, classMeta, growHeroMaxHp, metaVal, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
 
 const ROGUE = {
-    baseHealth: 75,
+    baseHealth: 30,
     moveSpeed: 108,
     // 飛刀：一次射 count 隻（射程內的目標優先，其餘挑最近的）。不跟著波數長：成長全看暗殺流派的卡
-    knife: { interval: 0.6, range: 190, damage: 1.5, count: 2 },
+    knife: { interval: 0.6, range: 190, damage: 0.95, count: 2 },
     // 脫身：殺掉目標時原地留殘影，正在追你的怪追丟 slip 秒（去砍殘影），外圍的怪照樣看得到你。
     // 不做成「怪看不到你」：那樣幾乎整場怪都不理刺客，不用走位，局外不點也通關（自動遊玩量到七成多的時間怪看不到主角）。
     // 真的隱身只有保命：血掉到 panicHp 以下自動遁形 panicHide 秒（冷卻 panicCd 秒），和大招斬首之後。
@@ -63,7 +63,7 @@ OPTIONAL_ART.rogue = 'rogue.webp';
 // 影：影子流派帶的兵（常駐、陣亡了會補）。山中老人、煙中影另外叫出來的影子會自己消失、不佔人數
 CONFIG.shadowClone = {
     type: 'Shadow', imageName: 'rogue', color: '#4527A0', radius: 11, imgScaleMultiplier: 3.3,
-    baseHealth: 70, baseAttack: 9, attackRange: 24, attackSpeed: 1.5, moveSpeed: 150, upgradeBonus: 0,
+    baseHealth: 70, baseAttack: 5.75, attackRange: 24, attackSpeed: 1.5, moveSpeed: 150, upgradeBonus: 0,
     targetSearchRadius: 200, returnDistance: 50, avoidanceRadius: 13, avoidanceForce: 100, playerAvoidanceForce: 40,
     wanderRadius: 20, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
@@ -88,7 +88,9 @@ const DEATH_MARK = { hp: 0.5, boss: 0.15 };
 
 // ---------- 劇毒（帶著怪繞圈） ----------
 // 毒：每層每秒傷害、一層持續幾秒、最多幾層。不跟著波數長：成長全看劇毒流派的卡
-const POISON = { dps: 5.2, time: 3, maxStacks: 5, tick: 0.5 };
+// 毒傷比其他三派低一截、局外的毒層上限（metaUpgrades.poisonStacks）補回來：3.25 時專精劇毒不點局外撐到第 20 波（規範第 12～14 波）、
+// 點滿卻常倒在最後一隻首領 —— 曲線是平的
+const POISON = { dps: 2.6, time: 3, maxStacks: 5, tick: 0.5 };
 // 毒跡：每走 gap 留一點、留 life 秒、半寬 width；站在上面的怪每 tick 秒疊一層
 const TRAIL = { gap: 10, life: 3, width: 18 };
 // 毒爆：毒疊到 at 層的怪炸開、扣掉 at 層，radius 內的怪挨 mult 倍「at 層每秒毒傷」、各疊 stacks 層；同一隻 cd 秒內不再爆。
@@ -127,7 +129,7 @@ const NIGHT_PARADE = { mult: 4, width: 20, speed: 620, reach: 320 };
 // 兩派都拿一點比專精一派強（木樁：亂拿 45 張打首領的每秒傷害，比四派各拿滿共 72 張加起來還高），亂選反而最強
 // 煙只讓怪變慢、不讓怪看不到你：煙每 4 秒多炸一團、一團留 5 秒多，身邊幾乎一直有煙，
 // 煙裡的怪看不到的話等於常態安全（見 heroHidden 那段）。保命交給閃光彈（暈）、身法（閃）、金蟬脫殼（斗篷）
-const SMOKE = { every: 7, first: 1.5, life: 4, radius: 70, slow: 0.5, strike: 6, strikeKnives: 3, strikeKeep: 2 };
+const SMOKE = { every: 7, first: 1.5, life: 4, radius: 70, slow: 0.5, strike: 3.25, strikeKnives: 3, strikeKeep: 2 };
 // 閃光彈：煙霧彈炸開時暈住煙裡的怪 base 秒（每張多 per 秒）；首領暈不住，改成挨 bossMult 把飛刀
 const FLASH = { base: 0.6, per: 0.3, bossMult: 3 };
 // 金蟬脫殼（稀有）：煙還在時走出去，原地留下一件空斗篷 life 秒，radius 內的怪改去打它
@@ -243,13 +245,14 @@ CLASSES.rogue = {
         venomschool: { name: '毒跡', text: `走過的地方留下一條毒，踩到的怪一層層中毒：帶著怪繞圈` },
         smoke: { name: '煙霧彈', text: `每 ${SMOKE.every} 秒腳下炸一團煙，煙裡的怪變慢；煙還在時走出去，${SMOKE.strikeKeep} 秒內每輪 ${SMOKE.strikeKnives} 把飛刀各多 ${SMOKE.strike} 傷害` },
     },
-    // 暗殺、煙霧站在前線：每張加血（升級不加血）。影的成長是影子本身（多一個、攻擊血量 ×1.12）。
+    // 暗殺、煙霧站在前線，劇毒帶著怪繞圈、打首領時一直挨彈幕：每張加血（升級不加血）。影的成長是影子本身（多一個、攻擊血量 ×1.12）。
+    // 劇毒沒有加血時，局外點滿也常倒在最後一隻首領（固定種子 4 局倒 3 局，其他三派 15/16 過）
     // 其他三派也要有「數量」的成長（多一把刀、毒跡長一截、煙中殺多一筆傷害），跟兵一樣「數量 × 1.12」越疊越陡：
     // 只有 ×1.12 的話專精 18 張（×7.7）跟四派各 4、5 張（各 ×1.5，四份加起來）差不多，亂選不吃虧
     schoolGrowth: {
         assassination: { knifePower: true, knifeCount: 1, maxHp: 10 },
         // 毒層上限：打首領時毒一下就疊滿，只靠 ×1.12 的話專精劇毒打最後一隻首領跟亂選差不多慢
-        venomschool: { poisonPower: true, trailTime: 0.25, poisonCap: 1 },
+        venomschool: { poisonPower: true, trailTime: 0.25, poisonCap: 1, maxHp: 10 },
         // 煙不跟著變大：變大的話點滿後煙一團疊一團、走不出去，煙中殺反而打不出來
         smoke: { smokePower: true, strikeDamage: SMOKE.strike, maxHp: 10 },
     },
@@ -257,7 +260,8 @@ CLASSES.rogue = {
         summonHp: META_SUMMON_HP,
         longHide: { icon: 'longHide', name: '脫身時間', max: 5, per: 0.4, costBase: 30, desc: m => `怪追丟你、隱身 +${m.per} 秒`, total: (m, lv) => `+${(m.per * lv).toFixed(1)} 秒` },
         ambushPower: { icon: 'ambushPower', name: '伏擊傷害', max: 5, per: 0.3, costBase: 30, desc: m => `伏擊多打 ${m.per} 倍`, total: (m, lv) => `+${(m.per * lv).toFixed(1)} 倍` },
-        executeUp: { icon: 'executeUp', name: '處決門檻', max: 5, per: 0.02, costBase: 35, desc: m => `處決門檻 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
+        // 一派一項：影子血量（影）、脫身時間（煙霧）、伏擊傷害（暗殺）、毒層上限（劇毒）
+        poisonStacks: { icon: 'poisonStacks', name: '毒層上限', max: 5, per: 2, costBase: 35, desc: m => `毒層上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
         // 解鎖傳說（unlock）：最破格的幾張要買了才會出現在卡池（同亡靈法師）
         unlockDeathMark: { icon: 'deathMark', name: '死亡宣告', unlock: 'deathMark', max: 1, per: 1, costBase: 200, desc: () => '傳說「死亡宣告」加入卡池' },
         unlockNightParade: { icon: 'nightParade', name: '百鬼夜行', unlock: 'nightParade', max: 1, per: 1, costBase: 150, desc: () => '傳說「百鬼夜行」加入卡池' },
@@ -274,9 +278,7 @@ CLASSES.rogue = {
     onPick: (id) => {
         const s = BLESSINGS[id].school, g = CLASSES.rogue.schoolGrowth[s];
         if (!g || !g.maxHp || (CLASSES.rogue.schoolLearn[s] && schoolPoints(s) <= 1)) return;
-        const p = gameState.player;
-        p.maxHealth += g.maxHp;
-        p.currentHealth += g.maxHp;
+        growHeroMaxHp(g.maxHp);
     },
     heroSpeedMult: () => slipping() ? 1 + ROGUE.hideSpeed : 1,
     heroAlpha: () => rogueState().hideT > 0 ? 0.45 : 1,
@@ -630,14 +632,14 @@ function rogueKnives(p, dt) {
 }
 function executeThreshold(m) {
     const boss = isBoss(m);
-    let th = boss ? 0 : ROGUE.execute + blessVal('executeUp') + classMeta('executeUp');
+    let th = boss ? 0 : ROGUE.execute + blessVal('executeUp');
     if (bl('deathMark') && rogueState().targets.includes(m)) th = Math.max(th, boss ? DEATH_MARK.boss : DEATH_MARK.hp);
     return th;
 }
 // 飛刀（含斷魂刀、回旋飛刀、連環處決的刀）打中之後：處決、上毒
 function knifeHit(m) {
     if (m.isAlive && m.currentHealth < m.maxHealth * executeThreshold(m)) {
-        const marked = rogueState().targets.includes(m), big = isBoss(m) || (marked && m.currentHealth >= m.maxHealth * (ROGUE.execute + blessVal('executeUp') + classMeta('executeUp')));
+        const marked = rogueState().targets.includes(m), big = isBoss(m) || (marked && m.currentHealth >= m.maxHealth * (ROGUE.execute + blessVal('executeUp')));
         if (m.isElite) gameState.run.flags.rogueExecElite = true;
         const x = m.pos.x, y = m.pos.y;
         m.takeDamage(m.currentHealth * 10 + 1);
@@ -730,7 +732,7 @@ const POISON_GREEN = '#76FF03', POISON_BUBBLE = '#CCFF90', POISON_BUBBLE_EDGE = 
 const POISON_GLOW_BASE = 0.35, POISON_GLOW_PER_STACK = 0.07, POISON_GLOW_MAX = 0.75, POISON_GLOW_SIZE = 1.4;  // 大小 × 圖寬
 const POISON_BUBBLES = 3, POISON_BUBBLE_RISE = 22, POISON_BUBBLE_SPEED = 0.9;
 const POISON_HIT_SPARKS = 3, POISON_DEATH_PUFF = 10;
-function poisonCap() { return POISON.maxStacks + blessVal('poisonStacks') + schoolGrowthFlat('poisonCap'); }
+function poisonCap() { return POISON.maxStacks + blessVal('poisonStacks') + schoolGrowthFlat('poisonCap') + classMeta('poisonStacks'); }
 function poisonDps() { return POISON.dps * schoolGrowthMult('poisonPower'); }
 function addPoison(m, stacks) {
     if (!m.isAlive) return;

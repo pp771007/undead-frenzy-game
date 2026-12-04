@@ -39,6 +39,12 @@ const VIEW = { width: 420, height: 860 };
 const browser = await chromium.launch({ headless: true });
 const videoDir = VIDEO ? mkdtempSync(join(tmpdir(), 'playtest-video-')) : null;
 const context = await browser.newContext({ viewport: VIEW, ...(VIDEO ? { recordVideo: { dir: videoDir, size: VIEW } } : {}) });
+// SEED=整數：Math.random 換成固定種子的亂數。比兩種設定時用同一批種子（同樣的抽卡、同樣的怪），差別才看得出是改動造成的，
+// 不然一局一局的運氣差太多（同一個設定撐到第 9 波到第 25 波都有），8 局分不出兩成的改動。快轉固定步長，同種子同設定會跑出同一局
+if (process.env.SEED) await context.addInitScript((seed) => {
+    let s = seed >>> 0;
+    Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}, +process.env.SEED);
 const page = await context.newPage();
 const videoT0 = Date.now();
 page.on('pageerror', e => console.log('PAGEERROR', e.message));

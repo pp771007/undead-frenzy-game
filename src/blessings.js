@@ -8,7 +8,7 @@ import { Sfx } from './sfx.js';
 import { levelUpUnit, spawnUnit } from './hud.js';
 import { openDraft, queueDraft } from './draft.js';
 import { UNIT_TYPES, classDef, runClass, summonBlocked } from './classes.js';
-import { classMeta } from './meta.js';
+import { classMeta, heroHpGain } from './meta.js';
 
 // ---------- 祝福（每 3 波 / 首領波三選一，可疊層）；圖示名稱 = 祝福 id（icons.js） ----------
 export const CLEAVE_RADIUS = 35;
@@ -69,7 +69,7 @@ export const BLESSINGS = {
     frostAura: { school: 'wraith', name: '寒冥光環', max: 6, per: 5, desc: b => `怨靈光環持續傷害 +${b.per}，範圍變大` },
     auraMight: { school: 'wraith', name: '冥界加持', max: 6, per: 0.12, desc: b => `怨靈光環裡的骷髏、眼魔傷害 +${pct(b.per)}` },
     // totalDesc：暫停選單顯示累積效果時用（「並回滿」只在選的當下成立）
-    vitality: { school: 'mage', name: '不死之軀', max: 6, per: 30, desc: b => `法師血量 +${b.per} 並回滿`, totalDesc: b => `法師血量 +${b.per}` },
+    vitality: { school: 'mage', name: '不死之軀', max: 6, per: 30, desc: b => `法師血量 +${heroHpGain(b.per)} 並回滿`, totalDesc: b => `法師血量 +${heroHpGain(b.per)}` },
     // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠這個流派長（不跟著波數長）
     soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 6, per: 0.35, desc: b => `法師魂彈傷害 +${pct(b.per)}，變大顆` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
@@ -271,8 +271,9 @@ export function unitCardMult(type) {
 export const GROWTH_KINDS = {
     spellDamage: { compound: true, text: () => `魂彈、新星傷害 +${pct(SUMMON_STAT_STEP)}` },
     boltRange: { text: v => `魂彈射程 +${pct(v)}` },
-    // 主角自己的流派每張加血（武僧硬功、戰士狂戰）：升級不加血，要走那一派才厚得起來。加血由職業的 onPick 做
-    maxHp: { text: v => `最大血量 +${v}` },
+    // 主角自己的流派每張加血（武僧硬功、戰士狂戰）：升級不加血，要走那一派才厚得起來。加血由職業的 onPick 呼叫 growHeroMaxHp，
+    // 卡上寫的是乘過局外血量的實際點數
+    maxHp: { text: v => `最大血量 +${heroHpGain(v)}` },
 };
 function schoolGrowthOf(school) { return classDef().schoolGrowth && classDef().schoolGrowth[school]; }
 // 這個流派第一張卡學會的招式（{ name, text }）；沒有就是 null

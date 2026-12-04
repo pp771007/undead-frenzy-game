@@ -22,10 +22,10 @@ import { updateBonePiles } from './corpse.js';
 import { updateTurned, updateWraithChains } from './necro-skills.js';
 import { updateWorldFx } from './worldfx.js';
 import { RELIC_FIRST_DELAY_MAX, RELIC_FIRST_DELAY_MIN, RELIC_LIFE, showBanner, updateRelics } from './relics.js';
-import { invalidateRunMods, runMods } from './rules.js';
+import { invalidateRunMods } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, emptyKillStats, emptySummonStats, emptyUnits, getMoveVector, getRandomSpawnPosNearPlayer, images, projectilePool, returnProjectileToPool, returnVisualEffectToPool, runClass, selectedClass, visualEffectPool } from './classes.js';
 import { BLESSINGS, refreshRareTiers, unitCardId, updateSummonProduction } from './blessings.js';
-import { checkAchievements, emptyRunStats, metaLv, metaScopes, metaVal, releaseAchvToasts, saveMeta, stats, upgradeLevels } from './meta.js';
+import { checkAchievements, emptyRunStats, heroHpGain, metaLv, metaScopes, metaVal, releaseAchvToasts, saveMeta, stats, upgradeLevels } from './meta.js';
 import { snapCamera, uiElements, updateCamera } from './camera.js';
 import { addShake } from './canvas-text.js';
 import { SPRITE_RES, getSprite } from './sprites.js';
@@ -363,7 +363,7 @@ export function setupNewRun() {
     gameState.curse = Math.min(meta.curseSelected || 0, meta.curseUnlocked || 0);
     invalidateRunMods();
     gameState.player = new Player(0, 0);
-    gameState.player.maxHealth = Math.round(classDef().hero.baseHealth * (1 + metaVal('mageHp')) * runMods().mageHpMult);
+    gameState.player.maxHealth = heroHpGain(classDef().hero.baseHealth);
     gameState.player.currentHealth = gameState.player.maxHealth;
     // 開局就會的兵種：職業的 startCards，沒寫就是第一張召喚卡（沒有召喚卡的職業靠自己打）
     const firstSummon = classDef().cards.find(t => !UNIT_TYPES[t].upgradeOnly);
