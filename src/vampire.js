@@ -35,8 +35,8 @@ const VAMPIRE = {
     moveSpeed: 100,
     // 普攻「血之飛刃」：射程內最近的怪，命中時吸 leech 的傷害回血。不跟著波數長：月夜派的卡每張乘上去（bladePower）
     blade: { interval: 0.7, range: 170, damage: 16, leech: 0.1 },
-    // 撿到 1 點血珠補幾點血（補滿才存進血池）。1 的時候沒點局外整局吃掉 7 條血的傷害還不會倒（德魯伊吃不到 2 條就倒）
-    hpPerBlood: 0.5,
+    // 撿到 1 點血珠補幾點血（補滿才存進血池）。月夜、血魔法要貼著怪打，靠這個撐住
+    hpPerBlood: 1,
     // 晝夜：只有開戰中才走時間；白天 dayTime 秒、黑夜 nightTime 秒輪流
     dayTime: 20, nightTime: 20,
     // 白天每秒曬掉最大血量的 sunBurn（不會曬到 sunFloor 以下）、眷屬傷害 ×dayMult；黑夜眷屬 ×nightMult
@@ -222,8 +222,9 @@ CLASSES.vampire = {
     },
     // 血魔法、月夜練的是吸血鬼自己：每張加血（升級不加血），傷害乘上去（飛刃兩派都乘：血魔法的血刃射的就是飛刃），再加一項看得見的（血爆變大、黑夜變長）
     schoolGrowth: {
-        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 10 },
-        night: { bladePower: true, nightLen: 1, maxHp: 10 },
+        // 血魔法、月夜要貼著怪打：每張加的血比帶兵的派多
+        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 16 },
+        night: { bladePower: true, nightLen: 1, maxHp: 16 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,

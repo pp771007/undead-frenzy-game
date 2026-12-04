@@ -30,7 +30,7 @@ const ELF = {
     baseHealth: 70,
     moveSpeed: 100,
     // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
-    // 不跟著波數長：長弓、回馬射的卡每張乘上去（arrowPower）
+    // 不跟著波數長：長弓、陷阱的卡每張乘上去（arrowPower）；回馬射的卡只乘回頭射的箭（backArrow）
     bow: { range: 300, interval: 0.75, damage: 12, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
     // 回馬射：箭的方向跟移動方向的夾角餘弦小於 backDot 就算朝後，傷害 ×backMult。
     // 0 = 夾角超過 90 度就算：-0.3 的時候主角比首領快、退到射程邊緣就變成繞圈，繞圈射的是側面，一場首領戰 160 支箭只有 11 支算回頭射
@@ -53,11 +53,11 @@ const COMPANION_COMMON = {
     wanderRadius: 30, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
 CONFIG.companion = { ...COMPANION_COMMON, type: 'Companion', imageName: 'spirit_fox', color: '#FFCC80', radius: 12, imgScaleMultiplier: 3.6,
-    baseHealth: 160, baseAttack: 22, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
+    baseHealth: 160, baseAttack: 30, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
 };
 // 鷹：從高空俯衝，攻擊距離長、出手慢但很痛
 CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius: 11, imgScaleMultiplier: 3.8,
-    baseHealth: 110, baseAttack: 48, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
+    baseHealth: 110, baseAttack: 65, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
 
 // 傳說「穿心」：爆擊機率與倍率；「連環爆破」：多近的陷阱會被引爆、一顆接一顆的間隔；「破風箭」：回頭射把怪推開的速度
 const HEART_SHOT_CHANCE = 0.25, HEART_SHOT_MULT = 2.5, HEART_SHOT_COLOR = '#FFF59D';
@@ -137,6 +137,7 @@ Object.assign(GROWTH_KINDS, {
     trapPower: { compound: true, text: () => `陷阱傷害 +${pct(SUMMON_STAT_STEP)}` },
     trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
     backMult: { text: v => `回頭射傷害 +${pct(v)}` },
+    backArrow: { compound: true, text: () => `回頭射的箭傷害 +${pct(SUMMON_STAT_STEP)}` },
 });
 // 移動回血時腳下冒出的葉子：每隔幾秒一撮
 const MOVE_REGEN_LEAF = { every: 0.45, color: '#A5D6A7' };
@@ -165,7 +166,8 @@ CLASSES.elf = {
     },
     schoolGrowth: {
         longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10 },
-        parthian: { arrowPower: true, backMult: 0.15, maxHp: 10 },
+        // 回馬射只乘回頭射的箭，不跟長弓、陷阱共用 arrowPower：共用的話三派亂拿也疊滿，亂選 4/5 過關、專心走回馬射 1/5
+        parthian: { backArrow: true, backMult: 0.15, maxHp: 10 },
         // 陷阱派的箭也跟著長：陷阱要怪踩上去才炸，首領不一定走過來，只靠陷阱的話首領波打不完
         trapper: { trapPower: true, arrowPower: true, trapRadius: 0.04, maxHp: 10 },
         wildfriends: { maxHp: 10 },
@@ -332,7 +334,7 @@ function fireArrow(x, y, target, dmg, elem) {
     // 朝身後射（跟移動方向相反）＝回馬射
     const back = elfMoving() && (dir.x * e.mx + dir.y * e.my) < ELF.backDot;
     const pierce = (rareLv('longbow') >= 1 ? 1 : 0) + (back && rareLv('parthian') >= 1 ? 999 : 0);
-    gameState.visualEffects.push(new Arrow(x, y, dir, target, dmg * (back ? ELF.backMult + blessVal('backPower') + schoolGrowthFlat('backMult') : 1), pierce, back, elem, bl('windBow') && elfMoving(), bl('noReturn') ? BLESSINGS.noReturn.per : 0));
+    gameState.visualEffects.push(new Arrow(x, y, dir, target, dmg * (back ? (ELF.backMult + blessVal('backPower') + schoolGrowthFlat('backMult')) * schoolGrowthMult('backArrow') : 1), pierce, back, elem, bl('windBow') && elfMoving(), bl('noReturn') ? BLESSINGS.noReturn.per : 0));
 }
 
 // 箭：直線飛、碰到怪就打（可以穿透）；不用 Projectile 是因為要穿透、要記「是不是回頭射」
