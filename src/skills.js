@@ -14,7 +14,7 @@ import { detonateBonePiles } from './corpse.js';
 import { wailingNova } from './necro-skills.js';
 import { classDef } from './classes.js';
 import { NOVA_CHAIN_PER_KILL, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt, novaPushStun } from './blessings.js';
-import { getNovaCooldown, getNovaDamage, metaVal, novaRadius, stats } from './meta.js';
+import { getNovaCooldown, getNovaDamage, novaRadius, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -302,12 +302,9 @@ export function tryAutoUltimate() {
     const p = gameState.player;
     if (!hasUlt() || gameState.ultCooldown > 0 || gameState.betweenWaves || !p || !p.isAlive) return;
     if (!classDef().ultimate.use()) return;
-    // 各職業的大招自己設冷卻；局外的「大招冷卻」在這裡統一打折，七個職業都吃得到
-    gameState.ultCooldown *= ultCooldownMult();
     gameState.ultCooldownMax = gameState.ultCooldown;
     flashUltChip();
 }
-function ultCooldownMult() { return 1 - metaVal('ultMastery'); }
 
 // 新星：一圈傷害。其他效果都是另外的卡（冥域、屍爆、震波、傳說「連環新星」）
 export function useNova() {

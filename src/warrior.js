@@ -338,7 +338,8 @@ CLASSES.warrior = {
     // 成長全看卡片（同亡靈法師）：開局一個兵都沒有，開打前先選一張卡（見 resetGame），第一張就決定這局往哪走
     cardGrowth: true,
     startCards: [],
-    cards: ['Shieldman', 'Spearman', 'Crossbowman'], schools: ['shieldwall', 'phalanx', 'crossbow', 'berserk', 'soul'],
+    // 標槍（全軍齊射再衝鋒）是槍陣「推進」的招式：槍陣第一張學會槍兵，同時學會標槍
+    cards: ['Shieldman', 'Spearman', 'Crossbowman'], schools: ['shieldwall', 'phalanx', 'crossbow', 'berserk', 'soul'], ultSchool: 'phalanx',
     schoolLearn: {
         berserk: { name: '狂怒', text: `受傷、砍怪累積怒氣，滿了狂怒 ${WARRIOR.berserkTime} 秒：大劍整圈砍、受傷 -${pct(1 - WARRIOR.berserkTaken)}，之後虛脫 ${WARRIOR.exhaustTime} 秒` },
     },

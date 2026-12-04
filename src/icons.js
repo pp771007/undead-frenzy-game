@@ -988,10 +988,6 @@ export const ICON_BODIES = {
     might: `<rect x="16" y="22" width="34" height="26" rx="8" fill="#f1ead6"/><path d="M24 22 L24 32 M32 22 L32 32 M40 22 L40 32" stroke-width="3"/>
         <path d="M18 36 C8 36 8 24 18 24" fill="#f1ead6"/><rect x="22" y="48" width="22" height="12" fill="#7e57c2"/>
         <path d="M10 10 L16 16 M32 3 L32 12 M54 10 L48 16" stroke="#ffd54f" stroke-width="3.5"/>`,
-    // 大招冷卻：紫色爆光前的沙漏
-    ultMastery: `<path d="${starPath(32, 32, 30, 21, 10)}" fill="#c06bf5"/>
-        <path d="M20 10 L44 10 L44 14 C44 24 36 28 36 32 C36 36 44 40 44 50 L44 54 L20 54 L20 50 C20 40 28 36 28 32 C28 28 20 24 20 14 Z" fill="#f1ead6"/>
-        <path d="M24 50 L40 50 L32 42 Z M26 16 L38 16 L32 24 Z" fill="#ffd54f" stroke="none"/>`,
     // 永久強化「補兵速度」（陣亡的兵補得更快）：骷髏從召喚陣裡冒出來，兩側往上的箭頭
     summonRefill: `<ellipse cx="32" cy="50" rx="27" ry="10" fill="#4527a0"/><ellipse cx="32" cy="50" rx="18" ry="6" fill="#b388ff" stroke-width="2.5"/>
         <path d="M32 13 C23 13 18 19 18 27 C18 32 20 35 23 37 L23 46 L41 46 L41 37 C44 35 46 32 46 27 C46 19 41 13 32 13 Z" fill="#f1ead6"/>

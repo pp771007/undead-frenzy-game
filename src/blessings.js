@@ -303,16 +303,18 @@ export function schoolGrowthMult(key) {
 export function unitGainText(id) {
     if (!classDef().cardGrowth) return '';
     const s = BLESSINGS[id].school, ult = classDef().ultimate, growth = schoolGrowthOf(s);
-    // 學會大招的那一張：比例類還不算（見 schoolGrowthStacks），只寫學會什麼和血量
-    // 學會大招的那一張還不算成長（見 schoolGrowthStacks）
-    if (s === classDef().ultSchool && !hasUlt()) return `學會${ult.name}：${ultEffectText(ult)}`;
-    const learn = schoolLearnOf(s);
-    if (learn && !schoolLearned(s)) return `學會${learn.name}：${learn.text}`;
+    // 第一張是學會東西的那張（那一派的招式、帶的兵，可能兩樣都有：戰士槍陣學會槍兵和標槍），還不算成長（見 schoolGrowthStacks）
+    const learn = schoolLearnOf(s), type = unitOfSchool(s);
+    if (!schoolLearned(s)) {
+        const parts = [];
+        if (s === classDef().ultSchool) parts.push(`學會${ult.name}：${ultEffectText(ult)}`);
+        if (learn) parts.push(`學會${learn.name}：${learn.text}`);
+        if (type) parts.push(`學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} 隻`);
+        if (parts.length) return parts.join('<br>');
+    }
     if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).join('，');
-    const type = unitOfSchool(s);
     if (!type) return '';
     const U = UNIT_TYPES[type], n = unitStacks(type);
-    if (n === 0) return `學會${U.name}，最多 ${summonCap(type, 1)} 隻`;
     const what = U.cfg().baseAttack > 0 ? '攻擊血量' : '爆炸血量';
     return `${U.name} ${summonCap(type, n)}→${summonCap(type, n + 1)} 隻、${what} +${pct(SUMMON_STAT_STEP)}`;
 }
