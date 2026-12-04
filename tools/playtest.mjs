@@ -179,6 +179,10 @@ await page.evaluate(() => {
         const BOT_FINISH_DIST = 110;
         // 德魯伊：沒有要閃的東西時，離林地（最近一棵橡樹）超過這麼遠就走回去
         const BOT_GROVE_RETURN = 110, BOT_GROVE_LURE = 15;
+        // 守著一個地方打、或一直風箏的職業（精靈、德魯伊、吸血鬼）身邊 BOT_PILE_SAFE 內沒有怪時，去撿 BOT_PILE_SEEK 內最划算的一堆經驗
+        // （那堆附近 BOT_PILE_CLUSTER 內的總經驗 ÷ 距離，值 BOT_PILE_WORTH 級以上、堆旁 BOT_PILE_CLEAR 內沒有怪）。休息只有 3 秒撿不完，真人會趁空檔走過去；
+        // 不撿的話第 24 波只有 25～30 級（戰士、武僧 35 級以上）、地上留三千到七千經驗，吞魂者吃到五倍血（德魯伊狼群卡在第 23 波）
+        const BOT_PILE_CLASS = { elf: true, druid: true, vampire: true }, BOT_PILE_SAFE = 130, BOT_PILE_SEEK = 400, BOT_PILE_CLUSTER = 80, BOT_PILE_CLEAR = 90, BOT_PILE_WORTH = 0.3;
         // 躲在大軍裡的職業：打仗時沒事做就在原地附近繞小圈（真人是 Z 字走位），一直在動但不走遠。
         // 刺客標的是出手前那一刻主角站的位置，站著不動就一定被刺中；繞圈的話出手時早就走開了，大軍也跟得上
         const BOT_ORBIT = { necro: true, vampire: true };
@@ -311,6 +315,20 @@ await page.evaluate(() => {
                                 const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
                                 if (nd > (warMain === 'shieldwall' ? BOT_WALL_HOLD : BOT_SPEAR_HOLD)) { hx = ux; hy = uy; } else hold = true;
                             }
+                        }
+                    }
+                    if (BOT_PILE_CLASS[runClass()] && !hold && Math.hypot(hx, hy) < 0.1 && gameState.orbs.length) {
+                        const live = gameState.monsters.filter(m => m.isAlive && !m.stealthed);
+                        if (!live.some(m => distanceSq(m.pos, p.pos) < BOT_PILE_SAFE * BOT_PILE_SAFE)) {
+                            let pile = null, pv = 0, pw = 0;
+                            for (const o of gameState.orbs) {
+                                const d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y);
+                                if (d > BOT_PILE_SEEK) continue;
+                                let v = 0;
+                                for (const q of gameState.orbs) if (Math.abs(q.pos.x - o.pos.x) < BOT_PILE_CLUSTER && Math.abs(q.pos.y - o.pos.y) < BOT_PILE_CLUSTER) v += q.value;
+                                if (v / (d + 40) > pv && !live.some(m => distanceSq(m.pos, o.pos) < BOT_PILE_CLEAR * BOT_PILE_CLEAR)) { pv = v / (d + 40); pw = v; pile = o; }
+                            }
+                            if (pile && pw >= BOT_PILE_WORTH * xpToNext(gameState.heroLevel)) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
                         }
                     }
                     const vampMain = runClass() === 'vampire' ? (B.focus || VAMP_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
