@@ -623,16 +623,18 @@ function rogueKnives(p, dt) {
     if (bl('shadowKnife')) shadowVolley();
     Sfx.play('mageBolt');
 }
+// 一般的處決門檻（不含死亡宣告）：低於最大血量的這個比例，飛刀一碰就處決
+function baseExecute() { return ROGUE.execute + blessVal('executeUp'); }
 function executeThreshold(m) {
     const boss = isBoss(m);
-    let th = boss ? 0 : ROGUE.execute + blessVal('executeUp');
+    let th = boss ? 0 : baseExecute();
     if (bl('deathMark') && rogueState().targets.includes(m)) th = Math.max(th, boss ? DEATH_MARK.boss : DEATH_MARK.hp);
     return th;
 }
 // 飛刀（含斷魂刀、回旋飛刀、連環處決的刀）打中之後：處決、上毒
 function knifeHit(m) {
     if (m.isAlive && m.currentHealth < m.maxHealth * executeThreshold(m)) {
-        const marked = rogueState().targets.includes(m), big = isBoss(m) || (marked && m.currentHealth >= m.maxHealth * (ROGUE.execute + blessVal('executeUp')));
+        const marked = rogueState().targets.includes(m), big = isBoss(m) || (marked && m.currentHealth >= m.maxHealth * baseExecute());
         if (m.isElite) gameState.run.flags.rogueExecElite = true;
         const x = m.pos.x, y = m.pos.y;
         m.takeDamage(m.currentHealth * 10 + 1);

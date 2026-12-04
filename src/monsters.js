@@ -346,12 +346,14 @@ export class Monster extends GameObject {
         this.attackCooldown = 1.0 / this.attackSpeed;
     }
 
+    // 我方打出 amount 時這隻怪實際扣多少（takeDamage 用；首領要先知道會不會打穿階段門檻也用這個）
+    dealtDamage(amount, cut = shieldWallCut(this)) { return amount * metaMult('might') * (1 - cut); }
     takeDamage(amount) {
         if (!this.isAlive) return;
         // 打在怪身上的傷害都是我方造成的：局外的「全軍傷害」與骨盾衛兵的盾陣都在這裡統一算，主角、召喚物、大招、反傷都算
         const cut = shieldWallCut(this);
         if (cut > 0 && gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, SHIELD_WALL_SPARK, 2, 50, 0.2, 2);
-        this.currentHealth -= amount * metaMult('might') * (1 - cut);
+        this.currentHealth -= this.dealtDamage(amount, cut);
         this.currentHealth = Math.max(0, Math.round(this.currentHealth));
         this.hitFlash = CONFIG.visuals.hitFlashDuration;
         Sfx.play('hit');
