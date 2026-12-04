@@ -70,7 +70,7 @@ CONFIG.sacredOak = {
 };
 CONFIG.wolf = {
     ...BEAST_COMMON, type: 'Wolf', imageName: 'druid_wolf', color: '#90A4AE', radius: 10, imgScaleMultiplier: 3.3,
-    baseHealth: 70, baseAttack: 19, attackRange: 24, attackSpeed: 1.3, moveSpeed: 125, upgradeBonus: 0.3,
+    baseHealth: 70, baseAttack: 24, attackRange: 24, attackSpeed: 1.3, moveSpeed: 125, upgradeBonus: 0.3,
 };
 CONFIG.bear = {
     ...BEAST_COMMON, type: 'Bear', imageName: 'druid_bear', color: '#795548', radius: 13, imgScaleMultiplier: 3.6,
