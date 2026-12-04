@@ -215,7 +215,9 @@ export function syncUnitLevels() {
 
 // ---------- 召喚卡：選一次就自動生產，之後每多一張，隻數上限變大、補得更快 ----------
 // 兵陣亡了會自己補回來：玩家不用盯著補兵，專心走位與選卡。一定要有上限：只有「每幾秒生一隻」的話，疊到後期兵無限多、畫面卡、怪也追不上。
-// 各兵種的數字寫在 UNIT_TYPES 的 card（沒寫照 SUMMON_CARD_DEFAULT）：cap 第一張的上限、capPer 之後每張多幾隻、every 第一張每幾秒補一隻
+// 各兵種的數字寫在 UNIT_TYPES 的 card（沒寫照 SUMMON_CARD_DEFAULT）：cap 第一張的上限、capPer 之後每張多幾隻、every 第一張每幾秒補一隻。
+// capAccel：每多一張，「每張多幾隻」再加這麼多（越後面的卡給越多隻）。亡靈法師三種兵一路平均給的話，
+// 亂選三派各 9 張的兵數加起來跟專心一派 20 張一樣多，兵牆一樣厚：亂選過關 6/12，改成越後面給越多後 2/12（專心三種兵 9/9）
 export const UNIT_SCHOOL = 'unit';
 const SUMMON_CARD_DEFAULT = { cap: 3, capPer: 2, every: 4 };
 const SUMMON_EVERY_STACK = 0.88;   // 每多一張，補兵間隔乘這個
@@ -230,9 +232,10 @@ export function unitStacks(type) {
 export function unitOfSchool(s) {
     return classDef().cards.find(t => UNIT_TYPES[t].school === s && !UNIT_TYPES[t].upgradeOnly) || null;
 }
+const CAP_EPS = 1e-9;   // capPer、capAccel 是小數，加總剛好是整數時別被浮點誤差少算一隻
 function summonCardDef(type) { return { ...SUMMON_CARD_DEFAULT, ...(UNIT_TYPES[type].card || {}) }; }
 export function summonCap(type, n) {
-    const d = summonCardDef(type), c = d.cap + d.capPer * (n - 1), mod = UNIT_TYPES[type].capMod;
+    const d = summonCardDef(type), k = n - 1, c = Math.floor(d.cap + d.capPer * k + (d.capAccel || 0) * k * (k - 1) / 2 + CAP_EPS), mod = UNIT_TYPES[type].capMod;
     return (mod ? mod(c) : c) * (bl('armyBoundless') ? ARMY_BOUNDLESS_MULT : 1);
 }
 // 成長全看卡片的職業一個流派會疊到十幾層（召喚卡最多 8 張），補兵間隔每層縮得少一點
@@ -315,8 +318,10 @@ export function unitGainText(id) {
     }
     if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).join('，');
     if (!type) return '';
-    const U = UNIT_TYPES[type], n = unitStacks(type);
-    return `${U.name} ${summonCap(type, n)}→${summonCap(type, n + 1)} ${unitMeasure(type)}、${U.statName || UNIT_STAT_NAME} +${pct(SUMMON_STAT_STEP)}`;
+    const U = UNIT_TYPES[type], n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
+    const stat = `${U.statName || UNIT_STAT_NAME} +${pct(SUMMON_STAT_STEP)}`;
+    // 越後面給越多隻（capAccel）的兵，前幾張可能不多一隻：只寫有變的那項，不寫「3→3 隻」
+    return now === next ? `${U.name}${stat}` : `${U.name} ${now}→${next} ${unitMeasure(type)}、${stat}`;
 }
 const UNIT_STAT_NAME = '攻擊血量', UNIT_MEASURE = '隻';
 function unitMeasure(type) { return UNIT_TYPES[type].measure || UNIT_MEASURE; }
