@@ -44,7 +44,7 @@ const VAMPIRE = {
     // 轉化：打倒的怪站起來的機率（入夜 ×nightConvert）；眷屬上限看眷屬卡（UNIT_TYPES.Thrall.card）
     convertChance: 0.08, nightConvert: 1.5, convertRange: 170,
     // 血月（月夜派第一張學會）：立刻入夜 duration 秒，全軍狂暴、飛刃吸血 ×leechMult、飛刃與撕咬傷害 ×heroMult
-    bloodMoon: { cooldown: 26, duration: 10, leechMult: 3, heroMult: 2.5 },
+    bloodMoon: { cooldown: 20, duration: 10, leechMult: 3, heroMult: 2.5 },
 };
 
 OPTIONAL_ART.vampire = 'vampire.webp';
@@ -61,7 +61,7 @@ const THRALL_COMMON = {
     upgradeBonus: 0.15, projectileSpeed: 300, projectileRadius: 4, projectileColor: VAMP_ATTACK_COLOR, boltStyle: 'nightblade',
 };
 // 生前的血量、攻擊乘上這個倍數（怪的基礎值是給「一大群」用的，眷屬一隻要頂一隻）；沒有攻擊力的怪（巫醫、血瞳）給 minAtk
-const THRALL_HP_MULT = 7, THRALL_ATK_MULT = 4, THRALL_MIN_HP = 56, THRALL_MIN_ATK = 10;
+const THRALL_HP_MULT = 7, THRALL_ATK_MULT = 3.5, THRALL_MIN_HP = 56, THRALL_MIN_ATK = 9;
 const THRALL_RANGED_RANGE = 150;
 // 眷屬保留原本的能力：照怪的種類分幾種打法（沒列到的：射程夠遠就是遠程，其他近戰）
 const THRALL_ARCHE = { WitchDoctor: 'mender', GravePriest: 'mender', Bloater: 'bomber', CorpseWorm: 'burrower', BloodEye: 'ranged', Spitter: 'ranged' };
