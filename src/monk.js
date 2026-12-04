@@ -14,7 +14,6 @@ import { spawnFloatText, spawnParticles } from './fx.js';
 import { CONFIG } from './config.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
-import { drawDazeStars } from './monsters.js';
 import { SHAPE_OUTLINE } from './projectiles.js';
 import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -312,7 +311,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
-        fists: [], flying: [], images: [], imageDist: 0, dashes: [], trail: [], clones: [], waves: [], stunned: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0,
+        fists: [], flying: [], images: [], imageDist: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
@@ -375,7 +374,6 @@ function monkUpdate(dt) {
     updateClones(dt, p);
     updateBulldoze(p, moving);
     updateQiWaves(dt);
-    updateStunned();
     k.lastX = p.pos.x; k.lastY = p.pos.y;
 }
 
@@ -655,13 +653,6 @@ const BULL_GLOW_TIME = 0.3;
 function stunMonster(m, t, hit) {
     if (isBoss(m)) { m.takeDamage(hit * t); return; }
     m.stun(t);
-    const k = monkState(), cur = k.stunned.find(s => s.m === m);
-    if (cur) cur.until = Math.max(cur.until, worldTime + t);
-    else k.stunned.push({ m, until: worldTime + t });
-}
-function updateStunned() {
-    const k = monkState();
-    for (let i = k.stunned.length - 1; i >= 0; i--) if (!k.stunned[i].m.isAlive || k.stunned[i].until <= worldTime) k.stunned.splice(i, 1);
 }
 // 金鐘罩：手上的金鐘擋下一次傷害，碎掉的一口一口長回來
 function updateGoldBells(dt) {
@@ -1758,7 +1749,6 @@ function drawMonkWorld(ctx) {
     if (p && p.isAlive && bl('bulldoze') && k.moving) drawBullHead(ctx, k, p);
     for (const d of k.dragons) drawDragon(ctx, d);
     for (const f of k.fists) if (inView(f)) drawFist(ctx, f);
-    for (const s of k.stunned) if (inView(s.m.pos)) drawDazeStars(ctx, s.m);
     // 十八羅漢：圍成一圈，每一輪一起往圈裡出拳（往中間探一下）
     if (k.arhatT > 0 && images.arhat) {
         const A = MONK.arhats, img = images.arhat, w = 26, h = w * img.naturalHeight / img.naturalWidth;

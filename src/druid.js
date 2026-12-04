@@ -23,7 +23,6 @@ import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, unitCardMult } from './blessings.js';
-import { drawDazeStars } from './monsters.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -309,7 +308,7 @@ CLASSES.druid = {
 
 // fest：這一波的節氣（FESTIVALS 的索引）；planted：玩家自己種了幾棵（不含開局那棵）；tripped／hugged：被撲倒、熊抱按住的怪（畫星星、熊掌用）
 function newDruidState() {
-    return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, tripped: [], hugged: [],
+    return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, hugged: [],
         patches: [], sickles: [], boostWave: -1, evergreen: 0, oakLostThisWave: false, planted: 0, oakSeq: 0, henge: null, greenLive: 0 };
 }
 function druidState() { return gameState.druid || (gameState.druid = newDruidState()); }
@@ -421,7 +420,7 @@ function druidUpdate(dt) {
     const shade = blessVal('oakHeal');
     if (shade > 0 && oaks().some(o => distanceSq(o.pos, p.pos) <= OAK_HEAL_RADIUS * OAK_HEAL_RADIUS)) p.heal(p.maxHealth * shade * dt);
     // 撲倒、熊抱：暈完就不畫
-    for (const list of [d.tripped, d.hugged]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].m.isAlive || list[i].until <= worldTime) list.splice(i, 1);
+    for (let i = d.hugged.length - 1; i >= 0; i--) if (!d.hugged[i].m.isAlive || d.hugged[i].until <= worldTime) d.hugged.splice(i, 1);
     // 狼王：每秒重排一次（照加入順序，前面那幾隻當王）
     d.kingT -= dt;
     if (d.kingT <= 0) {
@@ -743,7 +742,6 @@ function drawDruidGround(ctx) {
 }
 function drawDruidWorld(ctx) {
     const d = druidState();
-    for (const s of d.tripped) if (inView(s.m.pos)) drawDazeStars(ctx, s.m);
     for (const s of d.hugged) if (inView(s.m.pos)) drawHugPaw(ctx, s);
     if (bl('wolfMark')) for (const m of gameState.monsters) if (m.isAlive && m.preyUntil > worldTime && inView(m.pos)) drawPreyMark(ctx, m);
     for (const s of gameState.summons) if (s.isAlive && s.sleepT > 0 && inView(s.pos)) drawSleepZ(ctx, s);
@@ -956,10 +954,10 @@ function drawStonehenge(ctx) {
 }
 
 // ---------- 雙流派「熊之林」：站在橡樹旁的熊比較硬 ----------
-// ---------- 狼群、巨熊的控制：撲倒、熊抱都是暈（Monster.stun），各自記一份清單畫外觀 ----------
-function dazeMonster(list, m, t) {
-    m.stun(t);
-    const cur = list.find(s => s.m === m);
+// ---------- 熊抱：暈（Monster.stun）但不畫星星，記一份清單畫按在頭上的熊掌 ----------
+function hugMonster(m, t) {
+    m.stun(t, { stars: false });
+    const list = druidState().hugged, cur = list.find(s => s.m === m);
     if (cur) cur.until = Math.max(cur.until, worldTime + t);
     else list.push({ m, until: worldTime + t, t0: worldTime });
 }
@@ -1253,7 +1251,7 @@ class SacredOak extends SummonUnit {
         monsterGrid.forEachInRadius(this.pos, reach + OAK_ROOTS.pad, m => {
             if (!m.isAlive || m.target !== this || m instanceof BossMonster || m.oakRootFree > worldTime) return;
             if (distanceSq(m.pos, this.pos) > (reach + m.radius + Math.sqrt(m.attackRangeSq)) ** 2) return;
-            m.stun(t);
+            m.stun(t, { stars: false });
             m.oakRootFree = worldTime + t + OAK_ROOTS.immune;
             showVines(m, t);
         });
@@ -1372,7 +1370,7 @@ class Beast extends SummonUnit {
     attackTarget() {
         const t = this.target;
         if (!t || !t.isAlive) return;
-        const d = druidState(), type = this.config.type;
+        const type = this.config.type;
         let dmg = this.attack * groveMult(this.pos) * (1 + festivalStrength('beltane') * FEST_BELTANE_DMG);
         if (type === 'Wolf') {
             let pack = 0;
@@ -1397,11 +1395,11 @@ class Beast extends SummonUnit {
         if (type === 'Wolf') {
             this.bites++;
             // 撲倒：每咬幾口撲倒一次
-            if (bl('wolfTrip') && small && t.isAlive && this.bites % wolfTripBites() === 0) dazeMonster(d.tripped, t, WOLF_TRIP.time);
+            if (bl('wolfTrip') && small && t.isAlive && this.bites % wolfTripBites() === 0) t.stun(WOLF_TRIP.time);
             // 狼王咬誰，身邊的狼都跟著咬
             if (this.king) summonGrid.forEachInRadius(this.pos, RES_KING_RADIUS, s => { if (s !== this && s.isAlive && s instanceof Wolf && !s.king && s.target !== t && t.isAlive) s.target = t; });
         }
-        if (type === 'Bear' && bl('bearHug') && t.isAlive && !(t instanceof BossMonster)) dazeMonster(d.hugged, t, bearHugTime());
+        if (type === 'Bear' && bl('bearHug') && t.isAlive && !(t instanceof BossMonster)) hugMonster(t, bearHugTime());
         if (type === 'Bear' && bl('bearSwipe')) {
             const rSq = BEAR_CLEAVE_RADIUS * BEAR_CLEAVE_RADIUS, share = blessVal('bearSwipe');
             monsterGrid.forEachInRadius(t.pos, BEAR_CLEAVE_RADIUS, m => { if (m !== t && m.isAlive && distanceSq(m.pos, t.pos) <= rSq) m.takeDamage(dmg * share); });

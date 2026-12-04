@@ -17,7 +17,7 @@ import { CONFIG } from './config.js';
 import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster } from './bosses.js';
-import { Monster, drawDazeStars } from './monsters.js';
+import { Monster } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -449,7 +449,7 @@ CLASSES.warrior = {
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], feared: [], stunned: [] };
+        shots: [], feared: [] };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 function troopCount() { return classDef().cards.reduce((n, t) => n + gameState.units[t].count, 0); }
@@ -468,9 +468,6 @@ function stunMonster(m, t, hit) {
     if (!m.isAlive) return;
     if (isBoss(m)) { m.takeDamage(hit * t); return; }
     m.stun(t);
-    const w = warState(), cur = w.stunned.find(s => s.m === m);
-    if (cur) cur.until = Math.max(cur.until, worldTime + t);
-    else w.stunned.push({ m, until: worldTime + t });
 }
 // 雙流派「盾怒」：盾兵擋下一下，一顆橘色怒火從盾飛回戰士身上
 function shieldFury(s) {
@@ -533,7 +530,6 @@ function warriorUpdate(dt) {
     if (bl('ballista')) { w.ballistaT -= dt; if (w.ballistaT <= 0 && fireBallista(p, w)) w.ballistaT = BALLISTA.every; }
     updateShots(dt);
     updateFeared();
-    for (let i = w.stunned.length - 1; i >= 0; i--) if (!w.stunned[i].m.isAlive || w.stunned[i].until <= worldTime) w.stunned.splice(i, 1);
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -1265,7 +1261,6 @@ function drawWarriorWorld(ctx) {
     const w = warState(), p = gameState.player;
     drawScorpioPins(ctx);
     if (rareLv('shieldwall') >= 1 && w.still) drawTestudoRoof(ctx);
-    for (const s of w.stunned) if (inView(s.m.pos)) drawDazeStars(ctx, s.m);
     for (const f of w.feared) if (inView(f.m.pos)) drawFear(ctx, f.m);
     if (bl('wallSpikes')) drawShieldSpikes(ctx);
     drawDashingSpears(ctx);
