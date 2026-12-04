@@ -270,7 +270,10 @@ export function loadGameState() {
         gameState.banished = loadedState.banished ?? [];
         gameState.revivesLeft = loadedState.revivesLeft ?? metaVal('revive');
         gameState.rerollsLeft = loadedState.rerollsLeft ?? REROLLS_PER_RUN + metaVal('freeReroll');
-        gameState.pendingDraft = loadedState.pendingDraft ?? null;
+        // 等著選的那組也一樣：拿掉的祝福留在選項裡，抽卡畫面一畫就出錯
+        const draft = loadedState.pendingDraft ?? null;
+        if (draft) draft.options = draft.options.filter(id => BLESSINGS[id]);
+        gameState.pendingDraft = draft && draft.options.length ? draft : null;
         gameState.extraDrafts = loadedState.extraDrafts ?? 0;
         gameState.extraBossDrafts = loadedState.extraBossDrafts ?? 0;
         gameState.tierDrafts = loadedState.tierDrafts ?? [];

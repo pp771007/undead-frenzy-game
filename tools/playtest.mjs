@@ -17,9 +17,10 @@ const URL = process.argv[2];
 const POLICY = process.argv[3] || 'human';
 const TAG = process.argv[4] || '-';
 const CLASS = process.argv[5] || 'necro';
-// 環境變數 PICK=smart|random|first：祝福怎麼挑（見迴圈裡的說明）；META=zero|half|max：開局的局外強化（half = 數值類各買一半、一次買斷的不買）
+// 環境變數 PICK=smart|random|first：祝福怎麼挑（見迴圈裡的說明）；META=0～1 或 zero|half|max：開局的局外強化花掉全部點滿總價的幾成（見下面買的方式）
 const PICK = process.env.PICK || 'smart';
 const META = process.env.META || 'zero';
+const META_SET = process.env.META_SET || '';
 // FOCUS=流派 id：只走這個流派（量「每個流派單獨走能不能過」）。這個流派的卡（含傳說）先拿，沒有才照 smart 挑
 const FOCUS = process.env.FOCUS || '';
 // CURSE=數字：開局選的詛咒等級（量「後期再難一點，哪些打法還撐得住」）
@@ -44,17 +45,35 @@ page.on('pageerror', e => console.log('PAGEERROR', e.message));
 await page.goto(URL);
 await page.waitForFunction(() => typeof appScreen !== 'undefined' && appScreen === 'title', null, { timeout: 30000 });
 
-await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
+await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless]) => {
     stopGameLoop();
     meta.tutorialDone = true; Sfx.play = () => {};
     // 直接把那個職業的解鎖條件打開
     if (CLASSES[cls].unlock) meta.achv[CLASSES[cls].unlock] = true;
     meta.classSel = cls;
-    const metaLvOf = (m) => metaLvl === 'max' ? m.max : metaLvl === 'half' && m.max > 1 ? Math.round(m.max / 2) : 0;
-    for (const id in META_UPGRADES) meta.upgrades[id] = metaLvOf(META_UPGRADES[id]);
     const classDefs = CLASSES[cls].metaUpgrades || {};
     meta.classUpgrades[cls] = {};
-    for (const id in classDefs) meta.classUpgrades[cls][id] = metaLvOf(classDefs[id]);
+    for (const id in META_UPGRADES) meta.upgrades[id] = 0;
+    for (const id in classDefs) meta.classUpgrades[cls][id] = 0;
+    // META=0～1：花掉「通用＋這個職業全部點滿的總價」的這個比例，像真人一樣每次買最便宜的下一級（第 n 級價格 costBase × n）。
+    // 量「點了多少撐得到第幾波」；zero = 0、max = 1
+    const frac = { zero: 0, half: 0.5, max: 1 }[metaLvl] ?? +metaLvl;
+    if (!(frac >= 0 && frac <= 1)) throw new Error(`META=${metaLvl} 要是 0～1 或 zero、half、max`);
+    const slots = [...Object.entries(META_UPGRADES).map(([id, m]) => ({ lv: meta.upgrades, id, m })), ...Object.entries(classDefs).map(([id, m]) => ({ lv: meta.classUpgrades[cls], id, m }))];
+    const fullCost = slots.reduce((a, s) => a + s.m.costBase * s.m.max * (s.m.max + 1) / 2, 0);
+    let budget = fullCost * frac + 1e-6;
+    for (;;) {
+        const open = slots.filter(s => s.lv[s.id] < s.m.max).sort((a, b) => a.m.costBase * (a.lv[a.id] + 1) - b.m.costBase * (b.lv[b.id] + 1));
+        if (!open.length || open[0].m.costBase * (open[0].lv[open[0].id] + 1) > budget) break;
+        budget -= open[0].m.costBase * (open[0].lv[open[0].id] + 1);
+        open[0].lv[open[0].id]++;
+    }
+    // META_SET=id:級數,…：買完之後再指定某幾項的級數（max = 點滿）。量單項的價值：META=0 META_SET=might:max（只點這一項）、META=1 META_SET=might:0（只少這一項）
+    for (const pair of metaSet.split(',').filter(Boolean)) {
+        const [id, v] = pair.split(':'), s = slots.find(x => x.id === id);
+        if (!s) throw new Error(`META_SET 的 ${id} 不是通用或這個職業的局外強化`);
+        s.lv[id] = v === 'max' ? s.m.max : +v;
+    }
     meta.curseUnlocked = meta.curseSelected = curse;
     // 買了放逐格就用：專心走一條路的話，放逐別的流派的普通卡（真人會把用不到的先放逐，讓自己的卡更常出現）
     const banSlots = meta.upgrades.banish || 0;
@@ -84,7 +103,8 @@ await page.evaluate(([policy, cls, pick, metaLvl, focus, curse, endless]) => {
         if (lost > 0) B.hits.push([B.t, type === 'Boss' ? `Boss:${source.lastMove || 'melee'}` : type, lost]);
         return ret;
     };
-}, [POLICY, CLASS, PICK, META, FOCUS, CURSE, ENDLESS]);
+}, [POLICY, CLASS, PICK, META, META_SET, FOCUS, CURSE, ENDLESS]);
+console.log('META', JSON.stringify(await page.evaluate(() => ({ ...meta.upgrades, ...meta.classUpgrades[meta.classSel] }))));
 
 // BAN=流派 id：這個流派的卡（含稀有、傳說、牽涉它的雙流派）整局都不出。量「亂選能過是不是靠某一派在撐」
 if (process.env.BAN) await page.evaluate((ban) => {
@@ -154,7 +174,7 @@ await page.evaluate(() => {
                     const f = opts.find(id => inFocus(id) && BLESSINGS[id].legendary) || opts.find(inFocus);
                     if (f) { pickBlessing(f); return null; }
                     // 三張都不是自己在走的流派：有重抽就重抽（真人會這樣用）
-                    if (gameState.rerollsLeft > 0 && !gameState.pendingDraft.firstUnit && !gameState.pendingDraft.picked) { rerollDraft(); return null; }
+                    if (gameState.rerollsLeft > 0 && !gameState.pendingDraft.firstUnit) { rerollDraft(); return null; }
                 }
                 const leg = opts.find(id => BLESSINGS[id].legendary);
                 if (B.pick === 'random') { pickBlessing(opts[Math.floor(Math.random() * opts.length)]); return null; }

@@ -113,9 +113,8 @@ export const BLESSINGS = {
     // ---- 雙流派傳說 ----
     ghostfireBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '冥火骨兵', legendary: true, max: 1, per: GHOSTFIRE_SHARE, desc: b => `怨靈光環裡的骷髏，每一擊都炸開一圈（${pct(b.per)} 傷害）` },
     wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
-    // 雙重祝福：拿卡速度直接翻倍，兩條流派能一起走，每局組合更不一樣。不靠兵、不靠大招，七個職業拿到都有用。
-    // 在選卡畫面裡拿到它，同一組就能馬上再拿一張（選了立刻看得到）
-    doubleDraft: { school: 'soul', name: '雙重祝福', legendary: true, max: 1, per: 2, desc: b => `每次選祝福都能拿 ${b.per} 張` },
+    // 不做「每次選祝福拿兩張」這類加張數的卡：一局拿幾張是流派張數（SCHOOL_SLOTS）的前提，
+    // 拿卡翻倍時每派都塞得滿，亂選、局外不點也過得了（自動遊玩：局外不點贏的局全是靠它）
     soulShock: { school: 'soul', name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，身邊炸一圈靈魂衝擊，削掉怪 ${pct(SOUL_SHOCK_HP)} 血（首領 ${pct(SOUL_SHOCK_BOSS_HP)}）` },
 };
 // 震波第一層的暈眩秒數，之後每層多 BLESSINGS.novaPush.per 秒
