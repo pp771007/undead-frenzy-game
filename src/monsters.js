@@ -16,7 +16,7 @@ import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_A
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
-import { CRYSTALS_PER_THIEF, MONSTER_ATK_MULT, MONSTER_ATK_RAMP, MONSTER_HP_MULT, MONSTER_HP_RAMP, lateRamp, metaVal, monsterRamp, stats } from './meta.js';
+import { CRYSTALS_PER_THIEF, MONSTER_ATK_MULT, MONSTER_ATK_PIVOT, MONSTER_ATK_RAMP, MONSTER_HP_MULT, MONSTER_HP_PIVOT, MONSTER_HP_RAMP, lateRamp, metaMult, metaVal, monsterRamp, stats } from './meta.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getAffixOrbSprite, getEmberSprite, getGlowSprite } from './sprites.js';
@@ -135,8 +135,8 @@ export class Monster extends GameObject {
         }
         const cm = runMods();
         const late = lateRamp(waveNumber);
-        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * MONSTER_HP_MULT * late);
-        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * MONSTER_ATK_MULT * late;
+        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * monsterRamp(waveNumber, MONSTER_HP_PIVOT) * MONSTER_HP_MULT * late);
+        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * monsterRamp(waveNumber, MONSTER_ATK_PIVOT) * MONSTER_ATK_MULT * late;
         this.baseMoveSpeed *= cm.speedMult;
         this.moveSpeed = this.baseMoveSpeed;
         this.currentHealth = this.maxHealth;
@@ -345,7 +345,7 @@ export class Monster extends GameObject {
         // 打在怪身上的傷害都是我方造成的：局外的「全軍傷害」與骨盾衛兵的盾陣都在這裡統一算，主角、召喚物、大招、反傷都算
         const cut = shieldWallCut(this);
         if (cut > 0 && gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, SHIELD_WALL_SPARK, 2, 50, 0.2, 2);
-        this.currentHealth -= amount * (1 + metaVal('might')) * (1 - cut);
+        this.currentHealth -= amount * metaMult('might') * (1 - cut);
         this.currentHealth = Math.max(0, Math.round(this.currentHealth));
         this.hitFlash = CONFIG.visuals.hitFlashDuration;
         Sfx.play('hit');

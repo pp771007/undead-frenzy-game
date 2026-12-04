@@ -17,7 +17,7 @@ import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
 import { showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getVisualEffectFromPool } from './classes.js';
-import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, metaVal, stats } from './meta.js';
+import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, metaMult, stats } from './meta.js';
 import { ExplosionEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -156,7 +156,7 @@ export class BossMonster extends Monster {
         if (this.breakT > 0) amount *= BOSS_FIGHT.breakMult;
         // 一次只能打掉一階：打到門檻就停住、換階段
         const floor = this.phase <= BOSS_FIGHT.phases.length ? this.maxHealth * BOSS_FIGHT.phases[this.phase - 1] : 0;
-        if (floor > 0 && this.currentHealth - amount * (1 + metaVal('might')) <= floor) {
+        if (floor > 0 && this.currentHealth - amount * metaMult('might') <= floor) {
             this.currentHealth = Math.round(floor);
             this.hitFlash = CONFIG.visuals.hitFlashDuration;
             this.nextPhase();

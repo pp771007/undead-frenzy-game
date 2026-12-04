@@ -21,7 +21,7 @@ import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
-import { classMeta, stats } from './meta.js';
+import { classMeta, growHeroMaxHp, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -227,10 +227,7 @@ CLASSES.monk = {
     // 硬功每張卡加血：拿到當下就加上去、補滿那一截
     onPick: (id) => {
         const gain = BLESSINGS[id].school === 'hardstyle' ? growthHpGain() : 0;
-        if (gain <= 0) return;
-        const p = gameState.player;
-        p.maxHealth += gain;
-        p.currentHealth += gain;
+        if (gain > 0) growHeroMaxHp(gain);
     },
     onWaveStart: () => {
         const k = monkState();
