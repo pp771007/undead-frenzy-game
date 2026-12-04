@@ -31,7 +31,7 @@ const ELF = {
     baseHealth: 70,
     moveSpeed: 100,
     // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
-    // 不跟著波數長：長弓（arrowPower）、陷阱（trapArrow）、打帶跑（backArrow，只算回頭射的箭）各自一條成長，箭的傷害取最高的那條（arrowMult）
+    // 不跟著波數長：長弓（arrowPower）、陷阱（trapArrow）、打帶跑（backArrow，只算移動中射的箭）各自一條成長，箭的傷害取最高的那條（arrowMult）
     bow: { range: 250, interval: 0.75, damage: 15, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
     // 邊退邊射：箭的方向跟移動方向的夾角餘弦小於 backDot 就算朝後，傷害 ×backMult。
     // 0 = 夾角超過 90 度就算：-0.3 的時候主角比首領快、退到射程邊緣就變成繞圈，繞圈射的是側面，一場首領戰 160 支箭只有 11 支算回頭射
@@ -98,7 +98,7 @@ Object.assign(BLESSINGS, {
     iceArrow: { school: 'longbow', name: '冰箭', max: 4, per: 0.12, desc: b => bl('iceArrow') ? `冰箭再多緩速 ${pct(b.per)}` : `輪到冰箭時，命中的怪緩速 ${pct(ICE_BASE + b.per)}` },
     thunderArrow: { school: 'longbow', name: '雷箭', max: 4, per: 1, desc: b => bl('thunderArrow') ? `電流多跳 ${b.per} 隻` : `輪到雷箭時，電流跳到附近 ${b.per} 隻` },
     backPower: { school: 'parthian', name: '回身一箭', max: 4, per: 0.4, desc: b => `回頭射的傷害再 +${pct(b.per)}` },
-    moveRate: { school: 'parthian', name: '馬上連珠', max: 4, per: 0.2, desc: b => `移動中射速再 +${pct(b.per)}` },
+    moveRate: { school: 'parthian', name: '馬上連珠', max: 4, per: 0.35, desc: b => `移動中射速再 +${pct(b.per)}` },
     stride: { school: 'parthian', name: '輕盈', max: 4, per: 0.08, desc: b => `你的移速 +${pct(b.per)}` },
     backSlow: { school: 'parthian', name: '絆腳箭', max: 4, per: 0.2, desc: b => `回頭射中的怪緩速 ${pct(b.per)}` },
     backRush: { school: 'parthian', name: '腳底抹油', max: 4, per: 0.1, desc: b => bl('backRush') ? `腳底抹油的移速再 +${pct(b.per)}` : `回頭射打倒怪時，${BACK_RUSH_TIME} 秒內移速 +${pct(b.per)}` },
@@ -140,15 +140,18 @@ Object.assign(GROWTH_KINDS, {
     arrowRange: { text: v => `射程 +${pct(v)}` },
     trapPower: { compound: true, text: () => `陷阱傷害 +${pct(SUMMON_STAT_STEP)}` },
     trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
-    backMult: { text: v => `回頭射傷害 +${pct(v)}` },
-    backArrow: { compound: true, text: () => `回頭射的箭傷害 +${pct(SUMMON_STAT_STEP)}（跟長弓、陷阱取高的）` },
-    // 長弓每 4 張多射 1 支：只在這張剛好跨過去時寫，其他張不寫（不寫「多射 1/4 支」這種看不懂的數字）
+    // 乘上去（compound）：加上去的話前幾張最划算（2→4 就翻倍、14→16 才多一成），亂選拿七張打帶跑的回頭射幾乎跟專心一樣痛
+    backMult: { compound: true, text: () => `回頭射傷害 +${pct(SUMMON_STAT_STEP)}` },
+    backArrow: { compound: true, text: () => `移動中射的箭傷害 +${pct(SUMMON_STAT_STEP)}（跟長弓、陷阱取高的）` },
+    // 長弓幾張多射 1 支（arrowsPerShot）：只在這張剛好跨過去時寫，其他張不寫（不寫「多射 1/4 支」這種看不懂的數字）
     arrowCount: { text: v => { const f = schoolGrowthFlat('arrowCount'), now = arrowsPerShot(f), next = arrowsPerShot(f + v); return next > now ? `每次射 ${now}→${next} 支` : ''; } },
     farPower: { text: v => `目標每遠 100，傷害 +${pct(v)}` },
 });
-// 每次射幾支：1 支加上長弓的 arrowCount（每張 0.25，所以每 4 張多 1 支）
-const ARROW_COUNT_EPS = 1e-9;
-function arrowsPerShot(flat = schoolGrowthFlat('arrowCount')) { return 1 + Math.floor(flat + ARROW_COUNT_EPS); }
+// 每次射幾支：長弓的 arrowCount（每張 0.25）除以 ARROW_COUNT_STEP 再三次方，越後面的張數多得越快（12 張 2 支、15 張 3 支、17 張 4 支、20 張 6 支）。
+// 線性（每 4 張多 1 支）的話一半的長弓就有一半的箭，而多射的箭打帶跑、陷阱的箭也吃得到：亂選拿十張長弓勝率 75%（96 局統計），不到七張 24%；
+// 平方（10 張就 2 支）的話亂選拿十張長弓＋九張打帶跑還是 3/24 過關
+const ARROW_COUNT_EPS = 1e-9, ARROW_COUNT_STEP = 2.8, ARROW_COUNT_POW = 3;
+function arrowsPerShot(flat = schoolGrowthFlat('arrowCount')) { return 1 + Math.floor((flat / ARROW_COUNT_STEP) ** ARROW_COUNT_POW + ARROW_COUNT_EPS); }
 // 移動回血時腳下冒出的葉子：每隔幾秒一撮
 const MOVE_REGEN_LEAF = { every: 0.45, color: '#A5D6A7' };
 const FIRE_BASE = 0.3, ICE_BASE = 0.3, ICE_TIME = 1.5, THUNDER_RADIUS = 90, THUNDER_SHARE = 0.5;
@@ -176,8 +179,9 @@ CLASSES.elf = {
         trapper: { name: '陷阱', text: `邊走邊在腳下放陷阱（最多 ${ELF.trap.max} 個）：爆炸、冰霜、荊棘輪流` },
     },
     schoolGrowth: {
-        longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10, arrowCount: 0.25, farPower: 0.03 },
-        parthian: { backArrow: true, backMult: 0.3, maxHp: 10 },
+        // farPower 每張 0.03 時亂選拿十張長弓就 7/11 過關（不到七張 0/43），專心長弓 8/8、15 分鐘打完
+        longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10, arrowCount: 0.25, farPower: 0.02 },
+        parthian: { backArrow: true, backMult: true, maxHp: 10 },
         // 陷阱派的箭也跟著長：陷阱要怪踩上去才炸，首領不一定走過來，只靠陷阱的話首領波打不完
         trapper: { trapPower: true, trapArrow: true, trapRadius: 0.04, maxHp: 10 },
         wildfriends: { maxHp: 10 },
@@ -311,9 +315,13 @@ function elfMoving() { return elfState().movingT > 0; }
 
 // ---------- 弓 ----------
 export function bowRange() { return ELF.bow.range * schoolGrowthMult('arrowRange'); }
-// 三派的箭各自一條成長、取最高的：疊在一起相乘（或共用一條）的話，三派各拿幾張跟專心拿一派一樣痛，亂選 4/5 過關、專心走打帶跑 1/5
-function arrowMult(back) {
-    return Math.max(schoolGrowthMult('arrowPower'), schoolGrowthMult('trapArrow'), back ? schoolGrowthMult('backArrow') : 1);
+// 三派的箭各自一條成長、取最高的：疊在一起相乘（或共用一條）的話，三派各拿幾張跟專心拿一派一樣痛，亂選 4/5 過關、專心走打帶跑 1/5。
+// 打帶跑那條是「移動中射的箭」，回頭射再乘打帶跑自己的加成（回身一箭、每張的回頭射加成）；別派的箭回頭射只有基本的 ×backMult。
+// 打帶跑的加成乘在長弓那條上的話，亂選拿長弓八九張＋打帶跑七張的回頭射比專心打帶跑還痛（點滿亂選 2/12 過關，每張加成加倍就 9/12）
+function arrowMult(moving, back) {
+    const other = Math.max(schoolGrowthMult('arrowPower'), schoolGrowthMult('trapArrow')) * (back ? ELF.backMult : 1);
+    const run = moving ? schoolGrowthMult('backArrow') * (back ? (ELF.backMult + blessVal('backPower')) * schoolGrowthMult('backMult') : 1) : 1;
+    return Math.max(other, run);
 }
 const elfTargets = [];
 function elfShoot(p, dt) {
@@ -361,7 +369,7 @@ function fireArrow(x, y, target, elem) {
     // 朝身後射（跟移動方向相反）＝邊退邊射
     const back = elfMoving() && (dir.x * e.mx + dir.y * e.my) < ELF.backDot;
     const pierce = (rareLv('longbow') >= 1 ? 1 : 0) + (back && rareLv('parthian') >= 1 ? 999 : 0);
-    gameState.visualEffects.push(new Arrow(x, y, dir, target, ELF.bow.damage * arrowMult(back) * (back ? ELF.backMult + blessVal('backPower') + schoolGrowthFlat('backMult') : 1), pierce, back, elem, bl('windBow') && elfMoving(), bl('noReturn') ? BLESSINGS.noReturn.per : 0));
+    gameState.visualEffects.push(new Arrow(x, y, dir, target, ELF.bow.damage * arrowMult(elfMoving(), back), pierce, back, elem, bl('windBow') && elfMoving(), bl('noReturn') ? BLESSINGS.noReturn.per : 0));
 }
 
 // 箭：直線飛、碰到怪就打（可以穿透）；不用 Projectile 是因為要穿透、要記「是不是回頭射」

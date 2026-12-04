@@ -317,7 +317,7 @@ export function unitGainText(id) {
         if (type) parts.push(`學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`);
         if (parts.length) return parts.join('<br>');
     }
-    // 某一項這張沒有變化時 text 回空字串（精靈長弓每 4 張才多 1 支箭），不寫
+    // 某一項這張沒有變化時 text 回空字串（精靈長弓要好幾張才多 1 支箭），不寫
     if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).filter(Boolean).join('，');
     if (!type) return '';
     const U = UNIT_TYPES[type], n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
