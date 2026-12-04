@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, ULT_SCHOOL, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolGrowthFlat, schoolLearned, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolGrowthFlat, schoolLearned, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { growHeroMaxHp, metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -40,11 +40,9 @@ function blessingInClass(id) {
     if (BLESSINGS[id].only && BLESSINGS[id].only !== runClass()) return false;
     if (lockedByMeta(id)) return false;
     if (s === UNIT_SCHOOL) return !classDef().cardGrowth && classDef().cards.includes(BLESSINGS[id].unitCard);
-    // 有繞著大招的流派（新星）的職業：那個流派第一張就學會大招，大招卡不另外出
-    if (s === ULT_SCHOOL) return BLESSINGS[id].ultCard === runClass() && !classDef().ultSchool;
     if (unitSchoolLocked(s)) return false;
     if (BLESSINGS[id].needsSummon && !classCanSummon()) return false;
-    // needsUlt：只對大招有用的卡（化身時間…），拿到大招卡之前抽到等於空卡
+    // needsUlt：只對招式有用的卡（化身時間…），學會之前抽到等於空卡
     if (BLESSINGS[id].needsUlt && !hasUlt()) return false;
     // 成長全看卡片的職業：兩個流派都拿過才出（一邊都沒有的話，那張是把一條沒走的路接到另一條上，拿了等於空卡）
     if (s === DUO_SCHOOL) return BLESSINGS[id].duo.every(d => classDef().schools.includes(d) && !unitSchoolLocked(d) && (!classDef().cardGrowth || schoolLearned(d)));
@@ -119,7 +117,6 @@ function schoolChipHtml(id) {
     const school = BLESSINGS[id].school;
     if (school === ARMY_SCHOOL) return `<span class="school-chip">${iconHtml('summon', 'icon school-img')}<span>全軍</span></span>`;
     if (school === UNIT_SCHOOL) return `<span class="school-chip">${iconHtml('summon', 'icon school-img')}<span>召喚</span></span>`;
-    if (school === ULT_SCHOOL) return '<span class="school-chip"><span>大招</span></span>';
     // 兩個流派的頭像並排就講完了，不另外取名字：玩家只要看到「這張跟我在疊的兩條路有關」
     if (school === DUO_SCHOOL) return `<span class="school-chip duo-chip">${BLESSINGS[id].duo.map(schoolBadgeHtml).join('')}</span>`;
     const S = SCHOOLS[school];

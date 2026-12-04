@@ -34,9 +34,9 @@ export const UNIT_TYPES = {
 // 職業：這一局的三張卡是哪三種兵（或修練）、有哪幾個流派（祝福池跟著流派走）、主角的立繪與基本數值、普攻、大招。規劃見 docs/characters.md
 //   hero：imageName（images 的鍵）、baseHealth、moveSpeed
 //   attack(player, dt)：主角每格的普攻
-//   ultimate：大招卡（抽到之後冷卻一到就自動放，見 tryAutoUltimate）。use() 放出去回傳 true、自己設 gameState.ultCooldown；
-//             hint 是「名字：效果」，卡片與職業介紹用
-//   ultSchool：選填，整個流派都繞著大招打轉（亡靈法師的新星）：拿這個流派的任何一張就學會大招，大招卡不另外出（見 hasUlt）
+//   ultimate：招式（學會之後冷卻一到就自動放，見 tryAutoUltimate）。use() 放出去回傳 true、自己設 gameState.ultCooldown；
+//             hint 是「名字：效果」，卡片說明用
+//   ultSchool：學會招式的流派：拿這個流派的任何一張就學會（見 hasUlt）。每個職業都要有，載入時檢查（checkSchoolSlots）
 // 以下選填（其他職業在自己的檔案裡定義，例如 warrior.js）：
 //   name／title／portrait／tagline：標題畫面選職業時顯示；unlock：解鎖它的成就 id（沒有就是一開始就能玩）
 //   startCards：開局就學會的召喚卡（沒寫就是第一張）；unitLevelPerHero：主角每升 1 級，兵種升幾級（沒寫照 UNIT_LEVEL_PER_HERO；
