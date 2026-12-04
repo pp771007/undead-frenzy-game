@@ -123,6 +123,7 @@ export function startNewRun() {
 // ---------- 職業玩法介紹 ----------
 // 標題的「玩法介紹」、暫停選單的「職業玩法」、第一次用某個職業開局時自動跳出來。
 // 只講「這個職業跟別人哪裡不一樣」：怎麼變強、要注意什麼；三張卡各一句、大招一句。重點字用 <b>
+// 沒有兵的職業（武僧）寫 schools：每個流派一句，圖示用流派的圖示
 const CLASS_GUIDES = {
     necro: {
         rules: ['拿到骷髏、眼魔、怨靈流派的卡，就<b>學會那種兵、自己一直補</b>；同一種拿越多，兵越多越強', '每張卡只強化卡上寫的那種兵：<b>專心養一兩種兵</b>', '法師很脆，<b>躲在大軍後面、邊走邊打</b>'],
@@ -149,8 +150,13 @@ const CLASS_GUIDES = {
         cards: ['跟著你升級：飛刀的傷害', '跟著你升級：命中上毒，毒會一層層疊上去', '定時召喚 20 秒後消失的分身'],
     },
     monk: {
-        rules: ['<b>沒有手下</b>：拳、步、氣跟著你升級，血量也一起長', '自動瞬步出拳，每打中一下連擊 +1，越高越痛；<b>被打中連擊歸零</b>', '所有怪都衝著你來：<b>在怪群裡穿梭、別被碰到</b>', '身邊沒怪時站著不動會<b>入定</b>：回血、蓄氣，下一拳更痛'],
-        cards: ['出拳傷害', '瞬步距離', '每幾拳打出一道直線氣功波'],
+        rules: ['<b>沒有手下</b>：拳影自動打向身邊的怪，你只管走位', '每打中一下連擊 +1，越高越痛；<b>被打中連擊歸零</b>', '四個流派四種走法，<b>第一張學會那一派的招式</b>', '身邊沒怪時站著不動會<b>入定</b>回血'],
+        schools: {
+            external: '拳影把怪打飛去撞別的怪：<b>往怪堆裡打</b>',
+            lightfoot: '走過的路留下會出拳的殘影：<b>一直走</b>',
+            hardstyle: '學會十八羅漢陣，練到後來<b>直接走進怪群</b>',
+            qigong: '站定蓄氣，一走動就轟出去：<b>停一下再走</b>',
+        },
     },
 };
 let classGuideThen = null;
@@ -165,7 +171,8 @@ export function openClassGuide(id = selectedClass(), then = null) {
     uiElements.cgCards.innerHTML = C.cards.map((t, i) => {
         const U = UNIT_TYPES[t];
         return `<div class="cg-card"><img src="${U.img}" alt=""><div><b>${U.name}</b><span>${G.cards[i] || ''}</span></div></div>`;
-    }).join('');
+    }).join('') + Object.entries(G.schools || {}).map(([s, text]) =>
+        `<div class="cg-card">${iconHtml(SCHOOLS[s].icon)}<div><b>${SCHOOLS[s].name}</b><span>${text}</span></div></div>`).join('');
     const ult = C.ultimate || CLASSES.necro.ultimate;
     uiElements.cgUlt.innerHTML = `<div class="cg-card">${iconHtml(ult.icon)}<div><b>${ult.name}</b><span>${ultEffectText(ult)}</span></div></div>`;
     uiElements.cgOkBtn.textContent = then ? '開始' : '知道了';

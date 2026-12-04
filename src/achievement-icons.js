@@ -413,11 +413,25 @@ Object.assign(ACHV_ICON_BODIES, {
     monk_speed28: `${at(22, 34, 0.75, FIST())}<path d="M42 22 L58 22 M44 34 L60 34 M42 46 L58 46" stroke="#b2ebf2" stroke-width="3.5"/>`,
     monk_speed24: `${at(18, 42, 0.55, FIST())}${at(38, 26, 0.7, FIST())}${at(54, 50, 0.5, P.bolt())}`,
     monk_speed20: `${rays(32, 32, 20, 29, 10, '#ffd54f', 3)}${at(32, 32, 0.75, FIST('#ffe082'))}`,
-    monk_res_external: `${[[16, 20], [44, 20], [16, 46], [44, 46]].map(([x, y]) => at(x, y, 0.45, FIST())).join('')}${at(30, 33, 0.5, FIST('#ffab91'))}`,
-    monk_res_hardstyle: `<path d="M32 6 C20 6 10 16 12 32 C14 48 22 58 32 58 C42 58 50 48 52 32 C54 16 44 6 32 6 Z" fill="#ffd54f"/><path d="M12 32 L52 32" stroke="#e0a82e" stroke-width="3"/><circle cx="32" cy="58" r="4" fill="#e0a82e"/>${shine(22, 18, 4, 2.5)}`,
+    // 勢如破竹：一團被捲在一起的小怪往前飛，前面那根竹子被撞斷
+    monk_res_external: `<path d="M50 62 L54 36" stroke-width="9"/><path d="M50 62 L54 36" stroke="#9ccc65" stroke-width="5"/><path d="M51 50 L56 51" stroke="#33691e" stroke-width="2"/>`
+        + `<path d="M56 30 L60 4" stroke-width="9"/><path d="M56 30 L60 4" stroke="#9ccc65" stroke-width="5"/><path d="M58 18 L63 19" stroke="#33691e" stroke-width="2"/>`
+        + `<path d="${starPath(53, 33, 8, 3.5, 7)}" fill="#fff3e0" stroke-width="2"/>`
+        + `<path d="M2 22 L14 26 M0 34 L12 34 M2 46 L14 42" stroke-width="5"/><path d="M2 22 L14 26 M0 34 L12 34 M2 46 L14 42" stroke="#ffe0b2" stroke-width="2"/>`
+        + [[24, 26], [36, 36], [24, 44], [38, 22]].map(([x, y]) => at(x, y, 0.42, P.ghost('#b39ddb'))).join(''),
+    // 鐵布衫：一件鐵灰色、打滿鉚釘的布衫，飛來的箭撞上去彈開
+    monk_res_hardstyle: `<path d="M18 10 L26 6 C28 12 36 12 38 6 L46 10 L58 22 L50 30 L46 26 L46 58 L18 58 L18 26 L14 30 L6 22 Z" fill="#78909c"/>`
+        + `<path d="M26 6 L32 20 L38 6 M32 20 L32 58" stroke="#455a64" stroke-width="2.5"/>`
+        + [[24, 30], [40, 30], [24, 42], [40, 42], [24, 52], [40, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#cfd8dc" stroke-width="1.6"/>`).join('')
+        + `<path d="M64 40 L54 44" stroke-width="5"/><path d="M64 40 L54 44" stroke="#8d6e63" stroke-width="2.5"/><path d="M54 44 L58 39 L59 46 Z" fill="${C.steel}" stroke-width="1.6"/>`
+        + `<path d="${starPath(50, 46, 6, 2.6, 6)}" fill="#fff8e1" stroke-width="1.8"/><path d="M58 56 L62 60 M52 56 L52 62" stroke="#ffe0b2" stroke-width="2.5"/>${shine(24, 18, 4, 2)}`,
     monk_res_lightfoot: `<path d="M2 50 C16 44 30 56 44 50 C52 46 58 48 62 50" stroke="#e3f2fd" stroke-width="5"/>${[0.35, 0.6, 1].map((o, i) => `<g opacity="${o}">${at(14 + i * 18, 32, 0.5, SITTER)}</g>`).join('')}`,
-    monk_res_internal: `<circle cx="32" cy="32" r="24" fill="#fff8e1"/><path d="M32 8 C44 8 44 32 32 32 C20 32 20 56 32 56 C18 56 8 46 8 32 C8 18 18 8 32 8 Z" fill="#3e2723"/><circle cx="32" cy="32" r="24" stroke-width="3.5"/>${sparks([[56, 8, 5]], C.gold)}`,
-    monk_res_qigong: `<path d="M6 32 L42 32" stroke="#80deea" stroke-width="14"/><path d="M6 32 L42 32" stroke="#e0f7fa" stroke-width="5"/>${at(52, 22, 0.32, P.skull())}${at(52, 42, 0.32, P.skull())}`,
+    // 氣旋：盤坐的武僧身邊捲起三道青色氣流，小怪被往外甩開
+    monk_res_qigong: [0, 1, 2].map(i => {
+        const a = i * Math.PI * 2 / 3, p0 = [32 + Math.cos(a) * 12, 34 + Math.sin(a) * 12], p1 = [32 + Math.cos(a + 1.6) * 24, 34 + Math.sin(a + 1.6) * 24];
+        const d = `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} A20 20 0 0 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`;
+        return `<path d="${d}" stroke-width="7"/><path d="${d}" stroke="#80deea" stroke-width="3.5"/>`;
+    }).join('') + at(32, 36, 0.6, SITTER) + [[8, 10], [58, 16], [12, 58]].map(([x, y]) => at(x, y, 0.28, P.ghost('#b39ddb'))).join(''),
     monk_combo: `<path d="M6 52 L58 52" stroke="${C.gold}" stroke-width="3"/>${at(20, 30, 0.55, FIST())}<path d="M34 20 L44 20 M34 30 L50 30 M34 40 L44 40" stroke="#ff7043" stroke-width="4"/>${sparks([[54, 12, 5]], C.gold)}`,
     monk_clean: `${at(32, 36, 0.9, SITTER)}<circle cx="32" cy="34" r="26" stroke="#b2ebf2" stroke-width="3" stroke-dasharray="5 5"/>`,
     monk_zen: `<rect x="6" y="6" width="52" height="52" rx="4" fill="#8d6e63"/><path d="M6 20 L58 20 M6 34 L58 34 M22 6 L22 20 M42 20 L42 34" stroke="#6d4c41" stroke-width="2.5"/>${at(32, 42, 0.8, SITTER)}`,
