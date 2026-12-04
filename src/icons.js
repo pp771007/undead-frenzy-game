@@ -121,6 +121,27 @@ function acorn(x, y, s, rot = 0) {
         + `<path d="M-7.5 -0.5 C-7.5 -7.5 7.5 -7.5 7.5 -0.5 Z" fill="#5d4037" stroke-width="2.2"/><path d="M-4.5 -3 L4.5 -3" stroke="#8d6e63" stroke-width="1.2"/>`
         + `<path d="M0 -6 C0 -9 2 -11 4 -11" stroke-width="2.4"/><path d="M2 -9 Q8 -13 10 -7 Q6 -6 2 -9 Z" fill="#7cb342" stroke-width="1.8"/></g>`;
 }
+// 荊棘種子（德魯伊的普攻）：一顆帶米白彎刺的橄欖綠種球。橡樹掉的是橡實（acorn），兩個不要混用
+function burrAt(x, y, s) {
+    const spikes = Array.from({ length: 10 }, (_, i) => {
+        const a = i * Math.PI / 5 + 0.3, c = Math.cos(a), n = Math.sin(a);
+        return `<path d="M${(c * 7.5 - n * 2.8).toFixed(1)} ${(n * 7.5 + c * 2.8).toFixed(1)} Q${(c * 11 + n * 0.5).toFixed(1)} ${(n * 11 - c * 0.5).toFixed(1)} ${(c * 14 + n * 2).toFixed(1)} ${(n * 14 - c * 2).toFixed(1)} L${(c * 7.5 + n * 2.8).toFixed(1)} ${(n * 7.5 - c * 2.8).toFixed(1)} Z" fill="#f1ead6" stroke-width="1.8"/>`;
+    }).join('');
+    return `<g transform="translate(${x} ${y}) scale(${s})">${spikes}<circle r="9" fill="#7d9131" stroke-width="2.4"/>`
+        + `<path d="M-6.5 3 A8 8 0 0 0 6.5 3 Q0 5 -6.5 3 Z" fill="#56661f" stroke="none"/>`
+        + `<path d="M-4.5 -1.5 L-1.5 1 M1 -4.5 L3.2 -1.6 M-0.5 3.6 L2.6 5.2" stroke="#4a5a1e" stroke-width="1.4"/>`
+        + `<ellipse cx="-3.4" cy="-3.6" rx="2.8" ry="1.6" transform="rotate(-35 -3.4 -3.6)" fill="${ICON_SHINE}" stroke="none"/></g>`;
+}
+// 狼爪印（獵物標記，同遊戲裡怪頭上那顆）
+function pawPrintAt(x, y, s, fill) {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="3" rx="7" ry="6" fill="${fill}" stroke-width="${(2.4 / s).toFixed(1)}"/>`
+        + `${[[-8, -4], [-3, -9], [3, -9], [8, -4]].map(([a, b]) => `<ellipse cx="${a}" cy="${b}" rx="2.7" ry="3.5" fill="${fill}" stroke-width="${(2 / s).toFixed(1)}"/>`).join('')}`
+        + `<ellipse cx="0" cy="4.5" rx="3.5" ry="2" fill="#c79a2e" stroke="none"/></g>`;
+}
+// 頭上轉的暈星星（撲倒、熊抱，同遊戲裡的 drawDazeStars）
+function dazeStars(pts) {
+    return pts.map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.45, 5)}" fill="#ffe082" stroke-width="1.8"/>`).join('');
+}
 // 被打的小怪：小幽靈剪影（GHOST_PATH 的中心約在 32,30）
 function foe(x, y, s, fill = '#b39ddb') {
     return `<g transform="translate(${(x - 32 * s).toFixed(1)} ${(y - 30 * s).toFixed(1)}) scale(${s})"><path d="${GHOST_PATH}" fill="${fill}" stroke-width="${(2.5 / s).toFixed(1)}"/>`
@@ -363,9 +384,6 @@ export const ICON_BODIES = {
         <ellipse cx="32" cy="34" rx="23" ry="13" stroke-width="10"/><ellipse cx="32" cy="34" rx="23" ry="13" stroke="#6d4c41" stroke-width="6"/>
         <path d="M9 34 C14 26 20 30 26 22 C32 28 38 20 44 23 C48 27 52 26 55 34 M11 40 C18 47 24 41 30 47 C36 42 42 48 48 44 C52 42 54 40 55 36" stroke="#7cb342" stroke-width="2.5"/>
         ${[[14, 28], [40, 21], [22, 46], [50, 43]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="4" ry="2.4" transform="rotate(-25 ${x} ${y})" fill="#9ccc65" stroke-width="1.8"/>`).join('')}`,
-    // 流派「四大節」：四色輪
-    wheel: `<circle cx="32" cy="32" r="26" fill="#3e2723"/>${['#b388ff', '#b2ff59', '#ff7043', '#ffd54f'].map((c, i) => { const a0 = i * Math.PI / 2 - Math.PI / 2, a1 = a0 + Math.PI / 2; return `<path d="M32 32 L${(32 + Math.cos(a0) * 22).toFixed(1)} ${(32 + Math.sin(a0) * 22).toFixed(1)} A22 22 0 0 1 ${(32 + Math.cos(a1) * 22).toFixed(1)} ${(32 + Math.sin(a1) * 22).toFixed(1)} Z" fill="${c}" stroke-width="2.5"/>`; }).join('')}
-        <circle cx="32" cy="32" r="6" fill="#ffecb3" stroke-width="3"/>`,
     // 四大節
     fest_samhain: `<path d="M8 40 C8 24 18 16 32 16 C46 16 56 24 56 40 C56 52 46 58 32 58 C18 58 8 52 8 40 Z" fill="#7e57c2"/><path d="M32 16 C30 10 34 6 38 6" stroke-width="3.5"/>
         <path d="M18 34 L26 30 L26 38 Z M46 34 L38 30 L38 38 Z" fill="#ffe082" stroke-width="2"/><path d="M20 46 L24 50 L28 46 L32 50 L36 46 L40 50 L44 46" stroke="#ffe082" stroke-width="3"/>`,
@@ -378,55 +396,43 @@ export const ICON_BODIES = {
         ${[0, 1, 2, 3].map(i => `<ellipse cx="${i % 2 ? 35 : 29}" cy="${12 + i * 5}" rx="3" ry="4.5" fill="#ffd54f" stroke-width="2"/>`).join('')}</g>`).join('')}
         <path d="M22 44 C28 48 36 48 42 44" stroke="#ff8f00" stroke-width="5"/>`,
     // 聖林
-    oakHp: `<rect x="26" y="34" width="12" height="24" rx="3" fill="#6d4c41"/><circle cx="32" cy="24" r="18" fill="#558b2f"/><circle cx="20" cy="30" r="10" fill="#689f38"/><circle cx="44" cy="30" r="10" fill="#689f38"/>
-        <path d="M28 44 C30 46 34 46 36 44 M28 50 L36 50" stroke="#3e2723" stroke-width="2"/><path d="M44 46 L56 46 L56 58 L44 58 Z" fill="#e5484d" stroke-width="2.5"/><path d="M50 49 L50 55 M47 52 L53 52" stroke="#fff" stroke-width="2.5"/>${shine(24, 16, 4, 2.5)}`,
     oakGrowth: `<path d="M6 54 C16 48 48 48 58 54 L58 60 L6 60 Z" fill="#5d4037"/><path d="M32 52 L32 30" stroke-width="5"/><path d="M32 52 L32 30" stroke="#7cb342" stroke-width="2.5"/>
         <path d="M32 36 C22 36 14 28 14 18 C24 18 32 26 32 36 Z M32 30 C42 30 50 22 50 12 C40 12 32 20 32 30 Z" fill="#9ccc65"/>${[[12, 44], [50, 42], [22, 56]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#ffd54f" stroke="none"/>`).join('')}
         ${duoStroke('M52 32 L52 22 M47 27 L52 22 L57 27', '#ffd54f', 2.5)}`,
     oakHeal: `<path d="M4 20 C14 4 50 4 60 20 C50 18 14 18 4 20 Z" fill="#558b2f"/><path d="M32 18 L32 60" stroke-width="5"/><path d="M32 18 L32 60" stroke="#6d4c41" stroke-width="2.5"/>
         ${[[16, 38], [48, 34], [24, 52], [44, 52]].map(([x, y]) => `<path d="M${x} ${y - 5} L${x} ${y + 5} M${x - 5} ${y} L${x + 5} ${y}" stroke="#81c784" stroke-width="3"/>`).join('')}`,
     // 狼群
-    wolfFang: `<path d="M8 20 C20 12 44 12 56 20 L50 30 L44 22 L38 34 L32 22 L26 34 L20 22 L14 30 Z" fill="#eceff1"/><path d="M8 46 C20 54 44 54 56 46 L50 38 L44 44 L38 34 L32 44 L26 34 L20 44 L14 38 Z" fill="#eceff1"/>
-        <path d="M38 34 L40 42 M26 34 L24 42" stroke="#c62828" stroke-width="2.5"/>`,
     packHunt: `${[[14, 22, 0.8], [50, 22, 0.8], [32, 40, 1]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-12 8 L-12 -6 L-8 -14 L-4 -6 L4 -6 L8 -14 L12 -6 L12 8 C8 14 -8 14 -12 8 Z" fill="#90a4ae"/>
         <circle cx="-5" cy="0" r="2" fill="#ffd54f" stroke="none"/><circle cx="5" cy="0" r="2" fill="#ffd54f" stroke="none"/><path d="M-2 7 L0 9 L2 7" stroke-width="2"/></g>`).join('')}`,
     // 一串越跳越遠的狼爪印
     wolfSpeed: `${[[16, 50, 0.7], [32, 36, 0.85], [50, 20, 1]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="4" rx="7" ry="6" fill="#b0bec5"/>${[[-7, -4], [-2.5, -8], [2.5, -8], [7, -4]].map(([a, b]) => `<ellipse cx="${a}" cy="${b}" rx="2.6" ry="3.4" fill="#b0bec5" stroke-width="2.5"/>`).join('')}</g>`).join('')}
         <path d="M4 40 L12 32 M8 56 L18 46 M22 26 L30 18" stroke="#8fd3ff" stroke-width="3"/>`,
     // 巨熊
-    bearHide: `<path d="M8 22 C8 10 20 6 32 6 C44 6 56 10 56 22 L56 44 C56 54 46 60 32 60 C18 60 8 54 8 44 Z" fill="#795548"/><circle cx="14" cy="10" r="6" fill="#795548"/><circle cx="50" cy="10" r="6" fill="#795548"/>
-        <path d="M18 26 L46 26 M16 36 L48 36 M18 46 L46 46" stroke="#5d4037" stroke-width="3"/><path d="M26 20 L26 50 M38 20 L38 50" stroke="#a1887f" stroke-width="2"/>${shine(18, 18, 4, 2.5)}`,
-    bearMaul: `<ellipse cx="26" cy="40" rx="15" ry="13" fill="#8d6e63"/>${[[12, 24, -20], [22, 17, -8], [34, 18, 8], [42, 27, 20]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="7" transform="rotate(${r} ${x} ${y})" fill="#8d6e63"/>`).join('')}
-        <ellipse cx="26" cy="42" rx="8" ry="6" fill="#a1887f" stroke="none"/>${[0, 1, 2].map(i => `<path d="M${42 + i * 6} ${10 + i * 3} L${52 + i * 4} ${30 + i * 4}" stroke="#ffccbc" stroke-width="3"/>`).join('')}`,
     // 熊耳朵的時鐘：化身撐更久
     bearTime: `<circle cx="13" cy="15" r="8" fill="#8d6e63"/><circle cx="51" cy="15" r="8" fill="#8d6e63"/><circle cx="32" cy="36" r="24" fill="#8d6e63"/><circle cx="32" cy="36" r="17" fill="#fff3e0"/>
         <path d="M32 24 L32 36 L41 41" stroke-width="4"/>${[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2; return `<circle cx="${(32 + Math.cos(a) * 13).toFixed(1)}" cy="${(36 + Math.sin(a) * 13).toFixed(1)}" r="1.6" fill="#1b1424" stroke="none"/>`; }).join('')}`,
     // 荒野
-    seedPower: `${[[20, 24, -140], [44, 24, -40], [18, 44, 160], [46, 44, 20], [32, 16, -90], [32, 56, 90]].map(([x, y, r]) => { const c = Math.cos(r * Math.PI / 180), s = Math.sin(r * Math.PI / 180); return `<path d="M${(x - s * 4).toFixed(1)} ${(y + c * 4).toFixed(1)} L${(x + c * 10).toFixed(1)} ${(y + s * 10).toFixed(1)} L${(x + s * 4).toFixed(1)} ${(y - c * 4).toFixed(1)} Z" fill="#c5e1a5" stroke-width="2.5"/>`; }).join('')}
-        <ellipse cx="32" cy="36" rx="14" ry="18" fill="#7cb342"/><path d="M32 20 L32 52" stroke="#33691e" stroke-width="2.5"/>
-        <circle cx="44" cy="52" r="6" fill="#ab47bc" stroke-width="2.5"/>${shine(26, 28, 3, 5, 20)}`,
     // 纏根：從地裡竄出的根把一隻怪的下半身綁住
     seedRoot: `<ellipse cx="32" cy="58" rx="26" ry="4.5" fill="#5d4037" stroke-width="2.5"/>` + foe(32, 28, 0.85)
         + duoStroke('M10 58 C12 48 22 50 26 42 C30 36 40 40 44 34 C46 30 50 30 52 32', '#8d6e63', 3.5) + duoStroke('M54 58 C52 48 42 50 38 44 C34 38 24 42 18 36 C16 34 13 34 12 36', '#7cb342', 3.5)
         + `${[[52, 32], [12, 36], [30, 39]].map(([x, y]) => `<ellipse cx="${x}" cy="${y - 4}" rx="2.4" ry="4" transform="rotate(30 ${x} ${y - 4})" fill="#9ccc65" stroke-width="1.6"/>`).join('')}`,
-    // 撒種：三顆橡實一起拋出去
-    seedCount: `<path d="M8 58 C10 46 14 40 18 36 M30 60 C30 48 32 36 32 26 M54 58 C52 46 50 40 46 36" stroke="#c5e1a5" stroke-width="2.5" stroke-dasharray="3 4"/>`
-        + acorn(16, 32, 1.1, -25) + acorn(32, 20, 1.2, 0) + acorn(48, 32, 1.1, 25) + duoStroke('M54 4 L54 16 M48 10 L60 10', '#81c784', 3),
-    // 蔓生：橡實外面長出一圈帶葉的藤，四個方向往外推
-    seedRadius: `<circle cx="32" cy="34" r="20" stroke-width="6.5"/><circle cx="32" cy="34" r="20" stroke="#7cb342" stroke-width="3"/>
-        ${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + 0.5, x = 32 + Math.cos(a) * 20, y = 34 + Math.sin(a) * 20; return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="5" ry="2.8" transform="rotate(${(a * 180 / Math.PI + 60).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="#9ccc65" stroke-width="1.8"/>`; }).join('')}
-        ${[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => duoStroke(`M${32 + sx * 18} ${34 + sy * 18} l${sx * 8} ${sy * 8} m${-sx * 6} 0 l${sx * 6} 0 l0 ${-sy * 6}`, '#ffd54f', 2.2)).join('')}` + acorn(32, 35, 1.25),
-    // 四大節
+    // 撒種：三顆荊棘種子散開拋出去
+    seedCount: `<path d="M8 58 C10 46 14 40 18 36 M30 60 C30 48 32 36 32 28 M54 58 C52 46 50 40 46 36" stroke="#c5e1a5" stroke-width="2.5" stroke-dasharray="3 4"/>`
+        + burrAt(15, 30, 0.95) + burrAt(32, 17, 1.05) + burrAt(49, 30, 0.95) + duoStroke('M56 46 L56 58 M50 52 L62 52', '#81c784', 3),
+    // 疾播：一串荊棘種子排成一列飛，後面拖著風
+    seedRate: duoStroke('M2 22 L12 22 M2 32 L10 32 M2 42 L12 42', '#dcedc8', 2.5) + burrAt(20, 32, 0.62) + burrAt(34, 32, 0.8) + burrAt(51, 32, 1.05),
+    // 遠拋：一道又高又長的拋物線，種子快落到遠處的落點，底下一支量距離的雙頭箭
+    seedRange: `<path d="M6 50 C16 6 44 4 56 46" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/><ellipse cx="56" cy="50" rx="7" ry="3" stroke="#9ccc65" stroke-width="2.5"/>`
+        + duoStroke('M8 59 L54 59 M12 55 L8 59 L12 63 M50 55 L54 59 L50 63', '#ffd54f', 2.2) + burrAt(51, 33, 0.85),
+    // 彈種：種子砸中一隻怪、彈起來再砸下一隻
+    seedBounce: foe(18, 46, 0.42) + foe(42, 46, 0.42)
+        + `<path d="M4 8 Q14 8 18 36 Q28 6 40 36" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/>`
+        + `<path d="${starPath(18, 36, 7, 3, 6)}" fill="#dcedc8" stroke-width="1.8"/>` + `<path d="${starPath(40, 36, 7, 3, 6)}" fill="#dcedc8" stroke-width="1.8"/>`
+        + `<path d="M40 36 Q48 14 56 22" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/>` + burrAt(54, 20, 0.75),
+    // 祭司（聖林）：捧著火與麥穗主持節氣的祭司
     festPower: `<path d="M20 60 L24 26 L40 26 L44 60 Z" fill="#eceff1"/><path d="M24 26 C24 16 40 16 40 26" fill="#eceff1"/><circle cx="32" cy="14" r="8" fill="#ffe0b2"/>
         <path d="M12 8 L20 20 M52 8 L44 20" stroke="#ffd54f" stroke-width="3"/><path d="M16 40 L8 30" stroke-width="4"/><path d="M8 30 C4 24 10 20 12 24" fill="#9ccc65" stroke-width="2.5"/>
         <path d="M44 38 L56 34" stroke-width="4"/><path d="M56 30 C60 30 60 38 56 38" stroke="#ffd54f" stroke-width="3"/>`,
-    // 餘韻：四節之輪上，這一節跟上一節同時亮著（其餘兩節暗），一道箭頭從上一節繞過來
-    festLinger: `<circle cx="32" cy="34" r="24" fill="#3e2723"/>${['#b388ff', '#b2ff59', '#ff7043', '#ffd54f'].map((c, i) => { const a0 = i * Math.PI / 2 - Math.PI / 2, a1 = a0 + Math.PI / 2; return `<path d="M32 34 L${(32 + Math.cos(a0) * 20).toFixed(1)} ${(34 + Math.sin(a0) * 20).toFixed(1)} A20 20 0 0 1 ${(32 + Math.cos(a1) * 20).toFixed(1)} ${(34 + Math.sin(a1) * 20).toFixed(1)} Z" fill="${c}" stroke-width="2.5" opacity="${i < 2 ? 1 : 0.3}"/>`; }).join('')}
-        <circle cx="32" cy="34" r="5" fill="#ffecb3" stroke-width="2.5"/>` + duoStroke('M8 22 A27 27 0 0 1 40 6', '#fff3c4', 2.5) + `<path d="M44 7 L37 1 L36 11 Z" fill="#fff3c4" stroke-width="2"/>`,
-    festRenew: `<path d="M32 58 C22 52 12 42 12 30 C12 20 20 14 26 14 C30 14 32 18 32 18 C32 18 34 14 38 14 C44 14 52 20 52 30 C52 42 42 52 32 58 Z" fill="#9ccc65"/>
-        <path d="M32 50 L32 26 M24 34 L32 26 L40 34" stroke="#fff" stroke-width="3.5"/>`,
-    festOffering: `<path d="M8 50 L56 50 L50 60 L14 60 Z" fill="#bcaaa4"/><path d="M14 50 L14 44 L50 44 L50 50" fill="#d7ccc8"/>
-        <path d="M32 44 L32 24" stroke-width="4"/><path d="M32 24 C24 24 20 18 20 10 C28 10 32 16 32 24 Z M32 24 C40 24 44 18 44 10 C36 10 32 16 32 24 Z" fill="#9ccc65"/>${duoStroke('M50 30 L50 18 M45 23 L50 18 L55 23', '#ffd54f', 2.5)}`,
     // 傳說
     goldenSickle: `<path d="M44 14 C26 8 10 22 14 40 C20 28 32 22 46 24 Z" fill="#ffd54f"/><path d="M44 14 C26 8 10 22 14 40" stroke-width="3"/><path d="M46 24 L54 52" stroke-width="5"/><path d="M46 24 L54 52" stroke="#8d6e63" stroke-width="2.5"/>
         ${[[28, 46], [34, 52], [24, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#f1f8e9" stroke-width="2"/>`).join('')}<path d="M20 50 C24 44 30 42 36 44" stroke="#7cb342" stroke-width="3"/>${shine(26, 18, 4, 2)}`,
@@ -1250,8 +1256,41 @@ Object.assign(ICON_BODIES, {
     // 震地：熊掌往下砸在地上，地面裂開、兩道震波往兩邊擴
     bearQuake: `<ellipse cx="32" cy="52" rx="28" ry="8" fill="#6d4c41"/><path d="M32 52 L22 58 M32 52 L44 59 M32 52 L14 50 M32 52 L52 49" stroke="#3e2723" stroke-width="2.5"/>`
         + duoStroke('M8 40 C4 46 4 52 8 56', '#d7ccc8', 3) + duoStroke('M56 40 C60 46 60 52 56 56', '#d7ccc8', 3) + bearPawAt(32, 30, 1.25),
-    // 狂咬：狼頭旁邊兩排咬痕疊在一起
-    wolfFrenzy: wolfHeadAt(20, 30, 1.25) + biteAt(46, 22, 0.95) + biteAt(48, 46, 0.95),
+    // 落橡（聖林）：橡樹冠底下一顆橡實掉下來，砸在怪頭上
+    oakAcorn: `<path d="M4 16 C0 8 10 2 18 5 C22 -1 36 -1 40 4 C48 0 62 4 58 13 C62 19 54 23 46 20 C40 25 28 25 22 20 C14 23 2 22 4 16 Z" fill="#558b2f"/>`
+        + `<path d="M10 13 C14 9 18 9 22 11 M34 8 C38 5 44 6 46 9" stroke="#8bc34a" stroke-width="2.4"/>${shine(16, 9, 4, 2)}`
+        + foe(32, 55, 0.42) + `<path d="${starPath(32, 45, 8, 3.5, 6)}" fill="#fff3c4" stroke-width="1.8"/>`
+        + duoStroke('M24 21 L24 27 M40 21 L40 25', '#fff3c4', 2) + acorn(32, 29, 1.0, 15),
+    // 盤根（聖林）：橡樹幹底下伸出一條粗根，貼地爬過去，把正在啃樹的怪攔腰綁兩圈
+    oakRoots: `<ellipse cx="32" cy="58" rx="28" ry="4" fill="#5d4037" stroke-width="2.5"/>`
+        + `<path d="M40 58 C42 44 42 26 40 4 L56 4 C54 26 54 44 58 58 Z" fill="#795548"/><path d="M45 50 C46 40 46 28 45 12 M51 46 C51 36 52 24 51 10" stroke="#5d4037" stroke-width="2.2"/>`
+        + `<path d="M43 20 C44 16 44 12 43 8" stroke="#a1887f" stroke-width="2"/>` + foe(22, 32, 0.62)
+        + duoStroke('M42 56 C34 59 22 59 16 55 C11 52 11 48 12 43 Q22 49 32 43', '#8d6e63', 4.5) + duoStroke('M13 35 Q22 41 31 35', '#8d6e63', 3.5)
+        + `<path d="M18 46 Q22 47.5 26 46 M18 38 Q22 39.5 25 38" stroke="#bcaaa4" stroke-width="1.4"/>`,
+    // 撲倒（狼群）：狼頭從上面撲下來，怪被撲倒在地上、頭上轉著星星
+    wolfTrip: `<ellipse cx="28" cy="58" rx="24" ry="4" fill="#5d4037" stroke-width="2.5"/><g transform="rotate(-80 24 46)">${foe(24, 46, 0.62)}</g>`
+        + duoStroke('M38 50 C42 48 46 50 48 54', '#d7ccc8', 2) + wolfHeadAt(42, 24, 1.45) + dazeStars([[8, 30, 5], [22, 26, 4], [12, 18, 3.5]]),
+    // 獵物（狼群）：怪頭上一顆淡金的狼爪印，旁邊一隻狼盯著牠
+    wolfMark: `<circle cx="28" cy="16" r="13" fill="#fff8e1" opacity="0.5" stroke="none"/>` + pawPrintAt(28, 17, 1.25, '#ffe082') + foe(28, 44, 0.62)
+        + wolfHeadAt(52, 50, 0.85) + duoStroke('M44 44 L38 40', '#ffe082', 2),
+    // 餓狼（狼群）：一張狼嘴把殘血的小怪整隻咬住
+    hungryWolf: wolfHeadAt(18, 22, 1.35) + foe(42, 44, 0.5)
+        + `<path d="M24 32 C30 28 54 28 60 32" stroke-width="6"/><path d="M24 32 C30 28 54 28 60 32" stroke="#90a4ae" stroke-width="3"/>`
+        + `<path d="M24 58 C30 62 54 62 60 58" stroke-width="6"/><path d="M24 58 C30 62 54 62 60 58" stroke="#90a4ae" stroke-width="3"/>`
+        + [30, 37, 44, 51].map(t => `<path d="M${t - 3} 31 L${t} 39 L${t + 3} 31 Z" fill="#fafafa" stroke-width="1.8"/><path d="M${t - 3} 59 L${t} 51 L${t + 3} 59 Z" fill="#fafafa" stroke-width="1.8"/>`).join(''),
+    // 巨掌（巨熊）：熊掌印外面一圈三道爪痕往外擴，四個角的箭頭往外推
+    bearPaw: bearPawAt(32, 34, 1.05)
+        + [[-2.6, -1.4], [-0.5, 0.7], [1.6, 2.8]].map(([a0, a1]) => duoStroke(`M${(32 + Math.cos(a0) * 24).toFixed(1)} ${(33 + Math.sin(a0) * 24).toFixed(1)} A24 24 0 0 1 ${(32 + Math.cos(a1) * 24).toFixed(1)} ${(33 + Math.sin(a1) * 24).toFixed(1)}`, '#fff3e0', 2.6)).join('')
+        + [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => duoStroke(`M${32 + sx * 22} ${33 + sy * 22} l${sx * 6} ${sy * 6} m${-sx * 5} 0 l${sx * 5} 0 l0 ${-sy * 5}`, '#ffd54f', 2)).join(''),
+    // 熊抱（巨熊）：一隻熊掌從上面按住怪的頭，怪被壓扁、轉著星星
+    bearHug: `<ellipse cx="32" cy="58" rx="22" ry="4" fill="#5d4037" stroke-width="2.5"/><g transform="translate(0 8) scale(1 0.86)">${foe(32, 48, 0.72)}</g>`
+        + `<g transform="rotate(180 32 20)">${bearPawAt(32, 20, 1.25)}</g>` + [22, 29, 35, 42].map(x => `<path d="M${x - 1.8} 30 Q${x} 36 ${x + 1.2} 37 Q${x + 1} 33 ${x + 1.8} 30 Z" fill="#f5f0e6" stroke-width="1.4"/>`).join('')
+        + dazeStars([[8, 40, 4.5], [56, 40, 4.5]]),
+    // 冬眠（巨熊）：熊閉著眼趴著睡，頭上冒 Z
+    bearSleep: `<ellipse cx="28" cy="52" rx="24" ry="9" fill="#795548"/><circle cx="12" cy="30" r="6" fill="#8d6e63"/><circle cx="36" cy="30" r="6" fill="#8d6e63"/>`
+        + `<circle cx="24" cy="40" r="15" fill="#8d6e63"/><ellipse cx="24" cy="47" rx="7" ry="5" fill="#d7ccc8"/><ellipse cx="24" cy="45" rx="2.6" ry="2" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<path d="M15 38 Q18 41 21 38 M27 38 Q30 41 33 38" stroke-width="2.2"/>${shine(18, 32, 4, 2.2)}`
+        + duoStroke('M40 22 L48 22 L40 30 L48 30', '#e8eaf6', 2.4) + duoStroke('M50 8 L58 8 L50 16 L58 16', '#e8eaf6', 2.4),
     // 破風箭：一支箭帶著三道旋風往右，把小怪往後推
     pushArrow: duoStroke('M4 22 C10 16 16 28 22 22 M2 34 C10 28 16 40 24 34 M4 46 C10 40 16 52 22 46', '#b2ebf2', 2.6) + arrow(14, 34, 44, 34, STEEL, '#80cbc4', 0.95) + foe(54, 30, 0.34),
     // 穿心：一支箭斜斜射穿靶心，靶心爆出一顆白光

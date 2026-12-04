@@ -333,7 +333,6 @@ Object.assign(ACHV_ICON_BODIES, {
     druid_res_bear: `${rays(32, 34, 20, 30, 10, '#ffab91', 3)}${at(32, 36, 1, PAW())}<ellipse cx="32" cy="42" rx="7" ry="5" fill="#a1887f" stroke="none"/>`,
     druid_res_wild: `<circle cx="32" cy="34" r="24" stroke="#7cb342" stroke-width="6"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); return `<path d="M${(32 + c * 26).toFixed(1)} ${(34 + s * 26).toFixed(1)} L${(32 + c * 34).toFixed(1)} ${(34 + s * 34).toFixed(1)}" stroke="#c5e1a5" stroke-width="3"/>`; }).join('')}
         ${at(32, 36, 0.55, OAK())}`,
-    druid_res_seasons: `${['#b388ff', '#b2ff59', '#ff7043', '#ffd54f'].map((c, i) => { const a = i * Math.PI / 2 + Math.PI / 4; return at(32 + Math.cos(a) * 16, 32 + Math.sin(a) * 16, 0.34, P.flame(c, '#fff8e1')); }).join('')}<circle cx="32" cy="32" r="7" fill="#ffecb3"/>`,
     druid_oaks: `${[[12, 26], [32, 20], [52, 26], [20, 46], [44, 46]].map(([x, y]) => at(x, y, 0.4, OAK())).join('')}${sparks([[32, 4, 3], [58, 8, 3]], '#fff59d')}`,
     druid_bearBoss: `${at(32, 40, 0.8, P.crown())}${[0, 1, 2].map(i => `<path d="M${16 + i * 12} 8 L${22 + i * 12} 34" stroke-width="6"/><path d="M${16 + i * 12} 8 L${22 + i * 12} 34" stroke="#ffccbc" stroke-width="3"/>`).join('')}`,
     druid_evergreen: `${at(32, 34, 0.9, OAK('#2e7d32'))}${['#b388ff', '#b2ff59', '#ff7043', '#ffd54f'].map((c, i) => `<circle cx="${10 + i * 15}" cy="58" r="4" fill="${c}" stroke-width="2"/>`).join('')}`,

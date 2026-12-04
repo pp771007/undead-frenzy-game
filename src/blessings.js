@@ -249,7 +249,7 @@ export const SUMMON_STAT_STEP = 0.12;
 // 一派 15 張的話專心跟亂選只差兩三張；25 張的話五派的職業只有六成局拿得滿
 export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
 // 還沒照 SCHOOL_SLOTS 改卡的職業：改完一個刪一個，清空後把這份清單拿掉
-const SCHOOL_SLOTS_TODO = ['druid', 'vampire', 'elf'];
+const SCHOOL_SLOTS_TODO = ['vampire', 'elf'];
 export function checkSchoolSlots() {
     for (const cls in CLASSES) {
         if (SCHOOL_SLOTS_TODO.includes(cls)) continue;
@@ -312,24 +312,22 @@ export function unitGainText(id) {
         const parts = [];
         if (s === classDef().ultSchool) parts.push(`學會${ult.name}：${ultEffectText(ult)}`);
         if (learn) parts.push(`學會${learn.name}：${learn.text}`);
-        if (type) parts.push(`學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} 隻`);
+        if (type) parts.push(`學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`);
         if (parts.length) return parts.join('<br>');
     }
     if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).join('，');
     if (!type) return '';
     const U = UNIT_TYPES[type], n = unitStacks(type);
-    const what = U.cfg().baseAttack > 0 ? '攻擊血量' : '爆炸血量';
-    return `${U.name} ${summonCap(type, n)}→${summonCap(type, n + 1)} 隻、${what} +${pct(SUMMON_STAT_STEP)}`;
+    return `${U.name} ${summonCap(type, n)}→${summonCap(type, n + 1)} ${unitMeasure(type)}、${U.statName || UNIT_STAT_NAME} +${pct(SUMMON_STAT_STEP)}`;
 }
+const UNIT_STAT_NAME = '攻擊血量', UNIT_MEASURE = '隻';
+function unitMeasure(type) { return UNIT_TYPES[type].measure || UNIT_MEASURE; }
 const oneDecimal = x => Math.round(x * 10) / 10;
 function summonCardDesc(type) {
     const n = bl(unitCardId(type)), next = Math.min(n + 1, SUMMON_CARD_MAX), every = oneDecimal(summonEvery(type, next));
-    if (n === 0) return `每 ${every} 秒補 1 隻，最多 ${summonCap(type, 1)} 隻`;
-    const more = `最多 ${summonCap(type, n)} → ${summonCap(type, next)} 隻，每 ${every} 秒補 1 隻`;
-    if (!classDef().cardGrowth) return more;
-    // 怨靈不打人，變強的是陣亡時的爆炸
-    const what = UNIT_TYPES[type].cfg().baseAttack > 0 ? '攻擊、血量' : '爆炸、血量';
-    return `${more}<br>${what} +${pct(SUMMON_STAT_STEP)}`;
+    const m = unitMeasure(type);
+    if (n === 0) return `每 ${every} 秒補 1 ${m}，最多 ${summonCap(type, 1)} ${m}`;
+    return `最多 ${summonCap(type, n)} → ${summonCap(type, next)} ${m}，每 ${every} 秒補 1 ${m}`;
 }
 // ---------- 大招卡：每個職業的大招是一張祝福卡，抽到之後冷卻好、身邊有怪就自己放（見 tryAutoUltimate） ----------
 // 沒有按鈕：玩家只專心走位與選卡
