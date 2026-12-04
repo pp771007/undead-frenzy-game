@@ -125,6 +125,7 @@ Object.assign(GROWTH_KINDS, {
     burstRadius: { text: v => `血爆範圍 +${pct(v)}` },
     bladePower: { compound: true, text: () => `飛刃、撕咬傷害 +${pct(SUMMON_STAT_STEP)}` },
     nightLen: { text: v => `黑夜 +${v} 秒` },
+    biteLeech: { text: v => `撕咬吸血 +${pct(v)}` },
 });
 
 // ---------- 四個流派：各 5 種 20 張（SCHOOL_SLOTS），一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
@@ -224,7 +225,8 @@ CLASSES.vampire = {
     schoolGrowth: {
         // 血魔法、月夜要貼著怪打：每張加的血比帶兵的派多
         bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 24 },
-        night: { bladePower: true, nightLen: 1, maxHp: 32 },
+        // 撕咬另外加吸血：月夜要貼著怪打，後期史萊姆堆裡每秒掉的血比飛刃吸回來的多，月夜 5 局 4 局死在 19～24 波
+        night: { bladePower: true, nightLen: 1, biteLeech: 0.015, maxHp: 32 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -429,7 +431,7 @@ function vampBite(p, dt) {
         const m = biteTargets[i].m;
         m.heroBlowAt = worldTime;
         m.takeDamage(dmg);
-        healHero(dmg * bladeLeech());
+        healHero(dmg * (bladeLeech() + schoolGrowthFlat('biteLeech')));
         const fx = getVisualEffectFromPool(SlashEffect);
         if (fx) { fx.init(p.pos, m.pos); gameState.visualEffects.push(fx); }
     }
