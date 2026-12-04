@@ -26,7 +26,7 @@ export const UNIT_TYPES = {
     // card：召喚卡的數字（見 SUMMON_CARD_DEFAULT）。骷髏是便宜的人海、眼魔中量、怨靈少而精
     // school：這種兵的流派，召喚卡學到之前那條流派的祝福不會出現（見 unitSchoolLocked）
     // face：左邊兵種頭像對準圖的哪裡、放多大（見 UNIT_FACE_DEFAULT）
-    SkeletonWarrior: { school: 'skel', card: { cap: 6, capPer: 0.5, capAccel: 0.167, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.webp', face: [60, 0, 150] },
+    SkeletonWarrior: { school: 'skel', card: { cap: 10, capPer: 0.5, capAccel: 0.167, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.webp', face: [60, 0, 150] },
     // 怨靈第一張 3 隻：2 隻時只走怨靈的局外不點有一半倒在第 5 波首領（怨靈不攻擊，靠光環和陣亡爆炸）
     Wraith: { school: 'wraith', card: { cap: 3, capPer: 0.25, capAccel: 0.083, every: 4 }, statName: '爆炸血量', cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.webp', face: [50, 15, 130] },
     EyeMonster: { school: 'eye', card: { cap: 3, capPer: 0.25, capAccel: 0.083, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.webp', face: [50, 25, 120] },
