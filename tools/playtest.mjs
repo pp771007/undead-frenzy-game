@@ -61,17 +61,18 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
     meta.classUpgrades[cls] = {};
     for (const id in META_UPGRADES) meta.upgrades[id] = 0;
     for (const id in classDefs) meta.classUpgrades[cls][id] = 0;
-    // META=0～1：花掉「通用＋這個職業全部點滿的總價」的這個比例，像真人一樣每次買最便宜的下一級（第 n 級價格 costBase × n）。
+    // META=0～1：花掉「通用＋這個職業全部點滿的總價」的這個比例，像真人一樣每次買最便宜的下一級（價格用遊戲的 nextLevelCost、costUpTo）。
     // 量「點了多少撐得到第幾波」；zero = 0、max = 1
     const frac = { zero: 0, half: 0.5, max: 1 }[metaLvl] ?? +metaLvl;
     if (!(frac >= 0 && frac <= 1)) throw new Error(`META=${metaLvl} 要是 0～1 或 zero、half、max`);
     const slots = [...Object.entries(META_UPGRADES).map(([id, m]) => ({ lv: meta.upgrades, id, m })), ...Object.entries(classDefs).map(([id, m]) => ({ lv: meta.classUpgrades[cls], id, m }))];
-    const fullCost = slots.reduce((a, s) => a + s.m.costBase * s.m.max * (s.m.max + 1) / 2, 0);
+    const fullCost = slots.reduce((a, s) => a + costUpTo(s.m.costBase, s.m.max), 0);
+    const next = s => nextLevelCost(s.m.costBase, s.lv[s.id]);
     let budget = fullCost * frac + 1e-6;
     for (;;) {
-        const open = slots.filter(s => s.lv[s.id] < s.m.max).sort((a, b) => a.m.costBase * (a.lv[a.id] + 1) - b.m.costBase * (b.lv[b.id] + 1));
-        if (!open.length || open[0].m.costBase * (open[0].lv[open[0].id] + 1) > budget) break;
-        budget -= open[0].m.costBase * (open[0].lv[open[0].id] + 1);
+        const open = slots.filter(s => s.lv[s.id] < s.m.max).sort((a, b) => next(a) - next(b));
+        if (!open.length || next(open[0]) > budget) break;
+        budget -= next(open[0]);
         open[0].lv[open[0].id]++;
     }
     // META_SET=id:級數,…：買完之後再指定某幾項的級數（max = 點滿）。量單項的價值：META=0 META_SET=might:max（只點這一項）、META=1 META_SET=might:0（只少這一項）

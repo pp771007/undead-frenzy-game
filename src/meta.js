@@ -27,7 +27,7 @@ export const META_KEY = 'undeadFrenzy_meta';
 // 量出來局外花前四分之一的結晶就從第 14 波跳到第 23 波，之後四分之三都卡在最後一隻首領前面。
 // 全滿傷害約 ×4.8、血量約 ×4（跟怪物的 MONSTER_HP_PIVOT、MONSTER_ATK_PIVOT 一起調），七個職業都吃得到；再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），
 // 職業分頁還有「解鎖傳說」，讓卡池越玩越大。
-// 價格：第 n 級是 costBase × n，第一級一局就買得起；撐得越遠一局賺越多，越後面的級越貴才不會一下就點滿
+// 價格：第 n 級是 costBase × n（nextLevelCost、costUpTo），第一級一局就買得起；撐得越遠一局賺越多，越後面的級越貴才不會一下就點滿
 // total(m, lv)：買了 lv 級時合計的效果，強化畫面寫「目前 …」
 export const META_UPGRADES = {
     might: { icon: 'might', name: '全軍傷害', group: 'power', compound: true, max: 10, per: 0.17, costBase: 40, desc: m => `全軍傷害 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
@@ -70,30 +70,33 @@ const REMOVED_GLOBAL_UPGRADES = [
     // 開局經驗：第一顆經驗球一撿就連升好幾級、連跳好幾次三選一；開局想先拿一張祝福的是「開局祝福」
     { since: 6, id: 'startSouls', costBase: 25 },
 ];
+// 價格公式只寫在這兩支（強化畫面、舊存檔退款、自動遊玩的買法都用）：第 n 級是 costBase × n
+export function nextLevelCost(costBase, lv) { return costBase * (lv + 1); }
+export function costUpTo(costBase, lv) { return costBase * lv * (lv + 1) / 2; }
 function migrateMetaTable(m) {
     let v = m.metaTable || 1, crystals = m.crystals || 0, upgrades = { ...(m.upgrades || {}) };
     const classUpgrades = { ...(m.classUpgrades || {}) };
     for (const r of REMOVED_CLASS_UPGRADES) {
         const lv = v < r.since && classUpgrades[r.cls] ? classUpgrades[r.cls][r.id] || 0 : 0;
         if (!lv) continue;
-        crystals += r.costBase * lv * (lv + 1) / 2;
+        crystals += costUpTo(r.costBase, lv);
         classUpgrades[r.cls] = { ...classUpgrades[r.cls] };
         delete classUpgrades[r.cls][r.id];
     }
     if (v < 2) {
-        for (const [id, lv] of Object.entries(upgrades)) crystals += (META_V1_COST_BASE[id] || 0) * lv * (lv + 1) / 2;
+        for (const [id, lv] of Object.entries(upgrades)) crystals += costUpTo(META_V1_COST_BASE[id] || 0, lv);
         upgrades = {};
         v = 2;
     }
     if (v < 3) {
         const lv = upgrades.boneMarrow || 0;
-        crystals += META_V2_BONE_MARROW_COST * lv * (lv + 1) / 2;
+        crystals += costUpTo(META_V2_BONE_MARROW_COST, lv);
         delete upgrades.boneMarrow;
     }
     for (const r of REMOVED_GLOBAL_UPGRADES) {
         const lv = v < r.since ? upgrades[r.id] || 0 : 0;
         if (!lv) continue;
-        crystals += r.costBase * lv * (lv + 1) / 2;
+        crystals += costUpTo(r.costBase, lv);
         delete upgrades[r.id];
     }
     return { ...m, crystals, upgrades, classUpgrades, metaTable: META_TABLE_VERSION };
@@ -206,8 +209,8 @@ export function upgradeLevels(scope) {
     return meta.classUpgrades[scope] || (meta.classUpgrades[scope] = {});
 }
 export function upgradeLv(scope, id) { return upgradeLevels(scope)[id] || 0; }
-export function upgradeCost(scope, id) { return upgradeDefs(scope)[id].costBase * (upgradeLv(scope, id) + 1); }
-export function upgradeSpent(scope, id) { const lv = upgradeLv(scope, id); return upgradeDefs(scope)[id].costBase * lv * (lv + 1) / 2; }
+export function upgradeCost(scope, id) { return nextLevelCost(upgradeDefs(scope)[id].costBase, upgradeLv(scope, id)); }
+export function upgradeSpent(scope, id) { return costUpTo(upgradeDefs(scope)[id].costBase, upgradeLv(scope, id)); }
 export function metaScopes() { return [META_GLOBAL, ...Object.keys(CLASSES)]; }
 export function classMeta(id) {
     const d = upgradeDefs(runClass())[id];
