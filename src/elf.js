@@ -3,7 +3,6 @@
 // 最強的打法是一邊遠離怪群、一邊回頭射；停下來超過一下下，射速就掉回原本。跟武僧的禪定、亡靈法師的「站在大軍後面」相反。
 // 典故：帕提亞騎射手的「回馬射」；英格蘭長弓手在阿金庫爾以箭雨壓制騎士衝鋒。
 
-import { iconDataUrl } from './icons.js';
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
@@ -15,13 +14,13 @@ import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getWaveStatMultiplier } from './projectiles.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { beamTo } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, unitCardMult } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -30,14 +29,15 @@ import { getGlowSprite } from './sprites.js';
 const ELF = {
     baseHealth: 70,
     moveSpeed: 100,
-    // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動
-    bow: { range: 300, interval: 0.75, damage: 6, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
+    // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
+    // 不跟著波數長：長弓、回馬射的卡每張乘上去（arrowPower）
+    bow: { range: 300, interval: 0.75, damage: 12, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
     // 回馬射：箭的方向跟移動方向的夾角餘弦小於 backDot 就算朝後，傷害 ×backMult
     backDot: -0.3, backMult: 2,
-    // 陷阱：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流
-    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 12, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
-    // 大招「箭雨」：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
-    rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 10 },
+    // 陷阱（陷阱派第一張學會）：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
+    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 40, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
+    // 箭雨（長弓派第一張學會）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
+    rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 24 },
 };
 
 OPTIONAL_ART.elf_archer = 'elf_archer.webp';
@@ -45,14 +45,10 @@ OPTIONAL_ART.spirit_fox = 'spirit_fox.webp';
 OPTIONAL_ART.hawk = 'hawk.webp';
 OPTIONAL_ART.deer = 'deer.webp';
 
-// 箭術、陷阱：只修練，等級是精靈自己的能力；夥伴：召喚
-CONFIG.archery = { type: 'Archery', upgradeBonus: 0.14 };
-CONFIG.traps = { type: 'Traps', upgradeBonus: 0.3 };
 const COMPANION_COMMON = {
     targetSearchRadius: 220, returnDistance: 50, avoidanceRadius: 14, avoidanceForce: 100, playerAvoidanceForce: 40,
     wanderRadius: 30, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
-// 上限只有 4 隻：每隻都要很強
 CONFIG.companion = { ...COMPANION_COMMON, type: 'Companion', imageName: 'spirit_fox', color: '#FFCC80', radius: 12, imgScaleMultiplier: 3.6,
     baseHealth: 160, baseAttack: 16, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
 };
@@ -72,39 +68,52 @@ const NET_TIME = 2, NET_SCALE = 1.2, NET_BOSS_SLOW = 0.5;
 const LURE_TRAP_EVERY = 0.8, LURE_TRAP_SCALE = 0.7, ELEM_TRAP_FIRE = 0.6, ELEM_TRAP_FREEZE = 1.5, ELEM_TRAP_CHAINS = 3, HAWK_MARK_MULT = 2, HAWK_MARK_TIME = 4;
 const FOXFIRE_SHARE = 0.6, FOXFIRE_SPEED = 230, FOXFIRE_SEEK = 170, FOXFIRE_RADIUS = 32, FOXFIRE_LIFE = 1.4, FOXFIRE_MAX = 30;
 
-// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：各 5 種 20 張（SCHOOL_SLOTS），一段稀有（blessings.js 從 rareFx 產生），傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// 長弓＝站得遠、射得多、箭上帶元素；回馬射＝邊退邊回頭射；陷阱＝走過的路都是陷阱；森林之友＝靈狐、鷹、鹿群幫你打
 Object.assign(SCHOOLS, {
-    parthian: { name: '回馬射', icon: 'parthian', color: '#80CBC4', rareFx: [{ name: '騎射', desc: '停下來 2 秒內還保有移動中的射速' }, { name: '帕提亞之箭', desc: '回頭射的箭穿透所有怪' }] },
-    longbow: { name: '長弓', icon: 'longbow', color: '#A5D6A7', rareFx: [{ name: '強弓', desc: '每支箭多穿透一隻' }, { name: '鷹眼', desc: '射得越遠傷害越高（最多 ×3）' }] },
-    elemental: { name: '元素箭', icon: 'elemental', color: '#90CAF9', rareFx: [{ name: '元素共振', desc: '燃燒、冰凍、雷擊的效果 ×1.5' }, { name: '三相', desc: '每支箭同時帶三種元素' }] },
-    trapper: { name: '陷阱', icon: 'trapper', color: '#FFCC80', rareFx: [{ name: '絆索', desc: '所有陷阱炸開時都會緩速' }, { name: '獵場', desc: '陷阱炸開後在原地留下一個小陷阱' }] },
-    wildfriends: { name: '森林之友', img: 'spirit_fox.webp', color: '#FFE082', rareFx: [{ name: '靈狐之舞', desc: '夥伴每擊多打一次' }, { name: '萬獸之主', desc: '每 15 秒一群鹿從畫面一端踏過另一端' }] },
+    longbow: { name: '長弓', icon: 'longbow', color: '#A5D6A7', rareFx: [{ name: '強弓', desc: '每支箭多穿透一隻' }] },
+    parthian: { name: '回馬射', icon: 'parthian', color: '#80CBC4', rareFx: [{ name: '帕提亞之箭', desc: '回頭射的箭穿透所有怪' }] },
+    trapper: { name: '陷阱', icon: 'trapper', color: '#FFCC80', rareFx: [{ name: '獵場', desc: '陷阱炸開後在原地留下一個小陷阱' }] },
+    wildfriends: { name: '森林之友', img: 'spirit_fox.webp', color: '#FFE082', rareFx: [{ name: '靈狐之舞', desc: '夥伴每擊多打一次' }] },
 });
+// 回馬：回頭射打倒怪時移速加成撐幾秒；荊棘陷阱：每張多定幾秒；大陷阱：每放幾個陷阱出一個大的（每張少 1 個）、大多少、痛幾倍
+const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
+const TRAP_ROOT_PER = 0.3;
+const TRAP_BIG = { every: 6, scale: 1.6, mult: 2 };
+// 誘餌：剛放下的陷阱把多遠的怪引過來（每張遠一截）、引多久
+const LURE_RADIUS = 90, LURE_PER = 30, LURE_TIME = 1;
+// 鹿鳴：每幾秒一群鹿踏過（第一張幾隻、每張多幾隻）；鷹擊：鷹撞到的小怪暈幾秒（每張多幾秒）
+const DEER_CALL = { every: 15, deer: 4, per: 2 };
+const HAWK_DIVE = { time: 0.5, per: 0.2 };
 Object.assign(BLESSINGS, {
-    backPower: { school: 'parthian', name: '回身一箭', max: 3, per: 0.4, desc: b => `回頭射的傷害再 +${pct(b.per)}` },
-    moveRate: { school: 'parthian', name: '馬上連珠', max: 3, per: 0.2, desc: b => `移動中射速再 +${pct(b.per)}` },
-    stride: { school: 'parthian', name: '輕盈', max: 3, per: 0.1, desc: b => `你的移速 +${pct(b.per)}` },
-    backSlow: { school: 'parthian', name: '絆腳箭', max: 3, per: 0.25, desc: b => `回頭射中的怪緩速 ${pct(b.per)}` },
-    bowRangeUp: { school: 'longbow', name: '長臂', max: 3, per: 0.15, desc: b => `射程 +${pct(b.per)}` },
-    bowPowerUp: { school: 'longbow', name: '紫杉弓', max: 5, per: 0.3, desc: b => `箭的傷害 +${pct(b.per)}` },
-    farShot: { school: 'longbow', name: '遠距', max: 3, per: 0.15, desc: b => `目標每遠 100，傷害 +${pct(b.per)}` },
-    volley: { school: 'longbow', name: '齊射', max: 2, per: 1, desc: b => `每次多射 ${b.per} 支` },
-    fireArrow: { school: 'elemental', name: '火箭', max: 3, per: 0.35, desc: b => `輪到火箭時，命中後燃燒（再 +${pct(b.per)} 傷害）` },
-    iceArrow: { school: 'elemental', name: '冰箭', max: 3, per: 0.2, desc: b => `輪到冰箭時，命中的怪緩速 ${pct(0.3 + b.per)}` },
-    thunderArrow: { school: 'elemental', name: '雷箭', max: 3, per: 1, desc: b => `輪到雷箭時，電流跳到附近 ${b.per} 隻` },
-    elemSurge: { school: 'elemental', name: '元素親和', max: 3, per: 0.2, desc: b => `元素效果 +${pct(b.per)}` },
-    trapCount: { school: 'trapper', name: '多備幾個', max: 3, per: 2, desc: b => `同時可放的陷阱 +${b.per}` },
-    trapPower: { school: 'trapper', name: '火藥', max: 5, per: 0.35, desc: b => `陷阱傷害 +${pct(b.per)}` },
-    trapRate: { school: 'trapper', name: '邊走邊放', max: 3, per: 0.2, desc: b => `放陷阱的間隔 -${pct(b.per)}` },
-    trapLure: { school: 'trapper', name: '誘餌', max: 1, per: 1, desc: () => '陷阱會把身邊的怪引過來' },
-    compPower: { school: 'wildfriends', name: '野性', max: 5, per: 0.3, desc: b => `夥伴的血量與攻擊 +${pct(b.per)}` },
-    compSync: { school: 'wildfriends', name: '同步', max: 3, per: 0.2, desc: b => `你移動時，夥伴攻速 +${pct(b.per)}` },
-    compHeal: { school: 'wildfriends', name: '舔傷', max: 3, per: 0.01, desc: b => `夥伴每秒回 ${pct(b.per)} 血` },
+    volley: { school: 'longbow', name: '齊射', max: 4, per: 1, desc: b => `每次多射 ${b.per} 支（先射不同的怪）` },
+    farShot: { school: 'longbow', name: '遠距', max: 4, per: 0.15, desc: b => `目標每遠 100，傷害 +${pct(b.per)}` },
+    fireArrow: { school: 'longbow', name: '火箭', max: 4, per: 0.35, desc: b => bl('fireArrow') ? `火箭再 +${pct(b.per)} 傷害` : `輪到火箭時，命中後燃燒（+${pct(FIRE_BASE + b.per)} 傷害）` },
+    iceArrow: { school: 'longbow', name: '冰箭', max: 4, per: 0.12, desc: b => bl('iceArrow') ? `冰箭再多緩速 ${pct(b.per)}` : `輪到冰箭時，命中的怪緩速 ${pct(ICE_BASE + b.per)}` },
+    thunderArrow: { school: 'longbow', name: '雷箭', max: 4, per: 1, desc: b => bl('thunderArrow') ? `電流多跳 ${b.per} 隻` : `輪到雷箭時，電流跳到附近 ${b.per} 隻` },
+    backPower: { school: 'parthian', name: '回身一箭', max: 4, per: 0.4, desc: b => `回頭射的傷害再 +${pct(b.per)}` },
+    moveRate: { school: 'parthian', name: '馬上連珠', max: 4, per: 0.2, desc: b => `移動中射速再 +${pct(b.per)}` },
+    stride: { school: 'parthian', name: '輕盈', max: 4, per: 0.08, desc: b => `你的移速 +${pct(b.per)}` },
+    backSlow: { school: 'parthian', name: '絆腳箭', max: 4, per: 0.2, desc: b => `回頭射中的怪緩速 ${pct(b.per)}` },
+    backRush: { school: 'parthian', name: '回馬', max: 4, per: 0.1, desc: b => bl('backRush') ? `回馬的移速再 +${pct(b.per)}` : `回頭射打倒怪時，${BACK_RUSH_TIME} 秒內移速 +${pct(b.per)}` },
+    trapCount: { school: 'trapper', name: '多備幾個', max: 4, per: 1, desc: b => `同時可放的陷阱 +${b.per}` },
+    trapRate: { school: 'trapper', name: '邊走邊放', max: 4, per: 0.15, desc: b => `放陷阱的間隔 -${pct(b.per)}` },
+    trapLure: { school: 'trapper', name: '誘餌', max: 4, per: LURE_PER, desc: b => bl('trapLure') ? `誘餌範圍 +${b.per}` : `陷阱放下時，把 ${LURE_RADIUS} 內的怪引過來` },
+    trapRoot: { school: 'trapper', name: '荊棘', max: 4, per: TRAP_ROOT_PER, desc: b => `荊棘陷阱定住的時間 +${b.per} 秒` },
+    trapBig: { school: 'trapper', name: '大陷阱', max: 4, per: 1, desc: () => `每放 ${TRAP_BIG.every - bl('trapBig') - 1} 個陷阱，下一個是大陷阱（範圍 ×${TRAP_BIG.scale}、傷害 ×${TRAP_BIG.mult}）`,
+        totalDesc: () => `每放 ${trapBigEvery()} 個陷阱，下一個是大陷阱` },
+    compSync: { school: 'wildfriends', name: '同步', max: 4, per: 0.2, desc: b => `你移動時，夥伴攻速 +${pct(b.per)}` },
+    compHeal: { school: 'wildfriends', name: '舔傷', max: 4, per: 0.01, desc: b => `夥伴每秒回 ${pct(b.per)} 血` },
+    foxSwift: { school: 'wildfriends', name: '疾奔', max: 4, per: 0.12, desc: b => `夥伴移速與攻速 +${pct(b.per)}` },
+    hawkDive: { school: 'wildfriends', name: '鷹擊', max: 4, per: HAWK_DIVE.per, desc: b => bl('hawkDive') ? `暈的時間多 ${b.per} 秒` : `鷹撞到的小怪暈 ${HAWK_DIVE.time} 秒（首領、精英不會）`,
+        totalDesc: () => `鷹撞到的小怪暈 ${hawkDiveTime().toFixed(1)} 秒` },
+    deerCall: { school: 'wildfriends', name: '鹿鳴', max: 4, per: DEER_CALL.per, desc: b => bl('deerCall') ? `鹿群多 ${b.per} 隻` : `每 ${DEER_CALL.every} 秒一群鹿（${DEER_CALL.deer} 隻）從畫面一端踏過另一端`,
+        totalDesc: () => `每 ${DEER_CALL.every} 秒 ${deerCount()} 隻鹿踏過畫面` },
     windBow: { school: 'parthian', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
     pushArrow: { school: 'parthian', name: '破風箭', legendary: true, max: 1, per: PUSH_ARROW_KNOCK, desc: () => '回頭射中的怪被箭推開' },
     moonArrow: { school: 'longbow', name: '月光箭', legendary: true, max: 1, per: 20, desc: b => `每 ${b.per} 秒一道月光貫穿怪最多的那個方向` },
     heartShot: { school: 'longbow', name: '穿心', legendary: true, max: 1, per: HEART_SHOT_CHANCE, desc: b => `箭有 ${pct(b.per)} 機率爆擊，傷害 ×${HEART_SHOT_MULT}` },
-    noReturn: { school: 'elemental', name: '不歸之箭', legendary: true, max: 1, per: 3, desc: b => `箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
+    noReturn: { school: 'longbow', name: '不歸之箭', legendary: true, max: 1, per: 3, desc: b => `箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // 獵人之網：陷阱從「炸一下」變成「定住一群」，邊退邊射時身後追來的那一串都被攔下
     hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `陷阱炸開時張開一張網，網住的怪 ${b.per} 秒動不了（首領只會變慢）` },
     chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => '陷阱炸開時，順便引爆旁邊的陷阱' },
@@ -112,25 +121,27 @@ Object.assign(BLESSINGS, {
     foxfire: { school: 'wildfriends', name: '狐火', legendary: true, max: 1, per: FOXFIRE_SHARE, desc: () => '靈狐每咬一口就點起一團狐火，飛去炸附近的怪' },
     // ---- 雙流派傳說 ----
     lureTrap: { school: DUO_SCHOOL, duo: ['parthian', 'trapper'], name: '誘敵深入', legendary: true, max: 1, per: LURE_TRAP_EVERY, desc: () => '回頭射中的怪腳下會留一個小陷阱' },
-    elemTrap: { school: DUO_SCHOOL, duo: ['elemental', 'trapper'], name: '元素陷阱', legendary: true, max: 1, per: 1, desc: () => '陷阱炸開時帶著元素：火加傷、冰凍住、雷跳到旁邊' },
+    elemTrap: { school: DUO_SCHOOL, duo: ['longbow', 'trapper'], name: '元素陷阱', legendary: true, max: 1, per: 1, desc: () => '陷阱炸開時帶著元素：火加傷、冰凍住、雷跳到旁邊' },
     hawkMark: { school: DUO_SCHOOL, duo: ['longbow', 'wildfriends'], name: '鷹眼標記', legendary: true, max: 1, per: HAWK_MARK_MULT, desc: b => `鷹抓過的怪 ${HAWK_MARK_TIME} 秒內挨你的箭傷害 ×${b.per}` },
 });
-const RES_HORSEBACK_KEEP = 2;
-const RES_FARSIGHT_MAX = 3, RES_FARSIGHT_PER = 100;
-const RES_ELEMENTAL_MULT = 1.5;
-const RES_SNARE_SLOW = 0.5;
-const RES_HUNTGROUND_SCALE = 0.6;
-const RES_STAMPEDE_EVERY = 15, RES_STAMPEDE_WIDTH = 70, RES_STAMPEDE_SPEED = 420, RES_STAMPEDE_DAMAGE = 14;
+function trapBigEvery() { return TRAP_BIG.every - bl('trapBig'); }
+function hawkDiveTime() { return HAWK_DIVE.time + HAWK_DIVE.per * Math.max(0, bl('hawkDive') - 1); }
+function deerCount() { return DEER_CALL.deer + DEER_CALL.per * Math.max(0, bl('deerCall') - 1); }
+// 長弓、回馬射、陷阱練的是精靈自己：每張加血（升級不加血）、傷害乘上去，長弓再加射程、陷阱再加範圍
+Object.assign(GROWTH_KINDS, {
+    arrowPower: { compound: true, text: () => `箭的傷害 +${pct(SUMMON_STAT_STEP)}` },
+    arrowRange: { text: v => `射程 +${pct(v)}` },
+    trapPower: { compound: true, text: () => `陷阱傷害 +${pct(SUMMON_STAT_STEP)}` },
+    trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
+});
 const FIRE_BASE = 0.3, ICE_BASE = 0.3, ICE_TIME = 1.5, THUNDER_RADIUS = 90, THUNDER_SHARE = 0.5;
-const LURE_RADIUS = 90, LURE_TIME = 1;
-const MOONBEAM_WIDTH = 40, MOONBEAM_LENGTH = 900, MOONBEAM_DAMAGE = 30;
+const MOONBEAM_WIDTH = 40, MOONBEAM_LENGTH = 900, MOONBEAM_DAMAGE = 90;
+const STAMPEDE_WIDTH = 70, STAMPEDE_SPEED = 420, STAMPEDE_DAMAGE = 40;
 const ELF_ACHV = { backKills: 10000, movingWave: 5, rainKills: 100 };
 
 Object.assign(UNIT_TYPES, {
-    Archery: { cfg: () => CONFIG.archery, Cls: () => null, name: '箭術', img: iconDataUrl('longbow'), upgradeOnly: true },
-    Traps: { cfg: () => CONFIG.traps, Cls: () => null, name: '陷阱', img: iconDataUrl('trapper'), upgradeOnly: true },
     Companion: {
-        school: 'wildfriends', card: { cap: 1, capPer: 1, every: 8 },
+        school: 'wildfriends', card: { cap: 2, capPer: 1, every: 6 },
         // face：左邊兵種頭像對準頭（側身，頭在右上，見 UNIT_FACE_DEFAULT）
         cfg: () => CONFIG.companion, Cls: () => Companion, name: '夥伴', img: 'spirit_fox.webp', face: [103, 33, 200],
     },
@@ -139,9 +150,18 @@ Object.assign(UNIT_TYPES, {
 CLASSES.elf = {
     name: '精靈弓箭手', title: '風行者', portrait: 'elf_archer.webp', tagline: '邊退邊回頭射，停下來就變弱',
     unlock: 'win',
-    // 戰力大多在箭術、陷阱的等級上（以前一波練一級），跟著主角升得比召喚類快
-    unitLevelPerHero: 0.7,
-    cards: ['Archery', 'Traps', 'Companion'], schools: ['parthian', 'longbow', 'elemental', 'trapper', 'wildfriends', 'soul'],
+    // 成長全看卡片（同亡靈法師）：開局只有弓，開打前先選一張卡；箭雨是長弓第一張學會、陷阱是陷阱第一張學會、夥伴是森林之友那一派的卡帶的
+    cardGrowth: true,
+    startCards: [],
+    cards: ['Companion'], schools: ['longbow', 'parthian', 'trapper', 'wildfriends', 'soul'], ultSchool: 'longbow',
+    schoolLearn: {
+        trapper: { name: '陷阱', text: `邊走邊在腳下放陷阱（最多 ${ELF.trap.max} 個）：爆炸、冰霜、荊棘輪流` },
+    },
+    schoolGrowth: {
+        longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10 },
+        parthian: { arrowPower: true, maxHp: 10 },
+        trapper: { trapPower: true, trapRadius: 0.04, maxHp: 10 },
+    },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         stride: { icon: 'stride', name: '移速', max: 5, per: 0.04, costBase: 30, desc: m => `你的移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
@@ -154,9 +174,14 @@ CLASSES.elf = {
     onWaveStart: () => { elfState().waveStill = false; },
     onWaveEnd: () => { const e = elfState(); if (gameState.currentWave >= ELF_ACHV.movingWave && !e.waveStill) gameState.run.flags.elfMoving = true; },
     onBossKill: (b) => { if (b.lastArrowHit && !inView(b.pos)) gameState.run.flags.elfSnipe = true; },
-    heroSpeedMult: () => (1 + blessVal('stride') + classMeta('stride')) * (elfState().galeT > 0 ? GALE_MULT : 1),
+    heroSpeedMult: () => (1 + blessVal('stride') + classMeta('stride')) * (elfState().galeT > 0 ? GALE_MULT : 1) * (elfState().rushT > 0 ? 1 + blessVal('backRush') : 1),
     // 戰鼓祭壇變成「疾風」：一陣子移速、射速 ×1.5
-    buffs: () => elfState().galeT > 0 ? [{ icon: 'parthian', t: elfState().galeT, color: '#B2EBF2' }] : [],
+    buffs: () => {
+        const e = elfState(), out = [];
+        if (e.galeT > 0) out.push({ icon: 'parthian', t: e.galeT, color: '#B2EBF2' });
+        if (e.rushT > 0) out.push({ icon: 'backRush', t: e.rushT, color: BACK_RUSH_COLOR });
+        return out;
+    },
     onRelic: (r) => {
         if (r.kind !== 'altar') return false;
         const p = gameState.player;
@@ -192,8 +217,8 @@ const GALE_TIME = 8, GALE_MULT = 1.5;
 
 // movingT：還算「在移動」的剩餘秒數；trapDist：離上一個陷阱走了多遠；elem：元素箭輪到哪一個
 function newElfState() {
-    return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, trapDist: 0, traps: [], trapKind: 0, elem: 0, rainT: 0, rainTick: 0, rainKills: 0,
-        moonT: 0, beams: [], stampedeT: RES_STAMPEDE_EVERY, deer: [], galeT: 0, lastX: null, lastY: null, mx: 1, my: 0, nets: [], foxfires: [], lureCd: 0 };
+    return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, trapDist: 0, traps: [], trapKind: 0, trapsPlaced: 0, elem: 0, rainT: 0, rainTick: 0, rainKills: 0,
+        moonT: 0, beams: [], stampedeT: DEER_CALL.every, deer: [], galeT: 0, rushT: 0, lastX: null, lastY: null, mx: 1, my: 0, nets: [], foxfires: [], lureCd: 0 };
 }
 function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -205,7 +230,7 @@ function elfUpdate(dt) {
     if (moving) {
         const m = Math.hypot(mv.x, mv.y);
         e.mx = mv.x / m; e.my = mv.y / m;
-        e.movingT = ELF.bow.keepMoving + (rareLv('parthian') >= 1 ? RES_HORSEBACK_KEEP : 0);
+        e.movingT = ELF.bow.keepMoving;
         e.stillT = 0;
     } else {
         e.movingT = Math.max(0, e.movingT - dt);
@@ -213,14 +238,16 @@ function elfUpdate(dt) {
         if (e.stillT > ELF.bow.keepMoving && !gameState.betweenWaves) e.waveStill = true;
     }
     e.galeT = Math.max(0, e.galeT - dt);
+    e.rushT = Math.max(0, e.rushT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
     // 陷阱：邊走邊放
     if (e.lastX !== null && moving) e.trapDist += Math.hypot(p.pos.x - e.lastX, p.pos.y - e.lastY);
     e.lastX = p.pos.x; e.lastY = p.pos.y;
-    const lv = gameState.units.Traps.level;
-    if ((lv > 0 || bl('trapPower')) && e.trapDist >= ELF.trap.every * (1 - blessVal('trapRate'))) {
+    if (schoolLearned('trapper') && e.trapDist >= ELF.trap.every * (1 - blessVal('trapRate'))) {
         e.trapDist = 0;
-        placeTrap(p.pos.x, p.pos.y, 1);
+        // 大陷阱：每放幾個出一個大的
+        const big = bl('trapBig') && ++e.trapsPlaced % trapBigEvery() === 0;
+        placeTrap(p.pos.x, p.pos.y, big ? TRAP_BIG.scale : 1, big);
     }
     updateTraps(dt);
     // 大招箭雨
@@ -241,10 +268,10 @@ function elfUpdate(dt) {
         if (e.moonT <= 0) { e.moonT = BLESSINGS.moonArrow.per; moonBeam(p); }
     }
     for (let i = e.beams.length - 1; i >= 0; i--) { e.beams[i].life -= dt; if (e.beams[i].life <= 0) e.beams.splice(i, 1); }
-    // 萬獸之主：鹿群
-    if (rareLv('wildfriends') >= 2 && !gameState.betweenWaves) {
+    // 鹿鳴：鹿群
+    if (bl('deerCall') && !gameState.betweenWaves) {
         e.stampedeT -= dt;
-        if (e.stampedeT <= 0) { e.stampedeT = RES_STAMPEDE_EVERY; startStampede(p); }
+        if (e.stampedeT <= 0) { e.stampedeT = DEER_CALL.every; startStampede(p); }
     }
     updateStampede(dt);
     for (let i = e.nets.length - 1; i >= 0; i--) { e.nets[i].life -= dt; if (e.nets[i].life <= 0) e.nets.splice(i, 1); }
@@ -255,11 +282,8 @@ function elfUpdate(dt) {
 function elfMoving() { return elfState().movingT > 0; }
 
 // ---------- 弓 ----------
-export function bowRange() { return ELF.bow.range * (1 + blessVal('bowRangeUp')); }
-function arrowDamage() {
-    return ELF.bow.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave))
-        * (1 + gameState.units.Archery.level * CONFIG.archery.upgradeBonus) * (1 + blessVal('bowPowerUp'));
-}
+export function bowRange() { return ELF.bow.range * schoolGrowthMult('arrowRange'); }
+function arrowDamage() { return ELF.bow.damage * schoolGrowthMult('arrowPower'); }
 const elfTargets = [];
 function elfShoot(p, dt) {
     const e = elfState();
@@ -280,11 +304,10 @@ function elfShoot(p, dt) {
     }
     Sfx.play('mageBolt');
 }
-// 元素箭輪流：有哪幾種就輪哪幾種；稀有祝福「三相」一支全帶
+// 元素箭輪流：有哪幾種就輪哪幾種
 function nextElement() {
     const owned = ['fire', 'ice', 'thunder'].filter(k => bl(k + 'Arrow'));
     if (!owned.length) return null;
-    if (rareLv('elemental') >= 2) return 'all';
     const e = elfState();
     e.elem = (e.elem + 1) % owned.length;
     return owned[e.elem];
@@ -295,7 +318,7 @@ function fireArrow(x, y, target, dmg, elem) {
     const dir = { x: dx / d, y: dy / d };
     // 朝身後射（跟移動方向相反）＝回馬射
     const back = elfMoving() && (dir.x * e.mx + dir.y * e.my) < ELF.backDot;
-    const pierce = (rareLv('longbow') >= 1 ? 1 : 0) + (back && rareLv('parthian') >= 2 ? 999 : 0);
+    const pierce = (rareLv('longbow') >= 1 ? 1 : 0) + (back && rareLv('parthian') >= 1 ? 999 : 0);
     gameState.visualEffects.push(new Arrow(x, y, dir, target, dmg * (back ? ELF.backMult + blessVal('backPower') : 1), pierce, back, elem, bl('windBow') && elfMoving(), bl('noReturn') ? BLESSINGS.noReturn.per : 0));
 }
 
@@ -331,35 +354,36 @@ class Arrow extends TimedEffect {
     }
     strike(m) {
         let dmg = this.dmg;
-        // 鷹眼：射得越遠越痛；遠距：每遠 100 加一截
+        // 遠距：每遠 100 加一截
         const dist = Math.hypot(m.pos.x - this.from.x, m.pos.y - this.from.y);
         dmg *= 1 + blessVal('farShot') * dist / 100;
-        if (rareLv('longbow') >= 2) dmg *= Math.min(RES_FARSIGHT_MAX, 1 + dist / RES_FARSIGHT_PER / 2);
         if (bl('heartShot') && Math.random() < HEART_SHOT_CHANCE) {
             dmg *= HEART_SHOT_MULT;
             spawnParticles(m.pos.x, m.pos.y, HEART_SHOT_COLOR, 8, 110, 0.3, 2.5);
         }
         if (m.hawkMarkUntil > worldTime) dmg *= HAWK_MARK_MULT;
-        const surge = (1 + blessVal('elemSurge')) * (rareLv('elemental') >= 1 ? RES_ELEMENTAL_MULT : 1);
         const el = this.elem;
-        if (el === 'fire' || el === 'all') dmg *= 1 + (FIRE_BASE + blessVal('fireArrow')) * surge;
+        if (el === 'fire') dmg *= 1 + FIRE_BASE + blessVal('fireArrow');
         m.takeDamage(dmg);
         m.lastArrowHit = true;
         if (this.back) {
-            if (!m.isAlive) stats().elfBackKills = (stats().elfBackKills || 0) + 1;
+            if (!m.isAlive) {
+                stats().elfBackKills = (stats().elfBackKills || 0) + 1;
+                if (bl('backRush')) elfState().rushT = BACK_RUSH_TIME;
+            }
             if (bl('pushArrow') && m.isAlive && !(m instanceof BossMonster)) m.knockVel = { x: this.dir.x * PUSH_ARROW_KNOCK, y: this.dir.y * PUSH_ARROW_KNOCK };
             if (bl('backSlow') && m.isAlive) m.applySlow(blessVal('backSlow'), 1);
             // 雙流派「誘敵深入」：追著你的那隻腳下留一個小陷阱
             const e = elfState();
             if (bl('lureTrap') && e.lureCd <= 0) { e.lureCd = LURE_TRAP_EVERY; placeTrap(m.pos.x, m.pos.y, LURE_TRAP_SCALE); spawnParticles(m.pos.x, m.pos.y, '#FFCC80', 5, 40, 0.3, 2); }
         }
-        if ((el === 'ice' || el === 'all') && m.isAlive) m.applySlow(Math.min(0.9, (ICE_BASE + blessVal('iceArrow')) * surge), ICE_TIME);
-        if (el === 'thunder' || el === 'all') {
+        if (el === 'ice' && m.isAlive) m.applySlow(Math.min(0.9, ICE_BASE + blessVal('iceArrow')), ICE_TIME);
+        if (el === 'thunder') {
             let left = Math.max(1, bl('thunderArrow'));
             const rSq = THUNDER_RADIUS * THUNDER_RADIUS;
             monsterGrid.forEachInRadius(m.pos, THUNDER_RADIUS, o => {
                 if (left <= 0 || o === m || !o.isAlive || distanceSq(o.pos, m.pos) > rSq) return;
-                o.takeDamage(dmg * THUNDER_SHARE * surge); left--;
+                o.takeDamage(dmg * THUNDER_SHARE); left--;
                 gameState.visualEffects.push(new ZapEffect(m.pos, o.pos));
             });
         }
@@ -387,7 +411,7 @@ class Arrow extends TimedEffect {
         drawShaped(this.back ? 'arrowBack' : 'arrow', this.pos.x - this.dir.x * 6, this.pos.y - this.dir.y * 6, Math.atan2(this.dir.y, this.dir.x), 0);
     }
 }
-const ELEM_COLORS = { fire: '#FF7043', ice: '#81D4FA', thunder: '#FFF176', all: '#E1BEE7' };
+const ELEM_COLORS = { fire: '#FF7043', ice: '#81D4FA', thunder: '#FFF176' };
 const ARROW_BACK_GLOW = '#80CBC4', ARROW_GLOW_SIZE = 26;
 // 箭：細長木桿、葉形箭頭、綠色羽毛；永遠朝飛行方向
 function drawArrowShape(g, shaft, feather) {
@@ -418,11 +442,11 @@ class ZapEffect extends TimedEffect {
 // ---------- 陷阱 ----------
 const TRAP_KINDS = ['blast', 'slow', 'root'];
 function trapMax() { return ELF.trap.max + blessVal('trapCount') + classMeta('trapCount'); }
-function placeTrap(x, y, scale) {
+function placeTrap(x, y, scale, big = false) {
     const e = elfState();
     if (e.traps.length >= trapMax()) e.traps.shift();
     const kind = TRAP_KINDS[e.trapKind++ % TRAP_KINDS.length];
-    e.traps.push({ x, y, kind, scale, life: ELF.trap.life, lureT: 0 });
+    e.traps.push({ x, y, kind, scale, big, life: ELF.trap.life, lureT: 0 });
 }
 function updateTraps(dt) {
     const e = elfState(), T = ELF.trap;
@@ -433,14 +457,15 @@ function updateTraps(dt) {
         // 誘餌：剛放下時把身邊的怪引過來
         if (bl('trapLure') && t.lureT <= 0) {
             t.lureT = 99;
-            monsterGrid.forEachInRadius(t, LURE_RADIUS, m => { if (m.isAlive && !(m instanceof BossMonster)) { m.tauntBy = { isAlive: true, pos: { x: t.x, y: t.y }, takeDamage() {} }; m.tauntT = LURE_TIME; } });
+            const lr = LURE_RADIUS + blessVal('trapLure') - LURE_PER;
+            monsterGrid.forEachInRadius(t, lr, m => { if (m.isAlive && !(m instanceof BossMonster)) { m.tauntBy = { isAlive: true, pos: { x: t.x, y: t.y }, takeDamage() {} }; m.tauntT = LURE_TIME; } });
         }
         // 傳說「連環爆破」：被旁邊炸開的陷阱點著的，倒數完就炸，不用等怪踩
         if (t.chainT !== undefined) { t.chainT -= dt; if (t.chainT > 0) continue; }
         else if (!monsterGrid.anyWithin(t, T.trigger * t.scale)) continue;
         e.traps.splice(i, 1);
-        const r = T.radius * t.scale, rSq = r * r;
-        const dmg = T.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + gameState.units.Traps.level * CONFIG.traps.upgradeBonus) * (1 + blessVal('trapPower')) * t.scale;
+        const r = T.radius * t.scale * schoolGrowthMult('trapRadius'), rSq = r * r;
+        const dmg = T.damage * schoolGrowthMult('trapPower') * Math.min(1, t.scale) * (t.big ? TRAP_BIG.mult : 1);
         // 圈擴到牠那裡才挨打、被減速定住
         const kind = t.kind;
         monsterGrid.forEachInRadius(t, r, m => {
@@ -450,8 +475,8 @@ function updateTraps(dt) {
                 if (!m.isAlive) return;
                 m.takeDamage(kind === 'blast' ? dmg * 1.6 : dmg * 0.6);
                 if (!m.isAlive || m instanceof BossMonster) return;
-                if (kind === 'slow' || rareLv('trapper') >= 1) m.applySlow(kind === 'slow' ? T.slow : RES_SNARE_SLOW, T.slowTime);
-                if (kind === 'root') m.applySlow(0.95, T.rootTime);
+                if (kind === 'slow') m.applySlow(T.slow, T.slowTime);
+                if (kind === 'root') m.applySlow(0.95, T.rootTime + blessVal('trapRoot'));
             });
         });
         gameState.visualEffects.push(new TrapBurstEffect(t, r, t.kind));
@@ -463,9 +488,12 @@ function updateTraps(dt) {
             addWorldFx({ kind: 'beam', x: t.x, y: t.y, ...beamTo(t, o), w: 4, life: 0.25, color: TRAP_COLORS.blast });
         }
         // 獵場：炸開後原地再補一個小的
-        if (rareLv('trapper') >= 2 && t.scale >= 1) e.traps.push({ x: t.x, y: t.y, kind: TRAP_KINDS[e.trapKind++ % 3], scale: RES_HUNTGROUND_SCALE, life: T.life, lureT: 99 });
+        if (rareLv('trapper') >= 1 && t.scale >= 1) e.traps.push({ x: t.x, y: t.y, kind: TRAP_KINDS[e.trapKind++ % 3], scale: HUNTGROUND_SCALE, life: T.life, lureT: 99 });
     }
 }
+const TRAP_BIG_COLOR = '#FFD54F';
+// 獵場（陷阱派稀有）：炸開後原地留的小陷阱多大
+const HUNTGROUND_SCALE = 0.6;
 // 陷阱的顏色：爆炸金橘、冰霜淺藍、荊棘綠（我方的東西不用紅，見專案 CLAUDE.md）
 const TRAP_COLORS = { blast: '#FFB300', slow: '#4FC3F7', root: '#9CCC65' };
 // 陷阱長得像陷阱：爆炸是一顆帶尖刺的鐵地雷、中間一圈金色符文；冰霜是地上一個六角冰晶符印；荊棘是一圈帶刺的藤蔓套索。
@@ -709,7 +737,7 @@ function useArrowRain() {
 function rainVolley() {
     const e = elfState();
     const pool = gameState.monsters.filter(m => m.isAlive && !m.stealthed && inView(m.pos) && m.currentHealth > (m.rainIncoming || 0));
-    const dmg = ELF.rain.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + gameState.units.Archery.level * CONFIG.archery.upgradeBonus) * (1 + blessVal('bowPowerUp'));
+    const dmg = ELF.rain.damage * schoolGrowthMult('arrowPower');
     for (let i = 0; i < ELF.rain.perTick && pool.length; i++) {
         const m = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
         m.rainIncoming = (m.rainIncoming || 0) + dmg;
@@ -742,7 +770,7 @@ function moonBeam(p) {
         if (n > bestN) { bestN = n; best = { ux, uy }; }
     }
     if (!best) return;
-    const dmg = MOONBEAM_DAMAGE * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + blessVal('bowPowerUp'));
+    const dmg = MOONBEAM_DAMAGE * schoolGrowthMult('arrowPower');
     for (const m of gameState.monsters) {
         if (!m.isAlive) continue;
         const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, along = dx * best.ux + dy * best.uy;
@@ -752,12 +780,12 @@ function moonBeam(p) {
     addShake(3);
 }
 
-// ---------- 萬獸之主：一群鹿從畫面一端衝到另一端 ----------
+// ---------- 鹿鳴：一群鹿從畫面一端衝到另一端（跟夥伴一樣，森林之友的卡每張乘上去） ----------
 function startStampede(p) {
     const e = elfState(), left = Math.random() < 0.5;
     const y0 = p.pos.y + randomInRange(-60, 60), x0 = p.pos.x + (left ? -1 : 1) * (view.cssW / view.zoom / 2 + 60);
-    const dmg = RES_STAMPEDE_DAMAGE * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + blessVal('compPower'));
-    for (let i = 0; i < 6; i++) e.deer.push({ x: x0 - (left ? 1 : -1) * i * 26, y: y0 + randomInRange(-RES_STAMPEDE_WIDTH / 2, RES_STAMPEDE_WIDTH / 2), vx: (left ? 1 : -1) * RES_STAMPEDE_SPEED, dist: 0, dmg, hit: new Set() });
+    const dmg = STAMPEDE_DAMAGE * unitCardMult('Companion');
+    for (let i = 0; i < deerCount(); i++) e.deer.push({ x: x0 - (left ? 1 : -1) * i * 26, y: y0 + randomInRange(-STAMPEDE_WIDTH / 2, STAMPEDE_WIDTH / 2), vx: (left ? 1 : -1) * STAMPEDE_SPEED, dist: 0, dmg, hit: new Set() });
 }
 function updateStampede(dt) {
     const e = elfState(), maxDist = view.cssW / view.zoom + 240;
@@ -771,6 +799,22 @@ function updateStampede(dt) {
 
 // ---------- 畫面 ----------
 function drawElfHud(ctx, p) {
+    const e = elfState();
+    // 回馬：加速期間身後拖著幾道青色的速度線（往移動的反方向），快沒了就變淡
+    if (e.rushT > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, e.rushT / 0.4) * 0.85;
+        ctx.strokeStyle = BACK_RUSH_COLOR; ctx.lineCap = 'round';
+        const nx = -e.my, ny = e.mx;
+        for (let i = 0; i < 4; i++) {
+            const off = (i - 1.5) * 9, flick = (worldTime * 9 + i * 0.37) % 1;
+            const sx = p.pos.x - e.mx * (14 + flick * 10) + nx * off, sy = p.pos.y - e.my * (14 + flick * 10) + ny * off;
+            const len = 16 + (i % 2) * 10;
+            ctx.lineWidth = 3 - (i % 2);
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - e.mx * len, sy - e.my * len); ctx.stroke();
+        }
+        ctx.restore();
+    }
     // 移動中射速加成時，腳下一圈風
     if (!elfMoving()) return;
     ctx.save();
@@ -789,6 +833,13 @@ function drawElfWorld(ctx) {
         ctx.drawImage(getGlowSprite(TRAP_COLORS[t.kind]), t.x - s * 0.8, t.y - s * 0.8, s * 1.6, s * 1.6);
         ctx.globalAlpha = 1;
         ctx.drawImage(trapSprite(t.kind), t.x - s / 2, t.y - s / 2, s, s);
+        // 大陷阱：外面一圈慢慢轉的金色虛線，跟一般陷阱分得開
+        if (t.big) {
+            ctx.save();
+            ctx.strokeStyle = TRAP_BIG_COLOR; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -worldTime * 20;
+            ctx.beginPath(); ctx.arc(t.x, t.y, s * 0.62, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
     }
     for (const b of e.beams) {
         ctx.save();
@@ -833,8 +884,9 @@ class Companion extends SummonUnit {
     }
     computeStats() {
         super.computeStats();
-        this.maxHealth = Math.round(this.maxHealth * (1 + blessVal('compPower')));
-        this.attack *= 1 + blessVal('compPower');
+        const sp = 1 + blessVal('foxSwift');
+        this.moveSpeed *= sp;
+        this.attackSpeed *= sp;
     }
     attackTarget() {
         const t = this.target;
@@ -845,6 +897,7 @@ class Companion extends SummonUnit {
         if (this.kind === 'hawk') {
             spawnParticles(t.pos.x, t.pos.y, '#D7CCC8', 6, 70, 0.35, 2);
             if (bl('hawkMark') && t.isAlive) t.hawkMarkUntil = worldTime + HAWK_MARK_TIME;
+            if (bl('hawkDive') && t.isAlive && !(t instanceof BossMonster) && !t.isElite) t.stun(hawkDiveTime());
         }
         else if (bl('foxfire')) lightFoxfire(this);
         const fx = getVisualEffectFromPool(SlashEffect);

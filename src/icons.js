@@ -534,8 +534,6 @@ export const ICON_BODIES = {
     parthian: bow(44, 30, 22, 180) + arrow(50, 30, 6, 30) + duoStroke('M28 54 L54 54 M48 49 L54 54 L48 59', '#80cbc4', 2.5),
     // 流派「長弓」：一把高過人的長弓搭著箭
     longbow: bow(20, 32, 28, 0, '#6d4c41') + arrow(10, 32, 60, 32),
-    // 流派「元素」：火、冰、雷三支箭
-    elemental: arrow(20, 60, 10, 8, '#ff7043', '#ffccbc') + arrow(32, 62, 32, 4, '#81d4fa', '#e1f5fe') + arrow(44, 60, 54, 8, '#fff176', '#fff9c4'),
     // 張開的捕獸夾
     trapper: `<ellipse cx="32" cy="50" rx="26" ry="8" fill="#5d4037"/><path d="M8 48 C8 24 24 14 32 14 C40 14 56 24 56 48" fill="none" stroke-width="8"/><path d="M8 48 C8 24 24 14 32 14 C40 14 56 24 56 48" fill="none" stroke="#90a4ae" stroke-width="4"/>
         ${[16, 24, 32, 40, 48].map(x => `<path d="M${x - 4} ${x === 32 ? 18 : x === 24 || x === 40 ? 21 : 28} L${x} ${x === 32 ? 28 : x === 24 || x === 40 ? 31 : 38} L${x + 4} ${x === 32 ? 18 : x === 24 || x === 40 ? 21 : 28}" fill="#eceff1" stroke-width="2"/>`).join('')}
@@ -554,13 +552,8 @@ export const ICON_BODIES = {
     backSlow: foe(22, 30, 0.85) + duoStroke('M8 50 C14 54 30 54 36 50 M10 44 C16 48 28 48 34 44', '#4fc3f7', 2.4)
         + arrow(62, 20, 24, 30) + duoStroke('M40 26 C44 34 40 42 34 46', '#4fc3f7', 2),
     // 長弓
-    bowRangeUp: bow(20, 44, 16, -45, '#8d6e63') + `<path d="M28 36 Q36 16 48 14" stroke-width="5" stroke-dasharray="4 4"/><path d="M26 38 Q36 16 48 14" stroke="#ffd54f" stroke-width="2.5" stroke-dasharray="4 4"/>`
-        + `<circle cx="54" cy="12" r="8" fill="#42a5f5"/><circle cx="54" cy="12" r="4.5" fill="#fff8e1" stroke-width="2"/><circle cx="54" cy="12" r="1.6" fill="#42a5f5" stroke="none"/>`,
     // 紫杉弓：深色紫杉木的弓，掛著一枝紫杉葉
     // 紫杉弓：深色紫杉木的弓，握把上綁著一枝紫杉葉
-    bowPowerUp: bow(22, 32, 28, 0, '#6d4c41') + placeAt(26, 30, -35, rodL(20, 3, '#33691e'))
-        + `${[[32, 24, 30], [36, 22, -60], [38, 18, 30], [42, 17, -60], [43, 13, 30]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="1.9" transform="rotate(${r} ${x} ${y})" fill="#7cb342" stroke-width="1.6"/>`).join('')}`
-        + duoStroke('M52 58 L52 40 M46 46 L52 40 L58 46', '#ffd54f', 3),
     // 遠距：箭往前飛，後面三道越來越粗的力道
     farShot: arrow(4, 32, 42, 32, '#eceff1') + `${[48, 54, 60].map((x, i) => duoStroke(`M${x} ${24 - i * 4} L${x} ${40 + i * 4}`, '#ffd54f', 1.6 + i)).join('')}`,
     // 齊射：三支箭並排射出
@@ -570,21 +563,15 @@ export const ICON_BODIES = {
         + arrow(6, 58, 52, 12, '#ffab91', '#ffccbc'),
     iceArrow: arrow(6, 58, 48, 16, '#b3e5fc', '#e1f5fe') + `<path d="M58 6 L50 9 L44 18 L54 12 Z" fill="#e1f5fe" stroke-width="2"/>` + duoStroke('M46 30 L46 54 M36 36 L56 48 M36 48 L56 36', '#81d4fa', 2.5),
     thunderArrow: arrow(6, 58, 50, 14, '#fff59d', '#fff9c4') + boltAt(46, 42) + duoStroke('M56 22 L62 18 M50 6 L52 1', '#fff176', 2),
-    elemSurge: `${[['#ff7043', 0], ['#4fc3f7', 120], ['#fff176', 240]].map(([c, a]) => { const r = a * Math.PI / 180; return `<circle cx="${(32 + Math.cos(r) * 14).toFixed(1)}" cy="${(34 + Math.sin(r) * 14).toFixed(1)}" r="11" fill="${c}" stroke-width="2.5"/>`; }).join('')}
-        <circle cx="32" cy="34" r="6" fill="#ffffff" stroke-width="2.5"/>${duoStroke('M32 4 L32 14 M27 9 L32 4 L37 9', '#ffd54f', 2.5)}`,
     // 陷阱
     // 多備幾個：一疊捕獸夾＋加號
     trapCount: smallTrap(18, 44, 0.85) + smallTrap(42, 48, 0.85) + smallTrap(28, 26, 0.85) + duoStroke('M54 6 L54 18 M48 12 L60 12', '#81c784', 3),
-    trapPower: `<path d="M18 22 L46 22 L52 54 L12 54 Z" fill="#5d4037"/><path d="M14 30 L50 30" stroke="#ffd54f" stroke-width="3"/><path d="M32 22 C32 14 38 10 44 8" stroke-width="3"/>
-        <path d="${starPath(46, 8, 7, 3, 6)}" fill="#ff7043" stroke-width="2"/>`,
     // 一路腳印，每隔幾步一個陷阱
     trapRate: `${[[8, 54], [18, 44], [28, 36], [38, 26], [48, 18], [56, 8]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="3.5" ry="5" transform="rotate(40 ${x} ${y})" fill="#a5d6a7" stroke-width="2"/>`).join('')}` + smallTrap(34, 50, 0.6) + smallTrap(54, 34, 0.6),
     // 夾子上放一塊肉，兩邊的怪被吸過來
     trapLure: `<ellipse cx="32" cy="50" rx="18" ry="6" fill="#78909c"/><path d="M22 44 C22 32 42 32 42 44" fill="#e57373"/><path d="M26 40 L38 40" stroke="#ffcdd2" stroke-width="2.5"/>
         <path d="M34 34 C36 28 40 26 44 28" stroke="#eceff1" stroke-width="3"/>${[[6, 24], [58, 24]].map(([x, y]) => duoStroke(`M${x} ${y} L${x < 32 ? x + 12 : x - 12} ${y + 10} M${x < 32 ? x + 12 : x - 12} ${y + 10} l${x < 32 ? -7 : 7} 0 M${x < 32 ? x + 12 : x - 12} ${y + 10} l0 -7`, '#ffd54f', 2.5)).join('')}`,
     // 森林之友
-    compPower: `<ellipse cx="30" cy="38" rx="20" ry="14" fill="#ffcc80"/><path d="M16 30 L12 12 L26 26 M44 28 L48 10 L36 24" fill="#ffcc80"/><circle cx="24" cy="36" r="2.5" fill="#1b1424" stroke="none"/><circle cx="36" cy="36" r="2.5" fill="#1b1424" stroke="none"/>
-        <path d="M26 44 L30 46 L34 44" stroke-width="2"/>${duoStroke('M54 50 L54 36 M49 41 L54 36 L59 41', '#ffd54f', 2.5)}`,
     compSync: `<circle cx="22" cy="34" r="14" fill="#a5d6a7"/><circle cx="42" cy="34" r="14" fill="#ffcc80" opacity="0.9"/><path d="M14 54 C24 60 40 60 50 54" stroke="#80cbc4" stroke-width="3"/>
         <path d="M24 28 L28 34 L22 40 M40 28 L36 34 L42 40" stroke-width="2.5"/>`,
     compHeal: `<ellipse cx="28" cy="40" rx="18" ry="12" fill="#ffcc80"/><path d="M14 34 L12 20 L22 30 M40 32 L42 18 L34 28" fill="#ffcc80"/>
@@ -1426,7 +1413,48 @@ Object.assign(ICON_BODIES, {
     moonCall: `<circle cx="32" cy="32" r="16" fill="#5e35b1"/><circle cx="26" cy="27" r="3.5" fill="#311b92" stroke="none"/><circle cx="37" cy="36" r="4.2" fill="#311b92" stroke="none"/><circle cx="29" cy="40" r="2" fill="#311b92" stroke="none"/>${shine(26, 22, 4, 2.4)}`
         + duoStroke(arcD(32, 32, 25, -60, 230), '#e1bee7', 3.2)
         + `<path d="${arrowHeadAt(32 + 25 * Math.cos(236 * Math.PI / 180), 32 + 25 * Math.sin(236 * Math.PI / 180), 326, 13, 9)}" fill="#e1bee7" stroke-width="2.4"/>`,
+    // ---- 精靈（elf.js）的新卡 ----
+    // 回馬：身後一顆中箭的頭骨（回頭射打倒的），前面兩道青色的加速箭頭
+    backRush: skullAt(16, 40, 0.34) + arrow(40, 30, 20, 38, '#eceff1', '#80cbc4', 0.8)
+        + duoStroke('M34 14 L48 28 L34 42 M46 14 L60 28 L46 42', '#b2ebf2', 3.5) + duoStroke('M30 52 L44 52 M36 58 L50 58', '#b2ebf2', 2),
+    // 荊棘：一隻怪的腳被兩圈帶刺的藤蔓綁在地上，旁邊一個沙漏（綁得更久）
+    trapRoot: foe(28, 28, 0.62) + duoStroke('M8 48 C16 40 40 40 48 48 M12 56 C20 46 36 46 44 56', '#7cb342', 3.5)
+        + [[12, 45, -30], [22, 41, 0], [34, 41, 0], [44, 45, 30], [17, 51, -20], [39, 51, 20]].map(([x, y, r]) => `<path d="M${x - 2.4} ${y} L${x} ${y - 5} L${x + 2.4} ${y} Z" transform="rotate(${r} ${x} ${y})" fill="#c5e1a5" stroke-width="1.4"/>`).join('')
+        + `<path d="M50 6 L62 6 L56 15 L62 24 L50 24 L56 15 Z" fill="#ffe082" stroke-width="2.2"/><path d="M53 21 L59 21 L56 18 Z" fill="#c8a24a" stroke="none"/>`,
+    // 大陷阱：一排三個小夾子，後面跟著一個大夾子炸出金光
+    trapBig: smallTrap(9, 52, 0.42) + smallTrap(22, 52, 0.42) + `<path d="${starPath(42, 26, 22, 10, 10)}" fill="#ffe082" stroke-width="2.4"/>` + smallTrap(42, 28, 1.05),
+    // 疾奔：靈狐的頭往前衝，後面拖著三道速度線
+    foxSwift: placeAt(40, 32, 0, `<g transform="scale(0.72) translate(-32 -28)">${foxHead()}</g>`) + duoStroke('M2 22 L18 22 M6 34 L20 34 M2 46 L18 46', '#b2ebf2', 3),
+    // 鷹擊：一隻鷹收翅俯衝撞下來，底下的小怪頭上轉星星
+    hawkDive: placeAt(32, 22, 0, hawkDiveL()) + foe(32, 54, 0.36) + dazeStars([[16, 46, 4], [48, 46, 4], [24, 40, 3.2]]),
+    // 鹿鳴：鹿頭頂著分叉的鹿角，兩邊兩道叫聲
+    deerCall: deerHead() + [10, 16].map(r => duoStroke(arcD(32, 40, r + 14, 150, 210), '#fff8e1', 2.4) + duoStroke(arcD(32, 40, r + 14, -30, 30), '#fff8e1', 2.4)).join(''),
 });
+// 精靈的夥伴：靈狐的頭（狐火那張的頭，64×56 的座標）、俯衝的鷹（頭朝下，以身體中心為原點）、鹿頭
+function foxHead() {
+    return '<path d="M10 22 L14 4 L26 16 L38 16 L50 4 L54 22 C56 34 46 46 32 50 C18 46 8 34 10 22 Z" fill="#ffb74d"/>'
+    + '<path d="M14 8 L16 16 L22 15 Z M50 8 L48 16 L42 15 Z" fill="#fff3e0" stroke="none"/>'
+    + '<path d="M12 26 C18 36 26 40 32 48 C38 40 46 36 52 26 C46 30 40 32 32 32 C24 32 18 30 12 26 Z" fill="#fff8e1" stroke-width="2.5"/>'
+    + '<path d="M20 22 C22 20 26 20 28 23 M36 23 C38 20 42 20 44 22" stroke-width="3"/><circle cx="32" cy="38" r="2.6" fill="#1b1424" stroke="none"/>';
+}
+function hawkDiveL() {
+    const HAWK_WING = 'M-3 4 C-8 -2 -16 -8 -28 -14 L-24 -9 L-29 -7 L-22 -4 L-26 -1 L-17 0 C-12 2 -7 6 -4 10 Z';
+    return `<path d="M-4 -8 L-7 -19 L0 -15 L7 -19 L4 -8 Z" fill="#6d4c41" stroke-width="2"/>`
+    + `<path d="${HAWK_WING}" fill="#8d6e63" stroke-width="2.2"/><path d="${HAWK_WING}" transform="scale(-1 1)" fill="#8d6e63" stroke-width="2.2"/>`
+    + `<path d="M-16 -6 L-20 -10 M-12 -3 L-15 -7 M16 -6 L20 -10 M12 -3 L15 -7" stroke="#d7ccc8" stroke-width="1.3"/>`
+    + `<ellipse cx="0" cy="1" rx="5.5" ry="11" fill="#a1887f" stroke-width="2.2"/><path d="M-2.5 -3 L2.5 -3 M-3 1 L3 1 M-2.5 5 L2.5 5" stroke="#efebe9" stroke-width="1.3"/>`
+    + `<circle cx="0" cy="13" r="5.2" fill="#efebe9" stroke-width="2.2"/><path d="M-2.2 16.5 L0 22 L2.2 16.5 Z" fill="#ffca28" stroke-width="1.6"/>`
+    + `<circle cx="-2" cy="12.5" r="1.1" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="2" cy="12.5" r="1.1" fill="${ICON_OUTLINE}" stroke="none"/>`;
+}
+function deerHead() {
+    return `<path d="M24 22 C20 14 14 12 10 6 M14 13 L8 14 M19 17 L14 21 M40 22 C44 14 50 12 54 6 M50 13 L56 14 M45 17 L50 21" stroke-width="6"/>`
+    + `<path d="M24 22 C20 14 14 12 10 6 M14 13 L8 14 M19 17 L14 21 M40 22 C44 14 50 12 54 6 M50 13 L56 14 M45 17 L50 21" stroke="#d7ccc8" stroke-width="2.6"/>`
+    + `<path d="M22 28 L10 24 L16 32 Z M42 28 L54 24 L48 32 Z" fill="#c8915c" stroke-width="2.2"/>`
+    + `<path d="M22 26 C22 20 42 20 42 26 L40 46 C38 54 26 54 24 46 Z" fill="#c8915c"/>`
+    + `<path d="M26 44 C26 50 38 50 38 44 C36 41 28 41 26 44 Z" fill="#fff3e0" stroke-width="2"/><ellipse cx="32" cy="47" rx="3.2" ry="2.2" fill="${ICON_OUTLINE}" stroke="none"/>`
+    + `<circle cx="27" cy="33" r="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="37" cy="33" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`
+    + `<circle cx="26" cy="38" r="1.3" fill="#fff3e0" stroke="none"/><circle cx="38" cy="38" r="1.3" fill="#fff3e0" stroke="none"/>${shine(28, 26, 2.5, 1.5)}`;
+}
 // 吸血鬼的飛刃（月牙形，凸的那邊朝 +x），血刃卡用
 function nightBladeL() { return '<path d="M-4 -13 C9 -9 13 5 3 13 C5 4 1 -6 -4 -13 Z" fill="#7c4dff" stroke-width="2.4"/><path d="M1 -9 C7 -5 9 2 6 8" stroke="#ede7f6" stroke-width="1.5"/>'; }
 function batAt(x, y, s, fill = '#4527a0') {
