@@ -113,9 +113,9 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
 }, [POLICY, CLASS, PICK, META, META_SET, FOCUS, CURSE, ENDLESS]);
 console.log('META', JSON.stringify(await page.evaluate(() => ({ ...meta.upgrades, ...meta.classUpgrades[meta.classSel] }))));
 
-// BAN=流派 id：這個流派的卡（含稀有、傳說、牽涉它的雙流派）整局都不出。量「亂選能過是不是靠某一派在撐」
-if (process.env.BAN) await page.evaluate((ban) => {
-    gameState.banished.push(...Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === ban || (BLESSINGS[id].duo || []).includes(ban)));
+// BAN=流派 id 或祝福 id（逗號分隔）：這個流派的卡（含稀有、傳說、牽涉它的雙流派）或這張卡整局都不出。量「亂選能過是不是靠某一派、某一張在撐」
+if (process.env.BAN) await page.evaluate((bans) => {
+    for (const ban of bans.split(',')) gameState.banished.push(...Object.keys(BLESSINGS).filter(id => id === ban || BLESSINGS[id].school === ban || (BLESSINGS[id].duo || []).includes(ban)));
 }, process.env.BAN);
 
 // GOD=1：主角不會受傷。只拿來量「打完整局的收入、升級節奏」這種跟死不死無關的曲線，不能拿來判斷難度
