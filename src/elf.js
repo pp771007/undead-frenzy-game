@@ -38,7 +38,7 @@ const ELF = {
     // 移動中每秒回最大血量的 moveRegen（停下來就不回）：其他職業都有自己回血的辦法，精靈原本沒有，血量一波一波往下掉、到首領波只剩一半
     moveRegen: 0.006,
     // 陷阱（陷阱派第一張學會）：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
-    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 85, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
+    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 130, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
     // 箭雨（長弓派第一張學會）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
     rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 24 },
 };
@@ -82,7 +82,7 @@ Object.assign(SCHOOLS, {
 // 回馬：回頭射打倒怪時移速加成撐幾秒；荊棘陷阱：每張多定幾秒；大陷阱：每放幾個陷阱出一個大的（每張少 1 個）、大多少、痛幾倍
 const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
 const TRAP_ROOT_PER = 0.3;
-const TRAP_BIG = { every: 6, scale: 1.6, mult: 2 };
+const TRAP_BIG = { every: 6, scale: 1.6, mult: 4 };
 // 誘餌：剛放下的陷阱把多遠的怪引過來（每張遠一截）、引多久
 const LURE_RADIUS = 90, LURE_PER = 30, LURE_TIME = 1;
 // 鹿鳴：每幾秒一群鹿踏過（第一張幾隻、每張多幾隻）；鷹擊：鷹撞到的小怪暈幾秒（每張多幾秒）
@@ -103,8 +103,8 @@ Object.assign(BLESSINGS, {
     trapRate: { school: 'trapper', name: '邊走邊放', max: 4, per: 0.15, desc: b => `放陷阱的間隔 -${pct(b.per)}` },
     trapLure: { school: 'trapper', name: '誘餌', max: 4, per: LURE_PER, desc: b => bl('trapLure') ? `誘餌範圍 +${b.per}` : `陷阱放下時，把 ${LURE_RADIUS} 內的怪引過來` },
     trapRoot: { school: 'trapper', name: '荊棘', max: 4, per: TRAP_ROOT_PER, desc: b => `荊棘陷阱定住的時間 +${b.per} 秒` },
-    trapBig: { school: 'trapper', name: '大陷阱', max: 4, per: 1, desc: () => `每放 ${TRAP_BIG.every - bl('trapBig') - 1} 個陷阱，下一個是大陷阱（範圍 ×${TRAP_BIG.scale}、傷害 ×${TRAP_BIG.mult}）`,
-        totalDesc: () => `每放 ${trapBigEvery()} 個陷阱，下一個是大陷阱` },
+    trapBig: { school: 'trapper', name: '大陷阱', max: 4, per: 1, desc: () => `每放 ${TRAP_BIG.every - bl('trapBig') - 1} 個陷阱，下一個是大陷阱（範圍 ×${TRAP_BIG.scale}、傷害 ×${TRAP_BIG.mult}），射程內有首領就甩到它腳下`,
+        totalDesc: () => `每放 ${trapBigEvery()} 個陷阱，下一個是大陷阱（射程內有首領就甩到它腳下）` },
     compSync: { school: 'wildfriends', name: '同步', max: 4, per: 0.2, desc: b => `你移動時，夥伴攻速 +${pct(b.per)}` },
     compHeal: { school: 'wildfriends', name: '舔傷', max: 4, per: 0.01, desc: b => `夥伴每秒回 ${pct(b.per)} 血` },
     foxSwift: { school: 'wildfriends', name: '疾奔', max: 4, per: 0.12, desc: b => `夥伴移速與攻速 +${pct(b.per)}` },
@@ -263,7 +263,10 @@ function elfUpdate(dt) {
         e.trapDist = 0;
         // 大陷阱：每放幾個出一個大的
         const big = bl('trapBig') && ++e.trapsPlaced % trapBigEvery() === 0;
-        placeTrap(p.pos.x, p.pos.y, big ? TRAP_BIG.scale : 1, big);
+        // 大陷阱甩到射程內的首領腳下：最終首領站在遠處施法不走過來，只放在腳下的陷阱一個都踩不到
+        const boss = big ? nearestBoss(p.pos, bowRange()) : null;
+        if (boss) placeTrap(boss.pos.x, boss.pos.y, TRAP_BIG.scale, true, p.pos);
+        else placeTrap(p.pos.x, p.pos.y, big ? TRAP_BIG.scale : 1, big);
     }
     updateTraps(dt);
     // 大招箭雨
@@ -314,6 +317,9 @@ function elfShoot(p, dt) {
     monsterGrid.forEachInRadius(p.pos, range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, p.pos); if (d <= rSq) elfTargets.push({ m, d }); } });
     if (!elfTargets.length) return;
     elfTargets.sort((a, b) => a.d - b.d);
+    // 射程內有首領，第一支箭先射首領（齊射的其他支照舊射最近的）：最終首領站在遠處一直叫骷髏，只射最近的話箭全落在骷髏身上
+    const bi = elfTargets.findIndex(o => o.m instanceof BossMonster);
+    if (bi > 0) elfTargets.unshift(elfTargets.splice(bi, 1)[0]);
     e.bowT = ELF.bow.interval;
     const n = 1 + bl('volley');
     for (let i = 0; i < n; i++) {
@@ -460,11 +466,21 @@ class ZapEffect extends TimedEffect {
 // ---------- 陷阱 ----------
 const TRAP_KINDS = ['blast', 'slow', 'root'];
 function trapMax() { return ELF.trap.max + blessVal('trapCount') + classMeta('trapCount'); }
-function placeTrap(x, y, scale, big = false) {
+// from：甩出去的起點（大陷阱甩向首領），飛 TRAP_THROW.time 秒落地才會被踩
+function placeTrap(x, y, scale, big = false, from = null) {
     const e = elfState();
     if (e.traps.length >= trapMax()) e.traps.shift();
     const kind = TRAP_KINDS[e.trapKind++ % TRAP_KINDS.length];
-    e.traps.push({ x, y, kind, scale, big, life: ELF.trap.life, lureT: 0 });
+    e.traps.push({ x, y, kind, scale, big, life: ELF.trap.life, lureT: 0, fly: from ? { x: from.x, y: from.y, t: TRAP_THROW.time } : null });
+}
+function nearestBoss(pos, range) {
+    let best = null, bd = range * range;
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || m.stealthed || !(m instanceof BossMonster)) continue;
+        const d = distanceSq(m.pos, pos);
+        if (d < bd) { bd = d; best = m; }
+    }
+    return best;
 }
 function updateTraps(dt) {
     const e = elfState(), T = ELF.trap;
@@ -472,6 +488,14 @@ function updateTraps(dt) {
         const t = e.traps[i];
         t.life -= dt;
         if (t.life <= 0) { e.traps.splice(i, 1); continue; }
+        if (t.fly) {
+            t.fly.t -= dt;
+            if (t.fly.t > 0) continue;
+            // 甩過去的就是瞄準首領的：落地當場炸（首領一動，等它踩就踩不到）
+            t.fly = null;
+            t.chainT = 0;
+            spawnParticles(t.x, t.y, TRAP_BIG_COLOR, 10, 80, 0.4, 3);
+        }
         // 誘餌：剛放下時把身邊的怪引過來
         if (bl('trapLure') && t.lureT <= 0) {
             t.lureT = 99;
@@ -510,6 +534,8 @@ function updateTraps(dt) {
     }
 }
 const TRAP_BIG_COLOR = '#FFD54F';
+// 大陷阱甩向首領：飛幾秒、弧線最高多高、轉幾圈
+const TRAP_THROW = { time: 0.4, arc: 60, spins: 1.5 };
 // 獵場（陷阱派稀有）：炸開後原地留的小陷阱多大
 const HUNTGROUND_SCALE = 0.6;
 // 陷阱的顏色：爆炸金橘、冰霜淺藍、荊棘綠（我方的東西不用紅，見專案 CLAUDE.md）
@@ -845,6 +871,19 @@ function drawElfHud(ctx, p) {
 function drawElfWorld(ctx) {
     const e = elfState();
     for (const t of e.traps) {
+        if (t.fly) {
+            // 飛行中：沿弧線從主角飛到首領腳下、邊飛邊轉，後面拖一道金色殘影
+            const k = 1 - t.fly.t / TRAP_THROW.time, s = TRAP_SIZE * t.scale;
+            const x = t.fly.x + (t.x - t.fly.x) * k, y = t.fly.y + (t.y - t.fly.y) * k - Math.sin(k * Math.PI) * TRAP_THROW.arc;
+            ctx.save();
+            ctx.globalAlpha = 0.5;
+            ctx.drawImage(getGlowSprite(TRAP_BIG_COLOR), x - s * 0.7, y - s * 0.7, s * 1.4, s * 1.4);
+            ctx.globalAlpha = 1;
+            ctx.translate(x, y); ctx.rotate(k * Math.PI * 2 * TRAP_THROW.spins);
+            ctx.drawImage(trapSprite(t.kind), -s / 2, -s / 2, s, s);
+            ctx.restore();
+            continue;
+        }
         if (!inView(t)) continue;
         const s = TRAP_SIZE * t.scale, pulse = 0.5 + 0.5 * Math.sin(worldTime * 3 + t.x);
         ctx.globalAlpha = 0.25 + 0.25 * pulse;
