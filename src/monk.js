@@ -144,32 +144,32 @@ Object.assign(BLESSINGS, {
     heavyFist: { school: 'external', name: '崩拳', max: 5, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，波及旁邊的怪（${pct(HEAVY_FIST.share)} 傷害）`,
         totalDesc: () => `拳影打中時震開半徑 ${heavyFistRadius()} 的一圈` },
     flurry: { school: 'external', name: '連珠拳', max: 3, per: 1, desc: b => `每次多打出 ${b.per} 記拳影，先打不同的怪` },
-    launchPower: { school: 'external', name: '撼山', max: 4, per: 0.25, desc: b => `怪被打飛得更遠（+${pct(b.per)}）` },
-    chainLaunch: { school: 'external', name: '連環撞', max: 3, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層` : '被撞到的怪也會飛出去，再撞下一隻',
-        totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` },
-    impactQuake: { school: 'external', name: '落地震', max: 4, per: QUAKE.radiusPer, desc: b => bl('impactQuake') ? `落地震的範圍 +${b.per}` : `打飛的怪落地時震開一圈（${pct(QUAKE.share)} 傷害）`,
+    // 一派 5 種（SCHOOL_KINDS）：原本的「撼山」（打飛得更遠）併進連環撞的第二層起
+    chainLaunch: { school: 'external', name: '連環撞', max: 4, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層，怪被打飛得更遠（+${pct(CHAIN_LAUNCH_FAR)}）` : '被撞到的怪也會飛出去，再撞下一隻',
+        totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` + (bl('chainLaunch') > 1 ? `，打飛得更遠 +${pct(CHAIN_LAUNCH_FAR * (bl('chainLaunch') - 1))}` : '') },
+    impactQuake: { school: 'external', name: '落地震', max: 5, per: QUAKE.radiusPer, desc: b => bl('impactQuake') ? `落地震的範圍 +${b.per}` : `打飛的怪落地時震開一圈（${pct(QUAKE.share)} 傷害）`,
         totalDesc: () => `打飛的怪落地時震開半徑 ${quakeRadius()} 的一圈` },
     tigerRoar: { school: 'external', name: '虎嘯', max: 3, per: 0.4, desc: b => `連擊每滿 ${TIGER_ROAR_EVERY} 下大吼一聲，身邊的怪暈 ${b.per} 秒` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
-    moreImages: { school: 'lightfoot', name: '幻影', max: 4, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
-    quickImages: { school: 'lightfoot', name: '疾影', max: 4, per: IMAGE.intervalStep, desc: b => `殘影出拳更快（間隔 -${pct(b.per)}）` },
+    moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
+    quickImages: { school: 'lightfoot', name: '疾影', max: 5, per: IMAGE.intervalStep, desc: b => `殘影出拳更快（間隔 -${pct(b.per)}）` },
     imageDash: { school: 'lightfoot', name: '燕子三抄', max: 3, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳' },
     swift: { school: 'lightfoot', name: '神行', max: 3, per: 0.12, desc: b => `移速 +${pct(b.per)}` },
-    decoy: { school: 'lightfoot', name: '迷蹤', max: 3, per: DECOY.radiusPer, desc: b => bl('decoy') ? `殘影引開的範圍 +${b.per}` : '殘影會引開身邊的怪，怪先去打殘影' },
+    decoy: { school: 'lightfoot', name: '迷蹤', max: 4, per: DECOY.radiusPer, desc: b => bl('decoy') ? `殘影引開的範圍 +${b.per}` : '殘影會引開身邊的怪，怪先去打殘影' },
     // ---- 硬功：不用閃，直接走進怪群 ----
     bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷' },
     goldBell: { school: 'hardstyle', name: '金鐘罩', max: 3, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
-    crushStun: { school: 'hardstyle', name: '千斤墜', max: 4, per: CRUSH_STUN.per, desc: b => bl('crushStun') ? `暈住的時間多 ${b.per} 秒` : `衝撞與羅漢陣打中的怪暈 ${CRUSH_STUN.base} 秒（首領暈不住，改成多挨傷害）`,
+    crushStun: { school: 'hardstyle', name: '千斤墜', max: 5, per: CRUSH_STUN.per, desc: b => bl('crushStun') ? `暈住的時間多 ${b.per} 秒` : `衝撞與羅漢陣打中的怪暈 ${CRUSH_STUN.base} 秒（首領暈不住，改成多挨傷害）`,
         totalDesc: () => `衝撞與羅漢陣打中的怪暈 ${crushStunTime()} 秒` },
     arhatBless: { school: 'hardstyle', name: '羅漢加持', max: 3, per: 2, desc: b => `十八羅漢陣多 ${b.per} 秒` },
-    counter: { school: 'hardstyle', name: '借力', max: 3, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `近身打中你的怪被震飛，挨 ${COUNTER.base} 倍的拳`,
+    counter: { school: 'hardstyle', name: '借力', max: 4, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `近身打中你的怪被震飛，挨 ${COUNTER.base} 倍的拳`,
         totalDesc: () => `近身打中你的怪被震飛，挨 ${counterMult()} 倍的拳` },
     // ---- 氣功：站定蓄氣，一走動轟出去 ----
-    qiWidth: { school: 'qigong', name: '排山', max: 4, per: 0.3, desc: b => `氣功波變寬 ${pct(b.per)}` },
+    qiWidth: { school: 'qigong', name: '排山', max: 5, per: 0.3, desc: b => `氣功波變寬 ${pct(b.per)}` },
     qiCount: { school: 'qigong', name: '雙掌', max: 2, per: 1, desc: b => `多轟出 ${b.per} 道氣功波` },
-    qiFreq: { school: 'qigong', name: '運氣', max: 4, per: 0.25, desc: b => `蓄氣更快（+${pct(b.per)}）` },
-    zenCharge: { school: 'qigong', name: '蓄勁', max: 3, per: 1, desc: b => `最多多蓄 ${b.per} 秒的氣，蓄滿的波更粗更痛` },
-    breathHeal: { school: 'qigong', name: '吐納', max: 3, per: 0.01, desc: b => `蓄氣時每秒回 ${pct(b.per)} 血` },
+    qiFreq: { school: 'qigong', name: '運氣', max: 5, per: 0.25, desc: b => `蓄氣更快（+${pct(b.per)}）` },
+    zenCharge: { school: 'qigong', name: '蓄勁', max: 4, per: 1, desc: b => `最多多蓄 ${b.per} 秒的氣，蓄滿的波更粗更痛` },
+    breathHeal: { school: 'qigong', name: '吐納', max: 4, per: 0.01, desc: b => `蓄氣時每秒回 ${pct(b.per)} 血` },
     // ---- 傳說 ----
     dragonFist: { school: 'external', name: '龍拳', legendary: true, max: 1, per: DRAGON.every, desc: b => `每 ${b.per} 拳放出一條金龍往前衝，路上的怪全被打飛` },
     // 沒有手下的職業突然來一群助陣：打法整個變掉
@@ -331,7 +331,9 @@ function fistDamage() { return MONK.fist.damage * schoolGrowthMult('fistPower');
 function fistRange() { return MONK.fist.range * schoolGrowthMult('fistRange'); }
 function fistScale() { return (1 + Math.min(FIST_COMBO_MAX, monkState().combo / FIST_COMBO_STEP * 0.1)) * (1 + HEAVY_FIST.scale * bl('heavyFist')); }
 function heavyFistRadius() { return HEAVY_FIST.radius + HEAVY_FIST.radiusPer * Math.max(0, bl('heavyFist') - 1); }
-function launchSpeed() { return LAUNCH.speed * (1 + blessVal('launchPower')); }
+// 連環撞第二層起，每層打飛的初速多幾成（第一層是學會連環）
+const CHAIN_LAUNCH_FAR = 0.2;
+function launchSpeed() { return LAUNCH.speed * (1 + CHAIN_LAUNCH_FAR * Math.max(0, bl('chainLaunch') - 1)); }
 function quakeRadius() { return QUAKE.radius + QUAKE.radiusPer * Math.max(0, bl('impactQuake') - 1); }
 function imageDamage() { return IMAGE.damage * schoolGrowthMult('imagePower'); }
 function imageLife() { return IMAGE.life * schoolGrowthMult('imageLife'); }
