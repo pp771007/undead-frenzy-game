@@ -240,6 +240,26 @@ export function summonEvery(type, n) { return summonCardDef(type).every * (class
 // 用乘的：加基礎值的話越疊每張越不明顯，分散拿反而不吃虧（自動遊玩：亂選的通關率比專心走法師還高）。
 // 一個流派一局約 20 層，1.12 的 19 次方約 8.6 倍；以前一個流派會疊到三、四十層時 1.2 倍乘上去是上千倍
 export const SUMMON_STAT_STEP = 0.12;
+// 每個流派的普通卡（傳說、稀有另計）：SCHOOL_KINDS 種、上限合計 SCHOOL_SLOTS 張，全職業一樣（開頁面時 checkSchoolSlots 檢查）。
+// 照 draft.js 的抽法模擬算出來的（一局選約 48 次、局外點滿 4 選 1、重抽 9 次、放逐 3 張）：
+// 專心選四派的職業約第 29 次、五派的約第 35 次拿滿主派（第 16～19 波），九成以上的局拿得滿；
+// 亂選拿最多的那一派平均 12～13 張，專心選多 7～8 張（核心 ×1.12 的 7～8 次方，兩倍多）。
+// 一派 15 張的話專心跟亂選只差兩三張；25 張的話五派的職業只有六成局拿得滿
+export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
+// 還沒照 SCHOOL_SLOTS 改卡的職業：改完一個刪一個，清空後把這份清單拿掉
+const SCHOOL_SLOTS_TODO = ['necro', 'warrior', 'monk', 'druid', 'vampire', 'elf'];
+export function checkSchoolSlots() {
+    for (const cls in CLASSES) {
+        if (SCHOOL_SLOTS_TODO.includes(cls)) continue;
+        for (const s of CLASSES[cls].schools) {
+            // 好幾個職業共用的流派（靈魂）是雜項，不算
+            if (Object.values(CLASSES).filter(c => c.schools.includes(s)).length > 1) continue;
+            const ids = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && !BLESSINGS[id].legendary && !BLESSINGS[id].rare);
+            const slots = ids.reduce((a, id) => a + BLESSINGS[id].max, 0);
+            if (ids.length !== SCHOOL_KINDS || slots !== SCHOOL_SLOTS) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${SCHOOL_KINDS} 種、${SCHOOL_SLOTS} 張（SCHOOL_SLOTS）`);
+        }
+    }
+}
 export function unitCardMult(type) {
     const n = unitStacks(type);
     return classDef().cardGrowth && n > 1 ? (1 + SUMMON_STAT_STEP) ** (n - 1) : 1;
