@@ -304,7 +304,7 @@ export class Monster extends GameObject {
         }
 
         // 被石化（眼魔的石化凝視）的不能打
-        if (this.target && this.target.isAlive && this.attackCooldown <= 0 && !(this.stoneUntil > worldTime) && distanceSq(this.pos, this.target.pos) <= this.attackRangeSq) {
+        if (this.target && this.target.isAlive && this.attackCooldown <= 0 && !(this.stunUntil > worldTime) && distanceSq(this.pos, this.target.pos) <= this.attackRangeSq) {
             if (this.target.pos.x > this.pos.x + 1) this.facingDirection = 1;
             else if (this.target.pos.x < this.pos.x - 1) this.facingDirection = -1;
             this.attackTarget();
@@ -426,6 +426,12 @@ export class Monster extends GameObject {
             this.speedMultiplier = newSpeedMultiplier;
         }
         this.slowTimer = Math.max(this.slowTimer, duration);
+    }
+    // 暈（武僧、戰士的暈、刺客的閃光、亡靈法師的石化、德魯伊的纏根）：不能動也不能打。
+    // 只讓牠不能動（applySlow(1)）的話，貼在主角身上的怪頭上轉著星星照樣在咬人
+    stun(duration) {
+        this.applySlow(1, duration);
+        this.stunUntil = Math.max(this.stunUntil || 0, worldTime + duration);
     }
 }
 
