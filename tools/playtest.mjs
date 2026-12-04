@@ -159,7 +159,7 @@ await page.evaluate(() => {
             return { nm, nd: real };
         };
         // 精靈：怪近到這麼近就往反方向退
-        const BOT_ELF_KITE = 170;
+        const BOT_ELF_KITE = 170, BOT_ELF_OUT = 0.4;
         // 收尾時走到離最後幾隻怪這麼近
         const BOT_FINISH_DIST = 110;
         // 德魯伊：沒有要閃的東西時，離林地（最近一棵橡樹）超過這麼遠就走回去
@@ -316,14 +316,16 @@ await page.evaluate(() => {
                         oak = eldestOak(); od = oak ? distanceSq(oak.pos, p.pos) : Infinity;
                         if (oak && od > BOT_GROVE_RETURN * BOT_GROVE_RETURN) { hx = oak.pos.x - p.pos.x; hy = oak.pos.y - p.pos.y; }
                     }
-                    // 精靈：一直在動（停下來射速掉回原本）。怪靠近就往反方向退（回頭射傷害加倍），夠遠就繞著怪群側移
-                    if (runClass() === 'elf' && !gameState.straggling && Math.hypot(hx, hy) < 0.1) {
+                    // 精靈：一直在動（停下來射速掉回原本）。怪靠近就往反方向退（回頭射傷害加倍），夠遠就繞著怪群側移、稍微往外拉（純側移跟怪的夾角剛好 90 度，不算回頭射）
+                    // 只剩幾隻在射程內（清場、最終首領）也一樣：清場時的走法是走向怪，精靈走過去的話箭全朝前射
+                    if (runClass() === 'elf' && Math.hypot(hx, hy) < 0.1) {
                         let nm = null, nd = Infinity;
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = distanceSq(m.pos, p.pos); if (d < nd) { nd = d; nm = m; } }
-                        if (nm) {
+                        if (nm && (!gameState.straggling || nd < bowRange() * bowRange())) {
                             const d = Math.sqrt(nd) || 1, ax = (p.pos.x - nm.pos.x) / d, ay = (p.pos.y - nm.pos.y) / d;
+                            const out = d > bowRange() * 0.8 ? -0.5 : BOT_ELF_OUT;
                             if (d < BOT_ELF_KITE) { hx = ax; hy = ay; }
-                            else { B.strafe = B.strafe || 1; if (Math.random() < 0.01) B.strafe *= -1; hx = -ay * B.strafe + (d > bowRange() * 0.8 ? -ax * 0.5 : 0); hy = ax * B.strafe + (d > bowRange() * 0.8 ? -ay * 0.5 : 0); }
+                            else { B.strafe = B.strafe || 1; if (Math.random() < 0.01) B.strafe *= -1; hx = -ay * B.strafe + ax * out; hy = ax * B.strafe + ay * out; }
                         }
                     }
                     const rogueMain = runClass() === 'rogue' ? (B.focus || ROGUE_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;

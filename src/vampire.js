@@ -224,9 +224,9 @@ CLASSES.vampire = {
     // 血魔法、月夜練的是吸血鬼自己：每張加血（升級不加血），傷害乘上去（飛刃兩派都乘：血魔法的血刃射的就是飛刃），再加一項看得見的（血爆變大、黑夜變長）
     schoolGrowth: {
         // 血魔法、月夜要貼著怪打：每張加的血比帶兵的派多
-        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 24 },
+        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 40 },
         // 撕咬另外加吸血：月夜要貼著怪打，後期史萊姆堆裡每秒掉的血比飛刃吸回來的多，月夜 5 局 4 局死在 19～24 波
-        night: { bladePower: true, nightLen: 1, biteLeech: 0.015, maxHp: 32 },
+        night: { bladePower: true, nightLen: 1, biteLeech: 0.025, maxHp: 40 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
