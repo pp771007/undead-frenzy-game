@@ -654,7 +654,7 @@ const BULL_GLOW_TIME = 0.3;
 // 首領不吃暈：每暈一秒換成多挨一次 hit 的傷害（同打飛：控制類的卡打首領才不會是空的）
 function stunMonster(m, t, hit) {
     if (isBoss(m)) { m.takeDamage(hit * t); return; }
-    m.applySlow(1, t);
+    m.stun(t);
     const k = monkState(), cur = k.stunned.find(s => s.m === m);
     if (cur) cur.until = Math.max(cur.until, worldTime + t);
     else k.stunned.push({ m, until: worldTime + t });

@@ -903,7 +903,7 @@ function addSmoke(pos, label) {
             if (!m.isAlive || distanceSq(m.pos, pos) > R * R) return;
             if (isBoss(m)) m.takeDamage(knifeDamage() * FLASH.bossMult);
             else {
-                m.applySlow(1, t);
+                m.stun(t);
                 // 同一隻被好幾團閃光暈到只延長時間，不重複畫星星
                 const dazed = rogueState().dazed, cur = dazed.find(d => d.m === m);
                 if (cur) cur.until = Math.max(cur.until, worldTime + t);

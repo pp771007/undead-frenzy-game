@@ -467,7 +467,7 @@ function shove(m, dx, dy, speed, hit, bossShare) {
 function stunMonster(m, t, hit) {
     if (!m.isAlive) return;
     if (isBoss(m)) { m.takeDamage(hit * t); return; }
-    m.applySlow(1, t);
+    m.stun(t);
     const w = warState(), cur = w.stunned.find(s => s.m === m);
     if (cur) cur.until = Math.max(cur.until, worldTime + t);
     else w.stunned.push({ m, until: worldTime + t });

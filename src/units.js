@@ -978,7 +978,7 @@ export class EyeMonster extends SummonUnit {
             m.stoneHits = 0;
             spawnParticles(m.pos.x, m.pos.y - m.imageHeight * 0.3, STONE_DUST, 8, 60, 0.4, 2.5);
             if (m.isBoss) { m.takeDamage(this.attack * STONE_GAZE.bossHits); return; }
-            m.applySlow(1, STONE_GAZE.time);
+            m.stun(STONE_GAZE.time);
             m.stoneUntil = worldTime + STONE_GAZE.time;
             m.stoneImmuneUntil = m.stoneUntil + STONE_GAZE.immune;
         }
