@@ -190,6 +190,11 @@ const SPEAR_PIERCE_RADIUS = 28;
 const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 0.6 };
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
 const BLOCK = { base: 4, per: 1 };
+// 大盾（盾牆）：每層盾兵大幾成、擋血彈的範圍大幾成、受到的傷害少幾成
+const TOWER_SHIELD = { scalePer: 0.12, blockPer: 0.35, takenPer: 0.08 };
+// 戰意（狂戰）：每層狂怒多幾秒（怒氣累積寫在卡的 per）
+const RAGE_TIME_PER = 1.5;
+function berserkDuration() { return WARRIOR.berserkTime + RAGE_TIME_PER * bl('rageGain'); }
 // 挑釁：每幾次嘲諷畫一圈（看得到嘲諷範圍變大）；一次最多畫幾個盾兵
 const TAUNT_PULSE_EVERY = 3, TAUNT_PULSE_MAX = 2;
 // 龜甲陣：受傷打折、盾兵圍成一圈的半徑（人多就撐大一點）、戰士每秒回多少血
@@ -259,29 +264,31 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
     ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
         totalDesc: () => `盾兵每 ${blockEvery()} 秒格擋一次攻擊` },
+    // 大盾：盾兵整隻變大（看得出換了一面大盾），血瞳的彈更容易被擋下
+    towerShield: { school: 'shieldwall', name: '大盾', max: 4, per: TOWER_SHIELD.takenPer, desc: b => `盾兵變大、擋彈範圍 +${pct(TOWER_SHIELD.blockPer)}、受到的傷害 -${pct(b.per)}` },
     // ---- 長槍方陣：迎上去推進 ----
     spearLength: { school: 'phalanx', name: '長槍', max: 4, per: 0.15, desc: b => `長槍兵刺擊距離 +${pct(b.per)}` },
     spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.knockPer, desc: () => bl('spearBrace') ? '刺中的怪被頂得更遠' : '長槍兵刺中的怪被頂退（首領改成多挨傷害）',
         totalDesc: () => '長槍兵刺中的怪被頂退' },
-    spearSweep: { school: 'phalanx', name: '掃槍', max: 3, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
+    spearSweep: { school: 'phalanx', name: '掃槍', max: 4, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
     // 挺進：推進的節奏 —— 往前走時長槍出得快，停下來就回到原本的速度
     spearAdvance: { school: 'phalanx', name: '挺進', max: 4, per: 0.2, desc: b => `你走動時，長槍兵出槍快 ${pct(b.per)}` },
-    spearThrow: { school: 'phalanx', name: '投槍', max: 3, per: THROW.everyStep, desc: b => bl('spearThrow') ? `投槍更頻繁（間隔 -${pct(b.per)}）` : `長槍兵每 ${THROW.every} 秒朝刺不到的怪擲一根短槍（${THROW.mult} 倍傷害）`,
+    spearThrow: { school: 'phalanx', name: '投槍', max: 4, per: THROW.everyStep, desc: b => bl('spearThrow') ? `投槍更頻繁（間隔 -${pct(b.per)}）` : `長槍兵每 ${THROW.every} 秒朝刺不到的怪擲一根短槍（${THROW.mult} 倍傷害）`,
         totalDesc: () => `長槍兵每 ${roundTo1(throwEvery())} 秒朝刺不到的怪擲一根短槍` },
     // ---- 弩陣：邊退邊射（陣型面向你走的方向，往後退時弩手就在最靠近怪的那一排） ----
     bowVolley: { school: 'crossbow', name: '連弩', max: 2, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
-    bowReload: { school: 'crossbow', name: '快速裝填', max: 5, per: 0.2, desc: b => `弩手攻速 +${pct(b.per)}` },
-    bowRange: { school: 'crossbow', name: '遠射', max: 3, per: 0.2, desc: b => `弩手射程 +${pct(b.per)}` },
+    bowReload: { school: 'crossbow', name: '快速裝填', max: 6, per: 0.2, desc: b => `弩手攻速 +${pct(b.per)}` },
+    bowRange: { school: 'crossbow', name: '遠射', max: 4, per: 0.2, desc: b => `弩手射程 +${pct(b.per)}` },
     bowPower: { school: 'crossbow', name: '重弩', max: 4, per: HEAVY_BOLT.knockPer, desc: () => bl('bowPower') ? '弩箭把怪推得更遠' : '弩箭把怪往後推（首領改成多挨傷害）',
         totalDesc: () => '弩箭把怪往後推' },
-    guardShot: { school: 'crossbow', name: '護衛射擊', max: 3, per: 0.01, desc: b => bl('guardShot') ? `射倒時多回 ${pct(b.per)} 血` : `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血`,
+    guardShot: { school: 'crossbow', name: '護衛射擊', max: 4, per: 0.01, desc: b => bl('guardShot') ? `射倒時多回 ${pct(b.per)} 血` : `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血`,
         totalDesc: b => `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血` },
     // ---- 狂戰：衝進怪堆（第一張學會狂怒） ----
-    rageGain: { school: 'berserk', name: '戰意', max: 3, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}` },
-    rageLength: { school: 'berserk', name: '血怒', max: 3, per: 2, desc: b => `狂怒多 ${b.per} 秒` },
-    rageCleave: { school: 'berserk', name: '巨劍', max: 4, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
+    // 一派 5 種（SCHOOL_KINDS）：原本的「血怒」（狂怒多幾秒）併進來
+    rageGain: { school: 'berserk', name: '戰意', max: 4, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}，狂怒多 ${RAGE_TIME_PER} 秒` },
+    rageCleave: { school: 'berserk', name: '巨劍', max: 5, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
     rageLeech: { school: 'berserk', name: '嗜血', max: 3, per: 0.01, desc: b => `大劍每砍死一隻多回 ${pct(b.per)} 血` },
-    heavyChop: { school: 'berserk', name: '重劈', max: 4, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${HEAVY_CHOP.mult} 倍傷害、把怪劈退`,
+    heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${HEAVY_CHOP.mult} 倍傷害、把怪劈退`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
     warCry: { school: 'berserk', name: '戰吼', max: 3, per: 1, desc: b => bl('warCry') ? `怪多腿軟 ${b.per} 秒` : `狂怒時大吼一聲，身邊的怪嚇得腿軟 ${WAR_CRY.base} 秒、不能動也不能打（首領改成挨三刀）`,
         totalDesc: () => `狂怒時大吼，身邊的怪腿軟 ${warCryTime()} 秒` },
@@ -402,8 +409,8 @@ CLASSES.warrior = {
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
-        const rSq = WARRIOR.boltBlockRadius * WARRIOR.boltBlockRadius;
-        summonGrid.forEachInRadius(b.pos, WARRIOR.boltBlockRadius, s => {
+        const r = WARRIOR.boltBlockRadius * (1 + TOWER_SHIELD.blockPer * bl('towerShield')), rSq = r * r;
+        summonGrid.forEachInRadius(b.pos, r, s => {
             if (!blocker && s.isAlive && s instanceof Shieldman && !s.resting && distanceSq(s.pos, b.pos) <= rSq) blocker = s;
         });
         if (!blocker) return false;
@@ -478,7 +485,7 @@ function addRage(amount) {
     w.rage = Math.min(WARRIOR.rageMax, w.rage + amount * (1 + blessVal('rageGain')));
     if (w.rage < WARRIOR.rageMax) return;
     w.rage = 0;
-    w.berserkT = WARRIOR.berserkTime + blessVal('rageLength');
+    w.berserkT = berserkDuration();
     w.berserkAt = worldTime;
     const p = gameState.player;
     spawnParticles(p.pos.x, p.pos.y, BERSERK_COLOR, 36, 200, 0.7, 3);
@@ -717,6 +724,7 @@ class Soldier extends SummonUnit {
         this.maxHealth = Math.round(this.maxHealth * v);
         this.attack *= v;
         if (bl('spartans')) this.drawScale *= SPARTAN_SCALE;
+        if (type === 'Shieldman') this.drawScale *= 1 + TOWER_SHIELD.scalePer * bl('towerShield');
         if (type === 'Spearman') this.attackRange *= 1 + blessVal('spearLength');
         if (type === 'Crossbowman') {
             this.attackRange = bl('longShot') ? LONG_SHOT_RANGE : this.attackRange * (1 + blessVal('bowRange'));
@@ -927,7 +935,7 @@ class Soldier extends SummonUnit {
             shieldFury(this);
             return;
         }
-        let k = turtleTaken();
+        let k = turtleTaken() * (shield ? 1 - TOWER_SHIELD.takenPer * bl('towerShield') : 1);
         // 從陣型背後打來的加倍
         if (source && source.pos) {
             const w = warState(), p = gameState.player;
@@ -1247,7 +1255,7 @@ function drawWarriorHud(ctx, p) {
         ctx.drawImage(getGlowSprite(BERSERK_COLOR), p.pos.x - g / 2, p.pos.y - g / 2, g, g);
         ctx.restore();
     }
-    const k = w.berserkT > 0 ? Math.min(1, w.berserkT / (WARRIOR.berserkTime + blessVal('rageLength'))) : w.exhaustT > 0 ? 0 : w.rage / WARRIOR.rageMax;
+    const k = w.berserkT > 0 ? Math.min(1, w.berserkT / berserkDuration()) : w.exhaustT > 0 ? 0 : w.rage / WARRIOR.rageMax;
     ctx.fillStyle = 'rgba(14, 10, 20, 0.85)';
     ctx.fillRect(x - 1.5, y - 1.5, RAGE_BAR_W + 3, RAGE_BAR_H + 3);
     ctx.fillStyle = w.berserkT > 0 ? BERSERK_COLOR : w.exhaustT > 0 ? '#607D8B' : '#FF9100';
