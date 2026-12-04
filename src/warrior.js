@@ -849,7 +849,11 @@ class Soldier extends SummonUnit {
         const c = this.config, w = warState();
         let dmg = this.attack;
         if (c.type === 'Crossbowman') {
-            const targets = [t];
+            // 射程內有首領，第一支先射首領（齊射的其他支照舊射最近的）：最終首領站在遠處一直叫骷髏，
+            // 只射最近的話箭全落在骷髏身上，弩兵派打最終首領 240 秒打不完（第 20 波首領 35 秒）。同精靈的箭
+            let boss = null;
+            if (!t.isBoss) monsterGrid.forEachInRadius(this.pos, this.attackRange, m => { if (!boss && m.isAlive && m.isBoss && !m.stealthed && distanceSq(this.pos, m.pos) <= this.attackRangeSq) boss = m; });
+            const targets = [boss || t];
             const extra = bl('bowVolley');
             if (extra > 0) {
                 const others = [];
