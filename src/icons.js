@@ -699,11 +699,6 @@ export const ICON_BODIES = {
         + `<g transform="rotate(90 23 34)">${fistAt(23, 34, 0.62)}</g>`,
     flurry: `${[[16, 20], [30, 32], [44, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="#ffcc80"/><path d="M${x - 4} ${y - 6} L${x - 4} ${y + 2} M${x + 2} ${y - 6} L${x + 2} ${y + 2}" stroke-width="2"/>`).join('')}
         <path d="M50 8 L58 4 M54 14 L62 12" stroke="#ffb74d" stroke-width="3"/>`,
-    // 撼山：拳頭往上一頂，小怪沿著長長的虛線飛過一座山頭
-    launchPower: `<path d="M36 58 L46 40 L52 48 L56 42 L64 58 Z" fill="#a1887f" stroke-width="2.5"/><path d="M46 40 L44 46 L48 47" stroke="#6d4c41" stroke-width="2"/>`
-        + `<path d="M16 46 Q22 8 50 12" stroke="#ffb74d" stroke-width="3" stroke-dasharray="4 4"/>`
-        + `<g transform="rotate(30 13 52)">${fistAt(13, 52, 0.4)}</g>`
-        + flungFoe(50, 14, 0.42, 0.95, -0.3),
     // 連環撞：三隻小怪排成一串，一隻撞一隻，撞的地方各炸一朵花
     chainLaunch: flungFoe(12, 50, 0.38, 0.72, -0.7) + foe(32, 32, 0.38) + foe(52, 14, 0.38)
         + [[22, 41], [42, 23]].map(([x, y]) => `<path d="${starPath(x, y, 6.5, 2.8, 6)}" fill="#ffe082" stroke-width="2"/>`).join('')
