@@ -19,8 +19,9 @@ import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { beamTo } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
+import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned, unitCardMult } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned, schoolPoints, unitCardMult } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -89,8 +90,10 @@ const LURE_RADIUS = 90, LURE_PER = 30, LURE_TIME = 1;
 const DEER_CALL = { every: 15, deer: 4, per: 2 };
 const HAWK_DIVE = { time: 0.5, per: 0.2 };
 Object.assign(BLESSINGS, {
-    volley: { school: 'longbow', name: '齊射', max: 4, per: 1, desc: b => `每次多射 ${b.per} 支（先射不同的怪）` },
-    farShot: { school: 'longbow', name: '遠距', max: 4, per: 0.15, desc: b => `目標每遠 100，傷害 +${pct(b.per)}` },
+    // 長弓的「射得多、站得遠」長在長弓每一張卡上（schoolGrowth 的 arrowCount、farPower）：做成單張卡的話，
+    // 亂選拿兩三張就有一樣的效果，專心別派的人點滿之後也會拿（自動遊玩：亂選禁掉齊射或遠距任一張都從 5/6 掉到 0/6）
+    downpour: { school: 'longbow', name: '傾盆', max: 4, per: 2, desc: b => `箭雨每一陣多落 ${b.per} 支` },
+    focusShot: { school: 'longbow', name: '連中', max: 4, per: 0.03, desc: b => bl('focusShot') ? `每支插著的箭再 +${pct(b.per)}` : `連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}；最多插長弓張數那麼多支（換目標就重來）` },
     fireArrow: { school: 'longbow', name: '火箭', max: 4, per: 0.35, desc: b => bl('fireArrow') ? `火箭再 +${pct(b.per)} 傷害` : `輪到火箭時，命中後燃燒（+${pct(FIRE_BASE + b.per)} 傷害）` },
     iceArrow: { school: 'longbow', name: '冰箭', max: 4, per: 0.12, desc: b => bl('iceArrow') ? `冰箭再多緩速 ${pct(b.per)}` : `輪到冰箭時，命中的怪緩速 ${pct(ICE_BASE + b.per)}` },
     thunderArrow: { school: 'longbow', name: '雷箭', max: 4, per: 1, desc: b => bl('thunderArrow') ? `電流多跳 ${b.per} 隻` : `輪到雷箭時，電流跳到附近 ${b.per} 隻` },
@@ -139,7 +142,13 @@ Object.assign(GROWTH_KINDS, {
     trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
     backMult: { text: v => `回頭射傷害 +${pct(v)}` },
     backArrow: { compound: true, text: () => `回頭射的箭傷害 +${pct(SUMMON_STAT_STEP)}（跟長弓、陷阱取高的）` },
+    // 長弓每 4 張多射 1 支：只在這張剛好跨過去時寫，其他張不寫（不寫「多射 1/4 支」這種看不懂的數字）
+    arrowCount: { text: v => { const f = schoolGrowthFlat('arrowCount'), now = arrowsPerShot(f), next = arrowsPerShot(f + v); return next > now ? `每次射 ${now}→${next} 支` : ''; } },
+    farPower: { text: v => `目標每遠 100，傷害 +${pct(v)}` },
 });
+// 每次射幾支：1 支加上長弓的 arrowCount（每張 0.25，所以每 4 張多 1 支）
+const ARROW_COUNT_EPS = 1e-9;
+function arrowsPerShot(flat = schoolGrowthFlat('arrowCount')) { return 1 + Math.floor(flat + ARROW_COUNT_EPS); }
 // 移動回血時腳下冒出的葉子：每隔幾秒一撮
 const MOVE_REGEN_LEAF = { every: 0.45, color: '#A5D6A7' };
 const FIRE_BASE = 0.3, ICE_BASE = 0.3, ICE_TIME = 1.5, THUNDER_RADIUS = 90, THUNDER_SHARE = 0.5;
@@ -167,7 +176,7 @@ CLASSES.elf = {
         trapper: { name: '陷阱', text: `邊走邊在腳下放陷阱（最多 ${ELF.trap.max} 個）：爆炸、冰霜、荊棘輪流` },
     },
     schoolGrowth: {
-        longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10 },
+        longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10, arrowCount: 0.25, farPower: 0.03 },
         parthian: { backArrow: true, backMult: 0.3, maxHp: 10 },
         // 陷阱派的箭也跟著長：陷阱要怪踩上去才炸，首領不一定走過來，只靠陷阱的話首領波打不完
         trapper: { trapPower: true, trapArrow: true, trapRadius: 0.04, maxHp: 10 },
@@ -321,7 +330,8 @@ function elfShoot(p, dt) {
     const bi = elfTargets.findIndex(o => o.m instanceof BossMonster);
     if (bi > 0) elfTargets.unshift(elfTargets.splice(bi, 1)[0]);
     e.bowT = ELF.bow.interval;
-    const n = 1 + bl('volley');
+    if (bl('focusShot')) trackFocus(e, elfTargets[0].m);
+    const n = arrowsPerShot();
     for (let i = 0; i < n; i++) {
         const t = elfTargets[Math.min(i, elfTargets.length - 1)].m;
         fireArrow(p.pos.x, p.pos.y - 8, t, nextElement());
@@ -329,6 +339,14 @@ function elfShoot(p, dt) {
     Sfx.play('mageBolt');
 }
 // 元素箭輪流：有哪幾種就輪哪幾種
+// 連中：同一隻怪連續被當成第一個目標，身上插的箭 +1（上限是長弓的張數）；換目標或牠死了就重來
+function trackFocus(e, m) {
+    if (e.focusM === m && m.isAlive) e.focusN = Math.min(schoolPoints('longbow'), e.focusN + 1);
+    else { e.focusM = m; e.focusN = 0; }
+    if (e.focusN >= FOCUS_INTRO_AT) introduceOnce('focusShot', '連中', '一直射同一隻，插在牠身上的箭越多越痛', FOCUS_FEATHER, 'focusShot');
+}
+const FOCUS_INTRO_AT = 3;
+function focusMult(m) { const e = elfState(); return e.focusM === m ? 1 + blessVal('focusShot') * e.focusN : 1; }
 function nextElement() {
     const owned = ['fire', 'ice', 'thunder'].filter(k => bl(k + 'Arrow'));
     if (!owned.length) return null;
@@ -378,9 +396,9 @@ class Arrow extends TimedEffect {
     }
     strike(m) {
         let dmg = this.dmg;
-        // 遠距：每遠 100 加一截
+        // 遠距（長弓每張的 farPower）：每遠 100 加一截
         const dist = Math.hypot(m.pos.x - this.from.x, m.pos.y - this.from.y);
-        dmg *= 1 + blessVal('farShot') * dist / 100;
+        dmg *= (1 + schoolGrowthFlat('farPower') * dist / 100) * focusMult(m);
         if (bl('heartShot') && Math.random() < HEART_SHOT_CHANCE) {
             dmg *= HEART_SHOT_MULT;
             spawnParticles(m.pos.x, m.pos.y, HEART_SHOT_COLOR, 8, 110, 0.3, 2.5);
@@ -657,6 +675,40 @@ function elementalTrap(c, r, dmg) {
     addWorldFx({ kind: 'ring', x: c.x, y: c.y, r0: r * 0.3, r1: r * 1.1, life: 0.4, color: ELEM_COLORS[el], width: 6 });
     spawnParticles(c.x, c.y, ELEM_COLORS[el], 12, 100, 0.45, 3);
 }
+// 連中：箭從精靈射來的那一側插在目標身上（箭頭沒入、箭尾朝精靈），一支比一支多、往兩邊散開；
+// 最多畫 FOCUS_DRAWN 支，再多就在頭上寫數字。箭羽用亮綠、比平射的箭大一號：跟滿天的箭雨分得出來
+// 插的位置：在身體朝精靈那一面，沿著跟精靈連線垂直的方向一支一支排開（FOCUS_SLOTS 是相對身體寬度的位置與上下錯開），
+// 每支稍微歪一點；箭頭藏進身體（只畫箭尾那 FOCUS_SHOW 長），不要從同一點放射出去（那樣像一把扇子）
+const FOCUS_DRAWN = 8, FOCUS_FEATHER = '#CCFF90', FOCUS_SHAFT = '#BCAAA4', FOCUS_SCALE = 1.35, FOCUS_SHOW = 19, FOCUS_SINK = 5, FOCUS_WOUND = 'rgba(40,20,30,0.75)';
+const FOCUS_SLOTS = [[0, 0, 0.1], [-0.5, -0.35, -0.4], [0.5, 0.25, 0.35], [-0.2, 0.6, -0.15], [0.3, -0.65, 0.25], [-0.8, 0.2, -0.55], [0.8, -0.15, 0.5], [0.05, -1, -0.2]];
+function drawFocusArrows(ctx) {
+    const e = elfState(), m = e.focusM, p = gameState.player;
+    if (!bl('focusShot') || !m || !m.isAlive || !e.focusN || !inView(m.pos)) return;
+    const shown = Math.min(e.focusN, FOCUS_DRAWN), w = Math.min(m.radius, m.imageHeight * 0.3), cy = m.pos.y;
+    const a = Math.atan2(p.pos.y - cy, p.pos.x - m.pos.x), ux = Math.cos(a), uy = Math.sin(a);
+    for (let i = 0; i < shown; i++) {
+        const [across, along, tilt] = FOCUS_SLOTS[i];
+        ctx.save();
+        // 身體中心往精靈那一面推一點，再沿垂直方向排開
+        ctx.translate(m.pos.x + ux * w * 0.3 - uy * across * w + ux * along * w * 0.6, cy + uy * w * 0.3 + ux * across * w + uy * along * w * 0.6);
+        ctx.rotate(a + Math.PI + tilt);
+        ctx.scale(FOCUS_SCALE, FOCUS_SCALE);
+        // 入口一個小暗點（箭扎進去的洞），箭頭那一截藏進身體
+        ctx.fillStyle = FOCUS_WOUND; ctx.beginPath(); ctx.ellipse(0, 0, 1.6, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.rect(-FOCUS_SHOW - 1, -5, FOCUS_SHOW, 10); ctx.clip();
+        ctx.translate(-FOCUS_SINK, 0);
+        drawArrowShape(ctx, FOCUS_SHAFT, FOCUS_FEATHER);
+        ctx.restore();
+    }
+    if (e.focusN > FOCUS_DRAWN) spawnFloatTextOnce(m, e.focusN);
+}
+// 超過畫得下的支數時，頭上寫目前幾支（每多一支換一次字）
+function spawnFloatTextOnce(m, n) {
+    const e = elfState();
+    if (e.focusShown === n) return;
+    e.focusShown = n;
+    spawnFloatText(m.pos.x, m.pos.y - m.imageHeight * 0.6, `×${n}`, FOCUS_FEATHER, 13, 0.5);
+}
 // 雙流派「鷹眼標記」：被鷹抓過的怪頭上一根金色的鷹羽
 function drawHawkMarks(ctx) {
     if (!bl('hawkMark')) return;
@@ -782,7 +834,7 @@ function rainVolley() {
     const e = elfState();
     const pool = gameState.monsters.filter(m => m.isAlive && !m.stealthed && inView(m.pos) && m.currentHealth > (m.rainIncoming || 0));
     const dmg = ELF.rain.damage * schoolGrowthMult('arrowPower');
-    for (let i = 0; i < ELF.rain.perTick && pool.length; i++) {
+    for (let i = 0; i < ELF.rain.perTick + blessVal('downpour') && pool.length; i++) {
         const m = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
         m.rainIncoming = (m.rainIncoming || 0) + dmg;
         gameState.visualEffects.push(new FallingShotEffect(m.pos, 'rainArrow', RAIN_TRAIL, m));
@@ -907,6 +959,7 @@ function drawElfWorld(ctx) {
     }
     for (const n of e.nets) if (inView(n)) drawNet(ctx, n);
     drawHawkMarks(ctx);
+    drawFocusArrows(ctx);
     for (const f of e.foxfires) if (inView(f)) drawFoxfire(ctx, f);
     const deer = images.deer;
     if (deer) for (const d of e.deer) {
