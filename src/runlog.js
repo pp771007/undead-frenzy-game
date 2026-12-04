@@ -481,6 +481,11 @@ export function updateGame(deltaTime) {
     for (let i = 0; i < gameState.summons.length; i++) {
         if (gameState.summons[i].isAlive) gameState.summons[i].update(deltaTime, gameState.monsters, gameState.summons, gameState.player);
     }
+    // 量上一格每隻怪實際移動了多少（走路、被推、被擊退都算），給 leadPoint 預判瞄準
+    if (deltaTime > 0) for (const m of gameState.monsters) {
+        m.velX = (m.pos.x - m.lastX) / deltaTime; m.velY = (m.pos.y - m.lastY) / deltaTime;
+        m.lastX = m.pos.x; m.lastY = m.pos.y;
+    }
     for (let i = 0; i < gameState.monsters.length; i++) {
         const m = gameState.monsters[i];
         if (m.isAlive && !(m.bossTick && m.bossTick(deltaTime))) m.update(deltaTime, gameState.player, gameState.summons);
