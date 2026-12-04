@@ -32,12 +32,13 @@ const ELF = {
     // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
     // 不跟著波數長：長弓、回馬射的卡每張乘上去（arrowPower）
     bow: { range: 300, interval: 0.75, damage: 12, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
-    // 回馬射：箭的方向跟移動方向的夾角餘弦小於 backDot 就算朝後，傷害 ×backMult
-    backDot: -0.3, backMult: 2,
+    // 回馬射：箭的方向跟移動方向的夾角餘弦小於 backDot 就算朝後，傷害 ×backMult。
+    // 0 = 夾角超過 90 度就算：-0.3 的時候主角比首領快、退到射程邊緣就變成繞圈，繞圈射的是側面，一場首領戰 160 支箭只有 11 支算回頭射
+    backDot: 0, backMult: 2,
     // 移動中每秒回最大血量的 moveRegen（停下來就不回）：其他職業都有自己回血的辦法，精靈原本沒有，血量一波一波往下掉、到首領波只剩一半
     moveRegen: 0.006,
     // 陷阱（陷阱派第一張學會）：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
-    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 40, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
+    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 60, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
     // 箭雨（長弓派第一張學會）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
     rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 24 },
 };
@@ -52,11 +53,11 @@ const COMPANION_COMMON = {
     wanderRadius: 30, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
 CONFIG.companion = { ...COMPANION_COMMON, type: 'Companion', imageName: 'spirit_fox', color: '#FFCC80', radius: 12, imgScaleMultiplier: 3.6,
-    baseHealth: 160, baseAttack: 16, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
+    baseHealth: 160, baseAttack: 22, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
 };
 // 鷹：從高空俯衝，攻擊距離長、出手慢但很痛
 CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius: 11, imgScaleMultiplier: 3.8,
-    baseHealth: 110, baseAttack: 34, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
+    baseHealth: 110, baseAttack: 48, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
 
 // 傳說「穿心」：爆擊機率與倍率；「連環爆破」：多近的陷阱會被引爆、一顆接一顆的間隔；「破風箭」：回頭射把怪推開的速度
 const HEART_SHOT_CHANCE = 0.25, HEART_SHOT_MULT = 2.5, HEART_SHOT_COLOR = '#FFF59D';
