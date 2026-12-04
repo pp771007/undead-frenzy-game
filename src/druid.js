@@ -70,11 +70,11 @@ CONFIG.sacredOak = {
 };
 CONFIG.wolf = {
     ...BEAST_COMMON, type: 'Wolf', imageName: 'druid_wolf', color: '#90A4AE', radius: 10, imgScaleMultiplier: 3.3,
-    baseHealth: 60, baseAttack: 15, attackRange: 24, attackSpeed: 1.3, moveSpeed: 125, upgradeBonus: 0.3,
+    baseHealth: 60, baseAttack: 19, attackRange: 24, attackSpeed: 1.3, moveSpeed: 125, upgradeBonus: 0.3,
 };
 CONFIG.bear = {
     ...BEAST_COMMON, type: 'Bear', imageName: 'druid_bear', color: '#795548', radius: 13, imgScaleMultiplier: 3.6,
-    baseHealth: 160, baseAttack: 30, attackRange: 28, attackSpeed: 0.8, moveSpeed: 78, upgradeBonus: 0.35,
+    baseHealth: 240, baseAttack: 38, attackRange: 28, attackSpeed: 0.8, moveSpeed: 105, upgradeBonus: 0.35,
 };
 
 // 樹蔭：橡樹這麼近的野獸會回血
@@ -207,8 +207,8 @@ Object.assign(UNIT_TYPES, {
         summon: (level) => plantOak(level),
     },
     // face：左邊兵種頭像對準頭（側身，頭在右上，見 UNIT_FACE_DEFAULT）
-    Wolf: { school: 'pack', card: { cap: 3, capPer: 2, every: 4 }, cfg: () => CONFIG.wolf, Cls: () => Wolf, name: '狼', img: 'druid_wolf.webp', face: [88, 4, 210] },
-    Bear: { school: 'bear', card: { cap: 1, capPer: 1, every: 8 }, cfg: () => CONFIG.bear, Cls: () => Bear, name: '熊', img: 'druid_bear.webp', face: [88, 2, 230] },
+    Wolf: { school: 'pack', card: { cap: 3, capPer: 2, every: 2.5 }, cfg: () => CONFIG.wolf, Cls: () => Wolf, name: '狼', img: 'druid_wolf.webp', face: [88, 4, 210] },
+    Bear: { school: 'bear', card: { cap: 1, capPer: 1, every: 4.5 }, cfg: () => CONFIG.bear, Cls: () => Bear, name: '熊', img: 'druid_bear.webp', face: [88, 2, 230] },
 });
 
 CLASSES.druid = {
