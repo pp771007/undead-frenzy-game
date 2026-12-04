@@ -986,9 +986,6 @@ export const ICON_BODIES = {
     // 永久強化「召喚物血量」：骨頭加一顆心
     boneMarrow: `<path d="M12 44 C6 40 10 32 16 36 L40 12 C36 6 44 2 48 8 C54 6 58 14 52 18 L28 42 C32 48 24 52 20 46 C16 52 8 48 12 44 Z" fill="#f1ead6"/>
         <path d="M45 61 C32 53 28 45 32 38 C36 33 42 34 45 39 C48 34 54 33 58 38 C62 45 58 53 45 61 Z" fill="#e5484d"/>`,
-    // 靈魂掉落：滿出靈魂的豐饒角
-    soulAffinity: `<path d="M4 10 C8 30 22 44 42 46 L46 30 C30 28 18 20 4 10 Z" fill="#d7965a"/><ellipse cx="44" cy="38" rx="5" ry="9" fill="#8d6e63" transform="rotate(15 44 38)"/>
-        <circle cx="54" cy="48" r="6" fill="#62dbe2"/><circle cx="44" cy="56" r="4.5" fill="#62dbe2"/><circle cx="57" cy="34" r="4" fill="#62dbe2"/>${shine(52, 46, 2, 1.5)}`,
     // 倒下復活（倒下時復活一次；祝福「重生」是 rebirth）：金色生命十字
     revive: `<ellipse cx="32" cy="17" rx="10" ry="12" stroke-width="11"/><ellipse cx="32" cy="17" rx="10" ry="12" stroke="#ffd54f" stroke-width="5"/>
         <path d="M12 33 L52 33 M32 30 L32 60" stroke-width="12"/><path d="M12 33 L52 33 M32 30 L32 60" stroke="#ffd54f" stroke-width="6"/>`,
