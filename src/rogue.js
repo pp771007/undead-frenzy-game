@@ -18,17 +18,16 @@ import { updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
-import { drawDazeStars } from './monsters.js';
+import { drawDazeStars, soulGainMult } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, dropSouls } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { turnMonster } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
-import { runMods } from './rules.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned } from './blessings.js';
-import { META_SUMMON_HP, classMeta, metaVal, stats } from './meta.js';
+import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -458,7 +457,7 @@ function markTarget() {
 }
 function targetDown(m) {
     const r = rogueState();
-    const bounty = Math.max(ROGUE.bountyMin, Math.round(r.trashValue * ROGUE.bountyShare * (r.intelBonus ? 2 : 1) * runMods().soulMult * (1 + metaVal('soulAffinity'))));
+    const bounty = Math.max(ROGUE.bountyMin, Math.round(r.trashValue * ROGUE.bountyShare * (r.intelBonus ? 2 : 1) * soulGainMult()));
     r.trashValue = 0; r.intelBonus = false;
     dropSouls(m.pos.x, m.pos.y, bounty);
     spawnFloatText(m.pos.x, m.pos.y - 34, `刺殺 +${formatNumberK(bounty)}`, '#FFD54F', 16, 1.6, 'assassination');
