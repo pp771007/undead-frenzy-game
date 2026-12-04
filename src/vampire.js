@@ -44,7 +44,7 @@ const VAMPIRE = {
     // 轉化：打倒的怪站起來的機率（入夜 ×nightConvert）；眷屬上限看眷屬卡（UNIT_TYPES.Thrall.card）
     convertChance: 0.08, nightConvert: 1.5, convertRange: 170,
     // 血月（月夜派第一張學會）：立刻入夜 duration 秒，全軍狂暴、飛刃吸血 ×leechMult、飛刃與撕咬傷害 ×heroMult
-    bloodMoon: { cooldown: 26, duration: 10, leechMult: 3, heroMult: 2 },
+    bloodMoon: { cooldown: 26, duration: 10, leechMult: 3, heroMult: 2.5 },
 };
 
 OPTIONAL_ART.vampire = 'vampire.webp';
@@ -61,7 +61,7 @@ const THRALL_COMMON = {
     upgradeBonus: 0.15, projectileSpeed: 300, projectileRadius: 4, projectileColor: VAMP_ATTACK_COLOR, boltStyle: 'nightblade',
 };
 // 生前的血量、攻擊乘上這個倍數（怪的基礎值是給「一大群」用的，眷屬一隻要頂一隻）；沒有攻擊力的怪（巫醫、血瞳）給 minAtk
-const THRALL_HP_MULT = 5, THRALL_ATK_MULT = 4, THRALL_MIN_HP = 40, THRALL_MIN_ATK = 10;
+const THRALL_HP_MULT = 7, THRALL_ATK_MULT = 4, THRALL_MIN_HP = 56, THRALL_MIN_ATK = 10;
 const THRALL_RANGED_RANGE = 150;
 // 眷屬保留原本的能力：照怪的種類分幾種打法（沒列到的：射程夠遠就是遠程，其他近戰）
 const THRALL_ARCHE = { WitchDoctor: 'mender', GravePriest: 'mender', Bloater: 'bomber', CorpseWorm: 'burrower', BloodEye: 'ranged', Spitter: 'ranged' };
@@ -76,7 +76,7 @@ CONFIG.thrall = { ...THRALL_COMMON, type: 'Thrall', radius: 11, color: '#CE93D8'
 // 整局沒有壓力（機器人量的），所以召喚跟眷屬差不多貴、升級也貴一截，每級長得比較少
 CONFIG.bloodBat = {
     ...THRALL_COMMON, type: 'BloodBat', imageName: 'blood_bat', color: '#9575CD', radius: 9, imgScaleMultiplier: 3.6,
-    baseHealth: 60, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
+    baseHealth: 90, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
 };
 // 血爆（血魔法第一張學會）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
 const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 45, hpCost: 0.04, missingBonus: 2.5 };
@@ -191,7 +191,7 @@ const VAMP_ACHV = { horde: 80, kinds: 8 };
 Object.assign(UNIT_TYPES, {
     Thrall: {
         // 上限就是卡上寫的數字：主動轉化（這張卡）和打倒的怪站起來（onMonsterKill）共用同一個上限
-        school: 'kin', card: { cap: 6, capPer: 2, every: 3 },
+        school: 'kin', card: { cap: 4, capPer: 3, every: 3 },
         // face：圖示整張放（見 UNIT_FACE_DEFAULT）
         cfg: () => CONFIG.thrall, Cls: () => Thrall, name: '眷屬', img: iconDataUrl('kin'), face: [50, 50, 100],
         // 補一隻：把身邊最近的一隻怪當場轉化；身邊沒有怪可以轉化（首領戰），就從倒下的眷屬裡喚回一隻
@@ -205,7 +205,7 @@ Object.assign(UNIT_TYPES, {
         },
     },
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
-    BloodBat: { school: 'bats', card: { cap: 4, capPer: 2, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
+    BloodBat: { school: 'bats', card: { cap: 3, capPer: 3, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
 });
 
 CLASSES.vampire = {
@@ -339,7 +339,7 @@ CLASSES.vampire = {
         ],
     },
     ultimate: {
-        name: '血月', icon: 'bloodmoon', hint: '血月降臨：立刻入夜、全軍狂暴、吸血三倍、你的傷害兩倍',
+        name: '血月', icon: 'bloodmoon', hint: '血月降臨：立刻入夜、全軍狂暴、吸血三倍、你的傷害 ×2.5',
         use: () => useBloodMoon(),
     },
 };
