@@ -16,13 +16,14 @@ import { CONFIG } from './config.js';
 import { getSurvivedWaves, updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getWaveStatMultiplier } from './projectiles.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, unitCardMult } from './blessings.js';
+import { drawDazeStars } from './monsters.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -33,7 +34,8 @@ const DRUID = {
     baseHealth: 80,
     moveSpeed: 100,
     // 普攻「荊棘種子」：丟向射程內最近的怪，落地在 radius 內造成傷害、纏住小怪（緩速 root、rootTime 秒）
-    seed: { interval: 1.1, range: 190, radius: 32, damage: 5, root: 0.85, rootTime: 1.0, flight: 0.45 },
+    // 成長全看卡片：種子傷害不跟著波數長，只靠荒野的卡（schoolGrowth 的 seedPower）。彈種每一彈飛 bounceFlight 秒、拋 bounceArc 高
+    seed: { interval: 1.1, range: 190, radius: 32, damage: 6, root: 0.85, rootTime: 1.0, flight: 0.45, arc: 40, bounceFlight: 0.3, bounceArc: 22 },
     // 橡樹與野獸每活 growEvery 秒長大一階（最多 3 階），每階血量、攻擊 +stageBonus
     growEvery: 20, maxStage: 3, stageBonus: 0.3,
     // 野獸守的是「家」：德魯伊身邊 homeRadius 內正在挨打的那棵橡樹，沒有就是最近的那棵（都沒有就跟著德魯伊）。
@@ -44,8 +46,9 @@ const DRUID = {
     dormantRadius: 380,
     // 野獸在最近一棵橡樹 groveRadius 內全力；再往外每 farFalloff 掉到 farMin
     groveRadius: 170, farFalloff: 320, farMin: 0.4,
-    // 開局送一棵樹苗、一隻狼：不然第一波連一隻野獸都養不起
-    startOak: true, startBeasts: ['Wolf', 'Wolf'],
+    // 開局腳下一棵樹苗（不佔聖林卡給的棵數）：野獸離橡樹越遠越弱，先走狼群或巨熊的人不能沒有林地。
+    // 一棵都不剩的話，下一波開始時腳下再冒一棵
+    startOak: true,
     // 大招「野性化身」：變成巨熊 duration 秒，每 interval 秒拍擊身邊 radius 內所有怪並擊退，受傷 ×taken，全部野獸狂暴
     bearForm: { cooldown: 24, duration: 8, radius: 70, interval: 0.55, damage: 16, knock: 220, taken: 0.5, speed: 1.1 },
 };
@@ -95,67 +98,103 @@ const FEST_IMBOLC_BEAST = 0.02, FEST_IMBOLC_HERO = 0.006;
 const FEST_BELTANE_DMG = 0.35;
 const FEST_HARVEST_SOULS = 0.3;
 
+Object.assign(GROWTH_KINDS, {
+    seedPower: { compound: true, text: () => `荊棘種子傷害 +${pct(SUMMON_STAT_STEP)}` },
+    seedRadius: { text: v => `種子範圍 +${pct(v)}` },
+});
+
 // 綠人：每隻迸幾顆、種子傷害是普攻的幾成、迸多遠找目標；場上同時最多幾顆（一大群同時倒下時不要炸出幾百顆）
 const GREEN_MAN_SEEDS = 3, GREEN_MAN_SHARE = 0.6, GREEN_MAN_REACH = 110, GREEN_MAN_MAX_LIVE = 24;
 // 巨石陣：圈多大、圈裡節氣效果乘多少、幾顆石頭、立起來要多久
 const HENGE_MULT = 3, HENGE_RADIUS = 85, HENGE_STONES = 8, HENGE_RISE = 0.6;
 // 狼母生的小狼：體型比例、淡銀色的毛
 const PUP_SCALE = 0.7, PUP_TINT = '#ECEFF1', PUP_TINT_STRENGTH = 0.35;
-// 雙流派：熊之林（橡樹旁的熊受傷倍率、多近算旁邊）、荊棘狼（纏住幾秒）、狩獵之月（每次來幾隻小狼）
-const GROVE_BEAR_TAKEN = 0.5, GROVE_BEAR_RADIUS = 90, THORN_WOLF_ROOT = 0.6, HUNT_MOON_PUPS = 2;
+// 雙流派：荊棘狼（纏住幾秒）、狩獵之月（每次來幾隻小狼）
+const THORN_WOLF_ROOT = 0.6, HUNT_MOON_PUPS = 2;
+// 落橡：每棵橡樹每 every 秒朝樹冠底下（reach 內）的怪掉橡實，從 drop 高的樹冠落下、fall 秒落地，傷害是橡樹的攻擊力
+const OAK_ACORN = { every: 2, reach: 120, drop: 70, fall: 0.4 };
+// 盤根：打橡樹的怪被樹根纏住（暈）base 秒，每多一張 +per；纏過的怪隔 immune 秒才會再被纏；離樹幹多遠算「在打這棵樹」
+// pad：找怪的時候多找一圈（怪的半徑＋攻擊距離最多這麼遠）
+const OAK_ROOTS = { base: 0.8, per: 0.3, immune: 1.5, reach: 16, scan: 0.2, pad: 60 };
+// 撲咬：狼離還沒咬過的新目標 reach 內就撲過去（移速 ×speed），撲到的第一口加傷
+const WOLF_POUNCE = { reach: 110, speed: 3 };
+// 撲倒：每咬 bites 口（每多一張少一口）把小怪撲倒、暈 time 秒
+const WOLF_TRIP = { bites: 6, time: 0.8 };
+// 獵物：種子砸中的怪當 time 秒獵物，reach 內的狼改咬牠
+const WOLF_MARK = { time: 4, reach: 200 };
+// 熊抱：熊拍到的怪被按在地上（暈）base 秒，每多一張 +per
+const BEAR_HUG = { base: 0.4, per: 0.2 };
+// 冬眠：熊掉到 hp 以下倒頭睡 time 秒（不動、受傷 ×taken、睡完回滿），每隻熊每 every 秒（每多一張少 everyPer）一次
+const BEAR_SLEEP = { hp: 0.3, time: 3, taken: 0.2, every: 30, everyPer: 5 };
+// 彈種：種子落地後彈向 reach 內最近的另一隻怪，每多一張多彈一次
+const SEED_BOUNCE_REACH = 110;
+// 餓狼：狼咬到血量低於這個比例的小怪直接咬死
+const HUNGRY_WOLF = 0.25;
+// 稀有「狼王」：每幾隻狼出一隻、攻擊血量倍率、叫多遠的狼跟著咬、體型
+const RES_KING_EVERY = 6, RES_KING_MULT = 2, RES_KING_RADIUS = 120, RES_KING_SCALE = 1.35;
 
-// ---------- 五個流派：各 4 張祝福，加一張稀有祝福（blessings.js 從 res 產生）；每個流派一張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：各 5 種 20 張（SCHOOL_SLOTS），加一張稀有祝福（blessings.js 從 rareFx 產生）。圖示名稱 = 祝福 id（icons.js） ----------
+// 四大節（每波輪一個節氣）是德魯伊本來就會的，不是一個流派：只走節氣的話沒有東西在打，是陷阱。
+// 節氣的卡收進聖林（德魯伊在聖林裡過節）
 Object.assign(SCHOOLS, {
-    grove: { name: '聖林', img: 'sacred_oak.webp', color: '#AED581', rareFx: [{ name: '根深', desc: '橡樹受到的傷害 -40%' }, { name: '森林覺醒', desc: '第 3 階的橡樹拔根成為樹人，會走過去打' }] },
-    pack: { name: '狼群', img: 'druid_wolf.webp', color: '#B0BEC5', rareFx: [{ name: '狼嚎', desc: '每 10 秒全體狼攻速 +40%，持續 4 秒' }, { name: '狼王', desc: '每 6 隻狼出一隻狼王，身邊的狼攻速 +25%' }] },
-    bear: { name: '巨熊', img: 'druid_bear.webp', color: '#BCAAA4', rareFx: [{ name: '熊皮', desc: '熊會嘲諷身邊的怪' }, { name: '熊靈', desc: '熊受到的傷害 -30%' }] },
-    wild: { name: '荒野', icon: 'thorns', color: '#9CCC65', rareFx: [{ name: '荊棘之地', desc: '種子落地留下一片荊棘，持續刺傷' }, { name: '荊棘之冠', desc: '每棵橡樹周圍長出一圈荊棘' }] },
-    seasons: { name: '四大節', icon: 'wheel', color: '#FFCC80', rareFx: [{ name: '節慶', desc: '當前節氣效果加倍' }, { name: '輪轉', desc: '四個節氣的效果同時生效' }] },
+    grove: { name: '聖林', img: 'sacred_oak.webp', color: '#AED581', rareFx: [{ name: '森林覺醒', desc: '第 3 階的橡樹拔根成為樹人，會走過去打' }] },
+    pack: { name: '狼群', img: 'druid_wolf.webp', color: '#B0BEC5', rareFx: [{ name: '狼王', desc: `每 ${RES_KING_EVERY} 隻狼出一隻狼王（大一號、攻擊血量 ×${RES_KING_MULT}）：狼王咬誰，身邊的狼都跟著咬` }] },
+    bear: { name: '巨熊', img: 'druid_bear.webp', color: '#BCAAA4', rareFx: [{ name: '熊皮', desc: '熊會嘲諷身邊的怪' }] },
+    wild: { name: '荒野', icon: 'thorns', color: '#9CCC65', rareFx: [{ name: '荊棘之地', desc: '種子落地留下一片荊棘，持續刺傷' }] },
 });
+function oakRootTime() { return OAK_ROOTS.base + OAK_ROOTS.per * Math.max(0, bl('oakRoots') - 1); }
+function wolfTripBites() { return WOLF_TRIP.bites - Math.max(0, bl('wolfTrip') - 1); }
+function bearHugTime() { return BEAR_HUG.base + BEAR_HUG.per * Math.max(0, bl('bearHug') - 1); }
+function bearSleepEvery() { return BEAR_SLEEP.every - BEAR_SLEEP.everyPer * Math.max(0, bl('bearSleep') - 1); }
 Object.assign(BLESSINGS, {
-    oakHp: { school: 'grove', name: '古木', max: 5, per: 0.3, desc: b => `橡樹血量 +${pct(b.per)}` },
-    oakGrowth: { school: 'grove', name: '沃土', max: 3, per: 0.25, desc: b => `橡樹與野獸長大速度 +${pct(b.per)}` },
-    oakHeal: { school: 'grove', name: '樹蔭', max: 3, per: 0.01, desc: b => `橡樹身邊的野獸每秒回 ${pct(b.per)} 血` },
-    wolfFang: { school: 'pack', name: '利齒', max: 5, per: 0.3, desc: b => `狼的傷害 +${pct(b.per)}` },
-    packHunt: { school: 'pack', name: '群獵', max: 3, per: 0.06, desc: b => `身邊每多一隻狼，狼的傷害 +${pct(b.per)}` },
-    wolfSpeed: { school: 'pack', name: '疾足', max: 3, per: 0.2, desc: b => `狼的移速與攻速 +${pct(b.per)}` },
-    wolfPounce: { school: 'pack', name: '撲咬', max: 3, per: 1, desc: b => `狼咬新目標的第一口，傷害 +${pct(b.per)}` },
-    bearHide: { school: 'bear', name: '厚皮', max: 5, per: 0.35, desc: b => `熊的血量 +${pct(b.per)}` },
-    bearMaul: { school: 'bear', name: '熊掌', max: 5, per: 0.3, desc: b => `熊的傷害 +${pct(b.per)}` },
-    bearTime: { school: 'bear', name: '冬眠甦醒', needsUlt: true, max: 2, per: 3, desc: b => `巨熊化身多 ${b.per} 秒` },
-    bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 3, per: 0.35, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
-    seedPower: { school: 'wild', name: '毒棘', max: 5, per: 0.35, desc: b => `荊棘種子傷害 +${pct(b.per)}` },
-    seedRoot: { school: 'wild', name: '纏根', max: 3, per: 0.4, desc: b => `種子纏住怪的時間 +${b.per} 秒` },
-    seedCount: { school: 'wild', name: '撒種', max: 2, per: 1, desc: b => `每次多丟 ${b.per} 顆種子` },
-    seedRadius: { school: 'wild', name: '蔓生', max: 3, per: 0.2, desc: b => `種子範圍 +${pct(b.per)}` },
-    festPower: { school: 'seasons', name: '祭司', max: 3, per: 0.5, desc: b => `節氣效果 +${pct(b.per)}` },
-    festLinger: { school: 'seasons', name: '餘韻', max: 1, per: 1, desc: () => '上一個節氣的效果也保留' },
-    festRenew: { school: 'seasons', name: '新生', max: 1, per: 1, desc: () => '每次換節氣，全體野獸回滿血' },
-    festOffering: { school: 'seasons', name: '獻祭', max: 2, per: 1, desc: b => `每次換節氣，所有橡樹長大 ${b.per} 階` },
+    oakAcorn: { school: 'grove', name: '落橡', max: 4, per: 1, desc: b => bl('oakAcorn') ? `每棵橡樹每次多掉 ${b.per} 顆橡實` : `橡樹每 ${OAK_ACORN.every} 秒朝樹下的怪掉一顆橡實`,
+        totalDesc: () => `橡樹每 ${OAK_ACORN.every} 秒朝樹下的怪掉 ${bl('oakAcorn')} 顆橡實` },
+    oakRoots: { school: 'grove', name: '盤根', max: 4, per: OAK_ROOTS.per, desc: b => bl('oakRoots') ? `纏住的時間多 ${b.per} 秒` : `打橡樹的怪被樹根纏住 ${OAK_ROOTS.base} 秒（不能動、不能打）`,
+        totalDesc: () => `打橡樹的怪被樹根纏住 ${oakRootTime().toFixed(1)} 秒` },
+    oakGrowth: { school: 'grove', name: '沃土', max: 4, per: 0.25, desc: b => `橡樹與野獸長大速度 +${pct(b.per)}` },
+    oakHeal: { school: 'grove', name: '樹蔭', max: 4, per: 0.01, desc: b => `橡樹身邊的你與野獸每秒回 ${pct(b.per)} 血` },
+    festPower: { school: 'grove', name: '祭司', max: 4, per: 0.25, desc: b => `節氣效果 +${pct(b.per)}` },
+    packHunt: { school: 'pack', name: '群獵', max: 4, per: 0.06, desc: b => `身邊每多一隻狼，狼的傷害 +${pct(b.per)}` },
+    wolfPounce: { school: 'pack', name: '撲咬', max: 4, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向 ${WOLF_POUNCE.reach} 內還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
+        totalDesc: () => `狼撲向新目標，第一口傷害 +${pct(blessVal('wolfPounce'))}` },
+    wolfSpeed: { school: 'pack', name: '疾足', max: 4, per: 0.15, desc: b => `狼的移速與攻速 +${pct(b.per)}` },
+    wolfTrip: { school: 'pack', name: '撲倒', max: 4, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把小怪撲倒 ${WOLF_TRIP.time} 秒`,
+        totalDesc: () => `狼每咬 ${wolfTripBites()} 口把小怪撲倒 ${WOLF_TRIP.time} 秒` },
+    wolfMark: { school: 'pack', name: '獵物', max: 4, per: 0.2, desc: b => bl('wolfMark') ? `狼咬獵物的傷害再 +${pct(b.per)}` : `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物：身邊的狼改咬牠，傷害 +${pct(b.per)}`,
+        totalDesc: () => `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物，狼咬牠傷害 +${pct(blessVal('wolfMark'))}` },
+    bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 4, per: 0.3, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
+    bearTime: { school: 'bear', name: '野性', max: 4, per: 1.5, desc: b => `化身多 ${b.per} 秒` },
+    bearPaw: { school: 'bear', name: '巨掌', max: 4, per: 0.2, desc: b => `化身拍擊的範圍 +${pct(b.per)}` },
+    bearHug: { school: 'bear', name: '熊抱', max: 4, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒（首領不會）`,
+        totalDesc: () => `熊拍到的怪被按在地上 ${bearHugTime().toFixed(1)} 秒` },
+    bearSleep: { school: 'bear', name: '冬眠', max: 4, per: BEAR_SLEEP.everyPer, desc: b => bl('bearSleep') ? `冬眠的間隔少 ${b.per} 秒`
+        : `熊剩 ${pct(BEAR_SLEEP.hp)} 血就睡 ${BEAR_SLEEP.time} 秒：受傷 -${pct(1 - BEAR_SLEEP.taken)}、醒來回滿（每隻 ${BEAR_SLEEP.every} 秒一次）`,
+        totalDesc: () => `熊掉到 ${pct(BEAR_SLEEP.hp)} 血時睡 ${BEAR_SLEEP.time} 秒回滿，每隻 ${bearSleepEvery()} 秒一次` },
+    seedRoot: { school: 'wild', name: '纏根', max: 4, per: 0.3, desc: b => `種子纏住怪的時間 +${b.per} 秒` },
+    seedCount: { school: 'wild', name: '撒種', max: 4, per: 1, desc: b => `每次多丟 ${b.per} 顆種子` },
+    seedRate: { school: 'wild', name: '疾播', max: 4, per: 0.1, desc: b => `丟種子的間隔 -${pct(b.per)}` },
+    seedRange: { school: 'wild', name: '遠拋', max: 4, per: 0.15, desc: b => `種子射程 +${pct(b.per)}` },
+    seedBounce: { school: 'wild', name: '彈種', max: 4, per: 1, desc: b => `種子落地後再彈向旁邊 ${b.per} 隻怪` },
     goldenSickle: { school: 'grove', name: '金鐮', legendary: true, max: 1, per: 0.1, desc: b => `每波第 3 階的橡樹結出槲寄生，撿到回 ${pct(b.per)} 血、全軍狂暴` },
     yggdrasil: { school: 'grove', name: '世界樹', legendary: true, max: 1, per: 1, desc: () => '最老的那棵橡樹不會死：倒下時在你腳邊重新長成樹苗' },
+    // 巨石陣：節氣原本整片地圖都吃，這張把它綁在一個位置上，跟德魯伊「選地方打這一仗」同一個方向
+    stonehenge: { school: 'grove', name: '巨石陣', legendary: true, max: 1, per: HENGE_MULT, desc: b => `換節氣時在你腳下立起一圈巨石，站在圈裡節氣效果 ×${b.per}` },
     whiteBull: { school: 'bear', name: '白牛獻祭', legendary: true, max: 1, per: 3, desc: b => `熊倒下時，整片林地這一波長大速度 ×${b.per}` },
     bearQuake: { school: 'bear', name: '震地', legendary: true, max: 1, per: BEAR_SLAM_EVERY, desc: b => `熊每 ${b.per} 秒震地一次，把身邊的怪震飛` },
     // 狼母：狼群要「養大」才有回報，林地上限不再是狼數的天花板
     wolfMother: { school: 'pack', name: '狼母', legendary: true, max: 1, per: 1, desc: () => '狼長到第 3 階時生出一隻小狼，小狼不佔林地' },
-    wolfFrenzy: { school: 'pack', name: '狂咬', legendary: true, max: 1, per: 2, desc: b => `狼每次咬 ${b.per} 口` },
+    // 餓狼：殘血的怪不用慢慢磨，狼群越大清得越快
+    hungryWolf: { school: 'pack', name: '餓狼', legendary: true, max: 1, per: HUNGRY_WOLF, desc: b => `狼把血量 ${pct(b.per)} 以下的怪一口咬死（首領、精英除外）` },
     // 綠人：凱爾特的葉面人，死去之處長出新芽。被纏住的怪一倒，種子就往旁邊迸，一路連鎖
     greenMan: { school: 'wild', name: '綠人', legendary: true, max: 1, per: GREEN_MAN_SEEDS, desc: b => `被纏住的怪死掉時迸出 ${b.per} 顆種子，把旁邊的怪也纏住` },
-    // 巨石陣：四大節原本整片地圖都吃，這張把它綁在一個位置上，跟德魯伊「選地方打這一仗」同一個方向
-    stonehenge: { school: 'seasons', name: '巨石陣', legendary: true, max: 1, per: HENGE_MULT, desc: b => `換節氣時在你腳下立起一圈巨石，站在圈裡節氣效果 ×${b.per}` },
     // ---- 雙流派傳說 ----
-    groveBears: { school: DUO_SCHOOL, duo: ['grove', 'bear'], name: '熊之林', legendary: true, max: 1, per: GROVE_BEAR_TAKEN, desc: b => `站在橡樹旁的熊受到的傷害 -${pct(1 - b.per)}` },
+    groveBears: { school: DUO_SCHOOL, duo: ['grove', 'bear'], name: '熊之林', legendary: true, max: 1, per: 1, desc: () => '橡樹倒下時，原地站起一隻熊（不佔林地）' },
     thornWolves: { school: DUO_SCHOOL, duo: ['pack', 'wild'], name: '荊棘狼', legendary: true, max: 1, per: THORN_WOLF_ROOT, desc: b => `狼咬到的怪被藤蔓纏住 ${b.per} 秒（首領、精英不會）` },
-    huntMoon: { school: DUO_SCHOOL, duo: ['seasons', 'pack'], name: '狩獵之月', legendary: true, max: 1, per: HUNT_MOON_PUPS, desc: b => `每換一次節氣，${b.per} 隻小狼加入狼群（不佔林地）` },
+    huntMoon: { school: DUO_SCHOOL, duo: ['grove', 'pack'], name: '狩獵之月', legendary: true, max: 1, per: HUNT_MOON_PUPS, desc: b => `每換一次節氣，${b.per} 隻小狼加入狼群（不佔林地）` },
 });
-const RES_ROOTS_TAKEN = 0.6;
-const RES_HOWL_EVERY = 10, RES_HOWL_TIME = 4, RES_HOWL_RATE = 1.4;
-const RES_KING_EVERY = 6, RES_KING_MULT = 2, RES_KING_RADIUS = 100, RES_KING_RATE = 1.25, RES_KING_SCALE = 1.35;
 const RES_BEARHIDE_RADIUS = 60, RES_BEARHIDE_EVERY = 0.5, RES_BEARHIDE_TIME = 1.2;
-const RES_BEARSPIRIT_TAKEN = 0.7;
 const BEAR_LEAVES = 16;   // 變身時捲起的落葉片數
 const RES_THORNPATCH_TIME = 3, RES_THORNPATCH_TICK = 0.5, RES_THORNPATCH_SHARE = 0.25;
-const RES_CROWN_RADIUS = 70, RES_CROWN_EVERY = 1, RES_CROWN_SHARE = 0.5;
 const RES_TREANT_LEASH = 200;
 const SICKLE_PICK_RADIUS = 26, SICKLE_FRENZY = 6;
 // 德魯伊專屬成就的門檻
@@ -163,7 +202,7 @@ const DRUID_ACHV = { oaks: 10, evergreenWaves: 4, kings: 5, loneOakWave: 8 };
 
 Object.assign(UNIT_TYPES, {
     SacredOak: {
-        school: 'grove', card: { cap: 2, capPer: 1, every: 10 },
+        school: 'grove', card: { cap: 2, capPer: 1, every: 10 }, measure: '棵',
         cfg: () => CONFIG.sacredOak, Cls: () => SacredOak, name: '橡樹', img: 'sacred_oak.webp', face: [50, 0, 130],
         // 長在林地裡（最老那棵旁邊，見 plantOak），玩家不選位置
         summon: (level) => plantOak(level),
@@ -176,9 +215,13 @@ Object.assign(UNIT_TYPES, {
 CLASSES.druid = {
     name: '德魯伊', title: '橡樹賢者', portrait: 'druid.webp', tagline: '種下橡樹林，守著林地打這一仗',
     unlock: 'relics30',
-    // 橡樹自己不打人：開局光有樹撐不過前幾波，狼一開始就會
-    startCards: ['SacredOak', 'Wolf'],
-    cards: ['SacredOak', 'Wolf', 'Bear'], schools: ['grove', 'pack', 'bear', 'wild', 'seasons', 'soul'],
+    // 成長全看卡片（同亡靈法師）：開局只有腳下那棵樹苗和荊棘種子，開打前先選一張卡（見 resetGame）
+    cardGrowth: true,
+    startCards: [],
+    // 化身（變成巨熊）是巨熊派的招式：巨熊第一張學會熊，同時學會化身
+    cards: ['SacredOak', 'Wolf', 'Bear'], schools: ['grove', 'pack', 'bear', 'wild', 'soul'], ultSchool: 'bear',
+    // 荒野練的是德魯伊自己的種子：傷害乘上去、範圍變大、最大血量加上去（不帶兵的流派，同刺客三派）
+    schoolGrowth: { wild: { seedPower: true, seedRadius: 0.05, maxHp: 10 } },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         bearTime: { icon: 'bearTime', name: '巨熊化身時間', max: 3, per: 1, costBase: 35, desc: m => `巨熊化身 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
@@ -187,16 +230,7 @@ CLASSES.druid = {
     attack: (p, dt) => druidAttack(p, dt),
     update: (dt) => druidUpdate(dt),
     reset: () => { gameState.druid = newDruidState(); },
-    onRunStart: () => {
-        const p = gameState.player;
-        if (DRUID.startOak) { plantOak(0, true); gameState.totalSummons.SacredOak++; }
-        for (const type of DRUID.startBeasts) {
-            const pos = p.getSummonPosition();
-            gameState.summons.push(new (UNIT_TYPES[type].Cls())(pos.x, pos.y, 0, p));
-            gameState.units[type].count++;
-            gameState.totalSummons[type]++;
-        }
-    },
+    onRunStart: () => { if (DRUID.startOak) { plantOak(0, true); gameState.totalSummons.SacredOak++; } },
     onWaveStart: () => druidWaveStart(),
     onMonsterKill: (m) => { if (bl('greenMan') && m.rootedUntil > worldTime) greenManBurst(m); },
     onWaveEnd: () => {
@@ -273,9 +307,9 @@ CLASSES.druid = {
     },
 };
 
-// fest：這一波的節氣（FESTIVALS 的索引），prevFest：上一波的（稀有祝福、餘韻用）；planted：玩家自己種了幾棵（不含開局那棵）
+// fest：這一波的節氣（FESTIVALS 的索引）；planted：玩家自己種了幾棵（不含開局那棵）；tripped／hugged：被撲倒、熊抱按住的怪（畫星星、熊掌用）
 function newDruidState() {
-    return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, prevFest: -1, howlT: 0, howlCd: RES_HOWL_EVERY, tauntT: 0, crownT: 0, kingT: 0,
+    return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, tripped: [], hugged: [],
         patches: [], sickles: [], boostWave: -1, evergreen: 0, oakLostThisWave: false, planted: 0, oakSeq: 0, henge: null, greenLive: 0 };
 }
 function druidState() { return gameState.druid || (gameState.druid = newDruidState()); }
@@ -284,9 +318,8 @@ function druidState() { return gameState.druid || (gameState.druid = newDruidSta
 function festivalStrength(id) {
     const d = druidState();
     const i = FEST_INDEX[id];
-    const active = rareLv('seasons') >= 2 || d.fest === i || (bl('festLinger') && d.prevFest === i);
-    if (!active) return 0;
-    return (1 + blessVal('festPower')) * (rareLv('seasons') >= 1 ? 2 : 1) * (inHenge() ? HENGE_MULT : 1);
+    if (d.fest !== i) return 0;
+    return (1 + blessVal('festPower')) * (inHenge() ? HENGE_MULT : 1);
 }
 function inHenge() {
     const h = druidState().henge, p = gameState.player;
@@ -301,10 +334,12 @@ function plantOak(level, free = false) {
     // 一棵都沒了才種在主角腳下，那裡就是新的林地
     const home = eldestOak();
     const spot = freeOakSpot(home ? home.anchor : p.pos);
-    gameState.summons.push(new SacredOak(spot.x, spot.y, level, p));
+    const oak = new SacredOak(spot.x, spot.y, level, p);
+    gameState.summons.push(oak);
     const x = spot.x, y = spot.y;
-    gameState.units.SacredOak.count++;
-    if (!free) d.planted++;
+    // 開局（和一棵都不剩時）腳下那棵不佔聖林卡給的棵數：卡上寫幾棵就再多幾棵
+    oak.free = free;
+    if (!free) { gameState.units.SacredOak.count++; d.planted++; }
     spawnParticles(x, y, '#AED581', 18, 80, 0.6, 3);
 }
 const OAK_SPACING = 34, OAK_SPOT_RINGS = 8;
@@ -341,8 +376,11 @@ function growthRate() {
 
 function druidWaveStart() {
     const d = druidState(), p = gameState.player;
-    d.prevFest = d.fest;
     d.fest = (gameState.currentWave - 1) % FESTIVALS.length;
+    if (DRUID.startOak && !oaks().length) {
+        plantOak(0, true);
+        spawnFloatText(p.pos.x, p.pos.y - 30, '新芽', '#C5E1A5', 14, 1.2, 'oakGrowth');
+    }
     const F = FESTIVALS[d.fest];
     spawnFloatText(p.pos.x, p.pos.y - 46, `${F.name}：${F.desc}`, F.color, 14, 2.2, F.icon);
     if (bl('huntMoon')) for (let i = 0; i < HUNT_MOON_PUPS; i++) spawnPup(p.pos, i === 0 ? '狩獵之月' : null);
@@ -351,8 +389,6 @@ function druidWaveStart() {
         spawnParticles(p.pos.x, p.pos.y, '#BCAAA4', 26, HENGE_RADIUS * 1.6, 0.7, 4);
         addShake(4);
     }
-    if (bl('festRenew')) for (const s of gameState.summons) if (s.isAlive && s instanceof Beast) s.currentHealth = s.maxHealth;
-    if (bl('festOffering')) for (const s of oaks()) s.grow(bl('festOffering'));
     for (const s of gameState.summons) if (s instanceof Beast && s.spirited) { s.spirited = false; s.refreshStats(); }
     // 金鐮：每棵第 3 階的橡樹結一顆槲寄生
     if (bl('goldenSickle')) for (const o of oaks()) if (o.stage >= DRUID.maxStage) d.sickles.push({ x: o.pos.x + randomInRange(-24, 24), y: o.pos.y + 20 + randomInRange(0, 12) });
@@ -381,18 +417,17 @@ function druidUpdate(dt) {
     // 初春：全體回血
     const imbolc = festivalStrength('imbolc');
     if (imbolc > 0) p.heal(p.maxHealth * FEST_IMBOLC_HERO * imbolc * dt);
-    // 狼嚎：定時全體狼加攻速
-    if (rareLv('pack') >= 1) {
-        d.howlCd -= dt;
-        if (d.howlCd <= 0) { d.howlCd = RES_HOWL_EVERY; d.howlT = RES_HOWL_TIME; spawnFloatText(p.pos.x, p.pos.y - 40, '狼嚎', '#B0BEC5', 13, 1, 'wolfSpeed'); }
-    }
-    d.howlT = Math.max(0, d.howlT - dt);
+    // 樹蔭：站在任何一棵橡樹旁邊就回血（好幾棵不疊）
+    const shade = blessVal('oakHeal');
+    if (shade > 0 && oaks().some(o => distanceSq(o.pos, p.pos) <= OAK_HEAL_RADIUS * OAK_HEAL_RADIUS)) p.heal(p.maxHealth * shade * dt);
+    // 撲倒、熊抱：暈完就不畫
+    for (const list of [d.tripped, d.hugged]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].m.isAlive || list[i].until <= worldTime) list.splice(i, 1);
     // 狼王：每秒重排一次（照加入順序，前面那幾隻當王）
     d.kingT -= dt;
     if (d.kingT <= 0) {
         d.kingT = 1;
         const wolves = gameState.summons.filter(s => s.isAlive && s instanceof Wolf).sort((a, b) => a.uid - b.uid);
-        const kings = rareLv('pack') >= 2 ? Math.floor(wolves.length / RES_KING_EVERY) : 0;
+        const kings = rareLv('pack') >= 1 ? Math.floor(wolves.length / RES_KING_EVERY) : 0;
         wolves.forEach((w, i) => { const k = i < kings; if (w.king !== k) { w.king = k; w.refreshStats(); } });
         // 狼母：長到第 3 階的成狼各生一隻小狼（小狼自己不會再生）
         if (bl('wolfMother')) for (const w of wolves) if (w.stage >= DRUID.maxStage && !w.pup && !w.birthed) birthPup(w);
@@ -401,17 +436,12 @@ function druidUpdate(dt) {
     d.tauntT -= dt;
     const taunt = rareLv('bear') >= 1 && d.tauntT <= 0;
     if (taunt) d.tauntT = RES_BEARHIDE_EVERY;
-    d.crownT -= dt;
-    const crown = rareLv('wild') >= 2 && d.crownT <= 0;
-    if (crown) d.crownT = RES_CROWN_EVERY;
-    const crownDmg = crown ? seedDamage() * RES_CROWN_SHARE : 0;
     const springs = gameState.relics.filter(r => r.kind === 'spring' && !r.done);
     for (const s of gameState.summons) {
         if (!s.isAlive) continue;
         if (imbolc > 0 && (s instanceof Beast || s instanceof SacredOak)) s.currentHealth = Math.min(s.maxHealth, s.currentHealth + s.maxHealth * FEST_IMBOLC_BEAST * imbolc * dt);
         if (taunt && s instanceof Bear) monsterGrid.forEachInRadius(s.pos, RES_BEARHIDE_RADIUS, m => { if (m.isAlive && !(m instanceof BossMonster)) { m.tauntBy = s; m.tauntT = RES_BEARHIDE_TIME; } });
         if (s instanceof SacredOak) {
-            if (crownDmg) { const rSq = RES_CROWN_RADIUS * RES_CROWN_RADIUS; monsterGrid.forEachInRadius(s.pos, RES_CROWN_RADIUS, m => { if (m.isAlive && distanceSq(m.pos, s.pos) <= rSq) m.takeDamage(crownDmg); }); }
             // 靈泉旁邊的橡樹直接長到第 3 階
             for (const r of springs) if (s.stage < DRUID.maxStage && distanceSq(s.pos, r) <= (RELIC_RADIUS + 60) * (RELIC_RADIUS + 60)) { s.grow(DRUID.maxStage - s.stage); spawnFloatText(s.pos.x, s.pos.y - 30, '神木', '#C5E1A5', 13, 1, 'oakHp'); }
         }
@@ -442,78 +472,107 @@ function druidUpdate(dt) {
 }
 
 // ---------- 普攻：荊棘種子；化身時改成拍擊 ----------
-function seedDamage() {
-    return DRUID.seed.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * (1 + blessVal('seedPower'));
-}
+function seedDamage() { return DRUID.seed.damage * schoolGrowthMult('seedPower'); }
+function seedRadius() { return DRUID.seed.radius * schoolGrowthMult('seedRadius'); }
 const seedTargets = [];
 function druidAttack(p, dt) {
     const d = druidState();
     if (d.bearT > 0) { bearSwipe(p, dt); return; }
     d.seedT -= dt;
     if (d.seedT > 0) return;
-    const S = DRUID.seed, rSq = S.range * S.range;
+    const S = DRUID.seed, range = S.range * (1 + blessVal('seedRange')), rSq = range * range;
     seedTargets.length = 0;
-    monsterGrid.forEachInRadius(p.pos, S.range, m => { if (m.isAlive && !m.stealthed) { const dd = distanceSq(m.pos, p.pos); if (dd <= rSq) seedTargets.push({ m, dd }); } });
+    monsterGrid.forEachInRadius(p.pos, range, m => { if (m.isAlive && !m.stealthed) { const dd = distanceSq(m.pos, p.pos); if (dd <= rSq) seedTargets.push({ m, dd }); } });
     if (!seedTargets.length) return;
     seedTargets.sort((a, b) => a.dd - b.dd);
-    d.seedT = S.interval;
+    d.seedT = S.interval * (1 - blessVal('seedRate'));
     const n = 1 + bl('seedCount');
-    const dmg = seedDamage(), radius = S.radius * (1 + blessVal('seedRadius'));
+    const dmg = seedDamage(), radius = seedRadius();
+    // 只剩一隻（首領）時每顆都砸牠：多丟的種子不會因為目標少就白丟
     for (let i = 0; i < n; i++) {
         const t = seedTargets[Math.min(i * 2, seedTargets.length - 1)].m;
-        gameState.visualEffects.push(new SeedEffect(p.pos, { x: t.pos.x, y: t.pos.y }, dmg, radius));
+        gameState.visualEffects.push(new SeedEffect(p.pos, { x: t.pos.x, y: t.pos.y }, dmg, radius, bl('seedBounce')));
     }
     Sfx.play('mageBolt');
 }
-// 種子：一顆帶著小葉子的橡實，發著淡綠光，邊飛邊翻
-SHAPE_SPRITES.acorn = {
-    len: 12, wid: 12, spin: 1.5, glow: '#9CCC65',
+// 荊棘種子：一顆帶米白彎刺的橄欖綠種球，發著淡綠光，邊飛邊轉（同荒野卡圖示的 burrAt；橡樹掉的是橡實，兩個分得開）
+const BURR_SPIKES = 9;
+SHAPE_SPRITES.thornSeed = {
+    len: 13, wid: 13, spin: 2.2, glow: '#9CCC65',
     draw(g) {
-        g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE;
-        g.fillStyle = '#A1887F';
-        g.beginPath(); g.ellipse(1, 0, 4.2, 3.4, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-        g.fillStyle = '#5D4037';
-        g.beginPath(); g.arc(-1.8, 0, 3.6, Math.PI * 0.5, Math.PI * 1.5); g.closePath(); g.fill(); g.stroke();
-        g.fillStyle = '#7CB342';
-        g.beginPath(); g.moveTo(-4.8, 0); g.quadraticCurveTo(-6, -4.5, -2, -5.5); g.quadraticCurveTo(-3, -2, -4.8, 0); g.fill(); g.stroke();
-        g.strokeStyle = '#D7CCC8'; g.lineWidth = 0.8;
-        g.beginPath(); g.arc(1.5, -0.8, 2, -Math.PI * 0.8, -Math.PI * 0.2); g.stroke();
+        g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9; g.fillStyle = BRAMBLE_THORN;
+        for (let i = 0; i < BURR_SPIKES; i++) {
+            const a = i * Math.PI * 2 / BURR_SPIKES, c = Math.cos(a), n = Math.sin(a);
+            g.beginPath();
+            g.moveTo(c * 3.4 - n * 1.3, n * 3.4 + c * 1.3);
+            g.quadraticCurveTo(c * 5 + n * 0.3, n * 5 - c * 0.3, c * 6.3 + n * 1, n * 6.3 - c * 1);
+            g.lineTo(c * 3.4 + n * 1.3, n * 3.4 - c * 1.3);
+            g.closePath(); g.fill(); g.stroke();
+        }
+        g.lineWidth = 1.2; g.fillStyle = BRAMBLE_VINE;
+        g.beginPath(); g.arc(0, 0, 4, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = BRAMBLE_VINE_DARK;
+        g.beginPath(); g.arc(0, 0, 3.4, Math.PI * 0.15, Math.PI * 0.85); g.closePath(); g.fill();
+        g.strokeStyle = BRAMBLE_VINE_LIGHT; g.lineWidth = 0.8;
+        g.beginPath(); g.arc(0, 0, 2.6, Math.PI * 1.1, Math.PI * 1.55); g.stroke();
     },
 };
+const SEED_LAND_TIME = 0.35;
 class SeedEffect extends TimedEffect {
-    constructor(from, to, dmg, radius) {
-        super(from, DRUID.seed.flight + 0.35);
+    // bounces：落地後還要彈幾次（彈種）；彈出去的那顆飛得快、拋得低
+    constructor(from, to, dmg, radius, bounces = 0, bounced = false) {
+        const S = DRUID.seed, flight = bounced ? S.bounceFlight : S.flight;
+        super(from, flight + SEED_LAND_TIME);
         this.from = { ...from }; this.to = to; this.dmg = dmg; this.radius = radius; this.landed = false;
+        this.bounces = bounces; this.flight = flight; this.arc = bounced ? S.bounceArc : S.arc;
     }
     update(dt) {
         super.update(dt);
-        if (this.landed || this.duration - this.life < DRUID.seed.flight) return;
+        if (this.landed || this.duration - this.life < this.flight) return;
         this.landed = true;
-        const S = DRUID.seed, rSq = this.radius * this.radius, rootTime = S.rootTime + blessVal('seedRoot');
+        const S = DRUID.seed, rSq = this.radius * this.radius, rootTime = S.rootTime + blessVal('seedRoot'), prey = bl('wolfMark') > 0;
         if (this.green) druidState().greenLive--;
+        let first = null;
         monsterGrid.forEachInRadius(this.to, this.radius, m => {
             if (!m.isAlive || distanceSq(m.pos, this.to) > rSq) return;
             m.takeDamage(this.dmg);
-            if (m.isAlive && !(m instanceof BossMonster) && !m.isElite) { m.applySlow(S.root, rootTime); m.rootedUntil = worldTime + rootTime; }
+            if (!m.isAlive) return;
+            first = first || m;
+            if (prey) m.preyUntil = worldTime + WOLF_MARK.time;
+            if (!(m instanceof BossMonster) && !m.isElite) { m.applySlow(S.root, rootTime); m.rootedUntil = worldTime + rootTime; }
         });
+        if (this.bounces > 0) this.bounce(first);
         if (rareLv('wild') >= 1) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
         spawnParticles(this.to.x, this.to.y, '#9CCC65', 6, 50, 0.4, 2);
     }
+    // 彈向落點旁邊最近、這一下沒砸到的怪；旁邊沒別隻（單挑首領）就再砸一次剛砸到的那隻
+    bounce(hit) {
+        const outSq = this.radius * this.radius, reachSq = SEED_BOUNCE_REACH * SEED_BOUNCE_REACH;
+        let best = null, bd = Infinity;
+        monsterGrid.forEachInRadius(this.to, SEED_BOUNCE_REACH, m => {
+            if (!m.isAlive || m.stealthed) return;
+            const dd = distanceSq(m.pos, this.to);
+            if (dd > outSq && dd <= reachSq && dd < bd) { bd = dd; best = m; }
+        });
+        const t = best || hit;
+        if (!t) return;
+        gameState.visualEffects.push(new SeedEffect(this.to, { x: t.pos.x, y: t.pos.y }, this.dmg, this.radius, this.bounces - 1, true));
+    }
     draw(ctx) {
-        const t = this.duration - this.life, k = Math.min(1, t / DRUID.seed.flight);
+        const t = this.duration - this.life, k = Math.min(1, t / this.flight);
         if (!this.landed) {
-            const x = this.from.x + (this.to.x - this.from.x) * k, y = this.from.y + (this.to.y - this.from.y) * k - Math.sin(k * Math.PI) * 40;
+            const x = this.from.x + (this.to.x - this.from.x) * k, y = this.from.y + (this.to.y - this.from.y) * k - Math.sin(k * Math.PI) * this.arc;
             // 落點先冒出一圈淡綠，看得出要落在哪
             ctx.save();
             ctx.globalAlpha = 0.25 + 0.35 * k;
             ctx.strokeStyle = '#9CCC65'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.ellipse(this.to.x, this.to.y, this.radius * k, this.radius * 0.6 * k, 0, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
-            drawShaped('acorn', x, y, 0, this.from.x);
+            drawShaped('thornSeed', x, y, 0, this.from.x);
             return;
         }
         // 落地：藤蔓從地面竄出來再縮回去
-        const g = 1 - (this.life / 0.35);
+        const g = 1 - (this.life / SEED_LAND_TIME);
         ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - g);
         ctx.strokeStyle = '#7CB342'; ctx.lineWidth = 3; ctx.lineCap = 'round';
@@ -532,10 +591,11 @@ function bearSwipe(p, dt) {
     const d = druidState(), B = DRUID.bearForm;
     d.swipeT -= dt;
     if (d.swipeT > 0) return;
-    const rSq = B.radius * B.radius;
-    const dmg = B.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave));
+    // 化身就是德魯伊自己變成熊：拍擊跟熊一樣吃巨熊卡的攻擊成長（unitCardMult），不跟著波數長
+    const R = bearFormRadius(), rSq = R * R;
+    const dmg = B.damage * unitCardMult('Bear');
     let any = false;
-    monsterGrid.forEachInRadius(p.pos, B.radius, m => {
+    monsterGrid.forEachInRadius(p.pos, R, m => {
         if (!m.isAlive || distanceSq(m.pos, p.pos) > rSq) return;
         any = true;
         m.takeDamage(dmg);
@@ -546,11 +606,12 @@ function bearSwipe(p, dt) {
     if (!any) return;
     d.swipeT = B.interval;
     const fx = getVisualEffectFromPool(SweepEffect) || new SweepEffect();
-    fx.init(p.pos, 0, Math.PI, B.radius, false);
+    fx.init(p.pos, 0, Math.PI, R, false);
     gameState.visualEffects.push(fx);
     addShake(3);
     Sfx.play('hit');
 }
+function bearFormRadius() { return DRUID.bearForm.radius * (1 + blessVal('bearPaw')); }
 
 function useBearForm() {
     const d = druidState(), p = gameState.player, B = DRUID.bearForm;
@@ -676,28 +737,16 @@ function drawThornPatches(ctx, patches) {
         ctx.restore();
     }
 }
-// 荊棘之冠：每棵橡樹腳下圍一圈小荊棘，輕輕晃
-const CROWN_CLUMPS = 10, CROWN_CLUMP_SCALE = 0.8;
-function drawThornCrowns(ctx) {
-    const img = getBrambleSprite();
-    for (const s of gameState.summons) {
-        if (!s.isAlive || !(s instanceof SacredOak) || !inView(s.pos)) continue;
-        const cy = s.pos.y + 10;
-        for (let i = 0; i < CROWN_CLUMPS; i++) {
-            const a = i / CROWN_CLUMPS * Math.PI * 2;
-            const sway = 1 + 0.07 * Math.sin(worldTime * 3 + i * 1.7);
-            drawBramble(ctx, img, s.pos.x + Math.cos(a) * RES_CROWN_RADIUS, cy + Math.sin(a) * RES_CROWN_RADIUS * 0.5, CROWN_CLUMP_SCALE * (i % 2 ? -1 : 1), CROWN_CLUMP_SCALE * sway);
-        }
-    }
-}
 function drawDruidGround(ctx) {
     const d = druidState();
-    if (rareLv('wild') >= 2) drawThornCrowns(ctx);
     if (d.patches.length) drawThornPatches(ctx, d.patches);
 }
 function drawDruidWorld(ctx) {
     const d = druidState();
-    drawGroveBears(ctx);
+    for (const s of d.tripped) if (inView(s.m.pos)) drawDazeStars(ctx, s.m);
+    for (const s of d.hugged) if (inView(s.m.pos)) drawHugPaw(ctx, s);
+    if (bl('wolfMark')) for (const m of gameState.monsters) if (m.isAlive && m.preyUntil > worldTime && inView(m.pos)) drawPreyMark(ctx, m);
+    for (const s of gameState.summons) if (s.isAlive && s.sleepT > 0 && inView(s.pos)) drawSleepZ(ctx, s);
     const mist = getIconImage('goldenSickle');
     for (const k of d.sickles) {
         if (!inView(k) || !mist) continue;
@@ -907,26 +956,173 @@ function drawStonehenge(ctx) {
 }
 
 // ---------- 雙流派「熊之林」：站在橡樹旁的熊比較硬 ----------
-function bearInGrove(b) {
-    if (!bl('groveBears')) return false;
-    const rSq = GROVE_BEAR_RADIUS * GROVE_BEAR_RADIUS;
-    for (const s of gameState.summons) if (s.isAlive && s instanceof SacredOak && distanceSq(s.pos, b.pos) <= rSq) return true;
-    return false;
+// ---------- 狼群、巨熊的控制：撲倒、熊抱都是暈（Monster.stun），各自記一份清單畫外觀 ----------
+function dazeMonster(list, m, t) {
+    m.stun(t);
+    const cur = list.find(s => s.m === m);
+    if (cur) cur.until = Math.max(cur.until, worldTime + t);
+    else list.push({ m, until: worldTime + t, t0: worldTime });
 }
-// 受到庇護的熊腳下一圈繞著轉的葉子
-function drawGroveBears(ctx) {
-    if (!bl('groveBears')) return;
-    for (const b of gameState.summons) {
-        if (!b.isAlive || !(b instanceof Bear) || !inView(b.pos) || !bearInGrove(b)) continue;
-        const y = b.pos.y + b.imageHeight * 0.3, r = b.radius * 1.6;
-        ctx.save();
-        ctx.globalAlpha = 0.5;
-        ctx.strokeStyle = LEAF_GREEN; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(b.pos.x, y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.globalAlpha = 1;
-        for (let i = 0; i < 4; i++) { const a = worldTime * 2 + i * Math.PI / 2; drawLeaf(ctx, b.pos.x + Math.cos(a) * r, y + Math.sin(a) * r * 0.4, a + Math.PI / 2, 0.9); }
+// 熊抱：一隻熊掌從上面拍下來按住怪的頭（壓下去時怪被壓扁一點看不出來，用掌往下沉的那一下表現）
+// 掌寬照怪的碰撞半徑（size 倍）算、最多 maxW：照圖寬算的話大隻的野豬頭上壓著一隻比牠還大的掌
+const HUG_PAW = { size: 1.6, maxW: 26, drop: 14, pressTime: 0.12 };
+function drawHugPaw(ctx, s) {
+    const m = s.m, img = getHugPawSprite(), k = Math.min(1, (worldTime - s.t0) / HUG_PAW.pressTime);
+    const w = Math.min(HUG_PAW.maxW, m.radius * HUG_PAW.size), h = w * HUG_PAW_H / HUG_PAW_W;
+    const x = m.pos.x, y = m.pos.y - m.imageHeight * 0.45 - HUG_PAW.drop * (1 - k);
+    ctx.drawImage(img, x - w / 2, y - h * 0.75, w, h);
+}
+// 熊掌（掌心朝下壓）：棕色掌背、四顆腳趾、彎爪往下勾
+const HUG_PAW_W = 40, HUG_PAW_H = 36, HUG_PAW_RES = 3;
+const getHugPawSprite = spriteOnce(HUG_PAW_W * HUG_PAW_RES, HUG_PAW_H * HUG_PAW_RES, g => {
+    g.scale(HUG_PAW_RES, HUG_PAW_RES);
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = ICON_OUTLINE;
+    // 爪子先畫：從腳趾底下伸出來、往下勾
+    g.fillStyle = BEAR_CLAW;
+    for (const cx of [9, 16, 24, 31]) {
+        g.beginPath(); g.moveTo(cx - 2.2, 25); g.quadraticCurveTo(cx - 1, 33, cx + 1.5, 34); g.quadraticCurveTo(cx + 1, 30, cx + 2.2, 25); g.closePath();
+        g.lineWidth = 1.4; g.fill(); g.stroke();
+    }
+    g.lineWidth = 2;
+    g.fillStyle = BEAR_FUR;
+    g.beginPath(); g.ellipse(20, 15, 15, 11, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    for (const [cx, cy] of [[8, 22], [15.5, 24.5], [24.5, 24.5], [32, 22]]) { g.beginPath(); g.ellipse(cx, cy, 4.4, 3.8, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    // 毛的暗面、亮面
+    g.fillStyle = BEAR_FUR_DARK;
+    g.beginPath(); g.ellipse(20, 19, 12, 5, 0, 0, Math.PI); g.fill();
+    g.strokeStyle = BEAR_FUR_LIGHT; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(17, 12, 7, Math.PI * 1.05, Math.PI * 1.6); g.stroke();
+    for (const [cx, cy] of [[8, 21], [15.5, 23.5], [24.5, 23.5], [32, 21]]) { g.beginPath(); g.arc(cx - 0.8, cy - 0.6, 2, Math.PI * 1.1, Math.PI * 1.7); g.stroke(); }
+});
+const BEAR_FUR = '#8D6E63', BEAR_FUR_DARK = '#6D4C41', BEAR_FUR_LIGHT = '#BCAAA4', BEAR_CLAW = '#F5F0E6';
+// 獵物：怪頭上一顆淡金色的狼爪印，慢慢呼吸（我方標記不用紅）
+const PREY_MARK = { size: 13, lift: 10, color: '#FFE082', dark: '#C79A2E' };
+function drawPreyMark(ctx, m) {
+    const s = PREY_MARK.size * (1 + 0.08 * Math.sin(worldTime * 6 + m.pos.x)), x = m.pos.x, y = m.pos.y - m.imageHeight * 0.5 - PREY_MARK.lift;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (m.preyUntil - worldTime) * 2);
+    ctx.drawImage(getGlowSprite(PREY_MARK.color), x - s, y - s, s * 2, s * 2);
+    ctx.strokeStyle = ICON_OUTLINE; ctx.lineWidth = 1.5; ctx.fillStyle = PREY_MARK.color;
+    ctx.beginPath(); ctx.ellipse(x, y + s * 0.2, s * 0.32, s * 0.27, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    for (const [dx, dy] of [[-0.36, -0.2], [-0.13, -0.4], [0.13, -0.4], [0.36, -0.2]]) { ctx.beginPath(); ctx.ellipse(x + dx * s, y + dy * s, s * 0.11, s * 0.14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = PREY_MARK.dark;
+    ctx.beginPath(); ctx.ellipse(x, y + s * 0.28, s * 0.16, s * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+// 冬眠：睡著的熊頭上冒出一串越飄越大的 Z
+const SLEEP_TINT = '#7986CB', SLEEP_Z = { count: 3, rise: 26, period: 1.6, size: 9, color: '#E8EAF6' };
+function drawSleepZ(ctx, s) {
+    ctx.save();
+    ctx.font = `bold ${SLEEP_Z.size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    for (let i = 0; i < SLEEP_Z.count; i++) {
+        const k = ((worldTime / SLEEP_Z.period) + i / SLEEP_Z.count) % 1, sz = 0.7 + k * 0.8;
+        const x = s.pos.x + 8 + k * 12 + Math.sin(k * 6) * 3, y = s.pos.y - s.imageHeight * 0.4 - k * SLEEP_Z.rise;
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+        ctx.save(); ctx.translate(x, y); ctx.scale(sz, sz);
+        ctx.lineWidth = 3; ctx.strokeStyle = ICON_OUTLINE; ctx.strokeText('Z', 0, 0);
+        ctx.fillStyle = SLEEP_Z.color; ctx.fillText('Z', 0, 0);
         ctx.restore();
     }
+    ctx.restore();
+}
+// 餓狼：一口咬下去，上下兩排白牙在怪身上合起來
+class DevourEffect extends TimedEffect {
+    constructor(pos) { super({ x: pos.x, y: pos.y }, DEVOUR_TIME); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, close = Math.min(1, k / 0.4), { x, y } = this.pos, w = 16, gap = 9 * (1 - close);
+        ctx.save();
+        ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
+        ctx.strokeStyle = ICON_OUTLINE; ctx.lineWidth = 1.6; ctx.fillStyle = DEVOUR_TOOTH;
+        for (const side of [-1, 1]) {
+            const by = y + side * (gap + 2);
+            ctx.beginPath(); ctx.moveTo(x - w, by); ctx.quadraticCurveTo(x, by + side * 7, x + w, by);
+            ctx.lineWidth = 4; ctx.strokeStyle = ICON_OUTLINE; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = DEVOUR_JAW; ctx.stroke();
+            ctx.lineWidth = 1.4; ctx.strokeStyle = ICON_OUTLINE;
+            for (let i = 0; i < 5; i++) {
+                const tx = x - w * 0.8 + i * w * 0.4, ty = by + side * 2.5 * (1 - Math.abs(i - 2) / 3);
+                ctx.beginPath(); ctx.moveTo(tx - 2.6, ty); ctx.lineTo(tx, ty - side * 6); ctx.lineTo(tx + 2.6, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+const DEVOUR_TIME = 0.4, DEVOUR_TOOTH = '#FAFAFA', DEVOUR_JAW = '#90A4AE';
+// 撲咬時腳下揚起的塵土：每隻狼每幾格噴一下
+const POUNCE_DUST_FRAMES = 3;
+// 落橡：一顆大橡實從樹冠掉下來砸在怪頭上（跟著怪走），落地彈一下、揚起一圈木屑
+const ACORN_STAGGER = 0.12, ACORN_BOUNCE = 0.18;
+class AcornDropEffect extends TimedEffect {
+    constructor(m, dmg, delay) {
+        super({ x: m.pos.x, y: m.pos.y }, delay + OAK_ACORN.fall + ACORN_BOUNCE);
+        this.m = m; this.dmg = dmg; this.delay = delay; this.hit = false; this.spin = Math.random() * Math.PI * 2;
+    }
+    update(dt) {
+        super.update(dt);
+        if (this.m.isAlive) { this.pos.x = this.m.pos.x; this.pos.y = this.m.pos.y; }
+        const t = this.duration - this.life - this.delay;
+        if (this.hit || t < OAK_ACORN.fall) return;
+        this.hit = true;
+        if (this.m.isAlive) this.m.takeDamage(this.dmg);
+        if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y - this.m.imageHeight * 0.3, ACORN_CHIP, 5, 60, 0.35, 2);
+    }
+    draw(ctx) {
+        const t = this.duration - this.life - this.delay;
+        if (t < 0) return;
+        const head = this.pos.y - this.m.imageHeight * 0.4;
+        let y, a;
+        if (t < OAK_ACORN.fall) { const k = t / OAK_ACORN.fall; y = head - OAK_ACORN.drop * (1 - k * k); a = this.spin + k * 3; }
+        else { const k = (t - OAK_ACORN.fall) / ACORN_BOUNCE; y = head - Math.sin(k * Math.PI) * 10; a = this.spin + 3 + k * 2; ctx.globalAlpha = 1 - k; }
+        // 地上先有一塊影子，越掉越近越深
+        ctx.save();
+        ctx.globalAlpha *= 0.3;
+        ctx.fillStyle = ICON_OUTLINE;
+        ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y + this.m.radius * 0.5, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        const img = getOakAcornSprite(), s = OAK_ACORN_SIZE;
+        ctx.save();
+        ctx.translate(this.pos.x, y); ctx.rotate(Math.sin(a) * 0.5);
+        ctx.drawImage(img, -s / 2, -s / 2, s, s);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+    }
+}
+const ACORN_CHIP = '#A1887F', OAK_ACORN_SIZE = 18, OAK_ACORN_RES = 4;
+// 橡實：飽滿的褐色堅果、格紋的殼斗、一截果梗和一片葉子（荊棘種子是帶刺的綠色種球，兩個分得開）
+const getOakAcornSprite = spriteOnce(OAK_ACORN_SIZE * OAK_ACORN_RES, OAK_ACORN_SIZE * OAK_ACORN_RES, g => {
+    g.scale(OAK_ACORN_RES, OAK_ACORN_RES);
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = ICON_OUTLINE; g.lineWidth = 1.2;
+    // 堅果
+    g.fillStyle = '#B07A4A';
+    g.beginPath(); g.moveTo(3.5, 8); g.bezierCurveTo(3.5, 14, 7, 17, 9, 17.2); g.bezierCurveTo(11, 17, 14.5, 14, 14.5, 8); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#8A5A33';
+    g.beginPath(); g.moveTo(11.5, 8.5); g.bezierCurveTo(13.5, 12, 12, 15.5, 9.5, 16.6); g.bezierCurveTo(11, 14, 11.5, 11, 11.5, 8.5); g.fill();
+    g.strokeStyle = '#E8C9A0'; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(5.8, 10); g.quadraticCurveTo(5.8, 13.5, 7.6, 15); g.stroke();
+    // 殼斗：深褐色帽子＋交叉格紋
+    g.strokeStyle = ICON_OUTLINE; g.lineWidth = 1.2; g.fillStyle = '#5D4037';
+    g.beginPath(); g.moveTo(2.4, 8.6); g.bezierCurveTo(2.4, 3.6, 15.6, 3.6, 15.6, 8.6); g.quadraticCurveTo(9, 10, 2.4, 8.6); g.closePath(); g.fill(); g.stroke();
+    g.save(); g.clip();
+    g.strokeStyle = '#8D6E63'; g.lineWidth = 0.6;
+    for (let i = -3; i <= 4; i++) { g.beginPath(); g.moveTo(2 + i * 2.4, 3); g.lineTo(6 + i * 2.4, 10); g.stroke(); g.beginPath(); g.moveTo(6 + i * 2.4, 3); g.lineTo(2 + i * 2.4, 10); g.stroke(); }
+    g.restore();
+    // 果梗、葉子
+    g.strokeStyle = ICON_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(9, 5); g.quadraticCurveTo(9.5, 2.5, 11, 1.6); g.stroke();
+    g.fillStyle = '#7CB342'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(10.5, 2.4); g.quadraticCurveTo(14.5, 0, 16.6, 3.2); g.quadraticCurveTo(13.5, 4.4, 10.5, 2.4); g.closePath(); g.fill(); g.stroke();
+});
+// 熊之林：倒下的橡樹原地站起一隻不佔林地的熊
+function groveBear(at) {
+    const p = gameState.player;
+    if (!p) return;
+    const b = new Bear(at.x, at.y, gameState.units.Bear.level, p);
+    b.pup = true;
+    b.refreshStats();
+    b.currentHealth = b.maxHealth;
+    gameState.summons.push(b);
+    if (!inView(at)) return;
+    addWorldFx({ kind: 'leaves', x: at.x, y: at.y, r: 40, count: 10, spin: Math.PI * 2, seed: Math.random() * 6, life: 0.7 });
+    spawnFloatText(at.x, at.y - 26, '熊之林', '#D7CCC8', 12, 1.0, 'groveBears');
 }
 // ---------- 雙流派「荊棘狼」：狼咬到的怪被藤蔓纏住 ----------
 function thornSnare(m) {
@@ -934,11 +1130,14 @@ function thornSnare(m) {
     const fresh = !(m.rootedUntil > worldTime);
     m.applySlow(DRUID.seed.root, THORN_WOLF_ROOT);
     m.rootedUntil = Math.max(m.rootedUntil || 0, worldTime + THORN_WOLF_ROOT);
-    if (fresh && inView(m.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new VineSnareEffect(m));
+    if (fresh) showVines(m, THORN_WOLF_ROOT);
 }
-// 幾條藤從怪腳下竄起、纏上牠的腳（跟著怪走），時間到縮回去
+function showVines(m, t) {
+    if (inView(m.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new VineSnareEffect(m, t));
+}
+// 藤蔓從怪腳下竄出來綁住牠（荊棘狼、盤根）
 class VineSnareEffect extends TimedEffect {
-    constructor(m) { super(m.pos, THORN_WOLF_ROOT); this.m = m; }
+    constructor(m, t) { super(m.pos, t); this.m = m; }
     draw(ctx) {
         const m = this.m, k = 1 - this.life / this.duration, grow = Math.min(1, k * 4), x = m.pos.x, y = m.pos.y + m.radius * 0.6;
         ctx.save();
@@ -966,7 +1165,8 @@ class SacredOak extends SummonUnit {
         this.anchor = { x, y };
         this.age = 0;
         this.stage = 0;
-        this.thornT = 0;
+        this.acornT = Math.random() * OAK_ACORN.every;
+        this.rootT = 0;
         this.syncStage();
         this.currentHealth = this.maxHealth;
     }
@@ -987,8 +1187,9 @@ class SacredOak extends SummonUnit {
     computeStats() {
         super.computeStats();
         const k = 1 + (this.stage || 0) * DRUID.stageBonus;
-        this.maxHealth = Math.round(this.maxHealth * k * (1 + blessVal('oakHp')));
-        this.attack = this.config.treantAttack * (1 + this.level * this.config.upgradeBonus) * k;
+        this.maxHealth = Math.round(this.maxHealth * k);
+        // 橡樹本身不打人（baseAttack 0）：這是落橡、樹人用的攻擊力，跟血量一樣吃聖林卡的成長
+        this.attack = this.config.treantAttack * (1 + this.level * this.config.upgradeBonus) * k * unitCardMult('SacredOak');
         // 樹苗小、長大才高聳；樹人換成會走的那張圖
         this.drawScale = 0.55 + 0.17 * (this.stage || 0);
         const img = images[this.treant ? 'druid_treant' : 'sacred_oak'];
@@ -1006,6 +1207,8 @@ class SacredOak extends SummonUnit {
             const rSq = OAK_HEAL_RADIUS * OAK_HEAL_RADIUS;
             summonGrid.forEachInRadius(this.pos, OAK_HEAL_RADIUS, s => { if (s.isAlive && s instanceof Beast && distanceSq(s.pos, this.pos) <= rSq) s.currentHealth = Math.min(s.maxHealth, s.currentHealth + s.maxHealth * heal * dt); });
         }
+        if (bl('oakAcorn')) this.dropAcorns(dt);
+        if (bl('oakRoots')) this.grabAttackers(dt);
         if (!this.treant) { this.pos.x = this.anchor.x; this.pos.y = this.anchor.y; return; }
         // 樹人：在自己的根附近找怪打，追太遠就走回去
         if (this.attackCooldown > 0) this.attackCooldown -= dt * (gameState.frenzyTimer > 0 ? CONFIG.nova.frenzyAttackRate : 1);
@@ -1029,12 +1232,37 @@ class SacredOak extends SummonUnit {
             if (fx) { fx.init(this.pos, this.target.pos); gameState.visualEffects.push(fx); }
         }
     }
+    // 落橡：樹冠底下最近的幾隻怪各掉一顆
+    dropAcorns(dt) {
+        this.acornT -= dt;
+        if (this.acornT > 0) return;
+        const reachSq = OAK_ACORN.reach * OAK_ACORN.reach, near = [];
+        monsterGrid.forEachInRadius(this.pos, OAK_ACORN.reach, m => { if (m.isAlive && !m.stealthed) { const dd = distanceSq(m.pos, this.pos); if (dd <= reachSq) near.push({ m, dd }); } });
+        if (!near.length) { this.acornT = 0; return; }
+        this.acornT = OAK_ACORN.every;
+        near.sort((a, b) => a.dd - b.dd);
+        // 只剩一隻（首領）時每顆都砸牠
+        for (let i = 0; i < bl('oakAcorn'); i++) gameState.visualEffects.push(new AcornDropEffect(near[i % near.length].m, this.attack, i * ACORN_STAGGER));
+    }
+    // 盤根：正在打這棵樹的怪（目標是它、貼在樹幹旁）被樹根纏住
+    grabAttackers(dt) {
+        this.rootT -= dt;
+        if (this.rootT > 0) return;
+        this.rootT = OAK_ROOTS.scan;
+        const t = oakRootTime(), reach = this.radius + OAK_ROOTS.reach;
+        monsterGrid.forEachInRadius(this.pos, reach + OAK_ROOTS.pad, m => {
+            if (!m.isAlive || m.target !== this || m instanceof BossMonster || m.oakRootFree > worldTime) return;
+            if (distanceSq(m.pos, this.pos) > (reach + m.radius + Math.sqrt(m.attackRangeSq)) ** 2) return;
+            m.stun(t);
+            m.oakRootFree = worldTime + t + OAK_ROOTS.immune;
+            showVines(m, t);
+        });
+    }
     takeDamage(amount) {
         if (!this.isAlive) return;
-        const k = rareLv('grove') >= 1 ? RES_ROOTS_TAKEN : 1;
         this.attackedT = DRUID.attackedTime;
         // 世界樹：最老的那棵不會死，在德魯伊腳邊重新長成樹苗（原地不死的話，怪會圍著它啃到這一波永遠打不完）
-        if (bl('yggdrasil') && this.currentHealth - amount * k <= 0 && this === eldestOak() && gameState.player) {
+        if (bl('yggdrasil') && this.currentHealth - amount <= 0 && this === eldestOak() && gameState.player) {
             spawnParticles(this.pos.x, this.pos.y, '#C5E1A5', 20, 90, 0.7, 3);
             const p = gameState.player;
             this.anchor = { x: p.pos.x, y: p.pos.y }; this.pos.x = p.pos.x; this.pos.y = p.pos.y;
@@ -1043,14 +1271,15 @@ class SacredOak extends SummonUnit {
             spawnFloatText(this.pos.x, this.pos.y - 30, '世界樹', '#C5E1A5', 13, 1.2, 'yggdrasil');
             return;
         }
-        super.takeDamage(amount * k);
+        super.takeDamage(amount);
     }
     die() {
         if (!this.isAlive) return;
         this.isAlive = false;
-        gameState.units.SacredOak.count--;
+        if (!this.free) gameState.units.SacredOak.count--;
         druidState().oakLostThisWave = true;
         onSummonDeath(this);
+        if (bl('groveBears')) groveBear(this.pos);
         spawnParticles(this.pos.x, this.pos.y, '#8D6E63', 16, 80, 0.6, 3);
         updateUI();
     }
@@ -1072,6 +1301,9 @@ class Beast extends SummonUnit {
         this.stage = 0;
         this.slamT = BEAR_SLAM_EVERY;
         this.lastTarget = null;
+        this.bites = 0;
+        this.sleepT = 0;
+        this.sleepReady = 0;
     }
     grow(stages) {
         this.age = Math.min(DRUID.maxStage * DRUID.growEvery, ((this.stage || 0) + stages) * DRUID.growEvery);
@@ -1087,8 +1319,8 @@ class Beast extends SummonUnit {
         super.computeStats();
         const type = this.config.type;
         const k = (1 + (this.stage || 0) * DRUID.stageBonus) * (this.king ? RES_KING_MULT : 1);
-        this.maxHealth = Math.round(this.maxHealth * k * (type === 'Bear' ? 1 + blessVal('bearHide') : 1));
-        this.attack *= k * (type === 'Wolf' ? 1 + blessVal('wolfFang') : 1 + blessVal('bearMaul'));
+        this.maxHealth = Math.round(this.maxHealth * k);
+        this.attack *= k;
         if (type === 'Wolf') {
             const sp = 1 + blessVal('wolfSpeed');
             this.moveSpeed *= sp;
@@ -1098,6 +1330,7 @@ class Beast extends SummonUnit {
         if (this.pup) { this.tint = PUP_TINT; this.tintStrength = PUP_TINT_STRENGTH; }
         if (this.king) { this.tint = '#FFD54F'; this.tintStrength = 0.35; }
         if (this.spirited) { this.tint = '#B388FF'; this.tintStrength = 0.5; }
+        if (this.sleepT > 0) { this.tint = SLEEP_TINT; this.tintStrength = 0.4; }
     }
     update(dt, monsters, summons, player) {
         if (!this.isAlive) return;
@@ -1106,7 +1339,35 @@ class Beast extends SummonUnit {
             this.age += dt * growthRate();
             if (Math.floor(this.age / DRUID.growEvery) !== before) this.syncStage();
         }
+        // 冬眠：原地睡著慢慢回滿，醒來前不動不打
+        if (this.sleepT > 0) {
+            this.tickFlash(dt);
+            this.currentHealth = Math.min(this.maxHealth, this.currentHealth + this.maxHealth * (1 - BEAR_SLEEP.hp) / BEAR_SLEEP.time * dt);
+            this.sleepT -= dt;
+            if (this.sleepT <= 0) { this.currentHealth = this.maxHealth; this.refreshStats(); }
+            return;
+        }
+        if (this.config.type === 'Wolf') this.huntPrey();
+        // 撲咬：還沒咬過的新目標在撲擊距離內就撲過去
+        const pounce = this.config.type === 'Wolf' && bl('wolfPounce') && this.target && this.target.isAlive && this.target !== this.lastTarget
+            && distanceSq(this.pos, this.target.pos) <= WOLF_POUNCE.reach * WOLF_POUNCE.reach;
+        if (!pounce) { super.update(dt, monsters, summons, player); return; }
+        const speed = this.moveSpeed;
+        this.moveSpeed *= WOLF_POUNCE.speed;
         super.update(dt, monsters, summons, player);
+        this.moveSpeed = speed;
+        if (inView(this.pos) && (frameNo + this.uid) % POUNCE_DUST_FRAMES === 0) spawnParticles(this.pos.x, this.pos.y + this.radius * 0.6, WOLF_POUNCE_COLOR, 2, 30, 0.25, 2);
+    }
+    // 獵物：身邊有獵物、手上咬的不是獵物，就改咬最近的獵物
+    huntPrey() {
+        if (!bl('wolfMark') || (this.target && this.target.preyUntil > worldTime) || (frameNo + this.uid) % TARGET_SEARCH_FRAMES) return;
+        let best = null, bd = WOLF_MARK.reach * WOLF_MARK.reach;
+        monsterGrid.forEachInRadius(this.pos, WOLF_MARK.reach, m => {
+            if (!m.isAlive || !(m.preyUntil > worldTime)) return;
+            const dd = distanceSq(m.pos, this.pos);
+            if (dd < bd) { bd = dd; best = m; }
+        });
+        if (best) { this.target = best; this.isReturning = false; this.isWandering = false; }
     }
     attackTarget() {
         const t = this.target;
@@ -1121,12 +1382,26 @@ class Beast extends SummonUnit {
                 dmg *= 1 + blessVal('wolfPounce');
                 if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, WOLF_POUNCE_COLOR, 6, 80, 0.3, 2);
             }
+            if (bl('wolfMark') && t.preyUntil > worldTime) dmg *= 1 + blessVal('wolfMark');
             if (bl('thornWolves') && !(t instanceof BossMonster) && !t.isElite) thornSnare(t);
         }
         this.lastTarget = t;
-        const bites = type === 'Wolf' && bl('wolfFrenzy') ? BLESSINGS.wolfFrenzy.per : 1;
-        for (let i = 0; i < bites; i++) t.takeDamage(dmg);
+        const small = !(t instanceof BossMonster) && !t.isElite;
+        // 餓狼：殘血的小怪一口咬死
+        if (type === 'Wolf' && bl('hungryWolf') && small && t.currentHealth - dmg <= t.maxHealth * HUNGRY_WOLF) {
+            dmg = t.currentHealth;
+            if (inView(t.pos)) gameState.visualEffects.push(new DevourEffect(t.pos));
+        }
+        t.takeDamage(dmg);
         this.healFromDamage(dmg);
+        if (type === 'Wolf') {
+            this.bites++;
+            // 撲倒：每咬幾口撲倒一次
+            if (bl('wolfTrip') && small && t.isAlive && this.bites % wolfTripBites() === 0) dazeMonster(d.tripped, t, WOLF_TRIP.time);
+            // 狼王咬誰，身邊的狼都跟著咬
+            if (this.king) summonGrid.forEachInRadius(this.pos, RES_KING_RADIUS, s => { if (s !== this && s.isAlive && s instanceof Wolf && !s.king && s.target !== t && t.isAlive) s.target = t; });
+        }
+        if (type === 'Bear' && bl('bearHug') && t.isAlive && !(t instanceof BossMonster)) dazeMonster(d.hugged, t, bearHugTime());
         if (type === 'Bear' && bl('bearSwipe')) {
             const rSq = BEAR_CLEAVE_RADIUS * BEAR_CLEAVE_RADIUS, share = blessVal('bearSwipe');
             monsterGrid.forEachInRadius(t.pos, BEAR_CLEAVE_RADIUS, m => { if (m !== t && m.isAlive && distanceSq(m.pos, t.pos) <= rSq) m.takeDamage(dmg * share); });
@@ -1135,12 +1410,7 @@ class Beast extends SummonUnit {
         if (festivalStrength('beltane') > 0 && Math.random() < 0.3) spawnParticles(t.pos.x, t.pos.y, '#FF7043', 3, 40, 0.35, 2);
         const fx = getVisualEffectFromPool(SlashEffect);
         if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
-        let rate = 1;
-        if (type === 'Wolf') {
-            if (d.howlT > 0) rate *= RES_HOWL_RATE;
-            if (rareLv('pack') >= 2 && !this.king && summonGrid.forEachInRadius(this.pos, RES_KING_RADIUS, s => s.isAlive && s.king)) rate *= RES_KING_RATE;
-        }
-        this.attackCooldown = 1 / (this.attackSpeed * rate);
+        this.attackCooldown = 1 / this.attackSpeed;
         // 傳說「震地」：熊定時震一下，把身邊的怪震飛（首領只推一點）
         if (type === 'Bear' && bl('bearQuake')) {
             this.slamT -= 1 / this.attackSpeed;
@@ -1166,8 +1436,15 @@ class Beast extends SummonUnit {
     }
     takeDamage(amount) {
         if (!this.isAlive) return;
-        const bear = this.config.type === 'Bear';
-        super.takeDamage(amount * (bear && rareLv('bear') >= 2 ? RES_BEARSPIRIT_TAKEN : 1) * (bear && bearInGrove(this) ? GROVE_BEAR_TAKEN : 1));
+        if (this.sleepT > 0) { super.takeDamage(amount * BEAR_SLEEP.taken); return; }
+        super.takeDamage(amount);
+        // 冬眠：掉到門檻以下倒頭就睡（每隻有自己的冷卻）
+        if (this.isAlive && this.config.type === 'Bear' && bl('bearSleep') && this.currentHealth <= this.maxHealth * BEAR_SLEEP.hp && worldTime >= this.sleepReady) {
+            this.sleepT = BEAR_SLEEP.time;
+            this.sleepReady = worldTime + bearSleepEvery();
+            this.target = null;
+            this.refreshStats();
+        }
     }
     die() {
         if (!this.isAlive) return;
