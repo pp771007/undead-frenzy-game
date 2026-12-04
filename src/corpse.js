@@ -38,12 +38,15 @@ export function onSummonDeath(summon) {
 // ---------- 屍爆（亡靈法師）：死掉的怪與陣亡的召喚物留下一堆骸骨，新星把範圍內的骸骨全部引爆 ----------
 // 魂彈清掉的怪、首領殺掉的兵都變成下一發新星的火藥：清怪和收割接在一起，大軍被打光也不再只是輸。
 // 要把首領引到骨堆上、算準時機才放新星。炸了就沒了，不會再爬起來（使用者定的：只要屍爆，不要復活）。
-// 打首領時直接削護甲、不吃護甲的每秒上限：首領戰會把大軍磨光，不然法師一個人打不穿護甲
+// 打首領時直接削護甲、不吃護甲的每秒上限：首領戰會把大軍磨光，不然法師一個人打不穿護甲。
+// 削多少看那一下爆炸的傷害（跟著靈魂之刃與死靈術的成長走）：固定削最大護甲 8% 時拿一張屍爆就是滿效果，
+// 亂選帶著三支一直陣亡的大軍，骨堆源源不絕，十幾堆就破防；禁掉屍爆亂選 0/6，不禁 3/6。
+// 改成看傷害之後亂選 6/18（原本約七成），專心死靈術、骷髏照樣過
 const BONE_PILE = {
     life: 15, fade: 3, max: 80,       // 留幾秒、最後幾秒淡掉、最多同時幾堆（超過丟最舊的）
     reachMult: 1.5,                   // 新星半徑的幾倍內的骸骨會被引爆
     radius: 46, dmgMult: 0.6,         // 每堆炸多大、傷害是新星的幾倍
-    armorShred: 0.08,                 // 每堆削掉首領最大護甲的幾成：十幾堆炸在首領身上就破防（大軍死光的那一發要能翻盤）
+    armorShred: 5,                    // 對首領護甲是爆炸傷害的幾倍：專心死靈術一堆約削 1.5 萬（最終首領護甲 20 萬），亂選的只有幾百
     chainDelay: 0.004,                // 每離主角 1 單位晚幾秒炸：從主角往外一圈一圈炸開
 };
 const BONE_PILE_GLOW = '#B39DDB', BONE_BLAST_LIGHT = '#EDE7F6', BONE_BLAST_SHARDS = 7;
@@ -86,7 +89,7 @@ function explodeBonePile(e) {
         if (!m.isAlive || dSq > rSq) return;
         afterDelay(ringReach(Math.sqrt(dSq), R, BONE_BLAST_RING_LIFE, WORLD_FX_RING_EASE, BONE_BLAST_RING_R0 / R, BONE_BLAST_RING_GROW), () => {
             if (!m.isAlive) return;
-            if (m.isBoss) m.shredArmor(m.armorMax * BONE_PILE.armorShred);
+            if (m.isBoss) m.shredArmor(dmg * BONE_PILE.armorShred);
             m.takeDamage(dmg);
         });
     });
