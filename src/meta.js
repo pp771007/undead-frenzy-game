@@ -25,13 +25,13 @@ export const META_KEY = 'undeadFrenzy_meta';
 // 傷害、血量每級是「乘」上去的（compound，用 metaMult 讀）：每買一級都比原本強同樣的比例，跟局內卡的 ×1.12 一樣。
 // 加法的話第 1 級是強 25%、第 10 級只強 8%（325% → 350%），感覺越後面買的越沒用：
 // 量出來局外花前四分之一的結晶就從第 14 波跳到第 23 波，之後四分之三都卡在最後一隻首領前面。
-// 全滿傷害約 ×4.8、血量約 ×4（跟怪物的 MONSTER_HP_PIVOT、MONSTER_ATK_PIVOT 一起調），七個職業都吃得到；再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），
+// 全滿傷害約 ×6.2、血量約 ×4.9（跟怪物的 MONSTER_HP_PIVOT、MONSTER_ATK_PIVOT 一起調），七個職業都吃得到；再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），
 // 職業分頁還有「解鎖傳說」，讓卡池越玩越大。
 // 價格：第 n 級是 costBase × n（nextLevelCost、costUpTo），第一級一局就買得起；撐得越遠一局賺越多，越後面的級越貴才不會一下就點滿
 // total(m, lv)：買了 lv 級時合計的效果，強化畫面寫「目前 …」
 export const META_UPGRADES = {
-    might: { icon: 'might', name: '全軍傷害', group: 'power', compound: true, max: 10, per: 0.17, costBase: 40, desc: m => `全軍傷害 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
-    mageHp: { icon: 'heart', name: '主角血量', group: 'power', compound: true, max: 8, per: 0.19, costBase: 30, desc: m => `主角血量 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
+    might: { icon: 'might', name: '全軍傷害', group: 'power', compound: true, max: 10, per: 0.2, costBase: 40, desc: m => `全軍傷害 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
+    mageHp: { icon: 'heart', name: '主角血量', group: 'power', compound: true, max: 8, per: 0.22, costBase: 30, desc: m => `主角血量 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
     // 移速跟其他倖存者遊戲一樣給得很少（寶可夢倖存者全滿 +12%、吸血鬼倖存者 +10%）：閃招是這個遊戲的核心，
     // 給多了首領的預警圈、蝙蝠都追不上，閃避就沒有意思。首領前搖照「最慢的主角、沒有加成」算，這裡加的只是餘裕
     moveSpeed: { icon: 'swift', name: '移動速度', group: 'power', max: 5, per: 0.02, costBase: 35, desc: m => `主角移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
@@ -124,16 +124,18 @@ export const MONSTER_HP_MULT = 1.8, MONSTER_ATK_MULT = 1.85;
 // 支點加壓：跟局外的傷害、血量（might、mageHp 的 per）一起調，以「局外點滿」為支點：兩邊同比例加大，點滿的人跟怪的差距不變，
 // 點得少的人變弱 —— 曲線變陡。沒有這條、局外每級 ×1.14／×1.16 時，刺客局外點一半就打到最後一隻首領（規範要第 18～21 波）。
 // 從畫面第 5 波（設計第 10 波）之後才加：前五波只有局內的卡在比，局外還拉不開差距，
-// 整局都乘的話不點局外的新手 16 局有 4 局倒在第 5 波（規範要第一局就打得過第一隻首領）
-export const MONSTER_HP_PIVOT = { from: 10, full: 20, mult: 1.3 };
-export const MONSTER_ATK_PIVOT = { from: 10, full: 20, mult: 1.22 };
+// 整局都乘的話不點局外的新手 16 局有 4 局倒在第 5 波（規範要第一局就打得過第一隻首領）。
+// 加的比局外少一點（局外 ×6.2／×4.9 對怪 ×1.52／×1.38，點滿的人淨強約一成）：完全同比例時刺客點滿只有七成通關（規範要八成）
+export const MONSTER_HP_PIVOT = { from: 10, full: 20, mult: 1.52 };
+export const MONSTER_ATK_PIVOT = { from: 10, full: 20, mult: 1.38 };
 // 首領要是每 10 波那一輪的高峰：量過的首領波反而比旁邊的波輕鬆（大軍幾秒就把首領磨掉）。
 // 照第幾隻首領加：第一隻只加一點（第一局要打得過它），越後面加越多
 export const BOSS_HP_PER_TIER = 0.25;
 // 後段加壓：怪物血量與攻擊從設計第 from 波（畫面第 15 波）起慢慢加，到第 full 波多 mult 倍。
 // 局外點一半的人要在後半段跟不上（沒有的話點一半的機器人 3/3 通關，後一半的局外強化可有可無）；
-// 加在前中期的話，沒點局外的新手第一隻首領就倒（三分鐘就輸，贏不到第一場）
-export const MONSTER_LATE_RAMP = { from: 30, full: 50, mult: 0.7 };
+// 加在前中期的話，沒點局外的新手第一隻首領就倒（三分鐘就輸，贏不到第一場）。
+// 到畫面第 20 波就加滿（最後一隻首領不變）：加到第 25 波時，刺客局外點一半平均就打到第 23 波，難度全壓在最後一隻首領
+export const MONSTER_LATE_RAMP = { from: 30, full: 40, mult: 0.7 };
 export function lateRamp(wave) {
     const R = MONSTER_LATE_RAMP;
     return 1 + R.mult * Math.min(1, Math.max(0, (designWave(wave) - R.from) / (R.full - R.from)));
