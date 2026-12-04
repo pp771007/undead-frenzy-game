@@ -405,6 +405,19 @@ export function updateOvertimeGrudge(deltaTime) {
 export function addDangerCircle(m) {
     addBossMark({ shape: 'circle', dmg: 0, source: null, ...m }, { hit: new Set(), wasIn: false, left: 0 });
 }
+// 站在 pos 的我方兵要走到哪裡才出得了首領還沒炸的預警（打兵的才算：怨氣噴發只打主角）；不在任何預警裡回 null
+export function dangerExit(pos, margin) {
+    for (const m of gameState.bossMarks) {
+        if (m.delay <= 0 || !(m.dmg > 0) || !bossMarkHits(m, pos)) continue;
+        if (m.shape === 'line') {
+            const side = (pos.x - m.x) * -m.dy + (pos.y - m.y) * m.dx >= 0 ? 1 : -1, off = m.w + margin;
+            return { x: pos.x - m.dy * side * off, y: pos.y + m.dx * side * off };
+        }
+        const r = (m.shape === 'circle' ? m.r : m.range) + margin, dx = pos.x - m.x, dy = pos.y - m.y, d = Math.hypot(dx, dy) || 1;
+        return { x: m.x + dx / d * r, y: m.y + dy / d * r };
+    }
+    return null;
+}
 export function bossMarkHits(m, pos) {
     if (m.shape === 'circle') return distanceSq(m, pos) <= m.r * m.r;
     const tx = pos.x - m.x, ty = pos.y - m.y;
