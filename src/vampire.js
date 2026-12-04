@@ -402,6 +402,7 @@ SHAPE_SPRITES.nightCrescent = {
 // preHit 在傷害之前呼叫：怪在 takeDamage 裡就會死、觸發 onMonsterKill，事後才標記就來不及（狼群初擁要認「是你親手打倒的」）
 const vampBladeOwner = { healFromDamage: (dealt) => healHero(dealt * bladeLeech()), preHit: (m) => { m.heroBlowAt = worldTime; } };
 const vampTargets = [];
+const VAMP_BLADE_SPREAD = 8;
 function vampAttack(p, dt) {
     const v = vampState(), B = VAMPIRE.blade;
     if (moonWolfActive()) { moonClaw(p, dt); return; }
@@ -413,11 +414,12 @@ function vampAttack(p, dt) {
     if (!vampTargets.length) return;
     vampTargets.sort((a, b) => a.d - b.d);
     v.bladeT = B.interval;
-    const n = Math.min(vampTargets.length, 1 + (rareLv('bloodmagic') >= 1 ? 1 : 0));
+    // 血魔法多一把：先射不同的怪，身邊只有一隻（單挑首領）時兩把都射牠
+    const n = 1 + (rareLv('bloodmagic') >= 1 ? 1 : 0), len = vampTargets.length;
     const dmg = B.damage * getWaveStatMultiplier(Math.max(1, gameState.currentWave)) * sacrificeMult();
     for (let i = 0; i < n; i++) {
         const pr = getProjectileFromPool();
-        pr.init(p.pos.x, p.pos.y - 6, vampTargets[i].m, VAMP_BLADE, dmg, vampBladeOwner, 0, false);
+        pr.init(p.pos.x, p.pos.y - 6 + (i >= len ? VAMP_BLADE_SPREAD : 0), vampTargets[i % len].m, VAMP_BLADE, dmg, vampBladeOwner, 0, false);
         gameState.projectiles.push(pr);
     }
     Sfx.play('mageBolt');
