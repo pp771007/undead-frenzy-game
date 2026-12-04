@@ -239,30 +239,37 @@ export function summonEvery(type, n) { return summonCardDef(type).every * (class
 // 成長全看卡片的職業（cardGrowth）：那種兵流派的卡第二張起，每多一張，那種兵的攻擊、血量再乘 1 + SUMMON_STAT_STEP（寫在卡上）。
 // 用乘的：加基礎值的話越疊每張越不明顯，分散拿反而不吃虧（自動遊玩：亂選的通關率比專心走法師還高）。
 // 一個流派一局約 20 層，1.12 的 19 次方約 8.6 倍；以前一個流派會疊到三、四十層時 1.2 倍乘上去是上千倍
-const SUMMON_STAT_STEP = 0.12;
+export const SUMMON_STAT_STEP = 0.12;
 export function unitCardMult(type) {
     const n = unitStacks(type);
     return classDef().cardGrowth && n > 1 ? (1 + SUMMON_STAT_STEP) ** (n - 1) : 1;
 }
-// 不帶兵的流派（亡靈法師的死靈術；職業的 schoolGrowth）：這個流派的卡每拿一張，卡上第二行那幾項再長一點。
+// 不帶兵的流派（亡靈法師的死靈術、武僧四派；職業的 schoolGrowth）：這個流派的卡每拿一張，卡上第二行那幾項再長一點。
 // 兵種流派每張卡都多兵又加攻擊血量，死靈術只有卡上那一項的話，只走這一路的人撐不住（自動遊玩：法師卡在第 10 波首領）。
-// 大招流派第一張是學會大招，第二張起才算
-// 核心戰力（COMPOUND_GROWTH，設定寫 true）跟兵的攻擊血量一樣每張乘 1 + SUMMON_STAT_STEP，射程這種每張加基礎值
-const COMPOUND_GROWTH = new Set(['spellDamage']);
-const GROWTH_TEXT = { spellDamage: () => `魂彈、新星傷害 +${pct(SUMMON_STAT_STEP)}`, boltRange: v => `魂彈射程 +${pct(v)}` };
+// 第一張是學會東西的那張（大招流派學會大招、職業的 schoolLearn 學會那一派的招式），第二張起才算
+// 每一項成長登記在 GROWTH_KINDS（職業檔自己加）：compound 的是核心戰力，跟兵的攻擊血量一樣每張乘 1 + SUMMON_STAT_STEP（設定寫 true）；
+// 其他的每張加設定寫的值（射程這種比例、或血量這種點數）
+export const GROWTH_KINDS = {
+    spellDamage: { compound: true, text: () => `魂彈、新星傷害 +${pct(SUMMON_STAT_STEP)}` },
+    boltRange: { text: v => `魂彈射程 +${pct(v)}` },
+};
 function schoolGrowthOf(school) { return classDef().schoolGrowth && classDef().schoolGrowth[school]; }
+// 這個流派第一張卡學會的招式（{ name, text }）；沒有就是 null
+export function schoolLearnOf(school) { return (classDef().schoolLearn && classDef().schoolLearn[school]) || null; }
 function schoolGrowthStacks(school) {
     const n = schoolPoints(school);
-    return school === classDef().ultSchool ? Math.max(0, n - 1) : n;
+    return school === classDef().ultSchool || schoolLearnOf(school) ? Math.max(0, n - 1) : n;
 }
-// key：GROWTH_TEXT 裡的鍵；這個職業沒有這項成長時，比例類是 1、加數量的是 0
-function schoolGrowthFlat(key) {
+// 這個流派拿過任何一張（學會那一派的招式了）
+export function schoolLearned(school) { return schoolPoints(school) > 0; }
+// key：GROWTH_KINDS 裡的鍵；這個職業沒有這項成長時，比例類是 1、加數量的是 0。每張加點數的（血量）直接拿這個加總
+export function schoolGrowthFlat(key) {
     const all = classDef().schoolGrowth || {};
     for (const s in all) if (all[s][key]) return all[s][key] * schoolGrowthStacks(s);
     return 0;
 }
 export function schoolGrowthMult(key) {
-    if (!COMPOUND_GROWTH.has(key)) return 1 + schoolGrowthFlat(key);
+    if (!GROWTH_KINDS[key].compound) return 1 + schoolGrowthFlat(key);
     const all = classDef().schoolGrowth || {};
     for (const s in all) if (all[s][key]) return (1 + SUMMON_STAT_STEP) ** schoolGrowthStacks(s);
     return 1;
@@ -274,7 +281,9 @@ export function unitGainText(id) {
     // 學會大招的那一張：比例類還不算（見 schoolGrowthStacks），只寫學會什麼和血量
     // 學會大招的那一張還不算成長（見 schoolGrowthStacks）
     if (s === classDef().ultSchool && !hasUlt()) return `學會${ult.name}：${ultEffectText(ult)}`;
-    if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_TEXT[k](v)).join('，');
+    const learn = schoolLearnOf(s);
+    if (learn && !schoolLearned(s)) return `學會${learn.name}：${learn.text}`;
+    if (growth) return Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).join('，');
     const type = unitOfSchool(s);
     if (!type) return '';
     const U = UNIT_TYPES[type], n = unitStacks(type);
