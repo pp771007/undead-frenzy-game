@@ -34,9 +34,9 @@ const VAMPIRE = {
     baseHealth: 90,
     moveSpeed: 100,
     // 普攻「血之飛刃」：射程內最近的怪，命中時吸 leech 的傷害回血。不跟著波數長：月夜派的卡每張乘上去（bladePower）
-    blade: { interval: 0.7, range: 170, damage: 14, leech: 0.1 },
-    // 撿到 1 點血珠補幾點血（補滿才存進血池）
-    hpPerBlood: 1,
+    blade: { interval: 0.7, range: 170, damage: 16, leech: 0.1 },
+    // 撿到 1 點血珠補幾點血（補滿才存進血池）。1 的時候沒點局外整局吃掉 7 條血的傷害還不會倒（德魯伊吃不到 2 條就倒）
+    hpPerBlood: 0.5,
     // 晝夜：只有開戰中才走時間；白天 dayTime 秒、黑夜 nightTime 秒輪流
     dayTime: 20, nightTime: 20,
     // 白天每秒曬掉最大血量的 sunBurn（不會曬到 sunFloor 以下）、眷屬傷害 ×dayMult；黑夜眷屬 ×nightMult
@@ -79,7 +79,7 @@ CONFIG.bloodBat = {
     baseHealth: 90, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
 };
 // 血爆（血魔法第一張學會）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
-const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 55, hpCost: 0.04, missingBonus: 2.5 };
+const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, missingBonus: 2.5 };
 
 const BAT_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
