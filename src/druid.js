@@ -15,12 +15,12 @@ import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './uti
 import { CONFIG } from './config.js';
 import { getSurvivedWaves, updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
-import { BossMonster } from './bosses.js';
+import { BossMonster, dangerExit } from './bosses.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
-import { RELIC_RADIUS, RELIC_TYPES } from './relics.js';
+import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, unitCardMult } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
@@ -101,6 +101,8 @@ Object.assign(GROWTH_KINDS, {
     seedPower: { compound: true, text: () => `荊棘種子傷害 +${pct(SUMMON_STAT_STEP)}` },
     seedRadius: { text: v => `種子範圍 +${pct(v)}` },
     oakRegen: { text: v => `橡樹每秒回 ${pct(v)} 血` },
+    wolfTear: { text: v => `狼每口多咬掉怪最大生命的 ${+(v * 100).toFixed(2)}%（首領除外）` },
+    wolfLick: { text: v => `退下來舔傷的狼每秒回 ${+(v * 100).toFixed(1)}% 血` },
     acornReach: { text: v => `橡實掉落範圍 +${pct(v)}` },
     barkGuard: { text: v => `站在橡樹旁受傷 -${pct(v)}` },
 });
@@ -108,6 +110,7 @@ Object.assign(GROWTH_KINDS, {
 // 站在橡樹旁的德魯伊受傷變少（樹皮護身）。專心的林子砍不倒、德魯伊守在林子裡撐得住，亂拿幾張的照樣被砍光。
 // 沒有這些時點滿專心聖林 2/8：第 20 波以後整片林子被砍光或德魯伊（不加血的 400 血）被打死，要不然最終首領站在林子外一滴血都沒掉
 const OAK_REGEN_LEAF = '#C5E1A5', OAK_REGEN_LEAF_CHANCE = 0.06;
+const OAK_CANOPY = { radius: 26, cost: 0.03 };
 const BARK_LEAF = '#9CCC65', BARK_LEAF_DARK = '#558B2F', BARK_LEAVES = 6, BARK_RING = 20, BARK_SPIN = 1.2;
 function nearOak(p) { const rSq = OAK_HEAL_RADIUS * OAK_HEAL_RADIUS; return oaks().some(o => distanceSq(o.pos, p.pos) <= rSq); }
 function barkTaken() { const g = schoolGrowthFlat('barkGuard'); return g > 0 && nearOak(gameState.player) ? 1 - g : 1; }
@@ -148,6 +151,16 @@ const WOLF_POUNCE = { reach: 110, speed: 3 };
 const WOLF_TRIP = { bites: 6, time: 0.8 };
 // 獵物：種子砸中的怪當 time 秒獵物，reach 內的狼改咬牠
 const WOLF_MARK = { time: 4, reach: 200 };
+// 護主：站在遠處朝德魯伊射的怪（血瞳、投手、祭司⋯射程 ≥ minRange、目標是德魯伊），德魯伊身邊 reach 內就有一隻狼撲過去咬（一隻怪只派一隻）。
+// 狼原本只守家，血瞳停在 190 外一直射：點滿專心狼群輸的局一半被血瞳射死（一局吃掉 2～3 條命的血彈）
+const WOLF_GUARD = { reach: 320, minRange: 140, hold: 3, color: '#ECEFF1' };
+// 撕扯：狼群每張卡讓每一口多咬掉怪最大生命的一點點（schoolGrowth 的 wolfTear），大隻的怪（吞魂者、野豬）被一群狼撕下來。
+// 沒有這條時點滿專心狼群一半的局卡在第 23、24 波：狼咬不動六萬血的吞魂者，被一隻一隻咬死，最後一隻狼都不剩
+const WOLF_TEAR_SHOW = 3000, WOLF_TEAR_FUR = '#CFD8DC';
+const WOLF_DODGE_MARGIN = 12;
+// 舔傷：血量掉到 leave 以下的狼退回家（德魯伊身邊）舔傷口，每秒回 wolfLick（狼群每張卡長一點），回到 back 再撲回去。
+// 沒有這條時第 22 波以後的狼被野豬、史萊姆一隻一隻咬死（三波死 380 隻），補一隻死一隻，第 24 波場上一隻都不剩（點滿專心狼群 4/8 全卡在第 24 波）
+const WOLF_LICK = { leave: 0.3, back: 0.9, near: 40, leaf: '#C5E1A5', leafChance: 0.05 };
 // 熊抱：熊拍到的怪被按在地上（暈）base 秒，每多一張 +per
 const BEAR_HUG = { base: 0.4, per: 0.2 };
 // 冬眠：熊掉到 hp 以下倒頭睡 time 秒（不動、受傷 ×taken、睡完回滿），每隻熊每 every 秒（每多一張少 everyPer）一次
@@ -247,7 +260,7 @@ CLASSES.druid = {
     // 化身（變成巨熊）是巨熊派的招式：巨熊第一張學會熊，同時學會化身
     cards: ['SacredOak', 'Wolf', 'Bear'], schools: ['grove', 'pack', 'bear', 'wild', 'soul'], ultSchool: 'bear',
     // 荒野練的是德魯伊自己的種子：傷害乘上去、範圍變大、最大血量加上去（不帶兵的流派，同刺客三派）
-    schoolGrowth: { wild: { seedPower: true, seedRadius: 0.05, maxHp: 10 }, grove: { oakRegen: 0.002, acornReach: 0.03, barkGuard: 0.02 } },
+    schoolGrowth: { pack: { wolfTear: 0.0005, wolfLick: 0.004 }, wild: { seedPower: true, seedRadius: 0.05, maxHp: 10 }, grove: { oakRegen: 0.002, acornReach: 0.03, barkGuard: 0.02 } },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         bearTime: { icon: 'bearTime', name: '巨熊化身時間', max: 3, per: 1, costBase: 35, desc: m => `巨熊化身 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
@@ -275,6 +288,17 @@ CLASSES.druid = {
     },
     heroSpeedMult: () => druidState().bearT > 0 ? DRUID.bearForm.speed : 1,
     heroDamageTakenMult: () => (druidState().bearT > 0 ? DRUID.bearForm.taken : 1) * barkTaken(),
+    // 樹冠擋箭：射向德魯伊的血彈飛過橡樹的樹冠就被枝葉擋下（橡樹掉一點血）。躲在林子裡＝有掩護：
+    // 沒有的話血瞳是德魯伊（巨熊、荒野）輸的局裡打掉最多血的怪，一局吃掉一條多的命
+    blockBolt: (b) => {
+        let oak = null;
+        summonGrid.forEachInRadius(b.pos, OAK_CANOPY.radius, s => { if (!oak && s.isAlive && s instanceof SacredOak && distanceSq(s.pos, b.pos) <= OAK_CANOPY.radius * OAK_CANOPY.radius) oak = s; });
+        if (!oak) return false;
+        oak.takeDamage(oak.maxHealth * OAK_CANOPY.cost);
+        if (inView(b.pos)) spawnParticles(b.pos.x, b.pos.y, OAK_REGEN_LEAF, 6, 70, 0.5, 3);
+        introduceOnce('oakCanopy', '樹冠擋箭', '躲在橡樹後面，射來的血彈會被樹冠擋下', SCHOOLS.grove.color, 'grove');
+        return true;
+    },
     drawHero: (ctx, p) => { drawBarkGuard(ctx, p); drawDruidHud(ctx, p); },
     drawWorld: (ctx) => drawDruidWorld(ctx),
     // 平鋪在地上的荊棘先畫，立著的巨石疊在上面
@@ -1381,7 +1405,19 @@ class Beast extends SummonUnit {
             if (this.sleepT <= 0) { this.currentHealth = this.maxHealth; this.refreshStats(); }
             return;
         }
-        if (this.config.type === 'Wolf') this.huntPrey();
+        // 狼的本能：看到首領的預警就先跳出圈外，炸完再撲回去（同長槍兵）。
+        // 不躲的話最後兩波首領的範圍招一下炸光整群狼，補一隻死一隻，點滿專心狼群打最終首領時場上一隻狼都沒有
+        if (this.config.type === 'Wolf' && this.lick(dt)) return;
+        if (this.config.type === 'Wolf') {
+            const out = dangerExit(this.pos, WOLF_DODGE_MARGIN);
+            if (out) {
+                const dx = out.x - this.pos.x, dy = out.y - this.pos.y, d = Math.hypot(dx, dy) || 1, step = Math.min(d, this.moveSpeed * WOLF_POUNCE.speed * dt);
+                this.pos.x += dx / d * step; this.pos.y += dy / d * step;
+                if (Math.abs(dx) > 0.5) this.facingDirection = dx > 0 ? 1 : -1;
+                return;
+            }
+            this.guardHero(); this.huntPrey();
+        }
         // 撲咬：還沒咬過的新目標在撲擊距離內就撲過去
         const pounce = this.config.type === 'Wolf' && bl('wolfPounce') && this.target && this.target.isAlive && this.target !== this.lastTarget
             && distanceSq(this.pos, this.target.pos) <= WOLF_POUNCE.reach * WOLF_POUNCE.reach;
@@ -1391,6 +1427,51 @@ class Beast extends SummonUnit {
         super.update(dt, monsters, summons, player);
         this.moveSpeed = speed;
         if (inView(this.pos) && (frameNo + this.uid) % POUNCE_DUST_FRAMES === 0) spawnParticles(this.pos.x, this.pos.y + this.radius * 0.6, WOLF_POUNCE_COLOR, 2, 30, 0.25, 2);
+    }
+    lick(dt) {
+        const rate = schoolGrowthFlat('wolfLick');
+        if (!(rate > 0)) { this.licking = false; return false; }
+        if (!this.licking) {
+            if (this.currentHealth >= this.maxHealth * WOLF_LICK.leave) return false;
+            this.licking = true;
+            introduceOnce('wolfLick', '舔傷', '受重傷的狼會退回你身邊舔傷口，好了再撲回去', SCHOOLS.pack.color, 'pack');
+        }
+        this.currentHealth = Math.min(this.maxHealth, this.currentHealth + this.maxHealth * rate * dt);
+        if (this.currentHealth >= this.maxHealth * WOLF_LICK.back) { this.licking = false; return false; }
+        this.target = null; this.tickFlash(dt);
+        const home = this.playerTransform.pos, dx = home.x - this.pos.x, dy = home.y - this.pos.y, d = Math.hypot(dx, dy) || 1;
+        if (d > WOLF_LICK.near) {
+            const step = Math.min(d - WOLF_LICK.near, this.moveSpeed * dt);
+            this.pos.x += dx / d * step; this.pos.y += dy / d * step;
+            if (Math.abs(dx) > 0.5) this.facingDirection = dx > 0 ? 1 : -1;
+        }
+        if (Math.random() < WOLF_LICK.leafChance && inView(this.pos)) spawnParticles(this.pos.x, this.pos.y - this.radius, WOLF_LICK.leaf, 1, 20, 0.6, 2);
+        return true;
+    }
+    guardHero() {
+        const p = gameState.player;
+        if (!p || !p.isAlive) return;
+        // 追著的那隻每格重設成目標：一般的找怪範圍（targetSearchRadius）比血瞳停的距離短，不重設的話跑到一半就被放掉
+        const g = this.guarding;
+        if (g && g.isAlive && g.wolfGuard === this && g.target === p && distanceSq(g.pos, p.pos) <= WOLF_GUARD.reach * WOLF_GUARD.reach) {
+            g.wolfGuardUntil = worldTime + WOLF_GUARD.hold;
+            this.target = g; this.isReturning = false; this.isWandering = false;
+            return;
+        }
+        this.guarding = null;
+        if ((frameNo + this.uid) % TARGET_SEARCH_FRAMES) return;
+        let best = null, bd = WOLF_GUARD.reach * WOLF_GUARD.reach;
+        monsterGrid.forEachInRadius(p.pos, WOLF_GUARD.reach, m => {
+            if (!m.isAlive || m.target !== p || (m.config.attackRange || 0) < WOLF_GUARD.minRange) return;
+            if (m.wolfGuard && m.wolfGuard.isAlive && m.wolfGuardUntil > worldTime) return;
+            const dd = distanceSq(m.pos, p.pos);
+            if (dd < bd) { bd = dd; best = m; }
+        });
+        if (!best) return;
+        best.wolfGuard = this; best.wolfGuardUntil = worldTime + WOLF_GUARD.hold; this.guarding = best;
+        this.target = best; this.isReturning = false; this.isWandering = false;
+        if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y - this.radius, WOLF_GUARD.color, 5, 60, 0.3, 2);
+        introduceOnce('wolfGuard', '護主', '朝你射擊的怪會被狼撲過去咬', SCHOOLS.pack.color, 'pack');
     }
     // 獵物：身邊有獵物、手上咬的不是獵物，就改咬最近的獵物
     huntPrey() {
@@ -1417,6 +1498,14 @@ class Beast extends SummonUnit {
                 if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, WOLF_POUNCE_COLOR, 6, 80, 0.3, 2);
             }
             if (bl('wolfMark') && t.preyUntil > worldTime) dmg *= 1 + blessVal('wolfMark');
+            const tear = t instanceof BossMonster ? 0 : schoolGrowthFlat('wolfTear');
+            if (tear > 0) {
+                dmg += t.maxHealth * tear;
+                if (t.maxHealth >= WOLF_TEAR_SHOW) {
+                    if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y - t.radius * 0.3, WOLF_TEAR_FUR, 3, 70, 0.3, 2.5);
+                    introduceOnce('wolfTear', '撕扯', '狼群一口一口撕下大隻怪的血肉', SCHOOLS.pack.color, 'pack');
+                }
+            }
             if (bl('thornWolves') && !(t instanceof BossMonster) && !t.isElite) thornSnare(t);
         }
         this.lastTarget = t;
