@@ -12,7 +12,7 @@ import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
 import { camera, inView, spriteCache, view } from './view.js';
-import { distanceSq, formatNumberK } from './util.js';
+import { distanceSq, formatNumberK, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
@@ -90,6 +90,10 @@ const DEATH_MARK = { hp: 0.5, boss: 0.15 };
 // 毒傷比其他三派低一截、局外的毒層上限（metaUpgrades.poisonStacks）補回來：3.25 時專精劇毒不點局外撐到第 20 波（規範第 12～14 波）、
 // 點滿卻常倒在最後一隻首領 —— 曲線是平的
 const POISON = { dps: 2.6, time: 3, maxStacks: 5, tick: 0.5 };
+// 毒蝕護甲：首領身上的毒每一跳另外直接蝕掉護甲（毒傷 × armorShred），不吃每秒削護甲的上限（同屍爆）。
+// 毒傷跟著劇毒的卡長（毒層上限、毒傷），專心疊毒的蝕得穿，亂拿幾張的只蝕掉一點；沒有這條時點滿專心劇毒 0/8 都倒在最後一隻首領。
+// ×2.5：專心 7/8、亂選 1/12；×5 時亂選拿十幾張劇毒也蝕得穿（3/12）
+const POISON_ARMOR_SHRED = 2.5;
 // 毒跡：每走 gap 留一點、留 life 秒、半寬 width；站在上面的怪每 tick 秒疊一層
 const TRAIL = { gap: 10, life: 3, width: 18 };
 // 毒爆：毒疊到 at 層的怪炸開、扣掉 at 層，radius 內的怪挨 mult 倍「at 層每秒毒傷」、各疊 stacks 層；同一隻 cd 秒內不再爆。
@@ -753,13 +757,21 @@ function tickPoison() {
         m.poisonTime -= POISON.tick;
         if (m.poisonTime <= 0) { m.poisonStacks = 0; continue; }
         if (bl('poisonSlow')) m.applySlow(blessVal('poisonSlow'), POISON.tick * 2);
-        m.takeDamage(per * m.poisonStacks * hitMult(m));
+        const dmg = per * m.poisonStacks * hitMult(m);
+        if (isBoss(m) && m.armor > 0) corrodeArmor(m, dmg);
+        m.takeDamage(dmg);
         if (!m.isAlive) { poisonDeath(m); m.poisonStacks = 0; continue; }
         live.push(m);
     }
     r.poisoned = live;
 }
 // 毒死的怪：傳染（綠色毒液一道道甩到身邊的怪身上）
+function corrodeArmor(m, dmg) {
+    m.shredArmor(dmg * POISON_ARMOR_SHRED);
+    // 綠色的毒從護甲上冒出來、往下滴：看得出是毒在蝕護甲，不是被打的
+    spawnParticles(m.pos.x + randomInRange(-m.radius, m.radius) * 0.6, m.pos.y - m.radius * 0.4, POISON_GREEN, 3, 50, 0.5, 3);
+    introduceOnce('venomArmor', '毒蝕護甲', '首領身上的毒會直接蝕穿牠的護甲', '#AED581', 'venomschool');
+}
 function poisonDeath(m) {
     const stacks = m.poisonStacks;
     if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, POISON_GREEN, POISON_DEATH_PUFF, 70, 0.5, 3);
