@@ -43,8 +43,8 @@ const VAMPIRE = {
     sunBurn: 0.005, sunFloor: 0.4, dayMult: 0.8, nightMult: 1.25,
     // 轉化：打倒的怪站起來的機率（入夜 ×nightConvert）；眷屬上限看眷屬卡（UNIT_TYPES.Thrall.card）
     convertChance: 0.08, nightConvert: 1.5, convertRange: 170,
-    // 血月（月夜派第一張學會）：立刻入夜 duration 秒，全軍狂暴、飛刃吸血 ×leechMult
-    bloodMoon: { cooldown: 26, duration: 10, leechMult: 3 },
+    // 血月（月夜派第一張學會）：立刻入夜 duration 秒，全軍狂暴、飛刃吸血 ×leechMult、飛刃與撕咬傷害 ×heroMult
+    bloodMoon: { cooldown: 26, duration: 10, leechMult: 3, heroMult: 2 },
 };
 
 OPTIONAL_ART.vampire = 'vampire.webp';
@@ -79,7 +79,7 @@ CONFIG.bloodBat = {
     baseHealth: 60, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
 };
 // 血爆（血魔法第一張學會）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
-const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 45, hpCost: 0.04, missingBonus: 1.5 };
+const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 45, hpCost: 0.04, missingBonus: 2.5 };
 
 const BAT_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
@@ -108,6 +108,8 @@ const BAT_MIST = { radius: 38, slow: 0.35, time: 1, per: 0.75, tick: 0.1, hold: 
 const BAT_SPLIT = { every: 8, life: 8, scale: 0.72 };
 const BAT_THREAD_CHANCE = 0.2;
 // 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜時暈多遠、幾秒、每張多幾秒）
+// 倒下的眷屬記幾隻（喚回時從最近倒下的開始）
+const FALLEN_KEEP = 60;
 const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 36, VW_BITE_DAMAGE = 50;
 // 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
 const MONSTER_REACH = 30;
@@ -192,9 +194,15 @@ Object.assign(UNIT_TYPES, {
         school: 'kin', card: { cap: 6, capPer: 2, every: 3 },
         // face：圖示整張放（見 UNIT_FACE_DEFAULT）
         cfg: () => CONFIG.thrall, Cls: () => Thrall, name: '眷屬', img: iconDataUrl('kin'), face: [50, 50, 100],
-        // 按下去就把身邊最近的一隻怪當場轉化
-        canSummon: () => !!convertTarget(),
-        summon: (level) => { const m = convertTarget(); if (m) { m.isAlive = false; raiseThrall(m, level); } },
+        // 補一隻：把身邊最近的一隻怪當場轉化；身邊沒有怪可以轉化（首領戰），就從倒下的眷屬裡喚回一隻
+        canSummon: () => !!convertTarget() || (vampState().fallen.length > 0 && gameState.units.Thrall.count < thrallCap()),
+        summon: (level) => {
+            const m = convertTarget();
+            if (m) { m.isAlive = false; raiseThrall(m, level); return; }
+            const src = vampState().fallen.pop(), p = gameState.player, pos = p.getSummonPosition();
+            spawnThrall(pos.x, pos.y, src, level);
+            gameState.visualEffects.push(new ThrallRiseEffect(pos));
+        },
     },
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
     BloodBat: { school: 'bats', card: { cap: 4, capPer: 2, every: 3 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
@@ -331,7 +339,7 @@ CLASSES.vampire = {
         ],
     },
     ultimate: {
-        name: '血月', icon: 'bloodmoon', hint: '血月降臨：立刻入夜、全軍狂暴、吸血三倍',
+        name: '血月', icon: 'bloodmoon', hint: '血月降臨：立刻入夜、全軍狂暴、吸血三倍、你的傷害兩倍',
         use: () => useBloodMoon(),
     },
 };
@@ -342,14 +350,15 @@ const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageNa
 // cycle：晝夜走到哪（0～dayTime+nightTime()）；moonT：血月或棺木強制入夜的剩餘秒數；night：這一格是不是黑夜；
 // pools：地上的血沼；mists：蝙蝠倒下化成的血霧；surgeCd：血湧還要等幾秒
 function newVampState() {
-    return { cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], mists: [] };
+    return { cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], mists: [], fallen: [] };
 }
 function vampState() { return gameState.vamp || (gameState.vamp = newVampState()); }
 function thrallCap() { return summonCap('Thrall', unitStacks('Thrall')); }
 // 黑夜多長：月夜派每張多 nightLen 秒
 function nightTime() { return VAMPIRE.nightTime + schoolGrowthFlat('nightLen'); }
-// 飛刃、撕咬跟眷屬一樣：黑夜變強、白天變弱（nightMult）
-function bladeDamage() { return VAMPIRE.blade.damage * schoolGrowthMult('bladePower') * nightMult(); }
+// 飛刃、撕咬跟眷屬一樣：黑夜變強、白天變弱（nightMult）；血月期間再乘上去
+function heroNightMult() { return nightMult() * (vampState().moonT > 0 ? VAMPIRE.bloodMoon.heroMult : 1); }
+function bladeDamage() { return VAMPIRE.blade.damage * schoolGrowthMult('bladePower') * heroNightMult(); }
 function convertChance() {
     return (VAMPIRE.convertChance + blessVal('kinRate') + classMeta('kinRate')) * (vampState().night ? VAMPIRE.nightConvert : 1);
 }
@@ -414,7 +423,7 @@ function vampBite(p, dt) {
     if (!biteTargets.length) return;
     v.biteT = VW_BITE_EVERY;
     biteTargets.sort((a, b) => a.d - b.d);
-    const dmg = VW_BITE_DAMAGE * schoolGrowthMult('bladePower') * nightMult();
+    const dmg = VW_BITE_DAMAGE * schoolGrowthMult('bladePower') * heroNightMult();
     for (let i = 0; i < Math.min(bl('vwBite'), biteTargets.length); i++) {
         const m = biteTargets[i].m;
         m.heroBlowAt = worldTime;
@@ -802,6 +811,7 @@ class Thrall extends SummonUnit {
         super(x, y, CONFIG.thrall, level, p);
     }
     setSource(srcType, elite, boss) {
+        this.src = srcType;
         this.config = thrallConfig(srcType);
         this.elite = elite; this.isBoss = boss;
         const img = images[this.config.imageName];
@@ -869,6 +879,8 @@ class Thrall extends SummonUnit {
         }
         this.isAlive = false;
         gameState.units.Thrall.count--;
+        // 記住倒下的是哪種怪：沒怪可以轉化時從這裡喚回（首領變的不算，那是德古拉一隻一隻收的）
+        if (!this.isBoss) { const f = vampState().fallen; f.push(this.src); if (f.length > FALLEN_KEEP) f.shift(); }
         if (bl('kinBurst')) kinBurst(this);
         // 腐屍：死了會爆
         if (this.config.arche === 'bomber') {
