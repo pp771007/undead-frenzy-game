@@ -35,7 +35,8 @@ export const META_UPGRADES = {
     // 移速跟其他倖存者遊戲一樣給得很少（寶可夢倖存者全滿 +12%、吸血鬼倖存者 +10%）：閃招是這個遊戲的核心，
     // 給多了首領的預警圈、蝙蝠都追不上，閃避就沒有意思。首領前搖照「最慢的主角、沒有加成」算，這裡加的只是餘裕
     moveSpeed: { icon: 'swift', name: '移動速度', group: 'power', max: 5, per: 0.02, costBase: 35, desc: m => `主角移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
-    ultMastery: { icon: 'ultMastery', name: '大招冷卻', group: 'power', max: 5, per: 0.06, costBase: 40, desc: m => `大招冷卻 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
+    // 單項價值（docs/balance.md 第二節）量過：-6% 一級時刺客點滿只多撐不到 1 波（每 100 結晶 0.15，中位數 0.4）
+    ultMastery: { icon: 'ultMastery', name: '大招冷卻', group: 'power', max: 5, per: 0.1, costBase: 40, desc: m => `大招冷卻 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
     soulAffinity: { icon: 'soulAffinity', name: '經驗加成', group: 'power', max: 5, per: 0.08, costBase: 40, desc: m => `經驗 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     // 經驗不會自動收回，拾取範圍直接決定一局撿得到多少（同吸血鬼倖存者的「磁鐵」）
     pickupRange: { icon: 'magnet', name: '拾取範圍', group: 'power', max: 5, per: 0.12, costBase: 25, desc: m => `拾取範圍 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
@@ -44,8 +45,9 @@ export const META_UPGRADES = {
     // 改變「怎麼選」的解鎖，不只是加數字：放逐讓一局更容易成型、多一張讓每次都有得挑。
     // 放逐在局外選好（強化畫面的職業分頁），戰鬥中的三選一就不用再多一顆按鈕、多想一件事
     banish: { icon: 'banish', name: '放逐格', group: 'tools', max: 3, per: 1, costBase: 60, desc: m => `多放逐 ${m.per} 張祝福，每局都不出現（到職業分頁選）`, total: (m, lv) => `${lv} 張` },
-    extraChoice: { icon: 'extraChoice', name: '多一張卡', group: 'tools', max: 1, per: 1, costBase: 250, desc: () => '祝福多一張可選' },
-    headStart: { icon: 'draft', name: '開局祝福', group: 'tools', max: 1, per: 1, costBase: 150, desc: () => '開局先選一次祝福' },
+    // 多一張卡、開局祝福：150、250 時只買這一項就多撐 3 波多（每 100 結晶 2.2、1.3，中位數 0.4），買的順序也排在最前面
+    extraChoice: { icon: 'extraChoice', name: '多一張卡', group: 'tools', max: 1, per: 1, costBase: 500, desc: () => '祝福多一張可選' },
+    headStart: { icon: 'draft', name: '開局祝福', group: 'tools', max: 1, per: 1, costBase: 400, desc: () => '開局先選一次祝福' },
 };
 // 強化表換過兩次，舊存檔買過、新表沒有的都照當時的價錢退還結晶：
 // v2 數值類改成百分比、加了傷害與復活（整張表重買）；v3「軍團體魄」移到各職業的專精（只退那一項）；
