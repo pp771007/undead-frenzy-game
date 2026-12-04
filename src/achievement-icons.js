@@ -369,7 +369,6 @@ Object.assign(ACHV_ICON_BODIES, {
     elf_speed20: `<path d="M8 32 C20 10 44 10 56 32 C44 54 20 54 8 32 Z" fill="#b2ebf2"/>${at(32, 32, 0.9, ARROW(48, '#00897b'), 180)}${sparks([[54, 8, 5], [10, 54, 4]], C.white)}`,
     elf_res_parthian: `${at(40, 32, 1, BOW('#8d6e63'))}${at(24, 32, 0.9, ARROW(40, '#80cbc4'), 180)}<path d="M40 56 C48 52 54 44 56 36" stroke="#80cbc4" stroke-width="3" stroke-dasharray="4 3"/>`,
     elf_res_longbow: `${at(20, 32, 1.15, BOW())}${at(42, 32, 0.9, ARROW(36))}<circle cx="56" cy="32" r="6" fill="${C.red}" stroke-width="2.5"/>`,
-    elf_res_elemental: `${[['#ff7043', -18], ['#4fc3f7', 0], ['#fff176', 18]].map(([c, o]) => at(32, 32 + o, 0.85, ARROW(46, c))).join('')}`,
     elf_res_trapper: `<ellipse cx="32" cy="48" rx="26" ry="8" fill="#5d4037"/><path d="M8 46 C8 22 56 22 56 46" stroke-width="8"/><path d="M8 46 C8 22 56 22 56 46" stroke="#90a4ae" stroke-width="4"/>${sparks([[32, 12, 6]], '#ff7043')}`,
     elf_res_wildfriends: `<path d="M4 50 L60 50" stroke="#8d6e63" stroke-width="4"/>${[[14, 40], [32, 34], [50, 40]].map(([x, y]) => `<path d="M${x - 8} ${y + 8} L${x - 8} ${y} C${x - 8} ${y - 8} ${x + 8} ${y - 8} ${x + 8} ${y} L${x + 8} ${y + 8} Z" fill="#bcaaa4"/><path d="M${x - 5} ${y - 6} L${x - 9} ${y - 16} M${x + 5} ${y - 6} L${x + 9} ${y - 16}" stroke="#8d6e63" stroke-width="3"/>`).join('')}`,
     elf_backKills: `${at(30, 32, 1, ARROW(50, '#80cbc4'), 180)}${at(54, 22, 0.3, P.skull())}${at(54, 44, 0.3, P.skull())}${at(10, 50, 0.3, P.skull())}`,
