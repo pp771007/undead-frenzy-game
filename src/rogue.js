@@ -11,7 +11,7 @@ import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
-import { camera, inView, view } from './view.js';
+import { camera, inView, spriteCache, view } from './view.js';
 import { distanceSq, formatNumberK } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
@@ -328,7 +328,7 @@ function newRogueState() {
     return { targets: [], markT: 0, trashValue: 0, knifeT: 0, hideT: 0, hideMax: 1, slipT: 0, slipMax: 1, afterimages: [], lost: [], panicT: 0, ambush: false,
         smokes: [], smokeBombT: SMOKE.first, smokeIn: null, smokeStrikeT: 0, strikeFresh: false, chainSmoked: false, decoys: [],
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0,
-        flyKnives: [], guardT: 0, bound: [], dazed: [], waveTargets: 0, intelBonus: false };
+        flyKnives: [], guardT: 0, bound: [], dazed: [], waveTargets: 0, intelBonus: false, wisps: [], smokeBolts: [], wispT: 0 };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
 function isBoss(m) { return m instanceof BossMonster; }
@@ -429,6 +429,7 @@ function rogueUpdate(dt) {
     if (schoolLearned('venomschool')) updateTrail(p);
     else r.trail.length = 0;
     updateSmoke(dt, p);
+    updateWisps(dt, p);
     updateFlyKnives(dt);
     if (bl('fidai') && (slipping() || smokeAt(p.pos))) fidaiSlash(p);
     for (const list of [r.bound, r.dazed]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].m.isAlive || list[i].until <= worldTime) list.splice(i, 1);
@@ -531,6 +532,31 @@ SHAPE_SPRITES.shadowKnife = {
     },
 };
 const SHADOW_KNIFE_BOLT = { projectileSpeed: 480, projectileRadius: 3, projectileColor: '#B39DDB', boltStyle: 'shadowKnife' };
+// 煙刃：煙中殺丟出去的刀。刀身煙灰、刀柄纏灰布，刀背捲著一縷白煙
+SHAPE_SPRITES.smokeKnife = {
+    len: 24, wid: 10, spin: 4, streak: 18, streakColor: '#CFD8DC',
+    draw(g) {
+        g.lineWidth = 1.6; g.strokeStyle = SHAPE_OUTLINE;
+        g.fillStyle = '#37474F';
+        g.beginPath(); g.rect(-8, -1.6, 6, 3.2); g.fill(); g.stroke();
+        g.strokeStyle = '#B0BEC5'; g.lineWidth = 0.9;
+        for (const x of [-6.5, -4.8, -3.1]) { g.beginPath(); g.moveTo(x, -1.6); g.lineTo(x + 0.8, 1.6); g.stroke(); }
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+        g.beginPath(); g.arc(-9.6, 0, 1.8, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#607D8B';
+        g.beginPath(); g.rect(-2.4, -3.2, 1.6, 6.4); g.fill(); g.stroke();
+        g.fillStyle = '#78909C';
+        g.beginPath(); g.moveTo(-0.8, -2.4); g.lineTo(8, -2.4); g.lineTo(11, 0); g.lineTo(8, 2.4); g.lineTo(-0.8, 2.4); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#ECEFF1'; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(0, 0.9); g.lineTo(8.5, 0.9); g.stroke();
+        // 從刀尖往後捲起的一縷煙：越往後越粗，尾巴捲一圈
+        for (const [col, lw] of [['rgba(38, 50, 56, 0.75)', 2.8], ['rgba(236, 239, 241, 0.95)', 1.5]]) {
+            g.strokeStyle = col; g.lineWidth = lw;
+            g.beginPath(); g.moveTo(9.5, -1.2); g.bezierCurveTo(6, -4.5, 1, -2.5, -2.5, -4.6); g.bezierCurveTo(-5.5, -6.4, -7.5, -4, -5.6, -3); g.stroke();
+        }
+    },
+};
+const SMOKE_KNIFE_BOLT = { projectileSpeed: 520, projectileRadius: 3, projectileColor: '#CFD8DC', boltStyle: 'smokeKnife' };
 const GOLD_KNIFE_BOLT = { projectileSpeed: 560, projectileRadius: 3, projectileColor: '#FFD740', boltStyle: 'goldKnife' };
 
 const rogueTargets = [];
@@ -575,8 +601,10 @@ function rogueKnives(p, dt) {
         const pr = getProjectileFromPool();
         // 同一隻分到第二把以上：出手點往兩側錯開，看得出是好幾把
         const side = lap ? (lap % 2 ? 1 : -1) * Math.ceil(lap / 2) * KNIFE_SPREAD : 0, ang = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
-        pr.init(p.pos.x - Math.sin(ang) * side, p.pos.y - 6 + Math.cos(ang) * side, t, ROGUE_KNIFE, dmg, owner, inSmoke ? bl('smokeKnife') : 0, false);
+        // 煙中殺的刀是煙刃：刀身煙灰、沿路拖一道煙（updateWisps），看得出哪幾把是煙中殺
+        pr.init(p.pos.x - Math.sin(ang) * side, p.pos.y - 6 + Math.cos(ang) * side, t, strike ? SMOKE_KNIFE_BOLT : ROGUE_KNIFE, dmg, owner, inSmoke ? bl('smokeKnife') : 0, false);
         gameState.projectiles.push(pr);
+        if (strike) r.smokeBolts.push(pr);
     }
     if (strike && r.strikeFresh) {
         r.strikeFresh = false;
@@ -898,7 +926,15 @@ function updateSmoke(dt, p) {
     // 走出煙：那團還在（不是散掉），就給一輪煙中殺；金蟬脫殼在原地留斗篷
     const cur = smokeAt(p.pos);
     if (!cur && r.smokeIn && r.smokeIn.life > 0 && r.smokes.includes(r.smokeIn)) {
-        if (schoolLearned('smoke')) { r.smokeStrikeT = SMOKE.strikeKeep + schoolGrowthFlat('strikeTime'); r.strikeFresh = true; r.chainSmoked = false; }
+        if (schoolLearned('smoke')) {
+            r.smokeStrikeT = SMOKE.strikeKeep + schoolGrowthFlat('strikeTime'); r.strikeFresh = true; r.chainSmoked = false;
+            // 衝出煙的那一下：身上帶出一圈煙往外甩
+            const pal = r.smokeIn.toxic ? 'toxic' : 'grey';
+            for (let i = 0; i < STRIKE_BURST_WISPS; i++) {
+                const a = i / STRIKE_BURST_WISPS * Math.PI * 2;
+                addWisp(p.pos.x, p.pos.y, Math.cos(a) * 70, Math.sin(a) * 40 - 10, 16, 0.6, pal);
+            }
+        }
         if (rareLv('smoke') >= 1) dropDecoy(p.pos);
     }
     r.smokeIn = cur;
@@ -1290,15 +1326,36 @@ class CageEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 煙霧彈炸開：一圈煙往外翻滾鼓出來，地上一圈衝擊波
+// 煙霧彈炸開：一下白光，煙球往外噴、地上揚起一圈塵、幾點火星飛出去（煙團本身同時從中心長出來，見 drawSmokeCloud）
+const POP_PUFFS = 10, POP_SPARKS = 8;
 class SmokePopEffect extends TimedEffect {
-    constructor(pos, R, toxic) { super(pos, 0.4); this.R = R; this.toxic = toxic; }
+    constructor(pos, R, toxic) { super(pos, 0.55); this.R = R; this.pal = toxic ? 'toxic' : 'grey'; this.seed = Math.random() * 10; }
     draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos, r = this.R * (0.3 + 0.9 * k);
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.R, out = 1 - (1 - k) ** 3;
         ctx.save();
-        ctx.globalAlpha = 1 - k;
-        ctx.strokeStyle = this.toxic ? POISON_GREEN : '#ECEFF1'; ctx.lineWidth = 4 * (1 - k) + 1;
-        ctx.beginPath(); ctx.ellipse(x, y + 6, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        if (k < 0.3) {
+            const f = 1 - k / 0.3, g = R * (0.6 + 0.8 * k);
+            ctx.globalAlpha = f;
+            ctx.drawImage(getGlowSprite(this.pal === 'toxic' ? '#DCEDC8' : '#FFF8E1'), x - g, y - g * 0.8, g * 2, g * 1.6);
+        }
+        const ring = R * (0.35 + 1.05 * out);
+        for (const [col, lw] of [['rgba(38, 50, 56, 0.55)', 9], ['rgba(207, 216, 220, 0.8)', 3.5]]) {
+            ctx.globalAlpha = (1 - k) * 0.9;
+            ctx.strokeStyle = col; ctx.lineWidth = lw * (1 - k) + 1;
+            ctx.beginPath(); ctx.ellipse(x, y + 8, ring, ring * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.lineCap = 'round';
+        for (let i = 0; i < POP_SPARKS; i++) {
+            const a = this.seed + i / POP_SPARKS * Math.PI * 2, d = R * (0.2 + 1.25 * out), dx = Math.cos(a), dy = Math.sin(a) * 0.6;
+            ctx.globalAlpha = (1 - k) * 0.95;
+            ctx.strokeStyle = '#FFE082'; ctx.lineWidth = 2.4 * (1 - k) + 0.6;
+            ctx.beginPath(); ctx.moveTo(x + dx * (d - 9), y + dy * (d - 9) - 6); ctx.lineTo(x + dx * d, y + dy * d - 6); ctx.stroke();
+        }
+        for (let i = 0; i < POP_PUFFS; i++) {
+            const a = this.seed * 2 + i / POP_PUFFS * Math.PI * 2, d = R * (0.1 + 0.95 * out), sz = R * (0.38 + 0.12 * (i % 3)) * (1 - 0.35 * k);
+            ctx.globalAlpha = (1 - k) ** 1.4;
+            ctx.drawImage(smokePuff(this.pal, i % PUFF_VARIANTS), x + Math.cos(a) * d - sz / 2, y + Math.sin(a) * d * 0.55 - sz / 2 - out * 10, sz, sz * PUFF_SQUASH);
+        }
         ctx.restore();
     }
 }
@@ -1409,8 +1466,28 @@ class NightParadeEffect extends TimedEffect {
 
 // ---------- 畫面：隱身、伏擊、目標、煙、毒跡、斗篷 ----------
 // 腳下：外圈淡紫的倒數環（怪還要多久才找回你，一眼看得到）；隱身時再墊一灘暗影。畫在主角身體之前
+// 煙中殺：兩條煙帶繞著腰轉，頭粗尾細、越往後越淡；轉到身後的那半畫在刺客下面（front=false），轉到身前的畫在上面
+const STRIKE_COIL_STEP = 0.16, STRIKE_COIL_R = 22, STRIKE_COIL_SIZE = 15;
+function drawStrikeCoil(ctx, p, front) {
+    const r = rogueState();
+    if (r.smokeStrikeT <= 0) return;
+    ctx.save();
+    const fade = Math.min(1, r.smokeStrikeT / 0.3), y0 = p.pos.y + p.imageHeight * 0.12;
+    for (let i = 0; i < 2; i++) {
+        for (let j = STRIKE_COIL_PUFFS - 1; j >= 0; j--) {
+            const a = worldTime * 6 + i * Math.PI - j * STRIKE_COIL_STEP;
+            if ((Math.sin(a) > 0) !== front) continue;
+            const t = j / STRIKE_COIL_PUFFS, sz = STRIKE_COIL_SIZE * (1 - 0.6 * t);
+            const px = p.pos.x + Math.cos(a) * STRIKE_COIL_R, py = y0 + Math.sin(a) * 9 - j * 1.2;
+            ctx.globalAlpha = fade * 0.9 * (1 - t);
+            ctx.drawImage(smokePuff('grey', (i + j) % PUFF_VARIANTS), px - sz / 2, py - sz / 2, sz, sz * PUFF_SQUASH);
+        }
+    }
+    ctx.restore();
+}
 function drawRogueStealthGround(ctx, p) {
     const r = rogueState();
+    drawStrikeCoil(ctx, p, false);
     if (!slipping()) return;
     const x = p.pos.x, y = p.pos.y + p.imageHeight * 0.32, R = 24;
     ctx.save();
@@ -1436,18 +1513,7 @@ function drawRogueHud(ctx, p) {
         ctx.drawImage(getGlowSprite('#7E57C2'), p.pos.x - 34, p.pos.y - 38, 68, 68);
         ctx.restore();
     }
-    if (r.smokeStrikeT > 0) {
-        ctx.save();
-        ctx.lineCap = 'round';
-        for (let i = 0; i < 2; i++) {
-            const a = worldTime * 6 + i * Math.PI;
-            for (const [col, lw] of [['rgba(38,50,56,0.7)', 7], ['#ECEFF1', 3.5]]) {
-                ctx.strokeStyle = col; ctx.lineWidth = lw;
-                ctx.beginPath(); ctx.ellipse(p.pos.x, p.pos.y - 4, 22, 10, 0, a, a + 1.8); ctx.stroke();
-            }
-        }
-        ctx.restore();
-    }
+    drawStrikeCoil(ctx, p, true);
     if (!r.ambush) return;
     const t = r.targets.find(m => m.isAlive);
     if (slipping() && t) {
@@ -1469,30 +1535,113 @@ function drawRogueHud(ctx, p) {
         ctx.restore();
     }
 }
-// 一團煙：七坨煙繞著中心慢慢翻滾、呼吸，三層（深描邊、灰、亮面）疊出立體；毒煙是綠的。快散的時候變淡。
-// 整團畫在地上（怪和刺客的下面，看得到誰在煙裡），上面再蓋一層 SMOKE_HAZE 的薄霧，站在煙裡的東西像被煙罩著
-const SMOKE_HAZE = 0.22;
-const SMOKE_PUFFS = 7;
-const SMOKE_GREY = ['rgba(55, 71, 79, 0.55)', 'rgba(144, 164, 174, 0.55)', 'rgba(236, 239, 241, 0.5)'];
-const SMOKE_TOXIC = ['rgba(51, 105, 30, 0.55)', 'rgba(156, 204, 101, 0.5)', 'rgba(220, 237, 200, 0.45)'];
-function drawSmokeCloud(ctx, s, R, alpha) {
-    const k = s.life / s.max, fade = Math.min(1, s.life / 0.6, (s.max - s.life) / 0.15 + 0.3), cols = s.toxic ? SMOKE_TOXIC : SMOKE_GREY;
-    ctx.save();
-    ctx.globalAlpha = fade * alpha;
-    for (let layer = 0; layer < 3; layer++) {
-        ctx.fillStyle = cols[layer];
-        const sc = [1.12, 1, 0.55][layer], lift = layer === 2 ? -R * 0.12 : 0;
-        ctx.beginPath();
-        for (let i = 0; i <= SMOKE_PUFFS; i++) {
-            const center = i === SMOKE_PUFFS, a = s.seed + i / SMOKE_PUFFS * Math.PI * 2 + worldTime * 0.25;
-            const d = center ? 0 : R * 0.55, br = 1 + 0.08 * Math.sin(worldTime * 2 + i * 1.7 + s.seed);
-            const px = s.x + Math.cos(a) * d, py = s.y + Math.sin(a) * d * 0.6 + lift - (1 - k) * 8;
-            const pr = R * (center ? 0.55 : 0.42) * br * sc;
-            ctx.moveTo(px + pr, py); ctx.arc(px, py, pr, 0, Math.PI * 2);
+// ---------- 煙的畫法 ----------
+// 一顆煙球：幾個軟邊圓疊成一團，每個圓左上亮、右下暗、邊緣漸淡到透明；重疊處前一個的暗邊壓在後一個的亮面上，疊出翻捲的皺褶。
+// 事先畫好幾種形狀（每格只貼圖）；毒煙是綠的
+const PUFF_PX = 96, PUFF_VARIANTS = 4, PUFF_LUMPS = 5, PUFF_SQUASH = 0.85;
+const PUFF_PALETTES = { grey: ['#F5F7F8', '#A7B4BA', '#4F616B'], toxic: ['#F1F8E9', '#9CCC65', '#33691E'] };
+const puffCache = spriteCache();
+function hexAlpha(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+function smokePuff(pal, v) {
+    const key = pal + v;
+    return puffCache.get(key) || puffCache.canvas(key, PUFF_PX, PUFF_PX, g => {
+        const [hi, mid, lo] = PUFF_PALETTES[pal], c = PUFF_PX / 2;
+        const lumps = [];
+        for (let i = 1; i < PUFF_LUMPS; i++) {
+            const a = (i / (PUFF_LUMPS - 1) + smokeRand(v, i, 1) * 0.3) * Math.PI * 2;
+            lumps.push([Math.cos(a) * 0.36, Math.sin(a) * 0.28, 0.38 + smokeRand(v, i, 2) * 0.14]);
         }
-        ctx.fill();
+        // 上面的先畫、下面的壓上去：光從上方來，下緣的暗邊才會蓋在上面那坨的亮面上
+        lumps.sort((p, q) => p[1] - q[1]);
+        lumps.push([0, -0.04, 0.6]);
+        for (const [ox, oy, rr] of lumps) {
+            const x = c + ox * c, y = c + oy * c, R = rr * c;
+            const gr = g.createRadialGradient(x - R * 0.35, y - R * 0.45, R * 0.05, x, y, R);
+            gr.addColorStop(0, hexAlpha(hi, 1));
+            gr.addColorStop(0.45, hexAlpha(mid, 0.95));
+            gr.addColorStop(0.8, hexAlpha(lo, 0.8));
+            gr.addColorStop(1, hexAlpha(lo, 0));
+            g.fillStyle = gr;
+            g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
+        }
+    });
+}
+// 0～1 的固定亂數：同一團煙每格算出同一個佈局
+function smokeRand(seed, i, k) {
+    const x = Math.sin(seed * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453;
+    return x - Math.floor(x);
+}
+// 一團煙：十幾顆煙球各自從底部冒出、往上翻、長大、淡掉，再從底部補上（錯開時間，整團一直在湧），
+// 邊緣幾縷煙捲著往外散；地上一圈陰影。炸開時從中心長出來，快散時每顆各自往上飄、往外散開。
+// 整團畫在地上（怪和刺客的下面，看得到誰在煙裡），上面再蓋一層 SMOKE_HAZE 的薄霧（haze），站在煙裡的東西像被煙罩著
+const SMOKE_HAZE = 0.22;
+const SMOKE_BODY_PUFFS = 16, SMOKE_WISPS = 6, SMOKE_CHURN = 0.3, SMOKE_BIRTH = 0.45, SMOKE_DIE = 0.9;
+const smokeDraw = [];
+function drawSmokeCloud(ctx, s, R, alpha, haze) {
+    const pal = s.toxic ? 'toxic' : 'grey', age = s.max - s.life;
+    const born = 1 - (1 - Math.min(1, age / SMOKE_BIRTH)) ** 3, die = Math.max(0, 1 - s.life / SMOKE_DIE), keep = 1 - die;
+    ctx.save();
+    if (!haze) {
+        ctx.globalAlpha = 0.5 * alpha * born * keep;
+        ctx.drawImage(getGlowSprite('#000000'), s.x - R * 1.25, s.y - R * 0.3, R * 2.5, R * 0.95);
+        for (let j = 0; j < SMOKE_WISPS; j++) {
+            const q = (worldTime * 0.45 + smokeRand(s.seed, j, 5)) % 1, th = smokeRand(s.seed, j, 6) * Math.PI * 2 + q * 1.2;
+            const d = R * (0.7 + 0.6 * q), sz = R * 0.34 * (0.7 + 0.9 * q);
+            ctx.globalAlpha = alpha * born * keep * (1 - q) * 0.75;
+            ctx.drawImage(smokePuff(pal, j % PUFF_VARIANTS), s.x + Math.cos(th) * d - sz / 2, s.y + Math.sin(th) * d * 0.55 - q * R * 0.5 - sz / 2, sz, sz * PUFF_SQUASH);
+        }
+    }
+    smokeDraw.length = 0;
+    for (let i = 0; i < SMOKE_BODY_PUFFS; i++) {
+        const ph = (worldTime * SMOKE_CHURN + smokeRand(s.seed, i, 4)) % 1;
+        const a = smokeRand(s.seed, i, 1) * Math.PI * 2 + worldTime * 0.18 * (i % 2 ? 1 : -1);
+        const d = Math.sqrt(smokeRand(s.seed, i, 2)) * R * 0.62 * (0.25 + 0.75 * born) * (1 + 0.5 * die);
+        const sz = R * (0.6 + 0.3 * smokeRand(s.seed, i, 3)) * (0.85 + 0.35 * ph) * (0.5 + 0.5 * born) * (1 + 0.3 * die);
+        smokeDraw.push({
+            x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d * 0.55 - ph * R * 0.3 - die * R * 0.4,
+            sz, a: Math.min(1, ph / 0.2, (1 - ph) / 0.3), v: i % PUFF_VARIANTS,
+        });
+    }
+    smokeDraw.sort((p, q) => p.y - q.y);
+    for (const b of smokeDraw) {
+        ctx.globalAlpha = alpha * b.a * keep * Math.min(1, 0.4 + born);
+        ctx.drawImage(smokePuff(pal, b.v), b.x - b.sz / 2, b.y - b.sz / 2, b.sz, b.sz * PUFF_SQUASH);
     }
     ctx.restore();
+}
+// 飄散的小煙（衝出煙時甩出去的、煙中殺時腳下拖的、煙刃沿路拖的）：越飄越大、越淡、慢慢往上
+const WISP_CAP = 160, WISP_DRAG = 3, WISP_RISE = 18, STRIKE_BURST_WISPS = 10, STRIKE_COIL_PUFFS = 14;
+const STRIKE_TRAIL_EVERY = 0.05, BOLT_WISP_RATE = 45;
+function addWisp(x, y, vx, vy, size, life, pal) {
+    const r = rogueState();
+    if (r.wisps.length >= WISP_CAP) return;
+    r.wisps.push({ x, y, vx, vy, size, life, max: life, v: (Math.random() * PUFF_VARIANTS) | 0, pal });
+}
+function updateWisps(dt, p) {
+    const r = rogueState();
+    for (let i = r.wisps.length - 1; i >= 0; i--) {
+        const w = r.wisps[i];
+        w.life -= dt;
+        if (w.life <= 0) { r.wisps.splice(i, 1); continue; }
+        const drag = Math.max(0, 1 - WISP_DRAG * dt);
+        w.vx *= drag; w.vy = w.vy * drag - WISP_RISE * dt;
+        w.x += w.vx * dt; w.y += w.vy * dt;
+    }
+    // 煙中殺時腳下拖一道煙
+    if (r.smokeStrikeT > 0) {
+        r.wispT -= dt;
+        if (r.wispT <= 0) { r.wispT = STRIKE_TRAIL_EVERY; addWisp(p.pos.x + (Math.random() - 0.5) * 10, p.pos.y + 10, (Math.random() - 0.5) * 20, -8, 13, 0.7, 'grey'); }
+    }
+    r.smokeBolts = r.smokeBolts.filter(b => b.isAlive && b.style === 'smokeKnife');
+    for (const b of r.smokeBolts) if (Math.random() < dt * BOLT_WISP_RATE) addWisp(b.pos.x, b.pos.y, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, 9, 0.45, 'grey');
+}
+function drawWisp(ctx, w) {
+    const k = w.life / w.max, sz = w.size * (1.7 - 0.7 * k);
+    ctx.globalAlpha = 0.7 * k;
+    ctx.drawImage(smokePuff(w.pal, w.v), w.x - sz / 2, w.y - sz / 2, sz, sz * PUFF_SQUASH);
 }
 // 金蟬脫殼：一件空的兜帽斗篷站在原地（兜帽裡一片黑），胸口趴著一隻金蟬，快消失時變淡
 function drawDecoy(ctx, d) {
@@ -1620,7 +1769,10 @@ function drawLostMark(ctx, m) {
 }
 function drawRogueWorld(ctx) {
     const r = rogueState(), R = smokeRadius();
-    for (const s of r.smokes) if (inView(s)) drawSmokeCloud(ctx, s, R, SMOKE_HAZE);
+    for (const s of r.smokes) if (inView(s)) drawSmokeCloud(ctx, s, R, SMOKE_HAZE, true);
+    ctx.save();
+    for (const w of r.wisps) if (inView(w)) drawWisp(ctx, w);
+    ctx.restore();
     for (const b of r.bound) if (inView(b.m.pos)) drawBind(ctx, b);
     // 目標頭上的金色準星
     for (const t of r.targets) {
