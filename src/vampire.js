@@ -44,7 +44,7 @@ const VAMPIRE = {
     sunBurn: 0.005, sunFloor: 0.4, dayMult: 0.8, nightMult: 1.25,
     // 轉化：打倒的怪站起來的機率（入夜 ×nightConvert）；眷屬上限看眷屬卡（UNIT_TYPES.Thrall.card）
     convertChance: 0.08, nightConvert: 1.5, convertRange: 170,
-    // 血月（月夜派第一張學會）：立刻入夜 duration 秒，全軍狂暴、飛刃吸血 ×leechMult、飛刃與撕咬傷害 ×heroMult
+    // 血月（月夜派的招式卡）：立刻入夜 duration 秒，全軍狂暴、飛刃吸血 ×leechMult、飛刃與撕咬傷害 ×heroMult
     bloodMoon: { cooldown: 20, duration: 10, leechMult: 3, heroMult: 3 },
 };
 
@@ -79,11 +79,8 @@ CONFIG.bloodBat = {
     ...THRALL_COMMON, type: 'BloodBat', imageName: 'blood_bat', color: '#9575CD', radius: 9, imgScaleMultiplier: 3.6,
     baseHealth: 140, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
 };
-// 血爆（血魔法第一張學會）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
+// 血爆（血魔法的招式卡）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
 const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, missingBonus: 2.5 };
-// 血爆對首領：跟屍爆一樣是「一下炸開」，直接削護甲（血爆傷害 × bossShred，不吃每秒削護甲的上限）。
-// 吃上限的話每 3.5 秒一下的大傷害幾乎都被護甲吞掉，點滿專心血魔法撐得過最後一波卻常打不死最後一隻首領（4/8，輸的全是時間到）；×2 還是 4/8，×5 時 7/8、亂選 0/12
-const BLOOD_BURST_BOSS_SHRED = 5;
 
 const BAT_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
@@ -114,7 +111,12 @@ const BAT_THREAD_CHANCE = 0.2;
 // 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜時暈多遠、幾秒、每張多幾秒）
 // 倒下的眷屬記幾隻（喚回時從最近倒下的開始）
 const FALLEN_KEEP = 60;
-const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 50, VW_BITE_DAMAGE = 110;
+// 撕咬吸血寫在撕咬卡上（VW_BITE_LEECH，加在飛刃吸血上面）：月夜要貼著怪打，後期史萊姆堆裡每秒掉的血比飛刃吸回來的多
+const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 50, VW_BITE_DAMAGE = 160, VW_BITE_LEECH = 0.4;
+// 一口咬幾隻：第一張 VW_BITE_FIRST、之後每張多 VW_BITE_MORE。月夜身邊沒有兵、只有自己貼著怪咬，
+// 一張一隻（最多 4 隻）的時候後期一波 140 隻圍上來，1.5 秒被六十幾下打死（自動遊玩錄影、BURST 量的），咬得越多吸得越多
+const VW_BITE_FIRST = 3, VW_BITE_MORE = 2;
+function biteCount() { return bl('vwBite') ? VW_BITE_FIRST + (bl('vwBite') - 1) * VW_BITE_MORE : 0; }
 // 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
 const MONSTER_REACH = 30;
 const NIGHT_HOWL = { radius: 160, time: 0.6, per: 0.3 };
@@ -130,9 +132,6 @@ Object.assign(GROWTH_KINDS, {
     bladePower: { compound: true, text: () => `飛刃傷害 +${pct(SUMMON_STAT_STEP)}（跟月夜取高的）` },
     nightPower: { compound: true, text: () => `飛刃、撕咬傷害 +${pct(SUMMON_STAT_STEP)}（飛刃跟血魔法取高的）` },
     nightLen: { text: v => `黑夜 +${v} 秒` },
-    biteLeech: { text: v => `撕咬吸血 +${pct(v)}` },
-    burstLeech: { text: v => `血爆傷害的 ${pct(v)} 回到你身上` },
-    nightGuard: { text: v => `入夜後受傷 -${pct(v)}` },
 });
 
 // ---------- 四個流派：各 5 種 20 張（SCHOOL_SLOTS），一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
@@ -144,7 +143,9 @@ Object.assign(SCHOOLS, {
     night: { name: '月夜', icon: 'moon', color: '#B39DDB', rareFx: [{ name: '永生', desc: '每局可以從棺木復活一次' }] },
 });
 Object.assign(BLESSINGS, {
-    bmRate: { school: 'bloodmagic', name: '脈動', max: 4, per: 0.1, desc: b => `血爆間隔 -${pct(b.per)}` },
+    // 裂甲：血爆跟屍爆一樣是「一下炸開」，炸到首領直接削護甲（血爆傷害 × 這張的倍數，不吃每秒削護甲的上限）。
+    // 吃上限的話每 3.5 秒一下的大傷害幾乎都被護甲吞掉，點滿專心血魔法撐得過最後一波卻常打不死最後一隻首領（4/8，輸的全是時間到）；4 張 ×5 時 7/8、亂選 0/12
+    burstPierce: { school: 'bloodmagic', name: '裂甲', max: 4, per: 2.25, desc: b => bl('burstPierce') ? `炸掉的護甲再多血爆傷害的 ${b.per} 倍` : `血爆炸到首領時，直接炸掉血爆傷害 ${b.per} 倍的護甲` },
     bmLeech: { school: 'bloodmagic', name: '回流', max: 4, per: 0.05, desc: b => `血爆傷害的 ${pct(b.per)} 回到你身上` },
     bmBlade: { school: 'bloodmagic', name: '血刃', max: 4, per: 1, desc: b => `飛刃每次多射 ${b.per} 把（先射不同的怪）` },
     bmPool: { school: 'bloodmagic', name: '血沼', max: 4, per: BLOOD_POOL.per,
@@ -166,9 +167,10 @@ Object.assign(BLESSINGS, {
     batMist: { school: 'bats', name: '血霧', max: 5, per: BAT_MIST.per,
         desc: b => bl('batMist') ? `血霧多留 ${b.per} 秒` : `蝙蝠倒下時化成一團血霧 ${BAT_MIST.time} 秒，霧裡的怪慢 ${pct(BAT_MIST.slow)}`,
         totalDesc: () => `蝙蝠倒下時化成一團血霧 ${batMistTime()} 秒` },
-    vwBite: { school: 'night', name: '撕咬', max: 4, per: 1, desc: () => bl('vwBite') ? '撕咬多咬 1 隻' : `你每 ${VW_BITE_EVERY} 秒咬一口貼身的怪（吸血）`,
-        totalDesc: () => `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${bl('vwBite')} 隻怪` },
-    vwSpeed: { school: 'night', name: '狼步', max: 4, per: 0.08, desc: b => `你的移速 +${pct(b.per)}` },
+    vwBite: { school: 'night', name: '撕咬', max: 4, per: VW_BITE_MORE, desc: () => bl('vwBite') ? `撕咬多咬 ${VW_BITE_MORE} 隻` : `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${VW_BITE_FIRST} 隻怪，吸回傷害的 ${pct(VW_BITE_LEECH)}`,
+        totalDesc: () => `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${biteCount()} 隻怪` },
+    // 夜之軀：沒有它時點滿專心月夜 2/8，後期一波掉好幾條血條、補不回來（4 張 ×8% 左右時 6/8）
+    nightGuard: { school: 'night', name: '夜之軀', max: 4, per: 0.13, desc: b => bl('nightGuard') ? `入夜後受傷再 -${pct(b.per)}` : `入夜後你受的傷 -${pct(b.per)}` },
     mistForm: { school: 'night', name: '霧化', max: 4, per: 0.06, desc: b => `${pct(b.per)} 機率化成霧閃過攻擊` },
     nightHowl: { school: 'night', name: '狼嚎', max: 4, per: NIGHT_HOWL.per,
         desc: b => bl('nightHowl') ? `暈的時間多 ${b.per} 秒` : `入夜那一刻嚎一聲，身邊的小怪暈 ${NIGHT_HOWL.time} 秒`,
@@ -224,19 +226,18 @@ CLASSES.vampire = {
     // 成長全看卡片（同亡靈法師）：開局只有飛刃，開打前先選一張卡；眷屬、蝙蝠是那一派的卡帶的
     cardGrowth: true,
     startCards: [],
-    // 血月是月夜派的招式：月夜第一張學會；血爆是血魔法第一張學會
+    // 血月是月夜派的招式卡；血爆是血魔法的招式卡（見 buildSkillBlessings）
     cards: ['Thrall', 'BloodBat'], schools: ['bloodmagic', 'kin', 'bats', 'night', 'soul'], ultSchool: 'night',
     schoolLearn: {
-        bloodmagic: { name: '血爆', text: `每 ${BLOOD_BURST.interval} 秒花 ${pct(BLOOD_BURST.hpCost)} 的血炸開身邊，血越少越痛` },
+        bloodmagic: { name: '血爆', icon: 'bloodBurst', text: `每 ${BLOOD_BURST.interval} 秒花 ${pct(BLOOD_BURST.hpCost)} 的血炸開身邊，血越少越痛` },
     },
     // 血魔法、月夜練的是吸血鬼自己：每張加血（升級不加血），傷害乘上去（飛刃兩派都乘：血魔法的血刃射的就是飛刃），再加一項看得見的（血爆變大、黑夜變長）
     schoolGrowth: {
         // 血魔法、月夜要貼著怪打：每張加的血比帶兵的派多
-        // 保命各派照自己的玩法給：血魔法靠血爆吸回來（站在怪堆裡越炸越回），月夜靠天黑（夜之軀：入夜受傷變少，黑夜也跟著卡變長）。
-        // 只靠加血時兩派點滿專心 3/8、2/8，後期一波掉好幾條血條、補不回來；夜之軀每張 2% 時月夜 6/8（1.5% 時 5/8）
-        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 40, burstLeech: 0.01 },
-        // 撕咬另外加吸血：月夜要貼著怪打，後期史萊姆堆裡每秒掉的血比飛刃吸回來的多，月夜 5 局 4 局死在 19～24 波
-        night: { nightPower: true, nightLen: 1, biteLeech: 0.025, maxHp: 40, nightGuard: 0.02 },
+        // 保命各派照自己的玩法給，做成卡：血魔法是回流（血爆吸血），月夜是夜之軀（入夜受傷變少）、撕咬（吸血）；黑夜也跟著卡變長。
+        // 只靠加血時兩派點滿專心 3/8、2/8，後期一波掉好幾條血條、補不回來
+        bloodmagic: { burstPower: true, bladePower: true, burstRadius: 0.05, maxHp: 40 },
+        night: { nightPower: true, nightLen: 1.5, maxHp: 40 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -270,11 +271,11 @@ CLASSES.vampire = {
         }
     },
     onBossKill: () => { if (!vampState().night) gameState.run.flags.vampDayBoss = true; },
-    heroSpeedMult: () => (1 + blessVal('vwSpeed')) * (moonWolfActive() ? MOONWOLF_SPEED : 1),
+    heroSpeedMult: () => moonWolfActive() ? MOONWOLF_SPEED : 1,
     onHeroOverheal: (over) => countessOverheal(over),
     heroDamageTakenMult: () => {
         if (Math.random() < blessVal('mistForm')) { const p = gameState.player; spawnFloatText(p.pos.x, p.pos.y - 30, '霧化', '#B39DDB', 12, 0.6, 'mistForm'); return 0; }
-        return (batGuard() ? 1 - BAT_GUARD_CUT : 1) * (vampState().night ? 1 - schoolGrowthFlat('nightGuard') : 1);
+        return (batGuard() ? 1 - BAT_GUARD_CUT : 1) * (vampState().night ? 1 - blessVal('nightGuard') : 1);
     },
     // 血湧：挨一下就有機率立刻血爆（不花血）
     onHeroHurt: () => {
@@ -409,7 +410,7 @@ function vampUpdate(dt) {
         if (bl('batStorm')) startBatStorm();
         if (bl('moonWolf')) { spawnFloatText(p.pos.x, p.pos.y - 60, '月狼', MOONWOLF_SILVER, 15, 1.2, 'moonWolf'); spawnParticles(p.pos.x, p.pos.y, MOONWOLF_SILVER, 20, 120, 0.6, 3); }
         if (bl('nightHowl')) nightHowl(p);
-        if (schoolGrowthFlat('nightGuard') > 0) introduceOnce('nightGuard', '夜之軀', '入夜後你受的傷變少，月夜的卡越多越少', '#B39DDB', 'night');
+        if (bl('nightGuard')) introduceOnce('nightGuard', '夜之軀', '入夜後你受的傷變少', '#B39DDB', 'night');
     }
     v.stormT = Math.max(0, v.stormT - dt);
     if (wasNight !== v.night) for (const s of gameState.summons) if (s.isAlive && (s instanceof Thrall || s instanceof BloodBat)) s.refreshStats();
@@ -440,11 +441,11 @@ function vampBite(p, dt) {
     v.biteT = VW_BITE_EVERY;
     biteTargets.sort((a, b) => a.d - b.d);
     const dmg = VW_BITE_DAMAGE * schoolGrowthMult('nightPower') * heroNightMult();
-    for (let i = 0; i < Math.min(bl('vwBite'), biteTargets.length); i++) {
+    for (let i = 0; i < Math.min(biteCount(), biteTargets.length); i++) {
         const m = biteTargets[i].m;
         m.heroBlowAt = worldTime;
         m.takeDamage(dmg);
-        healHero(dmg * (bladeLeech() + schoolGrowthFlat('biteLeech')));
+        healHero(dmg * (bladeLeech() + VW_BITE_LEECH));
         const fx = getVisualEffectFromPool(SlashEffect);
         if (fx) { fx.init(p.pos, m.pos); gameState.visualEffects.push(fx); }
     }
@@ -647,7 +648,7 @@ function bloodBurst(p, dt) {
     if (v.burstT > 0) return;
     const radius = burstRadius();
     if (!monsterGrid.anyWithin(p.pos, radius)) return;
-    v.burstT = BLOOD_BURST.interval * (1 - blessVal('bmRate'));
+    v.burstT = BLOOD_BURST.interval;
     if (!bl('freeBlood')) p.currentHealth = Math.max(1, p.currentHealth - p.currentHealth * BLOOD_BURST.hpCost);
     heroBurst(p, radius);
 }
@@ -669,13 +670,13 @@ function heroBurst(p, radius) {
 }
 // 炸開一圈：血環擴到牠那裡才挨打（吸血也跟著那一下回）。血崩：炸死的怪原地再炸一圈，傷害一圈比一圈小
 function burstAt(center, radius, dmg) {
-    const c = { x: center.x, y: center.y }, rSq = radius * radius, leech = blessVal('bmLeech') + schoolGrowthFlat('burstLeech');
+    const c = { x: center.x, y: center.y }, rSq = radius * radius, leech = blessVal('bmLeech');
     monsterGrid.forEachInRadius(c, radius, m => {
         const dSq = distanceSq(m.pos, c);
         if (!m.isAlive || dSq > rSq) return;
         afterDelay(ringReach(Math.sqrt(dSq), radius, BLOOD_BURST_TIME, 1, BLOOD_BURST_RING_START), () => {
             if (!m.isAlive) return;
-            if (m instanceof BossMonster && m.armor > 0) m.shredArmor(dmg * BLOOD_BURST_BOSS_SHRED);
+            if (m instanceof BossMonster && m.armor > 0 && bl('burstPierce')) m.shredArmor(dmg * blessVal('burstPierce'));
             m.takeDamage(dmg);
             if (leech) healHero(dmg * leech);
             if (!m.isAlive && rareLv('bloodmagic') >= 1) burstAt(m.pos, burstRadius() * BURST_CHAIN.radius, dmg * BURST_CHAIN.mult);

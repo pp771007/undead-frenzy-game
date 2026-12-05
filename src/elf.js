@@ -38,9 +38,9 @@ const ELF = {
     backDot: 0, backMult: 2,
     // 移動中每秒回最大血量的 moveRegen（停下來就不回）：其他職業都有自己回血的辦法，精靈原本沒有，血量一波一波往下掉、到首領波只剩一半
     moveRegen: 0.004,
-    // 陷阱（陷阱派第一張學會）：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
-    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 100, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
-    // 箭雨（長弓派第一張學會）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
+    // 陷阱（陷阱派的招式卡）：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
+    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 125, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
+    // 箭雨（長弓派的招式卡）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
     rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 24 },
 };
 
@@ -83,14 +83,14 @@ Object.assign(SCHOOLS, {
 // 腳底抹油：回頭射打倒怪時移速加成撐幾秒；荊棘陷阱：每張多定幾秒；大陷阱：每放幾個陷阱出一個大的（每張少 1 個）、大多少、痛幾倍
 const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
 const TRAP_ROOT_PER = 0.3;
-const TRAP_BIG = { every: 6, scale: 1.6, mult: 4 };
+const TRAP_BIG = { every: 6, scale: 1.6, mult: 5 };
 // 誘餌：剛放下的陷阱把多遠的怪引過來（每張遠一截）、引多久
 const LURE_RADIUS = 90, LURE_PER = 30, LURE_TIME = 1;
 // 鹿鳴：每幾秒一群鹿踏過（第一張幾隻、每張多幾隻）；鷹擊：鷹撞到的小怪暈幾秒（每張多幾秒）
 const DEER_CALL = { every: 15, deer: 4, per: 2 };
 const HAWK_DIVE = { time: 0.5, per: 0.2 };
 Object.assign(BLESSINGS, {
-    // 長弓的「射得多、站得遠」長在長弓每一張卡上（schoolGrowth 的 arrowCount、farPower）：做成單張卡的話，
+    // 長弓的「射得多」長在長弓每一張卡上（schoolGrowth 的 arrowCount）：做成單張卡的話，
     // 亂選拿兩三張就有一樣的效果，專心別派的人點滿之後也會拿（自動遊玩：亂選禁掉齊射或遠距任一張都從 5/6 掉到 0/6）
     downpour: { school: 'longbow', name: '傾盆', max: 4, per: 2, desc: b => `箭雨每一陣多落 ${b.per} 支` },
     focusShot: { school: 'longbow', name: '連中', max: 4, per: 0.03, desc: b => bl('focusShot') ? `每支插著的箭再 +${pct(b.per)}` : `連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}；最多插長弓張數那麼多支（換目標就重來）` },
@@ -145,7 +145,6 @@ Object.assign(GROWTH_KINDS, {
     backArrow: { compound: true, text: () => `移動中射的箭傷害 +${pct(SUMMON_STAT_STEP)}（跟長弓、陷阱取高的）` },
     // 長弓幾張多射 1 支（arrowsPerShot）：只在這張剛好跨過去時寫，其他張不寫（不寫「多射 1/4 支」這種看不懂的數字）
     arrowCount: { text: v => { const f = schoolGrowthFlat('arrowCount'), now = arrowsPerShot(f), next = arrowsPerShot(f + v); return next > now ? `每次射 ${now}→${next} 支` : ''; } },
-    farPower: { text: v => `目標每遠 100，傷害 +${pct(v)}` },
 });
 // 每次射幾支：長弓的 arrowCount（每張 0.25）除以 ARROW_COUNT_STEP 再三次方，越後面的張數多得越快（12 張 2 支、15 張 3 支、17 張 4 支、20 張 6 支）。
 // 線性（每 4 張多 1 支）的話一半的長弓就有一半的箭，而多射的箭打帶跑、陷阱的箭也吃得到：亂選拿十張長弓勝率 75%（96 局統計），不到七張 24%；
@@ -171,16 +170,15 @@ Object.assign(UNIT_TYPES, {
 CLASSES.elf = {
     name: '精靈弓箭手', title: '風行者', portrait: 'elf_archer.webp', tagline: '邊退邊回頭射，停下來就變弱',
     unlock: 'win',
-    // 成長全看卡片（同亡靈法師）：開局只有弓，開打前先選一張卡；箭雨是長弓第一張學會、陷阱是陷阱第一張學會、夥伴是森林之友那一派的卡帶的
+    // 成長全看卡片（同亡靈法師）：開局只有弓，開打前先選一張卡；箭雨是長弓的招式卡、陷阱是陷阱的招式卡、夥伴是森林之友那一派的卡帶的
     cardGrowth: true,
     startCards: [],
     cards: ['Companion'], schools: ['longbow', 'parthian', 'trapper', 'wildfriends', 'soul'], ultSchool: 'longbow',
     schoolLearn: {
-        trapper: { name: '陷阱', text: `邊走邊在腳下放陷阱（最多 ${ELF.trap.max} 個）：爆炸、冰霜、荊棘輪流` },
+        trapper: { name: '陷阱', icon: 'trapper', text: `邊走邊在腳下放陷阱（最多 ${ELF.trap.max} 個）：爆炸、冰霜、荊棘輪流` },
     },
     schoolGrowth: {
-        // farPower 每張 0.03 時亂選拿十張長弓就 7/11 過關（不到七張 0/43），專心長弓 8/8、15 分鐘打完
-        longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10, arrowCount: 0.25, farPower: 0.02 },
+        longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10, arrowCount: 0.25 },
         parthian: { backArrow: true, backMult: true, maxHp: 10 },
         // 陷阱派的箭也跟著長：陷阱要怪踩上去才炸，首領不一定走過來，只靠陷阱的話首領波打不完
         trapper: { trapPower: true, trapArrow: true, trapRadius: 0.04, maxHp: 10 },
@@ -404,9 +402,7 @@ class Arrow extends TimedEffect {
     }
     strike(m) {
         let dmg = this.dmg;
-        // 遠距（長弓每張的 farPower）：每遠 100 加一截
-        const dist = Math.hypot(m.pos.x - this.from.x, m.pos.y - this.from.y);
-        dmg *= (1 + schoolGrowthFlat('farPower') * dist / 100) * focusMult(m);
+        dmg *= focusMult(m);
         if (bl('heartShot') && Math.random() < HEART_SHOT_CHANCE) {
             dmg *= HEART_SHOT_MULT;
             spawnParticles(m.pos.x, m.pos.y, HEART_SHOT_COLOR, 8, 110, 0.3, 2.5);

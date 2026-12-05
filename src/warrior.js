@@ -53,7 +53,7 @@ const WARRIOR = {
     rotateBelow: 0.4, rotateBackAbove: 0.85, rotateRegen: 0.06,
     // 老兵：累計擊殺到這些數字各升一星（老兵、精銳、百戰），每星血量與攻擊 +vetBonus
     vetKills: [8, 25, 60], vetBonus: 0.3, vetNames: ['老兵', '精銳', '百戰'],
-    // 狂怒（狂戰第一張學會）：失去 1% 血量 +ragePerHp、大劍每砍中一隻 +ragePerHit、士兵陣亡 +ragePerFallen；滿了自動狂怒
+    // 狂怒（狂戰的招式卡）：失去 1% 血量 +ragePerHp、大劍每砍中一隻 +ragePerHit、士兵陣亡 +ragePerFallen；滿了自動狂怒
     rageMax: 100, ragePerHp: 2.2, ragePerHit: 1, ragePerFallen: 6,
     berserkTime: 10, exhaustTime: 3,
     berserkSwingRate: 2, berserkTaken: 0.4, berserkSpeed: 1.15, berserkRange: 1.25,
@@ -199,10 +199,10 @@ function berserkDuration() { return WARRIOR.berserkTime + RAGE_TIME_PER * bl('ra
 const TAUNT_PULSE_EVERY = 3, TAUNT_PULSE_MAX = 2;
 // 龜甲陣：受傷打折、盾兵圍成一圈的半徑（人多就撐大一點）、戰士每秒回多少血
 const TURTLE = { taken: 0.7, ringR: 28, ringPer: 2, regen: 0.02 };
-// 並肩：戰士身邊 radius 內每一個長槍兵，戰士和那一圈裡的長槍兵受傷都再 ×per（方陣裡的人互相掩護）。長槍兵的數量跟著長槍方陣的卡長，
-// 專心的十幾支槍圍著受傷只剩三成上下，亂拿幾張的只少一點（×0.93：專心 6/8、亂選 1/12；×0.96 時專心 2/8）。長槍方陣是唯一一派戰士本人沒有保命手段的（盾牆有龜甲、弩陣在射程外、狂戰有狂怒），
-// 長槍兵自己頂在最前面又最先死光；沒有這條時點滿專心 2/8，多半兵先死光、戰士再被雜兵打死。身邊畫出一圈朝外的槍尖，最多畫 drawn 支
-const PHALANX_COVER = { radius: 100, per: 0.93, drawn: 10, ringR: 24, len: 13, introAt: 4 };
+// 並肩（卡）：戰士身邊 radius 內每一個長槍兵，戰士和那一圈裡的長槍兵受傷都再少「卡的總值」（乘上去，方陣裡的人互相掩護）。長槍兵的數量跟著長槍方陣的卡長，
+// 專心的十幾支槍圍著受傷只剩三成上下，亂拿幾張的只少一點（每支 ×0.93：專心 6/8、亂選 1/12；×0.96 時專心 2/8）。長槍方陣是唯一一派戰士本人沒有保命手段的（盾牆有龜甲、弩陣在射程外、狂戰有狂怒），
+// 長槍兵自己頂在最前面又最先死光；沒有這張時點滿專心 2/8，多半兵先死光、戰士再被雜兵打死。身邊畫出一圈朝外的槍尖，最多畫 drawn 支
+const PHALANX_COVER = { radius: 100, drawn: 10, ringR: 24, len: 13, introAt: 4 };
 // 鷹旗：戰士身邊多遠的士兵受致命傷時撐住、留幾成血
 const AQUILA = { radius: 140, hp: 0.3 };
 // 反射盾：彈回去的血彈傷害是擋下它的盾兵攻擊的幾倍、飛多快多遠、貫穿的寬度
@@ -272,7 +272,7 @@ Object.assign(BLESSINGS, {
     // 大盾：盾兵整隻變大（看得出換了一面大盾），血瞳的彈更容易被擋下
     towerShield: { school: 'shieldwall', name: '大盾', max: 4, per: TOWER_SHIELD.takenPer, desc: b => `盾兵變大、擋彈範圍 +${pct(TOWER_SHIELD.blockPer)}、受到的傷害 -${pct(b.per)}` },
     // ---- 長槍方陣：迎上去推進 ----
-    spearLength: { school: 'phalanx', name: '長槍', max: 4, per: 0.15, desc: b => `長槍兵刺擊距離 +${pct(b.per)}` },
+    phalanxCover: { school: 'phalanx', name: '並肩', max: 4, per: 0.035, desc: b => bl('phalanxCover') ? `身邊每個長槍兵再讓受傷少 ${pct(b.per)}` : `你身邊每有 1 個長槍兵，你和身邊的長槍兵受傷少 ${pct(b.per)}` },
     spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.knockPer, desc: () => bl('spearBrace') ? '刺中的怪被頂得更遠' : '長槍兵刺中的怪被頂退（首領改成多挨傷害）',
         totalDesc: () => '長槍兵刺中的怪被頂退' },
     spearSweep: { school: 'phalanx', name: '掃槍', max: 4, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
@@ -288,7 +288,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => '弩箭把怪往後推' },
     guardShot: { school: 'crossbow', name: '護衛射擊', max: 4, per: 0.01, desc: b => bl('guardShot') ? `射倒時多回 ${pct(b.per)} 血` : `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血`,
         totalDesc: b => `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血` },
-    // ---- 狂戰：衝進怪堆（第一張學會狂怒） ----
+    // ---- 狂戰：衝進怪堆（招式卡是狂怒） ----
     // 一派 5 種（SCHOOL_KINDS）：原本的「血怒」（狂怒多幾秒）併進來
     rageGain: { school: 'berserk', name: '戰意', max: 4, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}，狂怒多 ${RAGE_TIME_PER} 秒` },
     rageCleave: { school: 'berserk', name: '巨劍', max: 5, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
@@ -350,10 +350,10 @@ CLASSES.warrior = {
     // 成長全看卡片（同亡靈法師）：開局一個兵都沒有，開打前先選一張卡（見 resetGame），第一張就決定這局往哪走
     cardGrowth: true,
     startCards: [],
-    // 標槍（全軍齊射再衝鋒）是槍陣「推進」的招式：槍陣第一張學會槍兵，同時學會標槍
+    // 標槍（全軍齊射再衝鋒）是槍陣「推進」的招式卡；槍陣第一張普通卡學會槍兵
     cards: ['Shieldman', 'Spearman', 'Crossbowman'], schools: ['shieldwall', 'phalanx', 'crossbow', 'berserk', 'soul'], ultSchool: 'phalanx',
     schoolLearn: {
-        berserk: { name: '狂怒', text: `受傷、砍怪累積怒氣，滿了狂怒 ${WARRIOR.berserkTime} 秒：大劍整圈砍、受傷 -${pct(1 - WARRIOR.berserkTaken)}，之後虛脫 ${WARRIOR.exhaustTime} 秒` },
+        berserk: { name: '狂怒', icon: 'rage', text: `受傷、砍怪累積怒氣，滿了狂怒 ${WARRIOR.berserkTime} 秒：大劍整圈砍、受傷 -${pct(1 - WARRIOR.berserkTaken)}，之後虛脫 ${WARRIOR.exhaustTime} 秒` },
     },
     // 狂戰練的是戰士自己：大劍傷害乘上去、揮得更快、最大血量加上去（升級不加血，要走狂戰才厚得起來）。
     // 只乘傷害的話打最終首領要七八分鐘：沒有兵的一派單體輸出全靠這把劍
@@ -461,7 +461,7 @@ function troopCount() { return classDef().cards.reduce((n, t) => n + gameState.u
 function isBoss(m) { return m instanceof BossMonster; }
 function vetFromKills(kills) { return WARRIOR.vetKills.filter(n => kills >= n).length; }
 // 龜甲陣：戰士站著不動時全軍受傷打折
-function coverTaken() { return PHALANX_COVER.per ** (warState().coverN || 0); }
+function coverTaken() { return (1 - blessVal('phalanxCover')) ** (warState().coverN || 0); }
 function countCover(p) {
     const rSq = PHALANX_COVER.radius ** 2;
     let n = 0;
@@ -547,7 +547,7 @@ function warriorUpdate(dt) {
     // 面向慢慢轉向移動方向
     const mv = getMoveVector();
     w.still = Math.hypot(mv.x, mv.y) <= 0.1;
-    w.coverN = countCover(p);
+    w.coverN = bl('phalanxCover') ? countCover(p) : 0;
     if (w.coverN >= PHALANX_COVER.introAt) introduceOnce('phalanxCover', '並肩', '你身邊的長槍兵越多，你和他們受的傷越少', '#CFD8DC', 'phalanx');
     if (!w.still) {
         const cur = Math.atan2(w.fy, w.fx), want = Math.atan2(mv.y, mv.x);
@@ -754,7 +754,6 @@ class Soldier extends SummonUnit {
         this.attack *= v;
         if (bl('spartans')) this.drawScale *= SPARTAN_SCALE;
         if (type === 'Shieldman') this.drawScale *= 1 + TOWER_SHIELD.scalePer * bl('towerShield');
-        if (type === 'Spearman') this.attackRange *= 1 + blessVal('spearLength');
         if (type === 'Crossbowman') {
             this.attackRange = bl('longShot') ? LONG_SHOT_RANGE : this.attackRange * (1 + blessVal('bowRange'));
             this.attackSpeed *= 1 + blessVal('bowReload');
