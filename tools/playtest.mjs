@@ -144,7 +144,7 @@ await page.evaluate(() => {
         // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
-        const BOT_BLADE_SEEK = 220, BOT_BLADE_IN = 20, BOT_SLEEVE_NEAR = 60, BOT_CHAIN_TAUT = 0.9;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_IN = 20, BOT_BLADE_EDGE = 0.85,BOT_SLEEVE_NEAR = 60, BOT_CHAIN_TAUT = 0.9;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
@@ -239,7 +239,9 @@ await page.evaluate(() => {
                 if (B.decide <= 0) {
                     B.decide = DECIDE;
                     let hx = 0, hy = 0;
-                    const rogueMain = runClass() === 'rogue' ? (B.focus || ROGUE_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    // 還沒學會的流派不照它的走法打（局外不點時第一張卡要升級才拿到，第 1 波只有飛刀，衝進怪堆就倒）
+                    const rogueFav = runClass() === 'rogue' ? (B.focus || ROGUE_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    const rogueMain = rogueFav && schoolLearned(rogueFav) ? rogueFav : null;
                     // 刀舞要站在怪堆裡讓旋風割，跟近戰職業一樣被貼身不退
                     const melee = BOT_MELEE[runClass()] || rogueMain === 'bladedance';
                     for (const m of gameState.monsters) {
@@ -389,7 +391,12 @@ await page.evaluate(() => {
                             if (d < chainLength() * BOT_CHAIN_TAUT) { hx = ux; hy = uy; } else { hx = -uy; hy = ux; }
                         } else if (rogueMain === 'bladedance') {
                             let n = 0, cx = 0, cy = 0;
-                            monsterGrid.forEachInRadius(p.pos, BOT_BLADE_SEEK, m => { if (m.isAlive && !m.stealthed) { n++; cx += m.pos.x; cy += m.pos.y; } });
+                            let boss = null;
+                            monsterGrid.forEachInRadius(p.pos, BOT_BLADE_SEEK, m => { if (m.isAlive && !m.stealthed) { n++; cx += m.pos.x; cy += m.pos.y; if (m instanceof BossMonster) boss = m; } });
+                            // 首領：站在旋風剛好割得到的邊上（站在首領正中間的話，重踏的紅圈出來走不出去）
+                            const bd = boss ? Math.hypot(boss.pos.x - p.pos.x, boss.pos.y - p.pos.y) || 1 : Infinity, edge = boss ? (r.bladeR + boss.radius * 0.5) * BOT_BLADE_EDGE : 0;
+                            if (bd < edge * BOT_BLADE_EDGE) { n = 0; hx = (p.pos.x - boss.pos.x) / bd; hy = (p.pos.y - boss.pos.y) / bd; }
+                            else if (bd < edge) { n = 0; hold = true; }
                             if (n > 0) { hx = cx / n - p.pos.x; hy = cy / n - p.pos.y; if (Math.hypot(hx, hy) < BOT_BLADE_IN) { hx = 0; hy = 0; hold = true; } }
                         } else if (rogueMain === 'sleevebow') {
                             let nm = null, nd = Infinity;
