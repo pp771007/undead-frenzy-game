@@ -88,6 +88,7 @@ const roundTo2 = x => Math.round(x * 100) / 100;
 // 踏葉、回春藤每層 × 那一派張數的回血（最大血量的比例）：專心二十張點滿 4 層是每秒（每個陷阱）0.4%。
 // 0.8% 的時候亂選撿到兩三層、那派七八張就夠撐到最後（局外點滿亂選 3/12，贏的局都有踏葉）
 // 回春藤每個陷阱炸開回一次：陷阱改成甩向怪、一次甩好幾個之後炸得很勤，跟踏葉同一個數字時專心點滿每秒回 3%（踏葉的八倍）
+// 踏葉減半量不出局外不點的差別（16 局 15.25→16.6 波），局外點滿倒是從 7/7 掉到 6/7
 const RUN_HEAL_PER = 0.00005, TRAP_HEAL_PER = 0.00001;
 // 疾風箭：每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，旁邊的怪挨 burstShare 的傷害。
 // 數箭數觸發：站著、跑著、被圍住都照樣出，被圍住時一圈風刃反而打得最多。
@@ -115,7 +116,8 @@ Object.assign(BLESSINGS, {
     // 原本是天生的移動回血：每個精靈都有，亂選拿二十幾張亂卡也一直跑一直補，局外點滿亂選 3～4/12 過關；拿掉後 0/12、局外不點平均第 13～14 波
     runHeal: { school: 'parthian', name: '踏葉', max: 4, per: RUN_HEAL_PER, desc: b => bl('runHeal') ? `打帶跑每張卡再讓跑著時每秒多回 ${pct2(b.per)} 血` : `跑著時腳下落葉回血：打帶跑每有一張卡，每秒回 ${pct2(b.per)} 血`,
         totalDesc: () => `跑著時每秒回 ${pct2(schoolShare('runHeal'))} 血（打帶跑 ${schoolPoints('parthian')} 張）` },
-    backSlow: { school: 'parthian', name: '絆腳箭', max: 4, per: 0.2, desc: b => `移動中射中的怪緩速 ${pct(b.per)}` },
+    // 每層 10%：打帶跑一直在跑、射得又快，每層 20% 時點滿射中的怪幾乎一直慢八成，局外不點平均撐到第 17 波（禁掉這張 13 波）
+    backSlow: { school: 'parthian', name: '絆腳箭', max: 4, per: 0.1, desc: b => `移動中射中的怪緩速 ${pct(b.per)}` },
     backRush: { school: 'parthian', name: '腳底抹油', max: 4, per: 0.1, desc: b => bl('backRush') ? `腳底抹油的移速再 +${pct(b.per)}` : `移動中射的箭打倒怪時，${BACK_RUSH_TIME} 秒內移速 +${pct(b.per)}` },
     trapCount: { school: 'trapper', name: '多備幾個', max: 4, per: 1, desc: b => `每次多甩 ${b.per} 個陷阱（有首領就甩首領，沒有就甩給下一隻近的怪）`, totalDesc: () => `每次甩 ${trapThrows()} 個陷阱` },
     trapHeal: { school: 'trapper', name: '回春藤', max: 4, per: TRAP_HEAL_PER, desc: b => bl('trapHeal') ? `陷阱每張卡再讓每個陷阱炸開時多回 ${pct2(b.per)} 血` : `陷阱炸開時長出藤蔓回血：陷阱每有一張卡，每個回 ${pct2(b.per)} 血`,
@@ -161,11 +163,11 @@ const ELF_POWER = { step: 0.21, base: 0.36 };
 // 起步 0.08 時局外點滿最後一隻首領 88～122 秒就打完，局外不點平均第 17 波
 const TRAP_POWER = { step: ELF_POWER.step, base: 0.05 };
 Object.assign(GROWTH_KINDS, {
-    arrowPower: { compound: true, ...ELF_POWER, text: () => `箭的傷害 +${pct(ELF_POWER.step)}（跟陷阱、打帶跑取高的）` },
+    arrowPower: { compound: true, ...ELF_POWER, text: () => `箭的傷害 +${pct(ELF_POWER.step)}（跟打帶跑取高的）` },
     arrowRange: { text: v => `射程 +${pct(v)}` },
     trapPower: { compound: true, ...TRAP_POWER, text: () => `陷阱傷害 +${pct(TRAP_POWER.step)}` },
     trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
-    backArrow: { compound: true, ...ELF_POWER, text: () => `移動中射的箭傷害 +${pct(ELF_POWER.step)}（跟長弓、陷阱取高的）` },
+    backArrow: { compound: true, ...ELF_POWER, text: () => `移動中射的箭傷害 +${pct(ELF_POWER.step)}（跟長弓取高的）` },
     // 長弓幾張多射 1 支（arrowsPerShot）：只在這張剛好跨過去時寫，其他張不寫（不寫「多射 1/4 支」這種看不懂的數字）
     arrowCount: { text: v => { const f = schoolGrowthFlat('arrowCount'), now = arrowsPerShot(f), next = arrowsPerShot(f + v); return next > now ? `每次射 ${now}→${next} 支` : ''; } },
 });
@@ -204,7 +206,9 @@ CLASSES.elf = {
     schoolGrowth: {
         longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10, arrowCount: 0.25 },
         // 只有一條成長：回頭射再多乘一條「回頭射加成」的話每張等於長兩次（×1.22²），亂選拿七張打帶跑、一張長弓都沒有也打得完最後一隻首領
-        parthian: { backArrow: true, maxHp: 10 },
+        // 每張加的血比別派少：一直在跑、怪貼不上來，加 10 的話局外不點平均撐到第 16 波（要 12～14）。
+        // 每張傷害改成 ×1.19 也壓得下來，但局外點滿打不完最後一隻首領（7/8 → 2/8）：局外不點是被小怪打死，局外點滿是時間到
+        parthian: { backArrow: true, maxHp: 6 },
         // 箭不跟著長：陷阱改成甩向怪、落地就炸之後，陷阱加箭兩條一起長，局外不點專心陷阱 8 局通關 5 局
         // 間隔不跟著張數縮：陷阱改成甩的之後數量（多備幾個）、傷害、間隔三條一起疊，局外不點專心陷阱平均撐到第 18 波（長弓 13.5）
         // 每張加的血跟別派一樣：只加一半時前期血太少，局外不點 24 局有 3 局倒在第 5 波首領
