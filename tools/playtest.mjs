@@ -152,6 +152,8 @@ await page.evaluate(() => {
         const MONK_SCHOOLS = ['external', 'hardstyle', 'lightfoot', 'qigong'];
         // BOT_LIGHT_R：繞圈的半徑，要比殘影出拳的距離（70）近，留下的殘影才打得到
         const BOT_QI_HOLD = 1.6, BOT_QI_STEP = 0.2, BOT_LIGHT_R = 55, BOT_QI_REACH = 180;
+        // 走到離祭壇／寶棺／靈泉中心這麼近就站定（圈的半徑 RELIC_RADIUS 是 42）
+        const BOT_RELIC_STAND = 24;
         // 戰士也照主修流派打：盾牆迎到 BOT_WALL_HOLD 就站定（龜甲陣、盾兵擋在前面）、長槍一路推進到 BOT_SPEAR_HOLD、
         // 弩陣跟最近的怪保持 BOT_BOW_NEAR～BOT_BOW_FAR（太近就往後退，陣型面向走的方向，弩手剛好在靠怪那一排）、狂戰衝進怪最密的地方
         const WAR_SCHOOLS = ['shieldwall', 'phalanx', 'crossbow', 'berserk'];
@@ -271,8 +273,10 @@ await page.evaluate(() => {
                     // 武僧殘血、身邊又沒怪：站著不動入定回血
                     const monkRest = runClass() === 'monk' && p.currentHealth < p.maxHealth * BOT_MONK_REST && !monsterGrid.anyWithin(p.pos, BOT_MONK_SAFE);
                     const monkMain = runClass() === 'monk' ? (B.focus || MONK_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
-                    // 武僧被一群貼身時先退開找空隙（所有怪都衝著他來，站著被圍會一路掉血、連擊一直斷）；硬功不退，他就是要被圍
-                    if (runClass() === 'monk' && monkMain !== 'hardstyle' && Math.hypot(hx, hy) < 0.1) {
+                    // 武僧被一群貼身時先退開找空隙（所有怪都衝著他來，站著被圍會一路掉血、連擊一直斷）；硬功不退，他就是要被圍；
+                    // 氣功有罡氣也不退：罡氣只在站定蓄氣時罩著、會把貼上來的怪彈開，退開反而沒罩子又放不出波（錄影：被狼群追著咬死）
+                    const qiHold = monkMain === 'qigong' && bl('qiGuard') > 0;
+                    if (runClass() === 'monk' && monkMain !== 'hardstyle' && !qiHold && Math.hypot(hx, hy) < 0.1) {
                         let n = 0, cx = 0, cy = 0;
                         monsterGrid.forEachInRadius(p.pos, BOT_MONK_CROWD_R, m => { if (m.isAlive && distanceSq(m.pos, p.pos) < BOT_MONK_CROWD_R * BOT_MONK_CROWD_R) { n++; cx += m.pos.x; cy += m.pos.y; } });
                         if (n >= BOT_MONK_CROWD) { hx = p.pos.x - cx / n; hy = p.pos.y - cy / n; }
@@ -475,7 +479,8 @@ await page.evaluate(() => {
                     const RELIC_PREF = { coffin: 0, altar: 1, spring: 2 };
                     const relicRank = (x) => x.kind === 'spring' && p.currentHealth < p.maxHealth * 0.5 ? -1 : RELIC_PREF[x.kind];
                     const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && gameState.relics.filter(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring')).sort((a, b) => relicRank(a) - relicRank(b))[0];
-                    if (relic) { hx = relic.x - p.pos.x; hy = relic.y - p.pos.y; }
+                    // 走進圈裡就站定等它啟動：一直往正中心擠的話，每格都算「在走」，武僧蓄不了氣、入定不了（量過：專心氣功受的傷大半是這樣挨的）
+                    if (relic) { const dx = relic.x - p.pos.x, dy = relic.y - p.pos.y; if (Math.hypot(dx, dy) > BOT_RELIC_STAND) { hx = dx; hy = dy; } else hold = true; }
                     else if (BOT_ORBIT[runClass()] && !hold && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
                         // 繞著一個定點轉：切線方向＋把半徑拉回 BOT_ORBIT_R；被別的事拉走太遠就換個中心
                         if (!B.orbit || Math.hypot(p.pos.x - B.orbit.x, p.pos.y - B.orbit.y) > BOT_ORBIT_RESET) B.orbit = { x: p.pos.x - BOT_ORBIT_R, y: p.pos.y };
