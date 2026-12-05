@@ -35,14 +35,16 @@ import { getGlowSprite, getSprite } from './sprites.js';
 const SCHOOL_POWER_STEP = 0.18;
 // 毒起步多一點：毒要一層層疊、毒跡要繞圈才鋪得開，局外不點專心劇毒常倒在第 5 波首領（8 局平均 10.9 波）。
 // 起步給太多（1.2 以上）局外不點就撐到第 17、18 波：起步只多一點，局外點滿的份量靠局外的毒層上限（每級 +3）補
-const POISON_BASE = 1.12;
+const POISON_BASE = 0.9;
 // 經驗跟別的職業一樣照怪掉。以前雜兵只給 0.8、刺殺目標再噴一筆賞金：經驗約 1.4 倍＝一局多抽好幾張卡（balance.md 第三節不做加張數），
 // 總量拉回 1 倍的賞金不管怎麼分（0.8＋0.2、一半一半）玩起來都沒意思，整條拿掉
 const ROGUE = {
     baseHealth: 36,
     moveSpeed: 108,
-    // 飛刀：一次射 count 隻（射程內的目標優先，其餘挑最近的）。天生的，不吃任何流派的成長：成長全在四派的招式上
-    knife: { interval: 0.6, range: 190, damage: 0.95, count: 2 },
+    // 飛刀：一次射 count 隻（射程內的目標優先，其餘挑最近的）。天生的，不吃任何流派的成長：成長全在四派的招式上。
+    // 只有前幾波（流派還沒幾張卡）份量重：0.95 時局外不點專心劇毒、刀舞、袖箭兩成倒在第 5 波以前，3 時 36 局倒 2 局，後期照樣幾乎沒份量。
+    // 也不能太高（局外的全軍傷害一樣乘在飛刀上）：2.3 時局外點滿站著不動的刀舞撐到第 10 波
+    knife: { interval: 0.6, range: 190, damage: 1.6, count: 2 },
     // 脫身：殺掉目標時原地留殘影，正在追你的怪追丟 slip 秒（去砍殘影），外圍的怪照樣看得到你。
     // 不做成「怪看不到你」：那樣幾乎整場怪都不理刺客，不用走位，局外不點也通關（自動遊玩量到七成多的時間怪看不到主角）。
     // 脫身中移速 +slipSpeed；伏擊＝下一把射向目標的飛刀 ×ambushMult（留著直到射出去）
@@ -106,7 +108,9 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 // 站著不動 still 秒後開始裝，fill 秒裝滿 cap 支（袖箭每張 +1 支；上限越多裝得越快，停多久都是 fill 秒，越後期停的時間不會越長）。
 // 一邁步全部扇形齊射：射向射程內的目標（沒有就最近的怪，再沒有就往走的方向），每支錯開 spread 度、最寬 maxSpread 度；
 // 射中的怪往後推 push（首領推不動）。被打中掉一支：要找空檔才裝得起來，被圍住時是刀舞的場合
-const SLEEVE = { still: 0.12, fill: 1.1, cap: 4, damage: 15, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
+// 起步支數多、每支輕：袖箭是「支數 × 每支」，支數每張 +1、每支每張 ×1.18，兩個一起長太陡 ——
+// 起步 4 支時局外不點三成倒在第 5 波以前、運氣好的又一路通關。起步 8 支：前期強一截、後期（二十幾支）每支輕所以不會更強
+const SLEEVE = { still: 0.12, fill: 1.1, cap: 8, damage: 15, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
 // 撼退：推得更遠（每張 +push），被推開的怪暈 stun 秒（每張 +stun）
 const SLEEVE_PUSH = { push: 60, stun: 0.25 };
 // 追魂（傳說）：每秒最多轉 turn 弧度
@@ -134,7 +138,7 @@ const TARGET_PRIORITY = { WitchDoctor: 1, GravePriest: 1, Tombstone: 1, Assassin
 Object.assign(SCHOOLS, {
     venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581', rareFx: [{ name: '腐蝕', desc: `站在毒跡上的怪被腐蝕：受到你的傷害 ×${CORRODE_TAKEN}` }] },
     bladedance: { name: '刀舞', icon: 'bladedance', color: '#E0E0E0', rareFx: [{ name: '刀暴', desc: `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害 ×${BLADE_STORM.mult}` }] },
-    sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，一樣多支' }] },
+    sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的一半' }] },
     kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5', rareFx: [{ name: '迴旋鐮', desc: '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' }] },
 });
 Object.assign(GROWTH_KINDS, {
@@ -219,21 +223,22 @@ CLASSES.rogue = {
         sleevebow: { name: '袖箭', icon: 'sleevebow', text: '站著不動時手腕裝上袖箭，一邁步全部扇形齊射、推開前排；被打中會掉一支' },
     },
     // 劇毒、刀舞、袖箭站在前線或要停下來：每張加血（升級不加血）。鎖鐮跟怪拉開距離，加得少
-    // 每派除了核心傷害 ×1.16，還有一項「數量」的成長（毒層、刀痕上限、袖箭支數、鏈長），跟兵一樣「數量 × 傷害」越疊越陡
+    // 每派除了核心傷害 ×1.18，還有一項「數量」的成長（毒層、刀痕上限、袖箭支數、鏈長），跟兵一樣「數量 × 傷害」越疊越陡
     schoolGrowth: {
         // 毒層上限：打首領時毒一下就疊滿，只靠傷害成長的話專精劇毒打最後一隻首領跟亂選差不多慢
         venomschool: { poisonPower: true, trailTime: 0.25, poisonCap: 1, maxHp: 10 },
-        // 刀舞整場站在怪群邊上挨咬，每張多的血跟其他近戰流派一個量級（硬功 16、狂戰 25）；繞在外圍、站遠的三派 6～10
-        bladedance: { bladePower: true, scarCap: 1, maxHp: 20 },
+        // 刀舞前中期撐不撐得住看血，不看旋風傷害：每張 20 時局外不點平均 17 波（規範 12～14），把旋風傷害砍兩成也一樣，
+        // 局外點滿反而打不完最後一隻首領。血少給、旋風照原本的傷害
+        bladedance: { bladePower: true, scarCap: 1, maxHp: 4 },
         sleevebow: { sleevePower: true, sleeveCap: 1, maxHp: 10 },
         kusarigama: { chainPower: true, chainLength: 0.06, maxHp: 6 },
     },
     metaUpgrades: {
         // 一派一項：毒層上限（劇毒）、刀痕上限（刀舞）、袖箭支數（袖箭）、鐵鏈長（鎖鐮）
         poisonStacks: { icon: 'poisonStacks', name: '毒層上限', max: 5, per: 3, costBase: 35, desc: m => `毒層上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
-        scarStacks: { icon: 'scarStacks', name: '刀痕上限', max: 5, per: 1, costBase: 35, desc: m => `刀痕上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
+        scarStacks: { icon: 'scarStacks', name: '刀痕上限', max: 5, per: 3, costBase: 35, desc: m => `刀痕上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
         sleeveStock: { icon: 'sleeveStock', name: '袖箭支數', max: 5, per: 1, costBase: 35, desc: m => `袖箭 +${m.per} 支`, total: (m, lv) => `+${m.per * lv} 支` },
-        chainReach: { icon: 'chainReach', name: '鐵鏈長', max: 5, per: 0.08, costBase: 35, desc: m => `鐵鏈長 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
+        chainReach: { icon: 'chainReach', name: '鐵鏈長', max: 5, per: 0.14, costBase: 35, desc: m => `鐵鏈長 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
         // 解鎖傳說（unlock）：最破格的幾張要買了才會出現在卡池（同亡靈法師）
         unlockThousandBlades: { icon: 'thousandBlades', name: '千刃', unlock: 'thousandBlades', max: 1, per: 1, costBase: 200, desc: () => '傳說「千刃」加入卡池' },
         unlockSplitDarts: { icon: 'splitDarts', name: '連環', unlock: 'splitDarts', max: 1, per: 1, costBase: 150, desc: () => '傳說「連環」加入卡池' },
@@ -833,7 +838,9 @@ function updateSleeve(dt, p) {
 const SLEEVE_COLOR = '#80DEEA';
 // 齊射：射程內的目標 > 最近的怪 > 走的方向；裝滿時拿到暴雨梨花，扇形之外再射一整圈。
 // 一整圈是「另外多射」不是「改成一圈」：把扇形攤成一圈的話支數少時大半往沒怪的方向飛，
-// 局外不點拿到它的局一半倒在第 5 波以前（禁掉這張 12 局只倒 1 局）
+// 局外不點拿到它的局一半倒在第 5 波以前（禁掉這張 12 局只倒 1 局）。
+// 那一圈是扇形支數的 RAIN_RING_SHARE：一樣多支時配上追魂（袖箭轉彎追怪）一圈全部打中＝傷害翻倍，局外不點 12 局通關 2 局
+const RAIN_RING_SHARE = 0.5;
 function fireVolley(p, mv, r) {
     const n = r.loaded, ring = rareLv('sleevebow') >= 1 && n >= sleeveCap(), R2 = SLEEVE.range * SLEEVE.range;
     r.loaded = 0;
@@ -847,7 +854,8 @@ function fireVolley(p, mv, r) {
     const step = n > 1 ? total / (n - 1) : 0, start = a0 - total / 2;
     const dmg = dartDamage(), pierce = SLEEVE.pierce + blessVal('sleevePierce'), homing = bl('homingDarts') > 0;
     for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
-    if (ring) for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, a0 + (i + 0.5) * Math.PI * 2 / n, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
+    const nRing = ring ? Math.ceil(n * RAIN_RING_SHARE) : 0;
+    for (let i = 0; i < nRing; i++) flyBlade(p.pos.x, p.pos.y - 6, a0 + (i + 0.5) * Math.PI * 2 / nRing, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
     gameState.visualEffects.push(new VolleyFlashEffect({ x: p.pos.x, y: p.pos.y - 6 }, a0, ring ? Math.PI : Math.max(total / 2, 0.2)));
     if (ring) spawnFloatText(p.pos.x, p.pos.y - 46, '暴雨梨花', SLEEVE_COLOR, 15, 1.0, 'sleevebow');
     Sfx.play('ambush');
