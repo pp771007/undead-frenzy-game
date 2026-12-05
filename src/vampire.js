@@ -81,6 +81,7 @@ CONFIG.bloodBat = {
 };
 // 血爆（血魔法的招式卡）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
 const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, missingBonus: 2.5 };
+const BURST_POWER = { step: 0.16, base: 0.75 };
 
 const BAT_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
@@ -127,7 +128,8 @@ const COUNTESS_MAX = 2;
 
 // 不帶兵的兩派練的是吸血鬼自己：血魔法練血爆，月夜練飛刃與撕咬、黑夜變長（同德魯伊的荒野、刺客三派）
 Object.assign(GROWTH_KINDS, {
-    burstPower: { compound: true, text: () => `血爆傷害 +${pct(SUMMON_STAT_STEP)}` },
+    // 起步低、每張陡：每張 ×1.12 時局外不點專心血魔法 14 波剛好、局外點滿只有 6/10（後期史萊姆堆清不完）
+    burstPower: { compound: true, ...BURST_POWER, text: () => `血爆傷害 +${pct(BURST_POWER.step)}` },
     burstRadius: { text: v => `血爆範圍 +${pct(v)}` },
     bladePower: { compound: true, text: () => `飛刃傷害 +${pct(SUMMON_STAT_STEP)}（跟月夜取高的）` },
     nightPower: { compound: true, text: () => `飛刃、撕咬傷害 +${pct(SUMMON_STAT_STEP)}（飛刃跟血魔法取高的）` },
@@ -200,8 +202,9 @@ const VAMP_ACHV = { horde: 80, kinds: 8 };
 
 Object.assign(UNIT_TYPES, {
     Thrall: {
-        // 上限就是卡上寫的數字：主動轉化（這張卡）和打倒的怪站起來（onMonsterKill）共用同一個上限
-        school: 'kin', card: { cap: 4, capPer: 3, every: 3 },
+        // 上限就是卡上寫的數字：主動轉化（這張卡）和打倒的怪站起來（onMonsterKill）共用同一個上限。
+        // 每張 +3 隻時局外不點專心眷屬平均撐到 17 波（規範 12～14），+1 隻 10 波
+        school: 'kin', card: { cap: 4, capPer: 2, every: 3 },
         // face：圖示整張放（見 UNIT_FACE_DEFAULT）
         cfg: () => CONFIG.thrall, Cls: () => Thrall, name: '眷屬', img: iconDataUrl('kin'), face: [50, 50, 100],
         // 補一隻：把身邊最近的一隻怪當場轉化；身邊沒有怪可以轉化（首領戰），就從倒下的眷屬裡喚回一隻
@@ -216,7 +219,8 @@ Object.assign(UNIT_TYPES, {
     },
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
     // 補得快（every 1.5，同骷髏）：蝠群是一大群小兵，首領波被打光後要很快補回來；every 3 時打光要將近一分鐘才補滿，主角在那段被圍死（專心 3/8）
-    BloodBat: { school: 'bats', card: { cap: 3, capPer: 3, every: 1.5 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
+    // 每張 +3 隻時局外不點專心蝠群平均撐到 21 波（規範 12～14），一局疊到上百隻
+    BloodBat: { school: 'bats', card: { cap: 3, capPer: 1, every: 1.5 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
 });
 
 CLASSES.vampire = {
