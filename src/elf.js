@@ -32,7 +32,8 @@ const ELF = {
     baseHealth: 70,
     moveSpeed: 100,
     // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
-    // 不跟著波數長：只有風行的卡會長，而且只長移動中射的箭（backArrow）
+    // 不跟著波數長：只有風行的卡會長，而且只長移動中射的箭（backArrow）。
+    // 站著射的箭不能太痛：22 時專心陷阱局外點滿 9/10 → 3/10（怪還沒走到夾子就被射倒，夾子的回春藤也跟著不觸發）
     bow: { range: 250, interval: 0.75, damage: 15, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
     // 箭雨（風行的招式卡）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭，跟著風行的成長
     rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 24 },
@@ -190,15 +191,16 @@ function hawkDiveTime() { return HAWK_DIVE.time + HAWK_DIVE.per * Math.max(0, bl
 function deerCount() { return DEER_CALL.deer + DEER_CALL.per * Math.max(0, bl('deerCall') - 1); }
 // 風行、陷阱、月光練的是精靈自己：每張加血（升級不加血）、那一派的傷害乘上去，再加一項看得見的數字（射程、陷阱範圍、月光圈大小）。
 // 箭只有風行會長、而且只長跑著射的那種：站著射、別派的時候箭一直是基本傷害（不跟別派「取最強」，見 balance-fits-identity）
-// 起步弱、每張陡：局外不點時專心風行起步 1 倍平均撐到 18.8 波（規範 12～14），每張 ×1.17 時局外點滿三派只有一兩成打得完最後一隻首領。
-// 風行起步比另外兩派低：箭一開始就在射、跑著射的射速又快六成，陷阱、月光要先學會才有東西
-const SCHOOL_POWER = { step: 0.2, base: 1 }, WIND_BASE = 0.75;
+// 起步弱、每張陡：每張 ×1.2 時局外點滿陷阱 3/10（中後期被圍死）、月光 3/10 卡在最後一隻首領，局外不點卻在 12～15 波。
+// 風行起步比另外兩派低：箭一開始就在射、跑著射的射速又快六成，陷阱、月光要先學會才有東西。
+// 風行局外不點撐多久幾乎不看傷害（起步 1、0.75、0.5 都在 17～18 波）：一路跑著射幾乎不挨打，看的是後期被圍時血夠不夠（每張加的血比另外兩派少）
+const WIND_POWER = { compound: true, step: 0.25, base: 0.5 }, TRAP_POWER = { compound: true, step: 0.24, base: 1.15 }, MOON_POWER = { compound: true, step: 0.23, base: 0.9 };
 Object.assign(GROWTH_KINDS, {
-    backArrow: { compound: true, ...SCHOOL_POWER, base: WIND_BASE, text: () => `移動中射的箭傷害 +${pct(SCHOOL_POWER.step)}` },
+    backArrow: { ...WIND_POWER, text: () => `移動中射的箭傷害 +${pct(WIND_POWER.step)}` },
     arrowRange: { text: v => `射程 +${pct(v)}` },
-    trapPower: { compound: true, ...SCHOOL_POWER, text: () => `陷阱傷害 +${pct(SCHOOL_POWER.step)}` },
+    trapPower: { ...TRAP_POWER, text: () => `陷阱傷害 +${pct(TRAP_POWER.step)}` },
     trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
-    moonPower: { compound: true, ...SCHOOL_POWER, text: () => `月光傷害 +${pct(SCHOOL_POWER.step)}` },
+    moonPower: { ...MOON_POWER, text: () => `月光傷害 +${pct(MOON_POWER.step)}` },
     moonRadius: { text: v => `月光圈 +${pct(v)}` },
 });
 // 移動回血、回春藤的葉子與藤蔓
@@ -228,7 +230,7 @@ CLASSES.elf = {
         moonlight: { name: '月光', icon: 'moonlight', text: '地上一圈月光慢慢漂：站在圈裡時，圈裡的怪被灼燒、往外射出貫穿的月光矛；首領破防那一刻，月光照在首領身上' },
     },
     schoolGrowth: {
-        windrunner: { backArrow: true, arrowRange: 0.03, maxHp: 8 },
+        windrunner: { backArrow: true, arrowRange: 0.03, maxHp: 4 },
         trapper: { trapPower: true, trapRadius: 0.04, maxHp: 10 },
         moonlight: { moonPower: true, moonRadius: 0.04, maxHp: 10 },
         wildfriends: { maxHp: 10 },
