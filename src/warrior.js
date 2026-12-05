@@ -30,8 +30,9 @@ import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
 
-// 鐵甲（狂戰的卡）：每張受傷 -per；被打中時身體泛 flash 秒鋼色（tint、strength）、迸 sparks 顆火星
-const IRON_HIDE = { per: 0.12, flash: 0.25, tint: '#90A4AE', strength: 0.75, spark: '#FFE082', sparks: 5 };
+// 鐵甲（狂戰的卡）：每張受傷 -per；被打中時身體泛 flash 秒鋼色（tint、strength）、迸 sparks 顆火星。
+// 換掉的嗜血是砍殺回血，0.12（三張 -36%，跟以前天生的一樣）時狂戰局外點滿專心 3/10、全倒在最後一隻首領；0.16 → 8/10
+const IRON_HIDE = { per: 0.16, flash: 0.25, tint: '#90A4AE', strength: 0.75, spark: '#FFE082', sparks: 5 };
 const WARRIOR = {
     // 站最前線、波與波之間不回血：血要比躲在大軍後面的法師（50）厚得多
     baseHealth: 120,
