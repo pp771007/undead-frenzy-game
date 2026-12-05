@@ -357,8 +357,8 @@ await page.evaluate(() => {
                         oak = eldestOak(); od = oak ? distanceSq(oak.pos, p.pos) : Infinity;
                         if (oak && od > BOT_GROVE_RETURN * BOT_GROVE_RETURN) { hx = oak.pos.x - p.pos.x; hy = oak.pos.y - p.pos.y; }
                     }
-                    // 精靈：一直在動（停下來射速掉回原本）。怪靠近就往反方向退（回頭射傷害加倍），夠遠就繞著怪群側移、稍微往外拉（純側移跟怪的夾角剛好 90 度，不算回頭射）
-                    // 只剩幾隻在射程內（清場、最終首領）也一樣：清場時的走法是走向怪，精靈走過去的話箭全朝前射
+                    // 精靈：一直在動（停下來射速掉回原本）。怪靠近就往反方向退，夠遠就繞著怪群側移、稍微往外拉
+                    // 只剩幾隻在射程內（清場、最終首領）也一樣：清場時的走法是走向怪，精靈很脆，走過去會被圍
                     if (runClass() === 'elf' && Math.hypot(hx, hy) < 0.1) {
                         let nm = null, nd = Infinity;
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = distanceSq(m.pos, p.pos); if (d < nd) { nd = d; nm = m; } }

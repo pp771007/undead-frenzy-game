@@ -316,12 +316,17 @@ export function schoolGrowthFlat(key) {
     for (const s in all) if (all[s][key]) sum += all[s][key] * schoolGrowthStacks(s);
     return sum;
 }
+// 卡的份量：卡的層數 × 那一派拿了幾張卡（含招式卡）。保命卡這種「亂選拿一兩張就很賺」的用這個，專心二十張是一整套、亂選只有一部分
+// （武僧吐納照層數算時，亂選贏的 21 局全都有吐納，沒有的 51 局一局都沒贏）
+export function schoolShare(id) { return blessVal(id) * schoolPoints(BLESSINGS[id].school); }
 export function schoolGrowthMult(key) {
     if (!GROWTH_KINDS[key].compound) return 1 + schoolGrowthFlat(key);
     const all = classDef().schoolGrowth || {};
     let n = 0;
     for (const s in all) if (all[s][key]) n += schoolGrowthStacks(s);
-    return (1 + (GROWTH_KINDS[key].step || SUMMON_STAT_STEP)) ** n;
+    // base：主角自己的招式起步打幾成。幾個流派同時在打的職業（武僧、精靈、盜賊），每派核心傷害長得陡、起步低，
+    // 練精一派才比幾派各練一半強（各派是同時在打的傷害來源，一半一半加起來不輸專心）
+    return (GROWTH_KINDS[key].base ?? 1) * (1 + (GROWTH_KINDS[key].step || SUMMON_STAT_STEP)) ** n;
 }
 // 流派卡順便帶的兵，寫在卡片說明的第二行：還沒學就是「學會」，學過了就是多幾隻、強多少
 export function unitGainText(id) {

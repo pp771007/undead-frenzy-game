@@ -19,7 +19,7 @@ import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints, schoolShare } from './blessings.js';
 import { classMeta, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
@@ -135,15 +135,14 @@ Object.assign(SCHOOLS, {
 // 專心一派二十張（×10.8）還不如亂選四派各十張（4 × ×3.1），亂選撐到最終首領就打得完（局外點滿亂選 8/24 通關）。
 // 長 18% 時專心二十張是 ×32、亂選四派各十張是 4 × ×5.2（再陡、起步再低的話專心前中段太弱：0.4 倍、20% 時專心氣功 8/16 倒在第 10 波）
 const MONK_POWER = { step: 0.18, base: 0.5 };
-function monkPower(key) { return MONK_POWER.base * schoolGrowthMult(key); }
 // 每張流派卡長的東西（寫在卡片第二行；compound 的是那一派的核心傷害）
 Object.assign(GROWTH_KINDS, {
-    fistPower: { compound: true, step: MONK_POWER.step, text: () => `拳影、撞擊傷害 +${pct(MONK_POWER.step)}` },
+    fistPower: { compound: true, ...MONK_POWER, text: () => `拳影、撞擊傷害 +${pct(MONK_POWER.step)}` },
     fistRange: { text: v => `拳影射程 +${pct(v)}` },
-    imagePower: { compound: true, step: MONK_POWER.step, text: () => `殘影傷害 +${pct(MONK_POWER.step)}` },
+    imagePower: { compound: true, ...MONK_POWER, text: () => `殘影傷害 +${pct(MONK_POWER.step)}` },
     imageLife: { text: v => `殘影多留 ${pct(v)}` },
-    guardPower: { compound: true, step: MONK_POWER.step, text: () => `羅漢陣、衝撞、借力傷害 +${pct(MONK_POWER.step)}` },
-    qiDamage: { compound: true, step: MONK_POWER.step, text: () => `氣功波傷害 +${pct(MONK_POWER.step)}` },
+    guardPower: { compound: true, ...MONK_POWER, text: () => `羅漢陣、衝撞、借力傷害 +${pct(MONK_POWER.step)}` },
+    qiDamage: { compound: true, ...MONK_POWER, text: () => `氣功波傷害 +${pct(MONK_POWER.step)}` },
     qiRange: { text: v => `氣功波射程 +${pct(v)}` },
 });
 Object.assign(BLESSINGS, {
@@ -351,25 +350,25 @@ function addCombo(n) {
     if (bl('tigerRoar') && Math.floor(k.combo / TIGER_ROAR_EVERY) > Math.floor(before / TIGER_ROAR_EVERY)) tigerRoar(gameState.player);
 }
 // 各流派的核心數字（卡片的成長乘上去，見 schoolGrowth）
-function fistDamage() { return MONK.fist.damage * monkPower('fistPower'); }
+function fistDamage() { return MONK.fist.damage * schoolGrowthMult('fistPower'); }
 function fistRange() { return MONK.fist.range * schoolGrowthMult('fistRange'); }
 function fistScale() { return (1 + Math.min(FIST_COMBO_MAX, monkState().combo / FIST_COMBO_STEP * 0.1)) * (1 + HEAVY_FIST.scale * bl('heavyFist')); }
 function heavyFistRadius() { return HEAVY_FIST.radius + HEAVY_FIST.radiusPer * Math.max(0, bl('heavyFist') - 1); }
 // 連環撞第二層起，每層打飛的初速多幾成（第一層是學會連環）
 const CHAIN_LAUNCH_FAR = 0.2;
 function launchSpeed() { return LAUNCH.speed * (1 + CHAIN_LAUNCH_FAR * Math.max(0, bl('chainLaunch') - 1)); }
-function imageDamage() { return IMAGE.damage * monkPower('imagePower'); }
+function imageDamage() { return IMAGE.damage * schoolGrowthMult('imagePower'); }
 function imageLife() { return IMAGE.life * schoolGrowthMult('imageLife'); }
 function imageGap() { return Math.max(IMAGE.minGap, IMAGE.gap * (1 - blessVal('moreImages'))); }
 function imageInterval() { return IMAGE.interval * (1 - blessVal('quickImages')); }
 function decoyRadius() { return DECOY.radius + DECOY.radiusPer * Math.max(0, bl('decoy') - 1); }
 function dashWidth() { return IMAGE_DASH.width + IMAGE_DASH.widthPer * Math.max(0, bl('imageDash') - 1); }
-function guardDamage() { return monkPower('guardPower'); }
+function guardDamage() { return schoolGrowthMult('guardPower'); }
 function bulldozeReach() { return BULLDOZE.reach + BULLDOZE.reachPer * Math.max(0, bl('bulldoze') - 1); }
 function crushStunTime() { return CRUSH_STUN.base + CRUSH_STUN.per * Math.max(0, bl('crushStun') - 1); }
 function counterMult() { return COUNTER.base + Math.max(0, bl('counter') - 1); }
 function chargeMax() { return CHARGE.max + blessVal('zenCharge'); }
-function qiDamage() { return QI.damage * monkPower('qiDamage'); }
+function qiDamage() { return QI.damage * schoolGrowthMult('qiDamage'); }
 function qiLength() { return QI.length * schoolGrowthMult('qiRange'); }
 function isBoss(m) { return m instanceof BossMonster; }
 
@@ -1734,10 +1733,8 @@ function qiGuardBounce(p) {
     });
 }
 const QI_BOUNCE_PAD = 40;
-// 卡的份量：卡的層數 × 那一派拿了幾張卡（含招式卡）。保命卡這種「亂選拿一兩張就很賺」的用這個，專心二十張是一整套、亂選只有一部分
-// （吐納照層數算時，亂選贏的 21 局全都有吐納，沒有的 51 局一局都沒贏）。
-// 亂選打到後期每派也有十張上下，所以還是有六成左右的份量；破首領護甲的卡就算照張數算，亂選撿到也夠打穿最終首領（氣功「震甲」量過，拿掉了）
-function schoolShare(id) { return blessVal(id) * schoolPoints(BLESSINGS[id].school); }
+// 保命卡的份量用 schoolShare。亂選打到後期每派也有十張上下，所以還是有六成左右的份量；
+// 破首領護甲的卡就算照張數算，亂選撿到也夠打穿最終首領（氣功「震甲」量過，拿掉了）
 function qiGuardUp(k) { return bl('qiGuard') && (k.charge > 0 || k.guardKeepT > 0); }
 function drawQiGuard(ctx, k, p) {
     const { x, y } = p.pos, lv = bl('qiGuard'), hit = k.guardFlash / QI_GUARD.flash;
@@ -2259,7 +2256,7 @@ class StaffMonk extends SummonUnit {
     attackTarget() {
         const t = this.target;
         if (!t || !t.isAlive) return;
-        t.takeDamage(this.attack * monkPower('fistPower') * comboMult());
+        t.takeDamage(this.attack * schoolGrowthMult('fistPower') * comboMult());
         gameState.visualEffects.push(new StaffSwingEffect(this.pos, t.pos));
         this.attackCooldown = 1 / this.attackSpeed;
     }
