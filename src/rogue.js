@@ -613,9 +613,11 @@ function rogueKnives(p, dt) {
             Sfx.play('ambush');
         }
         if (smokyKnife(i)) dmg += smokeStrikeDamage();
-        dmg *= hitMult(t);
-        t.lastHitWasOneShot = t.currentHealth >= t.maxHealth && dmg >= t.currentHealth;
+        const mult = hitMult(t);
+        t.lastHitWasOneShot = t.currentHealth >= t.maxHealth && dmg * mult >= t.currentHealth;
+        // 回旋飛刀打中誰才乘誰的 hitMult（updateFlyKnives），這裡先乘的話打首領會乘兩次
         if (bl('boomerangKnife')) { throwBoomerang(p.pos, t, dmg, owner); continue; }
+        dmg *= mult;
         const pr = getProjectileFromPool();
         // 同一隻分到第二把以上：出手點往兩側錯開，看得出是好幾把
         const side = lap ? (lap % 2 ? 1 : -1) * Math.ceil(lap / 2) * KNIFE_SPREAD : 0, ang = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
