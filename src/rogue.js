@@ -107,9 +107,6 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 // 一邁步全部扇形齊射：射向射程內的目標（沒有就最近的怪，再沒有就往走的方向），每支錯開 spread 度、最寬 maxSpread 度；
 // 射中的怪往後推 push（首領推不動）。被打中掉一支：要找空檔才裝得起來，被圍住時是刀舞的場合
 const SLEEVE = { still: 0.12, fill: 1.1, cap: 4, damage: 15, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
-// 釘甲：射中首領的袖箭釘在護甲上（看得到插著），直接削掉袖箭傷害這麼多倍的護甲（不吃每秒上限）；釘甲卡每張再加。
-// 天生就有一點：齊射是一陣一陣的爆發，護甲每秒上限把大半吃掉，局外不點專心袖箭 4 局 3 局卡死在第 5 波首領
-const SLEEVE_PIN_BASE = 0.5;
 // 撼退：推得更遠（每張 +push），被推開的怪暈 stun 秒（每張 +stun）
 const SLEEVE_PUSH = { push: 60, stun: 0.25 };
 // 追魂（傳說）：每秒最多轉 turn 弧度
@@ -175,8 +172,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `旋風每轉一圈甩出 ${blessVal('bladeFling')} 把飛刀` },
     // ---- 袖箭：停一停、走一步（招式卡是袖箭） ----
     // 釘甲：齊射是一陣一陣的爆發，打在護甲上會被每秒上限吃掉大半，破甲要靠這張（同透甲、蝕甲：直接削，不吃上限）
-    sleevePin: { school: 'sleevebow', name: '釘甲', max: 3, per: 0.8, desc: b => `釘在首領護甲上的袖箭，每支多削袖箭傷害 ${b.per} 倍的護甲`,
-        totalDesc: () => `每支釘在護甲上的袖箭削掉袖箭傷害 ${+(SLEEVE_PIN_BASE + blessVal('sleevePin')).toFixed(2)} 倍的護甲` },
+    // 削護甲是特性（只看得到結果），做成這張卡、不天生（balance.md 第六節第 7 條）：天生削 0.5～1.2 倍量過也沒讓局外不點的首領戰變短
+    sleevePin: { school: 'sleevebow', name: '釘甲', max: 3, per: 0.8, desc: b => bl('sleevePin') ? `每支再多削袖箭傷害的 ${b.per} 倍` : `射中首領的袖箭釘在護甲上，削掉袖箭傷害 ${b.per} 倍的護甲` },
     sleevePierce: { school: 'sleevebow', name: '強弩', max: 4, per: 1, desc: b => `袖箭多穿透 ${b.per} 隻` },
     sleevePush: { school: 'sleevebow', name: '撼退', max: 3, per: SLEEVE_PUSH.stun, desc: b => bl('sleevePush') ? `推得更遠、多暈 ${b.per} 秒` : `齊射把前排推得更遠，被推開的怪暈 ${b.per} 秒（首領不會）` },
     sleeveQuick: { school: 'sleevebow', name: '快手', max: 5, per: 0.12, desc: b => `裝箭快 ${pct(b.per)}` },
@@ -219,7 +216,7 @@ CLASSES.rogue = {
     schoolLearn: {
         venomschool: { name: '毒跡', icon: 'venomTrail', text: `走過的地方留下一條毒，踩到的怪一層層中毒；繞回自己的毒跡上，那段變深一層（最多 ${TRAIL.maxLv} 層）` },
         bladedance: { name: '刀舞', icon: 'bladedance', text: '身邊一圈刀光旋風：身邊的怪越多轉得越大；一直割同一隻，刀痕越疊越深' },
-        sleevebow: { name: '袖箭', icon: 'sleevebow', text: '站著不動時手腕裝上袖箭，一邁步全部扇形齊射、推開前排；射中首領的釘在護甲上；被打中會掉一支' },
+        sleevebow: { name: '袖箭', icon: 'sleevebow', text: '站著不動時手腕裝上袖箭，一邁步全部扇形齊射、推開前排；被打中會掉一支' },
     },
     // 劇毒、刀舞、袖箭站在前線或要停下來：每張加血（升級不加血）。鎖鐮跟怪拉開距離，加得少
     // 每派除了核心傷害 ×1.16，還有一項「數量」的成長（毒層、刀痕上限、袖箭支數、鏈長），跟兵一樣「數量 × 傷害」越疊越陡
@@ -858,8 +855,8 @@ function fireVolley(p, mv, r) {
 function dartHit(m, k) {
     const r = rogueState();
     const heart = r.targets.includes(m) ? 1 + blessVal('sleeveHeart') : 1;
-    if (isBoss(m) && m.armor > 0) {
-        m.shredArmor(k.dmg * (SLEEVE_PIN_BASE + blessVal('sleevePin')));
+    if (isBoss(m) && m.armor > 0 && bl('sleevePin')) {
+        m.shredArmor(k.dmg * blessVal('sleevePin'));
         r.pinned.push({ m, ox: randomInRange(-0.35, 0.35), oy: randomInRange(-0.35, 0.15), a: Math.atan2(k.vy, k.vx), life: PIN_LIFE });
     }
     m.takeDamage(k.dmg * heart * hitMult(m));

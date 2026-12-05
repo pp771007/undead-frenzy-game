@@ -26,14 +26,17 @@ import { getGlowSprite } from './sprites.js';
 // 原本首領只是血比較多的怪：後期火力成倍成長，第 10、20 波首領 4～15 秒、亡靈王 1 秒多就倒（自動遊玩量的），完全沒有打首領的感覺。
 // 參考 Hades（護甲條打破才吃傷害、破了會硬直）、Halls of Torment／HoloCure（登場演出、畫面上方大血條、分階段）：
 //   登場：小怪清光後從天而降（updateBossEntrance），落地後畫面上下壓黑邊、時間變慢、鏡頭帶到首領身上報名字，首領這段時間不動也不受傷
-//   護甲：首領身上一圈金光，護甲在時完全不掉血；護甲每秒最多被削 armorMax / armorMinTime（火力再強也要打 armorMinTime 秒，大招一下打不穿）
+//   護甲：首領身上一圈金光，護甲在時完全不掉血；護甲每秒最多被削 armorMax / armorMinTime（火力再強也要打 armorMinTime 秒，大招一下打不穿）。
+//         上限是一個桶子：每秒裝進那麼多、最多存 burstFrac 秒的量，一下打進來的超過桶裡的就削不到。
+//         桶子要裝得下一陣一陣打的招式一輪的量（袖箭停 1.2 秒射一輪）：只存 0.3 秒時袖箭一輪八成被吃掉，
+//         局外不點專心袖箭 12 局 3 局倒在第一隻首領；存 1.5 秒也只削得掉三成護甲，大招照樣一下打不穿、最少照樣要打 armorMinTime 秒
 //   破防：護甲打光 → 首領暈 breakTime 秒、受到的傷害 ×breakMult（放大招的時候）；沒趁機打到下一階段的話護甲長回 regrow
 //   三階段：血打到 phases 的門檻就停住（破防再猛也一次只能打掉一階），換階段時怒吼震開大軍、叫出一批小怪、變強，護甲全長回來；
 //           第二階段起多出新招（config.moves 裡 phase2: true 的）；每換一階段，出招、兩招之間的空檔、彈幕都照 BOSS_PHASE_PACE 加快
 //   彈幕：兩招之間（走路、等下一招、收招站著）一直放自己的彈幕（config.barrage），只打主角、飛過大軍，所以不會跟大招疊在一起把大軍打光
 // 弱的玩家也照樣打得完：護甲量跟著首領血量（armorFrac），破防時 ×1.5 傷害；只是要多打幾輪
 export const BOSS_FIGHT = {
-    armorFrac: 0.25, armorMinTime: 5, burstFrac: 0.3, breakTime: 5, breakMult: 1.5, regrow: 0.6,
+    armorFrac: 0.25, armorMinTime: 5, burstFrac: 1.5, breakTime: 5, breakMult: 1.5, regrow: 0.6,
     phases: [2 / 3, 1 / 3], transitionTime: 1.6, roarRadius: 170, roarPush: 70, adds: [6, 10], phaseBuff: 1.15,
     introTime: 2.6, introSlowmo: 0.2,
 };
