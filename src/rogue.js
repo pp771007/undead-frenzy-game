@@ -34,8 +34,8 @@ import { getGlowSprite, getSprite } from './sprites.js';
 // 比兵陡：首領護甲只有破防那幾秒扣得到血，火力差一截打完的時間就差好幾倍，只有專心那派長得回來
 const SCHOOL_POWER_STEP = 0.18;
 // 毒起步多一點：毒要一層層疊、毒跡要繞圈才鋪得開，局外不點專心劇毒常倒在第 5 波首領（8 局平均 10.9 波）。
-// 多三成時局外不點 14.5 波，亂選撿劇毒也跟著變強
-const POISON_BASE = 1.15;
+// 起步給太多（1.2 以上）局外不點就撐到第 17、18 波：起步只多一點，局外點滿的份量靠局外的毒層上限（每級 +3）補
+const POISON_BASE = 1.12;
 // 經驗跟別的職業一樣照怪掉。以前雜兵只給 0.8、刺殺目標再噴一筆賞金：經驗約 1.4 倍＝一局多抽好幾張卡（balance.md 第三節不做加張數），
 // 總量拉回 1 倍的賞金不管怎麼分（0.8＋0.2、一半一半）玩起來都沒意思，整條拿掉
 const ROGUE = {
@@ -90,7 +90,7 @@ const MAD_TIME = 3, MAD_COOLDOWN = 2, MAD_STACKS = 4;
 // 旋風：每 tick 秒割一下半徑內的怪。半徑 r0 + grow × √(身邊 sense 內的怪數)：怪越多圈越大。用開根號、不設上限（上限玩家看不到）
 // 刀痕：同一隻每被割一下疊一層（上限 scarCap，刀舞每張再 +1），每層多 scarPer 的傷害；沒被割每 fade 秒退一層，
 // 不是一離開就歸零：閃開首領的大招再貼回去，刀痕接著疊
-const BLADE = { tick: 0.25, damage: 3.6, r0: 34, grow: 11, sense: 110, scarCap: 4, scarPer: 0.1, fade: 0.6 };
+const BLADE = { tick: 0.25, damage: 4.8, r0: 48, grow: 11, sense: 110, scarCap: 4, scarPer: 0.2, fade: 0.6 };
 // 刀暴（稀有）：身邊同時有 at 隻以上的怪，旋風傷害 ×mult、刀光換成金色
 const BLADE_STORM = { at: 8, mult: 2 };
 // 刀幕：旋風每秒最多擋下 per 次攻擊（每張多 per 次）：碰到旋風的敵方子彈、旋風裡的怪咬過來的那一下都算（首領的招式擋不下）
@@ -106,7 +106,10 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 // 站著不動 still 秒後開始裝，fill 秒裝滿 cap 支（袖箭每張 +1 支；上限越多裝得越快，停多久都是 fill 秒，越後期停的時間不會越長）。
 // 一邁步全部扇形齊射：射向射程內的目標（沒有就最近的怪，再沒有就往走的方向），每支錯開 spread 度、最寬 maxSpread 度；
 // 射中的怪往後推 push（首領推不動）。被打中掉一支：要找空檔才裝得起來，被圍住時是刀舞的場合
-const SLEEVE = { still: 0.12, fill: 1.1, cap: 3, damage: 11, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
+const SLEEVE = { still: 0.12, fill: 1.1, cap: 4, damage: 15, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
+// 釘甲：射中首領的袖箭釘在護甲上（看得到插著），直接削掉袖箭傷害這麼多倍的護甲（不吃每秒上限）；釘甲卡每張再加。
+// 天生就有一點：齊射是一陣一陣的爆發，護甲每秒上限把大半吃掉，局外不點專心袖箭 4 局 3 局卡死在第 5 波首領
+const SLEEVE_PIN_BASE = 0.5;
 // 撼退：推得更遠（每張 +push），被推開的怪暈 stun 秒（每張 +stun）
 const SLEEVE_PUSH = { push: 60, stun: 0.25 };
 // 追魂（傳說）：每秒最多轉 turn 弧度
@@ -134,7 +137,7 @@ const TARGET_PRIORITY = { WitchDoctor: 1, GravePriest: 1, Tombstone: 1, Assassin
 Object.assign(SCHOOLS, {
     venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581', rareFx: [{ name: '腐蝕', desc: `站在毒跡上的怪被腐蝕：受到你的傷害 ×${CORRODE_TAKEN}` }] },
     bladedance: { name: '刀舞', icon: 'bladedance', color: '#E0E0E0', rareFx: [{ name: '刀暴', desc: `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害 ×${BLADE_STORM.mult}` }] },
-    sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，齊射變成一整圈，四面八方全射' }] },
+    sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，一樣多支' }] },
     kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5', rareFx: [{ name: '迴旋鐮', desc: '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' }] },
 });
 Object.assign(GROWTH_KINDS, {
@@ -172,7 +175,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `旋風每轉一圈甩出 ${blessVal('bladeFling')} 把飛刀` },
     // ---- 袖箭：停一停、走一步（招式卡是袖箭） ----
     // 釘甲：齊射是一陣一陣的爆發，打在護甲上會被每秒上限吃掉大半，破甲要靠這張（同透甲、蝕甲：直接削，不吃上限）
-    sleevePin: { school: 'sleevebow', name: '釘甲', max: 3, per: 0.8, desc: b => bl('sleevePin') ? `每支再多削袖箭傷害的 ${b.per} 倍` : `射中首領的袖箭釘在護甲上，削掉袖箭傷害 ${b.per} 倍的護甲` },
+    sleevePin: { school: 'sleevebow', name: '釘甲', max: 3, per: 0.8, desc: b => `釘在首領護甲上的袖箭，每支多削袖箭傷害 ${b.per} 倍的護甲`,
+        totalDesc: () => `每支釘在護甲上的袖箭削掉袖箭傷害 ${+(SLEEVE_PIN_BASE + blessVal('sleevePin')).toFixed(2)} 倍的護甲` },
     sleevePierce: { school: 'sleevebow', name: '強弩', max: 4, per: 1, desc: b => `袖箭多穿透 ${b.per} 隻` },
     sleevePush: { school: 'sleevebow', name: '撼退', max: 3, per: SLEEVE_PUSH.stun, desc: b => bl('sleevePush') ? `推得更遠、多暈 ${b.per} 秒` : `齊射把前排推得更遠，被推開的怪暈 ${b.per} 秒（首領不會）` },
     sleeveQuick: { school: 'sleevebow', name: '快手', max: 5, per: 0.12, desc: b => `裝箭快 ${pct(b.per)}` },
@@ -215,7 +219,7 @@ CLASSES.rogue = {
     schoolLearn: {
         venomschool: { name: '毒跡', icon: 'venomTrail', text: `走過的地方留下一條毒，踩到的怪一層層中毒；繞回自己的毒跡上，那段變深一層（最多 ${TRAIL.maxLv} 層）` },
         bladedance: { name: '刀舞', icon: 'bladedance', text: '身邊一圈刀光旋風：身邊的怪越多轉得越大；一直割同一隻，刀痕越疊越深' },
-        sleevebow: { name: '袖箭', icon: 'sleevebow', text: '站著不動時手腕裝上袖箭，一邁步全部扇形齊射、推開前排；被打中會掉一支' },
+        sleevebow: { name: '袖箭', icon: 'sleevebow', text: '站著不動時手腕裝上袖箭，一邁步全部扇形齊射、推開前排；射中首領的釘在護甲上；被打中會掉一支' },
     },
     // 劇毒、刀舞、袖箭站在前線或要停下來：每張加血（升級不加血）。鎖鐮跟怪拉開距離，加得少
     // 每派除了核心傷害 ×1.16，還有一項「數量」的成長（毒層、刀痕上限、袖箭支數、鏈長），跟兵一樣「數量 × 傷害」越疊越陡
@@ -229,7 +233,7 @@ CLASSES.rogue = {
     },
     metaUpgrades: {
         // 一派一項：毒層上限（劇毒）、刀痕上限（刀舞）、袖箭支數（袖箭）、鐵鏈長（鎖鐮）
-        poisonStacks: { icon: 'poisonStacks', name: '毒層上限', max: 5, per: 2, costBase: 35, desc: m => `毒層上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
+        poisonStacks: { icon: 'poisonStacks', name: '毒層上限', max: 5, per: 3, costBase: 35, desc: m => `毒層上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
         scarStacks: { icon: 'scarStacks', name: '刀痕上限', max: 5, per: 1, costBase: 35, desc: m => `刀痕上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
         sleeveStock: { icon: 'sleeveStock', name: '袖箭支數', max: 5, per: 1, costBase: 35, desc: m => `袖箭 +${m.per} 支`, total: (m, lv) => `+${m.per * lv} 支` },
         chainReach: { icon: 'chainReach', name: '鐵鏈長', max: 5, per: 0.08, costBase: 35, desc: m => `鐵鏈長 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
@@ -805,6 +809,7 @@ function stormEye(p, r) {
 
 // ---------- 袖箭：站著裝箭，一邁步扇形齊射 ----------
 export function sleeveCap() { return SLEEVE.cap + schoolGrowthFlat('sleeveCap') + classMeta('sleeveStock'); }
+export function sleeveRange() { return SLEEVE.range; }
 function dartDamage() { return SLEEVE.damage * schoolGrowthMult('sleevePower'); }
 function updateSleeve(dt, p) {
     const r = rogueState();
@@ -829,7 +834,9 @@ function updateSleeve(dt, p) {
     }
 }
 const SLEEVE_COLOR = '#80DEEA';
-// 齊射：射程內的目標 > 最近的怪 > 走的方向；裝滿時拿到暴雨梨花就射一整圈
+// 齊射：射程內的目標 > 最近的怪 > 走的方向；裝滿時拿到暴雨梨花，扇形之外再射一整圈。
+// 一整圈是「另外多射」不是「改成一圈」：把扇形攤成一圈的話支數少時大半往沒怪的方向飛，
+// 局外不點拿到它的局一半倒在第 5 波以前（禁掉這張 12 局只倒 1 局）
 function fireVolley(p, mv, r) {
     const n = r.loaded, ring = rareLv('sleevebow') >= 1 && n >= sleeveCap(), R2 = SLEEVE.range * SLEEVE.range;
     r.loaded = 0;
@@ -839,10 +846,11 @@ function fireVolley(p, mv, r) {
         monsterGrid.forEachInRadius(p.pos, SLEEVE.range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, p.pos); if (d < bd) { bd = d; aim = m; } } });
     }
     const a0 = aim ? Math.atan2(aim.pos.y - p.pos.y, aim.pos.x - p.pos.x) : Math.atan2(mv.y, mv.x);
-    const total = ring ? Math.PI * 2 : Math.min(SLEEVE.maxSpread, SLEEVE.spread * (n - 1)) * Math.PI / 180;
-    const step = ring ? total / n : n > 1 ? total / (n - 1) : 0, start = ring ? a0 : a0 - total / 2;
-    const dmg = dartDamage(), pierce = SLEEVE.pierce + blessVal('sleevePierce');
-    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing: bl('homingDarts') > 0 });
+    const total = Math.min(SLEEVE.maxSpread, SLEEVE.spread * (n - 1)) * Math.PI / 180;
+    const step = n > 1 ? total / (n - 1) : 0, start = a0 - total / 2;
+    const dmg = dartDamage(), pierce = SLEEVE.pierce + blessVal('sleevePierce'), homing = bl('homingDarts') > 0;
+    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
+    if (ring) for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, a0 + (i + 0.5) * Math.PI * 2 / n, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
     gameState.visualEffects.push(new VolleyFlashEffect({ x: p.pos.x, y: p.pos.y - 6 }, a0, ring ? Math.PI : Math.max(total / 2, 0.2)));
     if (ring) spawnFloatText(p.pos.x, p.pos.y - 46, '暴雨梨花', SLEEVE_COLOR, 15, 1.0, 'sleevebow');
     Sfx.play('ambush');
@@ -850,8 +858,8 @@ function fireVolley(p, mv, r) {
 function dartHit(m, k) {
     const r = rogueState();
     const heart = r.targets.includes(m) ? 1 + blessVal('sleeveHeart') : 1;
-    if (isBoss(m) && m.armor > 0 && bl('sleevePin')) {
-        m.shredArmor(k.dmg * blessVal('sleevePin'));
+    if (isBoss(m) && m.armor > 0) {
+        m.shredArmor(k.dmg * (SLEEVE_PIN_BASE + blessVal('sleevePin')));
         r.pinned.push({ m, ox: randomInRange(-0.35, 0.35), oy: randomInRange(-0.35, 0.15), a: Math.atan2(k.vy, k.vx), life: PIN_LIFE });
     }
     m.takeDamage(k.dmg * heart * hitMult(m));
