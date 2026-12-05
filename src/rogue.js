@@ -109,8 +109,8 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 // 一邁步全部扇形齊射：射向射程內的目標（沒有就最近的怪，再沒有就往走的方向），每支錯開 spread 度、最寬 maxSpread 度；
 // 射中的怪往後推 push（首領推不動）。被打中掉一支：要找空檔才裝得起來，被圍住時是刀舞的場合
 // 起步支數多、每支輕：袖箭是「支數 × 每支」，支數每張 +1、每支每張 ×1.18，兩個一起長太陡 ——
-// 起步 4 支時局外不點三成倒在第 5 波以前、運氣好的又一路通關。起步 8 支：前期強一截、後期（二十幾支）每支輕所以不會更強
-const SLEEVE = { still: 0.12, fill: 1.1, cap: 8, damage: 15, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
+// 起步 4 支時局外不點三成倒在第 5 波以前、運氣好的又一路通關。起步 10 支：前期強一截、後期（二十幾支）每支輕所以不會更強
+const SLEEVE = { still: 0.12, fill: 1.1, cap: 10, damage: 13, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
 // 撼退：推得更遠（每張 +push），被推開的怪暈 stun 秒（每張 +stun）
 const SLEEVE_PUSH = { push: 60, stun: 0.25 };
 // 追魂（傳說）：每秒最多轉 turn 弧度
@@ -138,7 +138,7 @@ const TARGET_PRIORITY = { WitchDoctor: 1, GravePriest: 1, Tombstone: 1, Assassin
 Object.assign(SCHOOLS, {
     venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581', rareFx: [{ name: '腐蝕', desc: `站在毒跡上的怪被腐蝕：受到你的傷害 ×${CORRODE_TAKEN}` }] },
     bladedance: { name: '刀舞', icon: 'bladedance', color: '#E0E0E0', rareFx: [{ name: '刀暴', desc: `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害 ×${BLADE_STORM.mult}` }] },
-    sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的一半' }] },
+    sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' }] },
     kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5', rareFx: [{ name: '迴旋鐮', desc: '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' }] },
 });
 Object.assign(GROWTH_KINDS, {
@@ -840,7 +840,7 @@ const SLEEVE_COLOR = '#80DEEA';
 // 一整圈是「另外多射」不是「改成一圈」：把扇形攤成一圈的話支數少時大半往沒怪的方向飛，
 // 局外不點拿到它的局一半倒在第 5 波以前（禁掉這張 12 局只倒 1 局）。
 // 那一圈是扇形支數的 RAIN_RING_SHARE：一樣多支時配上追魂（袖箭轉彎追怪）一圈全部打中＝傷害翻倍，局外不點 12 局通關 2 局
-const RAIN_RING_SHARE = 0.5;
+const RAIN_RING_SHARE = 0.75;
 function fireVolley(p, mv, r) {
     const n = r.loaded, ring = rareLv('sleevebow') >= 1 && n >= sleeveCap(), R2 = SLEEVE.range * SLEEVE.range;
     r.loaded = 0;
