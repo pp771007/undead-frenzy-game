@@ -32,7 +32,7 @@ import { getGlowSprite, getSprite } from './sprites.js';
 
 // 四派核心傷害每張長幾成（兵的成長是 blessings.js 的 SUMMON_STAT_STEP 12%）：飛刀、毒、旋風、袖箭、鎖鐮都不跟著波數長、全靠這條。
 // 比兵陡：首領護甲只有破防那幾秒扣得到血，火力差一截打完的時間就差好幾倍，只有專心那派長得回來
-const SCHOOL_POWER_STEP = 0.16;
+const SCHOOL_POWER_STEP = 0.18;
 // 毒起步多一點：毒要一層層疊、毒跡要繞圈才鋪得開，局外不點專心劇毒常倒在第 5 波首領（8 局平均 10.9 波）。
 // 多三成時局外不點 14.5 波，亂選撿劇毒也跟著變強
 const POISON_BASE = 1.15;
@@ -90,10 +90,10 @@ const MAD_TIME = 3, MAD_COOLDOWN = 2, MAD_STACKS = 4;
 // 旋風：每 tick 秒割一下半徑內的怪。半徑 r0 + grow × √(身邊 sense 內的怪數)：怪越多圈越大。用開根號、不設上限（上限玩家看不到）
 // 刀痕：同一隻每被割一下疊一層（上限 scarCap，刀舞每張再 +1），每層多 scarPer 的傷害；沒被割每 fade 秒退一層，
 // 不是一離開就歸零：閃開首領的大招再貼回去，刀痕接著疊
-const BLADE = { tick: 0.25, damage: 1.1, r0: 34, grow: 11, sense: 110, scarCap: 4, scarPer: 0.1, fade: 0.6 };
+const BLADE = { tick: 0.25, damage: 3.6, r0: 34, grow: 11, sense: 110, scarCap: 4, scarPer: 0.1, fade: 0.6 };
 // 刀暴（稀有）：身邊同時有 at 隻以上的怪，旋風傷害 ×mult、刀光換成金色
 const BLADE_STORM = { at: 8, mult: 2 };
-// 刀幕：旋風每秒最多砍掉 per 顆碰到的敵方子彈（每張多 per 顆）
+// 刀幕：旋風每秒最多擋下 per 次攻擊（每張多 per 次）：碰到旋風的敵方子彈、旋風裡的怪咬過來的那一下都算（首領的招式擋不下）
 const BLADE_SCREEN_PER = 1;
 // 飛旋：旋風每轉一圈（every 秒）往外甩 per 把刀（每張多一把），每把是旋風一刀的 mult 倍、貫穿 pierce 隻：打得到站在後面的巫醫
 const BLADE_FLING = { every: 1, per: 1, mult: 2, speed: 380, range: 170, pierce: 2 };
@@ -106,7 +106,7 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 // 站著不動 still 秒後開始裝，fill 秒裝滿 cap 支（袖箭每張 +1 支；上限越多裝得越快，停多久都是 fill 秒，越後期停的時間不會越長）。
 // 一邁步全部扇形齊射：射向射程內的目標（沒有就最近的怪，再沒有就往走的方向），每支錯開 spread 度、最寬 maxSpread 度；
 // 射中的怪往後推 push（首領推不動）。被打中掉一支：要找空檔才裝得起來，被圍住時是刀舞的場合
-const SLEEVE = { still: 0.12, fill: 1.1, cap: 3, damage: 3.2, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
+const SLEEVE = { still: 0.12, fill: 1.1, cap: 3, damage: 11, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
 // 撼退：推得更遠（每張 +push），被推開的怪暈 stun 秒（每張 +stun）
 const SLEEVE_PUSH = { push: 60, stun: 0.25 };
 // 追魂（傳說）：每秒最多轉 turn 弧度
@@ -118,7 +118,7 @@ const SPLIT_DART = { split: 2, mult: 0.7, range: 160 };
 // 招式：冷卻 cooldown 秒，鐮刀甩向 reach 內的目標（沒有就精英、會幫別人的怪、血最多的），勾住了鐵鏈連到刺客手上，直到牠倒下或拉斷。
 // 鏈子越長越痛：每 tick 秒割一次碰到鏈子的怪（半寬 width），被勾的那隻挨 hookMult 倍；傷害 × (距離 ÷ 鏈長 length)，貼著牠打幾乎沒傷害。
 // 拉得比鏈長遠：小怪被拖著走（主角的位置只有玩家能動，動的是怪）；首領拖不動，超過鏈長 snap 倍就拉斷收回
-const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 2.2, hookMult: 1.5, width: 9, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
+const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 4.5, hookMult: 1.5, width: 9, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
 // 拖行：被勾住的怪變慢（每張 per），首領只吃 BOSS_SLOW_SHARE
 const CHAIN_SLOW_BOSS_SHARE = 0.5;
 // 奪命鐮（傳說）：甩出鐮刀時先繞刺客轉一整圈（time 秒），圈裡的怪各挨一刀 mult 倍
@@ -146,7 +146,7 @@ Object.assign(GROWTH_KINDS, {
     sleevePower: { compound: true, step: SCHOOL_POWER_STEP, text: () => `袖箭傷害 +${pct(SCHOOL_POWER_STEP)}` },
     sleeveCap: { text: v => `袖箭 +${v} 支` },
     chainPower: { compound: true, step: SCHOOL_POWER_STEP, text: () => `鎖鐮傷害 +${pct(SCHOOL_POWER_STEP)}` },
-    chainLength: { text: v => `鐵鏈長 +${pct(v)}` },
+    chainLength: { text: v => `鐵鏈長 +${pct(v)}（拉直更痛）` },
 });
 // 每派五張卡的上限合計 SCHOOL_SLOTS（blessings.js，開頁面時檢查）。
 // 疊多會壞的給 3 張（削甲疊太多首領沒有護甲可言；麻痺、拖行緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用），數量型的補足
@@ -162,9 +162,9 @@ Object.assign(BLESSINGS, {
     toxicBurst: { school: 'venomschool', name: '毒爆', max: 5, per: 1, desc: b => bl('toxicBurst') ? `毒爆多 ${b.per} 倍傷害` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開、扣掉 ${TOXIC_BURST.at} 層：炸傷身邊、身邊的怪各疊 ${TOXIC_BURST.stacks} 層（會連鎖）`,
         totalDesc: () => `毒疊到 ${TOXIC_BURST.at} 層的怪炸開（${toxicBurstMult()} 倍）` },
     // ---- 刀舞：鑽進怪群（招式卡是刀舞） ----
-    // 刀幕：刀舞的防禦是砍子彈，不是減傷（減傷這種看不到的特性做成卡也一樣看不到）
-    bladeScreen: { school: 'bladedance', name: '刀幕', max: 3, per: BLADE_SCREEN_PER, desc: b => bl('bladeScreen') ? `每秒多砍 ${b.per} 顆` : `旋風每秒砍掉 ${b.per} 顆碰到的敵方子彈`,
-        totalDesc: () => `旋風每秒砍掉 ${blessVal('bladeScreen')} 顆子彈` },
+    // 刀幕：刀舞的防禦是刀光把攻擊整下格開（看得到「鏘」一聲火花），不是減傷（減傷這種看不到的特性做成卡也一樣看不到）
+    bladeScreen: { school: 'bladedance', name: '刀幕', max: 3, per: BLADE_SCREEN_PER, desc: b => bl('bladeScreen') ? `每秒多擋 ${b.per} 次` : `旋風每秒擋下 ${b.per} 次攻擊：子彈、貼身咬過來的怪都格得開`,
+        totalDesc: () => `旋風每秒擋下 ${blessVal('bladeScreen')} 次攻擊` },
     bladeDrink: { school: 'bladedance', name: '飲刃', max: 3, per: 0.004, desc: b => bl('bladeDrink') ? `再多回 ${pct(b.per)} 血` : `旋風每割倒一隻怪，回 ${pct(b.per)} 血` },
     bladeReach: { school: 'bladedance', name: '迴旋', max: 4, per: 0.1, desc: b => `旋風範圍 +${pct(b.per)}` },
     bladeScar: { school: 'bladedance', name: '剮', max: 5, per: 0.04, desc: b => `每層刀痕多 +${pct(b.per)} 傷害` },
@@ -222,9 +222,10 @@ CLASSES.rogue = {
     schoolGrowth: {
         // 毒層上限：打首領時毒一下就疊滿，只靠傷害成長的話專精劇毒打最後一隻首領跟亂選差不多慢
         venomschool: { poisonPower: true, trailTime: 0.25, poisonCap: 1, maxHp: 10 },
-        bladedance: { bladePower: true, scarCap: 1, maxHp: 10 },
+        // 刀舞整場站在怪群邊上挨咬，每張多的血跟其他近戰流派一個量級（硬功 16、狂戰 25）；繞在外圍、站遠的三派 6～10
+        bladedance: { bladePower: true, scarCap: 1, maxHp: 20 },
         sleevebow: { sleevePower: true, sleeveCap: 1, maxHp: 10 },
-        kusarigama: { chainPower: true, chainLength: 0.03, maxHp: 6 },
+        kusarigama: { chainPower: true, chainLength: 0.06, maxHp: 6 },
     },
     metaUpgrades: {
         // 一派一項：毒層上限（劇毒）、刀痕上限（刀舞）、袖箭支數（袖箭）、鐵鏈長（鎖鐮）
@@ -249,6 +250,7 @@ CLASSES.rogue = {
     onWaveStart: () => { const r = rogueState(); r.markT = 0; r.waveTargets = 0; },
     relicChannelMult: () => slipping() ? RELIC_SLIP_CHANNEL : 1,
     blockBolt: (b) => bladeBlock(b),
+    blockHeroHit: (p, src) => bladeParry(p, src),
     drawHero: (ctx, p) => drawRogueHud(ctx, p),
     drawGround: (ctx) => drawRogueGround(ctx),
     drawWorld: (ctx) => drawRogueWorld(ctx),
@@ -761,6 +763,19 @@ function bladeBlock(b) {
     addWorldFx({ kind: 'slash', x: b.pos.x, y: b.pos.y, a: Math.atan2(b.dir.y, b.dir.x) + Math.PI / 2, arc: Math.PI * 0.7, r: 12, width: 5, life: 0.22, color: '#ECEFF1' });
     return true;
 }
+// 刀幕格開近身的一擊：刀光在主角跟那隻怪中間「鏘」一下，白色火花
+function bladeParry(p, src) {
+    const r = rogueState();
+    if (!bl('bladeScreen') || r.screenLeft <= 0 || r.bladeR <= 0 || !src || !src.pos || isBoss(src)) return false;
+    const reach = r.bladeR + (src.radius || 0);
+    if (distanceSq(src.pos, p.pos) > reach * reach) return false;
+    r.screenLeft--;
+    const a = Math.atan2(src.pos.y - p.pos.y, src.pos.x - p.pos.x), x = p.pos.x + Math.cos(a) * 16, y = p.pos.y + Math.sin(a) * 16;
+    addWorldFx({ kind: 'slash', x, y, a: a + Math.PI / 2, arc: Math.PI * 0.8, r: 14, width: 6, life: 0.25, color: '#FFFFFF' });
+    spawnParticles(x, y, '#FFF9C4', 6, 120, 0.25, 2);
+    Sfx.play('hit');
+    return true;
+}
 // 飛旋：旋風往外甩出飛刀，從刀尖現在指的方向開始平均分
 function bladeFling(p, r) {
     const n = blessVal('bladeFling'), F = BLADE_FLING, dmg = bladePower() * F.mult;
@@ -960,7 +975,8 @@ function moveToward(o, to, step) {
     return false;
 }
 // 鏈子越長越痛：被勾的那隻挨 hookMult 倍，碰到鏈子的怪各挨一下
-function chainPull(p, m, L) { return Math.max(KUSARI.minPull, Math.min(1, Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y) / L)); }
+// 鏈子越長越痛：照「拉出去多長」算（拉直到鏈長為止），不是照「拉了幾成」—— 鐵鏈每長一截，拉直時就痛一截
+function chainPull(p, m, L) { return Math.max(KUSARI.minPull, Math.min(L, Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y)) / KUSARI.length); }
 function chainCut(p, h, L) {
     const m = h.m, pull = chainPull(p, m, L), dmg = chainPower() * pull;
     if (isBoss(m) && m.armor > 0 && bl('chainArmor')) m.shredArmor(dmg * KUSARI.hookMult * blessVal('chainArmor'));
