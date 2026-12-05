@@ -90,7 +90,7 @@ const ELEM_ORDER = ['fire', 'ice', 'thunder'];
 const TRAP_STOP = { settle: 0.25, rearm: 60 };
 // 捕獸夾（招式卡）：放在腳下，怪踩到（trigger 內）就夾住：挨 damage、定住 hold 秒。首領夾不住，改咬掉 damage × bossShred 的護甲（不吃護甲每秒上限）。
 // life 秒沒人踩就收掉（最後 fade 秒變淡）。好幾個一起放時散開（不然疊成一個看不出來）
-const BEAR_TRAP = { trigger: 20, damage: 60, hold: 2, bossShred: 1, life: 25, fade: 2, size: 30, spread: 22 };
+const BEAR_TRAP = { trigger: 20, damage: 60, hold: 2, bossShred: 1, life: 25, fade: 2, size: 34, spread: 22 };
 // 爆裂松果：往射程內怪最擠的地方丟（有首領就丟首領），每張多丟一顆；飛 flight 秒落地炸開 radius。好幾顆時在落點附近散開 spread
 const PINECONE = { damage: 40, radius: 55, flight: 0.5, arc: 70, spread: 30, crowd: 50 };
 // 荊棘叢：停下來 grow 秒才長出來（一次停下只長一叢），半徑 radius、撐 life 秒（每張多 lifePer）；叢裡的小怪慢 slow，每 tick 秒扎 damage
@@ -116,6 +116,8 @@ const TIDE = { every: 4, push: 240, time: 0.5 };
 const STARFALL = { r: 36, mult: 1.5, reach: 2 };
 // 月華：站在圈裡每秒回的血 × 月光張數（最大血量的比例）
 const MOON_HEAL_PER = 0.00005;
+// 有首領時，月光轉向首領的速度是平常亂漂的幾倍
+const MOON_BOSS_TURN = 4;
 // 追月（傳說）：月光圈跟著你漂，速度是你走速的 follow 倍
 const MOON_FOLLOW = 0.5;
 
@@ -188,9 +190,11 @@ function hawkDiveTime() { return HAWK_DIVE.time + HAWK_DIVE.per * Math.max(0, bl
 function deerCount() { return DEER_CALL.deer + DEER_CALL.per * Math.max(0, bl('deerCall') - 1); }
 // 風行、陷阱、月光練的是精靈自己：每張加血（升級不加血）、那一派的傷害乘上去，再加一項看得見的數字（射程、陷阱範圍、月光圈大小）。
 // 箭只有風行會長、而且只長跑著射的那種：站著射、別派的時候箭一直是基本傷害（不跟別派「取最強」，見 balance-fits-identity）
-const SCHOOL_POWER = { step: 0.17, base: 1 };
+// 起步弱、每張陡：局外不點時專心風行起步 1 倍平均撐到 18.8 波（規範 12～14），每張 ×1.17 時局外點滿三派只有一兩成打得完最後一隻首領。
+// 風行起步比另外兩派低：箭一開始就在射、跑著射的射速又快六成，陷阱、月光要先學會才有東西
+const SCHOOL_POWER = { step: 0.2, base: 1 }, WIND_BASE = 0.75;
 Object.assign(GROWTH_KINDS, {
-    backArrow: { compound: true, ...SCHOOL_POWER, text: () => `移動中射的箭傷害 +${pct(SCHOOL_POWER.step)}` },
+    backArrow: { compound: true, ...SCHOOL_POWER, base: WIND_BASE, text: () => `移動中射的箭傷害 +${pct(SCHOOL_POWER.step)}` },
     arrowRange: { text: v => `射程 +${pct(v)}` },
     trapPower: { compound: true, ...SCHOOL_POWER, text: () => `陷阱傷害 +${pct(SCHOOL_POWER.step)}` },
     trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
@@ -776,7 +780,13 @@ function updateMoons(dt, p) {
             o.a = Math.atan2(dy, dx);
             o.x += dx / d * MOON.drift * MOON.leashMult * dt; o.y += dy / d * MOON.drift * MOON.leashMult * dt;
         } else {
-            o.a += randomInRange(-1, 1) * MOON.turn * dt;
+            // 有首領時月光往首領那邊漂（站著不動的首領，例如疫病母巢，月光矛射不到、圈又不過去的話整場打不到）
+            const boss = nearestBoss(o, Infinity), bd = boss ? Math.hypot(boss.pos.x - o.x, boss.pos.y - o.y) : 0;
+            if (boss && bd > R + boss.radius) {
+                let turn = Math.atan2(boss.pos.y - o.y, boss.pos.x - o.x) - o.a;
+                turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+                o.a += Math.max(-MOON.turn * dt * MOON_BOSS_TURN, Math.min(MOON.turn * dt * MOON_BOSS_TURN, turn));
+            } else o.a += randomInRange(-1, 1) * MOON.turn * dt;
             o.x += Math.cos(o.a) * MOON.drift * dt; o.y += Math.sin(o.a) * MOON.drift * dt;
         }
         o.inside = d <= R;
@@ -882,31 +892,34 @@ function elfSprite(key, size, draw) {
         draw(g);
     });
 }
-// 捕獸夾（張開）：鐵環底座、左右兩片帶鋸齒的鐵顎、中間黃銅踏板，旁邊一截鐵鏈拴在木樁上
+// 捕獸夾（張開）：左右兩片張開的鐵顎（C 形、中間上下留開口，不畫一整圈：一整圈的同心圓看起來像準星），
+// 鐵顎內側一排大白牙；橫的一根彈簧桿、兩頭捲著彈簧；底下一塊深色底板、中間黃銅踏板；右下一截鐵鏈拴在木樁上
+const BEAR_JAW = { outer: 13, inner: 9.2, span: 2.35, teeth: 6, toothIn: 4.6, toothW: 0.2 };
 function drawBearOpen(g) {
-    const O = SHAPE_OUTLINE;
+    const O = SHAPE_OUTLINE, J = BEAR_JAW;
     g.strokeStyle = O; g.lineWidth = 1.1;
-    for (let i = 0; i < 3; i++) { g.fillStyle = '#90A4AE'; g.beginPath(); g.ellipse(9.5 + i * 2.1, 7.5 + i * 1.7, 1.7, 1, 0.65, 0, Math.PI * 2); g.fill(); g.stroke(); }
-    g.fillStyle = '#8D6E63'; g.beginPath(); g.arc(16, 13, 2.1, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.lineWidth = 3.6; g.beginPath(); g.arc(0, 0, 10.5, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = '#546E7A'; g.lineWidth = 1.8; g.stroke();
+    for (let i = 0; i < 3; i++) { g.fillStyle = '#90A4AE'; g.beginPath(); g.ellipse(8.5 + i * 2.1, 8.5 + i * 1.5, 1.7, 1, 0.6, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#8D6E63'; g.beginPath(); g.arc(14.2, 13, 2, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#4E342E'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(0, 0, 8, 6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.lineWidth = 3.4; g.beginPath(); g.moveTo(-15, 0); g.lineTo(15, 0); g.stroke();
+    g.strokeStyle = '#78909C'; g.lineWidth = 1.6; g.stroke();
+    g.strokeStyle = O; g.lineWidth = 1;
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { g.fillStyle = '#B0BEC5'; g.beginPath(); g.ellipse(s * (11.6 + k * 1.4), 0, 0.9, 2.2, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
     for (const s of [-1, 1]) {
-        const a0 = s > 0 ? -Math.PI / 2 + 0.28 : Math.PI / 2 + 0.28, a1 = a0 + Math.PI - 0.56;
+        const mid = s > 0 ? 0 : Math.PI, a0 = mid - J.span / 2, a1 = mid + J.span / 2;
         g.fillStyle = '#B0BEC5'; g.strokeStyle = O; g.lineWidth = 1.3;
-        g.beginPath(); g.arc(0, 0, 12.5, a0, a1); g.arc(0, 0, 8.6, a1, a0, true); g.closePath(); g.fill(); g.stroke();
-        g.fillStyle = '#ECEFF1'; g.lineWidth = 1;
-        for (let k = 0; k < 5; k++) {
-            const a = a0 + (a1 - a0) * (k + 0.5) / 5;
-            g.beginPath(); g.moveTo(Math.cos(a - 0.15) * 8.6, Math.sin(a - 0.15) * 8.6); g.lineTo(Math.cos(a) * 5.4, Math.sin(a) * 5.4); g.lineTo(Math.cos(a + 0.15) * 8.6, Math.sin(a + 0.15) * 8.6); g.closePath(); g.fill(); g.stroke();
+        g.beginPath(); g.arc(0, 0, J.outer, a0, a1); g.arc(0, 0, J.inner, a1, a0, true); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#FFFFFF'; g.lineWidth = 1;
+        for (let k = 0; k < J.teeth; k++) {
+            const a = a0 + (a1 - a0) * (k + 0.5) / J.teeth;
+            g.beginPath(); g.moveTo(Math.cos(a - J.toothW) * J.inner, Math.sin(a - J.toothW) * J.inner); g.lineTo(Math.cos(a) * J.toothIn, Math.sin(a) * J.toothIn); g.lineTo(Math.cos(a + J.toothW) * J.inner, Math.sin(a + J.toothW) * J.inner); g.closePath(); g.fill(); g.stroke();
         }
-        g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 0.9;
-        g.beginPath(); g.arc(0, 0, 11.4, a0 + 0.35, a0 + 1.05); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 0.9;
+        g.beginPath(); g.arc(0, 0, J.outer - 1.2, a0 + 0.3, a0 + 1.1); g.stroke();
     }
-    g.strokeStyle = O; g.lineWidth = 2.8; g.beginPath(); g.moveTo(-13, 0); g.lineTo(-4.2, 0); g.moveTo(4.2, 0); g.lineTo(13, 0); g.stroke();
-    g.strokeStyle = '#78909C'; g.lineWidth = 1.3; g.stroke();
     g.fillStyle = '#C8A55A'; g.strokeStyle = O; g.lineWidth = 1.2;
-    g.beginPath(); g.arc(0, 0, 3.8, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(-1.2, -1.2, 1.1, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(0, 0, 2.8, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(-0.9, -0.9, 0.9, 0, Math.PI * 2); g.fill();
 }
 // 捕獸夾（夾住）：兩片鐵顎立起來合上，從上面看是一道鐵條、中間鋸齒交錯
 function drawBearClosed(g) {
@@ -951,8 +964,9 @@ function drawThornBush(g) {
     for (let i = 0; i < N; i++) {
         const a = i / N * Math.PI * 2 + (i % 2) * 0.2, L = 23 + (i % 3) * 3, bend = (i % 2 ? 1 : -1) * 0.6;
         const ex = Math.cos(a) * L, ey = Math.sin(a) * L, cx = Math.cos(a + bend) * L * 0.55, cy = Math.sin(a + bend) * L * 0.55;
-        g.strokeStyle = O; g.lineWidth = 3.8; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(cx, cy, ex, ey); g.stroke();
-        g.strokeStyle = i % 3 ? '#558B2F' : '#689F38'; g.lineWidth = 2.1; g.stroke();
+        // 藤蔓細、顏色深：粗的淺綠條看起來像竹竿
+        g.strokeStyle = O; g.lineWidth = 2.8; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(cx, cy, ex, ey); g.stroke();
+        g.strokeStyle = i % 3 ? '#33691E' : '#558B2F'; g.lineWidth = 1.4; g.stroke();
         for (const [t, side] of [[0.38, 1], [0.62, -1], [0.86, 1]]) {
             const q = quad(t, cx, cy, ex, ey), tl = Math.hypot(q.tx, q.ty) || 1, nx = -q.ty / tl * side, ny = q.tx / tl * side, ux = q.tx / tl, uy = q.ty / tl;
             g.fillStyle = '#E6EE9C'; g.strokeStyle = O; g.lineWidth = 0.9;
@@ -1317,7 +1331,7 @@ function castNet(c, r) {
 }
 // 網：菱形網眼的繩網（兩組斜繩，裁在一圈粗的邊繩裡）、邊繩上綁著鉛墜，先往外張開、最後淡掉。
 // 不要畫成「放射線＋同心圓」：那是蜘蛛網的樣子
-const NET_ROPE = '#D7CCC8', NET_RIM = '#A1887F', NET_WEIGHT = '#546E7A', NET_MESH = 14, NET_WEIGHTS = 8, NET_OPEN = 0.18, NET_FADE = 0.35, NET_FLAT = 0.8;
+const NET_MESH_ALPHA = 0.7, NET_ROPE = '#D7CCC8', NET_RIM = '#A1887F', NET_WEIGHT = '#546E7A', NET_MESH = 16, NET_WEIGHTS = 8, NET_OPEN = 0.18, NET_FADE = 0.35, NET_FLAT = 0.8;
 function drawNet(ctx, n) {
     const age = NET_TIME - n.life, open = Math.min(1, age / NET_OPEN), r = n.r * (0.35 + 0.65 * open), ry = r * NET_FLAT;
     ctx.save();
@@ -1326,7 +1340,9 @@ function drawNet(ctx, n) {
     ctx.save();
     ctx.beginPath(); ctx.ellipse(n.x, n.y, r, ry, 0, 0, Math.PI * 2); ctx.clip();
     ctx.translate(n.x, n.y); ctx.rotate(n.spin);
-    for (const [col, lw] of [[SHAPE_OUTLINE, 3], [NET_ROPE, 1.4]]) {
+    // 網眼用細線、半透明：網要罩得住怪又看得到底下網住了什麼（粗線整片蓋住怪，看起來是一塊鐵絲板）
+    ctx.globalAlpha *= NET_MESH_ALPHA;
+    for (const [col, lw] of [[SHAPE_OUTLINE, 2], [NET_ROPE, 1]]) {
         ctx.strokeStyle = col; ctx.lineWidth = lw;
         ctx.beginPath();
         for (let c = -r * 1.5; c <= r * 1.5; c += NET_MESH) {
@@ -1336,6 +1352,7 @@ function drawNet(ctx, n) {
         ctx.stroke();
     }
     ctx.restore();
+    ctx.globalAlpha = Math.min(1, n.life / NET_FADE);
     for (const [col, lw] of [[SHAPE_OUTLINE, 5], [NET_RIM, 2.4]]) {
         ctx.strokeStyle = col; ctx.lineWidth = lw;
         ctx.beginPath(); ctx.ellipse(n.x, n.y, r, ry, 0, 0, Math.PI * 2); ctx.stroke();
