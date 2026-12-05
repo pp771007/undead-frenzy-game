@@ -365,7 +365,12 @@ await page.evaluate(() => {
                         if (nm && (!gameState.straggling || nd < bowRange() * bowRange())) {
                             const d = Math.sqrt(nd) || 1, ax = (p.pos.x - nm.pos.x) / d, ay = (p.pos.y - nm.pos.y) / d;
                             const out = d > bowRange() * 0.8 ? -0.5 : BOT_ELF_OUT;
+                            // 首領在射程外而身邊沒有貼上來的怪：往首領走。只看最近的怪的話，最終首領站在遠處叫骷髏，精靈一直繞著骷髏打，
+                            // 首領只有一成多的時間在射程內（專心陷阱局外點滿 8 局全是最後一隻首領時間到，238 秒只扣三分之一）。真人會往首領那邊靠
+                            const boss = gameState.monsters.find(m => m.isAlive && !m.stealthed && m instanceof BossMonster);
+                            const bd = boss ? Math.hypot(boss.pos.x - p.pos.x, boss.pos.y - p.pos.y) || 1 : 0;
                             if (d < BOT_ELF_KITE) { hx = ax; hy = ay; }
+                            else if (boss && bd > bowRange() * BOT_ELF_CLOSE) { hx = (boss.pos.x - p.pos.x) / bd; hy = (boss.pos.y - p.pos.y) / bd; }
                             // 最近的怪在射程外：直接走過去。只靠側移時的往內拉，跟會保持距離的怪（墓地祭司、繞著夥伴打的野豬）
                             // 會卡在射程邊上一起繞圈，整波一支箭都沒射出去、怪滿血卡到時間到（森林之友、打帶跑好幾局這樣輸）
                             else if (d > bowRange() * BOT_ELF_CLOSE) { hx = -ax; hy = -ay; }
