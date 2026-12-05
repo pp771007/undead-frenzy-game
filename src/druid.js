@@ -244,7 +244,8 @@ Object.assign(UNIT_TYPES, {
         summon: (level) => plantOak(level),
     },
     // face：左邊兵種頭像對準頭（側身，頭在右上，見 UNIT_FACE_DEFAULT）
-    Wolf: { school: 'pack', card: { cap: 3, capPer: 2, every: 2.5 }, cfg: () => CONFIG.wolf, Cls: () => Wolf, name: '狼', img: 'druid_wolf.webp', face: [88, 4, 210] },
+    // 每張 +2 隻時局外不點專心狼群平均撐到第 20 波（規範 12～14），局外點滿亂選 24 局贏 5 局、贏的全是二三十隻狼
+    Wolf: { school: 'pack', card: { cap: 3, capPer: 1, every: 2.5 }, cfg: () => CONFIG.wolf, Cls: () => Wolf, name: '狼', img: 'druid_wolf.webp', face: [88, 4, 210] },
     Bear: { school: 'bear', card: { cap: 1, capPer: 1, every: 4.5 }, cfg: () => CONFIG.bear, Cls: () => Bear, name: '熊', img: 'druid_bear.webp', face: [88, 2, 230] },
 });
 
