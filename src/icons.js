@@ -580,26 +580,18 @@ export const ICON_BODIES = {
     arrowrain: `<path d="M10 20 C2 20 2 8 12 8 C14 0 30 0 32 6 C38 0 52 2 52 10 C62 10 62 20 54 20 Z" fill="#90a4ae"/>
         ${[[14, 26], [28, 32], [42, 26], [21, 44], [36, 46], [50, 40]].map(([x, y]) => `<path d="M${x} ${y - 10} L${x} ${y + 6}" stroke-width="5"/><path d="M${x} ${y - 10} L${x} ${y + 6}" stroke="#a1887f" stroke-width="2.5"/><path d="M${x} ${y + 12} L${x - 4} ${y + 4} L${x + 4} ${y + 4} Z" fill="#eceff1" stroke-width="2"/>`).join('')}`,
     // 流派
-    // 流派「打帶跑」：邊跑邊射，箭往左、人往右跑
-    parthian: bow(44, 30, 22, 180) + arrow(50, 30, 6, 30) + duoStroke('M28 54 L54 54 M48 49 L54 54 L48 59', '#80cbc4', 2.5),
-    // 流派「長弓」：一把高過人的長弓搭著箭
-    longbow: bow(20, 32, 28, 0, '#6d4c41') + arrow(10, 32, 60, 32),
+
     // 張開的捕獸夾
     trapper: `<ellipse cx="32" cy="50" rx="26" ry="8" fill="#5d4037"/><path d="M8 48 C8 24 24 14 32 14 C40 14 56 24 56 48" fill="none" stroke-width="8"/><path d="M8 48 C8 24 24 14 32 14 C40 14 56 24 56 48" fill="none" stroke="#90a4ae" stroke-width="4"/>
         ${[16, 24, 32, 40, 48].map(x => `<path d="M${x - 4} ${x === 32 ? 18 : x === 24 || x === 40 ? 21 : 28} L${x} ${x === 32 ? 28 : x === 24 || x === 40 ? 31 : 38} L${x + 4} ${x === 32 ? 18 : x === 24 || x === 40 ? 21 : 28}" fill="#eceff1" stroke-width="2"/>`).join('')}
         <circle cx="32" cy="50" r="6" fill="#ffcc80" stroke-width="2.5"/>`,
-    // 打帶跑
-    // 回身一箭：往左射出的箭在箭尖爆出一團金光
+
     // 一支大的青箭，箭頭炸開成三片旋轉的彎刃風（像風車），中間一點白光
     windArrow: arrow(2, 60, 34, 30, '#e0f7fa', '#4dd0e1', 1.25)
         + [0, 120, 240].map(d => placeAt(42, 22, d - 20, `<path d="M0 0 C1 -14 18 -21 27 -7 C19 -9 11 -5 6 4 Z" fill="#4dd0e1" stroke-width="2.4"/><path d="M5 -7 C9 -13 15 -15 21 -11" stroke="#e0f7fa" stroke-width="1.8"/>`)).join('')
         + `<circle cx="42" cy="22" r="4.5" fill="#ffffff" stroke-width="2.2"/>`,
-    // 馬上連珠：三支箭一支接一支往前飛，尾巴拖著速度線
-    moveRate: arrow(4, 16, 40, 16) + arrow(14, 32, 50, 32) + arrow(24, 48, 60, 48) + `<path d="M2 26 L10 26 M10 42 L18 42 M4 58 L14 58" stroke="#80cbc4" stroke-width="2.5"/>`,
+
     // 輕盈：精靈的綠靴子長出一片葉子翅膀
-    // 跑過的靴印後面捲起一串落葉，飄到頂上是一顆綠色的心（回血）
-    runHeal: footprintAt(11, 52, -55) + footprintAt(30, 46, -55) + footprintAt(22, 26, -55) + leafAt(38, 26, 13, -70) + leafAt(44, 16, 12, -20, '#81c784') + leafAt(48, 34, 12, 30, '#4caf50')
-        + heartAt(54, 10, 0.28, '#81c784'),
     stride: `<path d="M18 10 L32 10 L32 36 C40 38 48 40 52 44 C56 48 54 54 48 54 L18 54 C16 54 15 52 15 50 Z" fill="#81c784"/><path d="M16 18 L33 18" stroke-width="5"/><path d="M16 18 L33 18" stroke="#c5e1a5" stroke-width="2.4"/>
         <path d="M15 48 L54 48" stroke-width="3"/><path d="M33 13 C40 2 54 2 60 10 C52 10 47 14 43 20 C47 18 53 18 57 22 C49 25 41 25 34 22 Z" fill="#c5e1a5"/><path d="M35 18 C43 12 50 9 57 10" stroke="#7cb342" stroke-width="1.6"/>
         ${shine(22, 28, 2.5, 6, 0)}<path d="M2 30 L11 30 M4 40 L12 40" stroke="#8fd3ff" stroke-width="3"/>`,
@@ -607,33 +599,21 @@ export const ICON_BODIES = {
     // 絆腳箭：往回射的箭插在怪身上，箭尾的繩子把牠的腳綁住
     backSlow: foe(22, 30, 0.85) + duoStroke('M8 50 C14 54 30 54 36 50 M10 44 C16 48 28 48 34 44', '#4fc3f7', 2.4)
         + arrow(62, 20, 24, 30) + duoStroke('M40 26 C44 34 40 42 34 46', '#4fc3f7', 2),
-    // 長弓
-    // 紫杉弓：深色紫杉木的弓，掛著一枝紫杉葉
-    // 紫杉弓：深色紫杉木的弓，握把上綁著一枝紫杉葉
-    // 傾盆：沒有雲（雲是「箭雨」本身的圖），兩排交錯、密密麻麻斜插下來的箭，落地處一圈一圈炸開的塵土
-    downpour: [[22, 50], [38, 52], [54, 50]].map(([x, y]) => `<ellipse cx="${x - 4}" cy="${y + 6}" rx="8" ry="3" fill="#a1887f" stroke-width="2"/>`).join('')
-        + [[18, 2, 4, 30], [32, 2, 18, 30], [46, 2, 32, 30], [60, 2, 46, 30], [26, 22, 14, 52], [42, 24, 30, 54], [58, 22, 46, 52]]
-            .map(([x1, y1, x2, y2]) => arrow(x1, y1, x2, y2, STEEL, '#b2ebf2', 0.72)).join(''),
+
     // 連中：一隻怪身上從同一邊插滿四支箭（箭頭沒入、箭尾朝外散開），旁邊的小箭頭表示還在繼續射
     // 先畫箭、再把怪疊上去：箭頭沒進身體裡，只露出箭桿和箭羽，才像插在身上（反過來畫像是從身上射出去）
     focusShot: [[-58, 20], [-30, 22], [-2, 22], [26, 19]].map(([deg, len]) => {
         const a = deg * Math.PI / 180, sx = 24 + Math.cos(a) * 3, sy = 36 + Math.sin(a) * 3;
         return arrow(sx + Math.cos(a) * (len + 14), sy + Math.sin(a) * (len + 14), sx, sy, STEEL, '#aed581', 0.85);
     }).join('') + foe(24, 42, 1.05),
-    // 元素箭
-    fireArrow: `<path d="M48 36 C38 36 35 27 39 20 C41 16 41 12 39 5 C48 9 53 16 53 22 C57 26 56 36 48 36 Z" fill="#ff7043" stroke-width="2.5"/><path d="M47 31 C42 31 41 26 43 22 C45 25 47 22 47 18 C51 21 52 27 47 31 Z" fill="#ffd54f" stroke="none"/>`
-        + arrow(6, 58, 52, 12, '#ffab91', '#ffccbc'),
-    iceArrow: arrow(6, 58, 48, 16, '#b3e5fc', '#e1f5fe') + `<path d="M58 6 L50 9 L44 18 L54 12 Z" fill="#e1f5fe" stroke-width="2"/>` + duoStroke('M46 30 L46 54 M36 36 L56 48 M36 48 L56 36', '#81d4fa', 2.5),
-    thunderArrow: arrow(6, 58, 50, 14, '#fff59d', '#fff9c4') + boltAt(46, 42) + duoStroke('M56 22 L62 18 M50 6 L52 1', '#fff176', 2),
+
     // 陷阱
     // 多備幾個：一疊捕獸夾＋加號
     trapCount: smallTrap(18, 44, 0.85) + smallTrap(42, 48, 0.85) + smallTrap(28, 26, 0.85) + duoStroke('M54 6 L54 18 M48 12 L60 12', '#81c784', 3),
     // 炸開的夾子上長出一條藤蔓，捲到頂上結出一顆綠色的心
     trapHeal: smallTrap(22, 48, 1.05) + duoStroke('M24 44 C22 32 36 32 36 24 C36 16 44 14 46 18', '#7cb342', 3.5)
         + leafAt(28, 34, 12, 200) + leafAt(37, 26, 11, -20, '#8bc34a') + heartAt(50, 13, 0.3, '#81c784'),
-    // 夾子上放一塊肉，兩邊的怪被吸過來
-    trapLure: `<ellipse cx="32" cy="50" rx="18" ry="6" fill="#78909c"/><path d="M22 44 C22 32 42 32 42 44" fill="#e57373"/><path d="M26 40 L38 40" stroke="#ffcdd2" stroke-width="2.5"/>
-        <path d="M34 34 C36 28 40 26 44 28" stroke="#eceff1" stroke-width="3"/>${[[6, 24], [58, 24]].map(([x, y]) => duoStroke(`M${x} ${y} L${x < 32 ? x + 12 : x - 12} ${y + 10} M${x < 32 ? x + 12 : x - 12} ${y + 10} l${x < 32 ? -7 : 7} 0 M${x < 32 ? x + 12 : x - 12} ${y + 10} l0 -7`, '#ffd54f', 2.5)).join('')}`,
+
     // 森林之友
     compSync: `<circle cx="22" cy="34" r="14" fill="#a5d6a7"/><circle cx="42" cy="34" r="14" fill="#ffcc80" opacity="0.9"/><path d="M14 54 C24 60 40 60 50 54" stroke="#80cbc4" stroke-width="3"/>
         <path d="M24 28 L28 34 L22 40 M40 28 L36 34 L42 40" stroke-width="2.5"/>`,
@@ -643,9 +623,7 @@ export const ICON_BODIES = {
     // 風神之弓：淡青色的弓，射出的箭沿著一道彎的風追過去
     windBow: bow(16, 32, 26, 0, '#80deea') + `<path d="M24 32 C40 32 44 12 58 14" stroke="#b2ebf2" stroke-width="3" stroke-dasharray="4 4"/>`
         + duoStroke('M34 46 C44 40 54 44 52 52 C50 58 42 54 46 50', '#b2ebf2', 2.5) + arrow(46, 20, 60, 12, '#e0f7fa', '#b2ebf2', 0.7),
-    // 月光箭：新月射出一支發光的箭，貫穿整個畫面
-    moonArrow: `<path d="M38 4 C24 6 14 16 14 28 C14 40 24 48 36 48 C28 44 22 36 22 28 C22 18 30 10 38 4 Z" fill="#fff3c4"/>${shine(20, 22, 2, 5, 15)}
-        <path d="M4 60 L60 8" stroke="#e3f2fd" stroke-width="9" opacity="0.45"/>` + arrow(4, 60, 60, 8, '#fff8e1', '#e3f2fd'),
+
     // 不歸之箭：箭打倒第一隻，順著虛線彈到下一隻、再下一隻
     noReturn: foe(26, 30, 0.42, '#78909c') + foe(52, 26, 0.38) + foe(44, 52, 0.38)
         + `<path d="M30 26 C38 16 46 18 48 22 M54 32 C56 40 52 46 48 48" stroke="#ffd54f" stroke-width="3" stroke-dasharray="4 3"/>` + arrow(2, 52, 24, 32, STEEL, '#a5d6a7', 0.85)
@@ -1235,12 +1213,10 @@ Object.assign(ICON_BODIES, {
     // 狼群初擁（狼化＋眷屬）：彎月下，被狼咬過的地方站起一個紫色眷屬
     wolfEmbrace: `<path d="M56 4 C49 4 44 9 44 16 C44 23 49 28 56 28 C52 25 50 21 50 16 C50 11 52 7 56 4 Z" fill="#fff3c4" stroke-width="2.5"/>` + ghostAt(30, 32, 0.75, '#ce93d8')
         + `<path d="M4 50 C14 44 22 46 26 52 M34 52 C40 46 50 44 60 50" stroke-width="4"/>${[[10, 50], [18, 48], [42, 48], [50, 48]].map(([x, y]) => `<path d="M${x - 3} ${y} L${x} ${y + 7} L${x + 3} ${y} Z" fill="#eceff1" stroke-width="1.6"/>`).join('')}`,
-    // 誘敵深入（打帶跑＋陷阱）：一支回頭的箭落在一個小陷阱上
+    // 誘敵深入（風行＋陷阱）：一支邊跑邊射的箭落在一個小陷阱上
     lureTrap: smallTrap(42, 46, 1) + duoStroke('M8 50 C4 30 20 14 40 16', '#80cbc4', 2.6) + arrow(42, 16, 44, 36, STEEL, '#80cbc4', 0.9),
-    // 元素陷阱（元素箭＋陷阱）：陷阱上方冒出火、冰、雷三個元素
-    elemTrap: smallTrap(32, 46, 1.05) + flameAt(12, 22, 0.32, '#ff7043', '#ffd54f')
-        + duoStroke('M32 6 L32 26 M23 11 L41 21 M23 21 L41 11', '#81d4fa', 2.6) + boltAt(52, 18),
-    // 鷹眼標記（長弓＋森林之友）：一根金色鷹羽插在準星上
+
+    // 鷹眼標記（風行＋森林之友）：一根金色鷹羽插在準星上
     hawkMark: `<circle cx="32" cy="36" r="20" stroke-width="7"/><circle cx="32" cy="36" r="20" stroke="#a5d6a7" stroke-width="3"/>` + duoStroke('M32 10 L32 20 M32 52 L32 62 M6 36 L16 36 M48 36 L58 36', '#a5d6a7', 2.6)
         + placeAt(32, 36, -60, `<path d="M0 0 C6 -7 22 -7 30 0 C22 7 6 7 0 0 Z" fill="#ffd54f" stroke-width="2.4"/><path d="M-4 0 L28 0" stroke="#8d6e63" stroke-width="2"/><path d="M10 0 L14 -4 M18 0 L22 -4 M10 0 L14 4 M18 0 L22 4" stroke="#e0a82e" stroke-width="1.4"/>`),
 });
@@ -1311,9 +1287,7 @@ Object.assign(ICON_BODIES, {
         + duoStroke('M40 22 L48 22 L40 30 L48 30', '#e8eaf6', 2.4) + duoStroke('M50 8 L58 8 L50 16 L58 16', '#e8eaf6', 2.4),
     // 破風箭：一支箭帶著三道旋風往右，把小怪往後推
     pushArrow: duoStroke('M4 22 C10 16 16 28 22 22 M2 34 C10 28 16 40 24 34 M4 46 C10 40 16 52 22 46', '#b2ebf2', 2.6) + arrow(14, 34, 44, 34, STEEL, '#80cbc4', 0.95) + foe(54, 30, 0.34),
-    // 穿心：一支箭斜斜射穿靶心，靶心爆出一顆白光
-    heartShot: `<circle cx="38" cy="30" r="22" fill="#f1ead6"/><circle cx="38" cy="30" r="14" fill="#a1887f"/><circle cx="38" cy="30" r="6" fill="#ffd54f" stroke-width="2.5"/>`
-        + arrow(6, 58, 44, 24, STEEL, '#a5d6a7', 0.95) + `<path d="${starPath(38, 30, 9, 3, 4)}" fill="#ffffff" stroke-width="1.8"/>`,
+
     // 連環爆破：兩個捕獸夾一前一後炸開，中間一道火花把它們連起來
     chainTrap: smallTrap(16, 46, 0.8) + smallTrap(48, 22, 0.8)
         + `<path d="${starPath(16, 40, 13, 6, 8)}" fill="#ffb300" opacity="0.9"/><path d="${starPath(48, 16, 13, 6, 8)}" fill="#ffb300" opacity="0.9"/>`
@@ -1430,12 +1404,7 @@ Object.assign(ICON_BODIES, {
     // 腳底抹油：身後一顆中箭的頭骨（跑著射倒的），前面兩道青色的加速箭頭
     backRush: skullAt(16, 40, 0.34) + arrow(40, 30, 20, 38, '#eceff1', '#80cbc4', 0.8)
         + duoStroke('M34 14 L48 28 L34 42 M46 14 L60 28 L46 42', '#b2ebf2', 3.5) + duoStroke('M30 52 L44 52 M36 58 L50 58', '#b2ebf2', 2),
-    // 荊棘：一隻怪的腳被兩圈帶刺的藤蔓綁在地上，旁邊一個沙漏（綁得更久）
-    trapRoot: foe(28, 28, 0.62) + duoStroke('M8 48 C16 40 40 40 48 48 M12 56 C20 46 36 46 44 56', '#7cb342', 3.5)
-        + [[12, 45, -30], [22, 41, 0], [34, 41, 0], [44, 45, 30], [17, 51, -20], [39, 51, 20]].map(([x, y, r]) => `<path d="M${x - 2.4} ${y} L${x} ${y - 5} L${x + 2.4} ${y} Z" transform="rotate(${r} ${x} ${y})" fill="#c5e1a5" stroke-width="1.4"/>`).join('')
-        + `<path d="M50 6 L62 6 L56 15 L62 24 L50 24 L56 15 Z" fill="#ffe082" stroke-width="2.2"/><path d="M53 21 L59 21 L56 18 Z" fill="#c8a24a" stroke="none"/>`,
-    // 大陷阱：一排三個小夾子，後面跟著一個大夾子炸出金光
-    trapBig: smallTrap(9, 52, 0.42) + smallTrap(22, 52, 0.42) + `<path d="${starPath(42, 26, 22, 10, 10)}" fill="#ffe082" stroke-width="2.4"/>` + smallTrap(42, 28, 1.05),
+
     // 疾奔：靈狐的頭往前衝，後面拖著三道速度線
     foxSwift: placeAt(40, 32, 0, `<g transform="scale(0.72) translate(-32 -28)">${foxHead()}</g>`) + duoStroke('M2 22 L18 22 M6 34 L20 34 M2 46 L18 46', '#b2ebf2', 3),
     // 鷹擊：一隻鷹收翅俯衝撞下來，底下的小怪頭上轉星星
@@ -1695,6 +1664,135 @@ Object.assign(ICON_BODIES, {
     // 局外：鐵鏈長度 —— 一條拉直的長鐵鏈，底下一道左右箭頭量長度
     chainReach: chainCurve(6, 26, 30, 26, 46, 26, 8) + placeAt(46, 26, -20, sickleL(0.75))
         + duoStroke('M10 50 L54 50', '#eceff1', 2.6) + `<path d="${arrowHeadAt(6, 50, 180, 8, 5.5)}" fill="#eceff1" stroke-width="2"/><path d="${arrowHeadAt(58, 50, 0, 8, 5.5)}" fill="#eceff1" stroke-width="2"/>`,
+});
+// ---- 精靈：風行、陷阱、月光（elf.js）----
+// 月光一派用銀藍色的月（MOON_SILVER），跟別的職業那顆暖黃的月（moon、huntMoon）分得開
+const MOON_SILVER = '#e1f5fe', MOON_BLUE = '#81d4fa', MOON_GLOW = 'rgba(179,229,252,0.45)', WIND = '#b2ebf2', WIND_DEEP = '#4dd0e1';
+// 新月：凸的那邊朝左、兩個尖朝右，以 (x, y) 為中心、半徑 r，rot 轉幾度
+function crescentAt(x, y, r, rot = 0, fill = MOON_SILVER) {
+    return `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M0 ${-r} A${r} ${r} 0 0 0 0 ${r} A${(r * 0.55).toFixed(1)} ${r} 0 0 1 0 ${-r} Z" fill="${fill}" stroke-width="2.5"/>`
+        + `<path d="M${(-r * 0.62).toFixed(1)} ${(-r * 0.45).toFixed(1)} Q${(-r * 0.78).toFixed(1)} 0 ${(-r * 0.62).toFixed(1)} ${(r * 0.45).toFixed(1)}" stroke="#ffffff" stroke-width="1.4"/></g>`;
+}
+// 地上的月光圈（斜著看的橢圓）：淡藍的光、深色描邊、裡面一圈銀色虛線
+function moonRing(cx, cy, rx, ry) {
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${MOON_GLOW}" stroke-width="3"/>`
+        + `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" stroke="${MOON_BLUE}" stroke-width="1.6"/>`
+        + `<ellipse cx="${cx}" cy="${cy}" rx="${(rx * 0.8).toFixed(1)}" ry="${(ry * 0.8).toFixed(1)}" stroke="${MOON_SILVER}" stroke-width="1.4" stroke-dasharray="3 4"/>`;
+}
+// 月光矛（同遊戲裡 SHAPE_SPRITES.moonSpear）：白色細桿、新月形的銀刃、尾巴一截藍光；朝 +x
+function moonSpearL(len) {
+    const h = len - 12;
+    return `<path d="M0 0 L${(len * 0.45).toFixed(1)} 0" stroke="${MOON_BLUE}" stroke-width="5" opacity="0.6"/>`
+        + rodL(h + 2, 3, '#eceff1')
+        + `<path d="M${h} -5.5 Q${len - 3} -4.5 ${len} 0 Q${len - 3} 4.5 ${h} 5.5 Q${h + 5} 0 ${h} -5.5 Z" fill="${MOON_SILVER}" stroke-width="2.2"/>`
+        + `<path d="M${h + 2.5} -3.4 Q${len - 4} -2.8 ${len - 1.5} -0.6" stroke="#ffffff" stroke-width="1.1"/>`;
+}
+// 松果（同遊戲裡 drawPinecone）：褐色毬果、一排排鱗片、鱗尖一點松脂
+function pineconeAt(x, y, s, rot = 0) {
+    const rows = [[-10, 3, 5.5], [-5, 4, 8], [0, 4, 8.6], [5, 4, 8], [10, 3, 5.5]];
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M0 -13 L1.5 -18" stroke-width="3.2"/><path d="M0 -13 L1.5 -18" stroke="#6d4c41" stroke-width="1.6"/>`
+        + `<ellipse cx="0" cy="0" rx="9.5" ry="14" fill="#5d4037" stroke-width="2.4"/>`
+        + rows.map(([ry, n, hw], r) => Array.from({ length: n }, (_, k) => {
+            const px = -hw + 2 * hw * (k + 0.5) / n;
+            return `<path d="M${(px - 2.8).toFixed(1)} ${ry - 2} Q${px.toFixed(1)} ${ry + 4.5} ${(px + 2.8).toFixed(1)} ${ry - 2} Z" fill="${r % 2 ? '#8d6e63' : '#a1887f'}" stroke-width="1.4"/>`
+                + `<circle cx="${px.toFixed(1)}" cy="${ry + 1.8}" r="0.8" fill="#ffd54f" stroke="none"/>`;
+        }).join('')).join('')
+        + `<ellipse cx="-3.6" cy="-4" rx="1.8" ry="5" transform="rotate(15 -3.6 -4)" fill="${ICON_SHINE}" stroke="none"/></g>`;
+}
+// 稻草人（同遊戲裡 drawScarecrow）：木樁、綠布衫、兩手冒稻草、麻布頭縫叉叉眼、草帽；腳在 (x, y)
+function scarecrowAt(x, y, s) {
+    const straw = '#ffe082';
+    return `<g transform="translate(${x} ${y}) scale(${s})">`
+        + `<rect x="-2" y="-40" width="4" height="40" fill="#8d6e63" stroke-width="2"/><rect x="-19" y="-30" width="38" height="4" fill="#8d6e63" stroke-width="2"/>`
+        + [-1, 1].map(d => [0, 1, 2].map(k => `<path d="M${d * 17} -28 L${d * (23 + (k % 2) * 2)} ${-33 + k * 4}" stroke="${straw}" stroke-width="2"/>`).join('')).join('')
+        + `<path d="M-13 -31 L13 -31 L10 -12 L4.5 -14 L0 -11 L-4.5 -14 L-10 -12 Z" fill="#689f38" stroke-width="2"/><rect x="2" y="-26" width="5.5" height="5.5" fill="#c8a55a" stroke-width="1.6"/>`
+        + `<circle cx="0" cy="-39" r="7.5" fill="#d7b98e" stroke-width="2"/>`
+        + [-1, 1].map(d => `<path d="M${d * 3.2 - 1.6} -41.6 L${d * 3.2 + 1.6} -38.4 M${d * 3.2 + 1.6} -41.6 L${d * 3.2 - 1.6} -38.4" stroke-width="1.5"/>`).join('')
+        + `<path d="M-3 -35.5 L3 -35.5" stroke-width="1.5"/>`
+        + `<ellipse cx="0" cy="-45" rx="13" ry="3.5" fill="#a1887f" stroke-width="2"/><path d="M-6.5 -45.5 L-5 -54 L5 -54 L6.5 -45.5 Z" fill="#a1887f" stroke-width="2"/><rect x="-6" y="-49" width="12" height="2.4" fill="#5d4037" stroke="none"/></g>`;
+}
+// 雪花（元素箭的冰）
+function snowflakeAt(x, y, r) {
+    const d = [0, 60, 120].map(a => { const c = Math.cos(a * Math.PI / 180) * r, n = Math.sin(a * Math.PI / 180) * r; return `M${(x - c).toFixed(1)} ${(y - n).toFixed(1)} L${(x + c).toFixed(1)} ${(y + n).toFixed(1)}`; }).join(' ');
+    return duoStroke(d, '#b3e5fc', 2.2);
+}
+Object.assign(ICON_BODIES, {
+    // 流派「風行」：青色的弓邊跑邊射，箭往前飛，腳下捲起兩道風
+    windrunner: duoStroke('M4 50 C14 42 22 56 34 48 C40 44 46 46 48 50', WIND, 2.6) + duoStroke('M12 59 C22 54 30 62 42 58', '#80deea', 2.2)
+        + bow(22, 28, 21, -18, '#26c6da') + arrow(8, 33, 60, 15, '#e0f7fa', WIND_DEEP),
+    // 疾風（狀態）：一道捲起來的旋風，兩片葉子被捲著飛
+    gale: duoStroke('M6 42 C4 22 28 10 44 20 C56 28 48 44 36 40 C29 38 31 29 38 30', WIND, 3.2) + duoStroke('M8 54 L40 54 C52 54 58 46 52 40', '#80deea', 2.6)
+        + leafAt(44, 8, 12, 30, '#81c784') + leafAt(14, 30, 11, -50, '#66bb6a'),
+    // 元素箭：一支箭的箭頭四周繞著火、冰、雷三種元素（每一箭換一種）
+    elemArrow: arrow(4, 60, 40, 24, STEEL, WIND_DEEP, 1.1)
+        + flameAt(52, 14, 0.3, '#ffa726', '#ffe082') + snowflakeAt(55, 38, 7.5)
+        + `<g transform="translate(30 10) scale(0.55)">${boltAt(0, 0)}</g>`
+        + `<path d="M36 6 C46 2 56 6 58 10 M60 26 C62 30 62 34 60 38 M48 48 C44 50 40 50 36 48" stroke="${WIND}" stroke-width="1.6" stroke-dasharray="2 3"/>`,
+    // 爆裂松果：一顆松果從弧線上飛過來，在怪頭上炸開，鱗片四濺
+    pinecone: `<path d="M4 58 C10 30 22 22 30 26" stroke="#d7ccc8" stroke-width="2.2" stroke-dasharray="3 4"/>`
+        + foe(44, 46, 0.5)
+        + `<path d="${starPath(44, 24, 18, 8, 9)}" fill="#ffcc80" stroke-width="2.4"/><path d="${starPath(44, 24, 10, 5, 9)}" fill="#fff59d" stroke="none"/>`
+        + [[60, 10, 30], [26, 8, -40], [62, 34, 80]].map(([x, y, r]) => `<path d="M${x - 3} ${y - 2} Q${x} ${y + 4} ${x + 3} ${y - 2} Z" transform="rotate(${r} ${x} ${y})" fill="#a1887f" stroke-width="1.6"/>`).join('')
+        + pineconeAt(18, 38, 0.95, -25),
+    // 荊棘叢：地上冒出一叢帶刺的藤蔓，一隻怪被纏在裡面
+    thornBush: `<ellipse cx="32" cy="54" rx="28" ry="7" fill="#33691e" stroke-width="3"/>` + foe(32, 32, 0.6)
+        + [['M8 54 C6 36 16 26 24 30', '#558b2f'], ['M22 56 C18 40 30 30 34 18', '#689f38'], ['M40 56 C42 40 52 34 56 22', '#558b2f'], ['M54 54 C60 44 58 36 50 32', '#689f38']]
+            .map(([d, c]) => duoStroke(d, c, 3.2)).join('')
+        + [[8, 44, 200], [14, 32, 250], [22, 44, 160], [30, 26, 210], [44, 44, 20], [50, 30, -30], [58, 42, 30], [26, 36, 330]]
+            .map(([x, y, r]) => placeAt(x, y, r, `<path d="M-2 0 L0 -5.5 L2 0 Z" fill="#e6ee9c" stroke-width="1.4"/>`)).join('')
+        + leafAt(18, 50, 9, -140, '#7cb342') + leafAt(46, 50, 9, -40, '#7cb342'),
+    // 地穴：地上一個黑洞，一隻怪往下掉、只剩上半身露在洞口
+    trapPit: `<path d="M2 36 L62 36 L62 64 L2 64 Z" fill="#6d4c41" stroke="none"/>`
+        + `<ellipse cx="32" cy="40" rx="24" ry="9" fill="#120c14" stroke-width="3"/>`
+        + foe(32, 34, 0.62)
+        + `<path d="M2 40 L8 40 A24 9 0 0 0 56 40 L62 40 L62 64 L2 64 Z" fill="#6d4c41" stroke="none"/>`
+        + `<path d="M8 40 A24 9 0 0 0 56 40" stroke-width="3"/><path d="M11 43 A21 7 0 0 0 53 43" stroke="#8d6e63" stroke-width="1.6"/>`
+        + [[10, 52], [24, 58], [44, 56], [54, 50]].map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="${3 + i % 2}" ry="2.2" fill="#9e9e9e" stroke-width="1.6"/>`).join('')
+        + duoStroke('M14 22 L14 30 M50 22 L50 30', '#d7ccc8', 1.8) + `<path d="M11 27 L14 31 L17 27 M47 27 L50 31 L53 27" stroke="#d7ccc8" stroke-width="1.6"/>`,
+    // 誘餌：插一個稻草人，兩邊的怪轉頭朝它走過去
+    trapLure: `<ellipse cx="32" cy="60" rx="12" ry="3" fill="rgba(0,0,0,0.3)" stroke="none"/>` + scarecrowAt(32, 60, 1)
+        + foe(9, 50, 0.32) + foe(55, 50, 0.32)
+        + `<path d="${arrowHeadAt(20, 46, -15, 6, 4)}" fill="#ffe082" stroke-width="1.6"/><path d="${arrowHeadAt(44, 46, 195, 6, 4)}" fill="#ffe082" stroke-width="1.6"/>`,
+    // 流派「月光」：一彎銀月，月光斜斜灑下來，在地上照出一個發光的圈
+    moonlight: `<path d="M34 16 L50 16 L60 52 L4 52 Z" fill="${MOON_GLOW}" stroke="none"/>` + moonRing(32, 52, 27, 8) + crescentAt(42, 16, 13, -20)
+        + [[16, 30, 2.4], [56, 34, 2], [24, 44, 1.6]].map(([x, y, r]) => `<path d="${starPath(x, y, r * 2, r * 0.8, 4)}" fill="#ffffff" stroke-width="1.2"/>`).join(''),
+    // 滿月：一輪有坑洞的銀色滿月，外面一圈往外推的光（圈變大）
+    fullMoon: `<circle cx="32" cy="32" r="28" stroke="${MOON_BLUE}" stroke-width="2" stroke-dasharray="4 4"/>`
+        + [0, 90, 180, 270].map(a => `<path d="${arrowHeadAt(32 + Math.cos(a * Math.PI / 180) * 30, 32 + Math.sin(a * Math.PI / 180) * 30, a, 7, 5)}" fill="${MOON_SILVER}" stroke-width="1.8"/>`).join('')
+        + `<circle cx="32" cy="32" r="18" fill="${MOON_SILVER}" stroke-width="3"/>`
+        + [[26, 26, 4], [38, 36, 5], [36, 23, 2.4], [25, 39, 2.2]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#b3e5fc" stroke="#81d4fa" stroke-width="1"/>`).join('')
+        + shine(24, 22, 2, 4),
+    // 潮汐：一道銀藍的浪從左邊捲過來，把一隻怪推飛出去
+    tide: crescentAt(10, 12, 7, -20)
+        + `<path d="M2 58 L2 44 C8 30 20 22 32 24 C42 26 46 34 40 40 C36 36 30 36 28 42 C26 48 30 54 38 58 Z" fill="${MOON_BLUE}" stroke-width="3"/>`
+        + `<path d="M6 46 C12 34 22 28 32 28 C38 28 42 32 41 36" stroke="${MOON_SILVER}" stroke-width="2.4"/>`
+        + `<path d="M30 46 C32 52 36 55 42 57" stroke="#e1f5fe" stroke-width="1.6"/>`
+        + flungFoe(52, 30, 0.42, 0.8, -0.6),
+    // 銀輝：一彎新月往外射出一扇三支月光矛
+    silverGlow: [-60, -30, 0].map(d => placeAt(14, 48, d, moonSpearL(44))).join('') + crescentAt(14, 48, 11, 0),
+    // 星落：一顆星拖著銀白的尾巴，砸在怪身上炸開
+    starfall: `<path d="M6 4 L34 30" stroke="${MOON_SILVER}" stroke-width="8" opacity="0.5"/><path d="M10 8 L34 30" stroke="#ffffff" stroke-width="2.4"/>`
+        + foe(42, 46, 0.55)
+        + `<path d="${starPath(42, 40, 14, 6, 8)}" fill="#fff59d" stroke-width="2" opacity="0.85"/>`
+        + `<path d="${starPath(34, 28, 10, 4.4, 5)}" fill="#fff59d" stroke-width="2.4"/>${shine(32, 25, 1.4, 3)}`,
+    // 月華：站在月光圈裡，一顆綠色的心從圈中間往上冒，四周閃著光點
+    moonHeal: moonRing(32, 50, 27, 9) + heartAt(32, 30, 0.42, '#81c784') + crescentAt(52, 10, 7, -20)
+        + [[14, 34], [50, 32], [22, 16]].map(([x, y]) => `<path d="${starPath(x, y, 4, 1.6, 4)}" fill="#ffffff" stroke-width="1.2"/>`).join('')
+        + duoStroke('M32 46 L32 40', '#c5e1a5', 1.6),
+    // 追月：靴印往右走，月光圈拖著一道虛線跟在後面漂
+    moonFollow: moonRing(18, 44, 15, 6) + crescentAt(18, 22, 8, -20)
+        + `<path d="M34 44 C40 42 44 40 48 38" stroke="${MOON_BLUE}" stroke-width="2.4" stroke-dasharray="3 3"/>`
+        + footprintAt(46, 52, -15, '#a5d6a7') + footprintAt(54, 36, -15, '#a5d6a7')
+        + duoStroke('M2 36 L8 36 M0 44 L4 44', MOON_SILVER, 1.8),
+    // 月下陷阱：捕獸夾在月光圈裡彈起，往四周射出一圈月光矛
+    moonTrap: moonRing(32, 44, 28, 11)
+        + [0, 60, 120, 180, 240, 300].map(d => { const a = d * Math.PI / 180; return placeAt(32 + Math.cos(a) * 9, 36 + Math.sin(a) * 9, d, moonSpearL(20)); }).join('')
+        + smallTrap(32, 38, 0.75),
+    // 月光箭：地上的月光圈朝斜上方射出一道粗粗的銀光
+    moonArrow: moonRing(18, 50, 16, 6)
+        + `<path d="M18 48 L60 8" stroke="${MOON_BLUE}" stroke-width="12" opacity="0.5"/><path d="M18 48 L60 8" stroke-width="6"/><path d="M18 48 L60 8" stroke="#ffffff" stroke-width="3"/>`
+        + crescentAt(18, 40, 7, -20)
+        + [[46, 30], [36, 12]].map(([x, y]) => `<path d="${starPath(x, y, 4, 1.6, 4)}" fill="#ffffff" stroke-width="1.2"/>`).join(''),
 });
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 

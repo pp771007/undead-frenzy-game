@@ -89,7 +89,7 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
         meta.banned = { ...(meta.banned || {}), [cls]: Object.keys(BLESSINGS).filter(common).slice(0, banSlots) };
     }
     resetGame(); enterPlaying();
-    window.__bot = { t: 0, waves: [], cur: null, policy, pick, focus, endless, seen: new WeakMap(), decide: 0, src: {} };
+    window.__bot = { t: 0, waves: [], cur: null, policy, pick, focus, endless, seen: new WeakMap(), decide: 0, src: {}, bladeSpin: 1, moonSpin: 1 };
     // 記每種怪一共掉了多少靈魂：經濟有沒有被哪隻怪放大（吞魂者第一版就是這樣抓到的）
     const B = window.__bot;
     const origDie = Monster.prototype.die;
@@ -140,11 +140,11 @@ await page.evaluate(() => {
     window.__botStep = (DT) => {
         const B = window.__bot, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
         // 刺客照主修流派走（真人也是）：劇毒繞著身邊怪群的中心轉 BOT_VENOM_ORBIT 的圈（毒跡圍起來、繞回去疊深）；
-        // 刀舞走進身邊怪群的中心（BOT_BLADE_IN 內就站著讓旋風割）；袖箭站著裝滿、最近的怪貼到 BOT_SLEEVE_NEAR 內或裝滿了才邁一步（往遠離怪的那側）；
+        // 刀舞站在旋風邊上（最近的怪落在旋風半徑 × BOT_BLADE_EDGE 那一圈）；袖箭站著裝滿、最近的怪貼到 BOT_SLEEVE_NEAR 內或裝滿了才邁一步（往遠離怪的那側）；
         // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
-        const BOT_BLADE_SEEK = 220, BOT_BLADE_IN = 20, BOT_BLADE_EDGE = 0.85,BOT_SLEEVE_NEAR = 60, BOT_CHAIN_TAUT = 0.9;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_CHAIN_TAUT = 0.9;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
@@ -178,6 +178,9 @@ await page.evaluate(() => {
         };
         // 精靈：怪近到這麼近就往反方向退
         const BOT_ELF_KITE = 170, BOT_ELF_OUT = 0.4, BOT_ELF_CLOSE = 0.95;
+        // 精靈陷阱：捕獸夾裝好了、射程內有怪就停下來放（放完再走，走一段又裝好）；有荊棘叢時停到長出來，除非怪貼到 BOT_TRAP_SAFE 內。
+        // 精靈月光：離圈心超過月光半徑 × BOT_MOON_IN 就走回去；圈裡繞著圈心、半徑 × BOT_MOON_ORBIT 的小圈走（照樣是移動中的射速）
+        const BOT_TRAP_SAFE = 60, BOT_MOON_IN = 0.6, BOT_MOON_ORBIT = 0.35;
         // 收尾時走到離最後幾隻怪這麼近
         const BOT_FINISH_DIST = 110;
         // 德魯伊：沒有要閃的東西時，離林地（最近一棵橡樹）超過這麼遠就走回去
@@ -365,7 +368,25 @@ await page.evaluate(() => {
                     }
                     // 精靈：一直在動（停下來射速掉回原本）。怪靠近就往反方向退，夠遠就繞著怪群側移、稍微往外拉
                     // 只剩幾隻在射程內（清場、最終首領）也一樣：清場時的走法是走向怪，精靈很脆，走過去會被圍
-                    if (runClass() === 'elf' && Math.hypot(hx, hy) < 0.1) {
+                    // 精靈的陷阱、月光照那派的走法打（還沒學會的流派不照它走）
+                    const elfFav = runClass() === 'elf' ? (B.focus || CLASSES.elf.schools.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    const elfMain = elfFav && schoolLearned(elfFav) ? elfFav : null;
+                    if ((elfMain === 'trapper' || elfMain === 'moonlight') && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
+                        const e = elfState();
+                        let nd = Infinity;
+                        for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; nd = Math.min(nd, distanceSq(m.pos, p.pos)); }
+                        nd = Math.sqrt(nd);
+                        if (elfMain === 'trapper' && nd < bowRange()) {
+                            const thorn = bl('thornBush') > 0 && e.stopT < THORN.grow && nd > BOT_TRAP_SAFE;
+                            if (e.armed || thorn) hold = true;
+                        } else if (elfMain === 'moonlight' && e.moons.length) {
+                            const o = e.moons.reduce((a, b) => distanceSq(a, p.pos) < distanceSq(b, p.pos) ? a : b), R = moonR();
+                            const dx = o.x - p.pos.x, dy = o.y - p.pos.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+                            if (d > R * BOT_MOON_IN) { hx = ux; hy = uy; }
+                            else { const pull = (d - R * BOT_MOON_ORBIT) / (R * BOT_MOON_ORBIT); hx = -uy * B.moonSpin + ux * pull; hy = ux * B.moonSpin + uy * pull; }
+                        }
+                    }
+                    if (runClass() === 'elf' && !hold && Math.hypot(hx, hy) < 0.1) {
                         let nm = null, nd = Infinity;
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = distanceSq(m.pos, p.pos); if (d < nd) { nd = d; nm = m; } }
                         if (nm && (!gameState.straggling || nd < bowRange() * bowRange())) {
@@ -390,14 +411,26 @@ await page.evaluate(() => {
                             const dx = p.pos.x - hook.m.pos.x, dy = p.pos.y - hook.m.pos.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
                             if (d < chainLength() * BOT_CHAIN_TAUT) { hx = ux; hy = uy; } else { hx = -uy; hy = ux; }
                         } else if (rogueMain === 'bladedance') {
-                            let n = 0, cx = 0, cy = 0;
-                            let boss = null;
-                            monsterGrid.forEachInRadius(p.pos, BOT_BLADE_SEEK, m => { if (m.isAlive && !m.stealthed) { n++; cx += m.pos.x; cy += m.pos.y; if (m instanceof BossMonster) boss = m; } });
-                            // 首領：站在旋風剛好割得到的邊上（站在首領正中間的話，重踏的紅圈出來走不出去）
-                            const bd = boss ? Math.hypot(boss.pos.x - p.pos.x, boss.pos.y - p.pos.y) || 1 : Infinity, edge = boss ? (r.bladeR + boss.radius * 0.5) * BOT_BLADE_EDGE : 0;
-                            if (bd < edge * BOT_BLADE_EDGE) { n = 0; hx = (p.pos.x - boss.pos.x) / bd; hy = (p.pos.y - boss.pos.y) / bd; }
-                            else if (bd < edge) { n = 0; hold = true; }
-                            if (n > 0) { hx = cx / n - p.pos.x; hy = cy / n - p.pos.y; if (Math.hypot(hx, hy) < BOT_BLADE_IN) { hx = 0; hy = 0; hold = true; } }
+                            // 貼著怪群的邊繞圈：最近的怪落在旋風圈的外緣，一邊繞一邊讓追上來的怪撞進旋風。
+                            // 站著不動的話四面的怪一起圍上來咬（局外不點第 4～5 波就倒）；走到怪群中心更快；
+                            // 打首領站在正中間，重踏的紅圈出來走不出去
+                            let nm = null, nd = Infinity, n = 0, cx = 0, cy = 0;
+                            monsterGrid.forEachInRadius(p.pos, BOT_BLADE_SEEK, m => {
+                                if (!m.isAlive || m.stealthed) return;
+                                const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y) - m.radius * 0.5;
+                                if (d < nd) { nd = d; nm = m; }
+                                if (d < BOT_BLADE_SEEK * 0.5) { n++; cx += m.pos.x; cy += m.pos.y; }
+                            });
+                            if (nm) {
+                                const edge = r.bladeR * BOT_BLADE_EDGE, d = Math.hypot(nm.pos.x - p.pos.x, nm.pos.y - p.pos.y) || 1;
+                                // 往外：離開身邊怪群的中心（沒有就離開最近那隻）
+                                let ox = p.pos.x - (n ? cx / n : nm.pos.x), oy = p.pos.y - (n ? cy / n : nm.pos.y);
+                                const od = Math.hypot(ox, oy) || 1; ox /= od; oy /= od;
+                                const tx = -oy * B.bladeSpin, ty = ox * B.bladeSpin;
+                                if (nd < edge * BOT_BLADE_EDGE) { hx = ox + tx; hy = oy + ty; }
+                                else if (nd > edge) { hx = (nm.pos.x - p.pos.x) / d; hy = (nm.pos.y - p.pos.y) / d; }
+                                else { hx = tx; hy = ty; }
+                            }
                         } else if (rogueMain === 'sleevebow') {
                             let nm = null, nd = Infinity;
                             for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
