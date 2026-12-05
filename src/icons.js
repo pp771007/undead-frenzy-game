@@ -689,11 +689,20 @@ export const ICON_BODIES = {
         <circle cx="32" cy="36" r="8" fill="#f1f8e9" stroke-width="2.5"/><path d="M28 44 L36 44" stroke="#f1f8e9" stroke-width="4"/><circle cx="29" cy="35" r="2" fill="#1b1424" stroke="none"/><circle cx="35" cy="35" r="2" fill="#1b1424" stroke="none"/>${shine(22, 30, 3, 6, 20)}`,
     smoke: `<path d="M10 44 C2 44 2 30 12 30 C12 18 28 14 34 22 C40 14 56 18 54 30 C62 32 62 44 54 44 Z" fill="#90a4ae"/><path d="M18 52 C26 48 38 56 46 52" stroke="#cfd8dc" stroke-width="3.5"/>
         <path d="M22 36 C26 32 32 34 34 38" stroke="#eceff1" stroke-width="3"/>`,
-    intel: `<path d="M12 8 L44 8 L52 16 L52 58 L12 58 Z" fill="#fff3e0"/><path d="M44 8 L44 16 L52 16" fill="#ffe0b2"/><path d="M18 22 L44 22 M18 30 L44 30 M18 38 L34 38" stroke="#8d6e63" stroke-width="2.5"/>
-        <circle cx="40" cy="46" r="8" fill="none" stroke="#ffc400" stroke-width="3"/><path d="M46 52 L54 60" stroke="#ffc400" stroke-width="4"/>`,
     // 暗殺
-    executeUp: `<path d="M20 8 L20 60" stroke-width="5"/><path d="M20 8 L20 60" stroke="#6d4c41" stroke-width="2.5"/><path d="M20 10 C36 6 52 12 54 26 C44 22 32 24 20 30 Z" fill="#b0bec5"/>
-        <rect x="34" y="44" width="22" height="8" rx="2" fill="#ffca28"/><rect x="34" y="44" width="6" height="8" rx="2" fill="#8d5a00" stroke="none"/>`,
+    // 破綻：一副暗色胸甲（肩甲、腰帶，不是盾：盾是骨甲）裂開一道縫，縫裡透出金光，金色角框框住裂縫正中那一點（目標挨的傷害加成）
+    weakSpot: `<path d="M24 9 L32 17 L40 9 L49 12 L47 51 L17 51 L15 12 Z" fill="#546e7a"/>`
+        + `<path d="M32 17 L40 9 L49 12 L47 51 L32 51 Z" fill="#37474f" stroke="none"/>`
+        + `<path d="M24 9 L32 17 L40 9 L49 12 L47 51 L17 51 L15 12 Z"/>`
+        + `<path d="M19 36 C24 34 28 35 31 35 M19 44 C24 42 28 43 31 43" stroke="#78909c" stroke-width="2"/>`
+        + `<path d="M15 12 C8 11 3 17 4 27 L17 28 Z" fill="#78909c"/><path d="M49 12 C56 11 61 17 60 27 L47 28 Z" fill="#455a64"/>`
+        + `<rect x="15" y="49" width="34" height="8" rx="2" fill="#5d4037"/><rect x="28" y="48" width="8" height="10" rx="1.5" fill="#ffca28" stroke-width="2.5"/>`
+        + `<path d="M32 17 L28 25 L35 31 L29 38 L33 46" stroke="#ffd740" stroke-width="8" opacity="0.35"/>`
+        + `<path d="M32 17 L28 25 L35 31 L29 38 L33 46" stroke-width="5.5"/><path d="M32 17 L28 25 L35 31 L29 38 L33 46" stroke="#ffd740" stroke-width="2.6"/>`
+        + `<path d="${starPath(32, 30, 7, 2.4, 4)}" fill="#fff8e1" stroke-width="2"/>`
+        + `<path d="M22 24 L22 20 L26 20 M38 20 L42 20 L42 24 M42 36 L42 40 L38 40 M26 40 L22 40 L22 36" stroke-width="5"/>`
+        + `<path d="M22 24 L22 20 L26 20 M38 20 L42 20 L42 24 M42 36 L42 40 L38 40 M26 40 L22 40 L22 36" stroke="#ffc400" stroke-width="2.6"/>`
+        + shine(9, 17, 3, 1.8) + shine(21, 16, 3, 1.6),
     ambushPower: `<path d="M8 48 C16 30 48 30 56 48 Z" fill="#311b92"/><path d="M20 42 L26 38 M44 42 L38 38" stroke="#ffd740" stroke-width="3.5"/>
         <path d="M44 6 L28 30" stroke-width="5"/><path d="M44 6 L28 30" stroke="#eceff1" stroke-width="2.5"/>${duoStroke('M52 18 L52 30 M46 24 L58 24', '#ffd54f', 2.5)}`,
     // 劇毒
@@ -727,8 +736,11 @@ export const ICON_BODIES = {
         + `<path d="M2 58 C0 50 6 44 13 46 C14 38 25 36 28 43 C34 40 40 46 36 52 C42 54 40 62 32 62 L8 62 C4 62 2 60 2 58 Z" fill="#90a4ae"/><path d="M8 56 C14 52 20 54 25 57" stroke="#cfd8dc" stroke-width="2"/>`
         + `<path d="M18 36 C22 33 22 29 27 27 M12 32 C15 28 15 25 19 23" stroke-width="5"/><path d="M18 36 C22 33 22 29 27 27 M12 32 C15 28 15 25 19 23" stroke="#cfd8dc" stroke-width="2.5"/>`
         + `<g transform="translate(15 48) rotate(-44) scale(1.25)">${throwKnifeL(30)}</g>`,
-    dodge: `<circle cx="20" cy="20" r="8" fill="#b0bec5" opacity="0.5"/><path d="M10 52 L10 34 C10 28 30 28 30 34 L30 52 Z" fill="#b0bec5" opacity="0.5"/><circle cx="40" cy="20" r="8" fill="#78909c"/><path d="M30 52 L30 34 C30 28 50 28 50 34 L50 52 Z" fill="#78909c"/>
-        <path d="M2 40 L22 40" stroke="#eceff1" stroke-width="3"/><path d="M22 40 L16 36 M22 40 L16 44" stroke="#eceff1" stroke-width="3"/>`,
+    // 一團灰煙炸開，煙裡一個淡紫的人影正在消失（下半身已經化成煙）
+    smokeVanish: `<path d="M6 50 C0 50 0 38 9 37 C8 27 20 23 26 30 C30 22 44 22 46 31 C54 28 62 36 58 44 C64 48 60 56 52 56 L12 56 C6 56 4 53 6 50 Z" fill="#90a4ae"/>`
+        + `<path d="M21 40 L21 31 C21 27 25 25 27 25 C24 23 23 20 23 18 C23 12 27 9 32 9 C37 9 41 12 41 18 C41 20 40 23 37 25 C39 25 43 27 43 31 L43 40 C39 36 36 42 32 38 C28 42 25 36 21 40 Z" fill="#9575cd" opacity="0.9"/>`
+        + `<path d="M12 22 C8 18 10 12 15 12 M52 20 C56 16 54 10 49 10" stroke="#b39ddb" stroke-width="2.4"/>`
+        + `<path d="M14 46 C20 42 26 48 32 44 C38 48 44 42 50 46" stroke="#eceff1" stroke-width="2.6"/>${shine(28, 14, 2.6, 1.6)}`,
     longHide: `<path d="M8 40 C2 40 2 28 12 28 C12 16 28 12 34 20 C40 12 56 16 54 28 C62 30 62 40 54 40 Z" fill="#78909c"/><circle cx="32" cy="48" r="12" fill="#fff3e0"/><path d="M32 40 L32 48 L38 52" stroke-width="3"/>`,
     // 傳說
     oldMan: `<path d="M14 58 L22 22 L32 8 L42 22 L50 58 Z" fill="#37474f"/><path d="M24 26 C28 32 36 32 40 26" fill="#cfd8dc"/><path d="M26 34 C28 46 36 46 38 34" fill="#eceff1"/>
