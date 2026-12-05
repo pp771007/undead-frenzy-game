@@ -1,6 +1,6 @@
 // 刺客 · 阿拉穆特之影（規劃見 docs/characters.md 第 4 節）
 // 核心是「暗殺目標」：場上最有威脅的那隻怪被標成目標（邊緣有箭頭指著）。怪照常衝著刺客來，飛刀一次射好幾隻清身邊的雜兵，
-// 同時優先射目標；殺掉目標拿賞金、牠身邊的怪潰散逃跑，正在追刺客的怪追丟（轉去砍原地的殘影），下一把射向新目標的飛刀是伏擊 ×4。
+// 同時優先射目標；殺掉目標時牠身邊的怪潰散逃跑，正在追刺客的怪追丟（轉去砍原地的殘影），下一把射向新目標的飛刀是伏擊 ×4。
 // 成長全看卡片（同亡靈法師）：四個流派＝四種走位 —— 暗殺追著目標殺、劇毒帶著怪繞圈、影子替你去殺而你躲遠、煙霧進出煙團打帶跑。
 // 主角的位置只有玩家能動：任何招式都不位移刺客本人（要衝的是影子、飛刀）。
 // 典故：十一世紀以阿拉穆特堡為據點的尼查里派「哈薩辛」，潛伏的菲達伊專門刺殺掌權者，以少擊眾。
@@ -12,29 +12,39 @@ import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
 import { camera, inView, spriteCache, view } from './view.js';
-import { distanceSq, formatNumberK, randomInRange } from './util.js';
+import { distanceSq, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
-import { soulGainMult } from './monsters.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, dropSouls } from './projectiles.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { turnMonster } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, schoolLearned, schoolPoints, schoolShare } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
 
-// 暗殺每張卡讓飛刀痛幾成（別的流派的核心傷害是 SUMMON_STAT_STEP）：飛刀不跟著波數長、全靠這條，
+// 暗殺每張卡讓飛刀痛幾成（兵的成長是 blessings.js 的 SUMMON_STAT_STEP）：飛刀不跟著波數長、全靠這條，
 // 用一樣的 12% 時整派拿滿打第 15 波首領 40 秒只扣得掉一成血（煙霧、劇毒、影都超過一隻），首領波一直拖到被打死
-const KNIFE_POWER_STEP = 0.18;
+// 拿掉賞金（經驗跟別的職業一樣）之後 ×1.18 時局外不點專心暗殺平均撐到第 16 波（要 12～14）
+const KNIFE_POWER_STEP = 0.16;
+// 毒、煙中殺每張長幾成：比兵的 12% 陡，補回「目標 ×2」做成破綻卡之後打首領少掉的那一倍（1.16²⁰ ≈ 1.12²⁰ × 2）。
+// 只有專心那派長得回來，亂選每派六七張只多一點點
+const VENOM_SMOKE_STEP = 0.16;
+// 毒起步多一點：毒要一層層疊、毒跡要繞圈才鋪得開，局外不點專心劇毒常倒在第 5 波首領（8 局平均 10.9 波）。
+// 多三成時局外不點 14.5 波，亂選撿劇毒也跟著變強（亂選贏的局主流派一半是劇毒）
+const POISON_BASE = 1.15;
+// 沒有賞金，靈魂跟別的職業一樣照怪掉。以前雜兵只給 0.8、刺殺目標再噴一筆賞金：經驗約 1.4 倍＝一局多抽好幾張卡（balance.md 第三節不做加張數），
+// 亂選打到後期平均 65 張卡（戰士 58、吸血鬼 48），四派都快拿滿、跟專心差不多，局外點滿亂選 6/24 過關
+// （砍飛刀、砍每張加的血、目標 ×2 做成卡、禁經驗收割都壓不下來，總量拉回 1 倍時 1/24）。
+// 總量 1 倍的賞金不管怎麼分（0.8＋0.2、一半一半）玩起來都沒意思，整條拿掉
 const ROGUE = {
     baseHealth: 36,
     moveSpeed: 108,
@@ -42,18 +52,13 @@ const ROGUE = {
     knife: { interval: 0.6, range: 190, damage: 0.95, count: 2 },
     // 脫身：殺掉目標時原地留殘影，正在追你的怪追丟 slip 秒（去砍殘影），外圍的怪照樣看得到你。
     // 不做成「怪看不到你」：那樣幾乎整場怪都不理刺客，不用走位，局外不點也通關（自動遊玩量到七成多的時間怪看不到主角）。
-    // 真的隱身只有保命：血掉到 panicHp 以下自動遁形 panicHide 秒（冷卻 panicCd 秒），和大招斬首之後。
+    // 真的隱身只有保命：煙霧派「煙遁」（血掉到 panicHp 以下，冷卻 panicCd 秒），和大招斬首之後。
     // 脫身、隱身中移速 +hideSpeed；伏擊＝下一把射向目標的飛刀 ×ambushMult（留著直到射出去）
-    slip: 1.5, panicHp: 0.35, panicHide: 2, panicCd: 20, hideSpeed: 0.2, ambushMult: 4,
-    // 隱身（遁形、斬首）時每秒回最大血量的 hideRegen
+    slip: 1.5, panicHp: 0.35, panicCd: 20, hideSpeed: 0.2, ambushMult: 4,
+    // 隱身（煙遁、斬首）時每秒回最大血量的 hideRegen
     hideRegen: 0.03,
-    // 目標受到刺客的傷害 ×targetTaken（首領一定是目標）。首領的護甲只有破防那幾秒才扣得到血，
-    // 火力低的話每輪破甲都拖很久，打完的時間跟火力的平方成反比；只加在目標身上，清雜兵不會跟著變快
-    targetTaken: 2,
     // 處決：血量低於 execute 的怪（首領除外）被飛刀打中直接處決
     execute: 0.1,
-    // 雜兵只給 trashSouls 的靈魂；目標的賞金＝上一個目標之後打倒的雜兵「原本該給的」靈魂 × bountyShare（至少 bountyMin）
-    trashSouls: 0.8, bountyShare: 0.6, bountyMin: 15,
     // 目標死時，身邊 fearRadius 內的怪逃跑 fearTime 秒；下一個目標隔 markDelay 秒才標
     fearRadius: 150, fearTime: 1.2, markDelay: 6,
     // 大招「斬首」：影子飛到目標身邊連斬 hits 下（每下是飛刀的 mult 倍），主角留在原地；沒有目標就斬最近的幾隻。斬完隱身 hide 秒
@@ -130,7 +135,9 @@ const NIGHT_PARADE = { mult: 4, width: 20, speed: 620, reach: 320 };
 // 用加的、只加固定幾把：乘飛刀的話煙霧的成長和暗殺的飛刀成長乘在一起，每把都加的話又跟暗殺多出來的刀乘在一起，
 // 兩派都拿一點比專精一派強（木樁：亂拿 45 張打首領的每秒傷害，比四派各拿滿共 72 張加起來還高），亂選反而最強
 // 煙只讓怪變慢、不讓怪看不到你：煙每 4 秒多炸一團、一團留 5 秒多，身邊幾乎一直有煙，
-// 煙裡的怪看不到的話等於常態安全（見 heroHidden 那段）。保命交給閃光彈（暈）、身法（閃）、金蟬脫殼（斗篷）
+// 煙裡的怪看不到的話等於常態安全（見 heroHidden 那段）。保命交給閃光彈（暈）、煙遁（低血隱身）、金蟬脫殼（斗篷）
+// 煙遁每層 × 煙霧張數的隱身秒數：專心二十張點滿 3 層 3 秒，亂選撿一兩層、煙霧七八張不到 1 秒
+const SMOKE_VANISH_PER = 0.05;
 const SMOKE = { every: 5, first: 1.5, life: 4, radius: 70, slow: 0.5, strike: 4.5, strikeKnives: 3, strikeKeep: 2 };
 // 閃光彈：煙霧彈炸開時暈住煙裡的怪 base 秒（每張多 per 秒）；首領暈不住，改成挨 bossMult 把飛刀
 const FLASH = { base: 0.6, per: 0.3, bossMult: 5 };
@@ -156,19 +163,24 @@ Object.assign(SCHOOLS, {
 });
 Object.assign(GROWTH_KINDS, {
     knifePower: { compound: true, step: KNIFE_POWER_STEP, text: () => `飛刀傷害 +${pct(KNIFE_POWER_STEP)}` },
-    poisonPower: { compound: true, text: () => `毒傷 +${pct(SUMMON_STAT_STEP)}` },
-    knifeCount: { text: v => `飛刀 +${v} 把` },
+    poisonPower: { compound: true, step: VENOM_SMOKE_STEP, base: POISON_BASE, text: () => `毒傷 +${pct(VENOM_SMOKE_STEP)}` },
+    // 只在這張剛好湊滿一把時寫（不寫「多 0.5 把」這種看不懂的數字）
+    knifeCount: { text: v => { const f = schoolGrowthFlat('knifeCount'); return Math.floor(f + v) > Math.floor(f) ? `飛刀 +${Math.floor(f + v) - Math.floor(f)} 把` : ''; } },
     trailTime: { text: v => `毒跡多留 ${pct(v)}` },
     poisonCap: { text: v => `毒層上限 +${v}` },
-    smokePower: { compound: true, text: () => `煙中殺傷害 +${pct(SUMMON_STAT_STEP)}` },
+    smokePower: { compound: true, step: VENOM_SMOKE_STEP, text: () => `煙中殺傷害 +${pct(VENOM_SMOKE_STEP)}` },
     strikeDamage: { text: v => `煙中殺每把 +${v}` },
 });
 // 每派五張卡的上限合計 SCHOOL_SLOTS（blessings.js，開頁面時檢查）。
-// 疊多會壞的給 3 張（透甲：削甲疊太多首領沒有護甲可言；身法、收割、麻痺、替身：機率、門檻、緩速、擋刀疊到失控），數量型的補足
+// 疊多會壞的給 3 張（透甲：削甲疊太多首領沒有護甲可言；破綻、麻痺、替身：打首領翻好幾倍、緩速、擋刀疊到失控），數量型的補足
 Object.assign(BLESSINGS, {
     // ---- 暗殺：追著目標殺 ----
     fanKnife: { school: 'assassination', name: '扇刀', max: 5, per: 1, desc: b => `每次多丟 ${b.per} 把飛刀` },
-    executeUp: { school: 'assassination', name: '收割', max: 3, per: 0.07, desc: b => `處決門檻 +${pct(b.per)}` },
+    // 破綻：目標（首領一定是）受到刺客所有傷害（飛刀、毒、影子、割喉）的加成。原本是每個刺客天生 ×2，
+    // 亂選撿什麼打首領都翻倍：局外點滿亂選 6/24 過關，砍飛刀、砍每張加的血、禁掉任一派都壓不下來，只有這個 ×2 降成 ×1.5 時減半（3/23）。
+    // 首領的護甲只有破防那幾秒才扣得到血，火力低的話每輪破甲都拖很久，打完的時間跟火力的平方成反比：專心暗殺要靠這張打首領
+    weakSpot: { school: 'assassination', name: '破綻', max: 3, per: 0.5, desc: b => bl('weakSpot') ? `目標再多挨 ${pct(b.per)}` : `看穿目標的破綻：目標挨你的傷害 +${pct(b.per)}（首領一定是目標）`,
+        totalDesc: () => `目標挨你的傷害 +${pct(blessVal('weakSpot'))}` },
     ambushPower: { school: 'assassination', name: '暗刃', max: 4, per: 1.3, desc: b => `伏擊多打 ${b.per} 倍` },
     execHeal: { school: 'assassination', name: '續命', max: 3, per: 0.004, desc: b => bl('execHeal') ? `處決再多回 ${pct(b.per)} 血` : `每處決一隻怪，回 ${pct(b.per)} 血` },
     deathBurst: { school: 'assassination', name: '斷魂刀', max: 5, per: DEATH_BURST.per,
@@ -185,7 +197,9 @@ Object.assign(BLESSINGS, {
     toxicBurst: { school: 'venomschool', name: '毒爆', max: 5, per: 1, desc: b => bl('toxicBurst') ? `毒爆多 ${b.per} 倍傷害` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開、扣掉 ${TOXIC_BURST.at} 層：炸傷身邊、身邊的怪各疊 ${TOXIC_BURST.stacks} 層（會連鎖）`,
         totalDesc: () => `毒疊到 ${TOXIC_BURST.at} 層的怪炸開（${toxicBurstMult()} 倍）` },
     // ---- 影：影子替你去殺 ----
-    shadowHunt: { school: 'shadowschool', name: '追獵', max: 5, per: 0.9, desc: b => bl('shadowHunt') ? `影子打目標再 +${pct(b.per)}` : `影子撲向目標，打目標傷害 +${pct(b.per)}`,
+    // 每張 2：目標不再天生 ×2，影子打首領全靠這張。1.8 時（點滿 1 + 9 ≈ 原本 (1 + 4.5) × 2）局外點滿專心影 6 局 2 局最後一隻首領時間到、
+    // 局外不點 8 局都倒在第 15 波首領；2.4 時局外不點平均撐到第 16.6 波（要 12～14）
+    shadowHunt: { school: 'shadowschool', name: '追獵', max: 5, per: 2, desc: b => bl('shadowHunt') ? `影子打目標再 +${pct(b.per)}` : `影子撲向目標，打目標傷害 +${pct(b.per)}`,
         totalDesc: b => `影子撲向目標，打目標傷害 +${pct(b.per * bl('shadowHunt'))}` },
     shadowKnife: { school: 'shadowschool', name: '影刃', max: 3, per: 1, desc: b => bl('shadowKnife') ? `影子多丟 ${b.per} 把` : '你丟飛刀時，每個影子也朝身邊的怪丟一把',
         totalDesc: () => `你丟飛刀時，每個影子丟 ${bl('shadowKnife')} 把` },
@@ -199,7 +213,10 @@ Object.assign(BLESSINGS, {
     smokeBlind: { school: 'smoke', name: '迷煙', max: 4, per: 0.15, desc: b => bl('smokeBlind') ? `煙裡的怪再多挨 ${pct(b.per)}` : `煙裡的怪看不清，挨你的傷害 +${pct(b.per)}（首領也算）` },
     flashBang: { school: 'smoke', name: '閃光彈', max: 5, per: FLASH.per, desc: b => bl('flashBang') ? `多暈 ${b.per} 秒` : `煙霧彈炸開時一道強光，暈住煙裡的怪 ${FLASH.base} 秒（首領改成挨傷害）`,
         totalDesc: () => `煙霧彈炸開時暈住煙裡的怪 ${roundTo1(flashTime())} 秒` },
-    dodge: { school: 'smoke', name: '身法', max: 3, per: 0.08, desc: b => `${pct(b.per)} 機率閃過攻擊` },
+    // 原本是天生的低血遁形：每個刺客都有，亂選撿什麼都一樣能躲過致命的那一下（拿掉後局外點滿亂選 5/12 → 2/12，煙霧專心 8/8 → 1/8）。
+    // 換掉身法（固定機率閃避，亂選撿一兩張就很賺）；隱身多久看煙霧拿了幾張（schoolShare）
+    smokeVanish: { school: 'smoke', name: '煙遁', max: 3, per: SMOKE_VANISH_PER, desc: b => bl('smokeVanish') ? `煙霧每張卡再讓煙遁多隱身 ${b.per} 秒` : `血掉到 ${pct(ROGUE.panicHp)} 以下時炸一團煙遁走隱身（每 ${ROGUE.panicCd} 秒一次）：煙霧每有一張卡，隱身 ${b.per} 秒`,
+        totalDesc: () => `煙遁隱身 ${roundTo1(schoolShare('smokeVanish'))} 秒（煙霧 ${schoolPoints('smoke')} 張，每 ${ROGUE.panicCd} 秒一次）` },
     smokePierce: { school: 'smoke', name: '透甲', max: 3, per: 1.3, desc: b => bl('smokePierce') ? `透掉的護甲再多煙中殺傷害的 ${b.per} 倍` : `煙刃扎中首領時透進護甲縫，削掉煙中殺傷害 ${b.per} 倍的護甲` },
     smokeKnife: { school: 'smoke', name: '煙中刀', max: 5, per: 1, desc: b => `在煙裡丟的飛刀、煙中殺的飛刀彈到 ${b.per} 隻別的怪` },
     // ---- 傳說 ----
@@ -248,14 +265,16 @@ CLASSES.rogue = {
     },
     // 暗殺、煙霧站在前線，劇毒帶著怪繞圈、打首領時一直挨彈幕：每張加血（升級不加血）。影的成長是影子本身（多一個、攻擊血量 ×1.12）。
     // 劇毒沒有加血時，局外點滿也常倒在最後一隻首領（固定種子 4 局倒 3 局，其他三派 15/16 過）
-    // 其他三派也要有「數量」的成長（多一把刀、毒跡長一截、煙中殺多一筆傷害），跟兵一樣「數量 × 1.12」越疊越陡：
+    // 其他三派也要有「數量」的成長（多一把刀、毒跡長一截、煙中殺多一筆傷害），跟兵一樣「數量 × 傷害」越疊越陡：
     // 只有 ×1.12 的話專精 18 張（×7.7）跟四派各 4、5 張（各 ×1.5，四份加起來）差不多，亂選不吃虧
     schoolGrowth: {
-        assassination: { knifePower: true, knifeCount: 1, maxHp: 10 },
+        // 每兩張多一把：每張一把的話二十張是 22 把 × 飛刀二十張的傷害，局外不點專心暗殺 4 局通關 2 局
+        assassination: { knifePower: true, knifeCount: 0.5, maxHp: 10 },
         // 毒層上限：打首領時毒一下就疊滿，只靠 ×1.12 的話專精劇毒打最後一隻首領跟亂選差不多慢
         venomschool: { poisonPower: true, trailTime: 0.25, poisonCap: 1, maxHp: 10 },
         // 煙不跟著變大：變大的話點滿後煙一團疊一團、走不出去，煙中殺反而打不出來
-        smoke: { smokePower: true, strikeDamage: SMOKE.strike, maxHp: 10 },
+        // 每張加的血比別派多：煙霧站在怪堆裡進煙出煙，煙外的遠程怪（血瞳）一直射得到（局外點滿專心 6 局 3 局倒，挨的傷害一半以上是血瞳）
+        smoke: { smokePower: true, strikeDamage: SMOKE.strike, maxHp: 14 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -273,45 +292,32 @@ CLASSES.rogue = {
     update: (dt) => rogueUpdate(dt),
     reset: () => { gameState.rogue = newRogueState(); },
     // 煙不算隱身：站在煙裡就隱身的話全場的怪都不理你，自動遊玩量到七八成時間怪都看不到主角，局外不點也過得了。
-    // 隱身只有保命（遁形、斬首之後）；刺殺得手是脫身（怪追丟去砍殘影），不是隱身
+    // 隱身只有保命（煙遁、斬首之後）；刺殺得手是脫身（怪追丟去砍殘影），不是隱身
     heroHidden: () => rogueState().hideT > 0,
     heroSpeedMult: () => slipping() ? 1 + ROGUE.hideSpeed : 1,
     heroAlpha: () => rogueState().hideT > 0 ? 0.45 : 1,
     drawHeroUnder: (ctx, p) => drawRogueStealthGround(ctx, p),
     heroDamageTakenMult: () => {
         const p = gameState.player;
-        if (Math.random() < blessVal('dodge')) { spawnFloatText(p.pos.x, p.pos.y - 30, '閃', '#B0BEC5', 12, 0.5); return 0; }
         if (shadowGuardBlock(p)) return 0;
         return 1;
     },
-    // 被打不會打斷隱身（隱身是殺出來的獎勵，時間到才現身）。血掉到三成半以下自動遁形
+    // 被打不會打斷隱身（隱身是殺出來的獎勵，時間到才現身）。煙遁：血掉到三成半以下腳下炸一團煙、遁走隱身
     onHeroHurt: () => {
         const r = rogueState(), p = gameState.player;
-        if (p.isAlive && p.currentHealth < p.maxHealth * ROGUE.panicHp && r.panicT <= 0) {
+        if (bl('smokeVanish') && p.isAlive && p.currentHealth < p.maxHealth * ROGUE.panicHp && r.panicT <= 0) {
             r.panicT = ROGUE.panicCd;
-            enterHide(ROGUE.panicHide, '遁形');
+            addSmoke(p.pos);
+            enterHide(schoolShare('smokeVanish'), '煙遁');
         }
-    },
-    soulMult: (m) => {
-        const r = rogueState();
-        if (r.targets.includes(m)) return 0;
-        r.trashValue += m.soulValue();
-        return ROGUE.trashSouls;
     },
     onMonsterKill: (m) => { if (rogueState().targets.includes(m)) targetDown(m); },
     onWaveStart: () => { const r = rogueState(); r.markT = 0; r.waveTargets = 0; r.smokeBombT = SMOKE.first; },
     relicChannelMult: () => slipping() ? RELIC_STEALTH_CHANNEL : 1,
-    // 封印寶棺開出「情報」：下一個目標賞金加倍（原本的靈魂照給）
-    onRelic: (r) => {
-        if (r.kind === 'coffin') { rogueState().intelBonus = true; spawnFloatText(r.x, r.y - 52, '情報：下一個目標賞金加倍', '#FFE082', 14, 1.6, 'intel'); }
-        return false;
-    },
     drawHero: (ctx, p) => drawRogueHud(ctx, p),
     drawGround: (ctx) => drawRogueGround(ctx),
     drawWorld: (ctx) => drawRogueWorld(ctx),
     drawScreen: (ctx) => drawTargetPointers(ctx),
-    saveExtra: () => ({ trashValue: rogueState().trashValue }),
-    loadExtra: (data) => { rogueState().trashValue = data.trashValue || 0; },
     achv: {
         win: '山中之王', speed: ['無聲', '暗流', '一瞬'],
         feats: [
@@ -329,13 +335,13 @@ CLASSES.rogue = {
 };
 const RELIC_STEALTH_CHANNEL = 3;
 
-// targets：目前標記的目標；markT：下一次標記還要等幾秒；trashValue：上一個目標之後雜兵原本該給的靈魂
+// targets：目前標記的目標；markT：下一次標記還要等幾秒
 // smokeIn：上一格站在哪一團煙裡（走出去時那團還在，才算「走出煙」）；trail：毒跡的點；flyKnives：直線飛的刀（斷魂刀、回旋飛刀）
 function newRogueState() {
-    return { targets: [], markT: 0, trashValue: 0, knifeT: 0, hideT: 0, hideMax: 1, slipT: 0, slipMax: 1, afterimages: [], lost: [], panicT: 0, ambush: false,
+    return { targets: [], markT: 0, knifeT: 0, hideT: 0, hideMax: 1, slipT: 0, slipMax: 1, afterimages: [], lost: [], panicT: 0, ambush: false,
         smokes: [], smokeBombT: SMOKE.first, smokeIn: null, smokeStrikeT: 0, strikeFresh: false, chainSmoked: false, decoys: [],
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0,
-        flyKnives: [], guardT: 0, bound: [], waveTargets: 0, intelBonus: false, wisps: [], smokeBolts: [], wispT: 0 };
+        flyKnives: [], guardT: 0, bound: [], waveTargets: 0, wisps: [], smokeBolts: [], wispT: 0 };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
 function isBoss(m) { return m instanceof BossMonster; }
@@ -346,13 +352,13 @@ function smokeAt(pos) {
     return null;
 }
 function knifeDamage() { return ROGUE.knife.damage * schoolGrowthMult('knifePower'); }
-function knifeCount() { return ROGUE.knife.count + bl('fanKnife') + schoolGrowthFlat('knifeCount'); }
+function knifeCount() { return ROGUE.knife.count + bl('fanKnife') + Math.floor(schoolGrowthFlat('knifeCount')); }
 function ambushMult() { return ROGUE.ambushMult + blessVal('ambushPower') + classMeta('ambushPower'); }
 function smokeStrikeDamage() { return (SMOKE.strike + schoolGrowthFlat('strikeDamage')) * schoolGrowthMult('smokePower'); }
 function onTrail(m) { return m.onTrailUntil > worldTime; }
 // 刺客這邊的傷害（飛刀、毒、影子、割喉）打在怪身上前乘的：目標（標記看穿了破綻）、腐蝕、迷煙
 function hitMult(m) {
-    return (rogueState().targets.includes(m) ? ROGUE.targetTaken : 1) * (rareLv('venomschool') >= 1 && onTrail(m) ? CORRODE_TAKEN : 1)
+    return (rogueState().targets.includes(m) ? 1 + blessVal('weakSpot') : 1) * (rareLv('venomschool') >= 1 && onTrail(m) ? CORRODE_TAKEN : 1)
         * (bl('smokeBlind') && smokeAt(m.pos) ? 1 + blessVal('smokeBlind') : 1);
 }
 
@@ -381,7 +387,7 @@ function slipAway(dur) {
     loseChasers(t, img);
     vanish('脫身');
 }
-// 隱身 dur 秒（局外「脫身時間」加秒）：怪看不到你。只有遁形、斬首；已經在隱身就延長
+// 隱身 dur 秒（局外「脫身時間」加秒）：怪看不到你。只有煙遁、斬首；已經在隱身就延長
 function enterHide(dur, label = '隱身') {
     const r = rogueState(), t = hideTime(dur);
     const fresh = r.hideT <= 0;
@@ -460,10 +466,7 @@ function markTarget() {
 }
 function targetDown(m) {
     const r = rogueState();
-    const bounty = Math.max(ROGUE.bountyMin, Math.round(r.trashValue * ROGUE.bountyShare * (r.intelBonus ? 2 : 1) * soulGainMult()));
-    r.trashValue = 0; r.intelBonus = false;
-    dropSouls(m.pos.x, m.pos.y, bounty);
-    spawnFloatText(m.pos.x, m.pos.y - 34, `刺殺 +${formatNumberK(bounty)}`, '#FFD54F', 16, 1.6, 'assassination');
+    spawnFloatText(m.pos.x, m.pos.y - 34, '刺殺', '#FFD54F', 16, 1.6, 'assassination');
     stats().rogueTargets = (stats().rogueTargets || 0) + 1;
     r.waveTargets++;
     if (m.markedFullHp && m.lastHitWasOneShot) gameState.run.flags.rogueOneShot = true;
@@ -637,7 +640,7 @@ function rogueKnives(p, dt) {
     Sfx.play('mageBolt');
 }
 // 一般的處決門檻（不含死亡宣告）：低於最大血量的這個比例，飛刀一碰就處決
-function baseExecute() { return ROGUE.execute + blessVal('executeUp'); }
+function baseExecute() { return ROGUE.execute; }
 function executeThreshold(m) {
     const boss = isBoss(m);
     let th = boss ? 0 : baseExecute();
