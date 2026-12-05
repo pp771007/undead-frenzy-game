@@ -107,6 +107,17 @@ function throwKnifeL(len) {
         + `<rect x="1" y="-2.4" width="9" height="4.8" rx="1.5" fill="${GRIP}" stroke-width="2"/><rect x="10" y="-5" width="3" height="10" rx="1" fill="${BRASS}" stroke-width="2"/>`
         + `<path d="M13 -3.6 L${len - 6} -3.2 L${len} 0.6 L${len - 5} 3.8 L13 3.8 Z" fill="${STEEL}" stroke-width="2.3"/><path d="M15 -1.6 L${len - 8} -1.4" stroke="${EDGE_SHINE}" stroke-width="1.3"/>`;
 }
+// 葉子：朝 +x、長 len，中間一條葉脈
+function leafAt(x, y, len, deg, fill = '#66bb6a') {
+    const w = len * 0.38;
+    return placeAt(x, y, deg, `<path d="M0 0 C${len * 0.25} ${-w} ${len * 0.75} ${-w} ${len} 0 C${len * 0.75} ${w} ${len * 0.25} ${w} 0 0 Z" fill="${fill}" stroke-width="2.4"/>`
+        + `<path d="M${len * 0.12} 0 L${len * 0.8} 0" stroke="#c5e1a5" stroke-width="1.4"/><path d="M${len * 0.2} ${-w * 0.35} C${len * 0.35} ${-w * 0.55} ${len * 0.55} ${-w * 0.6} ${len * 0.7} ${-w * 0.45}" stroke="rgba(255,255,255,0.55)" stroke-width="1.2"/>`);
+}
+// 靴印：前掌＋後跟兩塊，朝 deg 方向走
+function footprintAt(x, y, deg, fill = '#a1887f') {
+    return placeAt(x, y, deg, `<path d="M-12 -2.5 C-12 -6.5 -5 -6.5 -4.5 -3 L0 -4.5 C6 -8 13 -6.5 13.5 -0.5 C14 5 7 6.5 1 4.5 L-4.5 3 C-5 6.5 -12 6.5 -12 2.5 Z" fill="${fill}" stroke-width="2.4"/>`
+        + `<path d="M3 -2.5 L9 -2.5" stroke="#d7ccc8" stroke-width="1.4"/><path d="M-4.5 -3 L-4.5 3" stroke="#6d4c41" stroke-width="1.4"/>`);
+}
 // 縮小的捕獸夾（跟流派圖示 trapper 同一個長相）
 function smallTrap(x, y, s) {
     return `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="8" rx="15" ry="5" fill="#5d4037" stroke-width="3"/>`
@@ -569,7 +580,7 @@ export const ICON_BODIES = {
     arrowrain: `<path d="M10 20 C2 20 2 8 12 8 C14 0 30 0 32 6 C38 0 52 2 52 10 C62 10 62 20 54 20 Z" fill="#90a4ae"/>
         ${[[14, 26], [28, 32], [42, 26], [21, 44], [36, 46], [50, 40]].map(([x, y]) => `<path d="M${x} ${y - 10} L${x} ${y + 6}" stroke-width="5"/><path d="M${x} ${y - 10} L${x} ${y + 6}" stroke="#a1887f" stroke-width="2.5"/><path d="M${x} ${y + 12} L${x - 4} ${y + 4} L${x + 4} ${y + 4} Z" fill="#eceff1" stroke-width="2"/>`).join('')}`,
     // 流派
-    // 流派「帕提亞」：往左回身射，人往右跑
+    // 流派「打帶跑」：邊跑邊射，箭往左、人往右跑
     parthian: bow(44, 30, 22, 180) + arrow(50, 30, 6, 30) + duoStroke('M28 54 L54 54 M48 49 L54 54 L48 59', '#80cbc4', 2.5),
     // 流派「長弓」：一把高過人的長弓搭著箭
     longbow: bow(20, 32, 28, 0, '#6d4c41') + arrow(10, 32, 60, 32),
@@ -579,10 +590,16 @@ export const ICON_BODIES = {
         <circle cx="32" cy="50" r="6" fill="#ffcc80" stroke-width="2.5"/>`,
     // 打帶跑
     // 回身一箭：往左射出的箭在箭尖爆出一團金光
-    backPower: `<path d="${starPath(11, 32, 11, 4.5, 8)}" fill="#ffd54f" stroke-width="2"/>` + bow(48, 32, 22, 180) + arrow(52, 32, 10, 32, '#eceff1', '#a5d6a7', 1.1),
+    // 一支大的青箭，箭頭炸開成三片旋轉的彎刃風（像風車），中間一點白光
+    windArrow: arrow(2, 60, 34, 30, '#e0f7fa', '#4dd0e1', 1.25)
+        + [0, 120, 240].map(d => placeAt(42, 22, d - 20, `<path d="M0 0 C1 -14 18 -21 27 -7 C19 -9 11 -5 6 4 Z" fill="#4dd0e1" stroke-width="2.4"/><path d="M5 -7 C9 -13 15 -15 21 -11" stroke="#e0f7fa" stroke-width="1.8"/>`)).join('')
+        + `<circle cx="42" cy="22" r="4.5" fill="#ffffff" stroke-width="2.2"/>`,
     // 馬上連珠：三支箭一支接一支往前飛，尾巴拖著速度線
     moveRate: arrow(4, 16, 40, 16) + arrow(14, 32, 50, 32) + arrow(24, 48, 60, 48) + `<path d="M2 26 L10 26 M10 42 L18 42 M4 58 L14 58" stroke="#80cbc4" stroke-width="2.5"/>`,
     // 輕盈：精靈的綠靴子長出一片葉子翅膀
+    // 跑過的靴印後面捲起一串落葉，飄到頂上是一顆綠色的心（回血）
+    runHeal: footprintAt(11, 52, -55) + footprintAt(30, 46, -55) + footprintAt(22, 26, -55) + leafAt(38, 26, 13, -70) + leafAt(44, 16, 12, -20, '#81c784') + leafAt(48, 34, 12, 30, '#4caf50')
+        + heartAt(54, 10, 0.28, '#81c784'),
     stride: `<path d="M18 10 L32 10 L32 36 C40 38 48 40 52 44 C56 48 54 54 48 54 L18 54 C16 54 15 52 15 50 Z" fill="#81c784"/><path d="M16 18 L33 18" stroke-width="5"/><path d="M16 18 L33 18" stroke="#c5e1a5" stroke-width="2.4"/>
         <path d="M15 48 L54 48" stroke-width="3"/><path d="M33 13 C40 2 54 2 60 10 C52 10 47 14 43 20 C47 18 53 18 57 22 C49 25 41 25 34 22 Z" fill="#c5e1a5"/><path d="M35 18 C43 12 50 9 57 10" stroke="#7cb342" stroke-width="1.6"/>
         ${shine(22, 28, 2.5, 6, 0)}<path d="M2 30 L11 30 M4 40 L12 40" stroke="#8fd3ff" stroke-width="3"/>`,
@@ -611,8 +628,9 @@ export const ICON_BODIES = {
     // 陷阱
     // 多備幾個：一疊捕獸夾＋加號
     trapCount: smallTrap(18, 44, 0.85) + smallTrap(42, 48, 0.85) + smallTrap(28, 26, 0.85) + duoStroke('M54 6 L54 18 M48 12 L60 12', '#81c784', 3),
-    // 一路腳印，每隔幾步一個陷阱
-    trapRate: `${[[8, 54], [18, 44], [28, 36], [38, 26], [48, 18], [56, 8]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="3.5" ry="5" transform="rotate(40 ${x} ${y})" fill="#a5d6a7" stroke-width="2"/>`).join('')}` + smallTrap(34, 50, 0.6) + smallTrap(54, 34, 0.6),
+    // 炸開的夾子上長出一條藤蔓，捲到頂上結出一顆綠色的心
+    trapHeal: smallTrap(22, 48, 1.05) + duoStroke('M24 44 C22 32 36 32 36 24 C36 16 44 14 46 18', '#7cb342', 3.5)
+        + leafAt(28, 34, 12, 200) + leafAt(37, 26, 11, -20, '#8bc34a') + heartAt(50, 13, 0.3, '#81c784'),
     // 夾子上放一塊肉，兩邊的怪被吸過來
     trapLure: `<ellipse cx="32" cy="50" rx="18" ry="6" fill="#78909c"/><path d="M22 44 C22 32 42 32 42 44" fill="#e57373"/><path d="M26 40 L38 40" stroke="#ffcdd2" stroke-width="2.5"/>
         <path d="M34 34 C36 28 40 26 44 28" stroke="#eceff1" stroke-width="3"/>${[[6, 24], [58, 24]].map(([x, y]) => duoStroke(`M${x} ${y} L${x < 32 ? x + 12 : x - 12} ${y + 10} M${x < 32 ? x + 12 : x - 12} ${y + 10} l${x < 32 ? -7 : 7} 0 M${x < 32 ? x + 12 : x - 12} ${y + 10} l0 -7`, '#ffd54f', 2.5)).join('')}`,
@@ -1510,7 +1528,7 @@ Object.assign(ICON_BODIES, {
         + duoStroke(arcD(32, 32, 25, -60, 230), '#e1bee7', 3.2)
         + `<path d="${arrowHeadAt(32 + 25 * Math.cos(236 * Math.PI / 180), 32 + 25 * Math.sin(236 * Math.PI / 180), 326, 13, 9)}" fill="#e1bee7" stroke-width="2.4"/>`,
     // ---- 精靈（elf.js）的新卡 ----
-    // 腳底抹油：身後一顆中箭的頭骨（回頭射打倒的），前面兩道青色的加速箭頭
+    // 腳底抹油：身後一顆中箭的頭骨（跑著射倒的），前面兩道青色的加速箭頭
     backRush: skullAt(16, 40, 0.34) + arrow(40, 30, 20, 38, '#eceff1', '#80cbc4', 0.8)
         + duoStroke('M34 14 L48 28 L34 42 M46 14 L60 28 L46 42', '#b2ebf2', 3.5) + duoStroke('M30 52 L44 52 M36 58 L50 58', '#b2ebf2', 2),
     // 荊棘：一隻怪的腳被兩圈帶刺的藤蔓綁在地上，旁邊一個沙漏（綁得更久）
