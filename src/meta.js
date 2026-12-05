@@ -49,8 +49,9 @@ export const META_UPGRADES = {
 // 強化表換過兩次，舊存檔買過、新表沒有的都照當時的價錢退還結晶：
 // v2 數值類改成百分比、加了傷害與復活（整張表重買）；v3「軍團體魄」移到各職業的專精（只退那一項）；
 // v4、v5 拿掉職業專精裡加召喚上限的那幾項（數量只看召喚卡），v6 拿掉亡靈法師的開局骷髏與通用的開局經驗，
-// v7 拿掉亡靈法師的大軍狂暴時間，v8 刺客的處決門檻換成劇毒的毒層上限，v9 拿掉大招冷卻（見 REMOVED_*_UPGRADES）
-const META_TABLE_VERSION = 10;
+// v7 拿掉亡靈法師的大軍狂暴時間，v8 刺客的處決門檻換成劇毒的毒層上限，v9 拿掉大招冷卻，
+// v11 刺客的暗殺、影、煙霧換成刀舞、袖箭、鎖鐮（見 REMOVED_*_UPGRADES）
+const META_TABLE_VERSION = 11;
 const META_V1_COST_BASE = { startSouls: 30, mageHp: 30, novaMastery: 40, boneMarrow: 50, soulAffinity: 50, freeReroll: 80, banish: 60, extraChoice: 250, headStart: 150 };
 const META_V2_BONE_MARROW_COST = 35;
 // 拿掉的職業專精：從哪一版起沒有、當時的 costBase
@@ -63,6 +64,13 @@ const REMOVED_CLASS_UPGRADES = [
     { since: 7, cls: 'necro', id: 'frenzyTime', costBase: 30 },
     // 處決門檻：刺客的局外強化一派一項，伏擊傷害已經是暗殺的，劇毒一項都沒有（點局外劇毒只吃得到通用的，曲線最平）
     { since: 8, cls: 'rogue', id: 'executeUp', costBase: 35 },
+    // 刺客的暗殺、影、煙霧三派整派換掉（刀舞、袖箭、鎖鐮），那三派的局外強化與傳說解鎖跟著退；沒有影子之後也沒有召喚物
+    { since: 11, cls: 'rogue', id: 'summonHp', costBase: 25 },
+    { since: 11, cls: 'rogue', id: 'longHide', costBase: 30 },
+    { since: 11, cls: 'rogue', id: 'ambushPower', costBase: 30 },
+    { since: 11, cls: 'rogue', id: 'unlockDeathMark', costBase: 200 },
+    { since: 11, cls: 'rogue', id: 'unlockNightParade', costBase: 150 },
+    { since: 11, cls: 'rogue', id: 'unlockChainSmoke', costBase: 150 },
 ];
 // 拿掉的通用強化（v2 以後的表）
 const REMOVED_GLOBAL_UPGRADES = [
