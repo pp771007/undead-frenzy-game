@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolGrowthFlat, schoolLearned, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolGrowthFlat, schoolLearned, schoolSkillPending, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { growHeroMaxHp, metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -41,6 +41,8 @@ function blessingInClass(id) {
     if (lockedByMeta(id)) return false;
     if (s === UNIT_SCHOOL) return !classDef().cardGrowth && classDef().cards.includes(BLESSINGS[id].unitCard);
     if (unitSchoolLocked(s)) return false;
+    // 有招式的流派：招式卡拿了才出這一派其他的卡（拿到「血沼」卻還沒有血爆等於空卡）
+    if (!BLESSINGS[id].skill && schoolSkillPending(s)) return false;
     if (BLESSINGS[id].needsSummon && !classCanSummon()) return false;
     // needsUlt：只對招式有用的卡（化身時間…），學會之前抽到等於空卡
     if (BLESSINGS[id].needsUlt && !hasUlt()) return false;

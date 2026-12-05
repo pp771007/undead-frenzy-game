@@ -36,7 +36,7 @@ export const UNIT_TYPES = {
 //   attack(player, dt)：主角每格的普攻
 //   ultimate：招式（學會之後冷卻一到就自動放，見 tryAutoUltimate）。use() 放出去回傳 true、自己設 gameState.ultCooldown；
 //             hint 是「名字：效果」，卡片說明用
-//   ultSchool：學會招式的流派：拿這個流派的任何一張就學會（見 hasUlt）。每個職業都要有，載入時檢查（checkSchoolSlots）
+//   ultSchool：招式所屬的流派：那一派的招式卡就是這個招式（見 buildSkillBlessings、hasUlt）。每個職業都要有，載入時檢查（checkSchoolSlots）
 // 以下選填（其他職業在自己的檔案裡定義，例如 warrior.js）：
 //   name／title／portrait／tagline：標題畫面選職業時顯示；unlock：解鎖它的成就 id（沒有就是一開始就能玩）
 //   startCards：開局就學會的召喚卡（沒寫就是第一張）；unitLevelPerHero：主角每升 1 級，兵種升幾級（沒寫照 UNIT_LEVEL_PER_HERO；

@@ -19,7 +19,7 @@ import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
 import { classMeta, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
@@ -43,17 +43,12 @@ const MONK = {
     // 隔空出拳：每 interval 秒朝 range 內最近的怪打出一記拳影（主角不動，拳影飛過去）。
     // 射程短：要靠近怪才打得到，「衝進去還是待在外面」的風險還在。只靠外功的卡長
     fist: { interval: 0.4, range: 95, speed: 640, damage: 14 },
-    // 每一拳打出的傷害回 leech 的血（運氣調息）。回血跟著拳頭傷害長，而拳頭傷害有局外的全軍傷害乘上去：
-    // 6% 時亂選整局吃 2～9 條血的傷害照樣站著，亂選過關 14/20；3% 時亂選 1/6，專心四派 8/10（扣掉機器人卡關的局）
-    leech: 0.03,
-    // 練過的身體：常駐受傷 ×armorTaken、dodge 機率閃過（武僧整場都在怪堆裡，所有怪都衝著他來）
-    armorTaken: 0.75, dodge: 0.08,
     // 連擊：每 10 下傷害 +comboStep，最多 +comboMax
     comboStep: 0.05, comboMax: 2,
     // 入定：不動、沒被打 zenDelay 秒，而且 zenSafe 內沒有怪就入定；每秒回 zenHeal，連擊每秒掉 zenDecay
     zenDelay: 1.5, zenSafe: 70, zenHeal: 0.03, zenDecay: 5,
-    // 大招「十八羅漢陣」（硬功第一張學會）：radius 內所有怪每 tick 秒挨一輪拳，duration 秒，武僧在陣中無敵
-    arhats: { cooldown: 26, duration: 6, radius: 95, tick: 0.5, damage: 30, count: 18 },
+    // 大招「十八羅漢陣」（硬功的招式卡）：radius 內所有怪每 tick 秒挨一輪拳，duration 秒，武僧在陣中無敵
+    arhats: { cooldown: 26, duration: 6, radius: 95, tick: 0.5, damage: 36, count: 18 },
 };
 // 連擊越高拳影越大：每 FIST_COMBO_STEP 下大一成，最多大 FIST_COMBO_MAX
 const FIST_COMBO_STEP = 50, FIST_COMBO_MAX = 0.6;
@@ -69,14 +64,13 @@ const LAUNCH = { speed: 760, minSpeed: 90, impactShare: 0.6, hitPad: 4, searchPa
 const CHAIN_SPEED_KEEP = 0.8, CHAIN_DIR_BLEND = 0.5;
 // 崩拳：拳影打中時震開一圈（第一層半徑 radius，之後每層 +radiusPer）、波及的怪吃 share；每層拳影大 scale
 const HEAVY_FIST = { radius: 22, radiusPer: 8, share: 0.5, scale: 0.12 };
-// 落地震：打飛的怪落地時震開的範圍、傷害是撞擊的幾成
-const QUAKE = { radius: 34, radiusPer: 10, share: 0.6 };
 // 傳說「龍拳」：每 every 拳放出一條金龍，沿著那一拳的方向衝 length、寬 width，路上的怪吃 mult 倍的拳並被打飛
 const DRAGON = { every: 10, length: 300, width: 26, speed: 720, mult: 3, color: '#FFB74D' };
 // 十三棍僧（傳說）：每波開頭來助陣、時間到離開
 const STAFF_MONKS = 13, STAFF_MONK_TIME = 15;
 // 虎嘯：連擊每滿這麼多下吼一聲，震暈身邊這一圈的怪
-const TIGER_ROAR_EVERY = 25, TIGER_ROAR_RADIUS = 80;
+// TIGER_ROAR_BOSS_HIT：吼到首領時當成幾記拳的力道去震護甲（再照暈的秒數、千斤墜的倍率算）
+const TIGER_ROAR_EVERY = 25, TIGER_ROAR_RADIUS = 80, TIGER_ROAR_BOSS_HIT = 25;
 
 // ---- 輕功：走動時每走 gap 留下一個殘影，殘影留 life 秒、每 interval 秒對 reach 內最近的怪出一拳（damage） ----
 // 幻影每層間距 -gapStep（最密 minGap）、疾影每層出拳間隔 -intervalStep
@@ -84,18 +78,24 @@ const IMAGE = { gap: 46, gapStep: 0.15, minGap: 26, life: 1.6, reach: 70, interv
 // 燕子三抄：殘影消失時往主角衝回來，路上的怪吃 share 倍殘影的拳；碰到的寬度第一層 width、之後每層 +widthPer
 const IMAGE_DASH = { speed: 520, width: 14, widthPer: 8, share: 1.2, maxTravel: 420, catch: 16 };
 // 迷蹤：殘影每 every 秒引開 radius 內的怪（第一層，之後每層 +radiusPer），怪 time 秒內先打殘影
-const DECOY = { radius: 50, radiusPer: 20, time: 0.6, every: 0.3 };
+// 迷蹤：每 every 秒，離你最遠的那個殘影停下來，把 radius 內的小怪引過去 time 秒。
+// 不做成「每個殘影一直引怪」：殘影走路就一直生，怪整場都在打殘影、主角永遠安全，
+// 亂選只要拿到一張迷蹤就七成通關（沒拿的不到四成，自動遊玩 72 局量的）。改成一陣一陣的空檔，拿空檔換位、蓄氣
+const DECOY = { radius: 60, radiusPer: 20, time: 1.5, every: 4 };
+const DECOY_FX = { time: 0.5, tint: '#DCEDC8', ticks: 10 };
 // 傳說「無影分身」：count 個分身排在主角走過的路上，一個隔 spacing；路線每走 step 記一個點（站著不動時分身也停在原地）
 const CLONES = { count: 3, spacing: 34, step: 4, punchStagger: 0.15 };
 const IMAGE_TINT = '#DCEDC8', CLONE_TINT = '#AED581';
 
-// ---- 硬功：走進怪群時把擋路的怪撞開（鐵牛）；第一張學會十八羅漢陣 ----
+// ---- 硬功：走進怪群時把擋路的怪撞開（鐵牛）；招式卡是十八羅漢陣 ----
 // reach：主角邊緣再多多遠算撞到（第一層，之後每層 +reachPer）；push：撞開的速度；同一隻怪每 every 秒最多被撞一次；
 // 撞開的方向一半是離主角的方向、一半是主角走的方向（看起來是被推著走）
 const BULLDOZE = { reach: 10, reachPer: 6, push: 260, damage: 55, every: 0.25, moveBlend: 0.6 };
 // 金鐘罩：碎掉的金鐘幾秒長回一口；千斤墜：第一層暈幾秒、之後每層多幾秒
-const GOLD_BELL_REGROW = 6;
-const CRUSH_STUN = { base: 0.5, per: 0.25 };
+// 金鐘碎了多久長回來：base 秒，硬功每張卡快 fasterPer。照張數算：固定 6 秒的話亂選拿一張就有一口一直在的鐘（亂選有金鐘的 12 局贏 7 局，沒有的 12 局一局都沒贏）
+const GOLD_BELL_REGROW = { base: 14, fasterPer: 0.04 };
+function goldBellRegrow() { return GOLD_BELL_REGROW.base * (1 - GOLD_BELL_REGROW.fasterPer) ** schoolPoints('hardstyle'); }
+const CRUSH_STUN = { base: 0.5, per: 0.25, bossShred: 3, shredSpark: '#FFCA28', shredSparks: 10 };
 // 借力：近身打中主角的怪被震飛（knock），挨 base 倍的拳（之後每層 +1 倍）
 const COUNTER = { base: 2, knock: 320, reach: 60 };
 // 傳說「不壞金身」：倒下時化成金身幾秒無敵，站起來回幾成血；金身的顏色
@@ -106,7 +106,8 @@ const BELL_QI = { width: 0.6, power: 0.6, every: 0.6 };
 // ---- 氣功：站著不動 delay 秒後開始蓄氣（最多 max 秒），一走動就轟出去；蓄不到 min 秒不放 ----
 const CHARGE = { delay: 0.2, max: 1.5, min: 0.3 };
 // 氣功波：飛行速度、射程、寬度、傷害；每多蓄 1 秒寬度多 widthPerCharge、傷害多 1 倍；雙掌每多一道散開 spread 弧度
-const QI = { speed: 460, length: 240, width: 30, damage: 90, widthPerCharge: 0.35, spread: 0.3 };
+// push：打中的怪順著波推開的初速（× 蓄氣的威力）。專心氣功第 11～14 波被一群近戰圍死，波打得死前排卻擋不住後面湧上來的
+const QI = { speed: 460, length: 240, width: 30, damage: 100, widthPerCharge: 0.35, spread: 0.3, push: 300 };
 // 瞄準：拿最近 aimCandidates 隻怪的方向當候選，挑打得到最多隻的那一個
 const QI_AIM_CANDIDATES = 16;
 // 氣旋（稀有）：蓄氣時每 every 秒把 radius 內的怪彈開（knock）、吃氣功波 share 的傷害
@@ -129,14 +130,20 @@ Object.assign(SCHOOLS, {
     lightfoot: { name: '輕功', icon: 'lightfoot', color: '#C5E1A5', rareFx: [{ name: '踏雪無痕', desc: '你每出一拳，每個殘影也跟著出一拳' }] },
     qigong: { name: '氣功', icon: 'qigong', color: '#80DEEA', rareFx: [{ name: '氣旋', desc: '蓄氣時身邊捲起氣旋，靠近的怪被彈開、受傷' }] },
 });
+// 四門武功的傷害：招式本身起步弱（base 倍），每張那一派的卡長 step（疊乘）—— 練一門練到精，比四門都練一半強。
+// 武僧的四個招式是同時在打的四台傷害來源，亂選打到後期每派十張上下、四台加起來；每張只長 12% 的話
+// 專心一派二十張（×10.8）還不如亂選四派各十張（4 × ×3.1），亂選撐到最終首領就打得完（局外點滿亂選 8/24 通關）。
+// 長 18% 時專心二十張是 ×32、亂選四派各十張是 4 × ×5.2（再陡、起步再低的話專心前中段太弱：0.4 倍、20% 時專心氣功 8/16 倒在第 10 波）
+const MONK_POWER = { step: 0.18, base: 0.5 };
+function monkPower(key) { return MONK_POWER.base * schoolGrowthMult(key); }
 // 每張流派卡長的東西（寫在卡片第二行；compound 的是那一派的核心傷害）
 Object.assign(GROWTH_KINDS, {
-    fistPower: { compound: true, text: () => `拳影、撞擊傷害 +${pct(SUMMON_STAT_STEP)}` },
+    fistPower: { compound: true, step: MONK_POWER.step, text: () => `拳影、撞擊傷害 +${pct(MONK_POWER.step)}` },
     fistRange: { text: v => `拳影射程 +${pct(v)}` },
-    imagePower: { compound: true, text: () => `殘影傷害 +${pct(SUMMON_STAT_STEP)}` },
+    imagePower: { compound: true, step: MONK_POWER.step, text: () => `殘影傷害 +${pct(MONK_POWER.step)}` },
     imageLife: { text: v => `殘影多留 ${pct(v)}` },
-    guardPower: { compound: true, text: () => `羅漢陣、衝撞、借力傷害 +${pct(SUMMON_STAT_STEP)}` },
-    qiDamage: { compound: true, text: () => `氣功波傷害 +${pct(SUMMON_STAT_STEP)}` },
+    guardPower: { compound: true, step: MONK_POWER.step, text: () => `羅漢陣、衝撞、借力傷害 +${pct(MONK_POWER.step)}` },
+    qiDamage: { compound: true, step: MONK_POWER.step, text: () => `氣功波傷害 +${pct(MONK_POWER.step)}` },
     qiRange: { text: v => `氣功波射程 +${pct(v)}` },
 });
 Object.assign(BLESSINGS, {
@@ -144,32 +151,37 @@ Object.assign(BLESSINGS, {
     heavyFist: { school: 'external', name: '崩拳', max: 5, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，波及旁邊的怪（${pct(HEAVY_FIST.share)} 傷害）`,
         totalDesc: () => `拳影打中時震開半徑 ${heavyFistRadius()} 的一圈` },
     flurry: { school: 'external', name: '連珠拳', max: 3, per: 1, desc: b => `每次多打出 ${b.per} 記拳影，先打不同的怪` },
+    fistLeech: { school: 'external', name: '回氣', max: 5, per: 0.004, desc: b => bl('fistLeech') ? `外功每張卡再讓拳影多回 ${pct(b.per)}` : `拳影打中時運氣調息：外功每有一張卡，回傷害 ${pct(b.per)} 的血`,
+        totalDesc: () => `拳影打中時回傷害 ${pct(schoolShare('fistLeech'))} 的血（外功 ${schoolPoints('external')} 張）` },
     // 一派 5 種（SCHOOL_KINDS）：原本的「撼山」（打飛得更遠）併進連環撞的第二層起
     chainLaunch: { school: 'external', name: '連環撞', max: 4, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層，怪被打飛得更遠（+${pct(CHAIN_LAUNCH_FAR)}）` : '被撞到的怪也會飛出去，再撞下一隻',
         totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` + (bl('chainLaunch') > 1 ? `，打飛得更遠 +${pct(CHAIN_LAUNCH_FAR * (bl('chainLaunch') - 1))}` : '') },
-    impactQuake: { school: 'external', name: '落地震', max: 5, per: QUAKE.radiusPer, desc: b => bl('impactQuake') ? `落地震的範圍 +${b.per}` : `打飛的怪落地時震開一圈（${pct(QUAKE.share)} 傷害）`,
-        totalDesc: () => `打飛的怪落地時震開半徑 ${quakeRadius()} 的一圈` },
-    tigerRoar: { school: 'external', name: '虎嘯', max: 3, per: 0.4, desc: b => `連擊每滿 ${TIGER_ROAR_EVERY} 下大吼一聲，身邊的怪暈 ${b.per} 秒` },
+    tigerRoar: { school: 'external', name: '虎嘯', max: 3, per: 0.4, desc: b => bl('tigerRoar') ? `暈住的時間多 ${b.per} 秒` : `連擊每滿 ${TIGER_ROAR_EVERY} 下大吼一聲，身邊的怪暈 ${b.per} 秒（首領暈不住，改成震裂護甲）` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
     quickImages: { school: 'lightfoot', name: '疾影', max: 5, per: IMAGE.intervalStep, desc: b => `殘影出拳更快（間隔 -${pct(b.per)}）` },
     imageDash: { school: 'lightfoot', name: '燕子三抄', max: 3, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳' },
-    swift: { school: 'lightfoot', name: '神行', max: 3, per: 0.12, desc: b => `移速 +${pct(b.per)}` },
-    decoy: { school: 'lightfoot', name: '迷蹤', max: 4, per: DECOY.radiusPer, desc: b => bl('decoy') ? `殘影引開的範圍 +${b.per}` : '殘影會引開身邊的怪，怪先去打殘影' },
+    lingbo: { school: 'lightfoot', name: '凌波', max: 3, per: 0.008, desc: b => bl('lingbo') ? `輕功每張卡再多 ${pct(b.per)} 閃避` : `走動時一閃身躲過攻擊：輕功每有一張卡，機率 +${pct(b.per)}`,
+        totalDesc: () => `走動時 ${pct(schoolShare('lingbo'))} 機率閃過攻擊（輕功 ${schoolPoints('lightfoot')} 張）` },
+    decoy: { school: 'lightfoot', name: '迷蹤', max: 4, per: DECOY.radiusPer, desc: b => bl('decoy') ? `殘影引開的範圍 +${b.per}` : `每 ${DECOY.every} 秒，最遠的殘影停下來，把身邊的怪引過去 ${DECOY.time} 秒` },
     // ---- 硬功：不用閃，直接走進怪群 ----
     bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷' },
-    goldBell: { school: 'hardstyle', name: '金鐘罩', max: 3, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
-    crushStun: { school: 'hardstyle', name: '千斤墜', max: 5, per: CRUSH_STUN.per, desc: b => bl('crushStun') ? `暈住的時間多 ${b.per} 秒` : `衝撞與羅漢陣打中的怪暈 ${CRUSH_STUN.base} 秒（首領暈不住，改成多挨傷害）`,
+    goldBell: { school: 'hardstyle', name: '金鐘罩', max: 3, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了會長回來：硬功每有一張卡，長得快 ${pct(GOLD_BELL_REGROW.fasterPer)}`,
+        totalDesc: () => `金鐘碎了 ${goldBellRegrow().toFixed(1)} 秒長回來（硬功 ${schoolPoints('hardstyle')} 張）` },
+    crushStun: { school: 'hardstyle', name: '千斤墜', max: 5, per: CRUSH_STUN.per, desc: b => bl('crushStun') ? `暈住的時間多 ${b.per} 秒` : `衝撞與羅漢陣打中的怪暈 ${CRUSH_STUN.base} 秒（首領暈不住，改成震裂護甲）`,
         totalDesc: () => `衝撞與羅漢陣打中的怪暈 ${crushStunTime()} 秒` },
-    arhatBless: { school: 'hardstyle', name: '羅漢加持', max: 3, per: 2, desc: b => `十八羅漢陣多 ${b.per} 秒` },
+    bronzeSkin: { school: 'hardstyle', name: '銅皮', max: 3, per: 0.009, desc: b => bl('bronzeSkin') ? `硬功每張卡再讓受的傷少 ${pct(b.per)}` : `練成一身銅皮：硬功每有一張卡，受的傷少 ${pct(b.per)}`,
+        totalDesc: () => `受的傷少 ${pct(schoolShare('bronzeSkin'))}（硬功 ${schoolPoints('hardstyle')} 張），被打中身上泛一下銅光` },
     counter: { school: 'hardstyle', name: '借力', max: 4, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `近身打中你的怪被震飛，挨 ${COUNTER.base} 倍的拳`,
         totalDesc: () => `近身打中你的怪被震飛，挨 ${counterMult()} 倍的拳` },
     // ---- 氣功：站定蓄氣，一走動轟出去 ----
     qiWidth: { school: 'qigong', name: '排山', max: 5, per: 0.3, desc: b => `氣功波變寬 ${pct(b.per)}` },
     qiCount: { school: 'qigong', name: '雙掌', max: 2, per: 1, desc: b => `多轟出 ${b.per} 道氣功波` },
-    qiFreq: { school: 'qigong', name: '運氣', max: 5, per: 0.25, desc: b => `蓄氣更快（+${pct(b.per)}）` },
+    qiGuard: { school: 'qigong', name: '罡氣', max: 5, per: 0.008, desc: b => bl('qiGuard') ? `氣功每張卡再讓罡氣多擋 ${pct(b.per)}` : `蓄氣時和放出氣功波後 ${QI_GUARD.keep} 秒身上罩一層罡氣，撞上來的怪被彈開；氣功每有一張卡，受的傷少 ${pct(b.per)}`,
+        totalDesc: () => `罡氣裡受的傷少 ${pct(schoolShare('qiGuard'))}（氣功 ${schoolPoints('qigong')} 張）` },
     zenCharge: { school: 'qigong', name: '蓄勁', max: 4, per: 1, desc: b => `最多多蓄 ${b.per} 秒的氣，蓄滿的波更粗更痛` },
-    breathHeal: { school: 'qigong', name: '吐納', max: 4, per: 0.01, desc: b => `蓄氣時每秒回 ${pct(b.per)} 血` },
+    breathHeal: { school: 'qigong', name: '吐納', max: 4, per: 0.002, desc: b => bl('breathHeal') ? `氣功每張卡再讓蓄氣時每秒多回 ${pct(b.per)} 血` : `蓄氣時吐納回血：氣功每有一張卡，每秒回 ${pct(b.per)} 血`,
+        totalDesc: () => `蓄氣時每秒回 ${pct(schoolShare('breathHeal'))} 血（氣功 ${schoolPoints('qigong')} 張）` },
     // ---- 傳說 ----
     dragonFist: { school: 'external', name: '龍拳', legendary: true, max: 1, per: DRAGON.every, desc: b => `每 ${b.per} 拳放出一條金龍往前衝，路上的怪全被打飛` },
     // 沒有手下的職業突然來一群助陣：打法整個變掉
@@ -196,19 +208,20 @@ CLASSES.monk = {
     // unlockOld：已經沒有的舊解鎖條件（連殺 1000），舊存檔靠它解鎖的照樣算數
     unlock: 'wave40', unlockOld: 'streak1000',
     // 成長全看卡片（同亡靈法師）：主角升級不加數值、招式不跟著波數長，每張卡只強化卡上寫的東西。
-    // 沒有兵：四個流派都是主角自己的招式，第一張學會（硬功學會大招），之後每張那一派的核心傷害乘上去、再加一項看得見的成長
+    // 沒有兵：四個流派都是主角自己的招式，各是一張招式卡（硬功的是大招），之後每張那一派的核心傷害乘上去、再加一項看得見的成長
     cardGrowth: true,
     cards: [], schools: ['external', 'hardstyle', 'lightfoot', 'qigong', 'soul'], ultSchool: 'hardstyle',
     schoolLearn: {
-        external: { name: '擊飛', text: '拳影把怪打飛，飛出去的怪撞到別的怪一起受傷（首領打不飛，改成多挨傷害）' },
-        lightfoot: { name: '殘影', text: '走動時留下殘影，殘影會對身邊的怪出拳' },
-        qigong: { name: '氣功波', text: '站著不動就蓄氣，一走動就朝怪最多的方向轟出去' },
+        external: { name: '擊飛', icon: 'knockFly', text: '拳影把怪打飛，飛出去的怪撞到別的怪一起受傷（首領打不飛，改成多挨傷害）' },
+        lightfoot: { name: '殘影', icon: 'afterimage', text: '走動時留下殘影，殘影會對身邊的怪出拳' },
+        qigong: { name: '氣功波', icon: 'qiWave', text: '站著不動就蓄氣，一走動就朝怪最多的方向轟出去，把怪推開' },
     },
-    // 硬功的看得見的成長是血量：武僧站在怪堆裡，升級又不加血，要走硬功才厚得起來
+    // 硬功的看得見的成長是血量：武僧站在怪堆裡，升級又不加血，要走硬功才厚得起來。
+    // 不給別派也長血：血量是各派加在一起的，亂選四派各拿幾張就跟專心硬功一樣厚
     schoolGrowth: {
         external: { fistPower: true, fistRange: 0.05 },
         lightfoot: { imagePower: true, imageLife: 0.08 },
-        hardstyle: { guardPower: true, maxHp: 12 },
+        hardstyle: { guardPower: true, maxHp: 16 },
         qigong: { qiDamage: true, qiRange: 0.06 },
     },
     metaUpgrades: {
@@ -235,17 +248,28 @@ CLASSES.monk = {
         }
     },
     onWaveEnd: () => { if (gameState.currentWave >= MONK_ACHV.cleanWave && !monkState().waveHit) gameState.run.flags.monkClean = true; },
-    heroSpeedMult: () => 1 + blessVal('swift'),
     blockHeroHit: () => blockWithGoldBell(),
+    // 保命分在各派、照那派的走法才有：輕功走動時閃（凌波）、氣功站定和放波後罩著（罡氣）、硬功扛（銅皮）、外功打中回血（回氣）；
+    // 局外的閃避率人人有。原本天生受傷 ×0.75、8% 閃避、拳拳吸血，不管怎麼選都有，亂選武僧撐到後期跟專心選差不多（局外點滿亂選 4～6/12）；
+    // 各派的保命不綁走法的話，亂選四樣各拿一點乘在一起比專心一樣疊滿還厚（亂選 4/24，贏的都是四樣湊齊）。
+    // 所以保命卡的份量看那一派拿了幾張（schoolShare）：專心一派二十張是一整套，亂選每派五張只有一點點
     heroDamageTakenMult: () => {
         const k = monkState(), p = gameState.player;
         if (k.arhatT > 0 || k.diamondT > 0) return 0;
-        if (Math.random() < MONK.dodge + classMeta('evade')) {
+        if (Math.random() < (k.moving ? schoolShare('lingbo') : 0) + classMeta('evade')) {
             spawnFloatText(p.pos.x, p.pos.y - 30, '閃', '#E0F7FA', 12, 0.5);
             gameState.visualEffects.push(new DodgeEffect(p));
             return 0;
         }
-        return MONK.armorTaken;
+        let mult = 1;
+        if (bl('bronzeSkin')) {
+            mult *= 1 - schoolShare('bronzeSkin');
+            k.bronzeT = BRONZE.flash;
+            if (inView(p.pos)) spawnParticles(p.pos.x, p.pos.y - 8, BRONZE.spark, BRONZE.sparks, 80, 0.25, 2);
+        }
+        // 罡氣：蓄氣時（站定、怪會圍上來的那段）才有，罩子被打中會亮一下
+        if (qiGuardUp(k)) { k.guardFlash = QI_GUARD.flash; mult *= 1 - schoolShare('qiGuard'); }
+        return mult;
     },
     // 被打中：連擊歸零（鐵布衫撐得住）、入定被打斷、借力把打你的怪震飛
     onHeroHurt: (lostFrac, source) => {
@@ -327,26 +351,25 @@ function addCombo(n) {
     if (bl('tigerRoar') && Math.floor(k.combo / TIGER_ROAR_EVERY) > Math.floor(before / TIGER_ROAR_EVERY)) tigerRoar(gameState.player);
 }
 // 各流派的核心數字（卡片的成長乘上去，見 schoolGrowth）
-function fistDamage() { return MONK.fist.damage * schoolGrowthMult('fistPower'); }
+function fistDamage() { return MONK.fist.damage * monkPower('fistPower'); }
 function fistRange() { return MONK.fist.range * schoolGrowthMult('fistRange'); }
 function fistScale() { return (1 + Math.min(FIST_COMBO_MAX, monkState().combo / FIST_COMBO_STEP * 0.1)) * (1 + HEAVY_FIST.scale * bl('heavyFist')); }
 function heavyFistRadius() { return HEAVY_FIST.radius + HEAVY_FIST.radiusPer * Math.max(0, bl('heavyFist') - 1); }
 // 連環撞第二層起，每層打飛的初速多幾成（第一層是學會連環）
 const CHAIN_LAUNCH_FAR = 0.2;
 function launchSpeed() { return LAUNCH.speed * (1 + CHAIN_LAUNCH_FAR * Math.max(0, bl('chainLaunch') - 1)); }
-function quakeRadius() { return QUAKE.radius + QUAKE.radiusPer * Math.max(0, bl('impactQuake') - 1); }
-function imageDamage() { return IMAGE.damage * schoolGrowthMult('imagePower'); }
+function imageDamage() { return IMAGE.damage * monkPower('imagePower'); }
 function imageLife() { return IMAGE.life * schoolGrowthMult('imageLife'); }
 function imageGap() { return Math.max(IMAGE.minGap, IMAGE.gap * (1 - blessVal('moreImages'))); }
 function imageInterval() { return IMAGE.interval * (1 - blessVal('quickImages')); }
 function decoyRadius() { return DECOY.radius + DECOY.radiusPer * Math.max(0, bl('decoy') - 1); }
 function dashWidth() { return IMAGE_DASH.width + IMAGE_DASH.widthPer * Math.max(0, bl('imageDash') - 1); }
-function guardDamage() { return schoolGrowthMult('guardPower'); }
+function guardDamage() { return monkPower('guardPower'); }
 function bulldozeReach() { return BULLDOZE.reach + BULLDOZE.reachPer * Math.max(0, bl('bulldoze') - 1); }
 function crushStunTime() { return CRUSH_STUN.base + CRUSH_STUN.per * Math.max(0, bl('crushStun') - 1); }
 function counterMult() { return COUNTER.base + Math.max(0, bl('counter') - 1); }
 function chargeMax() { return CHARGE.max + blessVal('zenCharge'); }
-function qiDamage() { return QI.damage * schoolGrowthMult('qiDamage'); }
+function qiDamage() { return QI.damage * monkPower('qiDamage'); }
 function qiLength() { return QI.length * schoolGrowthMult('qiRange'); }
 function isBoss(m) { return m instanceof BossMonster; }
 
@@ -364,6 +387,7 @@ function monkUpdate(dt) {
     // 金身：主角整個鍍金
     const gold = k.diamondT > 0 ? DIAMOND.gold : null;
     if (p.tint !== gold) { p.tint = gold; p.tintStrength = 0.65; }
+    k.moving = moving;
     updateZen(dt, p, moving);
     updateCharge(dt, p, moving);
     updateGoldBells(dt);
@@ -442,11 +466,20 @@ function updateFists(dt) {
         else spawnParticles(f.tx, f.ty, FIST_COLORS[f.kind][2], 4, 40, 0.25, 2);
     }
 }
+// 回氣（外功）：拳影的傷害回一點血。原本是每個武僧天生 3%，亂選照樣整局站著（6% 時亂選 14/20 通關），改成外功的卡；一縷青綠的氣從拳頭打中的地方飄回身上（太密時隔 LEECH_FX.every 秒才飄一縷）
+const LEECH_FX = { every: 0.35, color: '#A5D6A7', n: 3 };
+function fistLeech(dmg) {
+    const k = monkState(), p = gameState.player;
+    healHero(dmg * schoolShare('fistLeech'));
+    if (worldTime - (k.leechFxAt || 0) < LEECH_FX.every || !inView(p.pos)) return;
+    k.leechFxAt = worldTime;
+    spawnParticles(p.pos.x, p.pos.y - 8, LEECH_FX.color, LEECH_FX.n, 40, 0.4, 2);
+}
 function fistHit(f) {
     const m = f.t;
     m.takeDamage(f.dmg);
     addCombo(1);
-    if (f.kind === 'hero') healHero(f.dmg * MONK.leech);
+    if (f.kind === 'hero' && bl('fistLeech')) fistLeech(f.dmg);
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, f.a, f.scale, f.kind));
     // 崩拳：震開一圈
     if (f.kind === 'hero' && bl('heavyFist')) {
@@ -460,10 +493,12 @@ function fistHit(f) {
 
 // ---------- 外功：打飛、撞擊、落地 ----------
 // group：一起飛的那一串（勢如破竹捲起來的同一團），共用撞過誰的名單，不會互撞
-// 首領打不飛：那股勁直接震進牠身上，吃一次撞擊傷害（不然外功最主要的傷害對首領是零，首領波打不完）
+// 首領打不飛：那股勁直接震進牠身上，吃 BOSS_IMPACT_MULT 次撞擊傷害（不然外功最主要的傷害對首領是零，首領波打不完；
+// 一般怪還會撞上別的怪，首領只有這一下，所以多算一點）
+const BOSS_IMPACT_MULT = 2.5;
 function launchMonster(m, dx, dy, speed, impact, depth, group = null) {
     if (isBoss(m)) {
-        m.takeDamage(impact);
+        m.takeDamage(impact * BOSS_IMPACT_MULT);
         gameState.visualEffects.push(new CollisionEffect({ x: m.pos.x - dx * m.radius * 0.6, y: m.pos.y - dy * m.radius * 0.6 }, Math.atan2(dy, dx)));
         return;
     }
@@ -479,7 +514,7 @@ function updateFlying(dt) {
     for (let i = k.flying.length - 1; i >= 0; i--) {
         const f = k.flying[i], m = f.m, v = m.knockVel, sp = v ? Math.hypot(v.x, v.y) : 0;
         f.t += dt;
-        if (!m.isAlive || sp < LAUNCH.minSpeed) { k.flying.splice(i, 1); landMonster(f); continue; }
+        if (!m.isAlive || sp < LAUNCH.minSpeed) { k.flying.splice(i, 1); continue; }
         const ux = v.x / sp, uy = v.y / sp;
         monsterGrid.forEachInRadius(m.pos, m.radius + LAUNCH.hitPad + LAUNCH.searchPad, o => {
             if (o === m || !o.isAlive || f.group.hit.has(o)) return;
@@ -500,13 +535,6 @@ function updateFlying(dt) {
             }
         });
     }
-}
-// 落地：落地震
-function landMonster(f) {
-    if (!bl('impactQuake') || f.t < 0.05) return;
-    const c = { x: f.m.pos.x, y: f.m.pos.y }, r = quakeRadius(), rSq = r * r, dmg = f.impact * QUAKE.share;
-    monsterGrid.forEachInRadius(c, r, o => { if (o.isAlive && distanceSq(o.pos, c) <= rSq) o.takeDamage(dmg); });
-    gameState.visualEffects.push(new LandingQuakeEffect(c, r));
 }
 // 傳說「龍拳」：金龍沿著那一拳的方向往前衝
 function releaseDragon(p, t) {
@@ -551,8 +579,16 @@ function updateImages(dt, p) {
         while (k.imageDist >= gap) { k.imageDist -= gap; spawnImage(p); }
     }
     k.decoyT -= dt;
-    const decoy = bl('decoy') && k.decoyT <= 0;
-    if (decoy) k.decoyT = DECOY.every;
+    if (bl('decoy') && k.decoyT <= 0 && k.images.length) {
+        // 挑離你最遠的殘影（才把怪拉離你身邊），讓它多留到引怪結束
+        let im = k.images[0], far = -1;
+        for (const c of k.images) { const d = distanceSq(c.pos, p.pos); if (d > far) { far = d; im = c; } }
+        const r = decoyRadius(), rSq = r * r;
+        k.decoyT = DECOY.every;
+        im.life = Math.max(im.life, DECOY.time); im.maxLife = Math.max(im.maxLife, im.life);
+        monsterGrid.forEachInRadius(im.pos, r, m => { if (m.isAlive && !isBoss(m) && distanceSq(m.pos, im.pos) <= rSq) { m.tauntBy = im; m.tauntT = DECOY.time; } });
+        if (inView(im.pos)) gameState.visualEffects.push(new DecoyEffect(im, r));
+    }
     for (let i = k.images.length - 1; i >= 0; i--) {
         const im = k.images[i];
         im.life -= dt; im.punchT -= dt; im.flash = Math.max(0, im.flash - dt);
@@ -563,10 +599,6 @@ function updateImages(dt, p) {
             continue;
         }
         if (im.punchT <= 0) { im.punchT = imageInterval(); imagePunch(im); }
-        if (decoy) {
-            const r = decoyRadius(), rSq = r * r;
-            monsterGrid.forEachInRadius(im.pos, r, m => { if (m.isAlive && !isBoss(m) && distanceSq(m.pos, im.pos) <= rSq) { m.tauntBy = im; m.tauntT = DECOY.time; } });
-        }
     }
     updateImageDashes(dt, p);
 }
@@ -651,8 +683,16 @@ function updateBulldoze(p, moving) {
 }
 const BULL_GLOW_TIME = 0.3;
 // 首領不吃暈：每暈一秒換成多挨一次 hit 的傷害（同打飛：控制類的卡打首領才不會是空的）
+// 首領暈不住，改成震裂護甲（不吃每秒上限）：原本是多挨一下傷害，打在護甲上被每秒上限吃掉，
+// 專心硬功撐到最終首領卻打不完（自動遊玩 16 局有 5 局倒在第 25 波首領）
 function stunMonster(m, t, hit) {
-    if (isBoss(m)) { m.takeDamage(hit * t); return; }
+    if (isBoss(m)) {
+        if (m.armor > 0) {
+            m.shredArmor(hit * t * CRUSH_STUN.bossShred);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, CRUSH_STUN.shredSpark, CRUSH_STUN.shredSparks, 120, 0.4, 3);
+        } else m.takeDamage(hit * t);
+        return;
+    }
     m.stun(t);
 }
 // 金鐘罩：手上的金鐘擋下一次傷害，碎掉的一口一口長回來
@@ -660,7 +700,7 @@ function updateGoldBells(dt) {
     const k = monkState(), max = bl('goldBell');
     if (k.bells >= max) { k.bells = Math.min(k.bells, max); k.bellT = 0; return; }
     k.bellT += dt;
-    if (k.bellT >= GOLD_BELL_REGROW) { k.bellT = 0; k.bells++; }
+    if (k.bellT >= goldBellRegrow()) { k.bellT = 0; k.bells++; }
 }
 function blockWithGoldBell() {
     const k = monkState(), p = gameState.player;
@@ -718,6 +758,29 @@ class CounterEffect extends TimedEffect {
 }
 // 閃避：武僧往旁邊一側身，原地留下一個淡青色的殘影往後散，旁邊幾道風
 const DODGE_FX = { time: 0.35, slide: 10, tint: '#E0F7FA' };
+// 迷蹤發動：那個殘影亮起來、身影往外擴一圈，一圈短線往外推到引怪的範圍
+class DecoyEffect extends TimedEffect {
+    constructor(im, r) { super(im.pos, DECOY_FX.time); this.face = im.face; this.r = r; }
+    draw(ctx) {
+        const p = gameState.player, k = 1 - this.life / this.duration, { x, y } = this.pos;
+        if (!p) return;
+        ctx.save();
+        drawFigure(ctx, p, { pos: this.pos, face: this.face, flash: 0 }, DECOY_FX.tint, 0.85 * (1 - k));
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        const rr = this.r * (0.35 + 0.65 * k);
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4], [DECOY_FX.tint, 2]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            for (let i = 0; i < DECOY_FX.ticks; i++) {
+                const a = i / DECOY_FX.ticks * Math.PI * 2, c0 = Math.cos(a), s0 = Math.sin(a) * 0.6;
+                ctx.moveTo(x + c0 * (rr + 4), y + s0 * (rr + 4)); ctx.lineTo(x + c0 * (rr + 11), y + s0 * (rr + 11));
+            }
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
 class DodgeEffect extends TimedEffect {
     constructor(p) { super(p.pos, DODGE_FX.time); this.face = p.facingDirection; }
     draw(ctx) {
@@ -759,17 +822,22 @@ function updateArhats(dt) {
 // ---------- 氣功：站定蓄氣，一走動轟出去 ----------
 function updateCharge(dt, p, moving) {
     const k = monkState();
+    k.guardFlash = Math.max(0, (k.guardFlash || 0) - dt);
+    k.bronzeT = Math.max(0, (k.bronzeT || 0) - dt);
+    k.guardKeepT = Math.max(0, (k.guardKeepT || 0) - dt);
+    if (qiGuardUp(k)) qiGuardBounce(p);
     if (!schoolLearned('qigong')) { k.charge = 0; return; }
     if (!moving) {
         k.chargeT += dt;
         if (k.chargeT < CHARGE.delay) return;
-        k.charge = Math.min(chargeMax(), k.charge + dt * (1 + blessVal('qiFreq')));
-        if (bl('breathHeal')) healHero(p.maxHealth * blessVal('breathHeal') * dt);
+        k.charge = Math.min(chargeMax(), k.charge + dt);
+        if (bl('breathHeal')) healHero(p.maxHealth * schoolShare('breathHeal') * dt);
         if (rareLv('qigong') >= 1) qiSwirl(dt, p);
         return;
     }
     k.chargeT = 0;
     if (k.charge >= CHARGE.min) releaseQi(p);
+    if (k.charge > 0) k.guardKeepT = QI_GUARD.keep;
     k.charge = 0;
 }
 function releaseQi(p) {
@@ -813,10 +881,11 @@ function qiSwirl(dt, p) {
 
 // 虎嘯：連擊每滿一段大吼一聲，身邊的怪暈住（首領不會）；第一道聲波推到牠那裡才定住
 function tigerRoar(p) {
-    const rSq = TIGER_ROAR_RADIUS * TIGER_ROAR_RADIUS, stun = blessVal('tigerRoar');
+    // 首領暈不住，吼聲震裂護甲（同千斤墜）：外功的拳又快又小，打在護甲上全被每秒上限吃掉，專心外功最終首領打不完（16 局有 2 局拖到時間到）
+    const rSq = TIGER_ROAR_RADIUS * TIGER_ROAR_RADIUS, stun = blessVal('tigerRoar'), hit = fistDamage() * comboMult() * TIGER_ROAR_BOSS_HIT;
     monsterGrid.forEachInRadius(p.pos, TIGER_ROAR_RADIUS, m => {
         const dSq = distanceSq(m.pos, p.pos);
-        if (m.isAlive && !isBoss(m) && dSq <= rSq) afterDelay(ringReach(Math.sqrt(dSq), TIGER_ROAR_RADIUS, TIGER_ROAR_TIME), () => { if (m.isAlive) stunMonster(m, stun, 0); });
+        if (m.isAlive && dSq <= rSq) afterDelay(ringReach(Math.sqrt(dSq), TIGER_ROAR_RADIUS, TIGER_ROAR_TIME), () => { if (m.isAlive) stunMonster(m, stun, hit); });
     });
     gameState.visualEffects.push(new TigerRoarEffect(p.pos, TIGER_ROAR_RADIUS));
     spawnFloatText(p.pos.x, p.pos.y - TIGER_TEXT_LIFT, '虎嘯', '#FFCC80', 15, 0.8, 'tigerRoar');
@@ -992,38 +1061,6 @@ class CollisionEffect extends TimedEffect {
             ctx.lineTo(bx + Math.cos(a + 2.2) * 2.5, by + Math.sin(a + 2.2) * 2.5);
             ctx.lineTo(bx + Math.cos(a + 4) * 2.5, by + Math.sin(a + 4) * 2.5);
             ctx.closePath(); ctx.fill(); ctx.stroke();
-        }
-        ctx.restore();
-    }
-}
-// 落地震：一圈揚起的塵土往外推，地上裂開幾道縫、碎石往上蹦
-class LandingQuakeEffect extends TimedEffect {
-    constructor(pos, radius) {
-        super(pos, 0.45); this.radius = radius;
-        this.cracks = Array.from({ length: 7 }, (_, i) => ({ a: i * Math.PI * 2 / 7 + Math.random() * 0.5, len: radius * (0.45 + Math.random() * 0.3), bend: (Math.random() - 0.5) * 0.5 }));
-        this.rocks = Array.from({ length: 5 }, () => ({ a: Math.random() * Math.PI * 2, d: radius * (0.3 + Math.random() * 0.5), h: 10 + Math.random() * 10 }));
-    }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration, e = 1 - (1 - k) ** 2, r = this.radius * (0.35 + 0.65 * e), { x, y } = this.pos;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, this.life / 0.2);
-        ctx.strokeStyle = 'rgba(62, 39, 35, 0.6)'; ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (const c of this.cracks) {
-            const l = c.len * Math.min(1, k * 3), mx = x + Math.cos(c.a) * l * 0.5, my = y + Math.sin(c.a) * l * 0.5;
-            ctx.moveTo(x, y); ctx.lineTo(mx + Math.cos(c.a + c.bend) * 3, my + Math.sin(c.a + c.bend) * 3);
-            ctx.lineTo(x + Math.cos(c.a + c.bend) * l, y + Math.sin(c.a + c.bend) * l);
-        }
-        ctx.stroke();
-        ctx.globalAlpha = 1 - k;
-        for (const [col, lw] of [[SHAPE_OUTLINE, 8 * (1 - k) + 3], ['#D7CCC8', 6 * (1 - k) + 1.5]]) {
-            ctx.strokeStyle = col; ctx.lineWidth = lw;
-            ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
-        }
-        ctx.fillStyle = '#A1887F'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
-        for (const rk of this.rocks) {
-            const rx = x + Math.cos(rk.a) * rk.d * e, ry = y + Math.sin(rk.a) * rk.d * e * 0.8 - Math.sin(k * Math.PI) * rk.h;
-            ctx.beginPath(); ctx.moveTo(rx - 3, ry + 1); ctx.lineTo(rx - 1, ry - 3); ctx.lineTo(rx + 3, ry - 1); ctx.lineTo(rx + 2, ry + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
         ctx.restore();
     }
@@ -1673,14 +1710,66 @@ function drawDiamondHalo(ctx, x, y) {
 }
 // 鐵布衫（稀有）：被打中沒斷連擊的那一下，身體閃一下鐵灰、迸出一圈火星（金身的鍍金是主角自己的 tint，見 monkUpdate）
 const IRON_TINT = '#B0BEC5', IRON_STRENGTH = 0.85, IRON_FLASH_TIME = 0.3;
+// 銅皮：被打中時整個人泛一下銅光、迸出幾點銅色火星
+const BRONZE = { flash: 0.25, tint: '#D4884A', strength: 0.7, spark: '#FFB74D', sparks: 4 };
 function ironSkinHold(p) {
     monkState().ironT = IRON_FLASH_TIME;
     gameState.visualEffects.push(new IronSparkEffect(p.pos));
 }
+// 罡氣：蓄氣時罩在身上的一層青色氣罩，卡越多罩子越厚；被打中時整圈亮一下
+// 罡氣放波後還留 keep 秒（漸漸淡掉）：只有站定時有的話，一走動就什麼都沒有，專心氣功在走位那段被快怪咬死（自動遊玩：倒在第 10～18 波）
+const QI_GUARD = { r: 27, flash: 0.25, arcs: 6, spin: 1.6, keep: 1.5, bounce: 380, bounceEvery: 0.6, bounceSparks: 8 };
+// 罡氣把撞上罩子的怪彈開（首領彈不動）：站著蓄氣最怕被貼身連打（專心氣功每波掉半條血，輕功幾乎不掉，清怪一樣快）。
+// 同一隻每 bounceEvery 秒最多彈一次，免得卡在罩子邊上抖
+function qiGuardBounce(p) {
+    monsterGrid.forEachInRadius(p.pos, QI_GUARD.r + QI_BOUNCE_PAD, m => {
+        if (!m.isAlive || isBoss(m) || worldTime - (m.qiBounceAt || -Infinity) < QI_GUARD.bounceEvery) return;
+        const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, reach = QI_GUARD.r + m.radius;
+        if (ox * ox + oy * oy > reach * reach) return;
+        const od = Math.hypot(ox, oy) || 1;
+        m.qiBounceAt = worldTime;
+        m.knockVel = { x: ox / od * QI_GUARD.bounce, y: oy / od * QI_GUARD.bounce };
+        monkState().guardFlash = QI_GUARD.flash;
+        if (inView(p.pos)) spawnParticles(p.pos.x + ox / od * QI_GUARD.r, p.pos.y + oy / od * QI_GUARD.r, QI_LIGHT, QI_GUARD.bounceSparks, 110, 0.3, 2.5);
+    });
+}
+const QI_BOUNCE_PAD = 40;
+// 卡的份量：卡的層數 × 那一派拿了幾張卡（含招式卡）。保命卡這種「亂選拿一兩張就很賺」的用這個，專心二十張是一整套、亂選只有一部分
+// （吐納照層數算時，亂選贏的 21 局全都有吐納，沒有的 51 局一局都沒贏）。
+// 亂選打到後期每派也有十張上下，所以還是有六成左右的份量；破首領護甲的卡就算照張數算，亂選撿到也夠打穿最終首領（氣功「震甲」量過，拿掉了）
+function schoolShare(id) { return blessVal(id) * schoolPoints(BLESSINGS[id].school); }
+function qiGuardUp(k) { return bl('qiGuard') && (k.charge > 0 || k.guardKeepT > 0); }
+function drawQiGuard(ctx, k, p) {
+    const { x, y } = p.pos, lv = bl('qiGuard'), hit = k.guardFlash / QI_GUARD.flash;
+    ctx.save();
+    // 放波後那段慢慢淡掉
+    const fade = k.charge > 0 ? 1 : k.guardKeepT / QI_GUARD.keep;
+    ctx.globalAlpha = (0.24 + 0.3 * hit) * fade;
+    ctx.fillStyle = QI_COLOR;
+    ctx.beginPath(); ctx.ellipse(x, y, QI_GUARD.r, QI_GUARD.r * 1.15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = (0.55 + 0.45 * hit) * fade;
+    ctx.strokeStyle = QI_MID; ctx.lineWidth = 1.5 + lv * 0.5;
+    ctx.stroke();
+    // 罩子上流動的亮紋：一圈短弧繞著轉
+    ctx.strokeStyle = QI_LIGHT; ctx.lineWidth = 1.2 + lv * 0.3; ctx.lineCap = 'round';
+    for (let i = 0; i < QI_GUARD.arcs; i++) {
+        const a = worldTime * QI_GUARD.spin + i * Math.PI * 2 / QI_GUARD.arcs;
+        ctx.beginPath(); ctx.ellipse(x, y, QI_GUARD.r, QI_GUARD.r * 1.15, 0, a, a + 0.45); ctx.stroke();
+    }
+    ctx.restore();
+}
 function drawMonkOver(ctx, p) {
     const k = monkState();
-    if (k.ironT <= 0 || !p.image) return;
+    if (qiGuardUp(k)) drawQiGuard(ctx, k, p);
+    if (!p.image) return;
     const s = p.drawScale || 1, w = p.imageWidth * s, h = p.imageHeight * s;
+    if (k.bronzeT > 0) {
+        ctx.save();
+        ctx.globalAlpha = k.bronzeT / BRONZE.flash;
+        ctx.drawImage(getSprite(p.image, w, h, BRONZE.tint, BRONZE.strength, p.facingDirection < 0), p.pos.x - w / 2, p.pos.y - h / 2, w, h);
+        ctx.restore();
+    }
+    if (k.ironT <= 0) return;
     ctx.save();
     ctx.globalAlpha = k.ironT / IRON_FLASH_TIME;
     ctx.drawImage(getSprite(p.image, w, h, IRON_TINT, IRON_STRENGTH, p.facingDirection < 0), p.pos.x - w / 2, p.pos.y - h / 2, w, h);
@@ -1718,7 +1807,7 @@ function drawBells(ctx, k, x, feet, front) {
     for (let i = 0; i < max; i++) {
         const a = worldTime * BELL_ORBIT.spin + i * Math.PI * 2 / max, isFront = Math.sin(a) > 0;
         if (isFront !== front) continue;
-        const ready = i < k.bells, grow = i === k.bells ? k.bellT / GOLD_BELL_REGROW : 0;
+        const ready = i < k.bells, grow = i === k.bells ? k.bellT / goldBellRegrow() : 0;
         if (!ready && grow <= 0) continue;
         ctx.save();
         ctx.globalAlpha = ready ? 1 : 0.25 + grow * 0.35;
@@ -1951,7 +2040,7 @@ function fireQi(p, ux, uy, widthMult, power) {
     const dmg = qiDamage() * comboMult() * power, w = QI.width * (1 + blessVal('qiWidth')) * widthMult, len = qiLength();
     for (let i = 0; i < n; i++) {
         const a = base + (i - (n - 1) / 2) * QI.spread;
-        k.waves.push({ x: p.pos.x, y: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), dist: 0, dmg, w, len, hit: new Set() });
+        k.waves.push({ x: p.pos.x, y: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), dist: 0, dmg, w, len, push: QI.push * power, hit: new Set() });
     }
 }
 function updateQiWaves(dt) {
@@ -1979,6 +2068,8 @@ function updateQiWaves(dt) {
             m.takeDamage(q.dmg);
             addCombo(1);
             if (m.isAlive) m.lastQiHit = false;
+            // 轟出去：怪順著波的方向被推開（首領推不動）
+            if (m.isAlive && !isBoss(m) && q.push) m.knockVel = { x: q.ux * q.push, y: q.uy * q.push };
         });
         if (!q.back && q.dist >= q.len) {
             if (bl('qiBurst')) {
@@ -2108,7 +2199,7 @@ class VajraBlastEffect extends TimedEffect {
     }
 }
 
-// ---------- 大招：十八羅漢陣（硬功第一張學會） ----------
+// ---------- 大招：十八羅漢陣（硬功的招式卡） ----------
 // 每一輪最多畫幾朵拳花；羅漢出拳往圈裡探多遠、探多久
 const ARHAT_HIT_FX = 10, ARHAT_LUNGE = 9, ARHAT_LUNGE_TIME = 0.15;
 // 地上的法輪：雙層金環（陣的範圍）、八根輪輻、中間輪轂，慢慢轉
@@ -2144,7 +2235,7 @@ function drawDharmaWheel(ctx, c, r, alpha) {
 }
 function useArhats() {
     const k = monkState(), p = gameState.player, A = MONK.arhats;
-    k.arhatT = A.duration + blessVal('arhatBless'); k.arhatTick = 0; k.arhatKills = 0;
+    k.arhatT = A.duration; k.arhatTick = 0; k.arhatKills = 0;
     k.arhatPos = { x: p.pos.x, y: p.pos.y };
     spawnFloatText(p.pos.x, p.pos.y - 44, '十八羅漢陣！', '#FFE082', 18, 1.3, 'arhats');
     spawnParticles(p.pos.x, p.pos.y, '#FFE082', 36, 200, 0.7, 3);
@@ -2168,7 +2259,7 @@ class StaffMonk extends SummonUnit {
     attackTarget() {
         const t = this.target;
         if (!t || !t.isAlive) return;
-        t.takeDamage(this.attack * schoolGrowthMult('fistPower') * comboMult());
+        t.takeDamage(this.attack * monkPower('fistPower') * comboMult());
         gameState.visualEffects.push(new StaffSwingEffect(this.pos, t.pos));
         this.attackCooldown = 1 / this.attackSpeed;
     }

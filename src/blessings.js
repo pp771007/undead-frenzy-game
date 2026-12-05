@@ -97,7 +97,7 @@ export const BLESSINGS = {
         totalDesc: () => `魂彈疊滿 ${SOUL_ROT.stacks} 層炸開，打出 ${soulRotMult()} 發魂彈的傷害` },
     // 骨盾：沒有大軍替你擋時的保命招。首領的招式扣的是最大血量的幾成，加血量擋不住；擋一下就是整下
     boneWard: { school: 'mage', name: '骨盾', max: 3, per: 1, desc: b => `身邊多 ${b.per} 面骨盾，擋一次傷害，碎了 ${BONE_WARD_REGROW} 秒長回來` },
-    // 新星：拿到死靈術的任何一張就學會（同兵種流派第一張學會那種兵，見 hasUlt）。
+    // 新星：死靈術的招式卡（見 buildSkillBlessings、hasUlt）。
     // 屍爆的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）。
     // 魂彈打死的怪越多、大軍陣亡越多，地上骸骨越多，下一發新星就越痛
     corpseBlast: { school: 'mage', icon: 'corpseBlast', name: '屍爆', compound: true, max: 4, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '死掉的怪和兵留下骸骨，新星把它們一起引爆',
@@ -229,7 +229,7 @@ export function unitCardId(type) { return `unit_${type}`; }
 // 兵種疊了幾層：成長全看卡片的職業（cardGrowth）沒有召喚卡，那種兵流派的卡每拿一張就是一層（第一張就學會那種兵）；
 // 其他職業是召喚卡的張數
 export function unitStacks(type) {
-    return classDef().cardGrowth ? schoolPoints(UNIT_TYPES[type].school) : bl(unitCardId(type));
+    return classDef().cardGrowth ? schoolGrowthStacks(UNIT_TYPES[type].school) : bl(unitCardId(type));
 }
 // 這個流派帶的兵（骷髏流派 → 骷髏）；修練類與不帶兵的流派是 null
 export function unitOfSchool(s) {
@@ -260,7 +260,7 @@ export function checkSchoolSlots() {
         for (const s of CLASSES[cls].schools) {
             // 好幾個職業共用的流派（靈魂）是雜項，不算
             if (Object.values(CLASSES).filter(c => c.schools.includes(s)).length > 1) continue;
-            const ids = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && !BLESSINGS[id].legendary && !BLESSINGS[id].rare);
+            const ids = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && !BLESSINGS[id].legendary && !BLESSINGS[id].rare && !BLESSINGS[id].skill);
             const slots = ids.reduce((a, id) => a + BLESSINGS[id].max, 0);
             if (ids.length !== SCHOOL_KINDS || slots !== SCHOOL_SLOTS) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${SCHOOL_KINDS} 種、${SCHOOL_SLOTS} 張（SCHOOL_SLOTS）`);
         }
@@ -272,7 +272,7 @@ export function unitCardMult(type) {
 }
 // 不帶兵的流派（亡靈法師的死靈術、武僧四派；職業的 schoolGrowth）：這個流派的卡每拿一張，卡上第二行那幾項再長一點。
 // 兵種流派每張卡都多兵又加攻擊血量，死靈術只有卡上那一項的話，只走這一路的人撐不住（自動遊玩：法師卡在第 10 波首領）。
-// 第一張是學會東西的那張（大招流派學會大招、職業的 schoolLearn 學會那一派的招式），第二張起才算
+// 招式卡（buildSkillBlessings）不算成長，只算那一派的普通卡
 // 每一項成長登記在 GROWTH_KINDS（職業檔自己加）：compound 的是核心戰力，跟兵的攻擊血量一樣每張乘 1 + SUMMON_STAT_STEP（設定寫 true）；
 // 其他的每張加設定寫的值（射程這種比例、或血量這種點數）
 export const GROWTH_KINDS = {
@@ -283,14 +283,31 @@ export const GROWTH_KINDS = {
     maxHp: { text: v => `最大血量 +${heroHpGain(v)}` },
 };
 function schoolGrowthOf(school) { return classDef().schoolGrowth && classDef().schoolGrowth[school]; }
-// 這個流派第一張卡學會的招式（{ name, text }）；沒有就是 null
-export function schoolLearnOf(school) { return (classDef().schoolLearn && classDef().schoolLearn[school]) || null; }
-function schoolGrowthStacks(school) {
-    const n = schoolPoints(school);
-    return school === classDef().ultSchool || schoolLearnOf(school) ? Math.max(0, n - 1) : n;
+// ---------- 招式卡：流派的招式（職業的大招 ultimate、schoolLearn）自己是一張祝福 ----------
+// 不附在同派別張卡下面那行：那行只寫兵的數量和一點數值，機制寫在那裡會跟祝福本身混在一起（docs/balance.md 驗收第 8 條）。
+// 有招式的流派，其他卡（含稀有、傳說）要等招式卡拿了才抽得到（draft.js 的 blessingInClass），不會拿到「血沼」卻還沒有血爆
+export function skillId(school) { return `skill_${school}`; }
+function hasSkill(school) { return !!BLESSINGS[skillId(school)]; }
+// 各職業都登記完才建得出來（init 呼叫，要在 checkSchoolSlots 之前）
+export function buildSkillBlessings() {
+    for (const c of Object.values(CLASSES)) for (const s of c.schools) {
+        const learn = c.schoolLearn && c.schoolLearn[s], ult = s === c.ultSchool ? c.ultimate : null;
+        if (!learn && !ult) continue;
+        if (learn && ult) throw new Error(`${s} 派同時有大招和 schoolLearn：一張招式卡只講一個招式`);
+        if (learn && !learn.icon) throw new Error(`${s} 派的 schoolLearn 要有 icon（招式卡的圖示）`);
+        BLESSINGS[skillId(s)] = ult
+            ? { school: s, skill: true, name: ult.name, icon: ult.icon, max: 1, desc: () => ultEffectText(ult) }
+            : { school: s, skill: true, name: learn.name, icon: learn.icon, max: 1, desc: () => learn.text };
+    }
 }
-// 這個流派拿過任何一張（學會那一派的招式了）
-export function schoolLearned(school) { return schoolPoints(school) > 0; }
+// 招式卡不算成長：流派成長只算那一派的普通卡
+function schoolGrowthStacks(school) {
+    return schoolPoints(school) - (hasSkill(school) ? bl(skillId(school)) : 0);
+}
+// 學會這一派了：有招式的流派看招式卡，沒有的看拿過任何一張
+export function schoolLearned(school) { return hasSkill(school) ? bl(skillId(school)) > 0 : schoolPoints(school) > 0; }
+// 這一派有招式、但招式卡還沒拿：其他卡先不出
+export function schoolSkillPending(school) { return hasSkill(school) && !bl(skillId(school)); }
 // key：GROWTH_KINDS 裡的鍵；這個職業沒有這項成長時，比例類是 1、加數量的是 0。每張加點數的（血量）直接拿這個加總。
 // 好幾個流派都有同一項（刺客的暗殺、煙霧都加血）就全部加起來（乘的那種就乘起來）
 export function schoolGrowthFlat(key) {
@@ -304,21 +321,15 @@ export function schoolGrowthMult(key) {
     const all = classDef().schoolGrowth || {};
     let n = 0;
     for (const s in all) if (all[s][key]) n += schoolGrowthStacks(s);
-    return (1 + SUMMON_STAT_STEP) ** n;
+    return (1 + (GROWTH_KINDS[key].step || SUMMON_STAT_STEP)) ** n;
 }
 // 流派卡順便帶的兵，寫在卡片說明的第二行：還沒學就是「學會」，學過了就是多幾隻、強多少
 export function unitGainText(id) {
     if (!classDef().cardGrowth) return '';
-    const s = BLESSINGS[id].school, ult = classDef().ultimate, growth = schoolGrowthOf(s);
-    // 第一張是學會東西的那張（那一派的招式、帶的兵，可能兩樣都有：戰士槍陣學會槍兵和標槍），還不算成長（見 schoolGrowthStacks）
-    const learn = schoolLearnOf(s), type = unitOfSchool(s);
-    if (!schoolLearned(s)) {
-        const parts = [];
-        if (s === classDef().ultSchool) parts.push(`學會${ult.name}：${ultEffectText(ult)}`);
-        if (learn) parts.push(`學會${learn.name}：${learn.text}`);
-        if (type) parts.push(`學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`);
-        if (parts.length) return parts.join('<br>');
-    }
+    if (BLESSINGS[id].skill) return '';
+    const s = BLESSINGS[id].school, growth = schoolGrowthOf(s), type = unitOfSchool(s);
+    // 帶兵的流派第一張普通卡學會那種兵（還不算成長）
+    if (type && !unitStacks(type)) return `學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`;
     // 帶兵的流派也有 schoolGrowth 時兩樣都寫（兵多幾隻、強多少＋那一派自己的成長）：只寫一樣的話另一樣照樣生效、卡上看不到
     const parts = [];
     if (type) {
@@ -340,9 +351,9 @@ function summonCardDesc(type) {
     if (n === 0) return `每 ${every} 秒補 1 ${m}，最多 ${summonCap(type, 1)} ${m}`;
     return `最多 ${summonCap(type, n)} → ${summonCap(type, next)} ${m}，每 ${every} 秒補 1 ${m}`;
 }
-// ---------- 招式：每個職業的招式是某一派第一張學會的，冷卻好、身邊有怪就自己放（見 tryAutoUltimate） ----------
+// ---------- 招式：每個職業的招式是某一派的招式卡，冷卻好、身邊有怪就自己放（見 tryAutoUltimate） ----------
 // 沒有按鈕：玩家只專心走位與選卡
-export function hasUlt() { return schoolPoints(classDef().ultSchool) > 0; }
+export function hasUlt() { return schoolLearned(classDef().ultSchool); }
 // 招式的 hint 寫成「名字：效果」，卡片說明只要冒號後面那段
 export function ultEffectText(U) { return U.hint.includes('：') ? U.hint.slice(U.hint.indexOf('：') + 1) : U.hint; }
 // 各職業的兵種都登記完才建得出來（init 一開始呼叫）。修練類（武僧的拳、精靈的箭術…）沒有卡：等級跟著主角自己長
