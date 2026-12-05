@@ -338,10 +338,6 @@ export const ICON_BODIES = {
         <path d="M32 54 C24 54 20 46 24 38 C26 34 28 32 28 26 C34 30 38 36 38 42 C38 48 36 54 32 54 Z" fill="#ffd54f" stroke="none"/>${duoStroke('M48 26 L58 16 M58 16 L50 16 M58 16 L58 24', '#ffd54f', 3)}`,
     // 巨劍：一把比圖還長的大劍，旁邊一把兩頭的量尺
     rageCleave: placeAt(6, 58, -45, greatswordL(72)) + duoStroke('M30 62 L62 30 M30 62 L30 54 M30 62 L38 62 M62 30 L54 30 M62 30 L62 38', '#ffd54f', 3),
-    // 嗜血：大劍砍下去，血回到自己的心
-    rageLeech: placeAt(9, 9, 45, greatswordL(38))
-        + `<path d="M40 34 C43 38 45 40 45 43 C45 46 43 48 40 48 C37 48 35 46 35 43 C35 40 37 38 40 34 Z" fill="#e5484d" stroke-width="2"/>`
-        + `<g transform="translate(26 28) scale(0.58)"><path d="${HEART_PATH}" fill="#e5484d" stroke-width="5"/>${shine(21, 22, 5, 3.5)}</g>`,
     // 重劈：大劍劍尖朝下砸進地面，地面裂開、碎石往兩邊噴
     heavyChop: `<ellipse cx="32" cy="54" rx="28" ry="7" fill="#6d4c41"/><path d="M32 54 L18 60 M32 54 L47 60 M32 54 L10 52 M32 54 L55 51" stroke-width="2.6"/>`
         + placeAt(32, 2, 90, greatswordL(52))
@@ -725,9 +721,14 @@ export const ICON_BODIES = {
         + [[22, 41], [42, 23]].map(([x, y]) => `<path d="${starPath(x, y, 6.5, 2.8, 6)}" fill="#ffe082" stroke-width="2"/>`).join('')
         + duoStroke('M58 30 L62 34 M44 4 L48 0', '#ffb74d', 2.2),
     // 硬功
-    // 銅色的上身：胸肌、腹肌
-    ironBody: `<path d="M8 20 C14 12 22 10 32 12 C42 10 50 12 56 20 L50 40 C46 52 40 58 32 58 C24 58 18 52 14 40 Z" fill="#c58b4f"/>
-        <path d="M18 24 C22 30 28 30 31 26 M46 24 C42 30 36 30 33 26 M26 38 L38 38 M26 46 L38 46 M32 32 L32 52" stroke="#7b4a1e" stroke-width="2.5"/>${shine(20, 20, 4, 2.5)}`,
+    // 戰士的板甲（鐵甲卡、局外強化「受到的傷害」）：鋼製胸甲配肩甲，金邊領口、鉚釘、下襬分片，右下一點被打中迸出的火星
+    plateArmor: `<path d="M5 24 C5 15 13 10 22 12 L24 27 C16 27 10 29 5 32 Z" fill="#78909c"/><path d="M59 24 C59 15 51 10 42 12 L40 27 C48 27 54 29 59 32 Z" fill="#78909c"/>`
+        + `<path d="M18 12 C24 17 40 17 46 12 L50 30 C50 44 44 54 32 59 C20 54 14 44 14 30 Z" fill="#b0bec5"/>`
+        + `<path d="M32 21 L32 55 M17 41 C26 45 38 45 47 41 M20 49 C28 52 36 52 44 49" stroke="#607d8b" stroke-width="2.5"/>`
+        + duoStroke('M24 14 C27 21 37 21 40 14', '#ffc400', 3)
+        + [[19, 19], [45, 19], [17, 33], [47, 33]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#ffc400" stroke-width="1.2"/>`).join('')
+        + shine(24, 28, 3.5, 7, 15)
+        + `<path d="${starPath(53, 47, 7, 2.6, 4)}" fill="#fff59d" stroke-width="1.6"/>`,
     // 借力：小怪撲過來的那股紫色勁道，被手掌一圈轉成金色、原路打回去
     counter: foe(12, 30, 0.42) + duoStroke('M22 22 C34 12 48 14 52 24', '#b39ddb', 3.5) + `<path d="M52 24 L45 22 L50 17 Z" fill="#b39ddb" stroke-width="1.8"/>`
         + `<g transform="translate(48 36) scale(0.9)"><path d="M-8 10 L-8 -10 C-8 -12.5 -4.5 -12.5 -4.5 -10 L-4.5 -3 L-3.5 -13 C-3.5 -15.5 0 -15.5 0 -13 L0 -3 L1 -12 C1 -14.5 4.5 -14.5 4.5 -12 L4.5 -2 L5.5 -8 C5.5 -10.5 9 -10.5 9 -8 L9 4 C9 10 5 14 0 14 C-5 14 -8 12 -8 10 Z" fill="#ffcc80" stroke-width="2.4"/></g>`

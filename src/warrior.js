@@ -28,8 +28,10 @@ import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, ble
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
-import { getGlowSprite } from './sprites.js';
+import { getGlowSprite, getSprite } from './sprites.js';
 
+// 鐵甲（狂戰的卡）：每張受傷 -per；被打中時身體泛 flash 秒鋼色（tint、strength）、迸 sparks 顆火星
+const IRON_HIDE = { per: 0.12, flash: 0.25, tint: '#90A4AE', strength: 0.75, spark: '#FFE082', sparks: 5 };
 const WARRIOR = {
     // 站最前線、波與波之間不回血：血要比躲在大軍後面的法師（50）厚得多
     baseHealth: 120,
@@ -39,8 +41,6 @@ const WARRIOR = {
     swingInterval: 0.7, swingRange: 52, swingArc: Math.PI * 1.1, swingDamage: 38,
     // 大劍每砍死一隻回最大血量的 killHeal，一刀最多 killHealMax
     killHeal: 0.025, killHealMax: 0.07,
-    // 鐵甲：戰士本人常駐受傷 ×armorTaken（狂怒時再乘 berserkTaken）。陣型只擋得住正面，側面背後來的怪最近的就是戰士
-    armorTaken: 0.65,
     // 陣型每秒最多轉多少弧度：轉向慢，從背後殺來的怪要先「轉過去」才擋得住
     turnRate: 2.2,
     // 從背後（相對陣型面向）打到士兵的傷害倍率
@@ -292,7 +292,9 @@ Object.assign(BLESSINGS, {
     // 一派 5 種（SCHOOL_KINDS）：原本的「血怒」（狂怒多幾秒）併進來
     rageGain: { school: 'berserk', name: '戰意', max: 4, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}，狂怒多 ${RAGE_TIME_PER} 秒` },
     rageCleave: { school: 'berserk', name: '巨劍', max: 5, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
-    rageLeech: { school: 'berserk', name: '嗜血', max: 3, per: 0.01, desc: b => `大劍每砍死一隻多回 ${pct(b.per)} 血` },
+    // 鐵甲以前是天生的（常駐受傷 ×0.65、看不到）：特性要做成卡（平衡規範第六節第 7 條），換掉只加一點砍殺回血的「嗜血」
+    ironHide: { school: 'berserk', name: '鐵甲', icon: 'plateArmor', max: 3, per: IRON_HIDE.per, desc: b => `穿上板甲：你受到的傷害 -${pct(b.per)}，被打中時甲上迸出火星`,
+        totalDesc: () => `受到的傷害 -${pct(blessVal('ironHide'))}` },
     heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${HEAVY_CHOP.mult} 倍傷害、把怪劈退`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
     warCry: { school: 'berserk', name: '戰吼', max: 3, per: 1, desc: b => bl('warCry') ? `怪多腿軟 ${b.per} 秒` : `狂怒時大吼一聲，身邊的怪嚇得腿軟 ${WAR_CRY.base} 秒、不能動也不能打（首領改成挨三刀）`,
@@ -361,7 +363,7 @@ CLASSES.warrior = {
     hero: { imageName: 'warrior', baseHealth: WARRIOR.baseHealth, moveSpeed: WARRIOR.moveSpeed },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
-        armor: { icon: 'ironBody', name: '受到的傷害', max: 5, per: 0.04, costBase: 30, desc: m => `你受到的傷害 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
+        armor: { icon: 'plateArmor', name: '受到的傷害', max: 5, per: 0.04, costBase: 30, desc: m => `你受到的傷害 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
         // 解鎖傳說（unlock）：最破格的幾張要買了才會出現在卡池（同亡靈法師）
         unlockUnbreakable: { icon: 'unbreakable', name: '刀槍不入', unlock: 'unbreakable', max: 1, per: 1, costBase: 200, desc: () => '傳說「刀槍不入」加入卡池' },
         unlockBallista: { icon: 'ballista', name: '巨弩', unlock: 'ballista', max: 1, per: 1, costBase: 150, desc: () => '傳說「巨弩」加入卡池' },
@@ -405,11 +407,12 @@ CLASSES.warrior = {
         ],
     },
     heroSpeedMult: () => warState().berserkT > 0 ? WARRIOR.berserkSpeed : warState().exhaustT > 0 ? WARRIOR.exhaustSpeed : 1,
-    heroDamageTakenMult: () => WARRIOR.armorTaken * (1 - classMeta('armor')) * (warState().berserkT > 0 ? WARRIOR.berserkTaken : 1) * turtleTaken() * coverTaken(),
+    heroDamageTakenMult: () => ironHideTaken() * (1 - classMeta('armor')) * (warState().berserkT > 0 ? WARRIOR.berserkTaken : 1) * turtleTaken() * coverTaken(),
     onHeroHurt: (lostFrac) => addRage(lostFrac * 100 * WARRIOR.ragePerHp),
     preventDeath: () => unbreakableSave(),
     drawHero: (ctx, p) => drawWarriorHud(ctx, p),
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
+    drawHeroOver: (ctx, p) => drawIronHideFlash(ctx, p),
     drawWorld: (ctx) => drawWarriorWorld(ctx),
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
@@ -457,6 +460,24 @@ function newWarState() {
         shots: [], feared: [] };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
+// 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
+function ironHideTaken() {
+    if (!bl('ironHide')) return 1;
+    const w = warState(), p = gameState.player;
+    w.hideT = IRON_HIDE.flash;
+    if (inView(p.pos)) spawnParticles(p.pos.x, p.pos.y - 8, IRON_HIDE.spark, IRON_HIDE.sparks, 90, 0.25, 2);
+    introduceOnce('ironHide', '鐵甲', '被打中時甲上迸出火星：受到的傷害變少', IRON_HIDE.spark, 'plateArmor');
+    return 1 - blessVal('ironHide');
+}
+function drawIronHideFlash(ctx, p) {
+    const w = warState();
+    if (!(w.hideT > 0) || !p.image) return;
+    const s = p.drawScale || 1, iw = p.imageWidth * s, ih = p.imageHeight * s;
+    ctx.save();
+    ctx.globalAlpha = w.hideT / IRON_HIDE.flash;
+    ctx.drawImage(getSprite(p.image, iw, ih, IRON_HIDE.tint, IRON_HIDE.strength, p.facingDirection < 0), p.pos.x - iw / 2, p.pos.y - ih / 2, iw, ih);
+    ctx.restore();
+}
 function troopCount() { return classDef().cards.reduce((n, t) => n + gameState.units[t].count, 0); }
 function isBoss(m) { return m instanceof BossMonster; }
 function vetFromKills(kills) { return WARRIOR.vetKills.filter(n => kills >= n).length; }
@@ -528,6 +549,7 @@ let soldierSeq = 0;
 function warriorUpdate(dt) {
     const w = warState(), p = gameState.player;
     if (!p) return;
+    w.hideT = Math.max(0, (w.hideT || 0) - dt);
     if (w.berserkT > 0) {
         w.berserkT -= dt;
         if (w.berserkT <= 0) {
@@ -644,8 +666,7 @@ function warriorSwing(p, dt) {
     }
     // 大劍親手砍死的怪回血：站最前線又沒有波間回血，戰士要靠打下去撐住
     if (kills > 0 && p.currentHealth < p.maxHealth) {
-        const per = WARRIOR.killHeal + blessVal('rageLeech');
-        const heal = Math.max(1, Math.round(p.maxHealth * Math.min(WARRIOR.killHealMax + blessVal('rageLeech') * 3, kills * per)));
+        const heal = Math.max(1, Math.round(p.maxHealth * Math.min(WARRIOR.killHealMax, kills * WARRIOR.killHeal)));
         p.heal(heal);
         spawnFloatText(p.pos.x, p.pos.y - 26, `+${formatNumberK(heal)}`, '#81C784', 12, 0.6);
     }
