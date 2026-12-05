@@ -144,7 +144,7 @@ await page.evaluate(() => {
         // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
-        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_CHAIN_TAUT = 0.9;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
@@ -188,7 +188,9 @@ await page.evaluate(() => {
         // 守著一個地方打、或一直風箏的職業（精靈、德魯伊、吸血鬼）身邊 BOT_PILE_SAFE 內沒有怪時，去撿 BOT_PILE_SEEK 內最划算的一堆經驗
         // （那堆附近 BOT_PILE_CLUSTER 內的總經驗 ÷ 距離，值 BOT_PILE_WORTH 級以上、堆旁 BOT_PILE_CLEAR 內沒有怪）。休息只有 3 秒撿不完，真人會趁空檔走過去；
         // 不撿的話第 24 波只有 25～30 級（戰士、武僧 35 級以上）、地上留三千到七千經驗，吞魂者吃到五倍血（德魯伊狼群卡在第 23 波）
-        const BOT_PILE_CLASS = { elf: true, druid: true, vampire: true }, BOT_PILE_SAFE = 130, BOT_PILE_SEEK = 400, BOT_PILE_CLUSTER = 80, BOT_PILE_CLEAR = 90, BOT_PILE_WORTH = 0.3;
+        // 刺客也要：袖箭整場站著裝箭、鎖鐮拉著鏈子繞，最後那行「沒事做就撿最近的經驗」輪不到，
+        // 局外不點專心袖箭第 4 波地上躺著一百多點經驗沒撿、到第 5 波才 5 級
+        const BOT_PILE_CLASS = { elf: true, druid: true, vampire: true, rogue: true }, BOT_PILE_SAFE = 130, BOT_PILE_SEEK = 400, BOT_PILE_CLUSTER = 80, BOT_PILE_CLEAR = 90, BOT_PILE_WORTH = 0.3;
         // 躲在大軍裡的職業：打仗時沒事做就在原地附近繞小圈（真人是 Z 字走位），一直在動但不走遠。
         // 刺客標的是出手前那一刻主角站的位置，站著不動就一定被刺中；繞圈的話出手時早就走開了，大軍也跟得上
         const BOT_ORBIT = { necro: true, vampire: true };
@@ -434,7 +436,10 @@ await page.evaluate(() => {
                         } else if (rogueMain === 'sleevebow') {
                             let nm = null, nd = Infinity;
                             for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
-                            if (nm && (nd < BOT_SLEEVE_NEAR || r.loaded >= sleeveCap())) { hx = (p.pos.x - nm.pos.x) / (nd || 1); hy = (p.pos.y - nm.pos.y) / (nd || 1); }
+                            // 最近的怪在射程外：走過去再停下來裝。原本只會原地裝、裝滿往後退，射程外的怪（遠遠放紅光的血眼）
+                            // 打不到也不靠過去，齊射往退的方向射空，局外不點第 4 波拖到一百多秒（真人會靠過去）
+                            if (nm && nd > sleeveRange() * BOT_SLEEVE_CLOSE && r.loaded === 0) { hx = (nm.pos.x - p.pos.x) / nd; hy = (nm.pos.y - p.pos.y) / nd; }
+                            else if (nm && (nd < BOT_SLEEVE_NEAR || r.loaded >= sleeveCap())) { hx = (p.pos.x - nm.pos.x) / (nd || 1); hy = (p.pos.y - nm.pos.y) / (nd || 1); }
                             else hold = true;
                         } else if (rogueMain === 'venomschool') {
                             let n = 0, cx = 0, cy = 0;
