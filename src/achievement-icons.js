@@ -4,7 +4,7 @@
 // 只在畫面上的 DOM 用，不進畫布的預載（不像 ICON_SVGS 那樣全部轉成 Image）。
 
 // 小零件都畫在以 (0,0) 為中心、約 ±28 的範圍，用 at() 擺到 64×64 的格子裡
-import { ICON_BODIES, ICON_OUTLINE, duoStroke, iconSvg, qiPalm, shine, starPath } from './icons.js';
+import { ICON_BODIES, ICON_OUTLINE, chainCurve, cutMark, dart, duoStroke, foe, iconSvg, qiPalm, scimitarOn, shadeAt, shine, sickleL, starPath, whirlArc } from './icons.js';
 
 function at(x, y, s, body, r = 0) {
     return `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${body}</g>`;
@@ -377,7 +377,7 @@ Object.assign(ACHV_ICON_BODIES, {
     elf_snipe: `<circle cx="32" cy="32" r="24" stroke="${C.red}" stroke-width="3"/><circle cx="32" cy="32" r="14" stroke="${C.red}" stroke-width="2.5"/><path d="M32 2 L32 14 M32 50 L32 62 M2 32 L14 32 M50 32 L62 32" stroke="${C.red}" stroke-width="3"/>${at(32, 32, 0.4, P.crown())}`,
     elf_lone: `${at(32, 34, 0.95, BOW())}${at(54, 12, 0.4, P.moon())}<path d="M6 58 L58 58" stroke="#8d6e63" stroke-width="3"/>`,
 });
-// ---- 職業：刺客（rogue.js）。母題是兜帽與匕首：紅準星、紫影 ----
+// ---- 職業：刺客（rogue.js）。母題是兜帽與匕首：金準星、紫影 ----
 const HOOD = (fill = '#311b92') => `<path d="M0 -26 L20 -12 L16 22 L0 28 L-16 22 L-20 -12 Z" fill="${fill}"/><path d="M-20 -12 L0 -26 L20 -12 L0 -8 Z" fill="#4527a0"/><path d="M-9 -2 L-3 1 M9 -2 L3 1" stroke="#ffd740" stroke-width="3"/>`;
 const DAGGER = (blade = C.steel) => P.dagger(blade);
 const RETICLE = `<circle cx="32" cy="32" r="22" stroke="#ffd740" stroke-width="3"/><path d="M32 6 L32 16 M32 48 L32 58 M6 32 L16 32 M48 32 L58 32" stroke="#ffd740" stroke-width="3"/>`;
@@ -386,30 +386,29 @@ Object.assign(ACHV_ICON_BODIES, {
     rogue_speed28: `${at(22, 34, 0.8, HOOD())}<path d="M42 22 L58 22 M44 34 L60 34 M42 46 L58 46" stroke="#b39ddb" stroke-width="3.5"/>`,
     rogue_speed24: `${at(18, 40, 0.6, HOOD('#4527a0'))}${at(38, 30, 0.75, HOOD())}${at(54, 50, 0.5, P.bolt())}`,
     rogue_speed20: `${at(32, 32, 0.9, HOOD('#1a0b4d'))}${at(52, 12, 0.5, P.bolt())}${sparks([[10, 10, 4], [56, 52, 4]], '#b39ddb')}`,
-    // 連環處決：三顆骷髏斜斜排成一串，一條金鏈子一節一節把它們串起來，第一顆插著飛刀
-    rogue_res_assassination: [[18, 46], [24, 40], [40, 24], [46, 18]].map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="6.5" ry="${i % 2 ? 2 : 4}" transform="rotate(-45 ${x} ${y})" fill="none" stroke-width="6"/><ellipse cx="${x}" cy="${y}" rx="6.5" ry="${i % 2 ? 2 : 4}" transform="rotate(-45 ${x} ${y})" fill="none" stroke="${i % 2 ? C.goldDark : C.gold}" stroke-width="3"/>`).join('')
-        + `${at(11, 53, 0.3, P.skull())}${at(32, 32, 0.3, P.skull())}${at(53, 11, 0.3, P.skull())}${at(15, 59, 0.5, DAGGER(), -135)}`
-        + `${[[4, 40], [24, 18]].map(([x, y]) => `<path d="${starPath(x, y, 4.5, 1.8, 4)}" fill="#fff59d" stroke-width="1.5"/>`).join('')}`,
+    // 刀暴：被圍住時旋風轉成金色 —— 兩把金彎刀在金光裡轉成一圈
+    rogue_res_bladedance: `<path d="${starPath(32, 32, 28, 18, 12)}" fill="#fff59d" stroke-width="2.2"/>` + whirlArc(32, 32, 20, 200, 330, '#ffd54f', 4) + whirlArc(32, 32, 20, 20, 150, '#ffd54f', 4)
+        + shadeAt(32, 36, 0.55, '#37474f') + scimitarOn(32, 32, 20, 330, 24).replaceAll('fill="#cfd8dc"', 'fill="#ffd740"') + scimitarOn(32, 32, 20, 150, 24).replaceAll('fill="#cfd8dc"', 'fill="#ffd740"'),
     // 腐蝕：一隻怪站在毒跡上，下半身被腐蝕得往下滴綠毒，頭頂冒白煙
     rogue_res_venomschool: `<ellipse cx="32" cy="54" rx="26" ry="7" fill="#7cb342"/><ellipse cx="26" cy="53" rx="8" ry="2" fill="#c5e1a5" stroke="none"/>`
         + `${at(32, 30, 0.85, P.ghost('#b39ddb'))}<path d="M20 40 C22 46 26 44 27 48 C28 52 32 50 32 46 C33 50 37 52 38 48 C39 44 42 46 44 40 L44 36 L20 36 Z" fill="#9ccc65" stroke="none"/>`
         + `<path d="M20 40 C22 46 26 44 27 48 C28 52 32 50 32 46 C33 50 37 52 38 48 C39 44 42 46 44 40" fill="none" stroke-width="2.4"/>`
         + `${[[27, 54, 1], [38, 52, 0.8]].map(([x, y, s]) => `<path d="M${x} ${y - 6 * s} C${x + 4 * s} ${y - 1} ${x + 4 * s} ${y + 3 * s} ${x} ${y + 4 * s} C${x - 4 * s} ${y + 3 * s} ${x - 4 * s} ${y - 1} ${x} ${y - 6 * s} Z" fill="#76ff03" stroke-width="1.8"/>`).join('')}`
         + duoStroke('M24 8 C20 4 26 2 24 -2', '#eceff1', 2.2) + duoStroke('M40 10 C36 6 42 4 40 0', '#eceff1', 2.2),
-    rogue_res_shadowschool: `${[[14, 0.55, 0.5], [50, 0.55, 0.5], [24, 0.7, 0.75], [40, 0.7, 0.75], [32, 0.9, 1]].map(([x, s, o]) => `<g opacity="${o}">${at(x, 34, s, HOOD())}</g>`).join('')}`,
-    // 金蟬脫殼：一件空的兜帽斗篷站在一縷煙上（兜帽裡一片黑），一隻金蟬張著翅膀從斗篷裡飛出來
-    rogue_res_smoke: `<path d="M4 58 C4 52 12 50 16 54 C20 48 30 50 30 56 C34 52 42 54 40 60 Z" fill="#b0bec5"/>`
-        + `<path d="M18 22 C10 30 8 44 10 56 L18 52 L23 57 L28 52 L36 56 C38 44 36 30 28 22 Z" fill="#4527a0"/><path d="M20 26 L17 50 L21 52 Z" fill="#311b92" stroke="none"/>`
-        + `<circle cx="23" cy="20" r="10" fill="#5e35b1"/><ellipse cx="23" cy="21" rx="6" ry="5.5" fill="#0d0221" stroke="none"/>`
-        + duoStroke('M30 30 C36 26 38 22 42 18', '#ffe57f', 2)
-        + `<g transform="translate(48 14) rotate(35)"><ellipse cx="-6" cy="2" rx="4.5" ry="10" transform="rotate(-25 -6 2)" fill="#fff8e1" opacity="0.85" stroke-width="2"/><ellipse cx="6" cy="2" rx="4.5" ry="10" transform="rotate(25 6 2)" fill="#fff8e1" opacity="0.85" stroke-width="2"/>`
-        + `<ellipse cx="0" cy="3" rx="4.5" ry="9" fill="#ffb300" stroke-width="2.2"/><ellipse cx="0" cy="-5" rx="5.5" ry="3.5" fill="#ffe57f" stroke-width="2.2"/><circle cx="-3.2" cy="-6" r="1.4" fill="${C.ink}" stroke="none"/><circle cx="3.2" cy="-6" r="1.4" fill="${C.ink}" stroke="none"/>`
-        + `<path d="M-3 4 L3 4 M-3 8 L3 8" stroke="#e0a82e" stroke-width="1.5"/></g>`,
+    // 暴雨梨花：袖箭裝滿一放，十二支往四面八方射成一整圈，中間一圈青光
+    rogue_res_sleevebow: `<circle cx="32" cy="32" r="12" fill="#4dd0e1" opacity="0.45"/>` + shadeAt(32, 36, 0.5, '#37474f')
+        + [...Array(12).keys()].map(i => { const a = i * Math.PI / 6 + 0.26, c = Math.cos(a), s = Math.sin(a); return dart(+(32 + c * 11).toFixed(1), +(32 + s * 11).toFixed(1), +(32 + c * 30).toFixed(1), +(32 + s * 30).toFixed(1)); }).join(''),
+    // 迴旋鐮：勾住的那隻倒下（骷髏），鐮刀不收回、拐個彎直接飛向下一隻
+    rogue_res_kusarigama: `${at(14, 46, 0.42, P.skull())}` + chainCurve(4, 62, 6, 40, 14, 34, 5)
+        + `<path d="M18 36 C24 14 42 10 48 26" stroke="#eceff1" stroke-width="2.8" stroke-dasharray="4 4"/><path d="M50 30 L43 25 L51 22 Z" fill="#eceff1" stroke-width="2"/>`
+        + foe(50, 46, 0.5, '#9e9e9e') + `<g transform="translate(34 16) rotate(-10)">${sickleL(0.75)}</g>`,
     rogue_targets: `${RETICLE}${at(32, 34, 0.5, P.skull())}${[[10, 10], [54, 10], [10, 54], [54, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="#ffc400" stroke-width="2"/>`).join('')}`,
     rogue_executeElite: `<path d="M18 8 L18 60" stroke-width="5"/><path d="M18 8 L18 60" stroke="#6d4c41" stroke-width="2.5"/><path d="M18 10 C34 6 52 12 54 28 C44 24 30 26 18 32 Z" fill="${C.steel}"/>${at(42, 48, 0.4, P.crown())}`,
     rogue_oneShot: `${at(32, 34, 1.2, DAGGER(), 45)}${sparks([[48, 14, 7]], '#ffc400')}<path d="M8 56 L22 42" stroke="#ffc400" stroke-width="3"/>`,
     rogue_ghost: `${[0.25, 0.45, 0.7, 1].map((o, i) => `<g opacity="${o}">${at(14 + i * 12, 34, 0.55, HOOD())}</g>`).join('')}`,
-    rogue_shadows: `${[[12, 22], [32, 16], [52, 22], [20, 44], [44, 44], [32, 54]].map(([x, y]) => at(x, y, 0.36, HOOD('#4527a0'))).join('')}`,
+    // 刀山：旋風一圈割過身邊一整圈的怪，每隻身上一道刀口
+    rogue_whirl: [...Array(8).keys()].map(i => { const a = i * Math.PI / 4, x = 32 + Math.cos(a) * 23, y = 32 + Math.sin(a) * 23; return foe(+x.toFixed(1), +y.toFixed(1), 0.34, '#9e9e9e') + cutMark(+(x - 5).toFixed(1), +(y - 4).toFixed(1), +(x + 5).toFixed(1), +(y + 4).toFixed(1)); }).join('')
+        + whirlArc(32, 32, 14, 200, 330, '#eceff1', 3) + whirlArc(32, 32, 14, 20, 150, '#eceff1', 3) + shadeAt(32, 35, 0.42, '#37474f'),
 });
 // ---- 職業：武僧（monk.js）。母題是拳與禪：握拳、蒲團、金色光環 ----
 const FIST = (fill = '#ffcc80') => `<path d="M-18 -8 C-18 -16 -12 -20 -6 -20 L10 -20 C16 -20 20 -16 20 -10 L20 6 C20 16 12 22 2 22 L-8 22 C-16 22 -20 16 -20 8 Z" fill="${fill}"/><path d="M-10 -20 L-10 -4 M0 -20 L0 -4 M10 -20 L10 -4" stroke-width="3"/><path d="M-20 4 C-14 4 -10 0 -10 -4" stroke-width="3"/>`;

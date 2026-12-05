@@ -139,11 +139,12 @@ if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDa
 await page.evaluate(() => {
     window.__botStep = (DT) => {
         const B = window.__bot, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
-        // 刺客照主修流派走（真人也是）：暗殺追著目標、走到離牠 BOT_ROGUE_HUNT 內；劇毒繞著身邊怪群的中心轉 BOT_VENOM_ORBIT 的圈（毒跡圍起來）；
-        // 影跟最近的怪保持 BOT_SHADE_NEAR～BOT_SHADE_FAR（影子在前面打）；煙霧站在煙裡（BOT_SMOKE_OUT 內）就走出去放煙中殺，其他時候跟暗殺一樣追目標
-        const ROGUE_SCHOOLS = ['assassination', 'venomschool', 'shadowschool', 'smoke'];
-        const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70, BOT_SHADE_NEAR = 120, BOT_SHADE_FAR = 200;
-        const BOT_SMOKE_OUT = 80, BOT_SMOKE_NEAR = 100;
+        // 刺客照主修流派走（真人也是）：劇毒繞著身邊怪群的中心轉 BOT_VENOM_ORBIT 的圈（毒跡圍起來、繞回去疊深）；
+        // 刀舞走進身邊怪群的中心（BOT_BLADE_IN 內就站著讓旋風割）；袖箭站著裝滿、最近的怪貼到 BOT_SLEEVE_NEAR 內或裝滿了才邁一步（往遠離怪的那側）；
+        // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內
+        const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
+        const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_IN = 20, BOT_SLEEVE_NEAR = 60, BOT_CHAIN_TAUT = 0.9;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
@@ -238,11 +239,14 @@ await page.evaluate(() => {
                 if (B.decide <= 0) {
                     B.decide = DECIDE;
                     let hx = 0, hy = 0;
+                    const rogueMain = runClass() === 'rogue' ? (B.focus || ROGUE_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    // 刀舞要站在怪堆裡讓旋風割，跟近戰職業一樣被貼身不退
+                    const melee = BOT_MELEE[runClass()] || rogueMain === 'bladedance';
                     for (const m of gameState.monsters) {
                         if (!m.isAlive) continue;
                         const dx = p.pos.x - m.pos.x, dy = p.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
                         // 被貼身就退開（戰士不退：他要站在怪堆前砍；亡靈法師在下面整體算往哪繞，這裡先推一下會把那段蓋掉）
-                        if (d < 70 && !BOT_MELEE[runClass()] && runClass() !== 'necro') { hx += dx / d; hy += dy / d; }
+                        if (d < 70 && !melee && runClass() !== 'necro') { hx += dx / d; hy += dy / d; }
                         // 怪自己的預警：赤鷲突進的紅線往垂直方向閃；刺客、屍蟲、石像鬼俯衝的紅圈往外走
                         if (m.mark && noticed(m.mark)) {
                             const mk = m.mark;
@@ -377,18 +381,21 @@ await page.evaluate(() => {
                             else { B.strafe = B.strafe || 1; if (Math.random() < 0.01) B.strafe *= -1; hx = -ay * B.strafe + ax * out; hy = ax * B.strafe + ay * out; }
                         }
                     }
-                    const rogueMain = runClass() === 'rogue' ? (B.focus || ROGUE_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
                     if (rogueMain && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
                         const r = rogueState();
-                        const smoke = rogueMain === 'smoke' ? r.smokes.find(s => Math.hypot(s.x - p.pos.x, s.y - p.pos.y) < BOT_SMOKE_OUT) : null;
-                        if (smoke) {
-                            // 往目標那一側走出煙（真人也是）：只往煙外走的話常常越走越遠，飛刀搆不到首領（量到首領只有兩三成時間在射程內）
-                            const d = Math.hypot(smoke.x - p.pos.x, smoke.y - p.pos.y) || 1;
-                            hx = (p.pos.x - smoke.x) / d; hy = (p.pos.y - smoke.y) / d;
-                            const t = r.targets.find(x => x.isAlive), td = t ? Math.hypot(t.pos.x - p.pos.x, t.pos.y - p.pos.y) : 0;
-                            if (t && td > BOT_SMOKE_NEAR) { hx += (t.pos.x - p.pos.x) / td; hy += (t.pos.y - p.pos.y) / td; }
-                            // 目標剛好在煙的另一邊：兩個方向抵消，改從側面繞出去
-                            if (Math.hypot(hx, hy) < 0.3) { const ax = (p.pos.x - smoke.x) / d, ay = (p.pos.y - smoke.y) / d; hx = -ay; hy = ax; }
+                        const hook = rogueMain === 'kusarigama' ? r.hooks.find(h => h.state === 'hooked' && h.m.isAlive) : null;
+                        if (hook) {
+                            const dx = p.pos.x - hook.m.pos.x, dy = p.pos.y - hook.m.pos.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+                            if (d < chainLength() * BOT_CHAIN_TAUT) { hx = ux; hy = uy; } else { hx = -uy; hy = ux; }
+                        } else if (rogueMain === 'bladedance') {
+                            let n = 0, cx = 0, cy = 0;
+                            monsterGrid.forEachInRadius(p.pos, BOT_BLADE_SEEK, m => { if (m.isAlive && !m.stealthed) { n++; cx += m.pos.x; cy += m.pos.y; } });
+                            if (n > 0) { hx = cx / n - p.pos.x; hy = cy / n - p.pos.y; if (Math.hypot(hx, hy) < BOT_BLADE_IN) { hx = 0; hy = 0; hold = true; } }
+                        } else if (rogueMain === 'sleevebow') {
+                            let nm = null, nd = Infinity;
+                            for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
+                            if (nm && (nd < BOT_SLEEVE_NEAR || r.loaded >= sleeveCap())) { hx = (p.pos.x - nm.pos.x) / (nd || 1); hy = (p.pos.y - nm.pos.y) / (nd || 1); }
+                            else hold = true;
                         } else if (rogueMain === 'venomschool') {
                             let n = 0, cx = 0, cy = 0;
                             monsterGrid.forEachInRadius(p.pos, BOT_VENOM_SEEK, m => { if (m.isAlive && !m.stealthed) { n++; cx += m.pos.x; cy += m.pos.y; } });
@@ -396,15 +403,8 @@ await page.evaluate(() => {
                                 const dx = p.pos.x - cx / n, dy = p.pos.y - cy / n, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, pull = (BOT_VENOM_ORBIT - d) / BOT_VENOM_ORBIT;
                                 hx = -uy + ux * pull; hy = ux + uy * pull;
                             }
-                        } else if (rogueMain === 'shadowschool') {
-                            let nm = null, nd = Infinity;
-                            for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
-                            if (nm) {
-                                const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
-                                if (nd < BOT_SHADE_NEAR) { hx = -ux; hy = -uy; } else if (nd > BOT_SHADE_FAR) { hx = ux; hy = uy; } else hold = true;
-                            }
                         } else {
-                            // 暗殺（和煙霧沒有煙的時候）：去追標記的目標（收入幾乎全靠牠），走到飛刀射程內
+                            // 鎖鐮沒勾住時：去追標記的目標，走到飛刀射程內（鐮刀也優先勾牠）
                             const t = r.targets.find(x => x.isAlive);
                             if (t && distanceSq(t.pos, p.pos) > BOT_ROGUE_HUNT * BOT_ROGUE_HUNT) { hx = t.pos.x - p.pos.x; hy = t.pos.y - p.pos.y; }
                         }
