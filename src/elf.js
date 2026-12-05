@@ -32,10 +32,13 @@ const ELF = {
     baseHealth: 70,
     moveSpeed: 100,
     // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
-    // 不跟著波數長：長弓（arrowPower）、陷阱（trapArrow）、打帶跑（backArrow，只算移動中射的箭）各自一條成長，箭的傷害取最高的那條（arrowMult）
+    // 不跟著波數長：長弓（arrowPower）、打帶跑（backArrow，只算移動中射的箭）各自一條成長，箭的傷害取高的那條（arrowMult）；陷阱派的成長全在陷阱上
     bow: { range: 250, interval: 0.75, damage: 15, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
-    // 陷阱（陷阱派的招式卡）：移動中每走 trapEvery 單位在腳下放一個，最多同時 trapMax 個；爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
-    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 125, slow: 0.6, slowTime: 2, rootTime: 1.4, life: 20 },
+    // 陷阱（陷阱派的招式卡）：移動中每走 every 單位往射程內最近的怪甩一個（落地就炸），射程內沒怪才放在腳下等怪踩（腳下最多 max 個）；
+    // 爆炸、緩速、定身三種輪流。陷阱派的卡每張乘上去（trapPower）
+    // 定身、緩速短：一次甩好幾個、冰霜荊棘輪流，定 1.4 秒、緩 2 秒時小怪幾乎一直被定住，局外不點小怪波不掉血、每局都撐到第 20 波首領（要 12～14 波）。
+    // 降傷害（起步 0.15）、每張少加血都一樣撐到第 20 波，只讓局外點滿打不完最後一隻首領
+    trap: { every: 110, max: 5, radius: 40, trigger: 22, damage: 125, slow: 0.6, slowTime: 1.2, rootTime: 0.7, life: 20 },
     // 箭雨（長弓派的招式卡）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
     rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 24 },
 };
@@ -58,7 +61,7 @@ CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius
 
 // 傳說「穿心」：爆擊機率與倍率；「連環爆破」：多近的陷阱會被引爆、一顆接一顆的間隔；「破風箭」：移動中射中的怪被推開的速度
 const HEART_SHOT_CHANCE = 0.25, HEART_SHOT_MULT = 2.5, HEART_SHOT_COLOR = '#FFF59D';
-const CHAIN_TRAP_RADIUS = 110, CHAIN_TRAP_DELAY = 0.12;
+const CHAIN_TRAP_RADIUS = 110;
 const PUSH_ARROW_KNOCK = 220;
 
 // 獵人之網：網住幾秒、網比陷阱的爆炸範圍大多少、首領被拖慢多少
@@ -78,10 +81,14 @@ Object.assign(SCHOOLS, {
 });
 // 腳底抹油：移動中射的箭打倒怪時移速加成撐幾秒；荊棘陷阱：每張多定幾秒；大陷阱：每放幾個陷阱出一個大的（每張少 1 個）、大多少、痛幾倍
 const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
-const TRAP_ROOT_PER = 0.3, TRAP_BOSS_TOSS = 3;
+const TRAP_ROOT_PER = 0.3, TRAP_ROOT_SHRED = 1;
+// 好幾個一起甩給首領時散開落地（不然疊成一團看起來只甩了一個）
+const TRAP_SPREAD = 24;
+const roundTo2 = x => Math.round(x * 100) / 100;
 // 踏葉、回春藤每層 × 那一派張數的回血（最大血量的比例）：專心二十張點滿 4 層是每秒（每個陷阱）0.4%。
 // 0.8% 的時候亂選撿到兩三層、那派七八張就夠撐到最後（局外點滿亂選 3/12，贏的局都有踏葉）
-const RUN_HEAL_PER = 0.00005, TRAP_HEAL_PER = 0.00005;
+// 回春藤每個陷阱炸開回一次：陷阱改成甩向怪、一次甩好幾個之後炸得很勤，跟踏葉同一個數字時專心點滿每秒回 3%（踏葉的八倍）
+const RUN_HEAL_PER = 0.00005, TRAP_HEAL_PER = 0.00001;
 // 疾風箭：每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，旁邊的怪挨 burstShare 的傷害。
 // 數箭數觸發：站著、跑著、被圍住都照樣出，被圍住時一圈風刃反而打得最多。
 // 不做「一直跑不停才疊」（追風）：一停下來或被圍住就散掉，最需要火力的時候發揮不出來；也不做回頭射（要背對怪才算，繞圈射首領時幾乎不算）
@@ -110,13 +117,15 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `跑著時每秒回 ${pct2(schoolShare('runHeal'))} 血（打帶跑 ${schoolPoints('parthian')} 張）` },
     backSlow: { school: 'parthian', name: '絆腳箭', max: 4, per: 0.2, desc: b => `移動中射中的怪緩速 ${pct(b.per)}` },
     backRush: { school: 'parthian', name: '腳底抹油', max: 4, per: 0.1, desc: b => bl('backRush') ? `腳底抹油的移速再 +${pct(b.per)}` : `移動中射的箭打倒怪時，${BACK_RUSH_TIME} 秒內移速 +${pct(b.per)}` },
-    trapCount: { school: 'trapper', name: '多備幾個', max: 4, per: 1, desc: b => `同時可放的陷阱 +${b.per}` },
+    trapCount: { school: 'trapper', name: '多備幾個', max: 4, per: 1, desc: b => `每次多甩 ${b.per} 個陷阱（有首領就甩首領，沒有就甩給下一隻近的怪）`, totalDesc: () => `每次甩 ${trapThrows()} 個陷阱` },
     trapHeal: { school: 'trapper', name: '回春藤', max: 4, per: TRAP_HEAL_PER, desc: b => bl('trapHeal') ? `陷阱每張卡再讓每個陷阱炸開時多回 ${pct2(b.per)} 血` : `陷阱炸開時長出藤蔓回血：陷阱每有一張卡，每個回 ${pct2(b.per)} 血`,
         totalDesc: () => `每個陷阱炸開回 ${pct2(schoolShare('trapHeal'))} 血（陷阱 ${schoolPoints('trapper')} 張）` },
-    trapLure: { school: 'trapper', name: '誘餌', max: 4, per: LURE_PER, desc: b => bl('trapLure') ? `誘餌範圍 +${b.per}` : `陷阱放下時，把 ${LURE_RADIUS} 內的怪引過來` },
-    trapRoot: { school: 'trapper', name: '荊棘', max: 4, per: TRAP_ROOT_PER, desc: b => `荊棘陷阱定住的時間 +${b.per} 秒` },
-    trapBig: { school: 'trapper', name: '大陷阱', max: 4, per: 1, desc: () => `每放 ${TRAP_BIG.every - bl('trapBig') - 1} 個陷阱，下一個是大陷阱（範圍 ×${TRAP_BIG.scale}、傷害 ×${TRAP_BIG.mult}），射程內有首領就甩到它腳下`,
-        totalDesc: () => `每放 ${trapBigEvery()} 個陷阱，下一個是大陷阱（射程內有首領就甩到它腳下）` },
+    trapLure: { school: 'trapper', name: '誘餌', max: 4, per: LURE_PER, desc: b => bl('trapLure') ? `誘餌範圍 +${b.per}` : `陷阱落地時，把 ${LURE_RADIUS} 內的怪引過來，擠成一團給下一個陷阱炸` },
+    // 首領纏不住：改成直接削護甲（不吃護甲每秒上限）。陷阱一下一下炸，打首領全被護甲每秒上限擋掉，局外點滿 8 局有 6 局打不完最後一隻首領
+    trapRoot: { school: 'trapper', name: '荊棘', max: 4, per: TRAP_ROOT_PER, desc: () => `荊棘陷阱定住的時間 +${TRAP_ROOT_PER} 秒；纏到首領時直接削掉陷阱傷害 ${TRAP_ROOT_SHRED} 倍的護甲`,
+        totalDesc: () => `荊棘定住多 ${roundTo2(blessVal('trapRoot'))} 秒；纏到首領削掉陷阱傷害 ${TRAP_ROOT_SHRED * bl('trapRoot')} 倍的護甲` },
+    trapBig: { school: 'trapper', name: '大陷阱', max: 4, per: 1, desc: () => `每甩 ${TRAP_BIG.every - bl('trapBig') - 1} 次陷阱，下一個是大陷阱（範圍 ×${TRAP_BIG.scale}、傷害 ×${TRAP_BIG.mult}）`,
+        totalDesc: () => `每甩 ${trapBigEvery()} 次陷阱，下一個是大陷阱` },
     compSync: { school: 'wildfriends', name: '同步', max: 4, per: 0.2, desc: b => `你移動時，夥伴攻速 +${pct(b.per)}` },
     compHeal: { school: 'wildfriends', name: '舔傷', max: 4, per: 0.01, desc: b => `夥伴每秒回 ${pct(b.per)} 血` },
     foxSwift: { school: 'wildfriends', name: '疾奔', max: 4, per: 0.12, desc: b => `夥伴移速與攻速 +${pct(b.per)}` },
@@ -131,7 +140,8 @@ Object.assign(BLESSINGS, {
     noReturn: { school: 'longbow', name: '不歸之箭', legendary: true, max: 1, per: 3, desc: b => `箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // 獵人之網：陷阱從「炸一下」變成「定住一群」，邊退邊射時身後追來的那一串都被攔下
     hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `陷阱炸開時張開一張網，網住的怪 ${b.per} 秒動不了（首領只會變慢）` },
-    chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => '陷阱炸開時，順便引爆旁邊的陷阱' },
+    // 原本是「順便引爆旁邊的陷阱」：陷阱改成甩向怪、落地就炸之後，旁邊幾乎沒有還在等的陷阱可以引爆
+    chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => `陷阱炸開時，再彈一個陷阱到 ${CHAIN_TRAP_RADIUS} 內下一隻怪腳下（彈出去的不會再彈）` },
     // 狐火：靈狐從「只打一隻」變成會往旁邊撒火，近戰夥伴也能清一群
     foxfire: { school: 'wildfriends', name: '狐火', legendary: true, max: 1, per: FOXFIRE_SHARE, desc: () => '靈狐每咬一口就點起一團狐火，飛去炸附近的怪' },
     // ---- 雙流派傳說 ----
@@ -146,13 +156,15 @@ function deerCount() { return DEER_CALL.deer + DEER_CALL.per * Math.max(0, bl('d
 // 起步低、每張長得陡（見 schoolGrowthMult 的 base）：箭跟陷阱同時在打，三派各拿七八張加起來不輸專心一派（禁掉任一派亂選就 0～1/12）
 // 起步 0.3、每張 22% 時局外不點有一成多的局打不完第一隻首領（第 5 波只有四五張卡）
 const ELF_POWER = { step: 0.21, base: 0.36 };
+// 起步很低、每張長得陡（跟箭一樣）：陷阱清怪很穩，中段太強、最後一隻首領卻剛好打得完。
+// 起步 0.25、每張 ×1.12 時局外點滿打最後一隻首領要 113～224 秒（時限 238），局外不點卻平均撐到第 17～18 波（要 12～14）
+// 起步 0.08 時局外點滿最後一隻首領 88～122 秒就打完，局外不點平均第 17 波
+const TRAP_POWER = { step: ELF_POWER.step, base: 0.05 };
 Object.assign(GROWTH_KINDS, {
     arrowPower: { compound: true, ...ELF_POWER, text: () => `箭的傷害 +${pct(ELF_POWER.step)}（跟陷阱、打帶跑取高的）` },
-    trapArrow: { compound: true, ...ELF_POWER, text: () => `箭的傷害 +${pct(ELF_POWER.step)}（跟長弓、打帶跑取高的）` },
     arrowRange: { text: v => `射程 +${pct(v)}` },
-    trapPower: { compound: true, ...ELF_POWER, text: () => `陷阱傷害 +${pct(ELF_POWER.step)}` },
+    trapPower: { compound: true, ...TRAP_POWER, text: () => `陷阱傷害 +${pct(TRAP_POWER.step)}` },
     trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
-    trapEvery: { text: v => `放陷阱的間隔 -${pct(v)}` },
     backArrow: { compound: true, ...ELF_POWER, text: () => `移動中射的箭傷害 +${pct(ELF_POWER.step)}（跟長弓、陷阱取高的）` },
     // 長弓幾張多射 1 支（arrowsPerShot）：只在這張剛好跨過去時寫，其他張不寫（不寫「多射 1/4 支」這種看不懂的數字）
     arrowCount: { text: v => { const f = schoolGrowthFlat('arrowCount'), now = arrowsPerShot(f), next = arrowsPerShot(f + v); return next > now ? `每次射 ${now}→${next} 支` : ''; } },
@@ -187,21 +199,22 @@ CLASSES.elf = {
     startCards: [],
     cards: ['Companion'], schools: ['longbow', 'parthian', 'trapper', 'wildfriends', 'soul'], ultSchool: 'longbow',
     schoolLearn: {
-        trapper: { name: '陷阱', icon: 'trapper', text: `邊走邊在腳下放陷阱（最多 ${ELF.trap.max} 個）：爆炸、冰霜、荊棘輪流；射程內有首領時，每 ${TRAP_BOSS_TOSS} 個甩一個到它腳下` },
+        trapper: { name: '陷阱', icon: 'trapper', text: `邊走邊甩陷阱，落地就炸：射程內有首領就全甩首領，沒有就甩最近的怪；爆炸、冰霜、荊棘輪流（射程內沒怪就放在腳下，最多 ${ELF.trap.max} 個）` },
     },
     schoolGrowth: {
         longbow: { arrowPower: true, arrowRange: 0.03, maxHp: 10, arrowCount: 0.25 },
         // 只有一條成長：回頭射再多乘一條「回頭射加成」的話每張等於長兩次（×1.22²），亂選拿七張打帶跑、一張長弓都沒有也打得完最後一隻首領
         parthian: { backArrow: true, maxHp: 10 },
-        // 陷阱派的箭也跟著長：陷阱要怪踩上去才炸，首領不一定走過來，只靠陷阱的話首領波打不完
-        // 陷阱放得多密跟著張數走（原本是「邊走邊放」那張，換成回春藤後陷阱派打不完最後一隻首領）
-        trapper: { trapPower: true, trapArrow: true, trapRadius: 0.04, trapEvery: 0.03, maxHp: 10 },
+        // 箭不跟著長：陷阱改成甩向怪、落地就炸之後，陷阱加箭兩條一起長，局外不點專心陷阱 8 局通關 5 局
+        // 間隔不跟著張數縮：陷阱改成甩的之後數量（多備幾個）、傷害、間隔三條一起疊，局外不點專心陷阱平均撐到第 18 波（長弓 13.5）
+        // 每張加的血跟別派一樣：只加一半時前期血太少，局外不點 24 局有 3 局倒在第 5 波首領
+        trapper: { trapPower: true, trapRadius: 0.04, maxHp: 10 },
         wildfriends: { maxHp: 10 },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         stride: { icon: 'stride', name: '移速', max: 5, per: 0.04, costBase: 30, desc: m => `你的移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
-        trapCount: { icon: 'trapCount', name: '陷阱數量', max: 3, per: 1, costBase: 40, desc: m => `同時可放的陷阱 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
+        trapCount: { icon: 'trapCount', name: '陷阱數量', max: 3, per: 1, costBase: 40, desc: m => `每次多甩 ${m.per} 個陷阱`, total: (m, lv) => `+${m.per * lv}` },
     },
     hero: { imageName: 'elf_archer', baseHealth: ELF.baseHealth, moveSpeed: ELF.moveSpeed },
     attack: (p, dt) => elfShoot(p, dt),
@@ -254,7 +267,7 @@ const GALE_TIME = 8, GALE_MULT = 1.5;
 // movingT：還算「在移動」的剩餘秒數；trapDist：離上一個陷阱走了多遠；elem：元素箭輪到哪一個
 function newElfState() {
     return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, trapDist: 0, traps: [], trapKind: 0, trapsPlaced: 0, elem: 0, rainT: 0, rainTick: 0, rainKills: 0,
-        moonT: 0, beams: [], stampedeT: DEER_CALL.every, deer: [], galeT: 0, rushT: 0, windN: 0, bossToss: 0, lastX: null, lastY: null, mx: 1, my: 0, nets: [], foxfires: [], lureCd: 0 };
+        moonT: 0, beams: [], stampedeT: DEER_CALL.every, deer: [], galeT: 0, rushT: 0, windN: 0, lastX: null, lastY: null, mx: 1, my: 0, nets: [], foxfires: [], lureCd: 0 };
 }
 function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -284,16 +297,19 @@ function elfUpdate(dt) {
     // 陷阱：邊走邊放
     if (e.lastX !== null && moving) e.trapDist += Math.hypot(p.pos.x - e.lastX, p.pos.y - e.lastY);
     e.lastX = p.pos.x; e.lastY = p.pos.y;
-    if (schoolLearned('trapper') && e.trapDist >= ELF.trap.every * (1 - schoolGrowthFlat('trapEvery'))) {
+    if (schoolLearned('trapper') && e.trapDist >= ELF.trap.every) {
         e.trapDist = 0;
-        // 大陷阱：每放幾個出一個大的
+        // 甩向射程內的怪：放在腳下等怪踩的話，首領多半站在遠處丟招不走過來，
+        // 被圍住、停下來閃的時候也踩不到；甩過去的落地就炸，一眼看得懂陷阱炸了誰
         const big = bl('trapBig') && ++e.trapsPlaced % trapBigEvery() === 0;
-        // 射程內有首領時，大陷阱、還有每幾個裡的一個甩到首領腳下：首領多半站在遠處丟招不走過來，只放在腳下的陷阱一個都踩不到
-        // （局外不點時有一成的局第 5 波首領打 238 秒打不完）
+        const n = trapThrows(), targets = nearestMonsters(p.pos, bowRange(), n);
+        // 射程內有首領就全部甩首領：只給首領第一個的話，多備幾個、局外的陷阱數量多甩的全落在小怪身上，
+        // 局外點滿打最後一隻首領跟局外不點差不多慢（8 局全是時間到），傷害調陡又變成局外不點也撐到第 18 波
         const boss = nearestBoss(p.pos, bowRange());
-        const toss = boss && (big || ++e.bossToss % TRAP_BOSS_TOSS === 0);
-        if (toss) placeTrap(boss.pos.x, boss.pos.y, big ? TRAP_BIG.scale : 1, big, p.pos);
-        else placeTrap(p.pos.x, p.pos.y, big ? TRAP_BIG.scale : 1, big);
+        if (boss) targets.splice(0, targets.length, ...Array(n).fill(boss));
+        const scale = big ? TRAP_BIG.scale : 1;
+        if (!targets.length) placeTrap(p.pos.x, p.pos.y, scale, big);
+        else targets.forEach((m, i) => placeTrap(m.pos.x + (i ? randomInRange(-TRAP_SPREAD, TRAP_SPREAD) : 0), m.pos.y + (i ? randomInRange(-TRAP_SPREAD, TRAP_SPREAD) : 0), i === 0 ? scale : 1, i === 0 && big, p.pos, i ? null : m));
     }
     updateTraps(dt);
     // 大招箭雨
@@ -333,7 +349,7 @@ export function bowRange() { return ELF.bow.range * schoolGrowthMult('arrowRange
 // 打帶跑那條是「移動中射的箭」。
 // 打帶跑的加成乘在長弓那條上的話，亂選拿長弓八九張＋打帶跑七張比專心打帶跑還痛（點滿亂選 2/12 過關，每張加成加倍就 9/12）
 function arrowMult(moving) {
-    const other = Math.max(schoolGrowthMult('arrowPower'), schoolGrowthMult('trapArrow'));
+    const other = schoolGrowthMult('arrowPower');
     const run = moving ? schoolGrowthMult('backArrow') : 0;
     return Math.max(other, run);
 }
@@ -523,13 +539,22 @@ class ZapEffect extends TimedEffect {
 
 // ---------- 陷阱 ----------
 const TRAP_KINDS = ['blast', 'slow', 'root'];
-function trapMax() { return ELF.trap.max + blessVal('trapCount') + classMeta('trapCount'); }
-// from：甩出去的起點（大陷阱甩向首領），飛 TRAP_THROW.time 秒落地才會被踩
-function placeTrap(x, y, scale, big = false, from = null) {
+function trapThrows() { return 1 + blessVal('trapCount') + classMeta('trapCount'); }
+// 射程內最近的 n 隻怪，近的排前面
+function nearestMonsters(pos, range, n) {
+    const out = [], rSq = range * range;
+    monsterGrid.forEachInRadius(pos, range, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, pos) <= rSq) out.push(m); });
+    return out.sort((a, b) => distanceSq(a.pos, pos) - distanceSq(b.pos, pos)).slice(0, n);
+}
+// from：甩出去的起點，飛 TRAP_THROW.time 秒落地就炸；target：飛行中跟著牠走，落在牠腳下。
+// 只有放在腳下等怪踩的才算「腳下最多 max 個」
+function placeTrap(x, y, scale, big = false, from = null, target = null) {
     const e = elfState();
-    if (e.traps.length >= trapMax()) e.traps.shift();
+    if (!from && e.traps.filter(t => !t.fly).length >= ELF.trap.max) e.traps.splice(e.traps.findIndex(t => !t.fly), 1);
     const kind = TRAP_KINDS[e.trapKind++ % TRAP_KINDS.length];
-    e.traps.push({ x, y, kind, scale, big, life: ELF.trap.life, lureT: 0, fly: from ? { x: from.x, y: from.y, t: TRAP_THROW.time } : null });
+    const trap = { x, y, kind, scale, big, life: ELF.trap.life, lureT: 0, fly: from ? { x: from.x, y: from.y, t: TRAP_THROW.time, target } : null };
+    e.traps.push(trap);
+    return trap;
 }
 function nearestBoss(pos, range) {
     let best = null, bd = range * range;
@@ -547,22 +572,22 @@ function updateTraps(dt) {
         t.life -= dt;
         if (t.life <= 0) { e.traps.splice(i, 1); continue; }
         if (t.fly) {
+            const tg = t.fly.target;
+            if (tg?.isAlive) { t.x = tg.pos.x; t.y = tg.pos.y; }
             t.fly.t -= dt;
             if (t.fly.t > 0) continue;
-            // 甩過去的就是瞄準首領的：落地當場炸（首領一動，等它踩就踩不到）
+            // 甩過去的落地當場炸（怪一動，等牠踩就踩不到）
             t.fly = null;
-            t.chainT = 0;
+            t.boom = true;
             spawnParticles(t.x, t.y, TRAP_BIG_COLOR, 10, 80, 0.4, 3);
         }
-        // 誘餌：剛放下時把身邊的怪引過來
+        // 誘餌：落地（放下）時把身邊的怪引過來
         if (bl('trapLure') && t.lureT <= 0) {
             t.lureT = 99;
             const lr = LURE_RADIUS + blessVal('trapLure') - LURE_PER;
             monsterGrid.forEachInRadius(t, lr, m => { if (m.isAlive && !(m instanceof BossMonster)) { m.tauntBy = { isAlive: true, pos: { x: t.x, y: t.y }, takeDamage() {} }; m.tauntT = LURE_TIME; } });
         }
-        // 傳說「連環爆破」：被旁邊炸開的陷阱點著的，倒數完就炸，不用等怪踩
-        if (t.chainT !== undefined) { t.chainT -= dt; if (t.chainT > 0) continue; }
-        else if (!monsterGrid.anyWithin(t, T.trigger * t.scale)) continue;
+        if (!t.boom && !monsterGrid.anyWithin(t, T.trigger * t.scale)) continue;
         e.traps.splice(i, 1);
         const r = T.radius * t.scale * schoolGrowthMult('trapRadius'), rSq = r * r;
         const dmg = T.damage * schoolGrowthMult('trapPower') * Math.min(1, t.scale) * (t.big ? TRAP_BIG.mult : 1);
@@ -574,7 +599,14 @@ function updateTraps(dt) {
             afterDelay(trapReach(kind, Math.sqrt(dSq), r), () => {
                 if (!m.isAlive) return;
                 m.takeDamage(kind === 'blast' ? dmg * 1.6 : dmg * 0.6);
-                if (!m.isAlive || m instanceof BossMonster) return;
+                if (m instanceof BossMonster) {
+                    if (kind === 'root' && bl('trapRoot') && m.armor > 0) {
+                        m.shredArmor(dmg * TRAP_ROOT_SHRED * bl('trapRoot'));
+                        spawnParticles(m.pos.x, m.pos.y, TRAP_BIG_COLOR, 10, 100, 0.45, 3);
+                    }
+                    return;
+                }
+                if (!m.isAlive) return;
                 if (kind === 'slow') m.applySlow(T.slow, T.slowTime);
                 if (kind === 'root') m.applySlow(0.95, T.rootTime + blessVal('trapRoot'));
             });
@@ -587,17 +619,17 @@ function updateTraps(dt) {
         }
         if (bl('hunterNet')) castNet(t, r * NET_SCALE);
         if (bl('elemTrap')) elementalTrap(t, r, dmg);
-        if (bl('chainTrap')) for (const o of e.traps) {
-            if (o.chainT !== undefined || distanceSq(o, t) > CHAIN_TRAP_RADIUS * CHAIN_TRAP_RADIUS) continue;
-            o.chainT = CHAIN_TRAP_DELAY;
-            addWorldFx({ kind: 'beam', x: t.x, y: t.y, ...beamTo(t, o), w: 4, life: 0.25, color: TRAP_COLORS.blast });
+        // 傳說「連環爆破」：炸開後再彈一個到圈外最近的怪腳下
+        if (bl('chainTrap') && !t.chained) {
+            const next = nearestMonsters(t, CHAIN_TRAP_RADIUS, Infinity).find(m => distanceSq(m.pos, t) > rSq);
+            if (next) placeTrap(next.pos.x, next.pos.y, 1, false, t, next).chained = true;
         }
         // 獵場：炸開後原地再補一個小的
         if (rareLv('trapper') >= 1 && t.scale >= 1) e.traps.push({ x: t.x, y: t.y, kind: TRAP_KINDS[e.trapKind++ % 3], scale: HUNTGROUND_SCALE, life: T.life, lureT: 99 });
     }
 }
 const TRAP_BIG_COLOR = '#FFD54F';
-// 大陷阱甩向首領：飛幾秒、弧線最高多高、轉幾圈
+// 陷阱甩向怪：飛幾秒、弧線最高多高、轉幾圈
 const TRAP_THROW = { time: 0.4, arc: 60, spins: 1.5 };
 // 獵場（陷阱派稀有）：炸開後原地留的小陷阱多大
 const HUNTGROUND_SCALE = 0.6;
@@ -980,7 +1012,7 @@ function drawElfWorld(ctx) {
     const e = elfState();
     for (const t of e.traps) {
         if (t.fly) {
-            // 飛行中：沿弧線從主角飛到首領腳下、邊飛邊轉，後面拖一道金色殘影
+            // 飛行中：沿弧線從主角飛到怪腳下、邊飛邊轉，後面拖一道金色殘影
             const k = 1 - t.fly.t / TRAP_THROW.time, s = TRAP_SIZE * t.scale;
             const x = t.fly.x + (t.x - t.fly.x) * k, y = t.fly.y + (t.y - t.fly.y) * k - Math.sin(k * Math.PI) * TRAP_THROW.arc;
             ctx.save();
