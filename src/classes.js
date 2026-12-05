@@ -43,14 +43,14 @@ export const UNIT_TYPES = {
 //               修練類職業的戰力全在技能等級上，要比召喚類高）；unitLevelMult()：再乘上的倍率（戰士的軍餉）
 //   update(dt)：每格在主角與召喚物之前跑一次；reset()：開新局、讀檔時清掉職業自己的狀態
 //   heroSpeedMult()／heroDamageTakenMult()：主角移速、受到的傷害倍率；onHeroHurt(lostFrac, source)：主角掉了幾成血、被誰打的（沒有就是 null）；onHeroOverheal(over)：回血補滿之後多出來的量
-//   blockHeroHit(p)：回傳 true 就整下擋掉（亡靈法師的骨盾）；drawHeroOver(ctx, p)：畫在主角上面的東西
+//   blockHeroHit(p, source)：回傳 true 就整下擋掉（亡靈法師的骨盾、刺客的刀幕）；drawHeroOver(ctx, p)：畫在主角上面的東西
 //   drawHero(ctx, player)：畫在主角血條之後（怒氣條之類）
 //   saveExtra()／loadExtra(data)：存檔時多存、讀檔重建召喚物後還原的東西
 //   onRunStart()：開新局（不是讀檔）時跑一次，例如開局就帶的兵
 //   blockBolt(bolt)：射向主角的血彈飛行途中每格問一次，回傳 true 就被擋下（戰士的盾兵）
 //   onUpgrade(type)：兵種升一級之後（跟著主角等級、或寶棺開出來的）
 //   onWaveStart()／onWaveEnd()：每一波開始時、清完時
-//   onBossKill(boss)：打倒首領時；onRelic(relic)：遺跡讀條完成時，回傳 true 就取代預設效果
+//   onBossKill(boss)：打倒首領時；onBossBreak(boss)：首領護甲被打破那一刻；onRelic(relic)：遺跡讀條完成時，回傳 true 就取代預設效果
 //   onOrbCollect(value)：撿到靈魂時（吸血鬼的血珠回血；經驗照算）
 //   soulMult(monster)：這隻怪掉的靈魂倍率；onMonsterKill(monster)：怪死掉時
 //   heroHidden()：主角這一格怪看不到（刺客隱身）；heroAlpha()：主角身體的透明度；drawHeroUnder(ctx, player)：畫在主角身體之前（腳下）

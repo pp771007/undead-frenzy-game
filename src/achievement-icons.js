@@ -367,8 +367,10 @@ Object.assign(ACHV_ICON_BODIES, {
     elf_speed28: `${at(24, 32, 0.9, ARROW(40, '#80cbc4'), 180)}<path d="M44 22 L58 22 M46 32 L60 32 M44 42 L58 42" stroke="${C.sky}" stroke-width="3.5"/>`,
     elf_speed24: `${at(30, 24, 0.8, ARROW(44, '#80cbc4'), 180)}${at(30, 42, 0.8, ARROW(44, '#80cbc4'), 180)}${at(54, 50, 0.5, P.bolt())}`,
     elf_speed20: `<path d="M8 32 C20 10 44 10 56 32 C44 54 20 54 8 32 Z" fill="#b2ebf2"/>${at(32, 32, 0.9, ARROW(48, '#00897b'), 180)}${sparks([[54, 8, 5], [10, 54, 4]], C.white)}`,
-    elf_res_parthian: `${at(40, 32, 1, BOW('#8d6e63'))}${at(24, 32, 0.9, ARROW(40, '#80cbc4'), 180)}<path d="M40 56 C48 52 54 44 56 36" stroke="#80cbc4" stroke-width="3" stroke-dasharray="4 3"/>`,
-    elf_res_longbow: `${at(20, 32, 1.15, BOW())}${at(42, 32, 0.9, ARROW(36))}<circle cx="56" cy="32" r="6" fill="${C.red}" stroke-width="2.5"/>`,
+    // 風行的稀有「穿雲箭」：青弓射出的箭穿過一朵雲、尾巴拖著風
+    elf_res_windrunner: `<path d="M30 30 C26 30 26 22 32 22 C33 16 43 16 44 20 C48 17 56 19 55 24 C60 25 59 31 54 31 Z" fill="#eceff1"/>${at(16, 32, 0.9, BOW('#26c6da'))}${at(36, 30, 0.95, ARROW(50, '#4dd0e1'))}<path d="M6 50 C16 44 24 56 36 48 M14 58 C24 54 32 60 44 56" stroke="#b2ebf2" stroke-width="3"/>`,
+    // 月光的稀有「雙月」：兩彎銀月，各照出一個月光圈
+    elf_res_moonlight: [[20, 14, 0], [44, 22, 1]].map(([x, y, i]) => `<ellipse cx="${x}" cy="${y + 32}" rx="15" ry="5" fill="rgba(179,229,252,0.5)" stroke-width="2.5"/><g transform="translate(${x} ${y}) rotate(${i ? 10 : -20})"><path d="M0 -10 A10 10 0 0 0 0 10 A5.5 10 0 0 1 0 -10 Z" fill="#e1f5fe" stroke-width="2.5"/></g>`).join(''),
     elf_res_trapper: `<ellipse cx="32" cy="48" rx="26" ry="8" fill="#5d4037"/><path d="M8 46 C8 22 56 22 56 46" stroke-width="8"/><path d="M8 46 C8 22 56 22 56 46" stroke="#90a4ae" stroke-width="4"/>${sparks([[32, 12, 6]], '#ff7043')}`,
     elf_res_wildfriends: `<path d="M4 50 L60 50" stroke="#8d6e63" stroke-width="4"/>${[[14, 40], [32, 34], [50, 40]].map(([x, y]) => `<path d="M${x - 8} ${y + 8} L${x - 8} ${y} C${x - 8} ${y - 8} ${x + 8} ${y - 8} ${x + 8} ${y} L${x + 8} ${y + 8} Z" fill="#bcaaa4"/><path d="M${x - 5} ${y - 6} L${x - 9} ${y - 16} M${x + 5} ${y - 6} L${x + 9} ${y - 16}" stroke="#8d6e63" stroke-width="3"/>`).join('')}`,
     elf_backKills: `${at(30, 32, 1, ARROW(50, '#80cbc4'), 180)}${at(54, 22, 0.3, P.skull())}${at(54, 44, 0.3, P.skull())}${at(10, 50, 0.3, P.skull())}`,
