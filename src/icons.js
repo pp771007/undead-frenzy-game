@@ -1550,10 +1550,10 @@ Object.assign(ICON_BODIES, {
     // 刀舞（招式卡、流派）：刺客站在中間，兩把彎刀繞著他轉成一圈旋風
     bladedance: whirlArc(32, 34, 24, 200, 330) + whirlArc(32, 34, 24, 20, 150) + shadeAt(32, 38, 0.72, '#37474f')
         + scimitarOn(32, 34, 24, 330) + scimitarOn(32, 34, 24, 150),
-    // 刀幕：一顆敵人的血彈被彎刀一刀劈成兩半，切口迸出火星
-    bladeScreen: `<path d="M36.9 34.2 A10 10 0 0 1 55.1 25.8 Z" transform="translate(2 -4)" fill="#c62828"/><path d="M36.9 34.2 A10 10 0 0 0 55.1 25.8 Z" transform="translate(-2 4)" fill="#c62828"/>`
-        + `<path d="M42 27 A5 5 0 0 1 50 24" transform="translate(2 -4)" stroke="#ef9a9a" stroke-width="2"/>`
-        + duoStroke('M57 40 L63 42 M58 46 L63 48', '#ef9a9a', 2)
+    // 刀幕：一顆子彈被彎刀一刀劈成兩半，切口迸出火星。子彈畫成鐵灰：這是我方的狀態圖示，戰鬥畫面上紅色只給危險用
+    bladeScreen: `<path d="M36.9 34.2 A10 10 0 0 1 55.1 25.8 Z" transform="translate(2 -4)" fill="#78909c"/><path d="M36.9 34.2 A10 10 0 0 0 55.1 25.8 Z" transform="translate(-2 4)" fill="#78909c"/>`
+        + `<path d="M42 27 A5 5 0 0 1 50 24" transform="translate(2 -4)" stroke="#b0bec5" stroke-width="2"/>`
+        + duoStroke('M57 40 L63 42 M58 46 L63 48', '#b0bec5', 2)
         + duoStroke('M6 50 Q28 38 60 22', '#ffffff', 3.5)
         + `${[[46, 30, 6], [38, 22, 3.5], [54, 38, 3.5]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.4, 4)}" fill="#fff59d" stroke-width="1.6"/>`).join('')}`
         + placeAt(4, 58, -24, scimitarL(30)),
