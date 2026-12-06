@@ -439,7 +439,14 @@ export const ICON_BODIES = {
         + `<path d="M25 20 C24 30 26 40 29 48 M32 16 C31 26 33 38 32 50 M39 20 C40 30 38 40 35 48" stroke="#4e342e" stroke-width="2"/>`
         + `<ellipse cx="36" cy="30" rx="3" ry="4" fill="#5d4037" stroke-width="1.8"/>${shine(24, 22, 2, 4, 20)}`,
     // 巨熊
-    // 熊耳朵的時鐘：化身撐更久
+    // 蠻力：張嘴怒吼的熊頭，眉頭壓低、露出獠牙
+    bearBrute: `<circle cx="13" cy="16" r="8" fill="#8d6e63"/><circle cx="51" cy="16" r="8" fill="#8d6e63"/><circle cx="13" cy="16" r="3.5" fill="#5d4037" stroke="none"/><circle cx="51" cy="16" r="3.5" fill="#5d4037" stroke="none"/>
+        <ellipse cx="32" cy="34" rx="25" ry="23" fill="#8d6e63"/><path d="M16 23 L28 29 M48 23 L36 29" stroke-width="4.5"/>
+        <circle cx="24" cy="32" r="2.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="40" cy="32" r="2.8" fill="${ICON_OUTLINE}" stroke="none"/>
+        <ellipse cx="32" cy="45" rx="15" ry="12" fill="#d7ccc8"/><path d="M21 46 C23 59 41 59 43 46 Z" fill="#3e2723" stroke-width="2.5"/>
+        <path d="M23.5 46.5 L26.5 54 L29.5 46.5 Z M34.5 46.5 L37.5 54 L40.5 46.5 Z" fill="#fff8e1" stroke-width="1.6"/>
+        <ellipse cx="32" cy="40" rx="5.5" ry="3.8" fill="${ICON_OUTLINE}" stroke="none"/>${shine(21, 22, 5, 2.5)}`,
+    // 熊耳朵的時鐘：化身撐更久（局外強化）
     bearTime: `<circle cx="13" cy="15" r="8" fill="#8d6e63"/><circle cx="51" cy="15" r="8" fill="#8d6e63"/><circle cx="32" cy="36" r="24" fill="#8d6e63"/><circle cx="32" cy="36" r="17" fill="#fff3e0"/>
         <path d="M32 24 L32 36 L41 41" stroke-width="4"/>${[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2; return `<circle cx="${(32 + Math.cos(a) * 13).toFixed(1)}" cy="${(36 + Math.sin(a) * 13).toFixed(1)}" r="1.6" fill="#1b1424" stroke="none"/>`; }).join('')}`,
     // 荒野

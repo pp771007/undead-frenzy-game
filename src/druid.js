@@ -161,6 +161,8 @@ const WOLF_LICK = { leave: 0.3, back: 0.9, regen: 0.06, near: 40, leaf: '#C5E1A5
 const BEAR_HUG = { base: 0.4, per: 0.2 };
 // 冬眠：熊掉到 hp 以下倒頭睡 time 秒（不動、受傷 ×taken、睡完回滿），每隻熊每 every 秒（每多一張少 everyPer）一次
 const BEAR_SLEEP = { hp: 0.3, time: 3, taken: 0.2, every: 30, everyPer: 5 };
+// 蠻力每張熊變大幾成（同骷髏的骨刃）
+const BEAR_BRUTE_SCALE = 0.07;
 // 彈種：種子落地後彈向 reach 內最近的另一隻怪，每多一張多彈一次
 const SEED_BOUNCE_REACH = 110;
 // 餓狼：狼咬到血量低於這個比例的小怪直接咬死
@@ -199,7 +201,9 @@ Object.assign(BLESSINGS, {
     wolfMark: { school: 'pack', name: '獵物', max: 4, per: 0.2, desc: b => bl('wolfMark') ? `狼咬獵物的傷害再 +${pct(b.per)}` : `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物：身邊的狼改咬牠，傷害 +${pct(b.per)}`,
         totalDesc: () => `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物，狼咬牠傷害 +${pct(blessVal('wolfMark'))}` },
     bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 4, per: 0.3, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
-    bearTime: { school: 'bear', name: '野性', max: 4, per: 1.5, desc: b => `化身多 ${b.per} 秒` },
+    // 蠻力：巨熊派原本五種卡沒有一張讓熊變強（有的是「野性」化身多幾秒），局外點滿專心巨熊 10 局 4 局在第 19～24 波熊被淹沒、時間到。
+    // 化身就是德魯伊變成熊，拍擊一樣吃這張
+    bearBrute: { school: 'bear', name: '蠻力', compound: true, max: 4, per: 0.3, desc: b => `熊的傷害 +${pct(b.per)}，熊變大（化身也算）` },
     bearCrush: { school: 'bear', name: '碎甲', max: 4, per: 1, desc: b => bl('bearCrush') ? `拍碎的護甲再多這一掌傷害的 ${b.per} 倍` : `熊拍到首領時拍碎護甲，削掉這一掌傷害 ${b.per} 倍的護甲` },
     bearHug: { school: 'bear', name: '熊抱', max: 4, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒（首領不會）`,
         totalDesc: () => `熊拍到的怪被按在地上 ${bearHugTime().toFixed(1)} 秒` },
@@ -643,7 +647,7 @@ function bearSwipe(p, dt) {
     if (d.swipeT > 0) return;
     // 化身就是德魯伊自己變成熊：拍擊跟熊一樣吃巨熊卡的攻擊成長（unitCardMult），不跟著波數長
     const R = bearFormRadius(), rSq = R * R;
-    const dmg = B.damage * unitCardMult('Bear');
+    const dmg = B.damage * unitCardMult('Bear') * (1 + blessVal('bearBrute'));
     let any = false;
     monsterGrid.forEachInRadius(p.pos, R, m => {
         if (!m.isAlive || distanceSq(m.pos, p.pos) > rSq) return;
@@ -665,7 +669,7 @@ function bearFormRadius() { return DRUID.bearForm.radius; }
 
 function useBearForm() {
     const d = druidState(), p = gameState.player, B = DRUID.bearForm;
-    d.bearT = B.duration + blessVal('bearTime') + classMeta('bearTime');
+    d.bearT = B.duration + classMeta('bearTime');
     d.swipeT = 0;
     setHeroImage(p, 'druid_bearform');
     gameState.frenzyTimer = Math.max(gameState.frenzyTimer, d.bearT);
@@ -1375,6 +1379,10 @@ class Beast extends SummonUnit {
         this.maxHealth = Math.round(this.maxHealth * k);
         this.attack *= k;
         this.drawScale = (0.85 + 0.08 * (this.stage || 0)) * (this.king ? RES_KING_SCALE : 1) * (this.pup ? PUP_SCALE : 1);
+        if (this.config.type === 'Bear') {
+            this.attack *= 1 + blessVal('bearBrute');
+            this.drawScale *= 1 + BEAR_BRUTE_SCALE * bl('bearBrute');
+        }
         if (this.pup) { this.tint = PUP_TINT; this.tintStrength = PUP_TINT_STRENGTH; }
         if (this.king) { this.tint = '#FFD54F'; this.tintStrength = 0.35; }
         if (this.spirited) { this.tint = '#B388FF'; this.tintStrength = 0.5; }
