@@ -22,7 +22,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, unitCardMult } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, unitCardMult } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -97,8 +97,11 @@ const FEST_IMBOLC_BEAST = 0.02, FEST_IMBOLC_HERO = 0.006;
 const FEST_BELTANE_DMG = 0.35;
 const FEST_HARVEST_SOULS = 0.3;
 
+// 種子傷害起步低、每張長得陡（同武僧、精靈、盜賊）：亂選拿到十幾張荒野又有狼、橡樹在前面擋，
+// 起步 1、每張 12% 時局外點滿亂選 20 局贏 4 局；改成這樣專心荒野照樣 19/20，亂選 1/20
+const SEED_POWER = { base: 0.75, step: 0.17 };
 Object.assign(GROWTH_KINDS, {
-    seedPower: { compound: true, text: () => `荊棘種子傷害 +${pct(SUMMON_STAT_STEP)}` },
+    seedPower: { compound: true, ...SEED_POWER, text: () => `荊棘種子傷害 +${pct(SEED_POWER.step)}` },
     seedRadius: { text: v => `種子範圍 +${pct(v)}` },
     acornReach: { text: v => `橡實掉落範圍 +${pct(v)}` },
 });
@@ -261,8 +264,9 @@ CLASSES.druid = {
     startCards: [],
     // 化身（變成巨熊）是巨熊派的招式卡；巨熊第一張普通卡學會熊
     cards: ['SacredOak', 'Wolf', 'Bear'], schools: ['grove', 'pack', 'bear', 'wild', 'soul'], ultSchool: 'bear',
-    // 荒野練的是德魯伊自己的種子：傷害乘上去、範圍變大、最大血量加上去（不帶兵的流派，同刺客三派）
-    schoolGrowth: { wild: { seedPower: true, seedRadius: 0.05, maxHp: 10 }, grove: { acornReach: 0.03 } },
+    // 荒野練的是德魯伊自己的種子：傷害乘上去、範圍變大。不加血：每張 +10 血時亂選贏的局全是荒野拿得多、
+    // 血量是輸的局的 1.4 倍（狼、橡樹在前面擋，主角只要夠厚就撐到最後），拿掉後亂選 20 局 4 → 1
+    schoolGrowth: { wild: { seedPower: true, seedRadius: 0.05 }, grove: { acornReach: 0.03 } },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         bearTime: { icon: 'bearTime', name: '巨熊化身時間', max: 3, per: 1, costBase: 35, desc: m => `巨熊化身 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
