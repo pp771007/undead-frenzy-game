@@ -146,7 +146,8 @@ export class BossMonster extends Monster {
     takeDamage(amount) {
         if (!this.isAlive || this.invulnerable) return;
         if (this.armor > 0) {
-            const a = Math.min(amount, this.armor, this.armorBudget);
+            // 護甲跟血一樣吃局外全軍傷害與盾陣（dealtDamage），不然局外點滿對護甲一點用都沒有
+            const a = Math.min(this.dealtDamage(amount), this.armor, this.armorBudget);
             this.armor -= a;
             this.armorBudget -= a;
             if (this.blockFxT <= 0) {
@@ -170,7 +171,7 @@ export class BossMonster extends Monster {
     // 屍爆這類「直接削護甲」：不吃每秒上限（armorBudget）
     shredArmor(amount) {
         if (!this.isAlive || this.invulnerable || this.armor <= 0) return;
-        this.armor -= amount;
+        this.armor -= this.dealtDamage(amount);
         spawnParticles(this.pos.x, this.pos.y - this.radius * 0.5, BOSS_ARMOR_COLOR, 4, 90, 0.35, 2.5);
         if (this.armor <= 0.5) this.breakArmor();
     }
