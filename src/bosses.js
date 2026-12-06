@@ -12,7 +12,7 @@ import { RaisedSkeletonMonster } from './foes.js';
 import { POISON_LIGHT } from './hazards.js';
 import { BasicMeleeMonster, BloaterMonster, FastMeleeMonster, Monster } from './monsters.js';
 import { BOLT_STYLES } from './projectiles.js';
-import { OVERTIME_COLOR, heroPenaltyScale, overtimeMult, warnHero } from './units.js';
+import { OVERTIME_COLOR, heroHit, overtimeMult, warnHero } from './units.js';
 import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
 import { showBanner } from './relics.js';
 import { runMods } from './rules.js';
@@ -447,7 +447,7 @@ function fireBossMark(m) {
         if (s.isAlive && !cast.hit.has(s) && bossMarkHits(m, s.pos)) { cast.hit.add(s); s.takeDamage(m.dmg * BOSS_SUMMON_HIT); }
     });
     const p = gameState.player;
-    if (p && p.isAlive && !cast.hit.has(p) && bossMarkHits(m, p.pos)) { cast.hit.add(p); p.takeDamage(p.maxHealth * m.hp * heroPenaltyScale(), m.source); }
+    if (p && p.isAlive && !cast.hit.has(p) && bossMarkHits(m, p.pos)) { cast.hit.add(p); p.takeDamage(heroHit(m.hp), m.source); }
     const color = m.color;
     if (m.shape === 'line') {
         addWorldFx({ kind: 'beam', x: m.x, y: m.y, dx: m.dx, dy: m.dy, len: m.len, w: m.w, life: 0.35, color });

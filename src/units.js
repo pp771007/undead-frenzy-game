@@ -1,5 +1,5 @@
 // 主角與召喚物：主角的移動、受傷、射擊；召喚物的跟隨、找目標、推開、攻擊；亡靈法師的骷髏、眼魔、怨靈
-import { CONFIG } from './config.js';
+import { CONFIG, designWave } from './config.js';
 import { frameNo, gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { ctx, inView, view } from './view.js';
@@ -38,7 +38,6 @@ export const MELEE_HERO_HIT_RATIO = 0.2;
 // 詛咒的「怪物攻擊 +X%」「主角血量 -X%」也要作用在上面兩個上限上：
 // 上限固定時，後期怪物攻擊早就超過上限，+30% 乘上去還是被壓回 20%；主角血量少三成，上限（最大血量的 20%）也跟著小三成，
 // 一樣被咬 5 下才倒 —— 兩種代價後期都等於沒有。所以上限 × 怪物攻擊倍率 ÷ 主角血量倍率（例：血債 20% → 26%，約 4 下倒）。
-// 刺客、首領大招、血瞳、蝙蝠、屍蟲、毒池對主角是「最大生命的固定比例」，原本兩種懲罰都碰不到（主角主要就是被這些打死的），也乘同一個倍率（heroPenaltyScale）。
 // 疊太多時封頂在 HERO_HIT_CAP_MAX，不會一下就倒
 export const HERO_HIT_CAP_MAX = { melee: 0.35, any: 0.6 };
 // 招式瞄準主角時響預警音：pos/radius 給了就只在主角站在範圍裡時響（打大軍不吵）
@@ -52,6 +51,14 @@ export function heroPenaltyScale() {
     const m = runMods();
     return m.atkMult / m.mageHpMult;
 }
+// 「追得到人的」那些（首領招式、血瞳的血彈、刺客紅圈、蝙蝠、屍蟲、毒池）對主角扣固定血量：職業的基礎血量 × ratio，
+// 局外不點時跟扣最大血量的 ratio 一樣，局外的主角血量、流派加的血擋得住它們。
+// 以前扣的是最大血量的 ratio，局外血量對它們完全沒用：帶兵、放風箏的主角只會被這些打到，局外點滿跟不點只差復活一次，
+// 怪物後段加壓提早、兵綁在主角身邊、追人的怪加三倍，量出來都只壓到局外點滿（2026-12-06）
+export function heroHit(ratio) { return classDef().hero.baseHealth * ratio * runMods().atkMult * heroHitRamp(); }
+// 隨波數變大：第 16 波（設計波數）起每波 +8%，第 25 波約 ×1.7 —— 後段局外點滿的血（×4.9）才不會讓這些招式變成搔癢
+const HERO_HIT_RAMP = { from: 16, per: 0.08 };
+function heroHitRamp() { return 1 + HERO_HIT_RAMP.per * Math.max(0, designWave(gameState.currentWave) - HERO_HIT_RAMP.from); }
 export function heroHitCap(ratio, max) {
     return Math.min(max, ratio * heroPenaltyScale());
 }

@@ -8,7 +8,7 @@ import { summonGrid } from './spatial.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { getPoisonGlow } from './foes.js';
-import { heroPenaltyScale } from './units.js';
+import { heroHit } from './units.js';
 
 // 毒的顏色一律用綠色（大家一看就懂是毒），投手本體是紫色，兩者靠那條拋物線連在一起
 const POISON_DARK = '#33691E';
@@ -34,7 +34,7 @@ export function updateHazards(deltaTime) {
         const rSq = h.r * h.r;
         summonGrid.forEachInRadius(h, h.r, s => { if (s.isAlive && distanceSq(h, s.pos) <= rSq) s.takeDamage(h.dmg); });
         if (p && p.isAlive && distanceSq(h, p.pos) <= rSq) {
-            p.takeDamage(p.maxHealth * c.puddlePlayerHpRatio * heroPenaltyScale(), h.source);
+            p.takeDamage(heroHit(c.puddlePlayerHpRatio), h.source);
             spawnFloatText(p.pos.x, p.pos.y - 30, hazardStyle(h).hurtText, hazardStyle(h).light, 13, 0.6);
         }
     }
