@@ -205,8 +205,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物，狼咬牠傷害 +${pct(blessVal('wolfMark'))}` },
     bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 4, per: 0.3, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
     // 蠻力：巨熊派原本五種卡沒有一張讓熊變強（有的是「野性」化身多幾秒），局外點滿專心巨熊 10 局 4 局在第 19～24 波熊被淹沒、時間到。
-    // 化身就是德魯伊變成熊，拍擊一樣吃這張
-    bearBrute: { school: 'bear', name: '蠻力', compound: true, max: 4, per: 0.3, desc: b => `熊的傷害 +${pct(b.per)}，熊變大（化身也算）` },
+    // 化身就是德魯伊變成熊，拍擊一樣吃這張。每張 30% 時局外不點專心巨熊有一局過關（平均 15～17 波），20% 時點滿專心照樣 10/10
+    bearBrute: { school: 'bear', name: '蠻力', compound: true, max: 4, per: 0.2, desc: b => `熊的傷害 +${pct(b.per)}，熊變大（化身也算）` },
     bearCrush: { school: 'bear', name: '碎甲', max: 4, per: 1, desc: b => bl('bearCrush') ? `拍碎的護甲再多這一掌傷害的 ${b.per} 倍` : `熊拍到首領時拍碎護甲，削掉這一掌傷害 ${b.per} 倍的護甲` },
     bearHug: { school: 'bear', name: '熊抱', max: 4, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒（首領不會）`,
         totalDesc: () => `熊拍到的怪被按在地上 ${bearHugTime().toFixed(1)} 秒` },
