@@ -29,13 +29,15 @@ import { getGlowSprite } from './sprites.js';
 //   護甲：首領身上一圈金光，護甲在時完全不掉血，跟血一樣吃局外全軍傷害（dealtDamage）。
 //         不設每秒最多削多少：有上限時火力過了門檻，打多久就固定（約 50 秒），局外點滿跟不點打起來一樣快（2026-12-06 拿掉）
 //   索命倒數：見 BOSS_REAP
-//   破防：護甲打光 → 首領暈 breakTime 秒、受到的傷害 ×breakMult（放大招的時候）；沒趁機打到下一階段的話護甲長回 regrow
+//   破防：護甲打光 → 首領暈 breakTime 秒、受到的傷害 ×breakMult（放大招的時候）；之後這一階段護甲不再長回來，換階段才全長回來。
+//         以前暈完沒打到下一階段護甲就長回 6 成：火力少一半，打首領的時間不是多一倍而是多三四倍（每輪都得重削一次護甲、只剩 5 秒打血），
+//         打得慢的流派在索命倒數內永遠打不完（2026-12-06 拿掉）
 //   三階段：血打到 phases 的門檻就停住（破防再猛也一次只能打掉一階），換階段時怒吼震開大軍、叫出一批小怪、變強，護甲全長回來；
 //           第二階段起多出新招（config.moves 裡 phase2: true 的）；每換一階段，出招、兩招之間的空檔、彈幕都照 BOSS_PHASE_PACE 加快
 //   彈幕：兩招之間（走路、等下一招、收招站著）一直放自己的彈幕（config.barrage），只打主角、飛過大軍，所以不會跟大招疊在一起把大軍打光
 // 弱的玩家也照樣打得完：護甲量跟著首領血量（armorFrac），破防時 ×1.5 傷害；只是要多打幾輪
 export const BOSS_FIGHT = {
-    armorFrac: 0.25, breakTime: 5, breakMult: 1.5, regrow: 0.6,
+    armorFrac: 0.25, breakTime: 5, breakMult: 1.5,
     phases: [2 / 3, 1 / 3], transitionTime: 1.6, roarRadius: 170, roarPush: 70, adds: [6, 10], phaseBuff: 1.15,
     introTime: 2.6, introSlowmo: 0.2,
 };
@@ -138,11 +140,6 @@ export class BossMonster extends Monster {
         if (this.breakT > 0) {
             this.breakT -= deltaTime;
             this.tickFlash(deltaTime);
-            if (this.breakT <= 0) {
-                this.armor = this.armorMax * BOSS_FIGHT.regrow;
-                spawnParticles(this.pos.x, this.pos.y, BOSS_ARMOR_COLOR, 18, 90, 0.5, 3);
-                spawnFloatText(this.pos.x, this.pos.y - 50, '護甲恢復', BOSS_ARMOR_COLOR, 15, 1.1, 'bossArmor');
-            }
             return true;
         }
         return false;
