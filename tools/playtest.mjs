@@ -402,7 +402,9 @@ await page.evaluate(() => {
                             if (pile && pw >= BOT_PILE_WORTH * xpToNext(gameState.heroLevel)) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
                         }
                     }
-                    const vampMain = runClass() === 'vampire' ? (B.focus || VAMP_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    // 只照已經學會的流派走（同戰士、武僧）：專心夜族還沒抽到就往怪堆衝的話，局外不點第 4～6 波被圍死
+                    const vampBest = VAMP_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a);
+                    const vampMain = runClass() !== 'vampire' ? null : B.focus && schoolLearned(B.focus) ? B.focus : schoolLearned(vampBest) ? vampBest : null;
                     if (VAMP_DIVE[vampMain] && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (gameState.vamp.moonT > 0 || p.currentHealth > p.maxHealth * BOT_DIVE_HP)) {
                         const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
                         if (nm) { if (nd > BOT_VAMP_HOLD + (nm.radius || 0)) { hx = (nm.pos.x - p.pos.x) / (nd || 1); hy = (nm.pos.y - p.pos.y) / (nd || 1); } else hold = true; }
