@@ -157,14 +157,22 @@ export class Player extends GameObject {
         if (cls.blockHeroHit && cls.blockHeroHit(this, source)) return;
         if (cls.heroDamageTakenMult) amount *= cls.heroDamageTakenMult();
         if (gameState.wardTimer > 0) amount *= ALTAR_EFFECTS.ward.mult;
+        this.loseHealth(amount, source, true);
+    }
+    // 抽血（首領的索命倒數）：不是被打中，閃避、減傷、金鐘、復活後的護身都擋不住，也不觸發被打中的反應（斷連擊、借力）。
+    // 擋得住的話，減傷疊得夠厚的打法（硬功、吸血）可以一直拖下去，倒數就沒有意義
+    drain(amount, source) {
+        if (this.isAlive) this.loseHealth(amount, source, false);
+    }
+    loseHealth(amount, source, hit) {
+        const cls = classDef();
         const lost = Math.min(amount, this.maxHealth * heroHitCap(PLAYER_MAX_HIT_RATIO, HERO_HIT_CAP_MAX.any), this.currentHealth);
         this.currentHealth -= lost;
-        if (cls.onHeroHurt && lost > 0) cls.onHeroHurt(lost / this.maxHealth, source);
+        if (hit && cls.onHeroHurt && lost > 0) cls.onHeroHurt(lost / this.maxHealth, source);
         this.currentHealth = Math.max(0, Math.round(this.currentHealth));
         if (lost > 0) recordHeroHit(lost / this.maxHealth, source, this.currentHealth / this.maxHealth);
         const run = gameState.run;
-        run.hits++;
-        run.flags.waveHit = true;
+        if (hit) { run.hits++; run.flags.waveHit = true; }
         run.minHp = Math.min(run.minHp, this.currentHealth / this.maxHealth);
         this.hitFlash = CONFIG.visuals.hitFlashDuration;
         gameState.hurtFlash = CONFIG.visuals.hurtFlashDuration;
