@@ -175,7 +175,7 @@ Object.assign(BLESSINGS, {
     bladeFling: { school: 'bladedance', name: '飛旋', max: 5, per: BLADE_FLING.per, desc: b => bl('bladeFling') ? `多甩 ${b.per} 把` : `旋風每轉一圈往外甩出 ${b.per} 把飛刀（貫穿）`,
         totalDesc: () => `旋風每轉一圈甩出 ${blessVal('bladeFling')} 把飛刀` },
     // ---- 袖箭：停一停、走一步（招式卡是袖箭） ----
-    // 釘甲：齊射是一陣一陣的爆發，打在護甲上會被每秒上限吃掉大半，破甲要靠這張（同透甲、蝕甲：直接削，不吃上限）
+    // 釘甲：齊射打中首領時順便削護甲（同透甲、蝕甲：直接削）
     // 削護甲是特性（只看得到結果），做成這張卡、不天生（balance.md 第六節第 7 條）：天生削 0.5～1.2 倍量過也沒讓局外不點的首領戰變短
     sleevePin: { school: 'sleevebow', name: '釘甲', max: 3, per: 0.8, desc: b => bl('sleevePin') ? `每支再多削袖箭傷害的 ${b.per} 倍` : `射中首領的袖箭釘在護甲上，削掉袖箭傷害 ${b.per} 倍的護甲` },
     sleevePierce: { school: 'sleevebow', name: '強弩', max: 4, per: 1, desc: b => `袖箭多穿透 ${b.per} 隻` },

@@ -682,8 +682,7 @@ function updateBulldoze(p, moving) {
 }
 const BULL_GLOW_TIME = 0.3;
 // 首領不吃暈：每暈一秒換成多挨一次 hit 的傷害（同打飛：控制類的卡打首領才不會是空的）
-// 首領暈不住，改成震裂護甲（不吃每秒上限）：原本是多挨一下傷害，打在護甲上被每秒上限吃掉，
-// 專心硬功撐到最終首領卻打不完（自動遊玩 16 局有 5 局倒在第 25 波首領）
+// 首領暈不住，改成震裂護甲：控制類的卡打首領才不會是空的
 function stunMonster(m, t, hit) {
     if (isBoss(m)) {
         if (m.armor > 0) {
@@ -880,7 +879,7 @@ function qiSwirl(dt, p) {
 
 // 虎嘯：連擊每滿一段大吼一聲，身邊的怪暈住（首領不會）；第一道聲波推到牠那裡才定住
 function tigerRoar(p) {
-    // 首領暈不住，吼聲震裂護甲（同千斤墜）：外功的拳又快又小，打在護甲上全被每秒上限吃掉，專心外功最終首領打不完（16 局有 2 局拖到時間到）
+    // 首領暈不住，吼聲震裂護甲（同千斤墜）
     const rSq = TIGER_ROAR_RADIUS * TIGER_ROAR_RADIUS, stun = blessVal('tigerRoar'), hit = fistDamage() * comboMult() * TIGER_ROAR_BOSS_HIT;
     monsterGrid.forEachInRadius(p.pos, TIGER_ROAR_RADIUS, m => {
         const dSq = distanceSq(m.pos, p.pos);

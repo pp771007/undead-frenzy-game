@@ -89,7 +89,7 @@ const ELEM_ORDER = ['fire', 'ice', 'thunder'];
 
 // ---- 陷阱：每「停下來一次」佈一次。站著不動不會一直佈：走了 rearm 以上、再停 settle 秒才算停下來一次 ----
 const TRAP_STOP = { settle: 0.25, rearm: 60 };
-// 捕獸夾（招式卡）：放在腳下，怪踩到（trigger 內）就夾住：挨 damage、定住 hold 秒。首領夾不住，改咬掉 damage × bossShred 的護甲（不吃護甲每秒上限）。
+// 捕獸夾（招式卡）：放在腳下，怪踩到（trigger 內）就夾住：挨 damage、定住 hold 秒。首領夾不住，改咬掉 damage × bossShred 的護甲。
 // life 秒沒人踩就收掉（最後 fade 秒變淡）。好幾個一起放時散開（不然疊成一個看不出來）
 const BEAR_TRAP = { trigger: 20, damage: 60, hold: 2, bossShred: 1, life: 25, fade: 2, size: 34, spread: 22 };
 // 爆裂松果：往射程內怪最擠的地方丟（有首領就丟首領），每張多丟一顆；飛 flight 秒落地炸開 radius。好幾顆時在落點附近散開 spread

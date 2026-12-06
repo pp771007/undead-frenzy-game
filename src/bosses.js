@@ -14,7 +14,7 @@ import { BasicMeleeMonster, BloaterMonster, FastMeleeMonster, Monster } from './
 import { BOLT_STYLES } from './projectiles.js';
 import { OVERTIME_COLOR, heroHit, overtimeMult, warnHero } from './units.js';
 import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
-import { showBanner } from './relics.js';
+import { introduceOnce, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getVisualEffectFromPool } from './classes.js';
 import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, stats } from './meta.js';
@@ -26,22 +26,27 @@ import { getGlowSprite } from './sprites.js';
 // 原本首領只是血比較多的怪：後期火力成倍成長，第 10、20 波首領 4～15 秒、亡靈王 1 秒多就倒（自動遊玩量的），完全沒有打首領的感覺。
 // 參考 Hades（護甲條打破才吃傷害、破了會硬直）、Halls of Torment／HoloCure（登場演出、畫面上方大血條、分階段）：
 //   登場：小怪清光後從天而降（updateBossEntrance），落地後畫面上下壓黑邊、時間變慢、鏡頭帶到首領身上報名字，首領這段時間不動也不受傷
-//   護甲：首領身上一圈金光，護甲在時完全不掉血；護甲每秒最多被削 armorMax / armorMinTime（火力再強也要打 armorMinTime 秒，大招一下打不穿）。
-//         上限是一個桶子：每秒裝進那麼多、最多存 burstFrac 秒的量，一下打進來的超過桶裡的就削不到。
-//         桶子要裝得下一陣一陣打的招式一輪的量（袖箭停 1.2 秒射一輪）：只存 0.3 秒時袖箭一輪八成被吃掉，
-//         局外不點專心袖箭 12 局 3 局倒在第一隻首領；存 1.5 秒也只削得掉三成護甲，大招照樣一下打不穿、最少照樣要打 armorMinTime 秒
+//   護甲：首領身上一圈金光，護甲在時完全不掉血，跟血一樣吃局外全軍傷害（dealtDamage）。
+//         不設每秒最多削多少：有上限時火力過了門檻，打多久就固定（約 50 秒），局外點滿跟不點打起來一樣快（2026-12-06 拿掉）
+//   索命倒數：見 BOSS_REAP
 //   破防：護甲打光 → 首領暈 breakTime 秒、受到的傷害 ×breakMult（放大招的時候）；沒趁機打到下一階段的話護甲長回 regrow
 //   三階段：血打到 phases 的門檻就停住（破防再猛也一次只能打掉一階），換階段時怒吼震開大軍、叫出一批小怪、變強，護甲全長回來；
 //           第二階段起多出新招（config.moves 裡 phase2: true 的）；每換一階段，出招、兩招之間的空檔、彈幕都照 BOSS_PHASE_PACE 加快
 //   彈幕：兩招之間（走路、等下一招、收招站著）一直放自己的彈幕（config.barrage），只打主角、飛過大軍，所以不會跟大招疊在一起把大軍打光
 // 弱的玩家也照樣打得完：護甲量跟著首領血量（armorFrac），破防時 ×1.5 傷害；只是要多打幾輪
 export const BOSS_FIGHT = {
-    armorFrac: 0.25, armorMinTime: 5, burstFrac: 1.5, breakTime: 5, breakMult: 1.5, regrow: 0.6,
+    armorFrac: 0.25, breakTime: 5, breakMult: 1.5, regrow: 0.6,
     phases: [2 / 3, 1 / 3], transitionTime: 1.6, roarRadius: 170, roarPush: 70, adds: [6, 10], phaseBuff: 1.15,
     introTime: 2.6, introSlowmo: 0.2,
 };
+// 索命倒數：每隻首領落地後 time 秒內沒打倒，就開始把主角的血抽過去（主角身上一串血滴飛向首領），每 tick 秒扣 heroHit(drain)，躲不掉，越久扣越多。
+// 叫「索命」不叫「狂暴」：首領本身沒變強，是你一直掉血；「狂暴」已經是我方大軍的狀態（戰鼓祭壇、新星）
+// 打多快看火力（首領血量照 BOSS_TIER_HP）：局外點滿的時間內打得完，不點的打不完。
+// 沒有的話機器人幾乎躲掉每一招，帶兵、放風箏的打法局外不點撐到第 20 波（2026-12-06）
+export const BOSS_REAP = { time: 60, tick: 0.5, drain: 0.05, drainRamp: 5 };
 export const BOSS_ARMOR_COLOR = '#FFD54F';
 export const BOSS_BREAK_COLOR = '#80DEEA';
+export const BOSS_REAP_COLOR = '#FF1744';
 const BOSS_PHASE_NAMES = ['', '第二階段', '最終階段'];
 // 出招節奏：一次只出一招，每招都是「前搖（身上發光、地上畫預警）→ 出招 → 收招」，收招時站著不動，是反擊的空檔。
 // 好幾招同時壓上來的話，看得到預警也閃不掉（各招各自計時時死靈法師的大軍在第 10 波首領被一口氣打光）
@@ -52,7 +57,8 @@ const BOSS_FIRST_CD = 0.5;
 const BOSS_TIER_HIT = [0.7, 0.85, 1];
 // 血量也照第幾隻首領打折：第一隻要拿來學怎麼打，不是比耐心。開局卡少的打法（只走死靈術、手上沒有多射的卡）
 // 不打折時第一隻要打兩分多鐘（自動遊玩、局外點滿；走骷髏約 40 秒）
-const BOSS_TIER_HP = [0.75, 0.9, 1];
+// 第三隻起要擋住局外不點的帶兵派（倒數內打不完），又要讓局外點滿打首領最慢的流派打得完
+const BOSS_TIER_HP = [0.35, 0.6, 80, 3, 1];
 const BOSS_AIM_LEN = 150;            // 彈幕前搖時畫出來的彈道線多長
 const BOSS_FINAL_PHASE = 3;
 // 第 1、2、3 階段的節奏倍率：招式冷卻、兩招之間的空檔、彈幕間隔都除以它
@@ -67,12 +73,13 @@ export class BossMonster extends Monster {
         super(x, y, config, waveNumber, false);
         this.tier = Math.max(1, Math.floor(waveNumber / CONFIG.wave.bossEvery));
         this.maxHealth = this.currentHealth = Math.round(this.maxHealth * runMods().bossHpMult * (1 + BOSS_HP_PER_TIER * this.tier) * BOSS_TIER_HP[Math.min(this.tier, BOSS_TIER_HP.length) - 1]);
+        this.fightT = 0;
+        this.drainT = 0;
         this.attack *= 1 + BOSS_ATK_PER_TIER * this.tier;
         this.spawnedAt = worldTime;
         this.phase = 1;
         this.armorMax = this.maxHealth * BOSS_FIGHT.armorFrac;
         this.armor = this.armorMax;
-        this.armorBudget = 0;
         this.breakT = 0;
         this.transT = 0;
         this.introPending = true;
@@ -92,7 +99,6 @@ export class BossMonster extends Monster {
     // 第二階段起多出新招；每一階段節奏都更快（換階段本身另外加攻擊與移速，見 nextPhase）
     get enraged() { return this.phase >= 2; }
     get pace() { return BOSS_PHASE_PACE[Math.min(this.phase, BOSS_PHASE_PACE.length) - 1]; }
-    get armorRate() { return this.armorMax / BOSS_FIGHT.armorMinTime; }
     playerHit(ratio) { return ratio * BOSS_TIER_HIT[Math.min(this.tier, BOSS_TIER_HIT.length) - 1]; }
     playerWithin(p, r) { return p.isAlive && distanceSq(this.pos, p.pos) <= r * r; }
     playerBeyond(p, r) { return p.isAlive && distanceSq(this.pos, p.pos) >= r * r; }
@@ -121,12 +127,12 @@ export class BossMonster extends Monster {
             startBossIntro(this);
         }
         if (gameState.bossIntro && gameState.bossIntro.boss === this) { this.tickFlash(deltaTime); return true; }
-        this.armorBudget = Math.min(this.armorBudget + this.armorRate * deltaTime, this.armorRate * BOSS_FIGHT.burstFrac);
+        this.tickReap(deltaTime);
         this.blockFxT -= deltaTime;
         if (this.transT > 0) {
             this.transT -= deltaTime;
             this.tickFlash(deltaTime);
-            if (this.transT <= 0) { this.armor = this.armorMax; this.armorBudget = 0; }
+            if (this.transT <= 0) this.armor = this.armorMax;
             return true;
         }
         if (this.breakT > 0) {
@@ -134,7 +140,6 @@ export class BossMonster extends Monster {
             this.tickFlash(deltaTime);
             if (this.breakT <= 0) {
                 this.armor = this.armorMax * BOSS_FIGHT.regrow;
-                this.armorBudget = 0;
                 spawnParticles(this.pos.x, this.pos.y, BOSS_ARMOR_COLOR, 18, 90, 0.5, 3);
                 spawnFloatText(this.pos.x, this.pos.y - 50, '護甲恢復', BOSS_ARMOR_COLOR, 15, 1.1, 'bossArmor');
             }
@@ -142,14 +147,30 @@ export class BossMonster extends Monster {
         }
         return false;
     }
+    get reapLeft() { return Math.max(0, BOSS_REAP.time - this.fightT); }
+    get reaping() { return this.fightT >= BOSS_REAP.time; }
+    tickReap(dt) {
+        const was = this.reaping;
+        this.fightT += dt;
+        introduceOnce('bossReap', '索命倒數', '倒數結束前沒打倒，首領開始抽你的血，越拖越多', BOSS_REAP_COLOR, 'bossReap');
+        if (!this.reaping) return;
+        if (!was) {
+            spawnFloatText(this.pos.x, this.pos.y - 70, '索命！', BOSS_REAP_COLOR, 26, 1.8, 'bossReap');
+            addShake(12);
+            Sfx.play('boss');
+        }
+        const p = gameState.player;
+        if ((this.drainT -= dt) > 0 || !p || !p.isAlive) return;
+        this.drainT = BOSS_REAP.tick;
+        // 越久扣越多（每 drainRamp 秒多一份）：靠回血、加血撐住的也一定會倒，不會變成「時間到了也照打」
+        p.takeDamage(heroHit(BOSS_REAP.drain) * (1 + (this.fightT - BOSS_REAP.time) / BOSS_REAP.drainRamp), this);
+    }
     get invulnerable() { return this.airborne || this.transT > 0 || !!(gameState.bossIntro && gameState.bossIntro.boss === this); }
     takeDamage(amount) {
         if (!this.isAlive || this.invulnerable) return;
         if (this.armor > 0) {
             // 護甲跟血一樣吃局外全軍傷害與盾陣（dealtDamage），不然局外點滿對護甲一點用都沒有
-            const a = Math.min(this.dealtDamage(amount), this.armor, this.armorBudget);
-            this.armor -= a;
-            this.armorBudget -= a;
+            this.armor -= Math.min(this.dealtDamage(amount), this.armor);
             if (this.blockFxT <= 0) {
                 this.blockFxT = 0.12;
                 spawnParticles(this.pos.x + randomInRange(-this.radius, this.radius), this.pos.y - this.radius * 0.5, BOSS_ARMOR_COLOR, 2, 70, 0.3, 2);
@@ -168,7 +189,7 @@ export class BossMonster extends Monster {
         }
         super.takeDamage(amount);
     }
-    // 屍爆這類「直接削護甲」：不吃每秒上限（armorBudget）
+    // 屍爆這類「直接削護甲」：一下削掉 amount（吃全軍傷害）
     shredArmor(amount) {
         if (!this.isAlive || this.invulnerable || this.armor <= 0) return;
         this.armor -= this.dealtDamage(amount);

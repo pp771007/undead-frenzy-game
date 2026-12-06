@@ -882,6 +882,14 @@ export const ICON_BODIES = {
         <path d="M35 6 C48 8 57 19 57 32 C57 45 48 56 35 58 L39 46 L33 36 L40 24 Z" fill="#ffd54f"/>
         <path d="M32 4 L27 22 L35 33 L28 46 L32 60" stroke="#80deea" stroke-width="4"/>
         ${[[12, 12], [54, 14], [50, 54]].map(([x, y]) => `<path d="${starPath(x, y, 6, 2.5, 4)}" fill="#e0f7fa" stroke-width="2"/>`).join('')}`,
+    // 首領的索命倒數（時間到首領抽主角的血）：頂上長出首領的彎角的沙漏，血紅的沙快漏光了
+    bossReap: `<path d="M16 11 C6 13 1 7 2 1 C6 6 11 5 18 5 Z" fill="#d7ccc8" stroke-width="3"/><path d="M48 11 C58 13 63 7 62 1 C58 6 53 5 46 5 Z" fill="#d7ccc8" stroke-width="3"/>`
+        + `<path d="M15 15 L49 15 C49 27 37 30 35 32 C37 34 49 37 49 49 L15 49 C15 37 27 34 29 32 C27 30 15 27 15 15 Z" fill="#e1f5fe" stroke-width="3"/>`
+        + `<path d="M25 22 L39 22 C37 26 34 28 32 29.5 C30 28 27 26 25 22 Z" fill="#ff1744" stroke-width="2"/>`
+        + `<path d="M32 31 L32 44" stroke="#ff1744" stroke-width="2.5"/>`
+        + `<path d="M20 48 C22 41 28 38 32 38 C36 38 42 41 44 48 Z" fill="#ff1744" stroke-width="2"/>`
+        + `<rect x="7" y="8" width="50" height="8" rx="3" fill="#a1887f"/><rect x="7" y="48" width="50" height="8" rx="3" fill="#a1887f"/>`
+        + shine(23, 38, 2, 4, 20),
     // 首領換階段（怒吼、變強、叫小怪）：紫色的三道爪痕上一個往上的箭頭
     bossPhase: duoStroke('M12 52 L26 14', '#ce93d8', 6) + duoStroke('M26 56 L40 18', '#ce93d8', 6) + duoStroke('M40 58 L52 26', '#ce93d8', 6)
         + `<path d="M48 4 L60 18 L53 18 L53 28 L43 28 L43 18 L36 18 Z" fill="#f3e5f5" stroke-width="2.5"/>`,
