@@ -257,7 +257,9 @@ await page.evaluate(() => {
                 // 照分數挑的話通用卡（磁鐵、收魂）分數比沒學的流派高，局外不點的戰士拿了三張通用卡、第 2 波就被打死
                 const C = CLASSES[runClass()];
                 const noSchool = C.cardGrowth && !C.schools.some(s => s !== ARMY_SCHOOL && schoolLearned(s));
-                const firstSkill = noSchool ? pool.find(id => id === `skill_${BLESSINGS[id].school}`) : null;
+                // 有招式卡的職業拿招式卡；沒有的（戰士：那派哪張卡都會帶兵）拿那個職業任何一派的卡
+                const classCard = id => BLESSINGS[id].school !== ARMY_SCHOOL && C.schools.includes(BLESSINGS[id].school);
+                const firstSkill = noSchool ? pool.find(id => id === `skill_${BLESSINGS[id].school}`) || pool.find(classCard) : null;
                 pickBlessing(firstSkill || leg || pool.reduce((a, b) => score(b) > score(a) ? b : a)); return null;
             }
             const p = gameState.player;
@@ -360,9 +362,10 @@ await page.evaluate(() => {
                             }
                         }
                     }
-                    // 還沒學到那派的招式就照一般近戰站在怪群邊上（同武僧）：沒有狂怒就往怪堆中心衝，局外不點第 1～4 波就被圍死
-                    const warFav = runClass() === 'warrior' ? (B.focus || WAR_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
-                    const warMain = warFav && !schoolLearned(warFav) ? 'unlearned' : warFav;
+                    // 只照已經學會的流派走（同武僧）：專心那派還沒抽到時照手上卡最多的那派打（拿了弩手就退在後面射），
+                    // 一派都沒有就站在怪群邊上。沒有狂怒也往怪堆中心衝的話，局外不點第 1～4 波就被圍死
+                    const warBest = WAR_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a);
+                    const warMain = runClass() !== 'warrior' ? null : B.focus && schoolLearned(B.focus) ? B.focus : schoolLearned(warBest) ? warBest : 'unlearned';
                     if (warMain && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
                         if (warMain === 'crossbow') {
                             let nm = null, nd = Infinity;
