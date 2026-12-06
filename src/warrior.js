@@ -196,8 +196,12 @@ const TOWER_SHIELD = { scalePer: 0.12, blockPer: 0.35, takenPer: 0.08 };
 // 戰意（狂戰）：每層狂怒多幾秒（怒氣累積寫在卡的 per）
 const RAGE_TIME_PER = 1.5;
 function berserkDuration() { return WARRIOR.berserkTime + RAGE_TIME_PER * bl('rageGain'); }
-// 挑釁：每幾次嘲諷畫一圈（看得到嘲諷範圍變大）；一次最多畫幾個盾兵
-const TAUNT_PULSE_EVERY = 3, TAUNT_PULSE_MAX = 2;
+// 護主：戰士身邊 reach 內的盾兵替他擋下一擊，每個盾兵每 every 秒一次（每多一張少 everyPer 秒）。
+// 盾牆原本只護盾兵自己：局外點滿專心盾牆 10 局 4 局在第 19～24 波被繞過盾牆的史萊姆、腐屍連打幾下打死（一下一到四成血）。換掉「挑釁」（嘲諷範圍，純加數字）
+const GUARD = { reach: 90, every: 7, everyPer: 1.5 };
+function guardEvery() { return GUARD.every - GUARD.everyPer * Math.max(0, bl('wallGuard') - 1); }
+// 盾飛到主角面前多遠、特效幾秒
+const GUARD_FX = { off: 20, time: 0.42, streak: 0.4 };
 // 龜甲陣：受傷打折、盾兵圍成一圈的半徑（人多就撐大一點）、戰士每秒回多少血
 const TURTLE = { taken: 0.7, ringR: 28, ringPer: 2, regen: 0.02 };
 // 並肩（卡）：戰士身邊 radius 內每一個長槍兵，戰士和那一圈裡的長槍兵受傷都再少「卡的總值」（乘上去，方陣裡的人互相掩護）。長槍兵的數量跟著長槍方陣的卡長，
@@ -264,7 +268,9 @@ Object.assign(GROWTH_KINDS, {
 });
 Object.assign(BLESSINGS, {
     // ---- 盾牆：站定，盾兵擋在前面 ----
-    wallTaunt: { school: 'shieldwall', name: '挑釁', max: 4, per: 0.3, desc: b => `盾兵嘲諷範圍 +${pct(b.per)}` },
+    wallGuard: { school: 'shieldwall', name: '護主', max: 4, per: GUARD.everyPer, desc: b => bl('wallGuard') ? `每個盾兵擋的間隔少 ${b.per} 秒`
+        : `你身邊的盾兵衝到你面前擋下打過來的一擊（每個盾兵每 ${GUARD.every} 秒一次，首領的招式擋不住）`,
+        totalDesc: () => `你身邊的盾兵替你擋下一擊，每個盾兵每 ${guardEvery()} 秒一次` },
     wallSpikes: { school: 'shieldwall', name: '尖刺盾', max: 4, per: 0.25, desc: b => `盾兵把近戰傷害的 ${pct(b.per)} 反彈回去` },
     shieldBash: { school: 'shieldwall', name: '盾擊', max: 5, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞面前的怪：撞退、暈 ${BASH.stun} 秒（首領改成多挨傷害）`,
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
@@ -370,6 +376,7 @@ CLASSES.warrior = {
         unlockBallista: { icon: 'ballista', name: '巨弩', unlock: 'ballista', max: 1, per: 1, costBase: 150, desc: () => '傳說「巨弩」加入卡池' },
         unlockSpartans: { icon: 'spartans', name: '三百壯士', unlock: 'spartans', max: 1, per: 1, costBase: 150, desc: () => '傳說「三百壯士」加入卡池' },
     },
+    blockHeroHit: (p, src) => guardHero(p, src),
     attack: (p, dt) => warriorSwing(p, dt),
     update: (dt) => warriorUpdate(dt),
     reset: () => { gameState.war = newWarState(); },
@@ -481,6 +488,21 @@ function drawIronHideFlash(ctx, p) {
 }
 function troopCount() { return classDef().cards.reduce((n, t) => n + gameState.units[t].count, 0); }
 function isBoss(m) { return m instanceof BossMonster; }
+// 護主：離戰士最近、這一下擋得動的盾兵衝過來擋
+function guardHero(p, src) {
+    if (!bl('wallGuard') || isBoss(src)) return false;
+    let best = null, bd = GUARD.reach * GUARD.reach;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Shieldman) || s.resting || (s.guardReadyAt || 0) > worldTime) continue;
+        const d = distanceSq(s.pos, p.pos);
+        if (d < bd) { bd = d; best = s; }
+    }
+    if (!best) return false;
+    best.guardReadyAt = worldTime + guardEvery();
+    gameState.visualEffects.push(new GuardEffect(best, p, src));
+    Sfx.play('hit');
+    return true;
+}
 function vetFromKills(kills) { return WARRIOR.vetKills.filter(n => kills >= n).length; }
 // 龜甲陣：戰士站著不動時全軍受傷打折
 function coverTaken() { return (1 - blessVal('phalanxCover')) ** (warState().coverN || 0); }
@@ -590,21 +612,14 @@ function warriorUpdate(dt) {
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
     if (taunt) { w.tauntT = WARRIOR.tauntEvery; w.tauntN++; }
-    // 挑釁：每幾次嘲諷，前排的盾兵震出一圈（看得到嘲諷範圍）
-    const pulse = taunt && bl('wallTaunt') && w.tauntN % TAUNT_PULSE_EVERY === 0;
-    let pulses = 0;
     // 排位：各兵種依加入順序排成一排排，盾兵最前；退下來休息的盾兵排在最後
     const groups = [[], [], [], []];
-    const tauntR = WARRIOR.tauntRadius * (1 + blessVal('wallTaunt'));
+    const tauntR = WARRIOR.tauntRadius;
     for (const s of gameState.summons) {
         if (!s.isAlive || !(s instanceof Soldier)) continue;
         groups[s.resting ? 3 : s.config.rank].push(s);
         if (taunt && s instanceof Shieldman && !s.resting) {
             monsterGrid.forEachInRadius(s.pos, tauntR, m => { if (m.isAlive && !isBoss(m)) { m.tauntBy = s; m.tauntT = WARRIOR.tauntTime; } });
-            if (pulse && pulses < TAUNT_PULSE_MAX && inView(s.pos)) {
-                pulses++;
-                addWorldFx({ kind: 'ring', x: s.pos.x, y: s.pos.y, r0: 12, r1: tauntR, life: 0.45, color: STEEL_MID, width: 2 });
-            }
         }
     }
     // 龜甲陣：站著不動時戰士回血（身上冒小小的綠色光點）
@@ -1738,6 +1753,35 @@ class BlockFlashEffect extends TimedEffect {
         ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.5 * pop; ctx.lineCap = 'round';
         const sweep = -12 + 24 * Math.min(1, k * 2.5);
         ctx.beginPath(); ctx.moveTo(sweep * pop - 5, -9 * pop); ctx.lineTo(sweep * pop + 5, 9 * pop); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 護主：一道鋼色殘影從盾兵那裡劃到戰士面前（擋的方向朝打來的那隻），盾牌在那裡猛地放大、一圈金光、迸出火星
+class GuardEffect extends TimedEffect {
+    constructor(s, p, src) {
+        const w = warState(), a = src && src.pos ? Math.atan2(src.pos.y - p.pos.y, src.pos.x - p.pos.x) : Math.atan2(w.fy, w.fx);
+        const at = { x: p.pos.x + Math.cos(a) * GUARD_FX.off, y: p.pos.y - 4 + Math.sin(a) * GUARD_FX.off };
+        super(at, GUARD_FX.time);
+        this.from = { x: s.pos.x, y: s.pos.y - 4 };
+        spawnParticles(at.x, at.y, LEGION_GOLD, 8, 130, 0.3, 2.5);
+        spawnParticles(at.x, at.y, STEEL_LIGHT, 6, 100, 0.25, 2);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.lineCap = 'round';
+        if (k < GUARD_FX.streak) {
+            ctx.globalAlpha = 1 - k / GUARD_FX.streak;
+            ctx.beginPath(); ctx.moveTo(this.from.x, this.from.y); ctx.lineTo(x, y);
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 7; ctx.stroke();
+            ctx.strokeStyle = STEEL_MID; ctx.lineWidth = 4; ctx.stroke();
+            ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = 1.5; ctx.stroke();
+        }
+        ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        ctx.beginPath(); ctx.arc(x, y, 8 + 18 * k, 0, Math.PI * 2);
+        ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 3 * (1 - k) + 1; ctx.stroke();
+        ctx.translate(x, y);
+        drawScutum(ctx, k < 0.2 ? 0.6 + 3 * k : 1.2 - 0.2 * Math.min(1, (k - 0.2) / 0.3));
         ctx.restore();
     }
 }

@@ -301,8 +301,10 @@ export const ICON_BODIES = {
     // 長槍方陣
     wallSpikes: `${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<path d="M${(32 + Math.cos(a - 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a - 0.2) * 20).toFixed(1)} L${(32 + Math.cos(a) * 30).toFixed(1)} ${(32 + Math.sin(a) * 30).toFixed(1)} L${(32 + Math.cos(a + 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a + 0.2) * 20).toFixed(1)} Z" fill="#cfd8dc" stroke-width="2.5"/>`; }).join('')}
         <circle cx="32" cy="32" r="20" fill="#78909c"/><circle cx="32" cy="32" r="7" fill="#42a5f5" stroke-width="2.5"/>`,
-    wallTaunt: `<path d="M8 10 L36 4 L36 50 C26 56 14 52 8 44 Z" fill="#90a4ae"/><path d="M20 16 L22 32 M21 38 L21 41" stroke="#ffd54f" stroke-width="5"/>
-        <path d="M44 20 C48 24 48 32 44 36 M50 14 C57 22 57 34 50 42 M56 8 C66 20 66 36 56 48" stroke="#ffcc80" stroke-width="3"/>`,
+    // 護主：一面方盾從右下劃過來，擋在金冠戰士面前，撲過來的小怪撞在盾上迸出火星
+    wallGuard: duoStroke('M62 60 C56 58 50 54 46 48', '#cfd8dc', 3) + duoStroke('M60 50 C56 48 52 46 50 42', '#cfd8dc', 2.5)
+        + legionHelmAt(16, 47, 0.62) + `<path d="M7.3 40.8 C6 34.6 12.3 30.9 16 30.9 C19.7 30.9 26 34.6 24.7 40.8 C21 37.7 11 37.7 7.3 40.8 Z" fill="#ffd54f" stroke-width="2.5"/>`
+        + foe(52, 15, 0.48) + scutumAt(35, 31, 0.95, -35) + `<path d="${starPath(45, 21, 8, 3, 6)}" fill="#fff59d" stroke-width="2"/>`,
     // 長槍方陣
     // 並肩：戰士的頭盔在中間，一圈長槍尖朝外圍著（同戰鬥中戰士身邊那圈槍尖）
     phalanxCover: [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = -90 + i * 45, r = a * Math.PI / 180; return placeAt(32 + Math.cos(r) * 15, 33 + Math.sin(r) * 15, a, rodL(6, 3.6, WOOD) + `<g transform="translate(5 0)">${spearHeadL(11, 4.2)}</g>`); }).join('')
