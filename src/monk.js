@@ -52,6 +52,9 @@ const MONK = {
     // 大招「十八羅漢陣」（硬功的招式卡）：radius 內所有怪每 tick 秒挨一輪拳，duration 秒，武僧在陣中無敵
     arhats: { cooldown: 26, duration: 6, radius: 95, tick: 0.5, damage: 36, count: 18 },
 };
+// 羅漢陣看陣裡圍了幾隻：每隻怪讓每一拳多 perFoe，首領一隻算 boss 隻（硬功的走法是走進怪群，圍得越多打得越痛；
+// 不然陣的傷害跟站在空地放一樣，硬功局外不點只靠天生拳影撐前幾波）
+const ARHAT_CROWD = { perFoe: 0.12, boss: 8 };
 // 連擊越高拳影越大：每 FIST_COMBO_STEP 下大一成，最多大 FIST_COMBO_MAX
 const FIST_COMBO_STEP = 50, FIST_COMBO_MAX = 0.6;
 // 拳影的顏色：金橘的拳勁（我方不用紅），殘影的拳是竹青色
@@ -330,7 +333,7 @@ CLASSES.monk = {
         ],
     },
     ultimate: {
-        name: '羅漢陣', icon: 'arhats', hint: '十八羅漢陣：陣裡的怪挨打，你無敵',
+        name: '羅漢陣', icon: 'arhats', hint: `十八羅漢陣：陣裡的怪挨打，圍得越多每拳越痛（首領算 ${ARHAT_CROWD.boss} 隻）；你無敵`,
         use: () => useArhats(),
     },
 };
@@ -812,16 +815,23 @@ function updateArhats(dt) {
     if (k.arhatTick <= 0) {
         k.arhatTick = MONK.arhats.tick;
         const A = MONK.arhats, c = k.arhatPos, rSq = A.radius * A.radius;
-        const dmg = A.damage * guardDamage() * comboMult(), stun = bl('crushStun') ? crushStunTime() : 0;
+        const inArray = [];
+        monsterGrid.forEachInRadius(c, A.radius, m => { if (m.isAlive && distanceSq(m.pos, c) <= rSq) inArray.push(m); });
+        const crowd = arhatCrowdMult(inArray);
+        k.arhatCrowd = crowd;
+        const dmg = A.damage * guardDamage() * comboMult() * crowd, stun = bl('crushStun') ? crushStunTime() : 0;
+        // 拳花跟著圍的隻數變大：看得出圍越多打越痛
+        const fxScale = Math.min(ARHAT_FX_MAX, 1 + (crowd - 1) * ARHAT_FX_PER);
         let fx = 0;
-        monsterGrid.forEachInRadius(c, A.radius, m => {
-            if (!m.isAlive || distanceSq(m.pos, c) > rSq) return;
+        for (const m of inArray) {
+            if (!m.isAlive) continue;
             m.takeDamage(dmg);
             // 每一輪羅漢一起出拳：打中的怪身上爆一朵拳花（太多隻時只畫前幾朵，免得滿畫面）
-            if (fx++ < ARHAT_HIT_FX) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(m.pos.y - c.y, m.pos.x - c.x), 1, 'hero'));
-            if (!m.isAlive) { k.arhatKills++; return; }
+            if (fx++ < ARHAT_HIT_FX) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(m.pos.y - c.y, m.pos.x - c.x), fxScale, 'hero'));
+            if (!m.isAlive) { k.arhatKills++; continue; }
             if (stun) stunMonster(m, stun, dmg);
-        });
+        }
+        if (inArray.length && inView(c)) spawnFloatText(c.x, c.y - A.radius * 0.85 - 10, `×${crowd.toFixed(1)}`, '#FFE082', 13 + Math.min(9, crowd * 2), 0.45, 'arhats');
     }
     if (k.arhatT <= 0) gameState.run.novaBest = Math.max(gameState.run.novaBest, k.arhatKills);
 }
@@ -2236,7 +2246,7 @@ class VajraBlastEffect extends TimedEffect {
 
 // ---------- 大招：十八羅漢陣（硬功的招式卡） ----------
 // 每一輪最多畫幾朵拳花；羅漢出拳往圈裡探多遠、探多久
-const ARHAT_HIT_FX = 10, ARHAT_LUNGE = 9, ARHAT_LUNGE_TIME = 0.15;
+const ARHAT_HIT_FX = 10, ARHAT_LUNGE = 9, ARHAT_LUNGE_TIME = 0.15, ARHAT_FX_PER = 0.25, ARHAT_FX_MAX = 2;
 // 地上的法輪：雙層金環（陣的範圍）、八根輪輻、中間輪轂，慢慢轉
 const DHARMA_SPOKES = 8, DHARMA_SPIN = 0.4;
 function drawDharmaWheel(ctx, c, r, alpha) {
@@ -2267,6 +2277,11 @@ function drawDharmaWheel(ctx, c, r, alpha) {
         ctx.beginPath(); ctx.arc(Math.cos(a) * (r - 4), Math.sin(a) * (r - 4), 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
+}
+function arhatCrowdMult(inArray) {
+    let n = 0;
+    for (const m of inArray) n += isBoss(m) ? ARHAT_CROWD.boss : 1;
+    return 1 + ARHAT_CROWD.perFoe * n;
 }
 function useArhats() {
     const k = monkState(), p = gameState.player, A = MONK.arhats;
