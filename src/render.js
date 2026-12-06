@@ -182,13 +182,17 @@ function drawBossBar() {
         ctx.fillStyle = BOSS_BREAK_COLOR; roundRect(x, ay, w * k, ah, 3); ctx.fill();
         ctx.globalAlpha = 1;
         caption = `破防！傷害 ×${BOSS_FIGHT.breakMult}  ${boss.breakT.toFixed(1)}s`; capColor = BOSS_BREAK_COLOR;
-    } else {
+    } else if (boss.armor > 0) {
         const k = boss.armor / boss.armorMax;
         ctx.fillStyle = '#4a3b12'; roundRect(x, ay, w, ah, 3); ctx.fill();
         ctx.fillStyle = BOSS_ARMOR_COLOR; roundRect(x, ay, w * k, ah, 3); ctx.fill();
         caption = '護甲：打破才傷得到牠';
+    } else {
+        // 暈完了、這一階段護甲不會再長：空的護甲條，換階段才長回來
+        ctx.fillStyle = '#4a3b12'; roundRect(x, ay, w, ah, 3); ctx.fill();
+        caption = '護甲已破'; capColor = BOSS_BREAK_COLOR;
     }
-    drawIconLabel(boss.transT > 0 ? 'bossPhase' : boss.breakT > 0 ? 'bossBreak' : 'bossArmor', caption, view.cssW / 2, ay + ah + 12, 12, capColor);
+    drawIconLabel(boss.transT > 0 ? 'bossPhase' : boss.breakT > 0 || boss.armor <= 0 ? 'bossBreak' : 'bossArmor', caption, view.cssW / 2, ay + ah + 12, 12, capColor);
     ctx.restore();
 }
 

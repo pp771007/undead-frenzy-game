@@ -119,19 +119,22 @@ if (process.env.BAN) await page.evaluate((bans) => {
 }, process.env.BAN);
 
 // BOSSBY=1：記最終首領被哪一段程式打掉多少血（呼叫 takeDamage 的那一層），局末印 BOSSBY。量「亂選靠什麼打得動首領」
-if (process.env.BOSSBY === '1') await page.evaluate(() => {
-    const by = window.__bossBy = {}, td = LichBoss.prototype.takeDamage;
+// 加 BOSSBY_WAVE=15：改記那一波的首領（不只最終首領）
+if (process.env.BOSSBY === '1') await page.evaluate((onlyWave) => {
+    const Cls = onlyWave ? BossMonster : LichBoss;
+    const by = window.__bossBy = {}, td = Cls.prototype.takeDamage;
     // 飛彈分得出是誰射的（魂彈 / 眼魔 / 弩兵⋯）：更新飛彈時記下現在是哪一顆
     let proj = null;
     const pu = Projectile.prototype.update;
     Projectile.prototype.update = function (...a) { proj = this; try { return pu.apply(this, a); } finally { proj = null; } };
-    LichBoss.prototype.takeDamage = function (amt, ...rest) {
+    Cls.prototype.takeDamage = function (amt, ...rest) {
+        if (onlyWave && gameState.currentWave !== onlyWave) return td.call(this, amt, ...rest);
         let fr = (new Error().stack.split('\n')[2] || '').trim().replace(/\?t=\d+/, '').replace(/^at /, '').replace(/https?:\/\/[^/]+\/src\//, '');
         if (proj && fr.startsWith('Projectile.update')) fr = 'proj:' + (proj.mage ? 'soulBolt' : proj.owner?.config?.type || '?');
         by[fr] = (by[fr] || 0) + amt;
         return td.call(this, amt, ...rest);
     };
-});
+}, +(process.env.BOSSBY_WAVE || 0));
 
 // GOD=1：主角不會受傷。只拿來量「打完整局的收入、升級節奏」這種跟死不死無關的曲線，不能拿來判斷難度
 if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDamage = function () { return 0; }; });
