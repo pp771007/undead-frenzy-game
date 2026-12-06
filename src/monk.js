@@ -265,7 +265,7 @@ CLASSES.monk = {
     // 所以保命卡的份量看那一派拿了幾張（schoolShare）：專心一派二十張是一整套，亂選每派五張只有一點點
     heroDamageTakenMult: () => {
         const k = monkState(), p = gameState.player;
-        if (k.arhatT > 0 || k.diamondT > 0) return 0;
+        if (inArhats(k, p) || k.diamondT > 0) return 0;
         if (Math.random() < (k.moving ? schoolShare('lingbo') : 0) + classMeta('evade')) {
             spawnFloatText(p.pos.x, p.pos.y - 30, '閃', '#E0F7FA', 12, 0.5);
             gameState.visualEffects.push(new DodgeEffect(p));
@@ -335,7 +335,7 @@ CLASSES.monk = {
         ],
     },
     ultimate: {
-        name: '羅漢陣', icon: 'arhats', hint: `十八羅漢陣：陣裡的怪挨打，圍得越多每拳越痛（首領算 ${ARHAT_CROWD.boss} 隻）；你無敵`,
+        name: '羅漢陣', icon: 'arhats', hint: `十八羅漢陣：陣裡的怪挨打，圍得越多每拳越痛（首領算 ${ARHAT_CROWD.boss} 隻）；你站在陣裡無敵`,
         use: () => useArhats(),
     },
 };
@@ -723,7 +723,7 @@ function updateGoldBells(dt) {
 }
 function blockWithGoldBell() {
     const k = monkState(), p = gameState.player;
-    if (k.arhatT > 0 || k.diamondT > 0 || k.bells <= 0) return false;
+    if (inArhats(k, gameState.player) || k.diamondT > 0 || k.bells <= 0) return false;
     k.bells--;
     gameState.visualEffects.push(new BellShatterEffect({ x: p.pos.x, y: p.pos.y - 6 }));
     spawnFloatText(p.pos.x, p.pos.y - 36, '鐺', '#FFE082', 15, 0.7, 'goldBell');
@@ -2286,6 +2286,13 @@ function drawDharmaWheel(ctx, c, r, alpha) {
         ctx.beginPath(); ctx.arc(Math.cos(a) * (r - 4), Math.sin(a) * (r - 4), 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
+}
+// 陣中無敵：只有站在陣裡才無敵（陣放下就不動）。以前走到哪都無敵，亂選拿到羅漢陣就是每 26 秒 6 秒無敵，
+// 不管有沒有走硬功的路子（亂選贏的局全都有羅漢陣）
+function inArhats(k, p) {
+    if (k.arhatT <= 0 || !p) return false;
+    const r = MONK.arhats.radius;
+    return distanceSq(p.pos, k.arhatPos) <= r * r;
 }
 function arhatCrowdMult(inArray) {
     let n = 0;
