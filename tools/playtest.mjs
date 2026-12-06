@@ -107,9 +107,12 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
         const lost = (h0 - this.currentHealth) / this.maxHealth;
         // 首領照最近出的那一招分開記（Boss:dash、Boss:knives…）：看是哪一招在磨主角
         const type = (source && source.config && source.config.type) || 'other';
-        if (lost > 0) B.hits.push([B.t, type === 'Boss' ? `Boss:${source.lastMove || 'melee'}` : type, lost]);
+        if (lost > 0) B.hits.push([B.t, type === 'Boss' ? `Boss:${B.inReap ? 'reap' : source.lastMove || 'melee'}` : type, lost]);
         return ret;
     };
+    // 索命倒數抽的血另外記成 Boss:reap（不然會記在首領最近出的那一招上，看不出是招式打死還是拖太久）
+    const origReap = BossMonster.prototype.tickReap;
+    BossMonster.prototype.tickReap = function (dt) { B.inReap = true; try { return origReap.call(this, dt); } finally { B.inReap = false; } };
 }, [POLICY, CLASS, PICK, META, META_SET, FOCUS, CURSE, ENDLESS]);
 console.log('META', JSON.stringify(await page.evaluate(() => ({ ...meta.upgrades, ...meta.classUpgrades[meta.classSel] }))));
 
@@ -150,6 +153,7 @@ await page.evaluate(() => {
         const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
+        const BOT_HARD_TANK = 5, BOT_ARHAT_CENTER = 20;
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
         // 武僧照主修流派打（真人也是）：外功迎上去站在拳影射程內、硬功直接撞進怪堆（鐵牛要走著撞）、
         // 輕功繞著怪群一直跑（殘影靠走的距離生）、氣功站著蓄滿 BOT_QI_HOLD 秒再踏一步放出去
@@ -251,7 +255,16 @@ await page.evaluate(() => {
                     const rogueFav = runClass() === 'rogue' ? (B.focus || ROGUE_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
                     const rogueMain = rogueFav && schoolLearned(rogueFav) ? rogueFav : null;
                     // 刀舞要站在怪堆裡讓旋風割，跟近戰職業一樣被貼身不退
-                    const melee = BOT_MELEE[runClass()] || rogueMain === 'bladedance';
+                    // 同刺客：還沒學會的流派不照它的走法打（局外不點時硬功還沒拿到就衝進怪堆，第 3 波就倒）；
+                    // 武僧的拳影射程（95）比怪的手長：只有扛得住的時候才站著被貼 —— 硬功練到 BOT_HARD_TANK 張（銅皮、金鐘的份量看硬功張數，
+                    // 兩三張時一層銅皮只少 2% 的傷；局外不點、硬功三張就迎上去，第 3 波就被咬死），氣功有了罡氣（蓄氣要站定，
+                    // 錄影：退開反而沒罩子又放不出波，被狼群追著咬死）。外功、輕功、還沒學會的跟遠程職業一樣被貼身就退
+                    // （錄影：局外不點硬功剛學會、只有羅漢陣就迎上去，第 2 波被三隻赤鷲咬掉六成血）
+                    const monkFav = runClass() === 'monk' ? (B.focus || MONK_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    const monkMain = monkFav && schoolLearned(monkFav) ? monkFav : null;
+                    const monkTank = monkMain === 'hardstyle' && schoolPoints('hardstyle') >= BOT_HARD_TANK;
+                    const qiHold = monkMain === 'qigong' && bl('qiGuard') > 0;
+                    const melee = (BOT_MELEE[runClass()] && (runClass() !== 'monk' || monkTank || qiHold)) || rogueMain === 'bladedance';
                     for (const m of gameState.monsters) {
                         if (!m.isAlive) continue;
                         const dx = p.pos.x - m.pos.x, dy = p.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
@@ -286,18 +299,21 @@ await page.evaluate(() => {
                     const BOT_WAR_HOLD = 55, BOT_WAR_SEEK = 400;
                     // 武僧殘血、身邊又沒怪：站著不動入定回血
                     const monkRest = runClass() === 'monk' && p.currentHealth < p.maxHealth * BOT_MONK_REST && !monsterGrid.anyWithin(p.pos, BOT_MONK_SAFE);
-                    const monkMain = runClass() === 'monk' ? (B.focus || MONK_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
                     // 武僧被一群貼身時先退開找空隙（所有怪都衝著他來，站著被圍會一路掉血、連擊一直斷）；硬功不退，他就是要被圍；
                     // 氣功有罡氣也不退：罡氣只在站定蓄氣時罩著、會把貼上來的怪彈開，退開反而沒罩子又放不出波（錄影：被狼群追著咬死）
-                    const qiHold = monkMain === 'qigong' && bl('qiGuard') > 0;
-                    if (runClass() === 'monk' && monkMain !== 'hardstyle' && !qiHold && Math.hypot(hx, hy) < 0.1) {
+                    if (runClass() === 'monk' && !monkTank && !qiHold && Math.hypot(hx, hy) < 0.1) {
                         let n = 0, cx = 0, cy = 0;
                         monsterGrid.forEachInRadius(p.pos, BOT_MONK_CROWD_R, m => { if (m.isAlive && distanceSq(m.pos, p.pos) < BOT_MONK_CROWD_R * BOT_MONK_CROWD_R) { n++; cx += m.pos.x; cy += m.pos.y; } });
                         if (n >= BOT_MONK_CROWD) { hx = p.pos.x - cx / n; hy = p.pos.y - cy / n; }
                     }
                     // hold：這一格刻意站著不動（不要被下面「沒事就去撿經驗」拉走）
                     let hold = false;
-                    if (monkMain && !monkRest && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (monkMain === 'qigong' || monkMain === 'lightfoot' || monkMain === 'hardstyle')) {
+                    // 硬功放羅漢陣（陣中無敵、陣裡圍越多越痛）：站回陣中間讓怪圍進來
+                    const arhat = monkMain === 'hardstyle' && gameState.monk.arhatT > 0 ? gameState.monk.arhatPos : null;
+                    if (arhat) {
+                        const ax = arhat.x - p.pos.x, ay = arhat.y - p.pos.y, ad = Math.hypot(ax, ay);
+                        if (ad > BOT_ARHAT_CENTER) { hx = ax / ad; hy = ay / ad; } else { hx = 0; hy = 0; hold = true; }
+                    } else if (monkMain && !monkRest && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (monkMain === 'qigong' || monkMain === 'lightfoot' || monkTank)) {
                         const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
                         if (nm) {
                             const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
@@ -591,7 +607,8 @@ await page.evaluate(() => {
     };
 });
 
-const SIM_SECONDS_PER_CALL = 30;
+// 錄影時一次快轉短一點：每段快轉完才檢查要不要開錄，30 秒一段的話前幾波（一波十幾秒）還沒開錄就打完了
+const SIM_SECONDS_PER_CALL = VIDEO ? 2 : 30;
 const SIM_DT = 1 / 30;
 // 錄到的每一段在整支原始影片裡的起訖秒數
 const segments = [];
