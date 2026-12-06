@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, refreshRareTiers, schoolGrowthFlat, schoolLearned, schoolSkillPending, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, isClassSchool, noSchoolLearned, refreshRareTiers, schoolGrowthFlat, schoolLearned, schoolSkillPending, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { growHeroMaxHp, metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -80,6 +80,9 @@ function tierDraftOptions(tier, count) {
 function rollDraftOptions(boss, tier) {
     const count = draftOptionCount();
     if (needsFirstUnit()) return randomPick(draftPool('common').filter(id => BLESSINGS[id].unitCard), count);
+    // 成長全看卡片的職業還沒走上任何一條路：這一次只出職業自己流派的卡（招式卡、帶兵的卡、荒野這類練主角的卡）。
+    // 全部隨機的話三選一可能連四次都是通用卡（經驗收割、堅甲），手上只有普攻，局外不點第 3～4 波就倒
+    if (noSchoolLearned()) return randomPick(draftPool('common').filter(id => isClassSchool(BLESSINGS[id].school)), count);
     if (tier) return tierDraftOptions(tier, count);
     const legend = boss ? randomPick(draftPool('legend'), 1)[0] : null;
     const options = randomPick(draftPool('common'), count - (legend ? 1 : 0));

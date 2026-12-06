@@ -55,6 +55,8 @@ export const pct = (v) => { const x = v * 100; return `${Math.abs(x) < PCT_DECIM
 export const ARMY_SCHOOL = 'army';
 // 雙流派傳說：祝福寫 duo: [流派A, 流派B]，跟其他傳說一樣隨機出。不算進任何一個流派的層數
 export const DUO_SCHOOL = 'duo';
+// 通用的那派（經驗收割、牽引、魂震）：每個職業的 schools 都列了它，但它不是職業自己的路線
+export const SOUL_SCHOOL = 'soul';
 // 詛咒疊出來的整局乘數（見 runMods）
 export const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'speedMult', 'eliteMult', 'bossHpMult'];
 // school：所屬流派（見 SCHOOLS）；全軍都吃的寫 ARMY_SCHOOL，不算進任何流派
@@ -104,8 +106,8 @@ export const BLESSINGS = {
     // 魂彈打死的怪越多、大軍陣亡越多，地上骸骨越多，下一發新星就越痛
     corpseBlast: { school: 'mage', icon: 'corpseBlast', name: '屍爆', compound: true, max: 4, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '死掉的怪和兵留下骸骨，新星把它們一起引爆',
         totalDesc: () => bl('corpseBlast') > 1 ? `新星引爆骸骨，傷害 +${pct((1 + BLESSINGS.corpseBlast.per) ** (bl('corpseBlast') - 1) - 1)}` : '新星引爆地上的骸骨' },
-    soulHarvest: { school: 'soul', name: '經驗收割', max: 4, per: 0.25, desc: b => `經驗 +${pct(b.per)}` },
-    magnet: { school: 'soul', name: '牽引', max: 2, per: 0.6, desc: b => `拾取範圍 +${pct(b.per)}` },
+    soulHarvest: { school: SOUL_SCHOOL, name: '經驗收割', max: 4, per: 0.25, desc: b => `經驗 +${pct(b.per)}` },
+    magnet: { school: SOUL_SCHOOL, name: '牽引', max: 2, per: 0.6, desc: b => `拾取範圍 +${pct(b.per)}` },
     // needsSummon：要有召喚卡的職業才有用（武僧三張都是修練，抽到等於空卡），見 classCanSummon
     // ---- 傳說：只在打完首領波的三選一（固定一張）與寶棺轉到「傳說」時出現，每種一局只能拿一次。
     // 要強到扭轉戰局、甚至打破規則（不受上限、吸血、無限彈），不只是加數字 ----
@@ -129,7 +131,7 @@ export const BLESSINGS = {
     wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
     // 不做「每次選祝福拿兩張」這類加張數的卡：一局拿幾張是流派張數（SCHOOL_SLOTS）的前提，
     // 拿卡翻倍時每派都塞得滿，亂選、局外不點也過得了（自動遊玩：局外不點贏的局全是靠它）
-    soulShock: { school: 'soul', name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，身邊炸一圈靈魂衝擊，削掉怪 ${pct(SOUL_SHOCK_HP)} 血（首領 ${pct(SOUL_SHOCK_BOSS_HP)}）` },
+    soulShock: { school: SOUL_SCHOOL, name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，身邊炸一圈靈魂衝擊，削掉怪 ${pct(SOUL_SHOCK_HP)} 血（首領 ${pct(SOUL_SHOCK_BOSS_HP)}）` },
 };
 // 卡片、暫停選單、飄字的圖示：有寫 icon 的用它，其他就是祝福自己的 id
 export function blessIcon(id) { return BLESSINGS[id].icon || id; }
@@ -312,6 +314,10 @@ function schoolGrowthStacks(school) {
 export function schoolLearned(school) { return hasSkill(school) ? bl(skillId(school)) > 0 : schoolPoints(school) > 0; }
 // 這一派有招式、但招式卡還沒拿：其他卡先不出
 export function schoolSkillPending(school) { return hasSkill(school) && !bl(skillId(school)); }
+// 職業自己的流派（不算全軍、通用、雙流派）
+export function isClassSchool(s) { return s !== ARMY_SCHOOL && s !== SOUL_SCHOOL && classDef().schools.includes(s); }
+// 成長全看卡片的職業還沒走上任何一條路（手上只有普攻）
+export function noSchoolLearned() { return !!classDef().cardGrowth && !classDef().schools.some(s => isClassSchool(s) && schoolLearned(s)); }
 // key：GROWTH_KINDS 裡的鍵；這個職業沒有這項成長時，比例類是 1、加數量的是 0。每張加點數的（血量）直接拿這個加總。
 // 好幾個流派都有同一項（刺客的暗殺、煙霧都加血）就全部加起來（乘的那種就乘起來）
 export function schoolGrowthFlat(key) {
