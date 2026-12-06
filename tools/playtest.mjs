@@ -257,13 +257,9 @@ await page.evaluate(() => {
                 // 召喚卡：越少張越想拿（兵是戰力的底）
                 const BOT_ARMY_SCORE = 1.5, BOT_RARE_SCORE = 3, BOT_JITTER = 0.5, BOT_UNIT_SCORE = 4, BOT_UNIT_DECAY = 0.4;
                 const score = (id) => { const B = BLESSINGS[id]; if (B.unitCard) return BOT_UNIT_SCORE - BOT_UNIT_DECAY * bl(id) + Math.random() * BOT_JITTER; return (B.school === ARMY_SCHOOL ? BOT_ARMY_SCORE : schoolPoints(B.school)) + (B.rare ? BOT_RARE_SCORE : 0) + Math.random() * BOT_JITTER; };
-                // 成長全看卡片的職業還沒學到任何流派（專心那派前幾次都沒抽到）：先拿一張流派招式卡，手上才有攻擊手段（真人也是）。
-                // 照分數挑的話通用卡（磁鐵、收魂）分數比沒學的流派高，局外不點的戰士拿了三張通用卡、第 2 波就被打死
-                const C = CLASSES[runClass()];
-                const noSchool = C.cardGrowth && !C.schools.some(s => s !== ARMY_SCHOOL && schoolLearned(s));
-                // 有招式卡的職業拿招式卡；沒有的（戰士：那派哪張卡都會帶兵）拿那個職業任何一派的卡
-                const classCard = id => BLESSINGS[id].school !== ARMY_SCHOOL && C.schools.includes(BLESSINGS[id].school);
-                const firstSkill = noSchool ? pool.find(id => id === `skill_${BLESSINGS[id].school}`) || pool.find(classCard) : null;
+                // 成長全看卡片的職業還沒學到任何流派（專心那派還沒抽到）：先拿一張流派招式卡，手上才有攻擊手段（真人也是）；
+                // 沒有招式卡的（戰士：那派哪張卡都會帶兵）拿那個職業任何一派的卡。遊戲這時只出職業流派的卡（draft.js 的 noSchoolLearned）
+                const firstSkill = noSchoolLearned() ? pool.find(id => id === `skill_${BLESSINGS[id].school}`) || pool.find(id => isClassSchool(BLESSINGS[id].school)) : null;
                 pickBlessing(firstSkill || leg || pool.reduce((a, b) => score(b) > score(a) ? b : a)); return null;
             }
             const p = gameState.player;
