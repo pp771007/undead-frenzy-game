@@ -114,7 +114,8 @@ const BELL_QI = { width: 0.6, power: 0.6, every: 0.6 };
 const CHARGE = { delay: 0.2, max: 1.5, min: 0.3 };
 // 氣功波：飛行速度、射程、寬度、傷害；每多蓄 1 秒寬度多 widthPerCharge、傷害多 1 倍；雙掌每多一道散開 spread 弧度
 // push：打中的怪順著波推開的初速（× 蓄氣的威力）。專心氣功第 11～14 波被一群近戰圍死，波打得死前排卻擋不住後面湧上來的
-const QI = { speed: 460, length: 240, width: 30, damage: 100, widthPerCharge: 0.35, spread: 0.3, push: 300 };
+// damage：起步降到 0.6 之後局外不點專心氣功平均 10 波（站著蓄氣時被圍死），100 → 120
+const QI = { speed: 460, length: 240, width: 30, damage: 120, widthPerCharge: 0.35, spread: 0.3, push: 300 };
 // 瞄準：拿最近 aimCandidates 隻怪的方向當候選，挑打得到最多隻的那一個
 const QI_AIM_CANDIDATES = 16;
 // 氣旋（稀有）：蓄氣時每 every 秒把 radius 內的怪彈開（knock）、吃氣功波 share 的傷害
@@ -140,8 +141,9 @@ Object.assign(SCHOOLS, {
 // 四門武功的傷害：招式本身起步弱（base 倍），每張那一派的卡長 step（疊乘）—— 練一門練到精，比四門都練一半強。
 // 武僧的四個招式是同時在打的四台傷害來源，亂選打到後期每派十張上下、四台加起來；每張只長 12% 的話
 // 專心一派二十張（×10.8）還不如亂選四派各十張（4 × ×3.1），亂選撐到最終首領就打得完（局外點滿亂選 8/24 通關）。
-// 長 18% 時專心二十張是 ×32、亂選四派各十張是 4 × ×5.2（再陡、起步再低的話專心前中段太弱：0.4 倍、20% 時專心氣功 8/16 倒在第 10 波）
-const MONK_POWER = { step: 0.18, base: 0.85 };
+// 起步 0.6、每張 20%：拳影固定 14 不吃成長之後，局外不點的專心派前幾波靠拳影撐得住；起步 0.85 時亂選四台加起來太強
+// （亂選 24 局贏 6 局、局外不點專心輕功平均 17 波），0.6 時亂選 12 局贏 1 局、輕功 13 波
+const MONK_POWER = { step: 0.2, base: 0.6 };
 // 身法（輕功）：一直走、走滿 time 秒時殘影傷害 ×(1 + bonus)；一停下來每秒掉 decay 秒的量，很快就散掉
 const FLOW = { time: 3, bonus: 1, decay: 4 };
 // 風痕：身後幾道速度線，高度分在身體不同位置（imageHeight 的比例），走越久越長
