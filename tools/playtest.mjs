@@ -193,7 +193,7 @@ await page.evaluate(() => {
         const WAR_SCHOOLS = ['shieldwall', 'phalanx', 'crossbow', 'berserk'];
         // 吸血鬼主修月夜（撕咬只咬貼身的怪）、血魔法（血爆炸身邊）：血量夠、或血月中，就跟狂戰一樣迎上去打（首領看得比實際近）；
         // 不然照舊繞圈。只會繞一個定點轉的話，月夜派一場最終首領只咬得到幾口
-        const VAMP_SCHOOLS = ['bloodmagic', 'kin', 'bats', 'night'], VAMP_DIVE = { night: true, bloodmagic: true }, BOT_VAMP_HOLD = 20;
+        const VAMP_SCHOOLS = ['bloodmagic', 'kin', 'bats', 'night'], VAMP_DIVE = { night: () => bl('vwBite') > 0, bloodmagic: () => true }, BOT_VAMP_HOLD = 20;
         const BOT_WALL_HOLD = 90, BOT_SPEAR_HOLD = 60, BOT_BOW_NEAR = 110, BOT_BOW_FAR = 190, BOT_DIVE_R = 120, BOT_DIVE_HP = 0.6;
         // 近戰挑要迎上去的怪：最近的那隻；武僧把首領看得比實際近（×BOT_MONK_BOSS_BIAS），真人會去打首領，
         // 不會守著身邊一隻鑽地蟲、讓站在遠處的首領一直不掉血。吞魂者也一樣（真人會去打搶經驗的那隻；不追的話牠吃到五倍血，
@@ -409,7 +409,8 @@ await page.evaluate(() => {
                     // 只照已經學會的流派走（同戰士、武僧）：專心夜族還沒抽到就往怪堆衝的話，局外不點第 4～6 波被圍死
                     const vampBest = VAMP_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a);
                     const vampMain = runClass() !== 'vampire' ? null : B.focus && schoolLearned(B.focus) ? B.focus : schoolLearned(vampBest) ? vampBest : null;
-                    if (VAMP_DIVE[vampMain] && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (gameState.vamp.moonT > 0 || p.currentHealth > p.maxHealth * BOT_DIVE_HP)) {
+                    // 月夜貼上去是為了撕咬：還沒拿到撕咬就站在飛刃射程外打（真人也是），沒有撕咬也往怪堆衝的話局外不點第 3～4 波一波挨兩條血
+                    if (VAMP_DIVE[vampMain] && VAMP_DIVE[vampMain]() && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (gameState.vamp.moonT > 0 || p.currentHealth > p.maxHealth * BOT_DIVE_HP)) {
                         const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
                         if (nm) { if (nd > BOT_VAMP_HOLD + (nm.radius || 0)) { hx = (nm.pos.x - p.pos.x) / (nd || 1); hy = (nm.pos.y - p.pos.y) / (nd || 1); } else hold = true; }
                     }
