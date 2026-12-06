@@ -342,7 +342,9 @@ await page.evaluate(() => {
                             }
                         }
                     }
-                    const warMain = runClass() === 'warrior' ? (B.focus || WAR_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    // 還沒學到那派的招式就照一般近戰站在怪群邊上（同武僧）：沒有狂怒就往怪堆中心衝，局外不點第 1～4 波就被圍死
+                    const warFav = runClass() === 'warrior' ? (B.focus || WAR_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    const warMain = warFav && !schoolLearned(warFav) ? 'unlearned' : warFav;
                     if (warMain && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
                         if (warMain === 'crossbow') {
                             let nm = null, nd = Infinity;
