@@ -107,12 +107,18 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
         const lost = (h0 - this.currentHealth) / this.maxHealth;
         // 首領照最近出的那一招分開記（Boss:dash、Boss:knives…）：看是哪一招在磨主角
         const type = (source && source.config && source.config.type) || 'other';
-        if (lost > 0) B.hits.push([B.t, type === 'Boss' ? `Boss:${B.inReap ? 'reap' : source.lastMove || 'melee'}` : type, lost]);
+        if (lost > 0) B.hits.push([B.t, type === 'Boss' ? `Boss:${source.lastMove || 'melee'}` : type, lost]);
         return ret;
     };
-    // 索命倒數抽的血另外記成 Boss:reap（不然會記在首領最近出的那一招上，看不出是招式打死還是拖太久）
-    const origReap = BossMonster.prototype.tickReap;
-    BossMonster.prototype.tickReap = function (dt) { B.inReap = true; try { return origReap.call(this, dt); } finally { B.inReap = false; } };
+    // 索命倒數抽的血另外記成 Boss:reap：看得出是招式打死還是拖太久
+    const origDrain = Player.prototype.drain;
+    Player.prototype.drain = function (amount, source) {
+        const h0 = this.currentHealth;
+        const ret = origDrain.call(this, amount, source);
+        const lost = (h0 - this.currentHealth) / this.maxHealth;
+        if (lost > 0) B.hits.push([B.t, 'Boss:reap', lost]);
+        return ret;
+    };
 }, [POLICY, CLASS, PICK, META, META_SET, FOCUS, CURSE, ENDLESS]);
 console.log('META', JSON.stringify(await page.evaluate(() => ({ ...meta.upgrades, ...meta.classUpgrades[meta.classSel] }))));
 
@@ -140,7 +146,7 @@ if (process.env.BOSSBY === '1') await page.evaluate((onlyWave) => {
 }, +(process.env.BOSSBY_WAVE || 0));
 
 // GOD=1：主角不會受傷。只拿來量「打完整局的收入、升級節奏」這種跟死不死無關的曲線，不能拿來判斷難度
-if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDamage = function () { return 0; }; });
+if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDamage = function () { return 0; }; Player.prototype.drain = function () { return 0; }; });
 // 機器人每一格做的事（選卡、走位、updateGame、記數據），回傳 null 表示還沒結束。快轉時一次跑很多格；錄影時跟著畫面一格一格跑
 await page.evaluate(() => {
     window.__botStep = (DT) => {
@@ -153,7 +159,7 @@ await page.evaluate(() => {
         const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
-        const BOT_HARD_TANK = 5, BOT_ARHAT_CENTER = 20;
+        const BOT_HARD_TANK = 8, BOT_ARHAT_CENTER = 20;
         const BOT_MONK_REST = 0.5, BOT_MONK_SAFE = 150, BOT_MONK_CROWD = 4, BOT_MONK_CROWD_R = 70;
         // 武僧照主修流派打（真人也是）：外功迎上去站在拳影射程內、硬功直接撞進怪堆（鐵牛要走著撞）、
         // 輕功繞著怪群一直跑（殘影靠走的距離生）、氣功站著蓄滿 BOT_QI_HOLD 秒再踏一步放出去

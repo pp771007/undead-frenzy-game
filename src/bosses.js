@@ -149,7 +149,7 @@ export class BossMonster extends Monster {
     tickReap(dt) {
         const was = this.reaping;
         this.fightT += dt;
-        introduceOnce('bossReap', '索命倒數', '倒數結束前沒打倒，首領開始抽你的血，越拖越多', BOSS_REAP_COLOR, 'bossReap');
+        introduceOnce('bossReap', '索命倒數', '倒數結束前沒打倒，首領開始抽你的血，什麼都擋不住，越拖越多', BOSS_REAP_COLOR, 'bossReap');
         if (!this.reaping) return;
         if (!was) {
             spawnFloatText(this.pos.x, this.pos.y - 70, '索命！', BOSS_REAP_COLOR, 26, 1.8, 'bossReap');
@@ -160,7 +160,7 @@ export class BossMonster extends Monster {
         if ((this.drainT -= dt) > 0 || !p || !p.isAlive) return;
         this.drainT = BOSS_REAP.tick;
         // 越久扣越多（每 drainRamp 秒多一份）：靠回血、加血撐住的也一定會倒，不會變成「時間到了也照打」
-        p.takeDamage(heroHit(BOSS_REAP.drain) * (1 + (this.fightT - BOSS_REAP.time) / BOSS_REAP.drainRamp), this);
+        p.drain(heroHit(BOSS_REAP.drain) * (1 + (this.fightT - BOSS_REAP.time) / BOSS_REAP.drainRamp), this);
     }
     get invulnerable() { return this.airborne || this.transT > 0 || !!(gameState.bossIntro && gameState.bossIntro.boss === this); }
     takeDamage(amount) {
