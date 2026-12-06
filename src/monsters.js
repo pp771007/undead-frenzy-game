@@ -12,7 +12,7 @@ import { updateUI } from './hud.js';
 import { MONSTER_WEAKEN } from './skills.js';
 import { drawDangerMark } from './bosses.js';
 import { dropSouls, getWaveStatMultiplier } from './projectiles.js';
-import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHitCap, heroPenaltyScale, overtimeBeat, overtimeMult, warnHero } from './units.js';
+import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHit, heroHitCap, overtimeBeat, overtimeMult, warnHero } from './units.js';
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
@@ -493,7 +493,7 @@ export class FastMeleeMonster extends Monster {
         s.left -= step;
         if (!s.hit && player.isAlive && segmentDistSq(x0, y0, this.pos.x, this.pos.y, player.pos) <= L.width * L.width) {
             s.hit = true;
-            player.takeDamage(player.maxHealth * L.hp * heroPenaltyScale(), this);
+            player.takeDamage(heroHit(L.hp), this);
             const effect = getVisualEffectFromPool(SlashEffect);
             if (effect) { effect.init(this.pos, player.pos); gameState.visualEffects.push(effect); }
         }

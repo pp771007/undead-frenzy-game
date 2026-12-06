@@ -12,7 +12,7 @@ import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_D
 import { POISON_LIGHT } from './hazards.js';
 import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, MONSTER_WALK_CAP } from './monsters.js';
 import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls } from './projectiles.js';
-import { TombWolf, heroPenaltyScale, warnHero } from './units.js';
+import { TombWolf, heroHit, warnHero } from './units.js';
 import { BOLT_DIRECTIONS, getBoltDirSprite } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
@@ -238,7 +238,7 @@ export class AssassinMonster extends Monster {
             this.updateFacingDirection(player.pos.x - this.pos.x);
             const effect = getVisualEffectFromPool(SlashEffect);
             if (effect) { effect.init(this.pos, player.pos); gameState.visualEffects.push(effect); }
-            player.takeDamage(player.maxHealth * c.strikeHpRatio * heroPenaltyScale(), this);
+            player.takeDamage(heroHit(c.strikeHpRatio), this);
         } else {
             spawnFloatText(this.mark.x, this.mark.y - 20, '閃過', '#B3E5FC', 13);
         }
@@ -396,7 +396,7 @@ export function updateEnemyBolts(deltaTime) {
             if (distanceSq(b.pos, p.pos) <= hit * hit) {
                 b.travel = Infinity;
                 spawnParticles(b.pos.x, b.pos.y, BOLT_STYLES[b.style].body, ENEMY_BOLT_HIT_SPARKS, 110, 0.35, 3);
-                p.takeDamage(p.maxHealth * b.hpRatio * heroPenaltyScale(), b.source);
+                p.takeDamage(heroHit(b.hpRatio), b.source);
             }
         }
     }
@@ -466,7 +466,7 @@ export class GargoyleMonster extends Monster {
     slam(player) {
         const D = this.config.dive, m = this.mark, rSq = D.radius * D.radius;
         summonGrid.forEachInRadius(m, D.radius, u => { if (u.isAlive && distanceSq(u.pos, m) <= rSq) u.takeDamage(this.attack * D.dmg); });
-        if (player.isAlive && distanceSq(player.pos, m) <= rSq) player.takeDamage(player.maxHealth * D.hp * heroPenaltyScale(), this);
+        if (player.isAlive && distanceSq(player.pos, m) <= rSq) player.takeDamage(heroHit(D.hp), this);
         addWorldFx({ kind: 'ring', x: m.x, y: m.y, r0: D.radius * 0.3, r1: D.radius * 1.3, life: 0.4, color: DIVE_DUST, width: 7 });
         spawnParticles(m.x, m.y, DIVE_DUST, 16, 120, 0.5, 3.5);
         spawnParticles(m.x, m.y, DIVE_RUBBLE, 8, 90, 0.6, 4);
@@ -849,7 +849,7 @@ export class BatMonster extends Monster {
         // 打帶跑：咬一口就往外飛開，過一下再繞回來（見 config 的 fleeTime）
         this.fleeT = this.config.fleeTime / this.speedPressure();
         if (this.target !== gameState.player) { super.attackTarget(); return; }
-        this.target.takeDamage(this.target.maxHealth * this.config.playerHpRatio * heroPenaltyScale(), this);
+        this.target.takeDamage(heroHit(this.config.playerHpRatio), this);
         this.attackCooldown = 1.0 / this.attackSpeed;
     }
     update(deltaTime, player, summons) {
@@ -988,7 +988,7 @@ export class CorpseWormMonster extends Monster {
         this.mark = null;
         const r = c.eruptRadius, rSq = r * r, dmg = this.attack * c.eruptDamageMult;
         summonGrid.forEachInRadius(this.pos, r, s => { if (s.isAlive && distanceSq(this.pos, s.pos) <= rSq) s.takeDamage(dmg); });
-        if (player.isAlive && distanceSq(this.pos, player.pos) <= rSq) player.takeDamage(player.maxHealth * c.eruptPlayerHpRatio * heroPenaltyScale(), this);
+        if (player.isAlive && distanceSq(this.pos, player.pos) <= rSq) player.takeDamage(heroHit(c.eruptPlayerHpRatio), this);
         spawnParticles(this.pos.x, this.pos.y, '#8D6E63', 26, 160, 0.6, 4);
         addShake(6);
         Sfx.play('slam');
