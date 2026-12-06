@@ -16,6 +16,8 @@ export const CLEAVE_RADIUS = 35;
 // 寒冥光環每層光環半徑大多少、靈魂之刃每層魂彈大幾成
 const CLEAVE_RADIUS_PER = 8, BONE_BLADE_SCALE = 0.07, EYE_BLAST_RADIUS_STEP = 0.12, SOUL_BLADE_SCALE = 0.1;
 export const FROST_AURA_RADIUS = 10;
+// 寒冥光環凍裂首領護甲：光環傷害的幾倍（同野性的鑽甲）。怨靈不攻擊、只有光環和陣亡爆炸，局外點滿專心怨靈打第 15 波首領，倒數到時還剩 2～3 成
+export const FROST_SHRED = 3;
 export function cleaveRadius() { return CLEAVE_RADIUS + CLEAVE_RADIUS_PER * Math.max(0, bl('cleave') - 1); }
 export function boneBladeScale() { return 1 + BONE_BLADE_SCALE * bl('boneBlade'); }
 export function eyeBlastRadiusMult() { return 1 + EYE_BLAST_RADIUS_STEP * Math.max(0, bl('eyeBlast') - 1); }
@@ -83,7 +85,7 @@ export const BLESSINGS = {
     wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 5, per: 0.35, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
     rebirth: { school: 'wraith', name: '輪迴', max: 4, per: 0.12, desc: b => `怨靈陣亡時 ${pct(b.per)} 重生` },
     // 光環範圍也是怨靈爆炸、冥鏈的範圍（見 Wraith 的 slowRadius）
-    frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => `怨靈光環持續傷害 +${b.per}，範圍變大` },
+    frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => bl('frostAura') ? `怨靈光環持續傷害 +${b.per}，範圍變大` : `怨靈光環持續傷害 +${b.per}，範圍變大；首領在光環裡時寒氣凍裂護甲（光環傷害的 ${FROST_SHRED} 倍）` },
     auraMight: { school: 'wraith', name: '冥界加持', max: 4, per: 0.12, desc: b => `怨靈光環裡的骷髏、眼魔傷害 +${pct(b.per)}` },
     // 冥渦：把怪拉進怨靈的光環、拉到骷髏的刀下，怨靈陣亡炸開時圈裡的怪更多（光環裡轉著三道往內捲的青色渦紋）
     wraithVortex: { school: 'wraith', name: '冥渦', max: 3, per: WRAITH_VORTEX_PULL, desc: () => bl('wraithVortex') ? `拉力變成 ${bl('wraithVortex') + 1} 倍` : '怨靈光環把圈裡的怪往牠身上拉' },

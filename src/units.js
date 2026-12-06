@@ -18,7 +18,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, EYE_RAY_DAMAGE, FROST_AURA_RADIUS, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits, unitCardMult } from './blessings.js';
+import { BLESSINGS, EYE_RAY_DAMAGE, FROST_AURA_RADIUS, FROST_SHRED, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits, unitCardMult } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -798,6 +798,11 @@ export class SummonUnit extends GameObject {
                     if (d > this.radius * 2) monster.knockVel = { x: dx / d * pull, y: dy / d * pull };
                 }
                 if (frostDmg) monster.takeDamage(frostDmg);
+                // 寒冥光環：首領的護甲被寒氣凍裂（冒出冰晶）
+                if (frostDmg && monster.isBoss && monster.armor > 0 && bl('frostAura')) {
+                    monster.shredArmor(frostDmg * FROST_SHRED);
+                    if (inView(monster.pos)) spawnParticles(monster.pos.x, monster.pos.y - monster.radius * 0.5, FROST_SHRED_SPARK, 3, 70, 0.4, 2.5);
+                }
             }
         });
     }
@@ -980,6 +985,7 @@ const CLEAVE_ARC_SHARE = 0.6;
 const BONE_SHIELD_SPARK = '#F1EAD6';
 // 石化那一下迸出的石屑
 const STONE_DUST = '#B0BEC5';
+const FROST_SHRED_SPARK = '#B2EBF2';
 
 export class EyeMonster extends SummonUnit {
     constructor(x, y, level, playerTransform) {
