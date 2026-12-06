@@ -100,7 +100,9 @@ const BULLDOZE = { reach: 10, reachPer: 6, push: 260, damage: 55, every: 0.25, m
 // 金鐘碎了多久長回來：base 秒，硬功每張卡快 fasterPer。照張數算：固定 6 秒的話亂選拿一張就有一口一直在的鐘（亂選有金鐘的 12 局贏 7 局，沒有的 12 局一局都沒贏）
 const GOLD_BELL_REGROW = { base: 14, fasterPer: 0.04 };
 function goldBellRegrow() { return GOLD_BELL_REGROW.base * (1 - GOLD_BELL_REGROW.fasterPer) ** schoolPoints('hardstyle'); }
-const CRUSH_STUN = { base: 0.5, per: 0.25, bossShred: 3, shredSpark: '#FFCA28', shredSparks: 10 };
+// every：同一隻怪每幾秒最多被千斤墜暈一次。不限的話，鐵牛一路走一路撞（每 0.25 秒一撞），撞過的怪全程暈著打不了人，
+// 硬功只要五張千斤墜就沒有危險（亂選有千斤墜的局 24 局贏 6 局，禁掉千斤墜 0 局）
+const CRUSH_STUN = { base: 0.5, per: 0.25, every: 3, bossShred: 3, shredSpark: '#FFCA28', shredSparks: 10 };
 // 借力：近身打中主角的怪被震飛（knock），挨 base 倍的拳（之後每層 +1 倍）
 const COUNTER = { base: 2, knock: 320, reach: 60 };
 // 傳說「不壞金身」：倒下時化成金身幾秒無敵，站起來回幾成血；金身的顏色
@@ -176,8 +178,8 @@ Object.assign(BLESSINGS, {
     bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷' },
     goldBell: { school: 'hardstyle', name: '金鐘罩', max: 3, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了會長回來：硬功每有一張卡，長得快 ${pct(GOLD_BELL_REGROW.fasterPer)}`,
         totalDesc: () => `金鐘碎了 ${goldBellRegrow().toFixed(1)} 秒長回來（硬功 ${schoolPoints('hardstyle')} 張）` },
-    crushStun: { school: 'hardstyle', name: '千斤墜', max: 5, per: CRUSH_STUN.per, desc: b => bl('crushStun') ? `暈住的時間多 ${b.per} 秒` : `衝撞與羅漢陣打中的怪暈 ${CRUSH_STUN.base} 秒（首領暈不住，改成震裂護甲）`,
-        totalDesc: () => `衝撞與羅漢陣打中的怪暈 ${crushStunTime()} 秒` },
+    crushStun: { school: 'hardstyle', name: '千斤墜', max: 5, per: CRUSH_STUN.per, desc: b => bl('crushStun') ? `暈住的時間多 ${b.per} 秒` : `衝撞與羅漢陣打中的怪暈 ${CRUSH_STUN.base} 秒，同一隻每 ${CRUSH_STUN.every} 秒最多一次（首領暈不住，改成震裂護甲）`,
+        totalDesc: () => `衝撞與羅漢陣打中的怪暈 ${crushStunTime()} 秒，同一隻每 ${CRUSH_STUN.every} 秒最多一次` },
     bronzeSkin: { school: 'hardstyle', name: '銅皮', max: 3, per: 0.009, desc: b => bl('bronzeSkin') ? `硬功每張卡再讓受的傷少 ${pct(b.per)}` : `練成一身銅皮：硬功每有一張卡，受的傷少 ${pct(b.per)}`,
         totalDesc: () => `受的傷少 ${pct(schoolShare('bronzeSkin'))}（硬功 ${schoolPoints('hardstyle')} 張），被打中身上泛一下銅光` },
     counter: { school: 'hardstyle', name: '借力', max: 4, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `近身打中你的怪被震飛，挨 ${COUNTER.base} 倍的拳`,
@@ -688,13 +690,20 @@ function updateBulldoze(p, moving) {
             if (bl('ironShoulder')) launchMonster(m, ux, uy, launchSpeed(), dmg * LAUNCH.impactShare, bl('chainLaunch'));
             else m.knockVel = { x: ux * BULLDOZE.push, y: uy * BULLDOZE.push };
         }
-        if (m.isAlive && bl('crushStun')) stunMonster(m, crushStunTime(), dmg);
+        if (m.isAlive && bl('crushStun')) crushStun(m, dmg);
         if (bl('bellQi') && k.bellQiT <= 0) { k.bellQiT = BELL_QI.every; fireQi(p, ux, uy, BELL_QI.width, BELL_QI.power); }
     });
 }
 const BULL_GLOW_TIME = 0.3;
 // 首領不吃暈：每暈一秒換成多挨一次 hit 的傷害（同打飛：控制類的卡打首領才不會是空的）
 // 首領暈不住，改成震裂護甲：控制類的卡打首領才不會是空的
+function crushStun(m, hit) {
+    if (!isBoss(m)) {
+        if ((m.crushReadyAt || 0) > worldTime) return;
+        m.crushReadyAt = worldTime + CRUSH_STUN.every;
+    }
+    stunMonster(m, crushStunTime(), hit);
+}
 function stunMonster(m, t, hit) {
     if (isBoss(m)) {
         if (m.armor > 0) {
@@ -819,7 +828,7 @@ function updateArhats(dt) {
         monsterGrid.forEachInRadius(c, A.radius, m => { if (m.isAlive && distanceSq(m.pos, c) <= rSq) inArray.push(m); });
         const crowd = arhatCrowdMult(inArray);
         k.arhatCrowd = crowd;
-        const dmg = A.damage * guardDamage() * comboMult() * crowd, stun = bl('crushStun') ? crushStunTime() : 0;
+        const dmg = A.damage * guardDamage() * comboMult() * crowd, stun = bl('crushStun') > 0;
         // 拳花跟著圍的隻數變大：看得出圍越多打越痛
         const fxScale = Math.min(ARHAT_FX_MAX, 1 + (crowd - 1) * ARHAT_FX_PER);
         let fx = 0;
@@ -829,7 +838,7 @@ function updateArhats(dt) {
             // 每一輪羅漢一起出拳：打中的怪身上爆一朵拳花（太多隻時只畫前幾朵，免得滿畫面）
             if (fx++ < ARHAT_HIT_FX) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(m.pos.y - c.y, m.pos.x - c.x), fxScale, 'hero'));
             if (!m.isAlive) { k.arhatKills++; continue; }
-            if (stun) stunMonster(m, stun, dmg);
+            if (stun) crushStun(m, dmg);
         }
         if (inArray.length && inView(c)) spawnFloatText(c.x, c.y - A.radius * 0.85 - 10, `×${crowd.toFixed(1)}`, '#FFE082', 13 + Math.min(9, crowd * 2), 0.45, 'arhats');
     }
