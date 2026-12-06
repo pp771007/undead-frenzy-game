@@ -623,6 +623,8 @@ for (;;) {
 const out = await page.evaluate(() => ({
     waves: window.__bot.waves, bossEvery: CONFIG.wave.bossEvery, t: window.__bot.t, wonEndless: !!window.__bot.won, wave: gameState.currentWave, stuck: window.__bot.stuck,
     killedBy: gameState.killedBy && gameState.killedBy.config && gameState.killedBy.config.type,
+    // 倒在首領波時：那隻首領打了幾秒、剩幾成血（打完的波在每波那行的 bt、bhp）
+    bossEnd: window.__bot.cur && window.__bot.cur.bossT ? { wave: window.__bot.cur.wave, bt: +window.__bot.cur.bossT.toFixed(1), bhp: +window.__bot.cur.bossHp.toFixed(2) } : null,
     levels: window.__bot.levels || [], souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
     units: Object.fromEntries(Object.entries(gameState.units).filter(([, u]) => u.count || u.level).map(([t, u]) => [t, `${u.count}@L${u.level}`])),
@@ -643,6 +645,7 @@ const out = await page.evaluate(() => ({
 }));
 if (process.env.BOSSBY === '1') console.log('BOSSBY', await page.evaluate(() => { const by = window.__bossBy, tot = Object.values(by).reduce((a, b) => a + b, 0) || 1; return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(' | ') + ` | total ${Math.round(tot)}`; }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
+if (!r.won && out.bossEnd) console.log('BOSSEND', `wave=${out.bossEnd.wave} bt=${out.bossEnd.bt} bhp=${out.bossEnd.bhp}`);
 if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
 console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden}`);
 console.log('BUILD', out.build);
