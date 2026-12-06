@@ -583,8 +583,7 @@ class SeedEffect extends TimedEffect {
         let first = null;
         monsterGrid.forEachInRadius(this.to, this.radius, m => {
             if (!m.isAlive || distanceSq(m.pos, this.to) > rSq) return;
-            // 鑽甲（卡）：纏不住首領的藤蔓鑽進護甲縫，種子傷害 × 卡的倍數直接削護甲（不吃每秒上限，同屍爆）。
-            // 種子一顆一顆不痛，吃上限的話點滿專心荒野打最後一隻首領 4 分鐘只掉一兩成血（輸的全是時間到）
+            // 鑽甲（卡）：纏不住首領的藤蔓鑽進護甲縫，種子傷害 × 卡的倍數直接削護甲（同屍爆）。
             if (bl('seedDrill') && m instanceof BossMonster && m.armor > 0) m.shredArmor(this.dmg * blessVal('seedDrill'));
             m.takeDamage(this.dmg);
             if (!m.isAlive) return;
@@ -1497,7 +1496,7 @@ class Beast extends SummonUnit {
             }
             if (bl('thornWolves') && !(t instanceof BossMonster) && !t.isElite) thornSnare(t);
         }
-        // 碎甲：熊一掌拍掉首領的護甲（跟屍爆一樣直接削，不吃護甲每秒上限）
+        // 碎甲：熊一掌拍掉首領的護甲（跟屍爆一樣直接削）
         if (type === 'Bear' && bl('bearCrush') && t instanceof BossMonster && t.armor > 0) t.shredArmor(dmg * blessVal('bearCrush'));
         this.lastTarget = t;
         const small = !(t instanceof BossMonster) && !t.isElite;
