@@ -100,6 +100,10 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
     B.decimals = {};
     devHooks.onTidy = (text) => { if (typeof text === 'string' && LONG_DECIMAL.test(text)) B.decimals[text] = (B.decimals[text] || 0) + 1; LONG_DECIMAL.lastIndex = 0; };
     B.hits = [];
+    // 主角被擋掉幾下（骨盾、金鐘、刀幕、護主）：看擋的卡有沒有真的在擋
+    B.blocks = 0;
+    const cdef = CLASSES[cls];
+    if (cdef.blockHeroHit) { const ob = cdef.blockHeroHit; cdef.blockHeroHit = (...a) => { const r = ob(...a); if (r) B.blocks++; return r; }; }
     const origHurt = Player.prototype.takeDamage;
     Player.prototype.takeDamage = function (amount, source) {
         const h0 = this.currentHealth;
@@ -701,6 +705,7 @@ const out = await page.evaluate(() => ({
     // 整局主角被誰打掉最多血（佔最大生命的比例加總）
     hurt: Object.fromEntries(Object.entries(window.__bot.hits.reduce((o, [, k, f]) => (o[k] = (o[k] || 0) + f, o), {})).map(([k, f]) => [k, +f.toFixed(2)])),
     decimals: Object.keys(window.__bot.decimals).slice(0, 10),
+    blocks: window.__bot.blocks,
 }));
 if (process.env.BOSSBY === '1') console.log('BOSSTL', await page.evaluate(() => window.__bossTL.join(' | ')));
 if (process.env.BOSSBY === '1') console.log('BOSSBY', await page.evaluate(() => { const by = window.__bossBy, tot = Object.values(by).reduce((a, b) => a + b, 0) || 1; return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(' | ') + ` | total ${Math.round(tot)}`; }));
@@ -710,7 +715,7 @@ if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
 console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden}`);
 console.log('BUILD', out.build);
 if (!r.won) console.log('BURST', out.burst, JSON.stringify(out.lastHits));
-console.log('HURT', JSON.stringify(out.hurt));
+console.log('HURT', JSON.stringify(out.hurt), 'blocks', out.blocks);
 console.log('SOULS', JSON.stringify(out.souls));
 // 升級節奏：每一級花幾秒；最長的空窗、同一秒內連升幾級
 {
