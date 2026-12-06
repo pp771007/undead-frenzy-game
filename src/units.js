@@ -801,7 +801,10 @@ export class SummonUnit extends GameObject {
                 // 寒冥光環：首領的護甲被寒氣凍裂（冒出冰晶）
                 if (frostDmg && monster.isBoss && monster.armor > 0 && bl('frostAura')) {
                     monster.shredArmor(frostDmg * FROST_SHRED);
-                    if (inView(monster.pos)) spawnParticles(monster.pos.x, monster.pos.y - monster.radius * 0.5, FROST_SHRED_SPARK, 3, 70, 0.4, 2.5);
+                    if (inView(monster.pos)) {
+                        spawnParticles(monster.pos.x, monster.pos.y - monster.radius * 0.5, FROST_SHRED_SPARK, 8, 110, 0.55, 4);
+                        spawnParticles(monster.pos.x, monster.pos.y - monster.radius * 0.5, '#FFFFFF', 3, 60, 0.4, 3);
+                    }
                 }
             }
         });
