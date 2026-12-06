@@ -239,7 +239,9 @@ export function unitOfSchool(s) {
 }
 const CAP_EPS = 1e-9;   // capPer、capAccel 是小數，加總剛好是整數時別被浮點誤差少算一隻
 function summonCardDef(type) { return { ...SUMMON_CARD_DEFAULT, ...(UNIT_TYPES[type].card || {}) }; }
+// 還沒學（n = 0）就是 0 隻：照公式算是 cap - capPer（眷屬 4 - 2 = 2），吸血鬼沒拿眷屬卡也有兩隻打倒的怪站起來
 export function summonCap(type, n) {
+    if (n <= 0) return 0;
     const d = summonCardDef(type), k = n - 1, c = Math.floor(d.cap + d.capPer * k + (d.capAccel || 0) * k * (k - 1) / 2 + CAP_EPS), mod = UNIT_TYPES[type].capMod;
     return (mod ? mod(c) : c) * (bl('armyBoundless') ? ARMY_BOUNDLESS_MULT : 1);
 }
