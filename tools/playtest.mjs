@@ -143,6 +143,19 @@ if (process.env.BOSSBY === '1') await page.evaluate((onlyWave) => {
         by[fr] = (by[fr] || 0) + amt;
         return td.call(this, amt, ...rest);
     };
+    // 每 5 秒記一次那隻首領的狀態（血、護甲、階段、離主角多遠、打不打得到）：量「為什麼打不動」
+    const tl = window.__bossTL = [], bt = Cls.prototype.bossTick;
+    Cls.prototype.bossTick = function (dt) {
+        if (!onlyWave || gameState.currentWave === onlyWave) {
+            const k = Math.floor(this.fightT / 5);
+            if (k !== this.__tlK) {
+                this.__tlK = k;
+                const p = gameState.player;
+                tl.push(`${Math.round(this.fightT)}s hp${(this.currentHealth / this.maxHealth).toFixed(2)} ar${(this.armor / this.armorMax).toFixed(2)} ph${this.phase} d${p ? Math.round(Math.hypot(p.pos.x - this.pos.x, p.pos.y - this.pos.y)) : '-'}${this.invulnerable ? ' inv' : ''}${this.breakT > 0 ? ' brk' : ''} mons${gameState.monsters.filter(m => m.isAlive).length} sum${gameState.summons.filter(s => s.isAlive).length}`);
+            }
+        }
+        return bt.call(this, dt);
+    };
 }, +(process.env.BOSSBY_WAVE || 0));
 
 // GOD=1：主角不會受傷。只拿來量「打完整局的收入、升級節奏」這種跟死不死無關的曲線，不能拿來判斷難度
@@ -240,7 +253,12 @@ await page.evaluate(() => {
                 // 召喚卡：越少張越想拿（兵是戰力的底）
                 const BOT_ARMY_SCORE = 1.5, BOT_RARE_SCORE = 3, BOT_JITTER = 0.5, BOT_UNIT_SCORE = 4, BOT_UNIT_DECAY = 0.4;
                 const score = (id) => { const B = BLESSINGS[id]; if (B.unitCard) return BOT_UNIT_SCORE - BOT_UNIT_DECAY * bl(id) + Math.random() * BOT_JITTER; return (B.school === ARMY_SCHOOL ? BOT_ARMY_SCORE : schoolPoints(B.school)) + (B.rare ? BOT_RARE_SCORE : 0) + Math.random() * BOT_JITTER; };
-                pickBlessing(leg || pool.reduce((a, b) => score(b) > score(a) ? b : a)); return null;
+                // 成長全看卡片的職業還沒學到任何流派（專心那派前幾次都沒抽到）：先拿一張流派招式卡，手上才有攻擊手段（真人也是）。
+                // 照分數挑的話通用卡（磁鐵、收魂）分數比沒學的流派高，局外不點的戰士拿了三張通用卡、第 2 波就被打死
+                const C = CLASSES[runClass()];
+                const noSchool = C.cardGrowth && !C.schools.some(s => s !== ARMY_SCHOOL && schoolLearned(s));
+                const firstSkill = noSchool ? pool.find(id => id === `skill_${BLESSINGS[id].school}`) : null;
+                pickBlessing(firstSkill || leg || pool.reduce((a, b) => score(b) > score(a) ? b : a)); return null;
             }
             const p = gameState.player;
             // lost：這一波陣亡的召喚物佔開戰時大軍的比例（開戰時的數量＋這一波召的－結束時還在的）。
@@ -679,6 +697,7 @@ const out = await page.evaluate(() => ({
     hurt: Object.fromEntries(Object.entries(window.__bot.hits.reduce((o, [, k, f]) => (o[k] = (o[k] || 0) + f, o), {})).map(([k, f]) => [k, +f.toFixed(2)])),
     decimals: Object.keys(window.__bot.decimals).slice(0, 10),
 }));
+if (process.env.BOSSBY === '1') console.log('BOSSTL', await page.evaluate(() => window.__bossTL.join(' | ')));
 if (process.env.BOSSBY === '1') console.log('BOSSBY', await page.evaluate(() => { const by = window.__bossBy, tot = Object.values(by).reduce((a, b) => a + b, 0) || 1; return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(' | ') + ` | total ${Math.round(tot)}`; }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
 if (!r.won && out.bossEnd) console.log('BOSSEND', `wave=${out.bossEnd.wave} bt=${out.bossEnd.bt} bhp=${out.bossEnd.bhp}`);
