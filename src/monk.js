@@ -41,7 +41,9 @@ const MONK = {
     baseHealth: 100,
     moveSpeed: 105,
     // 隔空出拳：每 interval 秒朝 range 內最近的怪打出一記拳影（主角不動，拳影飛過去）。
-    // 射程短：要靠近怪才打得到，「衝進去還是待在外面」的風險還在。只靠外功的卡長
+    // 射程短：要靠近怪才打得到，「衝進去還是待在外面」的風險還在。射程靠外功的卡長；
+    // 傷害固定不長（同刺客天生的兩把飛刀）：以前吃外功的成長、起步只有一半，沒走外功的局一開場就是半力拳頭，
+    // 局外不點走硬功 24 局有 18 局倒在第 2 波
     fist: { interval: 0.4, range: 95, speed: 640, damage: 14 },
     // 連擊：每 10 下傷害 +comboStep，最多 +comboMax
     comboStep: 0.05, comboMax: 2,
@@ -134,10 +136,14 @@ Object.assign(SCHOOLS, {
 // 武僧的四個招式是同時在打的四台傷害來源，亂選打到後期每派十張上下、四台加起來；每張只長 12% 的話
 // 專心一派二十張（×10.8）還不如亂選四派各十張（4 × ×3.1），亂選撐到最終首領就打得完（局外點滿亂選 8/24 通關）。
 // 長 18% 時專心二十張是 ×32、亂選四派各十張是 4 × ×5.2（再陡、起步再低的話專心前中段太弱：0.4 倍、20% 時專心氣功 8/16 倒在第 10 波）
-const MONK_POWER = { step: 0.18, base: 0.5 };
+const MONK_POWER = { step: 0.18, base: 0.85 };
+// 身法（輕功）：一直走、走滿 time 秒時殘影傷害 ×(1 + bonus)；一停下來每秒掉 decay 秒的量，很快就散掉
+const FLOW = { time: 3, bonus: 1, decay: 4 };
+// 風痕：身後幾道速度線，高度分在身體不同位置（imageHeight 的比例），走越久越長
+const FLOW_STREAKS = [-0.22, 0.02, 0.26], FLOW_LEN = 56, FLOW_WIDTH = 3.2, FLOW_SAMPLES = 8, FLOW_COLOR = '#F1F8E9', FLOW_EDGE = '#33691E';
 // 每張流派卡長的東西（寫在卡片第二行；compound 的是那一派的核心傷害）
 Object.assign(GROWTH_KINDS, {
-    fistPower: { compound: true, ...MONK_POWER, text: () => `拳影、撞擊傷害 +${pct(MONK_POWER.step)}` },
+    impactPower: { compound: true, ...MONK_POWER, text: () => `撞擊傷害 +${pct(MONK_POWER.step)}` },
     fistRange: { text: v => `拳影射程 +${pct(v)}` },
     imagePower: { compound: true, ...MONK_POWER, text: () => `殘影傷害 +${pct(MONK_POWER.step)}` },
     imageLife: { text: v => `殘影多留 ${pct(v)}` },
@@ -212,13 +218,13 @@ CLASSES.monk = {
     cards: [], schools: ['external', 'hardstyle', 'lightfoot', 'qigong', 'soul'], ultSchool: 'hardstyle',
     schoolLearn: {
         external: { name: '擊飛', icon: 'knockFly', text: '拳影把怪打飛，飛出去的怪撞到別的怪一起受傷（首領打不飛，改成多挨傷害）' },
-        lightfoot: { name: '殘影', icon: 'afterimage', text: '走動時留下殘影，殘影會對身邊的怪出拳' },
+        lightfoot: { name: '殘影', icon: 'afterimage', text: '走動時留下殘影，殘影會對身邊的怪出拳；一直走越久殘影越痛，停下就散掉' },
         qigong: { name: '氣功波', icon: 'qiWave', text: '站著不動就蓄氣，一走動就朝怪最多的方向轟出去，把怪推開' },
     },
     // 硬功的看得見的成長是血量：武僧站在怪堆裡，升級又不加血，要走硬功才厚得起來。
     // 不給別派也長血：血量是各派加在一起的，亂選四派各拿幾張就跟專心硬功一樣厚
     schoolGrowth: {
-        external: { fistPower: true, fistRange: 0.05 },
+        external: { impactPower: true, fistRange: 0.05 },
         lightfoot: { imagePower: true, imageLife: 0.08 },
         hardstyle: { guardPower: true, maxHp: 16 },
         qigong: { qiDamage: true, qiRange: 0.06 },
@@ -335,7 +341,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
-        fists: [], flying: [], images: [], imageDist: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0,
+        fists: [], flying: [], images: [], imageDist: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
@@ -350,14 +356,16 @@ function addCombo(n) {
     if (bl('tigerRoar') && Math.floor(k.combo / TIGER_ROAR_EVERY) > Math.floor(before / TIGER_ROAR_EVERY)) tigerRoar(gameState.player);
 }
 // 各流派的核心數字（卡片的成長乘上去，見 schoolGrowth）
-function fistDamage() { return MONK.fist.damage * schoolGrowthMult('fistPower'); }
+function fistDamage() { return MONK.fist.damage; }
+function impactMult() { return schoolGrowthMult('impactPower'); }
+function flow() { return monkState().flowT / FLOW.time; }
 function fistRange() { return MONK.fist.range * schoolGrowthMult('fistRange'); }
 function fistScale() { return (1 + Math.min(FIST_COMBO_MAX, monkState().combo / FIST_COMBO_STEP * 0.1)) * (1 + HEAVY_FIST.scale * bl('heavyFist')); }
 function heavyFistRadius() { return HEAVY_FIST.radius + HEAVY_FIST.radiusPer * Math.max(0, bl('heavyFist') - 1); }
 // 連環撞第二層起，每層打飛的初速多幾成（第一層是學會連環）
 const CHAIN_LAUNCH_FAR = 0.2;
 function launchSpeed() { return LAUNCH.speed * (1 + CHAIN_LAUNCH_FAR * Math.max(0, bl('chainLaunch') - 1)); }
-function imageDamage() { return IMAGE.damage * schoolGrowthMult('imagePower'); }
+function imageDamage() { return IMAGE.damage * schoolGrowthMult('imagePower') * (1 + FLOW.bonus * flow()); }
 function imageLife() { return IMAGE.life * schoolGrowthMult('imageLife'); }
 function imageGap() { return Math.max(IMAGE.minGap, IMAGE.gap * (1 - blessVal('moreImages'))); }
 function imageInterval() { return IMAGE.interval * (1 - blessVal('quickImages')); }
@@ -387,6 +395,7 @@ function monkUpdate(dt) {
     const gold = k.diamondT > 0 ? DIAMOND.gold : null;
     if (p.tint !== gold) { p.tint = gold; p.tintStrength = 0.65; }
     k.moving = moving;
+    if (schoolLearned('lightfoot')) k.flowT = moving ? Math.min(FLOW.time, k.flowT + dt) : Math.max(0, k.flowT - FLOW.decay * dt);
     updateZen(dt, p, moving);
     updateCharge(dt, p, moving);
     updateGoldBells(dt);
@@ -487,7 +496,7 @@ function fistHit(f) {
         gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;
-    if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), launchSpeed(), f.dmg * LAUNCH.impactShare, bl('chainLaunch'));
+    if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), launchSpeed(), f.dmg * LAUNCH.impactShare * impactMult(), bl('chainLaunch'));
 }
 
 // ---------- 外功：打飛、撞擊、落地 ----------
@@ -538,7 +547,7 @@ function updateFlying(dt) {
 // 傳說「龍拳」：金龍沿著那一拳的方向往前衝
 function releaseDragon(p, t) {
     const a = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
-    monkState().dragons.push({ x: p.pos.x, y: p.pos.y, sx: p.pos.x, sy: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), dist: 0, hit: new Set(), body: [], dmg: fistDamage() * comboMult() * DRAGON.mult });
+    monkState().dragons.push({ x: p.pos.x, y: p.pos.y, sx: p.pos.x, sy: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), dist: 0, hit: new Set(), body: [], dmg: fistDamage() * impactMult() * comboMult() * DRAGON.mult });
     spawnFloatText(p.pos.x, p.pos.y - 34, '龍拳', DRAGON.color, 16, 0.9, 'dragonFist');
     addShake(4);
     Sfx.play('nova');
@@ -880,7 +889,7 @@ function qiSwirl(dt, p) {
 // 虎嘯：連擊每滿一段大吼一聲，身邊的怪暈住（首領不會）；第一道聲波推到牠那裡才定住
 function tigerRoar(p) {
     // 首領暈不住，吼聲震裂護甲（同千斤墜）
-    const rSq = TIGER_ROAR_RADIUS * TIGER_ROAR_RADIUS, stun = blessVal('tigerRoar'), hit = fistDamage() * comboMult() * TIGER_ROAR_BOSS_HIT;
+    const rSq = TIGER_ROAR_RADIUS * TIGER_ROAR_RADIUS, stun = blessVal('tigerRoar'), hit = fistDamage() * impactMult() * comboMult() * TIGER_ROAR_BOSS_HIT;
     monsterGrid.forEachInRadius(p.pos, TIGER_ROAR_RADIUS, m => {
         const dSq = distanceSq(m.pos, p.pos);
         if (m.isAlive && dSq <= rSq) afterDelay(ringReach(Math.sqrt(dSq), TIGER_ROAR_RADIUS, TIGER_ROAR_TIME), () => { if (m.isAlive) stunMonster(m, stun, hit); });
@@ -1447,8 +1456,38 @@ function drawMonkUnder(ctx, p) {
     if (k.zenT > 0) drawZenLotus(ctx, k, x, feet);
     if (k.charge > 0 && rareLv('qigong') >= 1) drawQiSwirl(ctx, x, y);
     if (bl('bulldoze') && k.moving) drawBullWall(ctx, k, p);
+    if (k.flowT > 0) drawFlowStreaks(ctx, k, p);
     ctx.restore();
     drawBells(ctx, k, x, feet, false);
+}
+
+// 身法：身後拖出幾道弧形風痕（深綠描邊、淡綠芯，越往後越細越淡），走越久越長、一道一道多出來
+function drawFlowStreaks(ctx, k, p) {
+    const f = flow(), dx = -k.moveDir.x, dy = -k.moveDir.y, n = FLOW_STREAKS.length;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+        const on = f * n - i;
+        if (on <= 0) break;
+        const len = FLOW_LEN * Math.min(1, on) * (i === 1 ? 1 : 0.75), wob = Math.sin(worldTime * 10 + i * 2.1) * 3;
+        const sx = p.pos.x + dx * p.radius * 0.8, sy = p.pos.y + p.imageHeight * FLOW_STREAKS[i];
+        const ex = sx + dx * len, ey = sy + dy * len * 0.5 + wob;
+        const bow = -5;   // 中段往上拱一點：弧形的風，不是直線
+        // 一條收尖的緞帶：頭粗尾尖，沿著弧線取點，左右兩邊各走一趟圍成一塊填色、描邊
+        const pts = [];
+        for (let s = 0; s <= FLOW_SAMPLES; s++) {
+            const t = s / FLOW_SAMPLES;
+            pts.push([sx + (ex - sx) * t, sy + (ey - sy) * t + bow * 4 * t * (1 - t), FLOW_WIDTH * (1 - t)]);
+        }
+        const lx = -(ey - sy) / (len || 1), ly = (ex - sx) / (len || 1);
+        ctx.beginPath();
+        for (const [px, py, w] of pts) ctx.lineTo(px + lx * w, py + ly * w);
+        for (let s = pts.length - 1; s >= 0; s--) ctx.lineTo(pts[s][0] - lx * pts[s][2], pts[s][1] - ly * pts[s][2]);
+        ctx.closePath();
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = FLOW_COLOR; ctx.fill();
+        ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.strokeStyle = FLOW_EDGE; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
 }
 
 // 入定：腳下開出一朵金蓮（側面的蓮座：後排金色花瓣、前排象牙白花瓣、底下一片蓮台），入定越久開得越大
@@ -2135,7 +2174,7 @@ class QiTurnEffect extends TimedEffect {
 function vajraBlast(combo) {
     const p = gameState.player;
     const r = Math.min(VAJRA_RADIUS_MAX, VAJRA_RADIUS + combo * VAJRA_RADIUS_PER), rSq = r * r;
-    const dmg = fistDamage() * comboMult() * VAJRA_SHARE;
+    const dmg = fistDamage() * guardDamage() * comboMult() * VAJRA_SHARE;
     const cx = p.pos.x, cy = p.pos.y;
     // 震波環推到牠那裡才挨打、被震開
     monsterGrid.forEachInRadius(p.pos, r, m => {
@@ -2255,7 +2294,7 @@ class StaffMonk extends SummonUnit {
     attackTarget() {
         const t = this.target;
         if (!t || !t.isAlive) return;
-        t.takeDamage(this.attack * schoolGrowthMult('fistPower') * comboMult());
+        t.takeDamage(this.attack * impactMult() * comboMult());
         gameState.visualEffects.push(new StaffSwingEffect(this.pos, t.pos));
         this.attackCooldown = 1 / this.attackSpeed;
     }
