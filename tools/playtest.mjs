@@ -164,6 +164,9 @@ await page.evaluate(() => {
         // 武僧照主修流派打（真人也是）：外功迎上去站在拳影射程內、硬功直接撞進怪堆（鐵牛要走著撞）、
         // 輕功繞著怪群一直跑（殘影靠走的距離生）、氣功站著蓄滿 BOT_QI_HOLD 秒再踏一步放出去
         const MONK_SCHOOLS = ['external', 'hardstyle', 'lightfoot', 'qigong'];
+        // 兩兩互斥的武功（外功把怪打飛、硬功要怪貼身；輕功一直走、氣功站定）：專心一門的人不會去拿跟自己打架的那門
+        // （錄影對照：局外點滿硬功練滿後副修外功，怪全被打飛、羅漢陣打空，第 17 波起一波打兩三分鐘，三局卡在第 23～25 波）
+        const MONK_RIVAL = { external: 'hardstyle', hardstyle: 'external', lightfoot: 'qigong', qigong: 'lightfoot' };
         // BOT_LIGHT_R：繞圈的半徑，要比殘影出拳的距離（70）近，留下的殘影才打得到
         const BOT_QI_HOLD = 1.6, BOT_QI_STEP = 0.2, BOT_LIGHT_R = 55, BOT_QI_REACH = 180;
         // 走到離祭壇／寶棺／靈泉中心這麼近就站定（圈的半徑 RELIC_RADIUS 是 42）
@@ -176,15 +179,17 @@ await page.evaluate(() => {
         const VAMP_SCHOOLS = ['bloodmagic', 'kin', 'bats', 'night'], VAMP_DIVE = { night: true, bloodmagic: true }, BOT_VAMP_HOLD = 20;
         const BOT_WALL_HOLD = 90, BOT_SPEAR_HOLD = 60, BOT_BOW_NEAR = 110, BOT_BOW_FAR = 190, BOT_DIVE_R = 120, BOT_DIVE_HP = 0.6;
         // 近戰挑要迎上去的怪：最近的那隻；武僧把首領看得比實際近（×BOT_MONK_BOSS_BIAS），真人會去打首領，
-        // 不會守著身邊一隻鑽地蟲、讓站在遠處的首領一直不掉血
+        // 不會守著身邊一隻鑽地蟲、讓站在遠處的首領一直不掉血。吞魂者也一樣（真人會去打搶經驗的那隻；不追的話牠吃到五倍血，
+        // 局外點滿的硬功三局都卡在第 25 波打不完）
         const BOT_MONK_BOSS_BIAS = 0.4;
+        const meleePriority = m => m instanceof BossMonster || m.config.type === 'SoulDevourer';
         const meleeTarget = (p, maxD) => {
             let nm = null, nd = Infinity, real = maxD;
             for (const m of gameState.monsters) {
                 if (!m.isAlive || m.stealthed) continue;
                 const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
                 if (d >= maxD) continue;
-                const w = BOT_MELEE[runClass()] && m instanceof BossMonster ? d * BOT_MONK_BOSS_BIAS : d;
+                const w = BOT_MELEE[runClass()] && meleePriority(m) ? d * BOT_MONK_BOSS_BIAS : d;
                 if (w < nd) { nd = w; nm = m; real = d; }
             }
             return { nm, nd: real };
@@ -226,13 +231,16 @@ await page.evaluate(() => {
                     // 三張都不是自己在走的流派：有重抽就重抽（真人會這樣用）
                     if (gameState.rerollsLeft > 0 && !gameState.pendingDraft.firstUnit) { rerollDraft(); return null; }
                 }
-                const leg = opts.find(id => BLESSINGS[id].legendary);
                 if (B.pick === 'random') { pickBlessing(opts[Math.floor(Math.random() * opts.length)]); return null; }
+                const rival = runClass() === 'monk' && B.focus ? MONK_RIVAL[B.focus] : null;
+                const fits = opts.filter(id => BLESSINGS[id].school !== rival && !(BLESSINGS[id].duo || []).includes(rival));
+                const pool = fits.length ? fits : opts;
+                const leg = pool.find(id => BLESSINGS[id].legendary);
                 if (B.pick === 'first') { pickBlessing(opts[0]); return null; }
                 // 召喚卡：越少張越想拿（兵是戰力的底）
                 const BOT_ARMY_SCORE = 1.5, BOT_RARE_SCORE = 3, BOT_JITTER = 0.5, BOT_UNIT_SCORE = 4, BOT_UNIT_DECAY = 0.4;
                 const score = (id) => { const B = BLESSINGS[id]; if (B.unitCard) return BOT_UNIT_SCORE - BOT_UNIT_DECAY * bl(id) + Math.random() * BOT_JITTER; return (B.school === ARMY_SCHOOL ? BOT_ARMY_SCORE : schoolPoints(B.school)) + (B.rare ? BOT_RARE_SCORE : 0) + Math.random() * BOT_JITTER; };
-                pickBlessing(leg || opts.reduce((a, b) => score(b) > score(a) ? b : a)); return null;
+                pickBlessing(leg || pool.reduce((a, b) => score(b) > score(a) ? b : a)); return null;
             }
             const p = gameState.player;
             // lost：這一波陣亡的召喚物佔開戰時大軍的比例（開戰時的數量＋這一波召的－結束時還在的）。
