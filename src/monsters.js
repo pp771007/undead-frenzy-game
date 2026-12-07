@@ -432,11 +432,13 @@ export class Monster extends GameObject {
     }
     // 暈（武僧、戰士的暈、刺客的閃光、亡靈法師的石化、德魯伊的纏根）：不能動也不能打。
     // 只讓牠不能動（applySlow(1)）的話，貼在主角身上的怪頭上轉著星星照樣在咬人
-    // 頭上的暈星星由怪自己畫（draw）；石化、樹根纏住、熊抱這種有自己外觀的傳 stars: false
+    // 頭上的暈星星由怪自己畫（draw）；石化、樹根纏住、熊抱這種有自己外觀的傳 stars: false。
+    // 回傳有沒有暈到（首領不吃控制，回 false）：石化殼、樹根這種外觀只在暈到時才畫
     stun(duration, { stars = true } = {}) {
         this.applySlow(1, duration);
         this.stunUntil = Math.max(this.stunUntil || 0, worldTime + duration);
         if (stars) this.dazeUntil = Math.max(this.dazeUntil || 0, worldTime + duration);
+        return true;
     }
 }
 

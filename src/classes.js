@@ -26,10 +26,11 @@ export const UNIT_TYPES = {
     // card：召喚卡的數字（見 SUMMON_CARD_DEFAULT）。骷髏是便宜的人海、眼魔中量、怨靈少而精
     // school：這種兵的流派，召喚卡學到之前那條流派的祝福不會出現（見 unitSchoolLocked）
     // face：左邊兵種頭像對準圖的哪裡、放多大（見 UNIT_FACE_DEFAULT）
-    SkeletonWarrior: { school: 'skel', card: { cap: 10, capPer: 0.5, capAccel: 0.167, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.webp', face: [60, 0, 150] },
+    // 每張卡至少多一隻（capPer 1），越後面的卡給越多（capAccel）：亂選三派各幾張的兵加起來，不會跟專心一派一樣多
+    SkeletonWarrior: { school: 'skel', card: { cap: 10, capPer: 1, capAccel: 0.1, every: 1.5 }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.webp', face: [60, 0, 150] },
     // 怨靈第一張 3 隻：2 隻時只走怨靈的局外不點有一半倒在第 5 波首領（怨靈不攻擊，靠光環和陣亡爆炸）
-    Wraith: { school: 'wraith', card: { cap: 3, capPer: 0.25, capAccel: 0.083, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.webp', face: [50, 15, 130] },
-    EyeMonster: { school: 'eye', card: { cap: 3, capPer: 0.25, capAccel: 0.083, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.webp', face: [50, 25, 120] },
+    Wraith: { school: 'wraith', card: { cap: 3, capPer: 1, every: 4 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.webp', face: [50, 15, 130] },
+    EyeMonster: { school: 'eye', card: { cap: 3, capPer: 1, every: 2.5 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.webp', face: [50, 25, 120] },
 };
 // 職業：這一局的三張卡是哪三種兵（或修練）、有哪幾個流派（祝福池跟著流派走）、主角的立繪與基本數值、普攻、大招。規劃見 docs/characters.md
 //   hero：imageName（images 的鍵）、baseHealth、moveSpeed
@@ -71,11 +72,6 @@ Object.assign(CLASSES, {
         cardGrowth: true,
         // 三條兵種路線＋一條不靠召喚的死靈術（魂彈、新星、屍爆都在這一派，第一張就學會新星）
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'soul'], ultSchool: 'mage',
-        // 不帶兵的流派也跟著卡長：這個流派的卡每拿一張，卡上第二行寫的那幾項再長一點（見 schoolGrowthMult；文字在 GROWTH_TEXT）。
-        // 規則跟兵種流派一樣：每張流派卡，那個流派的核心戰力乘上同一個比例（兵是攻擊血量，死靈術是魂彈和新星的傷害；
-        // 寫 true，比例見 blessings.js 的 SUMMON_STAT_STEP），再加一項看得見的成長（兵是數量；射程是每張加基礎值）。
-        // 長射程：只走死靈術的人沒有大軍替他擋，打死他的是停在 190 外射他的血瞳（每發扣最大血量的 8%，加血沒用），魂彈射程 150 打不到牠。
-        schoolGrowth: { mage: { spellDamage: true, boltRange: 0.08, maxHp: 15 } },
         // 屍爆：死掉的怪也留下骸骨（陣亡的兵在 onSummonDeath 留）
         onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); },
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },

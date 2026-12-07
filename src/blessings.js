@@ -15,9 +15,6 @@ export const CLEAVE_RADIUS = 35;
 // 選了就看得到的變化：橫掃第二層起每層刀光（波及範圍）大多少、骨刃每層骷髏大多少、爆裂魔眼第二層起每層爆炸範圍大幾成、
 // 寒冥光環每層光環半徑大多少、靈魂之刃每層魂彈大幾成
 const CLEAVE_RADIUS_PER = 8, BONE_BLADE_SCALE = 0.07, EYE_BLAST_RADIUS_STEP = 0.12, SOUL_BLADE_SCALE = 0.1;
-export const FROST_AURA_RADIUS = 10;
-// 寒冥光環凍裂首領護甲：光環傷害的幾倍（同野性的鑽甲）。怨靈不攻擊、只有光環和陣亡爆炸，局外點滿專心怨靈打第 15 波首領，倒數到時還剩 2～3 成
-export const FROST_SHRED = 3;
 export function cleaveRadius() { return CLEAVE_RADIUS + CLEAVE_RADIUS_PER * Math.max(0, bl('cleave') - 1); }
 export function boneBladeScale() { return 1 + BONE_BLADE_SCALE * bl('boneBlade'); }
 export function eyeBlastRadiusMult() { return 1 + EYE_BLAST_RADIUS_STEP * Math.max(0, bl('eyeBlast') - 1); }
@@ -35,8 +32,8 @@ export const WEAK_GAZE_TIME = 3;
 export const BONE_TAUNT = { base: 1, per: 0.5 };
 export function boneTauntTime() { const lv = bl('boneTaunt'); return lv ? BONE_TAUNT.base + BONE_TAUNT.per * (lv - 1) : 0; }
 // 石化凝視（眼魔）：同一隻怪被眼魔打中幾發就石化（第一層），之後每層少一發；石化幾秒（不能走也不能打），
-// 之後幾秒內不會再被石化（不然一群眼魔把前排的怪定到死）。首領不吃石化，換成多挨幾發眼魔的傷害（控制類的卡打首領才不會是空的）
-export const STONE_GAZE = { hits: 6, time: 0.8, immune: 2, bossHits: 2 };
+// 之後幾秒內不會再被石化（不然一群眼魔把前排的怪定到死）。首領不吃控制（bosses.js 的 showImmune）
+export const STONE_GAZE = { hits: 6, time: 0.8, immune: 2 };
 export function stoneGazeHits() { return STONE_GAZE.hits - Math.max(0, bl('stoneGaze') - 1); }
 // 冥渦（怨靈）：光環每跳一次，把圈裡的怪往怨靈拉，初速每層多少（拉的距離約初速 ÷ 摩擦 CONFIG.nova.knockbackFriction）
 export const WRAITH_VORTEX_PULL = 70;
@@ -64,7 +61,8 @@ export const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'spe
 // 什麼都拿只會每條路都半吊子（專精才有爆發）。每一張都要選下去就看得到變化：數量、體型、範圍、頻率，不只是傷害數字。
 // 移速、多射幾發這種疊多了會失控的，上限低一點
 export const BLESSINGS = {
-    boneBlade: { school: 'skel', name: '骨刃', compound: true, max: 5, per: 0.3, desc: b => `骷髏傷害 +${pct(b.per)}，體型變大` },
+    // 骨刃、狂熱之眼、怨念爆裂、靈魂之刃是各派的核心傷害：兵拿卡不會變壯，後期打不打得動全看這張（docs/balance.md 第七節）
+    boneBlade: { school: 'skel', name: '骨刃', compound: true, max: 5, per: 0.6, desc: b => `骷髏傷害 +${pct(b.per)}，體型變大` },
     cleave: { school: 'skel', name: '橫掃', max: 5, per: 0.2, desc: b => `骷髏一刀砍到周圍的怪（${pct(b.per)} 傷害），刀光變大` },
     boneArmor: { school: ARMY_SCHOOL, name: '堅甲', needsSummon: true, max: 5, per: 0.3, desc: b => `召喚物血量 +${pct(b.per)}` },
     swiftBones: { school: 'skel', name: '疾骨', max: 3, per: 0.12, desc: b => `骷髏移速 +${pct(b.per)}` },
@@ -76,7 +74,7 @@ export const BLESSINGS = {
         totalDesc: () => `骷髏砍中的怪 ${boneTauntTime()} 秒內只追那隻骷髏` },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
     splitGaze: { school: 'eye', name: '分裂凝視', max: 3, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
-    frenzyEye: { school: 'eye', name: '狂熱之眼', compound: true, max: 5, per: 0.2, desc: b => `眼魔攻速 +${pct(b.per)}` },
+    frenzyEye: { school: 'eye', name: '狂熱之眼', compound: true, max: 5, per: 0.35, desc: b => `眼魔攻速 +${pct(b.per)}` },
     // 第一張學會爆炸，之後每張爆炸傷害與範圍一起長（見 eyeBlastRadius）
     eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 5, per: 0.3, desc: b => bl('eyeBlast') ? `眼魔的彈爆炸傷害 +${pct(b.per)}，範圍變大` : `眼魔的彈命中時炸開，波及旁邊的怪（${pct(b.per)} 傷害）` },
     // 破綻凝視：眼魔替骷髏標靶，兩個流派一起養有加成
@@ -84,16 +82,15 @@ export const BLESSINGS = {
     // 石化凝視：被石化的怪罩上一層裂開的灰石殼
     stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
         totalDesc: () => `被眼魔打中 ${stoneGazeHits()} 發就石化 ${STONE_GAZE.time} 秒` },
-    wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 5, per: 0.35, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
-    rebirth: { school: 'wraith', name: '輪迴', max: 4, per: 0.12, desc: b => `怨靈陣亡時 ${pct(b.per)} 重生` },
-    // 光環範圍也是怨靈爆炸、冥鏈的範圍（見 Wraith 的 slowRadius）
-    frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => bl('frostAura') ? `怨靈光環持續傷害 +${b.per}，範圍變大` : `怨靈光環持續傷害 +${b.per}，範圍變大；首領在光環裡時寒氣凍裂護甲（光環傷害的 ${FROST_SHRED} 倍）` },
+    wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 5, per: 0.6, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
+    // 怨域：光環範圍也是怨靈爆炸、冥鏈、冥渦的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
+    wraithReach: { school: 'wraith', name: '怨域', max: 4, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
+    frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => `怨靈光環每秒傷害 +${b.per}` },
     auraMight: { school: 'wraith', name: '冥界加持', max: 4, per: 0.12, desc: b => `怨靈光環裡的骷髏、眼魔傷害 +${pct(b.per)}` },
     // 冥渦：把怪拉進怨靈的光環、拉到骷髏的刀下，怨靈陣亡炸開時圈裡的怪更多（光環裡轉著三道往內捲的青色渦紋）
     wraithVortex: { school: 'wraith', name: '冥渦', max: 3, per: WRAITH_VORTEX_PULL, desc: () => bl('wraithVortex') ? `拉力變成 ${bl('wraithVortex') + 1} 倍` : '怨靈光環把圈裡的怪往牠身上拉' },
-    // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠這個流派長（不跟著波數長）。
-    // 一派 5 種（SCHOOL_KINDS）：加血改成每張卡加（schoolGrowth 的 maxHp，同刺客、戰士、武僧），新星的範圍、冷卻、震飛拿掉
-    soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 5, per: 0.35, desc: b => `魂彈、新星傷害 +${pct(b.per)}，魂彈變大顆` },
+    // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠靈魂之刃長（不跟著波數長）
+    soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 5, per: 0.8, desc: b => `魂彈、新星傷害 +${pct(b.per)}，魂彈變大顆` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
     // 魂蝕：魂彈打首領這種硬怪的爆發。打同一隻越久越痛，連射越多疊得越快；
     // 不做射速（之後的弓箭手靠射速），也不做「受到的傷害變高」（眼魔的破綻凝視就是那個）
@@ -121,7 +118,7 @@ export const BLESSINGS = {
     // 不做「把怪吸過來」：吸到身邊只是讓主角被撞（試玩回報）
     novaChain: { school: 'mage', name: '連環新星', legendary: true, max: 1, per: NOVA_CHAIN_PER_KILL, desc: b => `新星每炸死一隻怪，冷卻少 ${b.per} 秒` },
     // 怨靈附身：怨靈的死變成換來一個打手，怨靈流派從「爆一下」變成「搶一隻怪過來」
-    possession: { school: 'wraith', name: '怨靈附身', legendary: true, max: 1, per: POSSESS_TIME, desc: b => `怨靈爆炸時附身身邊最強的一隻怪，牠替你打 ${b.per} 秒（首領不會）` },
+    possession: { school: 'wraith', name: '怨靈附身', legendary: true, max: 1, per: POSSESS_TIME, desc: b => `怨靈爆炸時附身身邊最強的一隻怪，牠替你打 ${b.per} 秒` },
     // 噬魂：死靈術的破格 —— 魂彈打中就回血，沒有大軍的法師也能站在怪堆裡打
     soulLeech: { school: 'mage', name: '噬魂', legendary: true, max: 1, per: SOUL_LEECH_HP, desc: b => `魂彈每打中一隻怪，法師回 ${pct(b.per)} 血` },
     // 大軍無疆：只有亡靈法師的三種兵吃得到（only），其他職業的卡池不放
@@ -131,7 +128,7 @@ export const BLESSINGS = {
     wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
     // 不做「每次選祝福拿兩張」這類加張數的卡：一局拿幾張是流派張數（SCHOOL_SLOTS）的前提，
     // 拿卡翻倍時每派都塞得滿，亂選、局外不點也過得了（自動遊玩：局外不點贏的局全是靠它）
-    soulShock: { school: SOUL_SCHOOL, name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，身邊炸一圈靈魂衝擊，削掉怪 ${pct(SOUL_SHOCK_HP)} 血（首領 ${pct(SOUL_SHOCK_BOSS_HP)}）` },
+    soulShock: { school: SOUL_SCHOOL, name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，震碎身邊的小怪` },
 };
 // 卡片、暫停選單、飄字的圖示：有寫 icon 的用它，其他就是祝福自己的 id
 export function blessIcon(id) { return BLESSINGS[id].icon || id; }
@@ -148,14 +145,13 @@ export const SKEL_EXECUTE_HP = 0.2;
 export const RES_SOUL_SPLIT = 3, RES_SOUL_SPLIT_SHARE = 0.5, RES_SOUL_SPLIT_RANGE = 140;
 // 冥鏈（怨靈）：每隻怨靈連到最近的那隻（太遠不連）；鏈上的怪每秒吃怨靈爆炸傷害的幾成，每 WRAITH_CHAIN_TICK 秒結算一次
 export const WRAITH_CHAIN_RANGE = 260, WRAITH_CHAIN_DPS = 0.6, WRAITH_CHAIN_TICK = 0.25, WRAITH_CHAIN_HALF_WIDTH = 8;
-// 魂震（經驗的傳說）：每撿幾顆經驗炸一次、多大、削掉怪最大血量的幾成（首領只削這麼多）。
-// 用血量比例不用固定傷害：經驗流派每個職業都拿得到，各職業的傷害數字差很多
-export const SOUL_SHOCK_EVERY = 30, SOUL_SHOCK_RADIUS = 110, SOUL_SHOCK_HP = 0.25, SOUL_SHOCK_BOSS_HP = 0.03;
+// 魂震（經驗的傳說）：每撿幾顆經驗炸一次、多大（見 necro-skills.js 的 soulShock）
+export const SOUL_SHOCK_EVERY = 30, SOUL_SHOCK_RADIUS = 110;
 // 眼魔的稀有祝福「死光」：每攻擊 EYE_RAY_EVERY 次多射一道直線光束，線上的怪每隻吃 EYE_RAY_DAMAGE 倍攻擊（見 fireDeathRay）。
 // 眼魔流派已經有「多射一發」「彈射」「炸開」，貫穿一整條線是另一種形狀，不是把那幾張再拼一次
 export const EYE_RAY_EVERY = 3, EYE_RAY_DAMAGE = 3, EYE_RAY_LENGTH = 320, EYE_RAY_HALF_WIDTH = 10;
 export const SCHOOLS = {
-    skel: { name: '骷髏', img: 'skeleton_warrior.webp', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒（首領不會）` }] },
+    skel: { name: '骷髏', img: 'skeleton_warrior.webp', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒` }] },
     eye: { name: '眼魔', img: 'eye_monster.webp', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
     wraith: { name: '怨靈', img: 'wraith.webp', color: '#80CBC4', rareFx: [{ name: '冥鏈', desc: '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' }] },
     mage: { name: '死靈術', img: 'player.webp', color: '#80DEEA', rareFx: [{ name: '魂彈分裂', desc: `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` }] },
@@ -276,8 +272,6 @@ export function checkSchoolSlots() {
 // 每一項成長登記在 GROWTH_KINDS（職業檔自己加）：compound 的是核心戰力，跟兵的攻擊血量一樣每張乘 1 + SUMMON_STAT_STEP（設定寫 true）；
 // 其他的每張加設定寫的值（射程這種比例、或血量這種點數）
 export const GROWTH_KINDS = {
-    spellDamage: { compound: true, text: () => `魂彈、新星傷害 +${pct(SUMMON_STAT_STEP)}` },
-    boltRange: { text: v => `魂彈射程 +${pct(v)}` },
     // 主角自己的流派每張加血（武僧硬功、戰士狂戰、刺客三派）：升級不加血，要走那一派才厚得起來。
     // 選卡時（draft.js 的 pickBlessing）照 schoolGrowthFlat 的差加 growHeroMaxHp；卡上寫的是乘過局外血量的實際點數
     maxHp: { text: v => `最大血量 +${heroHpGain(v)}` },

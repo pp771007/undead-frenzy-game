@@ -12,7 +12,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { SkeletonWarrior, Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_BOSS_HP, SOUL_SHOCK_HP, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv, schoolGrowthMult } from './blessings.js';
+import { GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -172,11 +172,13 @@ function drawWraithChains(ctx) {
     }
     ctx.restore();
 }
+// 魂震：身邊的小怪直接震碎（精英、首領不算小怪，不受影響）。用震碎不用固定傷害：經驗流派每個職業都拿得到，各職業的傷害數字差很多
 export function soulShock(pos) {
     const rSq = SOUL_SHOCK_RADIUS * SOUL_SHOCK_RADIUS;
     monsterGrid.forEachInRadius(pos, SOUL_SHOCK_RADIUS, m => {
-        if (!m.isAlive || distanceSq(m.pos, pos) > rSq) return false;
-        m.takeDamage(m.maxHealth * (m.isBoss ? SOUL_SHOCK_BOSS_HP : SOUL_SHOCK_HP));
+        if (!m.isAlive || m.isBoss || m.isElite || distanceSq(m.pos, pos) > rSq) return false;
+        m.currentHealth = 0;
+        m.die();
         return false;
     });
     gameState.visualEffects.push(new SoulShockEffect(pos));
@@ -288,9 +290,9 @@ function soulSplit(m) {
     spawnParticles(m.pos.x, m.pos.y, SOUL_BOLT_GLOW, 6, 80, 0.3, 2);
 }
 export function mageBoltDamage() {
-    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade')) * schoolGrowthMult('spellDamage');
+    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade'));
 }
-export function mageBoltRange() { return CONFIG.player.boltRange * schoolGrowthMult('boltRange'); }
+export function mageBoltRange() { return CONFIG.player.boltRange; }
 // 傳說「噬魂」：魂彈打中一隻，法師回一點血
 function soulLeechHeal() {
     const p = gameState.player;

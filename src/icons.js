@@ -1036,7 +1036,7 @@ export const ICON_BODIES = {
     // 永久強化「召喚物血量」：骨頭加一顆心
     boneMarrow: `<path d="M12 44 C6 40 10 32 16 36 L40 12 C36 6 44 2 48 8 C54 6 58 14 52 18 L28 42 C32 48 24 52 20 46 C16 52 8 48 12 44 Z" fill="#f1ead6"/>
         <path d="M45 61 C32 53 28 45 32 38 C36 33 42 34 45 39 C48 34 54 33 58 38 C62 45 58 53 45 61 Z" fill="#e5484d"/>`,
-    // 倒下復活（倒下時復活一次；祝福「重生」是 rebirth）：金色生命十字
+    // 倒下復活（倒下時復活一次）：金色生命十字
     revive: `<ellipse cx="32" cy="17" rx="10" ry="12" stroke-width="11"/><ellipse cx="32" cy="17" rx="10" ry="12" stroke="#ffd54f" stroke-width="5"/>
         <path d="M12 33 L52 33 M32 30 L32 60" stroke-width="12"/><path d="M12 33 L52 33 M32 30 L32 60" stroke="#ffd54f" stroke-width="6"/>`,
     // 金幣（局外的錢：結算拿到、拿去買永久強化）：一枚印著錢字號的金幣
@@ -1056,8 +1056,10 @@ export const ICON_BODIES = {
         <path d="M44 2 L36 16 L44 16 L38 28" stroke-width="7"/><path d="M44 2 L36 16 L44 16 L38 28" stroke="#ffd54f" stroke-width="3.5"/>`,
     wraithBlast: `<path d="${starPath(32, 32, 30, 18, 9)}" fill="#ffb74d"/><path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(9.6 7) scale(0.7)"/>
         <circle cx="29" cy="27" r="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="35" cy="27" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`,
-    rebirth: duoStroke('M50 30 C50 18 42 10 32 10 C22 10 14 18 14 30', '#4db6ac', 5) + `<path d="M56 24 L50 36 L42 26 Z" fill="#4db6ac"/>` +
-        `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(12.8 18) scale(0.6)"/><circle cx="29" cy="34" r="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="35" cy="34" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`,
+    // 怨域：小怨靈外面兩圈光環，四個斜角的箭頭往外推（光環變大）
+    wraithReach: `<circle cx="32" cy="32" r="20" stroke-width="9"/><circle cx="32" cy="32" r="20" stroke="#80cbc4" stroke-width="4.5"/>`
+        + [45, 135, 225, 315].map(a => placeAt(32, 32, a, `<path d="M25 -8 L37 0 L25 8 Z" fill="#b2dfdb" stroke-width="3"/>`)).join('')
+        + `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(17.6 17) scale(0.45)" stroke-width="6"/><circle cx="29.5" cy="29" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="34.5" cy="29" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/>`,
     frostAura: duoStroke('M32 6 L32 58 M9.5 19 L54.5 45 M9.5 45 L54.5 19', '#b3e5fc', 5) +
         duoStroke('M25 10 L32 17 L39 10 M25 54 L32 47 L39 54 M8 28 L17 27 L14 18 M56 36 L47 37 L50 46 M8 36 L17 37 L14 46 M56 28 L47 27 L50 18', '#b3e5fc', 3.5),
     // 亡者復甦：土堆裡伸出的骷髏手（吸血鬼的不死流派是棺材 coffin）
