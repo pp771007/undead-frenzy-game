@@ -1096,9 +1096,10 @@ export const ICON_BODIES = {
     soulVolley: duoStroke('M8 22 L26 22', '#7ff0f0', 4) + duoStroke('M8 34 L32 34', '#7ff0f0', 4) + duoStroke('M8 46 L26 46', '#7ff0f0', 4) +
         `<circle cx="32" cy="22" r="7" fill="#7ff0f0"/><circle cx="40" cy="34" r="8" fill="#7ff0f0"/><circle cx="32" cy="46" r="7" fill="#7ff0f0"/>
         <circle cx="40" cy="34" r="3.5" fill="#e8ffff" stroke="none"/>${shine(30, 20, 2, 1.5)}${shine(38, 31, 2.5, 1.5)}${shine(30, 44, 2, 1.5)}`,
-    auraMight: `<path d="${GHOST_PATH}" fill="#80cbc4"/><ellipse cx="26" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/>
-        <ellipse cx="38" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/>${shine(24, 17, 4, 2.5)}` +
-        duoStroke('M38 58 L58 38', '#cfd8dc', 4) + duoStroke('M46 42 L54 50', '#ffd54f', 3),
+    // 索魂：怨靈放出三縷拖著尾巴的魂，彎彎地飛向右邊的小怪
+    soulSeek: `<g transform="translate(-8 12) scale(0.62)"><path d="${GHOST_PATH}" fill="#80cbc4" stroke-width="6"/><ellipse cx="26" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="38" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/></g>`
+        + [[34, 14, -20], [42, 30, 0], [34, 48, 22]].map(([x, y, a]) => placeAt(x, y, a, `<path d="M-14 0 C-8 -3 -2 -6 3 -5 A5 5 0 0 1 3 5 C-2 6 -8 3 -14 0 Z" fill="#b2ebf2" stroke-width="2.4"/><circle cx="3" cy="-1.8" r="1.1" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="3" cy="1.8" r="1.1" fill="${ICON_OUTLINE}" stroke="none"/>`)).join('')
+        + foe(56, 32, 0.32),
     banish: `<circle cx="32" cy="32" r="22" fill="#3a3046" stroke-width="11"/><circle cx="32" cy="32" r="22" stroke="#e5484d" stroke-width="6"/>` +
         duoStroke('M17 47 L47 17', '#e5484d', 6),
     extraChoice: `<rect x="8" y="16" width="22" height="32" rx="3" fill="#b0bec5" transform="rotate(-15 19 32)"/>

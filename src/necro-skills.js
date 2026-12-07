@@ -12,7 +12,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { SkeletonWarrior, Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, LINGER_AURA, lingerAuraTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, SOUL_SEEK, LINGER_AURA, lingerAuraTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -137,6 +137,65 @@ export function updateNecroEffects(dt) {
     updateEyeBurns(dt);
     updateParasiteEyes(dt);
     updateLingerAuras(dt);
+}
+// ---------- 索魂（怨靈）：光環每跳一次放出幾縷魂，轉彎追向最近的怪，撞上就散 ----------
+export function releaseSoulWisps(w, dmg) {
+    const n = bl('soulSeek'), R = SOUL_SEEK.range, rSq = R * R, near = [];
+    monsterGrid.forEachInRadius(w.pos, R, m => { if (m.isAlive) { const d = distanceSq(w.pos, m.pos); if (d <= rSq) near.push([d, m]); } });
+    if (!near.length) return;
+    near.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < n; i++) gameState.visualEffects.push(new SoulWisp(w.pos, near[i % near.length][1], dmg, i / n));
+}
+// 一縷魂：一隻小小的白色幽靈（圓頭、下襬三個波浪、兩個黑眼），身後拖幾團越來越淡的殘影；
+// 不畫成水滴或火苗：那是地上的經驗（靈魂）的樣子，玩家會以為經驗在飛。
+// 出生時往外飄一下（每縷錯開方向）再轉去追目標，目標死了就轉向最近的另一隻，找不到就散掉
+const WISP_DRAW = { r: 4.5, skirt: 5, body: '#E0F7FA', trail: '#80CBC4', trailN: 3, trailGap: 0.035, launch: 90 };
+class SoulWisp {
+    constructor(from, target, dmg, phase) {
+        const a = phase * Math.PI * 2 + Math.random() * 0.6;
+        this.pos = { x: from.x, y: from.y - 10 }; this.target = target; this.dmg = dmg;
+        this.vel = { x: Math.cos(a) * WISP_DRAW.launch, y: Math.sin(a) * WISP_DRAW.launch };
+        this.life = SOUL_SEEK.life; this.isAlive = true;
+    }
+    update(dt) {
+        if ((this.life -= dt) <= 0) { this.isAlive = false; return; }
+        if (!this.target.isAlive) {
+            this.target = monsterGrid.nearestShared(this.pos, SOUL_SEEK.range);
+            if (!this.target) { this.isAlive = false; return; }
+        }
+        const dx = this.target.pos.x - this.pos.x, dy = this.target.pos.y - this.pos.y, d = Math.hypot(dx, dy) || 1;
+        const k = Math.min(1, SOUL_SEEK.turn * dt);
+        this.vel.x += (dx / d * SOUL_SEEK.speed - this.vel.x) * k;
+        this.vel.y += (dy / d * SOUL_SEEK.speed - this.vel.y) * k;
+        this.pos.x += this.vel.x * dt; this.pos.y += this.vel.y * dt;
+        if (d <= this.target.radius + WISP_DRAW.r) {
+            this.target.takeDamage(this.dmg);
+            spawnParticles(this.pos.x, this.pos.y, WISP_DRAW.body, 5, 50, 0.3, 2);
+            this.isAlive = false;
+        }
+    }
+    draw(ctx) {
+        if (!this.isAlive || !inView(this.pos)) return;
+        const D = WISP_DRAW, { x, y } = this.pos, r = D.r, fade = Math.min(1, this.life / 0.3);
+        ctx.save();
+        ctx.fillStyle = D.trail;
+        for (let i = D.trailN; i >= 1; i--) {
+            ctx.globalAlpha = fade * (0.5 - i * 0.12);
+            ctx.beginPath(); ctx.arc(x - this.vel.x * D.trailGap * i, y - this.vel.y * D.trailGap * i, r * (1 - i * 0.18), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = fade;
+        ctx.beginPath();
+        ctx.arc(x, y, r, Math.PI, 0);
+        const bot = y + D.skirt, w = r * 2 / 3;
+        ctx.lineTo(x + r, bot);
+        for (let i = 0; i < 3; i++) ctx.quadraticCurveTo(x + r - w * (i + 0.5), bot - 2.5, x + r - w * (i + 1), bot);
+        ctx.closePath();
+        ctx.fillStyle = D.body; ctx.fill();
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.fillStyle = SHAPE_OUTLINE;
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + s * 1.8, y - 0.5, 0.9, 1.3, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+    }
 }
 // ---------- 殘魂（怨靈）：怨靈爆炸後光環留在原地幾秒，照樣緩速、扣血 ----------
 // 光環的數值在爆炸那一刻記下來（之後再拿到怨域、寒冥光環不影響已經留下的）
