@@ -113,10 +113,11 @@ function renderAuraLayer() {
     auraCells.clear();
     for (let i = 0; i < gameState.summons.length; i++) {
         const s = gameState.summons[i];
-        if (!s.isAlive || s.config.type !== 'Wraith') continue;
+        const r = s.isAlive ? s.auraRadius() : 0;
+        if (!r) continue;
         const k = Math.floor(s.pos.x / AURA_DEDUPE_CELL) * GRID_KEY_STRIDE + Math.floor(s.pos.y / AURA_DEDUPE_CELL);
         const cur = auraCells.get(k);
-        if (!cur || s.slowRadius > cur.slowRadius) auraCells.set(k, s);
+        if (!cur || r > cur.auraRadius()) auraCells.set(k, s);
     }
     if (!auraLayer) {
         auraLayer = scratchCanvas();

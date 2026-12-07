@@ -14,11 +14,11 @@ import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, 
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
 import { getOrbGlow, getWaveStatMultiplier } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, igniteEye, infestEye, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, BONE_THROW, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
+import { BLESSINGS, BONE_THROW, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -658,18 +658,26 @@ export class SummonUnit extends GameObject {
         return monsterGrid.nearestShared(this.pos, summonSearchRadius(this.config));
     }
 
+    // 腳下的光環有多大（0 = 沒有）：怨靈的光環，或拿了「怨骨」的骷髏身上那圈。光環圖層照這個畫（見 sprites.js 的 renderAuraLayer）
+    auraRadius() { return 0; }
+    drawAura(g, scale, offsetX, offsetY) {
+        const r = this.auraRadius();
+        if (!this.isAlive || !r) return;
+        if (!inView(this.pos) && !inView({ x: this.pos.x + r, y: this.pos.y }) && !inView({ x: this.pos.x - r, y: this.pos.y })) return;
+        const d = r * 2 * scale;
+        g.drawImage(getAuraSprite(CONFIG.wraith.auraColor, r * scale, this.radius * 0.5 * scale), (this.pos.x - r - offsetX) * scale, (this.pos.y - r - offsetY) * scale, d, d);
+    }
+
     // 怨靈附近的骷髏移速加倍、眼魔攻速加倍
     applyWraithBuff() {
         this.buffedMoveSpeedMultiplier = 1.0;
         this.buffedAttackSpeedMultiplier = 1.0;
         this.auraDamageMult = 1;
-        this.inWraithAura = false;
         const type = this.config.type;
         if (type === 'Wraith') return;
         const buffed = wraithGrid.forEachInRadius(this.pos, gameState.wraithBuffRadius, w =>
             w.isAlive && distanceSq(this.pos, w.pos) <= w.buffRadiusSq);
         if (!buffed) return;
-        this.inWraithAura = true;
         if (type === 'SkeletonWarrior') this.buffedMoveSpeedMultiplier = this.config.wraithBuffMoveSpeedMultiplier;
         else if (type === 'EyeMonster') this.buffedAttackSpeedMultiplier = this.config.wraithBuffAttackSpeedMultiplier;
     }
@@ -758,7 +766,6 @@ export class SummonUnit extends GameObject {
                 mainTarget.currentHealth = 0;
                 mainTarget.die();
             }
-            if (this.inWraithAura && bl('ghostfireBones')) ghostfireBurst(mainTarget.pos, dmg * GHOSTFIRE_SHARE);
             if (bl('boneThrow') && (this.boneSwings = (this.boneSwings || 0) + 1) >= boneThrowEvery()) this.throwBone(currentAttackDamage);
             const splash = blessVal('cleave');
             if (splash > 0) {
@@ -979,7 +986,24 @@ export class SkeletonWarrior extends SummonUnit {
         super(x, y, CONFIG.skeletonWarrior, level, playerTransform);
         this.shield = bl('boneShield');
     }
+    auraRadius() { return bl('grudgeBones') ? grudgeBonesRadius() : 0; }
+    update(deltaTime, monsters, otherSummons, player) {
+        super.update(deltaTime, monsters, otherSummons, player);
+        // 怨骨：每隻的計時從亂數起跳，大軍不會同一格一起跳
+        if (!this.isAlive || !bl('grudgeBones')) return;
+        this.grudgeT = (this.grudgeT ?? Math.random() * GRUDGE_BONES.tick) - deltaTime;
+        if (this.grudgeT > 0) return;
+        this.grudgeT += GRUDGE_BONES.tick;
+        const r = grudgeBonesRadius(), rSq = r * r, dmg = wraithAuraDamage(this.level), W = CONFIG.wraith;
+        monsterGrid.forEachInRadius(this.pos, r, m => {
+            if (!m.isAlive || distanceSq(this.pos, m.pos) > rSq) return;
+            m.applySlow(W.slowAmountBase, W.slowDuration);
+            if (dmg) m.takeDamage(dmg);
+        });
+    }
 }
+// 雙流派「怨骨」：骷髏身上的光環跟著怨域放大
+function grudgeBonesRadius() { return CONFIG.wraith.slowRadiusBase * (1 + blessVal('wraithReach')) * GRUDGE_BONES.reach; }
 // 橫掃的刀光半徑是波及範圍的幾成（整個範圍畫滿的話，大軍一刀一個大圈，畫面全是白線）；舉盾擋下時迸出的骨屑
 const CLEAVE_ARC_SHARE = 0.6;
 const BONE_SHIELD_SPARK = '#F1EAD6';
@@ -1063,23 +1087,18 @@ export class TombWolf extends SummonUnit {
     }
 }
 
+// 怨靈光環每跳一次的傷害（寒冥光環再加）：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲。怨骨的骷髏光環也用這個
+export function wraithAuraDamage(level) { const W = CONFIG.wraith; return Math.round((W.auraDamage + blessVal('frostAura')) * (1 + level * W.upgradeBonus)); }
 export class Wraith extends SummonUnit {
     constructor(x, y, level, playerTransform) {
         super(x, y, CONFIG.wraith, level, playerTransform);
     }
 
-    drawAura(g, scale, offsetX, offsetY) {
-        if (!this.isAlive || !this.config.auraColor) return;
-        const r = this.slowRadius;
-        if (!inView(this.pos) && !inView({ x: this.pos.x + r, y: this.pos.y }) && !inView({ x: this.pos.x - r, y: this.pos.y })) return;
-        const d = r * 2 * scale;
-        g.drawImage(getAuraSprite(this.config.auraColor, r * scale, this.radius * 0.5 * scale), (this.pos.x - r - offsetX) * scale, (this.pos.y - r - offsetY) * scale, d, d);
-    }
+    auraRadius() { return this.slowRadius; }
 
     attackTarget() { }
 
-    // 光環本身每秒就有一點傷害（寒冥光環再加）：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲
-    auraDamage() { return Math.round((this.config.auraDamage + blessVal('frostAura')) * (1 + this.level * this.config.upgradeBonus)); }
+    auraDamage() { return wraithAuraDamage(this.level); }
 
     explosionDamage() {
         const explosionDamageMultiplier = 1 + this.level * this.config.upgradeBonus;

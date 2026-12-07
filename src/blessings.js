@@ -57,8 +57,8 @@ export function wraithWailEvery() { return WRAITH_WAIL.every - Math.max(0, bl('w
 export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
 // 傳說「連環新星」：新星每炸死一隻怪，冷卻少幾秒
 export const NOVA_CHAIN_PER_KILL = 0.5;
-// 雙流派「冥火骨兵」：冥火範圍、傷害是那一擊的幾成；「哀魂新星」傷害是新星的幾成
-export const GHOSTFIRE_RADIUS = 30, GHOSTFIRE_SHARE = 0.5, WAILING_NOVA_SHARE = 0.4;
+// 雙流派「怨骨」：骷髏身上的小光環是怨靈光環的幾成大、多久跳一次；「哀魂新星」傷害是新星的幾成
+export const GRUDGE_BONES = { reach: 0.45, tick: 1 }, WAILING_NOVA_SHARE = 0.4;
 // 10% 以下留一位小數：四捨五入成整數的話 0.2% 寫成 0%、2.5% 寫成 3%，卡上的數字跟實際不一樣
 const PCT_DECIMAL_BELOW = 10;
 export const pct = (v) => { const x = v * 100; return `${Math.abs(x) < PCT_DECIMAL_BELOW ? +x.toFixed(1) : Math.round(x)}%`; };
@@ -151,7 +151,9 @@ export const BLESSINGS = {
     // 大軍無疆：只有亡靈法師的三種兵吃得到（only），其他職業的卡池不放
     armyBoundless: { school: ARMY_SCHOOL, only: 'necro', name: '大軍無疆', legendary: true, max: 1, per: ARMY_BOUNDLESS_MULT, desc: b => `所有兵種的數量上限 ×${b.per}` },
     // ---- 雙流派傳說 ----
-    ghostfireBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '冥火骨兵', legendary: true, max: 1, per: GHOSTFIRE_SHARE, desc: b => `怨靈光環裡的骷髏，每一擊都炸開一圈（${pct(b.per)} 傷害）` },
+    // 怨骨：換掉「冥火骨兵」（怨靈光環裡的骷髏才有效：要兵剛好站在一起，玩家管不了）。整支骷髏大軍都帶著怨靈的光環，
+    // 光環的緩速、傷害跟怨靈一樣（寒冥光環加傷害、怨域放大範圍都吃得到）
+    grudgeBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '怨骨', legendary: true, max: 1, per: GRUDGE_BONES.reach, desc: () => '每隻骷髏身上都帶一圈怨靈的光環，讓怪變慢、扣血' },
     wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
     // 不做「每次選祝福拿兩張」這類加張數的卡：一局拿幾張是流派張數（SCHOOL_SLOTS）的前提，
     // 拿卡翻倍時每派都塞得滿，亂選、局外不點也過得了（自動遊玩：局外不點贏的局全是靠它）
