@@ -31,8 +31,8 @@ import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
 
 // 飛刀、毒、旋風、袖箭、鎖鐮都不跟著波數長：變強靠各派卡片的效果疊起來。
-// 勁弩、重鐮拿了看得出來：袖箭打中噴更多火花、鐵鏈發亮（每張多幾成）
-const SLEEVE_POWER_SPARKS = 2, CHAIN_POWER_GLOW = 0.15;
+// 重鐮拿了看得出來：鐵鏈發亮（每張多幾成）
+const CHAIN_POWER_GLOW = 0.15;
 // 經驗跟別的職業一樣照怪掉。以前雜兵只給 0.8、刺殺目標再噴一筆賞金：經驗約 1.4 倍＝一局多抽好幾張卡（balance.md 第三節不做加張數），
 // 總量拉回 1 倍的賞金不管怎麼分（0.8＋0.2、一半一半）玩起來都沒意思，整條拿掉
 const ROGUE = {
@@ -119,6 +119,9 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 const SLEEVE = { still: 0.12, fill: 1.1, cap: 10, damage: 13, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
 // 撼退：推得更遠（每張 +push），被推開的怪暈 stun 秒（每張 +stun）
 const SLEEVE_PUSH = { push: 60, stun: 0.25 };
+// 連發：袖箭裝滿之後繼續站著，每 every 秒（每張快 per 秒）朝射程內最近的怪射一支，不扣裝好的箭。換掉「勁弩」（袖箭傷害 +%）
+const SLEEVE_RAPID = { every: 1, per: 0.15 };
+function sleeveRapidEvery() { return SLEEVE_RAPID.every - Math.max(0, bl('sleeveRapid') - 1) * SLEEVE_RAPID.per; }
 // 追魂（傳說）：每秒最多轉 turn 弧度
 const HOMING_TURN = 5;
 // 連環（傳說）：打倒怪時分裂成 split 支，各是原本的 mult 倍
@@ -170,8 +173,9 @@ Object.assign(BLESSINGS, {
     bladeFling: { school: 'bladedance', name: '飛旋', max: 5, per: BLADE_FLING.per, desc: b => bl('bladeFling') ? `多甩 ${b.per} 把` : `旋風每轉一圈往外甩出 ${b.per} 把飛刀（貫穿）`,
         totalDesc: () => `旋風每轉一圈甩出 ${blessVal('bladeFling')} 把飛刀` },
     // ---- 袖箭：停一停、走一步（招式卡是袖箭） ----
-    // 勁弩：袖箭的核心傷害，打中噴更多火花。換掉「釘甲」（只削首領護甲的卡）
-    sleevePower: { school: 'sleevebow', name: '勁弩', compound: true, max: 5, per: 0.5, desc: b => `袖箭傷害 +${pct(b.per)}` },
+    // 連發：裝滿之後還站著的那段時間也在射（袖箭＝停一停、走一步）
+    sleeveRapid: { school: 'sleevebow', name: '連發', max: 5, per: SLEEVE_RAPID.per, desc: b => bl('sleeveRapid') ? `連發間隔少 ${b.per} 秒` : `袖箭裝滿後繼續站著，每 ${SLEEVE_RAPID.every} 秒朝最近的怪射一支`,
+        totalDesc: () => `袖箭裝滿後每 ${+sleeveRapidEvery().toFixed(2)} 秒射一支` },
     sleevePierce: { school: 'sleevebow', name: '強弩', max: 4, per: 1, desc: b => `袖箭多穿透 ${b.per} 隻` },
     sleevePush: { school: 'sleevebow', name: '撼退', max: 3, per: SLEEVE_PUSH.stun, desc: b => bl('sleevePush') ? `推得更遠、多暈 ${b.per} 秒` : `齊射把前排推得更遠，被推開的怪暈 ${b.per} 秒` },
     sleeveQuick: { school: 'sleevebow', name: '快手', max: 5, per: 0.12, desc: b => `裝箭快 ${pct(b.per)}` },
@@ -269,7 +273,7 @@ function newRogueState() {
     return { targets: [], markT: 0, knifeT: 0, slipT: 0, slipMax: 1, afterimages: [], lost: [], ambush: false, waveTargets: 0,
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [],
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
-        loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
+        loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [], rapidT: 0,
         hooks: [], hookTick: 0, sickles: [] };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
@@ -822,7 +826,7 @@ function stormEye(p, r) {
 // ---------- 袖箭：站著裝箭，一邁步扇形齊射 ----------
 export function sleeveCap() { return SLEEVE.cap + classMeta('sleeveStock'); }
 export function sleeveRange() { return SLEEVE.range; }
-function dartDamage() { return SLEEVE.damage * (1 + blessVal('sleevePower')); }
+function dartDamage() { return SLEEVE.damage; }
 function updateSleeve(dt, p) {
     const r = rogueState();
     for (let i = r.dropped.length - 1; i >= 0; i--) { r.dropped[i].life -= dt; if (r.dropped[i].life <= 0) r.dropped.splice(i, 1); }
@@ -836,7 +840,7 @@ function updateSleeve(dt, p) {
     r.stillT += dt;
     if (r.stillT < SLEEVE.still || gameState.betweenWaves) return;
     const cap = sleeveCap(), every = SLEEVE.fill / cap / (1 + blessVal('sleeveQuick'));
-    if (r.loaded >= cap) { r.loadT = 0; return; }
+    if (r.loaded >= cap) { r.loadT = 0; if (bl('sleeveRapid')) rapidDart(p, r, dt); return; }
     r.loadT += dt;
     while (r.loadT >= every && r.loaded < cap) {
         r.loadT -= every;
@@ -845,6 +849,22 @@ function updateSleeve(dt, p) {
     }
 }
 const SLEEVE_COLOR = '#80DEEA';
+// 連發：裝滿了還站著，一支一支往最近的怪射（標記的目標在射程內就先射牠）
+function rapidDart(p, r, dt) {
+    if ((r.rapidT -= dt) > 0) return;
+    const R2 = SLEEVE.range * SLEEVE.range;
+    let aim = r.targets.find(m => m.isAlive && distanceSq(m.pos, p.pos) <= R2);
+    if (!aim) {
+        let bd = R2;
+        monsterGrid.forEachInRadius(p.pos, SLEEVE.range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, p.pos); if (d < bd) { bd = d; aim = m; } } });
+    }
+    if (!aim) return;
+    r.rapidT = sleeveRapidEvery();
+    const a = Math.atan2(aim.pos.y - p.pos.y, aim.pos.x - p.pos.x);
+    flyBlade(p.pos.x, p.pos.y - 6, a, SLEEVE.speed, SLEEVE.range, dartDamage(), SLEEVE.pierce + blessVal('sleevePierce'), 'sleeveDart', dartHit, { homing: bl('homingDarts') > 0 });
+    gameState.visualEffects.push(new VolleyFlashEffect({ x: p.pos.x, y: p.pos.y - 6 }, a, 0.15));
+    Sfx.play('click');
+}
 // 齊射：射程內的目標 > 最近的怪 > 走的方向；裝滿時拿到暴雨梨花，扇形之外再射一整圈。
 // 一整圈是「另外多射」不是「改成一圈」：把扇形攤成一圈的話支數少時大半往沒怪的方向飛，
 // 局外不點拿到它的局一半倒在第 5 波以前（禁掉這張 12 局只倒 1 局）。
@@ -873,7 +893,7 @@ function dartHit(m, k) {
     const r = rogueState();
     const heart = r.targets.includes(m) ? 1 + blessVal('sleeveHeart') : 1;
     m.takeDamage(k.dmg * heart * hitMult(m));
-    spawnParticles(m.pos.x, m.pos.y, SLEEVE_COLOR, 3 + SLEEVE_POWER_SPARKS * bl('sleevePower'), 60, 0.25, 2);
+    spawnParticles(m.pos.x, m.pos.y, SLEEVE_COLOR, 3, 60, 0.25, 2);
     if (!m.isAlive) {
         // 連環：打倒的那隻身上分裂出兩支，射向身邊的怪（分出來的不再分）
         if (bl('splitDarts') && !k.child) {

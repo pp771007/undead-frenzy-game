@@ -1657,10 +1657,11 @@ Object.assign(ICON_BODIES, {
     // 袖箭（招式卡、流派）：皮護腕上的鋼管機括扇形射出三支袖箭
     sleevebow: placeAt(27, 47, -25, bracerL())
         + dart(36, 29, 48, 7) + dart(37, 30, 58, 16) + dart(37, 32, 61, 32),
-    // 勁弩：護腕射出一支粗袖箭，箭頭撞出一團青白的衝擊火花（袖箭變痛）
-    sleevePower: placeAt(20, 52, -35, bracerL())
-        + `<path d="${starPath(50, 16, 14, 8, 8)}" fill="#e0f7fa" stroke-width="2.4"/>` + `<g transform="translate(29 39) scale(1.35) translate(-29 -39)">${dart(22, 46, 42, 24)}</g>`
-        + duoStroke('M10 30 L22 22 M16 40 L26 32', '#4dd0e1', 2.6),
+    // 連發：左下的護腕往右上一支接一支射出袖箭：兩支前後拉開一大段（後面那支淡），前面那支打中小怪；每支旁邊一個「•」記一下是第幾發
+    sleeveRapid: placeAt(10, 60, -35, `<g transform="scale(0.8)">${bracerL()}</g>`)
+        + `<g opacity="0.6">${dart(14, 40, 28, 29)}</g>` + dart(34, 25, 48, 14)
+        + foe(55, 10, 0.3, '#9e9e9e') + `<path d="${starPath(50, 13, 5, 2, 4)}" fill="#e0f7fa" stroke-width="1.6"/>`
+        + [[24, 42], [44, 28]].map(([x, y], i) => [...Array(i + 1)].map((_, j) => `<circle cx="${x + j * 6}" cy="${y + j * 0}" r="2.4" fill="#80deea" stroke-width="1.3"/>`).join('')).join(''),
     // 強弩：一支袖箭一口氣穿過前後兩隻怪，從後面那隻背上穿出來
     sleevePierce: foe(22, 36, 0.55, '#9e9e9e') + foe(44, 32, 0.6, '#9e9e9e')
         + dart(2, 40, 62, 30)
