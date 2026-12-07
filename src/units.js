@@ -4,7 +4,7 @@ import { frameNo, gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { ctx, inView, view } from './view.js';
 import { AVOID_RECALC_FRAMES, GRID_CELL, MAX_AVOID_NEIGHBORS, TARGET_SEARCH_FRAMES, eyeTargetCounts, monsterGrid, nextAvoidSlot, summonGrid, wraithGrid } from './spatial.js';
-import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
+import { particleCap, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { hudTop, roundRect } from './render.js';
 import { recordHeroHit, showGameOver } from './runlog.js';
@@ -18,7 +18,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, EYE_RAY_DAMAGE, FROST_AURA_RADIUS, FROST_SHRED, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
+import { BLESSINGS, EYE_RAY_DAMAGE, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -323,7 +323,7 @@ export class SummonUnit extends GameObject {
         this.attackRangeSq = this.attackRange * this.attackRange;
 
         if (this.config.type === 'Wraith') {
-            this.slowRadius = Math.min(this.config.slowRadiusMax, this.config.slowRadiusBase + (this.level * this.config.slowRadiusUpgrade)) + FROST_AURA_RADIUS * bl('frostAura');
+            this.slowRadius = Math.min(this.config.slowRadiusMax, this.config.slowRadiusBase + (this.level * this.config.slowRadiusUpgrade)) * (1 + blessVal('wraithReach'));
             this.slowAmount = this.config.slowAmountBase + (this.level * this.config.slowAmountUpgrade);
             this.slowAmount = Math.min(this.slowAmount, this.config.slowAmountMax);
             this.slowRadiusSq = this.slowRadius * this.slowRadius;
@@ -753,8 +753,9 @@ export class SummonUnit extends GameObject {
             if (bl('boneTaunt') && mainTarget.isAlive && !mainTarget.isBoss && !(mainTarget.tauntT > 0)) {
                 mainTarget.tauntBy = this; mainTarget.tauntT = boneTauntTime(); mainTarget.target = this;
             }
-            // 稀有祝福「斬首」：砍完還剩一點血的直接倒下（直接倒，不經過受傷減免：骨盾衛兵的盾陣也擋不住）
-            if (rareLv('skel') >= 1 && mainTarget.isAlive && !mainTarget.isBoss && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
+            // 稀有祝福「斬首」：砍完還剩一點血的直接倒下（直接倒，不經過受傷減免：骨盾衛兵的盾陣也擋不住）。
+            // 首領也砍得倒（只有最後一階段的血會低到門檻），但護甲還在時砍不穿
+            if (rareLv('skel') >= 1 && mainTarget.isAlive && !(mainTarget.armor > 0) && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
                 gameState.visualEffects.push(new ExecuteEffect(mainTarget.pos, mainTarget.pos.x >= this.pos.x ? 1 : -1));
                 spawnParticles(mainTarget.pos.x, mainTarget.pos.y, EXECUTE_COLORS.shard, EXECUTE_SHARDS, 120, 0.45, 3);
                 mainTarget.currentHealth = 0;
@@ -798,14 +799,6 @@ export class SummonUnit extends GameObject {
                     if (d > this.radius * 2) monster.knockVel = { x: dx / d * pull, y: dy / d * pull };
                 }
                 if (frostDmg) monster.takeDamage(frostDmg);
-                // 寒冥光環：首領的護甲被寒氣凍裂（冒出冰晶）
-                if (frostDmg && monster.isBoss && monster.armor > 0 && bl('frostAura')) {
-                    monster.shredArmor(frostDmg * FROST_SHRED);
-                    if (inView(monster.pos)) {
-                        spawnParticles(monster.pos.x, monster.pos.y - monster.radius * 0.5, FROST_SHRED_SPARK, 8, 110, 0.55, 4);
-                        spawnParticles(monster.pos.x, monster.pos.y - monster.radius * 0.5, '#FFFFFF', 3, 60, 0.4, 3);
-                    }
-                }
             }
         });
     }
@@ -988,7 +981,6 @@ const CLEAVE_ARC_SHARE = 0.6;
 const BONE_SHIELD_SPARK = '#F1EAD6';
 // 石化那一下迸出的石屑
 const STONE_DUST = '#B0BEC5';
-const FROST_SHRED_SPARK = '#B2EBF2';
 
 export class EyeMonster extends SummonUnit {
     constructor(x, y, level, playerTransform) {
@@ -1001,8 +993,7 @@ export class EyeMonster extends SummonUnit {
         if (bl('stoneGaze') && !(m.stoneImmuneUntil > worldTime) && (m.stoneHits = (m.stoneHits || 0) + 1) >= stoneGazeHits()) {
             m.stoneHits = 0;
             spawnParticles(m.pos.x, m.pos.y - m.imageHeight * 0.3, STONE_DUST, 8, 60, 0.4, 2.5);
-            if (m.isBoss) { m.takeDamage(this.attack * STONE_GAZE.bossHits); return; }
-            m.stun(STONE_GAZE.time, { stars: false });
+            if (!m.stun(STONE_GAZE.time, { stars: false })) return;
             m.stoneUntil = worldTime + STONE_GAZE.time;
             m.stoneImmuneUntil = m.stoneUntil + STONE_GAZE.immune;
         }
@@ -1120,14 +1111,6 @@ export class Wraith extends SummonUnit {
         this.isAlive = false;
         gameState.units.Wraith.count--;
         onSummonDeath(this);
-        if (Math.random() < blessVal('rebirth') && gameState.player && gameState.player.isAlive) {
-            const pos = gameState.player.getSummonPosition();
-            gameState.summons.push(new Wraith(pos.x, pos.y, gameState.units.Wraith.level, gameState.player));
-            gameState.units.Wraith.count++;
-            spawnParticles(pos.x, pos.y, '#4DB6AC', 14, 80, 0.6);
-            spawnFloatText(pos.x, pos.y - 16, '輪迴', '#80CBC4', 13);
-            Sfx.play('raise');
-        }
         updateUI();
     }
 }
