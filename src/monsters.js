@@ -562,33 +562,41 @@ export class FastMeleeMonster extends Monster {
         if (!s.hit) drawDazeStars(ctx, this);
     }
 }
-// 撲空撞暈（赤鷲、石像鬼）：頭上一圈轉的小星星，看得出「現在打牠不會被打」
-// ---------- 燒傷：怪身上的持續傷害（眼魔的灼視、弩手的火矢），首領也吃 ----------
-// 每 BURN_TICK 秒跳一次 tickDmg；再被點燃只把時間補滿、傷害換成這一次的，不疊。
-// look：火苗的顏色 { fill 外焰, core 內焰 }，各職業用自己的主色（我方特效不用紅）。
-// 計時與畫都由主迴圈對全部的怪跑（見 runlog.js、render.js），哪個職業點的火都一樣會燒、會畫
-export const BURN_TICK = 0.5;
-export function igniteMonster(m, tickDmg, time, look) {
-    if (!(m.burnUntil > worldTime)) m.burnT = BURN_TICK;
-    m.burnUntil = worldTime + time;
-    m.burnDmg = Math.max(1, Math.round(tickDmg));
-    m.burnLook = look;
+// ---------- 持續傷害：燒傷（眼魔的灼視、弩手的火矢）、爪痕（狼）……怪身上可以同時有好幾種，首領也吃 ----------
+// 每 DOT_TICK 秒跳一次 tickDmg；同一種再上一次只把時間補滿、傷害換成這一次的，不疊。
+// kind：哪一種（畫法照 DOT_DRAW[kind]；燒傷在這裡，其他的由職業在自己的檔案登記）；look：給畫法的顏色（各職業用自己的主色，我方特效不用紅）。
+// 計時與畫都由主迴圈對全部的怪跑（見 runlog.js、render.js），哪個職業上的都一樣會扣、會畫
+export const DOT_TICK = 0.5;
+export const DOT_DRAW = { burn: drawBurn };
+export function afflictMonster(m, kind, tickDmg, time, look) {
+    const d = (m.dots ??= {})[kind] ??= { until: 0, t: 0 };
+    if (!(d.until > worldTime)) d.t = DOT_TICK;
+    d.until = worldTime + time;
+    d.dmg = Math.max(1, Math.round(tickDmg));
+    d.look = look;
 }
-export function updateBurns(dt) {
+export function updateDots(dt) {
     for (const m of gameState.monsters) {
-        if (!m.isAlive || !(m.burnUntil > worldTime)) continue;
-        if ((m.burnT -= dt) > 0) continue;
-        m.burnT += BURN_TICK;
-        m.takeDamage(m.burnDmg);
+        if (!m.isAlive || !m.dots) continue;
+        for (const k in m.dots) {
+            const d = m.dots[k];
+            if (!(d.until > worldTime) || (d.t -= dt) > 0) continue;
+            d.t += DOT_TICK;
+            m.takeDamage(d.dmg);
+            if (!m.isAlive) break;
+        }
     }
 }
-export function drawBurns(ctx) {
-    for (const m of gameState.monsters) if (m.isAlive && m.burnUntil > worldTime && inView(m.pos)) drawBurn(ctx, m);
+export function drawDots(ctx) {
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || !m.dots || !inView(m.pos)) continue;
+        for (const k in m.dots) { const d = m.dots[k]; if (d.until > worldTime) DOT_DRAW[k](ctx, m, d); }
+    }
 }
-// 三簇火苗沿著身體下半竄（高低、左右搖各自錯開），深色描邊；快燒完時變小
+// 燒傷：三簇火苗沿著身體下半竄（高低、左右搖各自錯開），look = { fill 外焰, core 內焰 }，深色描邊；快燒完時變小
 const BURN_FLAME = { h: 11, w: 4.5, flicker: 14, spots: [[-0.4, 0.2, 0.8], [0.05, 0.3, 1], [0.38, 0.16, 0.85]] };
-function drawBurn(ctx, m) {
-    const F = BURN_FLAME, L = m.burnLook, left = m.burnUntil - worldTime, fade = Math.min(1, left / 0.4);
+function drawBurn(ctx, m, d) {
+    const F = BURN_FLAME, L = d.look, fade = Math.min(1, (d.until - worldTime) / 0.4);
     const bodyW = m.radius * 1.6, baseY = m.pos.y - m.imageHeight * 0.05;
     ctx.save();
     ctx.lineWidth = 1.5; ctx.strokeStyle = SHAPE_OUTLINE;
@@ -601,6 +609,7 @@ function drawBurn(ctx, m) {
     });
     ctx.restore();
 }
+// 撲空撞暈（赤鷲、石像鬼）：頭上一圈轉的小星星，看得出「現在打牠不會被打」
 export function drawDazeStars(ctx, m) {
     const hy = m.pos.y - m.imageHeight * 0.55, R = m.imageWidth * DAZE.orbit, glow = getGlowSprite(DAZE.glow), g = DAZE.size * 4;
     ctx.strokeStyle = ICON_OUTLINE; ctx.lineWidth = 1.5;

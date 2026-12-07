@@ -8,7 +8,7 @@ import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
-import { BURN_TICK, igniteMonster } from './monsters.js';
+import { DOT_TICK, afflictMonster } from './monsters.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
 import { SkeletonWarrior, Wraith, castSoulVolley } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
@@ -98,7 +98,7 @@ function drawPossessed(ctx, m) {
 }
 // ---------- 灼視（眼魔）：被眼魔打中的怪燒起來，身上竄著金色火苗（眼魔的金黃） ----------
 const EYE_FLAME = { fill: '#FFB300', core: '#FFF3C4' };
-export function igniteEye(m, eyeAttack) { igniteMonster(m, eyeAttack * EYE_BURN.dps * BURN_TICK, eyeBurnTime(), EYE_FLAME); }
+export function igniteEye(m, eyeAttack) { afflictMonster(m, 'burn', eyeAttack * EYE_BURN.dps * DOT_TICK, eyeBurnTime(), EYE_FLAME); }
 // ---------- 寄生眼（眼魔）：被眼魔打中的怪身上睜開一隻金眼，替你朝身邊的怪開火 ----------
 // 傷害記在怪身上（打中牠的那隻眼魔的攻擊），計時從亂數起跳：同一群一起被打中的才不會同一格齊射
 export function infestEye(m, eyeAttack) {
@@ -106,7 +106,7 @@ export function infestEye(m, eyeAttack) {
     m.parasiteUntil = worldTime + parasiteEyeTime();
     m.parasiteDmg = Math.round(eyeAttack * PARASITE_EYE.share);
 }
-// 亡靈法師的持續效果每格推進（職業的 update）：眼魔的寄生眼、怨靈留下的殘魂、法師的魂影（灼視的火由主迴圈燒，見 monsters.js 的 updateBurns）
+// 亡靈法師的持續效果每格推進（職業的 update）：眼魔的寄生眼、怨靈留下的殘魂、法師的魂影（灼視的火由主迴圈燒，見 monsters.js 的 updateDots）
 export function updateNecroEffects(dt) {
     updateParasiteEyes(dt);
     updateLingerAuras(dt);

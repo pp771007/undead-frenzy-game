@@ -16,7 +16,7 @@ import { checkWaveEndCondition, countRemainingMonsters } from './waves.js';
 import { BOSS_FIGHT, updateBossMarks, updateOvertimeGrudge } from './bosses.js';
 import { GravePriestMonster, updateBossEntrance, updateEnemyBolts, updateOwnedTombs } from './foes.js';
 import { updateHazards } from './hazards.js';
-import { monsterLook, updateBurns } from './monsters.js';
+import { monsterLook, updateDots } from './monsters.js';
 import { OVERTIME_COLOR, OVERTIME_NAME, OVERTIME_SHAKE, Player, STRAGGLER_MAX, overtimeMult, spawnOvertimeEmbers } from './units.js';
 import { updateBonePiles } from './corpse.js';
 import { updateTurned, updateWraithChains } from './necro-skills.js';
@@ -472,7 +472,7 @@ export function updateGame(deltaTime) {
 
     const cls = classDef();
     if (cls.update && gameState.player) cls.update(deltaTime);
-    updateBurns(deltaTime);
+    updateDots(deltaTime);
     if (gameState.player) updateSummonProduction(deltaTime);
     heroHiddenNow = !!(cls.heroHidden && cls.heroHidden());
     const moveVec = getMoveVector();
