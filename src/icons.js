@@ -702,14 +702,10 @@ export const ICON_BODIES = {
         + `<circle cx="46" cy="34" r="15" stroke-width="8"/><circle cx="46" cy="34" r="15" stroke="#ffb74d" stroke-width="4"/>`
         + `<path d="${starPath(46, 34, 10, 4.5, 8)}" fill="#fff3e0" stroke-width="2"/>`
         + `<g transform="rotate(90 23 34)">${fistAt(23, 34, 0.62)}</g>`,
-    // 回氣（外功）：拳頭打中怪炸開一朵花，一縷青綠的氣從那裡繞回右下的武僧身上，帶著綠十字（回血）
-    fistLeech: foe(11, 15, 0.42)
-        + `<path d="${starPath(22, 22, 8, 3.4, 8)}" fill="#fff3e0" stroke-width="1.8"/>`
-        + `<g transform="rotate(-140 30 30)">${fistAt(30, 30, 0.48)}</g>`
-        + `<path d="M24 30 C18 44 30 52 40 44" stroke-width="7"/><path d="M24 30 C18 44 30 52 40 44" stroke="#a5d6a7" stroke-width="3.5"/>`
-        + `<path d="M36 40 L42 44 L36 48" stroke-width="5"/><path d="M36 40 L42 44 L36 48" stroke="#a5d6a7" stroke-width="2.2"/>`
-        + monkAt(50, 44, 1.05)
-        + `<path d="M52 6 h6 v5 h5 v6 h-5 v5 h-6 v-5 h-5 v-6 h5 Z" fill="#66bb6a"/>`,
+    // 拳勁（外功）：拳頭外面一圈金橘色的勁氣炸開，拳頭前面打出一顆白色衝擊星
+    fistPower: `<path d="${starPath(27, 34, 27, 17, 12)}" fill="#ffb74d" stroke-width="2.4"/><path d="${starPath(27, 34, 21, 14, 12)}" fill="#ffe0b2" stroke="none"/>`
+        + `<g transform="rotate(90 26 34)">${fistAt(26, 34, 0.78)}</g>`
+        + `<path d="${starPath(55, 34, 9, 3.6, 6)}" fill="#fffde7" stroke-width="2"/>` + duoStroke('M50 12 L57 6 M52 56 L59 62', '#ffb74d', 2.4),
     // 連環撞：三隻小怪排成一串，一隻撞一隻，撞的地方各炸一朵花
     chainLaunch: flungFoe(12, 50, 0.38, 0.72, -0.7) + foe(32, 32, 0.38) + foe(52, 14, 0.38)
         + [[22, 41], [42, 23]].map(([x, y]) => `<path d="${starPath(x, y, 6.5, 2.8, 6)}" fill="#ffe082" stroke-width="2"/>`).join('')
@@ -770,10 +766,10 @@ export const ICON_BODIES = {
     // 無盡連打（局外強化「連擊加成上限」）：拳頭打出一串越來越大的打擊星，最上面那顆還在往上長
     comboCap: fistAt(22, 42, 0.72) + `${[[42, 46, 5], [48, 32, 6.5], [54, 16, 8]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.42, 6)}" fill="#ffb74d" stroke-width="2"/>`).join('')}` + duoStroke('M44 10 L44 2 M40 6 L44 2 L48 6', '#ffd54f', 2.2),
     // 氣功
-    // 吐納：站著的武僧把四周的青色氣流吸進身體，胸口一個綠色的補血十字
-    breathHeal: monkAt(32, 40, 1.65)
-        + duoStroke('M2 12 C10 4 20 10 20 22', '#80deea', 2.5) + duoStroke('M62 12 C54 4 44 10 44 22', '#80deea', 2.5) + duoStroke('M4 52 C2 42 8 36 16 38', '#80deea', 2.2) + duoStroke('M60 52 C62 42 56 36 48 38', '#80deea', 2.2)
-        + `<path d="M20 22 L16 18 L22 17 Z M44 22 L48 18 L42 17 Z" fill="#80deea" stroke-width="1.6"/>` + duoStroke('M32 37 L32 49 M26 43 L38 43', '#81c784', 3),
+    // 真氣（氣功）：青色的掌往右推出一顆凝實的氣團，氣團的芯是白的，外面一圈氣芒
+    qiPower: `<path d="${starPath(44, 32, 19, 12, 10)}" fill="#26c6da" stroke-width="2.4"/>`
+        + `<circle cx="44" cy="32" r="11" fill="#80deea" stroke-width="2.4"/><circle cx="44" cy="32" r="6" fill="#ffffff" stroke="none"/>${shine(40, 28, 2.4, 1.6)}`
+        + qiPalm(16, 34, 0.56, 90) + cloudCurl(54, 8, 4.5, 0, 1) + cloudCurl(56, 56, 4.5, 0, -1),
     // 雙掌：兩隻張開的手掌往前推，各推出一道氣功波
     qiCount: `${[[16, 44], [42, 50]].map(([x, y]) => `<circle cx="${x + 1}" cy="${y - 27}" r="8.5" fill="#80deea"/><circle cx="${x + 1}" cy="${y - 27}" r="4" fill="#e0f7fa" stroke="none"/><path d="M${x - 9} ${y - 36} C${x - 4} ${y - 42} ${x + 6} ${y - 42} ${x + 11} ${y - 36}" stroke="#80deea" stroke-width="2.2"/><g transform="translate(${x} ${y})"><path d="M-8 10 L-8 -10 C-8 -12.5 -4.5 -12.5 -4.5 -10 L-4.5 -3 L-3.5 -13 C-3.5 -15.5 0 -15.5 0 -13 L0 -3 L1 -12 C1 -14.5 4.5 -14.5 4.5 -12 L4.5 -2 L5.5 -8 C5.5 -10.5 9 -10.5 9 -8 L9 4 C9 10 5 14 0 14 C-5 14 -8 12 -8 10 Z" fill="#ffcc80" stroke-width="2.4"/><path d="M-8 3 L-13 -2 C-14.5 -4 -12 -6 -10.5 -4.5 L-8 -2" fill="#ffcc80" stroke-width="2.2"/></g>`).join('')}`,
     // 蓄勁：腳下那面八卦，外環多亮出一截（多蓄一秒）
@@ -1315,21 +1311,17 @@ Object.assign(ICON_BODIES, {
     tigerRoar: [-1, 1].map(k => duoStroke(`M${32 + k * 25} 14 L${32 + k * 29} 20 L${32 + k * 26} 26 L${32 + k * 30} 32 L${32 + k * 26} 38 L${32 + k * 29} 44`, '#ffcc80', 2.6)
             + duoStroke(`M${32 + k * 29} 8 L${32 + k * 32} 13 M${32 + k * 32} 48 L${32 + k * 29} 53`, '#ffcc80', 2)).join('')
         + tigerHead(32, 33, 0.66),
-    // 銅皮（硬功）：一個全身泛銅光的武僧，左邊的怪一爪打在他身上，迸出火星彈開
-    bronzeSkin: `<g transform="translate(38 36) scale(1.75)"><path d="M-9 14 L-9 1 C-9 -6 9 -6 9 1 L9 14 Z" fill="#c77c3c"/><circle cx="0" cy="-11" r="6.5" fill="#e0a066"/>`
-        + `<path d="M3.5 -2.5 C7 -1 8 4 8 13 L4.5 13 C4.5 6 4.5 1 3 -1.5 Z" fill="#94531f" stroke="none"/><path d="M2 -7 C5 -8 6 -11 5.5 -14 C6.5 -11 6 -7 2 -6 Z" fill="#b5703a" stroke="none"/>`
-        + `<path d="M-6 2 C-6 -2 -3 -3 -1 -3" stroke="#ffe0b2" stroke-width="1.6"/><path d="M-3 -14 C-2 -16 0 -16.5 1 -16" stroke="#ffe0b2" stroke-width="1.4"/></g>`
-        + foe(10, 44, 0.5)
-        + `<path d="M15 30 L22 33 M14 36 L22 37" stroke-width="2.6"/>`
-        + `<path d="${starPath(24, 33, 7, 2.6, 6)}" fill="#ffb74d" stroke-width="1.6"/>`
-        + duoStroke('M20 22 L16 17 M27 22 L28 15 M18 42 L13 46', '#ffe0b2', 2),
-    // 凌波（輕功）：怪的爪子抓過左邊空掉的位置（一道白色抓痕），武僧踩著水波一閃到右邊
-    lingbo: `<ellipse cx="42" cy="56" rx="17" ry="4.5" fill="#b2ebf2" stroke-width="2.4"/><ellipse cx="42" cy="56" rx="9" ry="2.2" stroke="#4dd0e1" stroke-width="1.8"/>`
-        + `<ellipse cx="18" cy="58" rx="9" ry="2.5" stroke="#b2ebf2" stroke-width="1.8"/>`
-        + monkTint(17, 36, 1.2, 0.5)
-        + monkAt(42, 36, 1.3)
-        + duoStroke('M4 22 C12 30 14 40 10 50 M10 18 C18 28 20 38 16 48', '#eceff1', 2.2)
-        + duoStroke('M26 30 L32 30 M25 38 L31 38', '#e0f7fa', 2),
+    // 硬功：練成鐵的拳頭往下砸進地面，地面裂開、碎石彈起來
+    guardPower: `<path d="M4 54 L60 54" stroke-width="5"/><path d="M4 54 L60 54" stroke="#8d6e63" stroke-width="2.5"/>`
+        + `<path d="${starPath(32, 52, 11, 4.5, 8)}" fill="#ffe0b2" stroke-width="2"/>`
+        + `<path d="M14 56 L8 62 M50 56 L56 62 M32 58 L32 63" stroke-width="2.6"/>`
+        + `<path d="M8 40 L13 36 L15 42 Z M52 36 L58 38 L55 43 Z M18 30 L21 27 L23 31 Z" fill="#a1887f" stroke-width="1.8"/>`
+        + `<g transform="rotate(180 32 24)">${fistAt(32, 24, 0.72, 1, '#bcaaa4')}</g>`
+        + `<path d="M20 12 L44 12" stroke-width="7"/><path d="M20 12 L44 12" stroke="#6d4c41" stroke-width="4"/>` + shine(24, 20, 2.6, 4.5, 10),
+    // 殘影（輕功）：竹青色的拳頭往右上打進怪身上炸開，身後拖著三道竹青色的拳風
+    imagePower: foe(51, 17, 0.44) + `<path d="${starPath(41, 26, 10, 4, 7)}" fill="#f1f8e9" stroke-width="2"/>`
+        + duoStroke('M4 44 L16 32 M10 56 L24 42 M22 60 L30 52', '#c5e1a5', 3)
+        + `<g transform="rotate(45 29 37)">${fistAt(29, 37, 0.62, 1, IMAGE_ROBE)}</g>`,
     // 無影分身：三個實心的竹青分身排在武僧身後，跟著一起出拳
     shadowClones: [[12, 50], [22, 41], [32, 32]].map(([x, y]) => monkTint(x, y, 1.05, 1, CLONE_ROBE) + `<g transform="rotate(90 ${x + 12} ${y - 3})">${fistAt(x + 12, y - 3, 0.22, 1, IMAGE_ROBE)}</g>`).join('')
         + monkAt(45, 23, 1.15) + `<g transform="rotate(90 58 20)">${fistAt(58, 20, 0.26)}</g>`,
