@@ -42,7 +42,7 @@ const MONK = {
     moveSpeed: 105,
     // 隔空出拳：每 interval 秒朝 range 內最近的怪打出一記拳影（主角不動，拳影飛過去）。
     // 射程短：要靠近怪才打得到，「衝進去還是待在外面」的風險還在。
-    // 起步是全力的拳頭，只有外功的「拳勁」讓它變痛：以前吃外功的成長、起步只有一半，沒走外功的局一開場就是半力拳頭，
+    // 起步是全力的拳頭，不跟著外功長：以前吃外功的成長、起步只有一半，沒走外功的局一開場就是半力拳頭，
     // 局外不點走硬功 24 局有 18 局倒在第 2 波
     fist: { interval: 0.4, range: 95, speed: 640, damage: 14 },
     // 連擊：每 10 下傷害 +comboStep，最多 +comboMax
@@ -55,11 +55,11 @@ const MONK = {
 // 羅漢陣看陣裡圍了幾隻：每隻怪讓每一拳多 perFoe（硬功的走法是走進怪群，圍得越多打得越痛；
 // 不然陣的傷害跟站在空地放一樣，硬功局外不點只靠天生拳影撐前幾波）
 const ARHAT_CROWD = { perFoe: 0.12 };
-// 四派的核心傷害卡（拳勁、殘影、硬功、真氣）拿了看得出來：打中時多噴幾點火星（每張幾點）
+// 殘影、硬功、真氣拿了看得出來：打中時多噴幾點火星（每張幾點）
 const POWER_SPARKS = 2;
 // 連擊越高拳影越大：每 FIST_COMBO_STEP 下大一成，最多大 FIST_COMBO_MAX
 const FIST_COMBO_STEP = 50, FIST_COMBO_MAX = 0.6;
-// 拳影的顏色：金橘的拳勁（我方不用紅），殘影的拳是竹青色
+// 拳影的顏色：主角的拳金橘（我方不用紅），殘影的拳是竹青色
 const FIST_COLORS = { hero: ['#FFB74D', '#E0912E', '#FFE0B2'], image: ['#C5E1A5', '#8BAF6B', '#F1F8E9'] };
 
 // ---- 外功：拳影把怪打飛，飛出去的怪撞到別的怪一起受傷 ----
@@ -71,6 +71,8 @@ const LAUNCH = { speed: 760, minSpeed: 90, impactShare: 0.6, hitPad: 4, searchPa
 const CHAIN_SPEED_KEEP = 0.8, CHAIN_DIR_BLEND = 0.5;
 // 崩拳：拳影打中時震開一圈（第一層半徑 radius，之後每層 +radiusPer）、波及的怪吃 share；每層拳影大 scale
 const HEAVY_FIST = { radius: 22, radiusPer: 8, share: 0.5, scale: 0.12 };
+// 餘勁：主角的拳影打倒一隻怪不散，轉向 reach 內最近的下一隻（每張多傳 per 隻），一樣是那一拳的傷害、一樣打飛。換掉「拳勁」（拳影傷害 +%）
+const FIST_CARRY = { per: 1, reach: 110 };
 // 傳說「龍拳」：每 every 拳放出一條金龍，沿著那一拳的方向衝 length、寬 width，路上的怪吃 mult 倍的拳並被打飛
 const DRAGON = { every: 10, length: 300, width: 26, speed: 720, mult: 3, color: '#FFB74D' };
 // 十三棍僧（傳說）：每波開頭來助陣、時間到離開
@@ -146,8 +148,9 @@ Object.assign(BLESSINGS, {
     heavyFist: { school: 'external', name: '崩拳', max: 5, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，波及旁邊的怪（${pct(HEAVY_FIST.share)} 傷害）`,
         totalDesc: () => `拳影打中時震開半徑 ${heavyFistRadius()} 的一圈` },
     flurry: { school: 'external', name: '連珠拳', max: 3, per: 1, desc: b => `每次多打出 ${b.per} 記拳影，先打不同的怪` },
-    // 拳勁：外功的核心傷害（拳影不跟著波數長；打飛撞到別的怪也照這一拳算）。換掉「回氣」（回的血看「外功有幾張卡」，不是看這張自己）
-    fistPower: { school: 'external', name: '拳勁', compound: true, max: 5, per: 0.4, desc: b => `拳影傷害 +${pct(b.per)}` },
+    // 餘勁：打倒一隻、拳勁接著打下一隻（外功＝把怪打進怪堆，越打越順）
+    fistCarry: { school: 'external', name: '餘勁', max: 5, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
+        totalDesc: () => `拳影打倒怪後再傳 ${bl('fistCarry')} 隻` },
     // 一派 5 種（SCHOOL_KINDS）：原本的「撼山」（打飛得更遠）併進連環撞的第二層起
     chainLaunch: { school: 'external', name: '連環撞', max: 4, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層，怪被打飛得更遠（+${pct(CHAIN_LAUNCH_FAR)}）` : '被撞到的怪也會飛出去，再撞下一隻',
         totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` + (bl('chainLaunch') > 1 ? `，打飛得更遠 +${pct(CHAIN_LAUNCH_FAR * (bl('chainLaunch') - 1))}` : '') },
@@ -330,7 +333,7 @@ function addCombo(n) {
     if (bl('tigerRoar') && Math.floor(k.combo / TIGER_ROAR_EVERY) > Math.floor(before / TIGER_ROAR_EVERY)) tigerRoar(gameState.player);
 }
 // 各流派的核心數字（各派的核心傷害卡乘上去）
-function fistDamage() { return MONK.fist.damage * (1 + blessVal('fistPower')); }
+function fistDamage() { return MONK.fist.damage; }
 function flow() { return monkState().flowT / FLOW.time; }
 function fistRange() { return MONK.fist.range; }
 function fistScale() { return (1 + Math.min(FIST_COMBO_MAX, monkState().combo / FIST_COMBO_STEP * 0.1)) * (1 + HEAVY_FIST.scale * bl('heavyFist')); }
@@ -429,9 +432,16 @@ function nearestMonsters(pos, range, n) {
 // kind：hero（主角的拳，外功打飛）、image（殘影的拳，如影隨形才打飛）
 // 拳影從出拳的那隻手冒出來（身體前方 FIST_OUT），不從臉上長出來
 const FIST_OUT = 12;
-function throwFist(from, target, dmg, kind, scale) {
+function throwFist(from, target, dmg, kind, scale, hops = 0) {
     const a = Math.atan2(target.pos.y - from.y, target.pos.x - from.x), x = from.x + Math.cos(a) * FIST_OUT, y = from.y + Math.sin(a) * FIST_OUT;
-    monkState().fists.push({ x, y, fx: x, fy: y, t: target, tx: target.pos.x, ty: target.pos.y, dmg, kind, scale, a });
+    monkState().fists.push({ x, y, fx: x, fy: y, t: target, tx: target.pos.x, ty: target.pos.y, dmg, kind, scale, a, hops });
+}
+// 餘勁：從倒下那隻身上彈向最近的下一隻，彈出去的地方迸一圈金橘的勁
+function carryFist(f, m) {
+    const next = nearestMonsters(m.pos, FIST_CARRY.reach, 1)[0];
+    if (!next) return;
+    throwFist(m.pos, next, f.dmg, 'hero', f.scale, f.hops + 1);
+    if (inView(m.pos)) gameState.visualEffects.push(new FistCarryEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(next.pos.y - m.pos.y, next.pos.x - m.pos.x)));
 }
 function updateFists(dt) {
     const k = monkState();
@@ -451,9 +461,9 @@ function fistHit(f) {
     const m = f.t;
     m.takeDamage(f.dmg);
     addCombo(1);
-    const power = f.kind === 'hero' ? bl('fistPower') : bl('imagePower');
-    if (power && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, FIST_COLORS[f.kind][0], POWER_SPARKS * power, 70, 0.3, 2.5);
+    if (f.kind === 'image' && bl('imagePower') && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, FIST_COLORS.image[0], POWER_SPARKS * bl('imagePower'), 70, 0.3, 2.5);
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, f.a, f.scale, f.kind));
+    if (!m.isAlive && f.kind === 'hero' && f.hops < bl('fistCarry')) carryFist(f, m);
     // 崩拳：震開一圈
     if (f.kind === 'hero' && bl('heavyFist')) {
         const r = heavyFistRadius(), rSq = r * r;
@@ -466,7 +476,7 @@ function fistHit(f) {
 
 // ---------- 外功：打飛、撞擊、落地 ----------
 // group：一起飛的那一串（勢如破竹捲起來的同一團），共用撞過誰的名單，不會互撞
-// 首領不吃控制（打不飛，跳「免疫」）：打首領靠拳影本身的傷害（拳勁），不另外換算成別的傷害（docs/balance.md 第七節）
+// 首領不吃控制（打不飛，跳「免疫」）：打首領靠拳影本身的傷害，不另外換算成別的傷害（docs/balance.md 第七節）
 function launchMonster(m, dx, dy, speed, impact, depth, group = null) {
     if (isBoss(m)) { m.showImmune(); return; }
     m.knockVel = { x: dx * speed, y: dy * speed };
@@ -895,6 +905,34 @@ function fistSprite(kind) {
         g.fillStyle = 'rgba(255,255,255,0.55)';
         g.beginPath(); g.ellipse(36, 17, 9, 3, -0.12, 0, Math.PI * 2); g.fill();
     });
+}
+// 餘勁：倒下那隻身上迸開一圈金橘的勁（短短幾道放射線），朝下一隻的方向拉出一道彎弧，看得出拳是從這裡彈出去的
+const CARRY_FX = { time: 0.3, r: 14, rays: 6 };
+class FistCarryEffect extends TimedEffect {
+    constructor(pos, a) { super(pos, CARRY_FX.time); this.a = a; }
+    draw(ctx) {
+        const C = CARRY_FX, k = 1 - this.life / this.duration, { x, y } = this.pos, r = C.r * (0.6 + k * 0.8);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 1 - k;
+        for (let i = 0; i < C.rays; i++) {
+            const b = this.a + Math.PI / C.rays + i * Math.PI * 2 / C.rays, r0 = r * 0.45;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 4.5], [FIST_COLORS.hero[0], 2]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.moveTo(x + Math.cos(b) * r0, y + Math.sin(b) * r0); ctx.lineTo(x + Math.cos(b) * r * 0.85, y + Math.sin(b) * r * 0.85); ctx.stroke();
+            }
+        }
+        // 朝下一隻拉三道速度線（拳往那邊彈出去）
+        const ux = Math.cos(this.a), uy = Math.sin(this.a), nx = -uy, ny = ux;
+        for (const o of [-1, 0, 1]) {
+            const s0 = r * (0.6 + Math.abs(o) * 0.3) + k * r, s1 = s0 + r * (1.2 - Math.abs(o) * 0.4), off = o * 5;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 5], [FIST_COLORS.hero[2], 2.4]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.moveTo(x + ux * s0 + nx * off, y + uy * s0 + ny * off); ctx.lineTo(x + ux * s1 + nx * off, y + uy * s1 + ny * off); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
 }
 // 畫一記飛行中的拳影：後面拖三個漸淡的殘影和兩道速度線
 function drawFist(ctx, f) {

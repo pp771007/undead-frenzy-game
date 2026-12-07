@@ -715,10 +715,12 @@ export const ICON_BODIES = {
     flurry: [14, 34, 54].map((y, i) => duoStroke(`M2 ${y - 5} L9 ${y - 5} M2 ${y + 5} L9 ${y + 5}`, '#ffb74d', 2)
         + `<g transform="rotate(90 ${22 + i % 2 * 4} ${y})">${fistAt(22 + i % 2 * 4, y, 0.44)}</g>`
         + foe(54, y, 0.3) + `<path d="${starPath(43 + i % 2 * 3, y, 5, 2.2, 6)}" fill="#fffde7" stroke-width="1.6"/>`).join(''),
-    // 拳勁（外功）：拳頭外面一圈金橘色的勁氣炸開，拳頭前面打出一顆白色衝擊星
-    fistPower: `<path d="${starPath(27, 34, 27, 17, 12)}" fill="#ffb74d" stroke-width="2.4"/><path d="${starPath(27, 34, 21, 14, 12)}" fill="#ffe0b2" stroke="none"/>`
-        + `<g transform="rotate(90 26 34)">${fistAt(26, 34, 0.78)}</g>`
-        + `<path d="${starPath(55, 34, 9, 3.6, 6)}" fill="#fffde7" stroke-width="2"/>` + duoStroke('M50 12 L57 6 M52 56 L59 62', '#ffb74d', 2.4),
+    // 餘勁：左下那隻怪被拳打得翻白眼倒下，拳頭從牠身上沿虛線彎過去，打中右上的下一隻
+    fistCarry: `<g transform="translate(-6 28) scale(0.62)"><path d="${GHOST_PATH}" fill="#9e9e9e" stroke-width="4"/><path d="M22 22 L29 29 M29 22 L22 29 M35 22 L42 29 M42 22 L35 29" stroke-width="4"/></g>`
+        + `<path d="${starPath(25, 36, 6, 2.6, 8)}" fill="#ffb74d" stroke-width="1.6"/>`
+        + `<path d="M28 30 C30 20 34 16 38 16" stroke="#ffcc80" stroke-width="2.6" stroke-dasharray="4 3"/>`
+        + `<g transform="rotate(35 41 22)">${fistAt(41, 22, 0.4)}</g>`
+        + foe(56, 12, 0.3) + `<path d="${starPath(50, 16, 4.5, 2, 6)}" fill="#fffde7" stroke-width="1.5"/>`,
     // 連環撞：三隻小怪排成一串，一隻撞一隻，撞的地方各炸一朵花
     chainLaunch: flungFoe(12, 50, 0.38, 0.72, -0.7) + foe(32, 32, 0.38) + foe(52, 14, 0.38)
         + [[22, 41], [42, 23]].map(([x, y]) => `<path d="${starPath(x, y, 6.5, 2.8, 6)}" fill="#ffe082" stroke-width="2"/>`).join('')
