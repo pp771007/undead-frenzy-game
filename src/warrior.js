@@ -129,6 +129,10 @@ SHAPE_SPRITES.fireBolt = {
         g.beginPath(); g.moveTo(5, -1.6); g.quadraticCurveTo(1, -2, -2, 0); g.quadraticCurveTo(1, 2, 5, 1.6); g.closePath(); g.fill();
     },
 };
+// 燕尾箭裂出來的小箭：同樣的弩箭（或火矢）縮成七成
+const SPLIT_BOLT_SCALE = 0.7;
+SHAPE_SPRITES.splitBolt = { len: 20 * SPLIT_BOLT_SCALE, wid: 7 * SPLIT_BOLT_SCALE, spin: 0, streak: 10, draw: g => { g.scale(SPLIT_BOLT_SCALE, SPLIT_BOLT_SCALE); SHAPE_SPRITES.crossbowBolt.draw(g); } };
+SHAPE_SPRITES.splitFireBolt = { len: 22 * SPLIT_BOLT_SCALE, wid: 9 * SPLIT_BOLT_SCALE, spin: 0, streak: 11, streakColor: FIRE_ARROW.look.fill, glow: FIRE_ARROW.look.fill, draw: g => { g.scale(SPLIT_BOLT_SCALE, SPLIT_BOLT_SCALE); SHAPE_SPRITES.fireBolt.draw(g); } };
 // 雙流派「怒射」：狂怒時的弩箭拖著金黃的光、一路穿過去
 SHAPE_SPRITES.furyBolt = { len: 24, wid: 8, spin: 0, streak: 26, streakColor: BERSERK_COLOR, glow: CHARGE_ORANGE, draw: g => { g.scale(1.2, 1.2); SHAPE_SPRITES.crossbowBolt.draw(g); } };
 // 標槍：細長木桿、葉形鐵槍頭、槍頭下綁一截軍團藍布
@@ -246,8 +250,8 @@ function fireArrowTime() { return FIRE_ARROW.time + Math.max(0, bl('fireArrow') 
 const GUARD_SHOT_RADIUS = 80;
 // 箭雨（稀有）：每 every 秒射程內最密的一群（radius）被所有弩手齊射，每支 = 弩手攻擊總和 × share
 const ARROW_RAIN = { every: 6, radius: 70, range: 280, share: 0.6, drops: 14, stagger: 0.15 };
-// 千里弩（傳說）：弩手的射程
-const LONG_SHOT_RANGE = 560;
+// 燕尾箭（傳說）：弩箭打中後裂成 count 支小箭，射向 range 內最近的幾隻別的怪，每支是那名弩手攻擊的 share 倍；裂出來的不再裂
+const SWALLOW_TAIL = { count: 3, range: 150, share: 0.6 };
 // 巨弩（傳說）：陣型後方一台巨弩，每 every 秒射出一支巨箭，傷害 = 弩手（有幾張卡就多強）攻擊 × mult，貫穿整條線
 // back：擺在陣型最後一排弩手後面，不疊在主角身上
 const BALLISTA = { every: 5, mult: 6, length: 560, width: 16, speed: 760, back: 72, aimCandidates: 12, recoil: 0.35 };
@@ -329,7 +333,8 @@ Object.assign(BLESSINGS, {
     // 巨弩：不靠弩手人數，一台攻城弩貫穿整條線；有幾張弩陣的卡就多痛
     ballista: { school: 'crossbow', name: '巨弩', legendary: true, max: 1, per: BALLISTA.every, desc: b => `陣型後方架起一台巨弩，每 ${b.per} 秒射出一支巨箭，貫穿整條線` },
     // 千里弩：射程的上限打破 —— 遠處射你的血瞳、躲在後面的首領都射得到
-    longShot: { school: 'crossbow', name: '千里弩', legendary: true, max: 1, per: 1, desc: () => '弩手射程遠到整個畫面' },
+    // 燕尾箭：換掉「千里弩」（射程遠到整個畫面：遠射的加強版，而且無趣）。打一隻變打四隻，火矢、重弩、蠍弩在裂出來的箭上照樣有
+    swallowTail: { school: 'crossbow', name: '燕尾箭', legendary: true, max: 1, per: SWALLOW_TAIL.count, desc: b => `弩箭打中後裂成 ${b.per} 支小箭，射向附近的怪` },
     // 刀槍不入：維京傳說裡狂戰士不怕刀劍。狂怒變成「衝進怪堆的時間」；不延長狂怒 ——
     // 延長的話跟戰意、血怒、連斬疊在一起幾乎整局無敵
     unbreakable: { school: 'berserk', name: '刀槍不入', legendary: true, max: 1, per: 1, desc: () => '狂怒中血量不會掉到 1 以下（狂怒結束時剩多少就是多少）' },
@@ -793,9 +798,25 @@ class Soldier extends SummonUnit {
         if (bl('spartans')) this.drawScale *= SPARTAN_SCALE;
         if (type === 'Shieldman') this.drawScale *= 1 + TOWER_SHIELD.scalePer * bl('towerShield');
         if (type === 'Crossbowman') {
-            this.attackRange = bl('longShot') ? LONG_SHOT_RANGE : this.attackRange * (1 + blessVal('bowRange'));
+            this.attackRange *= 1 + blessVal('bowRange');
         }
         this.attackRangeSq = this.attackRange * this.attackRange;
+    }
+    // 燕尾箭：從打中的地方往最近的幾隻別的怪各射一支小箭（像燕子尾巴一樣散開）；附近沒有別的怪就不裂
+    splitBolt(hit) {
+        const S = SWALLOW_TAIL, rSq = S.range * S.range, near = [];
+        monsterGrid.forEachInRadius(hit.pos, S.range, o => { if (o !== hit && o.isAlive && !o.stealthed && distanceSq(o.pos, hit.pos) <= rSq) near.push(o); });
+        if (!near.length) return;
+        near.sort((a, b) => distanceSq(a.pos, hit.pos) - distanceSq(b.pos, hit.pos));
+        this.splitOwner ??= { healFromDamage: d => this.healFromDamage(d), onHit: mm => this.onHit(mm, true) };
+        const style = bl('fireArrow') ? 'splitFireBolt' : 'splitBolt';
+        for (let i = 0; i < Math.min(S.count, near.length); i++) {
+            const pr = getProjectileFromPool();
+            pr.init(hit.pos.x, hit.pos.y, near[i], this.config, this.attack * S.share, this.splitOwner, 0, false);
+            pr.style = style;
+            gameState.projectiles.push(pr);
+        }
+        if (inView(hit.pos)) spawnParticles(hit.pos.x, hit.pos.y, STEEL_LIGHT, 5, 70, 0.25, 2);
     }
     update(deltaTime) {
         if (!this.isAlive) return;
@@ -981,14 +1002,16 @@ class Soldier extends SummonUnit {
         }
         this.attackCooldown = 1 / this.attackSpeed;
     }
-    // 打中了（弩箭由 Projectile 命中時呼叫）：重弩推、蠍弩釘；打死了就記一筆，累積到門檻升老兵
-    onHit(m) {
+    // 打中了（弩箭由 Projectile 命中時呼叫）：火矢點火、重弩推、蠍弩釘、燕尾箭裂開；打死了就記一筆，累積到門檻升老兵。
+    // split：這支是燕尾箭裂出來的小箭（不再裂）
+    onHit(m, split = false) {
         const crossbow = this.config.type === 'Crossbowman';
         if (crossbow && m.isAlive) {
             if (bl('fireArrow')) igniteMonster(m, this.attack * FIRE_ARROW.dps * BURN_TICK, fireArrowTime(), FIRE_ARROW.look);
             if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock());
             if (bl('scorpio')) pinMonster(m);
         }
+        if (crossbow && !split && bl('swallowTail')) this.splitBolt(m);
         if (m.isAlive) return;
         // 護衛射擊：射倒貼近戰士的怪，戰士回血
         const p = gameState.player;

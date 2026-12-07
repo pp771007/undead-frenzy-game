@@ -360,11 +360,10 @@ export const ICON_BODIES = {
     ballista: `<path d="M6 46 L58 46 L54 52 L10 52 Z" fill="${WOOD_DARK}"/><path d="M22 46 L28 32 M42 46 L36 32" stroke-width="5"/><path d="M22 46 L28 32 M42 46 L36 32" stroke="${WOOD}" stroke-width="2.4"/>`
         + `${[16, 48].map(x => `<circle cx="${x}" cy="54" r="7.5" fill="${WOOD}"/><circle cx="${x}" cy="54" r="2.5" fill="${BRASS}" stroke-width="1.8"/><path d="M${x - 5} 54 L${x - 3} 54 M${x + 3} 54 L${x + 5} 54 M${x} 49 L${x} 51 M${x} 57 L${x} 59" stroke="${WOOD_DARK}" stroke-width="1.6"/>`).join('')}`
         + crossbow(31, 27, -12, 1.25),
-    // 千里弩：弩射出一條長長的虛線，一路飛到畫面另一角的靶心
-    longShot: crossbow(12, 52, -45, 0.75)
-        + `<path d="M22 42 L50 14" stroke-width="5" stroke-dasharray="3 5"/><path d="M22 42 L50 14" stroke="#ffd54f" stroke-width="2.2" stroke-dasharray="3 5"/>`
-        + `<circle cx="54" cy="10" r="9" fill="#eceff1"/><circle cx="54" cy="10" r="5.5" fill="#42a5f5" stroke-width="2.2"/><circle cx="54" cy="10" r="2" fill="#eceff1" stroke-width="1.6"/>`
-        + `<path d="M4 14 L4 4 L14 4 M60 60 L60 50 M60 60 L50 60" stroke="#ffd54f" stroke-width="3"/>`,
+    // 燕尾箭：一支弩箭從左下飛來釘中小怪，從牠身上裂出三支小箭往右上散開，排成燕子尾巴的形狀
+    swallowTail: arrow(38, 30, 54, 6, STEEL, '#90caf9', 0.55) + arrow(40, 32, 62, 24, STEEL, '#90caf9', 0.55) + arrow(40, 36, 60, 46, STEEL, '#90caf9', 0.55)
+        + foe(30, 36, 0.55) + arrow(2, 62, 20, 44, STEEL, '#90caf9', 0.75)
+        + `<path d="${starPath(21, 44, 7, 2.8, 6)}" fill="#fff59d" stroke-width="1.6"/>`,
     // 巨人之血：一個頂天立地的戰士（頭盔、寬肩），腳邊的小怪只到他的膝蓋，身後一圈金色怒光
     giantBlood: `<circle cx="30" cy="30" r="27" fill="#ffd54f" opacity="0.35" stroke="none"/>`
         + `<path d="M12 62 L12 40 C12 32 18 28 30 28 C42 28 48 32 48 40 L48 62 Z" fill="#78909c"/><path d="M20 30 L30 44 L40 30" stroke="${BRASS}" stroke-width="3"/>`
