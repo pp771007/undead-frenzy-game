@@ -461,13 +461,8 @@ export const ICON_BODIES = {
         + burrAt(15, 30, 0.95) + burrAt(32, 17, 1.05) + burrAt(49, 30, 0.95) + duoStroke('M56 46 L56 58 M50 52 L62 52', '#81c784', 3),
     // 疾播：一串荊棘種子排成一列飛，後面拖著風
     seedRate: duoStroke('M2 22 L12 22 M2 32 L10 32 M2 42 L12 42', '#dcedc8', 2.5) + burrAt(20, 32, 0.62) + burrAt(34, 32, 0.8) + burrAt(51, 32, 1.05),
-    // 鑽甲：荊棘種子卡進首領的金色護甲，藤蔓沿著裂縫往盾面爬，碎金片噴出來
-    seedDrill: bossPlate(27, 37, 23)
-        + `<path d="M44 20 L36 30 L38 36 L28 46 M36 30 L26 27 L16 33 M38 36 L45 47 M26 27 L24 18" stroke-width="3"/>`
-        + `<path d="M43 22 C39 26 37 28 36 31 C34 35 31 39 29 44 M36 31 C31 29 24 28 18 33" stroke="#7cb342" stroke-width="2"/>`
-        + `${[[30, 38, 40], [22, 31, -30], [40, 26, 60]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="2.2" ry="4" transform="rotate(${r} ${x} ${y})" fill="#9ccc65" stroke-width="1.6"/>`).join('')}`
-        + burrAt(46, 17, 0.9)
-        + `${[[58, 30, 3], [56, 6, 2.5], [33, 6, 2.5]].map(([x, y, s]) => `<path d="M${x} ${y - s} L${x + s} ${y} L${x} ${y + s} L${x - s} ${y} Z" fill="${ARMOR_GOLD}" stroke-width="1.6"/>`).join('')}`,
+    // 尖刺：一顆特大的荊棘種子，背後一圈淡綠的衝擊光芒（種子變大、變痛）
+    seedPower: `<path d="${starPath(32, 32, 31, 23, 12)}" fill="#689f38"/>` + burrAt(32, 32, 1.65),
     // 彈種：種子砸中一隻怪、彈起來再砸下一隻
     seedBounce: foe(18, 46, 0.42) + foe(42, 46, 0.42)
         + `<path d="M4 8 Q14 8 18 36 Q28 6 40 36" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/>`
@@ -1290,12 +1285,12 @@ Object.assign(ICON_BODIES, {
         + `<path d="M24 32 C30 28 54 28 60 32" stroke-width="6"/><path d="M24 32 C30 28 54 28 60 32" stroke="#90a4ae" stroke-width="3"/>`
         + `<path d="M24 58 C30 62 54 62 60 58" stroke-width="6"/><path d="M24 58 C30 62 54 62 60 58" stroke="#90a4ae" stroke-width="3"/>`
         + [30, 37, 44, 51].map(t => `<path d="M${t - 3} 31 L${t} 39 L${t + 3} 31 Z" fill="#fafafa" stroke-width="1.8"/><path d="M${t - 3} 59 L${t} 51 L${t + 3} 59 Z" fill="#fafafa" stroke-width="1.8"/>`).join(''),
-    // 碎甲（巨熊）：一隻熊掌從上面拍下，底下首領的金色護甲碎成兩半往外飛，拍下去的地方震出三道衝擊線
-    bearCrush: bossPlate(32, 40, 16)
-        + plateShard(32, 40, 10, 18, 22, 82, 11) + plateShard(32, 40, 10, 18, 98, 158, 11)
-        + `<path d="M32 40 L27 47 L30 52 M32 40 L38 46 L36 51" stroke-width="2.2"/>`
-        + duoStroke('M5 26 L12 30 M59 26 L52 30', '#fff3e0', 2.5)
-        + bearPawAt(32, 22, 1.05),
+    // 蜂蜜（巨熊）：滿出來往下滴的蜂蜜罐，熊掌伸進罐口撈
+    bearHoney: `<path d="M18 26 C6 32 7 52 20 58 L44 58 C57 52 58 32 46 26 Z" fill="#a1887f"/>`
+        + `<path d="M14 42 C26 46 38 46 50 42" stroke="#6d4c41" stroke-width="3"/><rect x="15" y="19" width="34" height="8" rx="3" fill="#8d6e63"/>`
+        + `<path d="M16 21 C21 15 43 15 48 21 C48 25 45 24 44 30 C43 35 39 35 39 29 C38 25 31 26 29 27 C27 28 26 36 22 36 C18 36 19 27 16 25 Z" fill="#ffb300"/>`
+        + `${shine(24, 19, 3.5, 1.6, -10)}${shine(13, 36, 2, 5, 15)}`
+        + `<g transform="rotate(-25 46 12)">${bearPawAt(46, 12, 0.72)}</g>`,
     // 熊抱（巨熊）：一隻熊掌從上面按住怪的頭，怪被壓扁、轉著星星
     bearHug: `<ellipse cx="32" cy="58" rx="22" ry="4" fill="#5d4037" stroke-width="2.5"/><g transform="translate(0 8) scale(1 0.86)">${foe(32, 48, 0.72)}</g>`
         + `<g transform="rotate(180 32 20)">${bearPawAt(32, 20, 1.25)}</g>` + [22, 29, 35, 42].map(x => `<path d="M${x - 1.8} 30 Q${x} 36 ${x + 1.2} 37 Q${x + 1} 33 ${x + 1.8} 30 Z" fill="#f5f0e6" stroke-width="1.4"/>`).join('')

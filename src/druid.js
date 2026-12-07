@@ -22,7 +22,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -33,7 +33,7 @@ const DRUID = {
     baseHealth: 80,
     moveSpeed: 100,
     // 普攻「荊棘種子」：丟向射程內最近的怪，落地在 radius 內造成傷害、纏住小怪（緩速 root、rootTime 秒）
-    // 成長全看卡片：種子傷害不跟著波數長，只靠荒野的卡（schoolGrowth 的 seedPower）。彈種每一彈飛 bounceFlight 秒、拋 bounceArc 高
+    // 成長全看卡片：種子傷害不跟著波數長，只靠荒野的尖刺。彈種每一彈飛 bounceFlight 秒、拋 bounceArc 高
     seed: { interval: 1.1, range: 190, radius: 32, damage: 8, root: 0.85, rootTime: 1.0, flight: 0.45, arc: 40, bounceFlight: 0.3, bounceArc: 22 },
     // 橡樹與野獸每活 growEvery 秒長大一階（最多 3 階），每階血量、攻擊 +stageBonus
     growEvery: 20, maxStage: 3, stageBonus: 0.3,
@@ -97,14 +97,8 @@ const FEST_IMBOLC_BEAST = 0.02, FEST_IMBOLC_HERO = 0.006;
 const FEST_BELTANE_DMG = 0.35;
 const FEST_HARVEST_SOULS = 0.3;
 
-// 種子傷害起步低、每張長得陡（同武僧、精靈、盜賊）：亂選拿到十幾張荒野又有狼、橡樹在前面擋，
-// 起步 1、每張 12% 時局外點滿亂選 20 局贏 4 局；改成這樣專心荒野照樣 19/20，亂選 1/20
-const SEED_POWER = { base: 0.75, step: 0.17 };
-Object.assign(GROWTH_KINDS, {
-    seedPower: { compound: true, ...SEED_POWER, text: () => `荊棘種子傷害 +${pct(SEED_POWER.step)}` },
-    seedRadius: { text: v => `種子範圍 +${pct(v)}` },
-    acornReach: { text: v => `橡實掉落範圍 +${pct(v)}` },
-});
+// 尖刺：每張種子畫大幾成（看得出變痛）
+const SEED_POWER_SCALE = 0.12;
 // 聖林每張卡的成長照「紮根」給：橡樹自己長回血（林木自癒）、樹冠變大（橡實掉得更遠，停在林子外施法的首領也砸得到）、
 // 站在橡樹旁的德魯伊受傷變少（樹皮護身）。專心的林子砍不倒、德魯伊守在林子裡撐得住，亂拿幾張的照樣被砍光。
 // 沒有這些時點滿專心聖林 2/8：第 20 波以後整片林子被砍光或德魯伊（不加血的 400 血）被打死，要不然最終首領站在林子外一滴血都沒掉
@@ -153,22 +147,24 @@ const WOLF_MARK = { time: 4, reach: 200 };
 // 護主：站在遠處朝德魯伊射的怪（血瞳、投手、祭司⋯射程 ≥ minRange、目標是德魯伊），德魯伊身邊 reach 內就有一隻狼撲過去咬（一隻怪只派一隻）。
 // 狼原本只守家，血瞳停在 190 外一直射：點滿專心狼群輸的局一半被血瞳射死（一局吃掉 2～3 條命的血彈）
 const WOLF_GUARD = { reach: 320, minRange: 140, hold: 3, color: '#ECEFF1' };
-// 撕扯（卡）：狼每一口多咬掉怪最大生命的一點點，大隻的怪（吞魂者、野豬）被一群狼撕下來。
-// 沒有這條時點滿專心狼群一半的局卡在第 23、24 波：狼咬不動六萬血的吞魂者，被一隻一隻咬死，最後一隻狼都不剩
-const WOLF_TEAR_SHOW = 3000, WOLF_TEAR_FUR = '#CFD8DC';
+// 撕扯（卡）：狼群的核心傷害（狼拿卡不會變壯），咬下去扯出幾撮毛。
+// 以前是「多咬掉怪最大生命的一點點、首領除外」：一張卡裡兩套算法，改成單純加傷害（docs/balance.md 第七節）
+const WOLF_TEAR_FUR = '#CFD8DC', WOLF_TEAR_FUR_CHANCE = 0.3;
 const WOLF_DODGE_MARGIN = 12;
 // 舔傷（天生，看得到的動作）：血量掉到 leave 以下的狼退回家（德魯伊身邊）舔傷口，每秒回 regen，回到 back 再撲回去。
 // 沒有這條時第 22 波以後的狼被野豬、史萊姆一隻一隻咬死（三波死 380 隻），補一隻死一隻，第 24 波場上一隻都不剩（點滿專心狼群 4/8 全卡在第 24 波）
 const WOLF_LICK = { leave: 0.3, back: 0.9, regen: 0.06, near: 40, leaf: '#C5E1A5', leafChance: 0.05 };
 // 熊抱：熊拍到的怪被按在地上（暈）base 秒，每多一張 +per
 const BEAR_HUG = { base: 0.4, per: 0.2 };
+// 蜂蜜：熊打倒怪時回自己最大血量的幾成（卡的 per），身上冒出幾滴蜂蜜。熊拿卡不會變耐打，靠這張撐在怪堆裡
+const HONEY_DROP = '#FFB300', HONEY_DROPS = 5;
 // 冬眠：熊掉到 hp 以下倒頭睡 time 秒（不動、受傷 ×taken、睡完回滿），每隻熊每 every 秒（每多一張少 everyPer）一次
 const BEAR_SLEEP = { hp: 0.3, time: 3, taken: 0.2, every: 30, everyPer: 5 };
 // 蠻力每張熊變大幾成（同骷髏的骨刃）
 const BEAR_BRUTE_SCALE = 0.07;
 // 彈種：種子落地後彈向 reach 內最近的另一隻怪，每多一張多彈一次
 const SEED_BOUNCE_REACH = 110;
-// 餓狼：狼咬到血量低於這個比例的小怪直接咬死
+// 餓狼：狼咬到血量低於這個比例的怪直接咬死（首領只有最後一階段的血會低到門檻，護甲還在時咬不穿）
 const HUNGRY_WOLF = 0.25;
 // 稀有「狼王」：每幾隻狼出一隻、攻擊血量倍率、叫多遠的狼跟著咬、體型
 const RES_KING_EVERY = 6, RES_KING_MULT = 2, RES_KING_RADIUS = 120, RES_KING_SCALE = 1.35;
@@ -198,25 +194,27 @@ Object.assign(BLESSINGS, {
     packHunt: { school: 'pack', name: '群獵', max: 4, per: 0.06, desc: b => `身邊每多一隻狼，狼的傷害 +${pct(b.per)}` },
     wolfPounce: { school: 'pack', name: '撲咬', max: 4, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向 ${WOLF_POUNCE.reach} 內還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
         totalDesc: () => `狼撲向新目標，第一口傷害 +${pct(blessVal('wolfPounce'))}` },
-    wolfTear: { school: 'pack', name: '撕扯', max: 4, per: 0.003, desc: b => bl('wolfTear') ? `再多咬掉怪最大生命的 ${pct(b.per)}` : `狼每一口多咬掉怪最大生命的 ${pct(b.per)}（首領除外）` },
-    wolfTrip: { school: 'pack', name: '撲倒', max: 4, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把小怪撲倒 ${WOLF_TRIP.time} 秒`,
-        totalDesc: () => `狼每咬 ${wolfTripBites()} 口把小怪撲倒 ${WOLF_TRIP.time} 秒` },
+    wolfTear: { school: 'pack', name: '撕扯', compound: true, max: 4, per: 0.4, desc: b => `狼的傷害 +${pct(b.per)}` },
+    wolfTrip: { school: 'pack', name: '撲倒', max: 4, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把怪撲倒 ${WOLF_TRIP.time} 秒`,
+        totalDesc: () => `狼每咬 ${wolfTripBites()} 口把怪撲倒 ${WOLF_TRIP.time} 秒` },
     wolfMark: { school: 'pack', name: '獵物', max: 4, per: 0.2, desc: b => bl('wolfMark') ? `狼咬獵物的傷害再 +${pct(b.per)}` : `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物：身邊的狼改咬牠，傷害 +${pct(b.per)}`,
         totalDesc: () => `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物，狼咬牠傷害 +${pct(blessVal('wolfMark'))}` },
     bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 4, per: 0.3, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
     // 蠻力：巨熊派原本五種卡沒有一張讓熊變強（有的是「野性」化身多幾秒），局外點滿專心巨熊 10 局 4 局在第 19～24 波熊被淹沒、時間到。
-    // 化身就是德魯伊變成熊，拍擊一樣吃這張。每張 30% 時局外不點專心巨熊有一局過關（平均 15～17 波），20% 時點滿專心照樣 10/10
-    bearBrute: { school: 'bear', name: '蠻力', compound: true, max: 4, per: 0.2, desc: b => `熊的傷害 +${pct(b.per)}，熊變大（化身也算）` },
-    bearCrush: { school: 'bear', name: '碎甲', max: 4, per: 1, desc: b => bl('bearCrush') ? `拍碎的護甲再多這一掌傷害的 ${b.per} 倍` : `熊拍到首領時拍碎護甲，削掉這一掌傷害 ${b.per} 倍的護甲` },
-    bearHug: { school: 'bear', name: '熊抱', max: 4, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒（首領不會）`,
+    // 化身就是德魯伊變成熊，拍擊一樣吃這張。巨熊派的核心傷害（熊拿卡不會變壯）
+    bearBrute: { school: 'bear', name: '蠻力', compound: true, max: 4, per: 0.4, desc: b => `熊的傷害 +${pct(b.per)}，熊變大` },
+    // 蜂蜜：換掉「碎甲」（只削首領護甲的卡）
+    bearHoney: { school: 'bear', name: '蜂蜜', max: 4, per: 0.1, desc: b => `熊打倒怪時回 ${pct(b.per)} 血` },
+    bearHug: { school: 'bear', name: '熊抱', max: 4, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒`,
         totalDesc: () => `熊拍到的怪被按在地上 ${bearHugTime().toFixed(1)} 秒` },
     bearSleep: { school: 'bear', name: '冬眠', max: 4, per: BEAR_SLEEP.everyPer, desc: b => bl('bearSleep') ? `冬眠的間隔少 ${b.per} 秒`
-        : `熊剩 ${pct(BEAR_SLEEP.hp)} 血就睡 ${BEAR_SLEEP.time} 秒：受傷 -${pct(1 - BEAR_SLEEP.taken)}、醒來回滿（每隻 ${BEAR_SLEEP.every} 秒一次）`,
+        : `熊剩 ${pct(BEAR_SLEEP.hp)} 血時睡一覺，醒來回滿（每 ${BEAR_SLEEP.every} 秒一次）`,
         totalDesc: () => `熊掉到 ${pct(BEAR_SLEEP.hp)} 血時睡 ${BEAR_SLEEP.time} 秒回滿，每隻 ${bearSleepEvery()} 秒一次` },
     seedRoot: { school: 'wild', name: '纏根', max: 4, per: 0.3, desc: b => `種子纏住怪的時間 +${b.per} 秒` },
     seedCount: { school: 'wild', name: '撒種', max: 4, per: 1, desc: b => `每次多丟 ${b.per} 顆種子` },
     seedRate: { school: 'wild', name: '疾播', max: 4, per: 0.1, desc: b => `丟種子的間隔 -${pct(b.per)}` },
-    seedDrill: { school: 'wild', name: '鑽甲', max: 4, per: 1.5, desc: b => bl('seedDrill') ? `鑽掉的護甲再多種子傷害的 ${b.per} 倍` : `種子砸中首領時鑽進護甲縫，削掉種子傷害 ${b.per} 倍的護甲` },
+    // 尖刺：荒野的核心傷害（種子不跟著波數長），種子跟著變大顆。換掉「鑽甲」（只削首領護甲的卡）
+    seedPower: { school: 'wild', name: '尖刺', compound: true, max: 4, per: 0.6, desc: b => `種子傷害 +${pct(b.per)}，種子變大顆` },
     seedBounce: { school: 'wild', name: '彈種', max: 4, per: 1, desc: b => `種子落地後再彈向旁邊 ${b.per} 隻怪` },
     goldenSickle: { school: 'grove', name: '金鐮', legendary: true, max: 1, per: 0.1, desc: b => `每波第 3 階的橡樹結出槲寄生，撿到回 ${pct(b.per)} 血、全軍狂暴` },
     yggdrasil: { school: 'grove', name: '世界樹', legendary: true, max: 1, per: 1, desc: () => '最老的那棵橡樹不會死：倒下時在你腳邊重新長成樹苗' },
@@ -227,12 +225,12 @@ Object.assign(BLESSINGS, {
     // 狼母：狼群要「養大」才有回報，林地上限不再是狼數的天花板
     wolfMother: { school: 'pack', name: '狼母', legendary: true, max: 1, per: 1, desc: () => '狼長到第 3 階時生出一隻小狼，小狼不佔林地' },
     // 餓狼：殘血的怪不用慢慢磨，狼群越大清得越快
-    hungryWolf: { school: 'pack', name: '餓狼', legendary: true, max: 1, per: HUNGRY_WOLF, desc: b => `狼把血量 ${pct(b.per)} 以下的怪一口咬死（首領、精英除外）` },
+    hungryWolf: { school: 'pack', name: '餓狼', legendary: true, max: 1, per: HUNGRY_WOLF, desc: b => `狼把血量 ${pct(b.per)} 以下的怪一口咬死` },
     // 綠人：凱爾特的葉面人，死去之處長出新芽。被纏住的怪一倒，種子就往旁邊迸，一路連鎖
     greenMan: { school: 'wild', name: '綠人', legendary: true, max: 1, per: GREEN_MAN_SEEDS, desc: b => `被纏住的怪死掉時迸出 ${b.per} 顆種子，把旁邊的怪也纏住` },
     // ---- 雙流派傳說 ----
     groveBears: { school: DUO_SCHOOL, duo: ['grove', 'bear'], name: '熊之林', legendary: true, max: 1, per: 1, desc: () => '橡樹倒下時，原地站起一隻熊（不佔林地）' },
-    thornWolves: { school: DUO_SCHOOL, duo: ['pack', 'wild'], name: '荊棘狼', legendary: true, max: 1, per: THORN_WOLF_ROOT, desc: b => `狼咬到的怪被藤蔓纏住 ${b.per} 秒（首領、精英不會）` },
+    thornWolves: { school: DUO_SCHOOL, duo: ['pack', 'wild'], name: '荊棘狼', legendary: true, max: 1, per: THORN_WOLF_ROOT, desc: b => `狼咬到的怪被藤蔓纏住 ${b.per} 秒` },
     huntMoon: { school: DUO_SCHOOL, duo: ['grove', 'pack'], name: '狩獵之月', legendary: true, max: 1, per: HUNT_MOON_PUPS, desc: b => `每換一次節氣，${b.per} 隻小狼加入狼群（不佔林地）` },
 });
 const RES_BEARHIDE_RADIUS = 60, RES_BEARHIDE_EVERY = 0.5, RES_BEARHIDE_TIME = 1.2;
@@ -264,9 +262,6 @@ CLASSES.druid = {
     startCards: [],
     // 化身（變成巨熊）是巨熊派的招式卡；巨熊第一張普通卡學會熊
     cards: ['SacredOak', 'Wolf', 'Bear'], schools: ['grove', 'pack', 'bear', 'wild', 'soul'], ultSchool: 'bear',
-    // 荒野練的是德魯伊自己的種子：傷害乘上去、範圍變大。不加血：每張 +10 血時亂選贏的局全是荒野拿得多、
-    // 血量是輸的局的 1.4 倍（狼、橡樹在前面擋，主角只要夠厚就撐到最後），拿掉後亂選 20 局 4 → 1
-    schoolGrowth: { wild: { seedPower: true, seedRadius: 0.05 }, grove: { acornReach: 0.03 } },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         bearTime: { icon: 'bearTime', name: '巨熊化身時間', max: 3, per: 1, costBase: 35, desc: m => `巨熊化身 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
@@ -528,8 +523,8 @@ function druidUpdate(dt) {
 }
 
 // ---------- 普攻：荊棘種子；化身時改成拍擊 ----------
-function seedDamage() { return DRUID.seed.damage * schoolGrowthMult('seedPower'); }
-function seedRadius() { return DRUID.seed.radius * schoolGrowthMult('seedRadius'); }
+function seedDamage() { return DRUID.seed.damage * (1 + blessVal('seedPower')); }
+function seedRadius() { return DRUID.seed.radius; }
 const seedTargets = [];
 function druidAttack(p, dt) {
     const d = druidState();
@@ -591,13 +586,11 @@ class SeedEffect extends TimedEffect {
         let first = null;
         monsterGrid.forEachInRadius(this.to, this.radius, m => {
             if (!m.isAlive || distanceSq(m.pos, this.to) > rSq) return;
-            // 鑽甲（卡）：纏不住首領的藤蔓鑽進護甲縫，種子傷害 × 卡的倍數直接削護甲（同屍爆）。
-            if (bl('seedDrill') && m instanceof BossMonster && m.armor > 0) m.shredArmor(this.dmg * blessVal('seedDrill'));
             m.takeDamage(this.dmg);
             if (!m.isAlive) return;
             first = first || m;
             if (prey) m.preyUntil = worldTime + WOLF_MARK.time;
-            if (!(m instanceof BossMonster) && !m.isElite) { m.applySlow(S.root, rootTime); m.rootedUntil = worldTime + rootTime; }
+            if (!(m instanceof BossMonster)) { m.applySlow(S.root, rootTime); m.rootedUntil = worldTime + rootTime; }
         });
         if (this.bounces > 0) this.bounce(first);
         if (rareLv('wild') >= 1) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
@@ -626,7 +619,10 @@ class SeedEffect extends TimedEffect {
             ctx.strokeStyle = '#9CCC65'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.ellipse(this.to.x, this.to.y, this.radius * k, this.radius * 0.6 * k, 0, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
-            drawShaped('thornSeed', x, y, 0, this.from.x);
+            const s = 1 + SEED_POWER_SCALE * bl('seedPower');
+            ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+            drawShaped('thornSeed', 0, 0, 0, this.from.x);
+            ctx.restore();
             return;
         }
         // 落地：藤蔓從地面竄出來再縮回去
@@ -1015,7 +1011,7 @@ function drawStonehenge(ctx) {
 // ---------- 雙流派「熊之林」：站在橡樹旁的熊比較硬 ----------
 // ---------- 熊抱：暈（Monster.stun）但不畫星星，記一份清單畫按在頭上的熊掌 ----------
 function hugMonster(m, t) {
-    m.stun(t, { stars: false });
+    if (!m.stun(t, { stars: false })) return;
     const list = druidState().hugged, cur = list.find(s => s.m === m);
     if (cur) cur.until = Math.max(cur.until, worldTime + t);
     else list.push({ m, until: worldTime + t, t0: worldTime });
@@ -1181,9 +1177,10 @@ function groveBear(at) {
     addWorldFx({ kind: 'leaves', x: at.x, y: at.y, r: 40, count: 10, spin: Math.PI * 2, seed: Math.random() * 6, life: 0.7 });
     spawnFloatText(at.x, at.y - 26, '熊之林', '#D7CCC8', 12, 1.0, 'groveBears');
 }
-// ---------- 雙流派「荊棘狼」：狼咬到的怪被藤蔓纏住 ----------
+// ---------- 雙流派「荊棘狼」：狼咬到的怪被藤蔓纏住（首領不吃控制） ----------
 function thornSnare(m) {
     if (!m.isAlive) return;
+    if (m instanceof BossMonster) { m.showImmune(); return; }
     const fresh = !(m.rootedUntil > worldTime);
     m.applySlow(DRUID.seed.root, THORN_WOLF_ROOT);
     m.rootedUntil = Math.max(m.rootedUntil || 0, worldTime + THORN_WOLF_ROOT);
@@ -1298,7 +1295,7 @@ class SacredOak extends SummonUnit {
     dropAcorns(dt) {
         this.acornT -= dt;
         if (this.acornT > 0) return;
-        const reach = OAK_ACORN.reach * (1 + schoolGrowthFlat('acornReach')), reachSq = reach * reach, near = [];
+        const reach = OAK_ACORN.reach, reachSq = reach * reach, near = [];
         monsterGrid.forEachInRadius(this.pos, reach, m => { if (m.isAlive && !m.stealthed) { const dd = distanceSq(m.pos, this.pos); if (dd <= reachSq) near.push({ m, dd }); } });
         if (!near.length) { this.acornT = 0; return; }
         this.acornT = OAK_ACORN.every;
@@ -1498,35 +1495,32 @@ class Beast extends SummonUnit {
                 if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, WOLF_POUNCE_COLOR, 6, 80, 0.3, 2);
             }
             if (bl('wolfMark') && t.preyUntil > worldTime) dmg *= 1 + blessVal('wolfMark');
-            const tear = t instanceof BossMonster ? 0 : blessVal('wolfTear');
-            if (tear > 0) {
-                dmg += t.maxHealth * tear;
-                if (t.maxHealth >= WOLF_TEAR_SHOW) {
-                    if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y - t.radius * 0.3, WOLF_TEAR_FUR, 3, 70, 0.3, 2.5);
-                    introduceOnce('wolfTear', '撕扯', '狼群一口一口撕下大隻怪的血肉', SCHOOLS.pack.color, 'pack');
-                }
+            if (bl('wolfTear')) {
+                dmg *= 1 + blessVal('wolfTear');
+                if (inView(t.pos) && Math.random() < WOLF_TEAR_FUR_CHANCE) spawnParticles(t.pos.x, t.pos.y - t.radius * 0.3, WOLF_TEAR_FUR, 3, 70, 0.3, 2.5);
             }
-            if (bl('thornWolves') && !(t instanceof BossMonster) && !t.isElite) thornSnare(t);
+            if (bl('thornWolves')) thornSnare(t);
         }
-        // 碎甲：熊一掌拍掉首領的護甲（跟屍爆一樣直接削）
-        if (type === 'Bear' && bl('bearCrush') && t instanceof BossMonster && t.armor > 0) t.shredArmor(dmg * blessVal('bearCrush'));
         this.lastTarget = t;
-        const small = !(t instanceof BossMonster) && !t.isElite;
-        // 餓狼：殘血的小怪一口咬死
-        if (type === 'Wolf' && bl('hungryWolf') && small && t.currentHealth - dmg <= t.maxHealth * HUNGRY_WOLF) {
+        // 餓狼：殘血的一口咬死
+        if (type === 'Wolf' && bl('hungryWolf') && !(t.armor > 0) && t.currentHealth - dmg <= t.maxHealth * HUNGRY_WOLF) {
             dmg = t.currentHealth;
             if (inView(t.pos)) gameState.visualEffects.push(new DevourEffect(t.pos));
         }
         t.takeDamage(dmg);
         this.healFromDamage(dmg);
+        if (type === 'Bear' && bl('bearHoney') && !t.isAlive) {
+            this.currentHealth = Math.min(this.maxHealth, this.currentHealth + this.maxHealth * blessVal('bearHoney'));
+            if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y - this.radius, HONEY_DROP, HONEY_DROPS, 50, 0.6, 3);
+        }
         if (type === 'Wolf') {
             this.bites++;
             // 撲倒：每咬幾口撲倒一次
-            if (bl('wolfTrip') && small && t.isAlive && this.bites % wolfTripBites() === 0) t.stun(WOLF_TRIP.time);
+            if (bl('wolfTrip') && t.isAlive && this.bites % wolfTripBites() === 0) t.stun(WOLF_TRIP.time);
             // 狼王咬誰，身邊的狼都跟著咬
             if (this.king) summonGrid.forEachInRadius(this.pos, RES_KING_RADIUS, s => { if (s !== this && s.isAlive && s instanceof Wolf && !s.king && s.target !== t && t.isAlive) s.target = t; });
         }
-        if (type === 'Bear' && bl('bearHug') && t.isAlive && !(t instanceof BossMonster)) hugMonster(t, bearHugTime());
+        if (type === 'Bear' && bl('bearHug') && t.isAlive) hugMonster(t, bearHugTime());
         if (type === 'Bear' && bl('bearSwipe')) {
             const rSq = BEAR_CLEAVE_RADIUS * BEAR_CLEAVE_RADIUS, share = blessVal('bearSwipe');
             monsterGrid.forEachInRadius(t.pos, BEAR_CLEAVE_RADIUS, m => { if (m !== t && m.isAlive && distanceSq(m.pos, t.pos) <= rSq) m.takeDamage(dmg * share); });
