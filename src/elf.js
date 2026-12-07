@@ -97,8 +97,11 @@ const TRAP_STOP = { settle: 0.25, rearm: 60 };
 // 捕獸夾（招式卡）：放在腳下，怪踩到（trigger 內）就夾住：挨 damage、定住 hold 秒（首領的緩速抗性照常算）。
 // life 秒沒人踩就收掉（最後 fade 秒變淡）。好幾個一起放時散開（不然疊成一個看不出來）
 const BEAR_TRAP = { trigger: 20, damage: 60, hold: 2, life: 25, fade: 2, size: 34, spread: 22 };
-// 機關（卡）：陷阱觸發時每張多噴幾顆火星（看得出變痛）
-const TRAP_POWER_SPARKS = 3;
+// 鐵蒺藜（卡）：捕獸夾夾住時往四周撒 count 顆（每張多 per 顆），落在 spread 範圍裡、飛 fly 秒；
+// 每顆撐 life 秒，第一隻踩到的怪（trigger 內）被扎一下（捕獸夾傷害 × share），扎完就沒了。換掉「機關」（陷阱傷害 +%）。
+// 鐵蒺藜太小，不算「陷阱觸發一次」（月下陷阱不跟著射）
+const CALTROP = { count: 3, per: 1, share: 0.4, life: 8, fade: 1, size: 18, trigger: 8, fly: 0.3, arc: 22, spread: [28, 58] };
+function caltropCount() { return CALTROP.count + Math.max(0, bl('caltrop') - 1) * CALTROP.per; }
 // 爆裂松果：往射程內怪最擠的地方丟（有首領就丟首領），每張多丟一顆；飛 flight 秒落地炸開 radius。好幾顆時在落點附近散開 spread
 const PINECONE = { damage: 40, radius: 55, flight: 0.5, arc: 70, spread: 30, crowd: 50 };
 // 荊棘叢：停下來 grow 秒才長出來（一次停下只長一叢），半徑 radius、撐 life 秒（每張多 lifePer）；叢裡的小怪慢 slow，每 tick 秒扎 damage
@@ -150,8 +153,9 @@ Object.assign(BLESSINGS, {
     trapPit: { school: 'trapper', name: '地穴', max: 4, per: PIT.swallowPer, desc: b => bl('trapPit') ? `地穴多吞 ${b.per} 隻` : `停下來時在腳下挖一個地穴：走進去的小怪掉下去，吞 ${PIT.swallow} 隻就封起來`,
         totalDesc: () => `地穴吞 ${pitSwallow()} 隻` },
     trapLure: { school: 'trapper', name: '誘餌', max: 4, per: SCARECROW.radiusPer, desc: b => bl('trapLure') ? `稻草人引怪的範圍 +${pct(b.per / SCARECROW.radius)}` : `停下來時在腳下插一個稻草人（每 ${SCARECROW.cooldown} 秒最多一個）：身邊的小怪轉去打它 ${SCARECROW.life} 秒` },
-    // 機關：陷阱派的核心傷害（陷阱不跟著波數長）。換掉「回春藤」（回的血看「陷阱有幾張卡」，不是看這張自己）
-    trapPower: { school: 'trapper', name: '機關', compound: true, max: 4, per: 0.6, desc: b => `陷阱傷害 +${pct(b.per)}` },
+    // 鐵蒺藜：一個捕獸夾夾完，附近還埋著幾顆小機關（停下來佈陷阱 → 跑開讓怪踩）
+    caltrop: { school: 'trapper', name: '鐵蒺藜', max: 4, per: CALTROP.per, desc: b => bl('caltrop') ? `多撒 ${b.per} 顆鐵蒺藜` : `捕獸夾夾住時往四周撒 ${CALTROP.count} 顆鐵蒺藜，怪踩到被扎一下`,
+        totalDesc: () => `捕獸夾夾住時撒 ${caltropCount()} 顆鐵蒺藜` },
     // 獵人之網：捕獸夾從「夾一隻」變成「攔下一群」
     hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `捕獸夾夾住時張開一張網，網住的怪 ${b.per} 秒動不了` },
     chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => '捕獸夾夾住時，再彈一個捕獸夾到附近另一隻怪腳下' },
@@ -273,7 +277,7 @@ const GALE_TIME = 8, GALE_MULT = 1.5;
 function newElfState() {
     return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, lastX: null, lastY: null, mx: 1, my: 0, windN: 0, galeT: 0, rushT: 0, lureCd: 0,
         rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, thornPending: false, pitCd: 0, crowCd: 0,
-        traps: [], cones: [], thorns: [], pits: [], crows: [], sinks: [], nets: [],
+        traps: [], cones: [], thorns: [], pits: [], crows: [], sinks: [], nets: [], caltrops: [],
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, tides: [], starAcc: 0, moonT: 0, beams: [], shines: [],
         stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
 }
@@ -310,6 +314,7 @@ function elfUpdate(dt) {
         if (e.thornPending && bl('thornBush') && e.stopT >= THORN.grow) { e.thornPending = false; growThorn(p.pos.x, p.pos.y); }
     }
     updateBears(dt);
+    updateCaltrops(dt);
     updateCones(dt);
     updateThorns(dt);
     updatePits(dt);
@@ -549,7 +554,6 @@ class ZapEffect extends TimedEffect {
 }
 
 // ---------- 陷阱：每停下來一次佈一次 ----------
-function trapPower() { return 1 + blessVal('trapPower'); }
 function isFlying(m) { return !!(m.flying || m.config?.flying); }
 // 射程內最近的 n 隻怪，近的排前面
 function nearestMonsters(pos, range, n) {
@@ -575,9 +579,8 @@ function layTraps(p) {
     if (bl('trapLure') && e.crowCd <= 0) { e.crowCd = SCARECROW.cooldown; plantScarecrow(p.pos.x, p.pos.y); }
     introduceOnce('trapStop', '停下來佈陷阱', '每停下來一次佈一次陷阱，再跑開讓怪踩', TRAP_GLOW, 'trapper');
 }
-// 陷阱觸發一次（夾住、炸開、吞怪）：機關噴火星；月下陷阱在月光圈裡射一圈月光矛
+// 陷阱觸發一次（夾住、炸開、吞怪）：月下陷阱在月光圈裡射一圈月光矛
 function trapFired(pos) {
-    if (bl('trapPower') && inView(pos)) spawnParticles(pos.x, pos.y, TRAP_GLOW, TRAP_POWER_SPARKS * bl('trapPower'), 90, 0.4, 2.5);
     if (bl('moonTrap') && inMoon(pos)) moonBurst(pos, MOON_TRAP_SPEARS);
 }
 
@@ -620,11 +623,12 @@ function updateBears(dt) {
     }
 }
 function snapBear(t, m) {
-    const dmg = BEAR_TRAP.damage * trapPower() * t.scale;
+    const dmg = BEAR_TRAP.damage * t.scale;
     m.takeDamage(dmg);
     if (m.isAlive) m.applySlow(1, BEAR_TRAP.hold);
     gameState.visualEffects.push(new BearSnapEffect(m, t.scale, !m.isAlive ? BEAR_SNAP.short : BEAR_TRAP.hold));
     trapFired(t);
+    if (bl('caltrop')) scatterCaltrops(t);
     if (bl('hunterNet')) castNet(t, NET_RADIUS);
     if (bl('chainTrap') && !t.chained) {
         const next = nearestMonsters(t, CHAIN_TRAP_RADIUS, Infinity).find(o => o !== m && !isFlying(o));
@@ -633,6 +637,77 @@ function snapBear(t, m) {
     if (rareLv('trapper') >= 1 && !t.regrown && t.scale >= 1) {
         const n = placeBear(t.x, t.y, t.scale);
         n.regrown = true; n.armT = BEAR_REARM;
+    }
+}
+
+// ---- 鐵蒺藜：捕獸夾夾住時撒出去，第一隻踩到的怪被扎 ----
+function scatterCaltrops(t) {
+    const C = CALTROP, n = caltropCount(), a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+        const a = a0 + i * Math.PI * 2 / n + randomInRange(-0.3, 0.3), d = randomInRange(C.spread[0], C.spread[1]);
+        elfState().caltrops.push({ x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, sx: t.x, sy: t.y, fly: C.fly, life: C.life, rot: Math.random() * Math.PI * 2 });
+    }
+}
+function updateCaltrops(dt) {
+    const e = elfState(), C = CALTROP;
+    for (let i = e.caltrops.length - 1; i >= 0; i--) {
+        const c = e.caltrops[i];
+        if (c.fly > 0) { if ((c.fly -= dt) <= 0 && inView(c)) spawnParticles(c.x, c.y, '#A1887F', 3, 30, 0.3, 1.5); continue; }
+        if ((c.life -= dt) <= 0) { e.caltrops.splice(i, 1); continue; }
+        let hit = null;
+        monsterGrid.forEachInRadius(c, C.trigger + 20, m => {
+            if (hit || !m.isAlive || m.stealthed || isFlying(m)) return;
+            const rr = C.trigger + m.radius * 0.5;
+            if (distanceSq(m.pos, c) <= rr * rr) hit = m;
+        });
+        if (!hit) continue;
+        e.caltrops.splice(i, 1);
+        hit.takeDamage(BEAR_TRAP.damage * C.share);
+        if (inView(c)) { spawnParticles(c.x, c.y, '#ECEFF1', 5, 80, 0.3, 2); spawnParticles(c.x, c.y, '#FFE082', 3, 60, 0.25, 1.5); }
+    }
+}
+// 鐵蒺藜（從上面看）：三根鐵刺貼地往外伸（一面亮、一面暗），中間一根朝上的尖刺看成一顆四面的菱形，底下一小片影子
+function drawCaltrop(g) {
+    const O = SHAPE_OUTLINE, L = 7.5, W = 2.4;
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0.8, 1.8, 6.8, 4.4, 0, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + Math.PI / 3 + i * Math.PI * 2 / 3, c = Math.cos(a), s = Math.sin(a);
+        const tx = c * L, ty = s * L, lx = -s * W, ly = c * W;
+        g.fillStyle = '#B0BEC5'; g.strokeStyle = O; g.lineWidth = 1.1;
+        g.beginPath(); g.moveTo(lx, ly); g.lineTo(tx, ty); g.lineTo(-lx, -ly); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#607D8B'; g.beginPath(); g.moveTo(0, 0); g.lineTo(tx, ty); g.lineTo(-lx, -ly); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(lx, ly); g.lineTo(tx, ty); g.lineTo(-lx, -ly); g.stroke();
+    }
+    g.lineWidth = 1.1;
+    g.fillStyle = '#ECEFF1'; g.beginPath(); g.moveTo(0, -3.4); g.lineTo(-2.8, 0); g.lineTo(0, 0.4); g.closePath(); g.fill();
+    g.fillStyle = '#CFD8DC'; g.beginPath(); g.moveTo(0, -3.4); g.lineTo(2.8, 0); g.lineTo(0, 0.4); g.closePath(); g.fill();
+    g.fillStyle = '#78909C'; g.beginPath(); g.moveTo(-2.8, 0); g.lineTo(0, 2.6); g.lineTo(2.8, 0); g.lineTo(0, 0.4); g.closePath(); g.fill();
+    g.strokeStyle = O; g.beginPath(); g.moveTo(0, -3.4); g.lineTo(2.8, 0); g.lineTo(0, 2.6); g.lineTo(-2.8, 0); g.closePath(); g.stroke();
+    g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(-0.8, -1.6, 0.6, 0, Math.PI * 2); g.fill();
+}
+// 地上的鐵蒺藜：快沒的時候淡掉
+function drawCaltropsGround(ctx, e) {
+    const C = CALTROP, img = elfSprite('caltrop', C.size, drawCaltrop);
+    for (const c of e.caltrops) {
+        if (c.fly > 0 || !inView(c)) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, c.life / C.fade);
+        ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+        ctx.drawImage(img, -C.size / 2, -C.size / 2, C.size, C.size);
+        ctx.restore();
+    }
+}
+// 飛出去的鐵蒺藜：沿小弧線、邊飛邊轉
+function drawCaltropsFlying(ctx, e) {
+    const C = CALTROP, img = elfSprite('caltrop', C.size, drawCaltrop);
+    for (const c of e.caltrops) {
+        if (c.fly <= 0) continue;
+        const k = 1 - c.fly / C.fly, x = c.sx + (c.x - c.sx) * k, y = c.sy + (c.y - c.sy) * k - Math.sin(k * Math.PI) * C.arc;
+        if (!inView({ x, y })) continue;
+        ctx.save();
+        ctx.translate(x, y); ctx.rotate(c.rot + k * Math.PI * 3);
+        ctx.drawImage(img, -C.size / 2, -C.size / 2, C.size, C.size);
+        ctx.restore();
     }
 }
 
@@ -666,7 +741,7 @@ function updateCones(dt) {
         if (c.target.isAlive) { c.x = c.target.pos.x + c.ox; c.y = c.target.pos.y + c.oy; }
         if (c.t < PINECONE.flight) continue;
         e.cones.splice(i, 1);
-        const r = PINECONE.radius, rSq = r * r, dmg = PINECONE.damage * trapPower();
+        const r = PINECONE.radius, rSq = r * r, dmg = PINECONE.damage;
         monsterGrid.forEachInRadius(c, r, m => { if (m.isAlive && distanceSq(m.pos, c) <= rSq) m.takeDamage(dmg); });
         gameState.visualEffects.push(new ConeBurstEffect(c, r));
         addShake(2);
@@ -690,7 +765,7 @@ function updateThorns(dt) {
         t.tickT -= dt;
         if (t.tickT > 0) continue;
         t.tickT = THORN.tick;
-        const rSq = t.r * t.r, dmg = THORN.damage * trapPower();
+        const rSq = t.r * t.r, dmg = THORN.damage;
         monsterGrid.forEachInRadius(t, t.r, m => {
             if (!m.isAlive || isFlying(m) || distanceSq(m.pos, t) > rSq) return;
             m.takeDamage(dmg);
@@ -1507,6 +1582,7 @@ function drawElfGround(ctx) {
     }
     for (const pit of e.pits) if (circleInView(pit, pit.r * 2)) drawPit(ctx, pit);
     for (const s of e.sinks) drawSink(ctx, s);
+    drawCaltropsGround(ctx, e);
     const open = elfSprite('bearOpen', BEAR_TRAP.size, drawBearOpen);
     for (const t of e.traps) {
         if (t.fly || !inView(t)) continue;
@@ -1524,6 +1600,7 @@ function drawElfGround(ctx) {
 // 天上、站著的東西（在怪上面）：飛行中的捕獸夾與松果、稻草人、月光箭、網、標記
 function drawElfWorld(ctx) {
     const e = elfState();
+    drawCaltropsFlying(ctx, e);
     const open = elfSprite('bearOpen', BEAR_TRAP.size, drawBearOpen);
     for (const t of e.traps) {
         if (!t.fly) continue;
