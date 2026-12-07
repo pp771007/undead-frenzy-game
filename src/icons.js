@@ -525,15 +525,21 @@ export const ICON_BODIES = {
         + [[-90, 7], [-30, 6], [30, 6], [90, 7], [150, 6], [210, 6]].map(([a, r]) => { const t = a * Math.PI / 180, x = 32 + Math.cos(t) * 26, y = 34 + Math.sin(t) * 26; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r / 2.4}" fill="#9575cd" stroke-width="1.6"/>`; }).join('')
         + `<path d="M32 18 C37 25 41 30 41 36 C41 42 37 46 32 46 C27 46 23 42 23 36 C23 30 27 25 32 18 Z" fill="#7e57c2"/>${shine(28, 34, 2, 3.5, 20)}`
         + [[9, 11, -0.7, -0.7], [55, 11, 0.7, -0.7], [55, 57, 0.7, 0.7]].map(([x, y, dx, dy]) => duoStroke(`M${x - dx * 7 - dy * 3} ${y - dy * 7 + dx * 3} L${x - dx * 11 - dy * 3} ${y - dy * 11 + dx * 3} M${x - dx * 7 + dy * 3} ${y - dy * 7 - dx * 3} L${x - dx * 11 + dy * 3} ${y - dy * 11 - dx * 3}`, '#d1c4e9', 1.8) + foe(x, y, 0.26)).join(''),
-    // 裂甲：一團紫色的血爆在中間炸開，首領的金色護甲碎成四塊往外飛
-    burstPierce: `<path d="${starPath(32, 32, 17, 8, 9)}" fill="#7e57c2" stroke-width="2.5"/><circle cx="32" cy="32" r="6" fill="#d1c4e9" stroke-width="2"/>`
-        + [[-78, -12], [12, 78], [102, 168], [192, 258]].map(([a1, a2]) => plateShard(32, 32, 12, 21, a1, a2, 9)).join('')
-        + [0, 90, 180, 270].map(a => { const r = a * Math.PI / 180; return `<circle cx="${(32 + Math.cos(r) * 25).toFixed(1)}" cy="${(32 + Math.sin(r) * 25).toFixed(1)}" r="3" fill="#9575cd" stroke-width="2"/>`; }).join(''),
+    // 沸血：一口鐵鍋裡的紫血滾到冒泡、從鍋邊溢出來（血爆變痛）
+    bmPower: `<path d="M9 32 C9 52 18 60 32 60 C46 60 55 52 55 32 Z" fill="#455a64"/>${shine(18, 42, 2.5, 6, 20)}`
+        + `<path d="M45 33 C45 41 48 42 48 46 C48 49 44 49 44 46 C44 42 45 40 45 33 Z" fill="#7e57c2" stroke-width="2"/>`
+        + `<rect x="5" y="27" width="54" height="8" rx="4" fill="#78909c"/><ellipse cx="32" cy="28" rx="22" ry="4.5" fill="#7e57c2"/>`
+        + [[20, 22, 5], [34, 17, 7.5], [47, 23, 4.5], [26, 7, 3.2], [44, 8, 2.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#9575cd" stroke-width="2.2"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${(r * 0.3).toFixed(1)}" fill="${ICON_SHINE}" stroke="none"/>`).join(''),
     bmLeech: `<path d="M32 10 C38 20 44 26 44 34 C44 42 38 46 32 46 C26 46 20 42 20 34 C20 26 26 20 32 10 Z" fill="#7e57c2"/>
         <path d="M10 40 C8 54 20 60 32 58 M54 40 C56 54 44 60 32 58" stroke-width="5"/><path d="M10 40 C8 54 20 60 32 58 M54 40 C56 54 44 60 32 58" stroke="#81c784" stroke-width="2.5"/><path d="M6 44 L10 38 L14 44" stroke="#81c784" stroke-width="2.5"/>`,
     // 眷屬
     kinRate: `<path d="M16 62 L16 40 C16 28 24 22 32 22 C40 22 48 28 48 40 L48 62" fill="#ce93d8"/><path d="M20 26 L26 8 L32 22 L38 8 L44 26" fill="#e1bee7"/>
         <circle cx="26" cy="36" r="3" fill="#5e35b1" stroke="none"/><circle cx="38" cy="36" r="3" fill="#5e35b1" stroke="none"/>${duoStroke('M50 18 L50 6 M44 12 L56 12', '#ffd54f', 3)}`,
+    // 血契：一隻染紫的眷屬撐大一圈（背後虛線是牠原本的大小），舉著爪子
+    kinMight: `<g transform="translate(28 33) scale(1.32) translate(-32 -30)"><path d="${GHOST_PATH}" fill="none" stroke="#ab47bc" stroke-width="2" stroke-dasharray="4 3"/></g>`
+        + `<g transform="translate(-4 2)">${foe(32, 34, 0.95, '#ce93d8')}<path d="M21 26 L29 29 M43 26 L35 29" stroke-width="3"/>`
+        + `<path d="M26 40 L29 46 L32 40 M32 40 L35 46 L38 40" fill="#fafafa" stroke-width="1.6"/></g>`
+        + [0, 1, 2].map(i => duoStroke(`M${44 + i * 6} ${10 + i * 2} C${52 + i * 6} ${18 + i * 2} ${54 + i * 6} ${26 + i * 2} ${50 + i * 6} ${36 + i * 2}`, '#b388ff', 3.2)).join(''),
     // 蝠群
     batPair: `${[[20, 26, 0.9], [44, 40, 0.9]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z" fill="#4527a0"/><circle cx="-3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/><circle cx="3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/></g>`).join('')}`,
     // 血線：蝙蝠吸到的血沿著一條血流送回一滴血＋回血的加號
@@ -551,9 +557,12 @@ export const ICON_BODIES = {
     vwBite: `<path d="M6 22 C18 12 46 12 58 22 L52 32 L46 24 L40 36 L32 24 L24 36 L18 24 L12 32 Z" fill="#eceff1"/><path d="M6 44 C18 54 46 54 58 44 L52 36 L46 42 L40 32 L32 42 L24 32 L18 42 L12 36 Z" fill="#eceff1"/>
         <path d="M40 36 C40 40 42 42 42 44 C42 46 40 47 40 47 C40 47 38 46 38 44 C38 42 40 40 40 36 Z" fill="#7e57c2" stroke-width="2"/>`,
     vwPack: `${[[16, 44], [48, 44], [32, 34]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path d="M-12 8 L-12 -6 L-8 -14 L-4 -6 L4 -6 L8 -14 L12 -6 L12 8 C8 14 -8 14 -12 8 Z" fill="#78909c"/><circle cx="-5" cy="0" r="2" fill="#ce93d8" stroke="none"/><circle cx="5" cy="0" r="2" fill="#ce93d8" stroke="none"/></g>`).join('')}${cornerMoon()}`,
-    // 霧化、局外的曬傷
-    mistForm: `<path d="M8 40 C8 30 18 28 22 32 C24 22 38 20 42 30 C50 26 58 32 56 40 C60 46 54 52 48 50 C44 56 32 56 28 50 C20 54 10 50 12 44 C8 44 6 42 8 40 Z" fill="#b39ddb" opacity="0.9"/>
-        <path d="M16 42 C24 38 32 46 40 42 C44 40 48 42 50 44" stroke="#ede7f6" stroke-width="3"/><path d="M40 18 L48 10 M46 22 L56 18" stroke="#ede7f6" stroke-width="3"/>`,
+    // 夜獵：月亮升起時，一彎特大的夜紫月牙刃拖著風飛出去（入夜後變痛）
+    nightHunt: `<path d="M22 4 C12 5 5 12 5 21 C5 30 13 36 22 35 C15 32 12 26 12 20 C12 13 16 7 22 4 Z" fill="#fff3c4"/>`
+        + duoStroke('M4 46 L16 46 M8 56 L22 56 M12 38 L20 38', '#d1c4e9', 2.8)
+        + `<g transform="translate(38 42) rotate(-30)"><path d="M-13.1 -12.3 A18 18 0 1 1 -13.1 12.3 A13 13 0 1 0 -13.1 -12.3 Z" fill="#9575cd" stroke-width="2.6"/>`
+        + `<path d="M8.9 -12.7 A15.5 15.5 0 0 1 8.9 12.7" stroke="#ede7f6" stroke-width="2.4"/></g>`,
+    // 局外的曬傷
     sunWard: `<path d="M30 6 C20 6 12 14 12 26 L12 58 L24 52 L32 58 L40 52 L52 58 L52 26 C52 14 44 6 34 6 Z" fill="#4a148c"/><path d="M24 12 C28 20 36 20 40 12" stroke="#5e35b1" stroke-width="4"/>
         ${cornerSun()}${duoStroke('M44 6 L62 24', '#9575cd', 2.5)}`,
     // 傳說
