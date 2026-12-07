@@ -468,7 +468,7 @@ export const CONFIG = {
         // 新星是整個流派的核心（拿第一張就學會），不是偶爾放一下的大招：冷卻再久的話只走新星的人兩次之間撐不住。
         // 傷害照法師流派的輸出對齊：練滿時一發要抵得上法師一個冷卻時間的魂彈（35 時只有四分之一，首領打不動）
         radius: 110, baseDamage: 60, cooldown: 10,
-        knockbackFriction: 8, bossKnockbackMult: 0.2,
+        knockbackFriction: 8,
         effectDuration: 0.4,
         // 大軍狂暴（新星流派「狂潮」卡、戰鼓祭壇）：frenzyDuration 秒內攻擊冷卻走 frenzyAttackRate 倍快
         frenzyDuration: 4, frenzyAttackRate: 1.6,

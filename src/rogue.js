@@ -75,7 +75,8 @@ const TRAIL = { gap: 10, life: 3, width: 18, maxLv: 3, relay: 0.6 };
 // 毒爆：毒疊到 at 層的怪炸開、扣掉 at 層，radius 內的怪挨 mult 倍「at 層每秒毒傷」、各疊 stacks 層；同一隻 cd 秒內不再爆。
 // 門檻固定、不是「疊滿」：毒層上限跟著劇毒的卡長，疊滿的話雜兵死前根本疊不到，毒爆只剩打首領。
 // delay：一隻一隻接著爆（看得出是連鎖，也不會一格裡遞迴爆整片）
-const TOXIC_BURST = { at: 5, radius: 55, mult: 2, stacks: 2, cd: 3, delay: 0.12 };
+// 毒爆只炸傷害：原本還讓身邊的怪各疊 2 層（會連鎖），一張兩個效果，而且傳毒是「傳染」那張的事
+const TOXIC_BURST = { at: 5, radius: 55, mult: 2, cd: 3, delay: 0.12 };
 // 傳染：毒死的怪把毒傳給身邊幾隻（每張 per 隻）
 const SPREAD = { radius: 70, per: 2 };
 // 腐蝕（稀有）：站在毒跡上的怪受到你的傷害乘這個
@@ -146,7 +147,7 @@ Object.assign(BLESSINGS, {
     poisonPower: { school: 'venomschool', name: '毒性', compound: true, max: 4, per: 0.6, desc: b => `毒傷 +${pct(b.per)}` },
     poisonSlow: { school: 'venomschool', name: '麻痺', max: 3, per: 0.15, desc: b => `中毒的怪緩速 ${pct(b.per)}` },
     poisonSpread: { school: 'venomschool', name: '傳染', max: 4, per: SPREAD.per, desc: b => `毒死的怪把毒傳給身邊 ${b.per} 隻` },
-    toxicBurst: { school: 'venomschool', name: '毒爆', max: 5, per: 1, desc: b => bl('toxicBurst') ? `毒爆多 ${b.per} 倍傷害` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開、扣掉 ${TOXIC_BURST.at} 層：炸傷身邊、身邊的怪各疊 ${TOXIC_BURST.stacks} 層（會連鎖）`,
+    toxicBurst: { school: 'venomschool', name: '毒爆', max: 5, per: 1, desc: b => bl('toxicBurst') ? `毒爆多 ${b.per} 倍傷害` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開，炸傷身邊的怪（${TOXIC_BURST.mult} 倍毒傷）`,
         totalDesc: () => `毒疊到 ${TOXIC_BURST.at} 層的怪炸開（${toxicBurstMult()} 倍）` },
     // ---- 刀舞：鑽進怪群（招式卡是刀舞） ----
     // 刀幕：刀舞的防禦是刀光把攻擊整下格開（看得到「鏘」一聲火花），不是減傷（減傷這種看不到的特性做成卡也一樣看不到）
@@ -536,7 +537,6 @@ function toxicBurst(m) {
     monsterGrid.forEachInRadius(m.pos, R, o => {
         if (!o.isAlive || distanceSq(o.pos, m.pos) > R * R) return;
         o.takeDamage(dmg * hitMult(o));
-        if (o !== m) addPoison(o, TOXIC_BURST.stacks);
     });
     if (inView(m.pos)) gameState.visualEffects.push(new ToxicBurstEffect(m.pos, R));
 }
@@ -1004,7 +1004,8 @@ function swingFlail(h, p, L, dt) {
         o.flailT = worldTime + FLAIL.cd;
         o.takeDamage(dmg * hitMult(o));
         m.takeDamage(dmg * 0.5 * hitMult(m));
-        if (!isBoss(o)) { const dx = o.pos.x - m.pos.x, dy = o.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1; o.knockVel = { x: dx / d * 180, y: dy / d * 180 }; }
+        const dx = o.pos.x - m.pos.x, dy = o.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
+        o.knockVel = { x: dx / d * 180, y: dy / d * 180 };
         if (inView(o.pos)) spawnParticles(o.pos.x, o.pos.y, '#ECEFF1', 5, 90, 0.3, 3);
     });
 }

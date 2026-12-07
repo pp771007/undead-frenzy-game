@@ -192,7 +192,7 @@ Object.assign(BLESSINGS, {
     oakHeal: { school: 'grove', name: '樹蔭', max: 4, per: 0.01, desc: b => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(b.per)} 血` },
     festPower: { school: 'grove', name: '祭司', max: 4, per: 0.25, desc: b => `節氣效果 +${pct(b.per)}` },
     packHunt: { school: 'pack', name: '群獵', max: 4, per: 0.06, desc: b => `身邊每多一隻狼，狼的傷害 +${pct(b.per)}` },
-    wolfPounce: { school: 'pack', name: '撲咬', max: 4, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向 ${WOLF_POUNCE.reach} 內還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
+    wolfPounce: { school: 'pack', name: '撲咬', max: 4, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向附近還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
         totalDesc: () => `狼撲向新目標，第一口傷害 +${pct(blessVal('wolfPounce'))}` },
     wolfTear: { school: 'pack', name: '撕扯', compound: true, max: 4, per: 0.4, desc: b => `狼的傷害 +${pct(b.per)}` },
     wolfTrip: { school: 'pack', name: '撲倒', max: 4, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把怪撲倒 ${WOLF_TRIP.time} 秒`,
@@ -653,7 +653,7 @@ function bearSwipe(p, dt) {
         if (!m.isAlive || distanceSq(m.pos, p.pos) > rSq) return;
         any = true;
         m.takeDamage(dmg);
-        if (!m.isAlive || m instanceof BossMonster) return;
+        if (!m.isAlive) return;
         const dir = normalizeVector({ x: m.pos.x - p.pos.x, y: m.pos.y - p.pos.y });
         m.knockVel = { x: dir.x * B.knock, y: dir.y * B.knock };
     });
@@ -1544,8 +1544,7 @@ class Beast extends SummonUnit {
                         m.takeDamage(slamDmg);
                         if (!m.isAlive) return;
                         const dir = normalizeVector({ x: m.pos.x - c.x, y: m.pos.y - c.y });
-                        const kb = BEAR_SLAM_KNOCK * (m instanceof BossMonster ? CONFIG.nova.bossKnockbackMult : 1);
-                        m.knockVel = { x: dir.x * kb, y: dir.y * kb };
+                        m.knockVel = { x: dir.x * BEAR_SLAM_KNOCK, y: dir.y * BEAR_SLAM_KNOCK };
                     });
                 });
                 gameState.visualEffects.push(new BearQuakeEffect(this.pos, BEAR_SLAM_RADIUS));

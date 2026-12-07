@@ -1710,11 +1710,6 @@ function scarecrowAt(x, y, s) {
         + `<path d="M-3 -35.5 L3 -35.5" stroke-width="1.5"/>`
         + `<ellipse cx="0" cy="-45" rx="13" ry="3.5" fill="#a1887f" stroke-width="2"/><path d="M-6.5 -45.5 L-5 -54 L5 -54 L6.5 -45.5 Z" fill="#a1887f" stroke-width="2"/><rect x="-6" y="-49" width="12" height="2.4" fill="#5d4037" stroke="none"/></g>`;
 }
-// 雪花（元素箭的冰）
-function snowflakeAt(x, y, r) {
-    const d = [0, 60, 120].map(a => { const c = Math.cos(a * Math.PI / 180) * r, n = Math.sin(a * Math.PI / 180) * r; return `M${(x - c).toFixed(1)} ${(y - n).toFixed(1)} L${(x + c).toFixed(1)} ${(y + n).toFixed(1)}`; }).join(' ');
-    return duoStroke(d, '#b3e5fc', 2.2);
-}
 Object.assign(ICON_BODIES, {
     // 流派「風行」：青色的弓邊跑邊射，箭往前飛，腳下捲起兩道風
     windrunner: duoStroke('M4 50 C14 42 22 56 34 48 C40 44 46 46 48 50', WIND, 2.6) + duoStroke('M12 59 C22 54 30 62 42 58', '#80deea', 2.2)
@@ -1722,11 +1717,12 @@ Object.assign(ICON_BODIES, {
     // 疾風（狀態）：一道捲起來的旋風，兩片葉子被捲著飛
     gale: duoStroke('M6 42 C4 22 28 10 44 20 C56 28 48 44 36 40 C29 38 31 29 38 30', WIND, 3.2) + duoStroke('M8 54 L40 54 C52 54 58 46 52 40', '#80deea', 2.6)
         + leafAt(44, 8, 12, 30, '#81c784') + leafAt(14, 30, 11, -50, '#66bb6a'),
-    // 元素箭：一支箭的箭頭四周繞著火、冰、雷三種元素（每一箭換一種）
-    elemArrow: arrow(4, 60, 40, 24, STEEL, WIND_DEEP, 1.1)
-        + flameAt(52, 14, 0.3, '#ffa726', '#ffe082') + snowflakeAt(55, 38, 7.5)
-        + `<g transform="translate(30 10) scale(0.55)">${boltAt(0, 0)}</g>`
-        + `<path d="M36 6 C46 2 56 6 58 10 M60 26 C62 30 62 34 60 38 M48 48 C44 50 40 50 36 48" stroke="${WIND}" stroke-width="1.6" stroke-dasharray="2 3"/>`,
+    // 雷箭：一支帶黃色雷光的箭射中左上那隻怪，一道閃電從牠身上跳到右下另一隻
+    thunderArrow: foe(15, 14, 0.42) + arrow(2, 62, 22, 24, STEEL, WIND_DEEP, 1.05)
+        + `<g transform="translate(12 44) scale(0.6)">${boltAt(0, 0)}</g>`
+        + `<path d="${starPath(22, 22, 8, 3.2, 7)}" fill="#fff176" stroke-width="1.8"/>`
+        + `<path d="M27 24 L40 28 L34 35 L49 41" stroke-width="7.5"/><path d="M27 24 L40 28 L34 35 L49 41" stroke="#fff176" stroke-width="4"/>`
+        + foe(52, 50, 0.42) + `<path d="${starPath(48, 42, 6.5, 2.6, 6)}" fill="#fff176" stroke-width="1.8"/>`,
     // 爆裂松果：一顆松果從弧線上飛過來，在怪頭上炸開，鱗片四濺
     pinecone: `<path d="M4 58 C10 30 22 22 30 26" stroke="#d7ccc8" stroke-width="2.2" stroke-dasharray="3 4"/>`
         + foe(44, 46, 0.5)
