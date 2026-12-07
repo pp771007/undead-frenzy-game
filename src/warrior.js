@@ -300,7 +300,6 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `長槍兵每 ${roundTo1(throwEvery())} 秒朝刺不到的怪擲一根短槍` },
     // ---- 弩陣：邊退邊射（陣型面向你走的方向，往後退時弩手就在最靠近怪的那一排） ----
     bowVolley: { school: 'crossbow', name: '連弩', max: 2, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
-    // 弩陣的核心傷害（兵拿卡不會變壯）
     // 火矢：換掉「快速裝填」（弩手攻速 +X%，docs/balance.md 第七節）。連弩多射幾支就點燃幾隻，重弩推開的怪身上還燒著
     fireArrow: { school: 'crossbow', name: '火矢', max: 6, per: 1, desc: b => bl('fireArrow') ? `多燒 ${b.per} 秒` : `弩箭點燃打中的怪，燒 ${FIRE_ARROW.time} 秒`,
         totalDesc: () => `弩箭點燃的怪燒 ${fireArrowTime()} 秒` },
