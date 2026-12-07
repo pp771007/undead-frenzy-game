@@ -125,6 +125,16 @@ function smallTrap(x, y, s) {
         + `${[-7, 0, 7].map(t => `<path d="M${t - 3} ${t === 0 ? -3 : -1} L${t} ${t === 0 ? 4 : 5} L${t + 3} ${t === 0 ? -3 : -1}" fill="#eceff1" stroke-width="1.8"/>`).join('')}`
         + `<circle cx="0" cy="8" r="3.5" fill="#ffcc80" stroke-width="2"/></g>`;
 }
+// 鐵蒺藜（從上面看，同遊戲裡的 drawCaltrop）：三根貼地的鐵刺、中間朝上的尖刺是一顆菱形
+function caltropAt(x, y, s, rot = 0) {
+    const spikes = [0, 1, 2].map(i => {
+        const a = -Math.PI / 2 + Math.PI / 3 + i * Math.PI * 2 / 3, c = Math.cos(a), sn = Math.sin(a);
+        const t = `${(c * 7.5).toFixed(1)} ${(sn * 7.5).toFixed(1)}`, l = `${(-sn * 2.6).toFixed(1)} ${(c * 2.6).toFixed(1)}`, r = `${(sn * 2.6).toFixed(1)} ${(-c * 2.6).toFixed(1)}`;
+        return `<path d="M${l} L${t} L${r} Z" fill="#b0bec5" stroke-width="1.4"/><path d="M0 0 L${t} L${r} Z" fill="#607d8b" stroke="none"/>`;
+    }).join('');
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${spikes}`
+        + `<path d="M0 -3.6 L3 0 L0 2.8 L-3 0 Z" fill="#78909c" stroke-width="1.3"/><path d="M0 -3.6 L-3 0 L0 0.4 Z" fill="#eceff1" stroke="none"/><path d="M0 -3.6 L3 0 L0 0.4 Z" fill="#cfd8dc" stroke="none"/></g>`;
+}
 // 橡實（德魯伊的種子，跟彈幕 SHAPE_SPRITES.acorn 同色）
 function acorn(x, y, s, rot = 0) {
     return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><ellipse cx="0" cy="3" rx="6" ry="7.5" fill="#a1887f" stroke-width="2.2"/>`
@@ -597,9 +607,10 @@ export const ICON_BODIES = {
     // 陷阱
     // 多備幾個：一疊捕獸夾＋加號
     trapCount: smallTrap(18, 44, 0.85) + smallTrap(42, 48, 0.85) + smallTrap(28, 26, 0.85) + duoStroke('M54 6 L54 18 M48 12 L60 12', '#81c784', 3),
-    // 機關：一個捕獸夾猛地咬合，咬合處迸出一圈橘色火星（陷阱變痛）
-    trapPower: `<path d="${starPath(32, 30, 28, 14, 10)}" fill="#ffcc80"/>` + smallTrap(32, 36, 1.55)
-        + [[8, 10], [56, 10], [6, 40], [58, 40]].map(([x, y]) => `<path d="${starPath(x, y, 4.5, 1.8, 4)}" fill="#ffe0b2" stroke-width="1.4"/>`).join(''),
+    // 鐵蒺藜：左下角一個小捕獸夾，三顆大鐵蒺藜往右上撒出去（每顆後面一小段飛行線）
+    caltrop: smallTrap(13, 52, 0.7)
+        + duoStroke('M14 38 L20 28 M26 46 L34 42 M24 56 L30 58', '#d7ccc8', 2)
+        + caltropAt(28, 18, 1.8, 10) + caltropAt(48, 32, 2.1, -15) + caltropAt(44, 56, 1.6, 35),
 
     // 森林之友
     compSync: `<circle cx="22" cy="34" r="14" fill="#a5d6a7"/><circle cx="42" cy="34" r="14" fill="#ffcc80" opacity="0.9"/><path d="M14 54 C24 60 40 60 50 54" stroke="#80cbc4" stroke-width="3"/>
