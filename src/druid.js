@@ -164,8 +164,10 @@ const BEAR_HUG = { base: 0.4, per: 0.2 };
 const HONEY_DROP = '#FFB300', HONEY_DROPS = 5;
 // 冬眠：熊掉到 hp 以下倒頭睡 time 秒（不動、受傷 ×taken、睡完回滿），每隻熊每 every 秒（每多一張少 everyPer）一次
 const BEAR_SLEEP = { hp: 0.3, time: 3, taken: 0.2, every: 30, everyPer: 5 };
-// 蠻力每張熊變大幾成（同骷髏的骨刃）
-const BEAR_BRUTE_SCALE = 0.07;
+// 熊衝：熊每 every 秒（每多一張少 per）朝 min～range 外最近的怪衝過去（速度 speed、衝過頭 overshoot），
+// 沿路身邊 hit 內的怪各挨一掌（熊的一掌 × mult）。不推怪：往哪推都可能推向主角。換掉「蠻力」（熊的傷害 +%、熊變大）
+const BEAR_CHARGE = { every: 6, per: 1, min: 70, range: 220, speed: 480, overshoot: 30, hit: 14, mult: 1, dust: '#A1887F', dustFrames: 2 };
+function bearChargeEvery() { return BEAR_CHARGE.every - Math.max(0, bl('bearCharge') - 1) * BEAR_CHARGE.per; }
 // 彈種：種子落地後彈向 reach 內最近的另一隻怪，每多一張多彈一次
 const SEED_BOUNCE_REACH = 110;
 // 餓狼：狼咬到血量低於這個比例的怪直接咬死（首領只有最後一階段的血會低到門檻，護甲還在時咬不穿）
@@ -206,9 +208,8 @@ Object.assign(BLESSINGS, {
     wolfMark: { school: 'pack', name: '獵物', max: 4, per: 0.2, desc: b => bl('wolfMark') ? `狼咬獵物的傷害再 +${pct(b.per)}` : `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物：身邊的狼改咬牠，傷害 +${pct(b.per)}`,
         totalDesc: () => `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物，狼咬牠傷害 +${pct(blessVal('wolfMark'))}` },
     bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 4, per: 0.3, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
-    // 蠻力：巨熊派原本五種卡沒有一張讓熊變強（有的是「野性」化身多幾秒），局外點滿專心巨熊 10 局 4 局在第 19～24 波熊被淹沒、時間到。
-    // 化身就是德魯伊變成熊，拍擊一樣吃這張。巨熊派的核心傷害（熊拿卡不會變壯）
-    bearBrute: { school: 'bear', name: '蠻力', compound: true, max: 4, per: 0.4, desc: b => `熊的傷害 +${pct(b.per)}，熊變大` },
+    bearCharge: { school: 'bear', name: '熊衝', max: 4, per: BEAR_CHARGE.per, desc: b => bl('bearCharge') ? `熊衝的間隔少 ${b.per} 秒` : `熊每 ${BEAR_CHARGE.every} 秒朝遠處的怪衝過去，沿路撞到的怪都挨一掌`,
+        totalDesc: () => `熊每 ${bearChargeEvery()} 秒朝遠處的怪衝過去，沿路撞到的怪都挨一掌` },
     // 蜂蜜：換掉「碎甲」（只削首領護甲的卡）
     bearHoney: { school: 'bear', name: '蜂蜜', max: 4, per: 0.1, desc: b => `熊打倒怪時回 ${pct(b.per)} 血` },
     bearHug: { school: 'bear', name: '熊抱', max: 4, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒`,
@@ -651,9 +652,9 @@ function bearSwipe(p, dt) {
     const d = druidState(), B = DRUID.bearForm;
     d.swipeT -= dt;
     if (d.swipeT > 0) return;
-    // 化身就是德魯伊自己變成熊：拍擊跟熊一樣吃蠻力，不跟著波數長
+    // 化身就是德魯伊自己變成熊：拍擊不跟著波數長
     const R = bearFormRadius(), rSq = R * R;
-    const dmg = B.damage * (1 + blessVal('bearBrute'));
+    const dmg = B.damage;
     let any = false;
     monsterGrid.forEachInRadius(p.pos, R, m => {
         if (!m.isAlive || distanceSq(m.pos, p.pos) > rSq) return;
@@ -819,11 +820,28 @@ registerDot('claw', (ctx, m, d) => {
     }
     ctx.restore();
 });
+// 熊衝的樣子：熊身後拖三條長短不一的速度線（深色描邊、淺棕）
+const CHARGE_LINES = { color: '#D7CCC8', len: [1.6, 2.2, 1.4], side: [-0.5, 0, 0.5], back: 0.8 };
+function drawChargeLines(ctx, s) {
+    const L = CHARGE_LINES, d = s.charging.dir, nx = -d.y, ny = d.x, R = s.radius;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const pass of [[SHAPE_OUTLINE, 4.5], [L.color, 2.2]]) {
+        ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1];
+        ctx.beginPath();
+        L.side.forEach((k, i) => {
+            const x = s.pos.x - d.x * R * L.back + nx * R * k, y = s.pos.y - d.y * R * L.back + ny * R * k;
+            ctx.moveTo(x, y); ctx.lineTo(x - d.x * R * L.len[i], y - d.y * R * L.len[i]);
+        });
+        ctx.stroke();
+    }
+    ctx.restore();
+}
 function drawDruidWorld(ctx) {
     const d = druidState();
     for (const s of d.hugged) if (inView(s.m.pos)) drawHugPaw(ctx, s);
     if (bl('wolfMark')) for (const m of gameState.monsters) if (m.isAlive && m.preyUntil > worldTime && inView(m.pos)) drawPreyMark(ctx, m);
-    for (const s of gameState.summons) if (s.isAlive && s.sleepT > 0 && inView(s.pos)) drawSleepZ(ctx, s);
+    for (const s of gameState.summons) if (s.isAlive && inView(s.pos)) { if (s.sleepT > 0) drawSleepZ(ctx, s); if (s.charging) drawChargeLines(ctx, s); }
     const mist = getIconImage('goldenSickle');
     for (const k of d.sickles) {
         if (!inView(k) || !mist) continue;
@@ -1383,6 +1401,8 @@ class Beast extends SummonUnit {
         this.age = 0;
         this.stage = 0;
         this.slamT = BEAR_SLAM_EVERY;
+        this.chargeT = BEAR_CHARGE.every * Math.random();
+        this.charging = null;
         this.lastTarget = null;
         this.bites = 0;
         this.sleepT = 0;
@@ -1404,10 +1424,6 @@ class Beast extends SummonUnit {
         this.maxHealth = Math.round(this.maxHealth * k);
         this.attack *= k;
         this.drawScale = (0.85 + 0.08 * (this.stage || 0)) * (this.king ? RES_KING_SCALE : 1) * (this.pup ? PUP_SCALE : 1);
-        if (this.config.type === 'Bear') {
-            this.attack *= 1 + blessVal('bearBrute');
-            this.drawScale *= 1 + BEAR_BRUTE_SCALE * bl('bearBrute');
-        }
         if (this.pup) { this.tint = PUP_TINT; this.tintStrength = PUP_TINT_STRENGTH; }
         if (this.king) { this.tint = '#FFD54F'; this.tintStrength = 0.35; }
         if (this.spirited) { this.tint = '#B388FF'; this.tintStrength = 0.5; }
@@ -1428,6 +1444,7 @@ class Beast extends SummonUnit {
             if (this.sleepT <= 0) { this.currentHealth = this.maxHealth; this.refreshStats(); }
             return;
         }
+        if (this.config.type === 'Bear' && bl('bearCharge') && this.charge(dt)) return;
         // 狼的本能：看到首領的預警就先跳出圈外，炸完再撲回去（同長槍兵）。動作看得到，不用寫在卡上（docs/balance.md 驗收第 7 條）。
         // 不躲的話最後兩波首領的範圍招一下炸光整群狼，補一隻死一隻，點滿專心狼群打最終首領時場上一隻狼都沒有
         if (this.config.type === 'Wolf' && this.lick(dt)) return;
@@ -1450,6 +1467,37 @@ class Beast extends SummonUnit {
         super.update(dt, monsters, summons, player);
         this.moveSpeed = speed;
         if (inView(this.pos) && (frameNo + this.uid) % POUNCE_DUST_FRAMES === 0) spawnParticles(this.pos.x, this.pos.y + this.radius * 0.6, WOLF_POUNCE_COLOR, 2, 30, 0.25, 2);
+    }
+    // 熊衝：衝的途中一直往前跑、撞到誰拍誰（一隻只拍一次），跑完才回去照常打；回傳這一格是不是在衝
+    charge(dt) {
+        const C = BEAR_CHARGE;
+        if (!this.charging) {
+            if ((this.chargeT -= dt) > 0) return false;
+            let best = null, bd = C.range * C.range;
+            monsterGrid.forEachInRadius(this.pos, C.range, m => {
+                if (!m.isAlive || m.stealthed) return;
+                const dd = distanceSq(m.pos, this.pos);
+                if (dd >= C.min * C.min && dd < bd) { bd = dd; best = m; }
+            });
+            if (!best) { this.chargeT = 0.5; return false; }
+            this.chargeT = bearChargeEvery();
+            const dir = normalizeVector({ x: best.pos.x - this.pos.x, y: best.pos.y - this.pos.y });
+            this.charging = { dir, left: Math.sqrt(bd) + C.overshoot, hit: new Set() };
+            this.facingDirection = dir.x < 0 ? -1 : 1;
+        }
+        const c = this.charging, step = Math.min(c.left, C.speed * dt), r = this.radius + C.hit, dmg = this.attack * C.mult * groveMult(this.pos);
+        this.pos.x += c.dir.x * step; this.pos.y += c.dir.y * step; c.left -= step;
+        monsterGrid.forEachInRadius(this.pos, r, m => {
+            if (!m.isAlive || c.hit.has(m) || distanceSq(m.pos, this.pos) > (r + m.radius) ** 2) return;
+            c.hit.add(m);
+            m.takeDamage(dmg);
+            this.healFromDamage(dmg);
+            if (inView(m.pos)) { const fx = getVisualEffectFromPool(SlashEffect); if (fx) { fx.init(this.pos, m.pos); gameState.visualEffects.push(fx); } }
+        });
+        if (inView(this.pos) && (frameNo + this.uid) % C.dustFrames === 0) spawnParticles(this.pos.x - c.dir.x * this.radius, this.pos.y + this.radius * 0.6, C.dust, 2, 40, 0.35, 3);
+        if (c.left <= 0) this.charging = null;
+        this.tickFlash(dt);
+        return true;
     }
     lick(dt) {
         if (!this.licking) {
