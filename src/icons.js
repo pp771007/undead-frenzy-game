@@ -1064,10 +1064,9 @@ export const ICON_BODIES = {
     swiftBones: duoStroke('M4 22 L18 22 M2 34 L14 34 M6 46 L18 46', '#8fd3ff', 3)
         + `<g transform="rotate(-20 38 34)"><path d="M22 30 C18 26 20 20 25 22 C26 18 32 18 32 23 L46 23 C46 18 52 18 53 22 C58 20 60 26 56 30 C60 34 58 40 53 38 C52 42 46 42 46 37 L32 37 C32 42 26 42 25 38 C20 40 18 34 22 30 Z" fill="#f1ead6"/>
             <path d="M33 27 L45 27" stroke="#d7ccc8" stroke-width="2"/></g>${shine(30, 26, 3, 1.6, -20)}`,
-    // 破綻凝視：眼魔的眼睛外面套一圈金色準星，告訴骷髏「打這裡」
-    weakGaze: `<path d="M6 32 C16 19 48 19 58 32 C48 45 16 45 6 32 Z" fill="#f1ead6"/><circle cx="32" cy="32" r="9" fill="#26a69a"/><circle cx="32" cy="32" r="3.5" fill="${ICON_OUTLINE}" stroke="none"/>`
-        + `<circle cx="32" cy="32" r="22" stroke-width="7"/><circle cx="32" cy="32" r="22" stroke="#ffd54f" stroke-width="3"/>`
-        + duoStroke('M32 2 L32 12 M32 52 L32 62 M2 32 L10 32 M54 32 L62 32', '#ffd54f', 3) + shine(26, 28, 2, 1.4),
+    // 灼視：眼魔的眼睛射出一道金光，打中的小怪身上竄起金色火苗
+    eyeBurn: `<path d="M4 18 C10 9 28 9 34 18 C28 27 10 27 4 18 Z" fill="#f1ead6"/><circle cx="19" cy="18" r="6" fill="#26a69a"/><circle cx="19" cy="18" r="2.4" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + duoStroke('M30 26 L38 34', '#ffd54f', 3) + foe(44, 46, 0.55) + burnFlameAt(36, 44, 0.85) + burnFlameAt(52, 40, 1) + burnFlameAt(45, 32, 0.7),
     // ---- 傳說祝福 ----
     // 怨靈附身：一隻青色怨靈從背後抱住一隻小怪，那隻怪的眼睛也變成青色
     possession: `<g transform="translate(-6 14) scale(0.9)"><path d="${GHOST_PATH}" fill="#78909c"/><ellipse cx="26" cy="27" rx="4" ry="4.5" fill="#80cbc4" stroke="none"/><ellipse cx="38" cy="27" rx="4" ry="4.5" fill="#80cbc4" stroke="none"/>
@@ -1110,6 +1109,11 @@ const FLAME_CORE = 'M32 53 C25 53 22 47 25 41 C27 37 31 35 32 30 C37 35 40 40 39
 const SKULL_SHAPE = 'M32 7 C18 7 10 17 10 29 C10 37 14 42 20 45 L20 55 L44 55 L44 45 C50 42 54 37 54 29 C54 17 46 7 32 7 Z';
 const WOLF_HEAD = 'M-12 8 L-12 -6 L-8 -14 L-4 -6 L4 -6 L8 -14 L12 -6 L12 8 C8 14 -8 14 -12 8 Z';
 const BAT_SHAPE = 'M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z';
+// 一簇小火苗（灼視），(x, y) 是火苗底部；這張表載入時就要用，所以不用 flameAt（它的路徑常數宣告在表後面）
+function burnFlameAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -13 C6 -7 7 -2 5 2 C3 5 -3 5 -5 2 C-7 -2 -6 -7 0 -13 Z" fill="#ffb300" stroke-width="${(2.2 / s).toFixed(1)}"/>`
+        + `<path d="M0 -6 C2.5 -3 2.5 0 1.5 2 C0.5 3 -0.5 3 -1.5 2 C-2.5 0 -2 -3 0 -6 Z" fill="#fff3c4" stroke="none"/></g>`;
+}
 // 一根骨頭（擲骨），以中心為原點橫放：兩端各兩顆骨節、中間骨幹，下緣一道陰影
 function flyingBoneL() {
     const knobs = [[-13, -4], [-13, 4], [13, -4], [13, 4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join('');

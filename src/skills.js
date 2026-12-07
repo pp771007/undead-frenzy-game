@@ -109,7 +109,7 @@ export class SoulShockEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 死光（眼魔的稀有祝福）：朝目標射出一道 EYE_RAY_LENGTH 長的光束，線上的怪全部打到（含破綻凝視的標記）
+// 死光（眼魔的稀有祝福）：朝目標射出一道 EYE_RAY_LENGTH 長的光束，線上的怪全部打到
 export function fireDeathRay(owner, target, dmg) {
     const from = owner.pos, d = normalizeVector({ x: target.pos.x - from.x, y: target.pos.y - from.y });
     if (!d.x && !d.y) return;
