@@ -83,8 +83,10 @@ const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, missi
 // 血印（卡）：血爆打中的怪留下血印 time 秒（記下那一下血爆傷害的卡上幾成），被飛刃（或月狼的爪擊）打中時炸開扣掉、血印消失。
 // 換掉「沸血」（血爆傷害 +%）：血爆和飛刃各打各的，有了血印才接在一起
 const BLOOD_MARK = { time: 4 };
-// 血契（卡）：眷屬每張大幾成
-const KIN_MIGHT_SCALE = 0.06;
+// 血疫（卡）：眷屬打倒的怪（沒轉成正式眷屬的那些）站起來當臨時眷屬 time 秒（每多一張多 per 秒），不佔上限、時間到散成一團紫霧；
+// 臨時眷屬打倒的怪也會站起來（疫病一路傳下去，靠時間收掉）。換掉「血契」（眷屬的傷害 +%、變大）
+const KIN_PLAGUE = { time: 4, per: 2, color: '#9575CD', mist: '#D1C4E9', mistChance: 0.08 };
+function kinPlagueTime() { return KIN_PLAGUE.time + Math.max(0, bl('kinPlague') - 1) * KIN_PLAGUE.per; }
 
 const BAT_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
@@ -146,8 +148,8 @@ Object.assign(BLESSINGS, {
         desc: b => bl('bmPool') ? `血沼多留 ${b.per} 秒` : `血爆在腳下留一灘血沼 ${BLOOD_POOL.time} 秒，踩在上面的怪每秒受血爆 ${pct(BLOOD_POOL.share / BLOOD_POOL.tick)} 的傷害`,
         totalDesc: () => `血爆在腳下留一灘血沼 ${bloodPoolTime()} 秒` },
     bmSurge: { school: 'bloodmagic', name: '血湧', max: 4, per: 0.1, desc: b => `被打到時 ${pct(b.per)} 機率立刻血爆一次（不花血）` },
-    // 血契：眷屬派的核心傷害（眷屬拿卡不會變壯），眷屬跟著變大。換掉「初擁」（轉化機率：眷屬每 3 秒自己補，機率高低看不出差別；局外的轉化機率還在）
-    kinMight: { school: 'kin', name: '血契', compound: true, max: 4, per: 0.4, desc: b => `眷屬的傷害 +${pct(b.per)}，眷屬變大` },
+    kinPlague: { school: 'kin', name: '血疫', max: 4, per: KIN_PLAGUE.per, desc: b => bl('kinPlague') ? `血疫站起來的怪多撐 ${b.per} 秒` : `眷屬打倒的怪站起來幫你打 ${KIN_PLAGUE.time} 秒（不佔上限）`,
+        totalDesc: () => `眷屬打倒的怪站起來幫你打 ${kinPlagueTime()} 秒（不佔上限）` },
     kinFeast: { school: 'kin', name: '饗宴', max: 4, per: KIN_FEAST, desc: b => `眷屬每打倒一隻怪，你回 ${(b.per * 100).toFixed(1)}% 血` },
     kinThirst: { school: 'kin', name: '嗜血', max: 4, per: KIN_THIRST, desc: b => `眷屬打倒怪時自己回 ${pct(b.per)} 血` },
     kinBurst: { school: 'kin', name: '殉主', max: 4, per: KIN_BURST.mult, desc: b => bl('kinBurst') ? `殉主的爆炸再 +${b.per} 倍` : `眷屬倒下時炸開，傷害是牠攻擊的 ${b.per} 倍`,
@@ -243,16 +245,7 @@ CLASSES.vampire = {
     onOrbCollect: (value) => bloodPickup(value),
     onMonsterKill: (m) => {
         kinKill(m);
-        if (m instanceof BossMonster) { if (bl('dracula')) raiseThrall(m, gameState.units.Thrall.level, true); return; }
-        // 竊賊不會打人，轉成眷屬只是白佔一個名額
-        if (m instanceof ThiefMonster || gameState.units.Thrall.count >= thrallCap() || (m.isElite && rareLv('kin') < 1)) return;
-        // 雙流派「狼群初擁」：入夜時親手打倒的一定轉化
-        if (bl('wolfEmbrace') && vampState().night && m.heroBlowAt === worldTime) {
-            raiseThrall(m, gameState.units.Thrall.level);
-            if (inView(m.pos)) spawnFloatText(m.pos.x, m.pos.y - 24, '初擁', '#E1BEE7', 12, 0.9, 'wolfEmbrace');
-            return;
-        }
-        if (Math.random() < convertChance()) raiseThrall(m, gameState.units.Thrall.level);
+        if (!convertOnKill(m)) plagueRise(m);
     },
     onWaveStart: () => {
         const p = gameState.player;
@@ -802,6 +795,30 @@ function useBloodMoon() {
 }
 
 // ---------- 轉化 ----------
+// 打倒的怪轉成正式眷屬（佔上限）；回傳有沒有轉
+function convertOnKill(m) {
+    if (m instanceof BossMonster) { if (bl('dracula')) { raiseThrall(m, gameState.units.Thrall.level, true); return true; } return false; }
+    // 竊賊不會打人，轉成眷屬只是白佔一個名額
+    if (m instanceof ThiefMonster || gameState.units.Thrall.count >= thrallCap() || (m.isElite && rareLv('kin') < 1)) return false;
+    // 雙流派「狼群初擁」：入夜時親手打倒的一定轉化
+    if (bl('wolfEmbrace') && vampState().night && m.heroBlowAt === worldTime) {
+        raiseThrall(m, gameState.units.Thrall.level);
+        if (inView(m.pos)) spawnFloatText(m.pos.x, m.pos.y - 24, '初擁', '#E1BEE7', 12, 0.9, 'wolfEmbrace');
+        return true;
+    }
+    if (Math.random() < convertChance()) { raiseThrall(m, gameState.units.Thrall.level); return true; }
+    return false;
+}
+// 血疫：眷屬打倒、又沒轉成正式眷屬的怪站起來當臨時眷屬（不佔上限、不算在兵數裡）
+function plagueRise(m) {
+    if (!bl('kinPlague') || !m.lastThrall || m instanceof BossMonster || m instanceof ThiefMonster || (m.isElite && rareLv('kin') < 1)) return;
+    const t = new Thrall(m.pos.x, m.pos.y, gameState.units.Thrall.level, gameState.player);
+    t.plagueUntil = worldTime + kinPlagueTime();
+    t.setSource(configKeyOf(m.config), m.isElite && rareLv('kin') >= 2, false);
+    t.currentHealth = t.maxHealth;
+    gameState.summons.push(t);
+    if (inView(m.pos)) { gameState.visualEffects.push(new ThrallRiseEffect(m.pos)); spawnParticles(m.pos.x, m.pos.y, KIN_PLAGUE.mist, 8, 60, 0.5, 3); }
+}
 function convertTarget() {
     const p = gameState.player;
     if (!p || gameState.units.Thrall.count >= thrallCap()) return null;
@@ -860,6 +877,19 @@ class Thrall extends SummonUnit {
     constructor(x, y, level, p) {
         super(x, y, CONFIG.thrall, level, p);
     }
+    update(dt, monsters, summons, player) {
+        if (!this.isAlive) return;
+        // 血疫站起來的：時間到散成一團紫霧（不是戰死：不殉主、不記進倒下名單）
+        if (this.plagueUntil) {
+            if (worldTime >= this.plagueUntil) {
+                this.isAlive = false;
+                if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y, KIN_PLAGUE.mist, 12, 50, 0.6, 3);
+                return;
+            }
+            if (inView(this.pos) && Math.random() < KIN_PLAGUE.mistChance) spawnParticles(this.pos.x, this.pos.y - this.imageHeight * 0.3, KIN_PLAGUE.mist, 1, 20, 0.6, 2.5);
+        }
+        super.update(dt, monsters, summons, player);
+    }
     setSource(srcType, elite, boss) {
         this.src = srcType;
         this.config = thrallConfig(srcType);
@@ -877,12 +907,11 @@ class Thrall extends SummonUnit {
     computeStats() {
         super.computeStats();
         this.maxHealth = Math.round(this.maxHealth * (this.elite ? CONFIG.elite.hpMult : 1));
-        this.attack *= (this.elite ? CONFIG.elite.atkMult : 1) * nightMult() * (1 + blessVal('kinMight'));
+        this.attack *= (this.elite ? CONFIG.elite.atkMult : 1) * nightMult();
         // 眷屬染成淡紫，一眼分得出是自己人；精英、首領保留原本的大小
         // 狼伴不是怪變的、圖本來就是我方的紫色配色，不染（染了整隻變粉紫，細節被洗掉）
         if (this.config.srcType !== 'wolf') { this.tint = THRALL_TINT; this.tintStrength = THRALL_TINT_STRENGTH; }
         if (this.elite) this.drawScale *= CONFIG.elite.sizeMult;
-        this.drawScale *= 1 + KIN_MIGHT_SCALE * bl('kinMight');
     }
     attackTarget() {
         const t = this.target;
@@ -929,9 +958,12 @@ class Thrall extends SummonUnit {
             return;
         }
         this.isAlive = false;
-        gameState.units.Thrall.count--;
-        // 記住倒下的是哪種怪：沒怪可以轉化時從這裡喚回（首領變的不算，那是德古拉一隻一隻收的）
-        if (!this.isBoss) { const f = vampState().fallen; f.push(this.src); if (f.length > FALLEN_KEEP) f.shift(); }
+        // 血疫站起來的不佔名額，也不記進倒下名單（不會被喚回）
+        if (!this.plagueUntil) {
+            gameState.units.Thrall.count--;
+            // 記住倒下的是哪種怪：沒怪可以轉化時從這裡喚回（首領變的不算，那是德古拉一隻一隻收的）
+            if (!this.isBoss) { const f = vampState().fallen; f.push(this.src); if (f.length > FALLEN_KEEP) f.shift(); }
+        }
         if (bl('kinBurst')) kinBurst(this);
         // 腐屍：死了會爆
         if (this.config.arche === 'bomber') {
@@ -945,9 +977,17 @@ class Thrall extends SummonUnit {
         updateUI();
     }
     drawHealthBar(ctx) {
-        // 腳下一圈紫：自己人（不用紅，紅色是敵人與危險）
-        ctx.strokeStyle = 'rgba(124, 77, 255, 0.75)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.38 * (this.drawScale || 1), this.radius * 1.1, this.radius * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+        // 腳下一圈紫：自己人（不用紅，紅色是敵人與危險）。血疫站起來的：粗一點的淡紫圈，剩多少時間就剩多少圈
+        const fy = this.pos.y + this.imageHeight * 0.38 * (this.drawScale || 1);
+        if (this.plagueUntil) {
+            const left = Math.max(0, (this.plagueUntil - worldTime) / kinPlagueTime());
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(this.pos.x, fy, this.radius * 1.2, this.radius * 0.45, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+            ctx.strokeStyle = KIN_PLAGUE.color; ctx.lineWidth = 2.2; ctx.stroke();
+        } else {
+            ctx.strokeStyle = 'rgba(124, 77, 255, 0.75)'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.ellipse(this.pos.x, fy, this.radius * 1.1, this.radius * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+        }
         super.drawHealthBar(ctx);
     }
 }

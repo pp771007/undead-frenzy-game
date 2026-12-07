@@ -511,11 +511,12 @@ export const ICON_BODIES = {
     // 眷屬
     kinRate: `<path d="M16 62 L16 40 C16 28 24 22 32 22 C40 22 48 28 48 40 L48 62" fill="#ce93d8"/><path d="M20 26 L26 8 L32 22 L38 8 L44 26" fill="#e1bee7"/>
         <circle cx="26" cy="36" r="3" fill="#5e35b1" stroke="none"/><circle cx="38" cy="36" r="3" fill="#5e35b1" stroke="none"/>${duoStroke('M50 18 L50 6 M44 12 L56 12', '#ffd54f', 3)}`,
-    // 血契：一隻染紫的眷屬撐大一圈（背後虛線是牠原本的大小），舉著爪子
-    kinMight: `<g transform="translate(28 33) scale(1.32) translate(-32 -30)"><path d="${GHOST_PATH}" fill="none" stroke="#ab47bc" stroke-width="2" stroke-dasharray="4 3"/></g>`
-        + `<g transform="translate(-4 2)">${foe(32, 34, 0.95, '#ce93d8')}<path d="M21 26 L29 29 M43 26 L35 29" stroke-width="3"/>`
-        + `<path d="M26 40 L29 46 L32 40 M32 40 L35 46 L38 40" fill="#fafafa" stroke-width="1.6"/></g>`
-        + [0, 1, 2].map(i => duoStroke(`M${44 + i * 6} ${10 + i * 2} C${52 + i * 6} ${18 + i * 2} ${54 + i * 6} ${26 + i * 2} ${50 + i * 6} ${36 + i * 2}`, '#b388ff', 3.2)).join(''),
+    // 血疫：一隻染紫的怪從裂開的地面爬起來，身上冒紫霧，腳下一圈只剩大半的淡紫圈（撐不久）
+    kinPlague: `<ellipse cx="32" cy="56" rx="24" ry="6" fill="#4e342e"/><path d="M14 56 L8 60 M50 56 L57 59 M30 56 L28 62" stroke-width="2.2"/>`
+        + `<path d="M10 54 A22 7 0 1 1 46 61" fill="none" stroke="${ICON_OUTLINE}" stroke-width="5" stroke-linecap="round"/><path d="M10 54 A22 7 0 1 1 46 61" fill="none" stroke="#9575cd" stroke-width="2.6" stroke-linecap="round"/>`
+        + ghostAt(32, 34, 0.86, '#ce93d8')
+        + `<path d="M18 30 L10 22 M46 30 L54 22" stroke-width="4"/>`
+        + [[12, 12, 5], [52, 10, 4], [20, 4, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#d1c4e9" stroke-width="1.8"/>`).join(''),
     // 蝠群
     batPair: `${[[20, 26, 0.9], [44, 40, 0.9]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z" fill="#4527a0"/><circle cx="-3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/><circle cx="3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/></g>`).join('')}`,
     // 血線：蝙蝠吸到的血沿著一條血流送回一滴血＋回血的加號
