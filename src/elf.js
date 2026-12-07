@@ -116,8 +116,9 @@ const SCARECROW = { radius: 110, radiusPer: 30, life: 3, cooldown: 6, pulse: 0.5
 // 月光圈：半徑 radius，每秒漂 drift（方向每秒最多轉 turn 弧度），離主角超過 leash 就往主角那邊漂（快 leashMult 倍）。
 // 主角站在圈裡：每 tick 秒灼燒圈裡的怪 burn；每 spearEvery 秒往圈外最近的怪射 spears 支貫穿的月光矛（傷害 spear）。
 const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick: 0.25, burn: 3, spearEvery: 1, spears: 2, spear: 14, spearSpeed: 520, spearRange: 340 };
-// 月輝（卡）：月光矛的光暈每張大幾成（看得出變痛）
-const MOON_POWER_GLOW = 0.2;
+// 回月（卡）：月光矛飛到盡頭折回來（每張多折一次），每一趟重新算打過誰；折返處一彎銀月轉半圈（flash 秒、半徑 size）。
+// 換掉「月輝」（月光傷害 +%）
+const MOON_RETURN = { per: 1, flash: 0.35, size: 13 };
 // 滿月：每 every 秒滿月 time 秒（每張多 timePer），圈大 scale 倍、灼燒 ×mult
 const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5 };
 // 潮汐：站在圈裡每 every 秒，圈邊湧出一道浪：圈裡的小怪往外推 push，挨（月光矛 × 潮汐張數）
@@ -166,8 +167,9 @@ Object.assign(BLESSINGS, {
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, per: 1, desc: b => `月光矛多 ${b.per} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 4, per: 1, desc: () => bl('starfall') ? '每秒多落 1 顆星' : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${bl('starfall')} 顆星` },
-    // 月輝：月光的核心傷害（月光不跟著波數長）。換掉「月華」（回的血看「月光有幾張卡」，不是看這張自己）
-    moonPower: { school: 'moonlight', name: '月輝', compound: true, max: 4, per: 0.6, desc: b => `月光傷害 +${pct(b.per)}` },
+    // 回月：月光矛來回掃，站在圈裡不動也打得到圈外更多怪
+    moonReturn: { school: 'moonlight', name: '回月', max: 4, per: MOON_RETURN.per, desc: b => bl('moonReturn') ? `月光矛多折返 ${b.per} 次` : '月光矛飛到盡頭折回來，回程再打一次',
+        totalDesc: () => `月光矛飛到盡頭折返 ${bl('moonReturn')} 次` },
     moonArrow: { school: 'moonlight', name: '月光箭', legendary: true, max: 1, per: 20, desc: b => `每 ${b.per} 秒，月光圈往怪最多的那個方向射出一道月光` },
     moonFollow: { school: 'moonlight', name: '追月', legendary: true, max: 1, per: MOON_FOLLOW, desc: () => '月光圈跟著你漂（比你走得慢一半）' },
     // ---- 森林之友 ----
@@ -831,7 +833,6 @@ function updateCrows(dt) {
 
 // ---------- 月光：地上的月光圈，站在圈裡才發威 ----------
 const MOON_SILVER = '#E1F5FE', MOON_RIM = '#B3E5FC', MOON_FULL = '#FFF8E1', STAR_GOLD = '#FFF59D', STAR_CORE = '#FFFDE7';
-function moonPower() { return 1 + blessVal('moonPower'); }
 function moonCount() { return 1 + (rareLv('moonlight') >= 1 ? 1 : 0); }
 export function moonR() { return MOON.radius * (elfState().fullLeft > 0 ? FULL_MOON.scale : 1); }
 function inMoon(pos) { const R = moonR(); return elfState().moons.some(o => distanceSq(o, pos) <= R * R); }
@@ -879,10 +880,9 @@ function updateMoons(dt, p) {
     const inside = e.moons.filter(o => o.inside);
     if (!inside.length) return;
     introduceOnce('moonlight', '月光', '站在月光圈裡：圈裡的怪被灼燒，月光矛往外射', MOON_SILVER, 'moonlight');
-    const pw = moonPower();
     if ((e.burnT -= dt) <= 0) {
         e.burnT = MOON.tick;
-        const dmg = MOON.burn * pw, rSq = R * R;
+        const dmg = MOON.burn, rSq = R * R;
         for (const o of inside) monsterGrid.forEachInRadius(o, R, m => {
             if (!m.isAlive || distanceSq(m.pos, o) > rSq) return;
             m.takeDamage(dmg);
@@ -904,7 +904,7 @@ const MOON_MOTE_CHANCE = 0.15, MOON_MOTE_EVERY = 0.08;
 function fireSpears(o, R) {
     const n = moonSpears(), list = nearestMonsters(o, MOON.spearRange, n);
     if (!list.length) return;
-    const dmg = MOON.spear * moonPower();
+    const dmg = MOON.spear;
     for (let i = 0; i < n; i++) {
         const t = list[i % list.length], lap = Math.floor(i / list.length);
         const a = Math.atan2(t.pos.y - o.y, t.pos.x - o.x) + (lap ? (lap % 2 ? 1 : -1) * Math.ceil(lap / 2) * SPEAR_FAN : 0);
@@ -914,7 +914,7 @@ function fireSpears(o, R) {
 const SPEAR_FAN = 0.25;
 // 往四周射一圈（月下陷阱）
 function moonBurst(pos, n) {
-    const dmg = MOON.spear * moonPower(), a0 = Math.random() * Math.PI;
+    const dmg = MOON.spear, a0 = Math.random() * Math.PI;
     for (let i = 0; i < n; i++) gameState.visualEffects.push(new MoonSpear(pos.x, pos.y, a0 + i * Math.PI * 2 / n, dmg));
 }
 function tideWave(o, R) {
@@ -932,7 +932,7 @@ function dropStar(o, R) {
     monsterGrid.forEachInRadius(o, R, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, o) <= rSq) pool.push(m); });
     const t = pool.length ? pool[Math.floor(Math.random() * pool.length)] : nearestMonsters(o, R * STARFALL.reach, 1)[0];
     if (!t) return;
-    const dmg = MOON.spear * moonPower() * STARFALL.mult;
+    const dmg = MOON.spear * STARFALL.mult;
     gameState.visualEffects.push(new StarfallEffect(t));
     afterDelay(STAR_FALL.time, () => {
         const c = t.isAlive ? { x: t.pos.x, y: t.pos.y } : t.pos, sSq = STARFALL.r * STARFALL.r;
@@ -1224,9 +1224,16 @@ class MoonSpear extends TimedEffect {
     constructor(x, y, a, dmg) {
         super({ x, y }, MOON.spearRange / MOON.spearSpeed);
         this.dir = { x: Math.cos(a), y: Math.sin(a) }; this.dmg = dmg; this.hit = new Set();
+        this.turns = bl('moonReturn') * MOON_RETURN.per;
     }
     update(dt) {
         super.update(dt);
+        // 回月：飛到盡頭掉頭，再飛一趟
+        if (!this.isAlive && this.turns > 0) {
+            this.turns--; this.isAlive = true; this.life = this.duration; this.hit.clear();
+            this.dir.x = -this.dir.x; this.dir.y = -this.dir.y;
+            if (inView(this.pos)) gameState.visualEffects.push(new MoonTurnEffect(this.pos, Math.atan2(this.dir.y, this.dir.x)));
+        }
         if (!this.isAlive) return;
         this.pos.x += this.dir.x * MOON.spearSpeed * dt; this.pos.y += this.dir.y * MOON.spearSpeed * dt;
         monsterGrid.forEachInRadius(this.pos, SPEAR_HIT_R + 20, m => {
@@ -1240,11 +1247,35 @@ class MoonSpear extends TimedEffect {
     }
     draw(ctx) {
         if (!inView(this.pos)) return;
-        const g = 30 * (1 + MOON_POWER_GLOW * bl('moonPower'));
+        const g = 30;
         ctx.globalAlpha = 0.7;
         ctx.drawImage(getGlowSprite(MOON_RIM), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
         ctx.globalAlpha = 1;
         drawShaped('moonSpear', this.pos.x, this.pos.y, Math.atan2(this.dir.y, this.dir.x), 0);
+    }
+}
+// 回月的折返：一彎銀月（深色描邊、內緣一道白光）在折返處轉半圈、角朝新的方向，邊轉邊淡
+class MoonTurnEffect extends TimedEffect {
+    constructor(pos, a) {
+        super(pos, MOON_RETURN.flash); this.a = a;
+        spawnParticles(pos.x, pos.y, MOON_SILVER, 5, 60, 0.35, 2);
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const k = 1 - this.life / this.duration, ease = 1 - (1 - k) * (1 - k), r = MOON_RETURN.size * (0.7 + 0.3 * ease);
+        // 新月：外圓半徑 r、內圓往角的方向偏 r/2，兩圓交在 (r/4, ±0.97r)
+        const t = Math.acos(0.25), u = Math.PI - Math.acos(0.25);
+        ctx.save();
+        ctx.translate(this.pos.x, this.pos.y); ctx.rotate(this.a + Math.PI * (1 - ease));
+        ctx.globalAlpha = 0.5 * (1 - k);
+        ctx.drawImage(getGlowSprite(MOON_RIM), -r * 2, -r * 2, r * 4, r * 4);
+        ctx.globalAlpha = 1 - k * k;
+        ctx.beginPath(); ctx.arc(0, 0, r, t, Math.PI * 2 - t); ctx.arc(r / 2, 0, r, Math.PI + u, Math.PI - u, true); ctx.closePath();
+        ctx.fillStyle = MOON_SILVER; ctx.fill();
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.72, Math.PI * 0.7, Math.PI * 1.3); ctx.stroke();
+        ctx.restore();
     }
 }
 // 潮汐：從圈裡往外推的一道浪，浪頭淡青、外緣一圈白色浪花
@@ -1498,7 +1529,7 @@ function moonBeam(o) {
         if (n > bestN) { bestN = n; best = { ux, uy }; }
     }
     if (!best) return;
-    const dmg = MOONBEAM_DAMAGE * moonPower();
+    const dmg = MOONBEAM_DAMAGE;
     for (const m of gameState.monsters) {
         if (!m.isAlive) continue;
         const dx = m.pos.x - o.x, dy = m.pos.y - o.y, along = dx * best.ux + dy * best.uy;

@@ -1827,10 +1827,11 @@ Object.assign(ICON_BODIES, {
         + foe(42, 46, 0.55)
         + `<path d="${starPath(42, 40, 14, 6, 8)}" fill="#fff59d" stroke-width="2" opacity="0.85"/>`
         + `<path d="${starPath(34, 28, 10, 4.4, 5)}" fill="#fff59d" stroke-width="2.4"/>${shine(32, 25, 1.4, 3)}`,
-    // 月輝：一輪圓月前面橫過一支發亮的大月光矛（月光變痛）
-    moonPower: `<circle cx="38" cy="26" r="20" fill="${MOON_SILVER}"/><circle cx="31" cy="20" r="4" fill="#b3e5fc" stroke="none"/><circle cx="45" cy="32" r="3" fill="#b3e5fc" stroke="none"/>`
-        + placeAt(6, 56, -38, `<g transform="scale(1.35)">${moonSpearL(44)}</g>`)
-        + [[10, 14], [58, 54]].map(([x, y]) => `<path d="${starPath(x, y, 5, 2, 4)}" fill="#ffffff" stroke-width="1.4"/>`).join(''),
+    // 回月：右邊一彎大新月，一道虛線繞著它 U 形折返；上面一支月光矛往右飛去、下面同一支往左飛回來
+    moonReturn: crescentAt(46, 32, 13, 0)
+        + `<path d="M36 12 C66 8 66 56 36 52" stroke="${MOON_BLUE}" stroke-width="2.6" stroke-dasharray="4 3"/>`
+        + placeAt(2, 12, 0, moonSpearL(36))
+        + placeAt(36, 52, 180, moonSpearL(34)),
     // 追月：靴印往右走，月光圈拖著一道虛線跟在後面漂
     moonFollow: moonRing(18, 44, 15, 6) + crescentAt(18, 22, 8, -20)
         + `<path d="M34 44 C40 42 44 40 48 38" stroke="${MOON_BLUE}" stroke-width="2.4" stroke-dasharray="3 3"/>`
