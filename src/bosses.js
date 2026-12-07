@@ -106,6 +106,7 @@ export class BossMonster extends Monster {
     // 飛在天上時誰都打不到、也不會被當成目標（格子不收潛行中的單位）
     get stealthed() { return this.airborne; }
     stun() { this.showImmune(); return false; }
+    taunt() { this.showImmune(); return false; }
     get knockVel() { return null; }
     set knockVel(v) { if (v) this.showImmune(); }
     showImmune() {

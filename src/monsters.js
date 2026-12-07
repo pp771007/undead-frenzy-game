@@ -440,6 +440,11 @@ export class Monster extends GameObject {
         if (stars) this.dazeUntil = Math.max(this.dazeUntil || 0, worldTime + duration);
         return true;
     }
+    // 引怪（嘲諷、殘影、稻草人、追丟、潰散逃跑）：time 秒內先去打 by。回傳有沒有引到（首領不吃控制，回 false）
+    taunt(by, time) {
+        this.tauntBy = by; this.tauntT = time; this.target = by;
+        return true;
+    }
 }
 
 export class BasicMeleeMonster extends Monster {

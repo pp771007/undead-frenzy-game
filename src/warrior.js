@@ -604,7 +604,7 @@ function warriorUpdate(dt) {
         if (!s.isAlive || !(s instanceof Soldier)) continue;
         groups[s.resting ? 3 : s.config.rank].push(s);
         if (taunt && s instanceof Shieldman && !s.resting) {
-            monsterGrid.forEachInRadius(s.pos, tauntR, m => { if (m.isAlive && !isBoss(m)) { m.tauntBy = s; m.tauntT = WARRIOR.tauntTime; } });
+            monsterGrid.forEachInRadius(s.pos, tauntR, m => { if (m.isAlive) m.taunt(s, WARRIOR.tauntTime); });
         }
     }
     // 龜甲陣：站著不動時戰士回血（身上冒小小的綠色光點）
