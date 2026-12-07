@@ -534,11 +534,12 @@ export const ICON_BODIES = {
     vwBite: `<path d="M6 22 C18 12 46 12 58 22 L52 32 L46 24 L40 36 L32 24 L24 36 L18 24 L12 32 Z" fill="#eceff1"/><path d="M6 44 C18 54 46 54 58 44 L52 36 L46 42 L40 32 L32 42 L24 32 L18 42 L12 36 Z" fill="#eceff1"/>
         <path d="M40 36 C40 40 42 42 42 44 C42 46 40 47 40 47 C40 47 38 46 38 44 C38 42 40 40 40 36 Z" fill="#7e57c2" stroke-width="2"/>`,
     vwPack: `${[[16, 44], [48, 44], [32, 34]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path d="M-12 8 L-12 -6 L-8 -14 L-4 -6 L4 -6 L8 -14 L12 -6 L12 8 C8 14 -8 14 -12 8 Z" fill="#78909c"/><circle cx="-5" cy="0" r="2" fill="#ce93d8" stroke="none"/><circle cx="5" cy="0" r="2" fill="#ce93d8" stroke="none"/></g>`).join('')}${cornerMoon()}`,
-    // 夜獵：月亮升起時，一彎特大的夜紫月牙刃拖著風飛出去（入夜後變痛）
-    nightHunt: `<path d="M22 4 C12 5 5 12 5 21 C5 30 13 36 22 35 C15 32 12 26 12 20 C12 13 16 7 22 4 Z" fill="#fff3c4"/>`
-        + duoStroke('M4 46 L16 46 M8 56 L22 56 M12 38 L20 38', '#d1c4e9', 2.8)
-        + `<g transform="translate(38 42) rotate(-30)"><path d="M-13.1 -12.3 A18 18 0 1 1 -13.1 12.3 A13 13 0 1 0 -13.1 -12.3 Z" fill="#9575cd" stroke-width="2.6"/>`
-        + `<path d="M8.9 -12.7 A15.5 15.5 0 0 1 8.9 12.7" stroke="#ede7f6" stroke-width="2.4"/></g>`,
+    // 長夜：大大的月牙掛在天上，太陽被按在地平線下面只露一點光（天亮得晚）
+    longNight: `<path d="M2 50 L62 50" stroke-width="3"/><path d="M14 50 A10 10 0 0 1 34 50 Z" fill="#ffe082" stroke-width="2.4"/>`
+        + `<path d="M8 46 L4 42 M24 38 L24 34 M40 46 L44 42" stroke="#ffe082" stroke-width="2"/>`
+        + `<rect x="0" y="51" width="64" height="13" fill="#311b92" stroke="none"/><path d="M2 50 L62 50" stroke-width="3"/>`
+        + `<path d="M52 2 C36 4 26 14 26 27 C26 40 37 47 52 46 C42 42 37 35 37 26 C37 16 43 8 52 2 Z" fill="#fff3c4" stroke-width="2.6"/>`
+        + [[16, 12, 4], [8, 28, 3], [26, 6, 2.5]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.35, 4)}" fill="#e1d5ff" stroke-width="1.2"/>`).join(''),
     // 局外的曬傷
     sunWard: `<path d="M30 6 C20 6 12 14 12 26 L12 58 L24 52 L32 58 L40 52 L52 58 L52 26 C52 14 44 6 34 6 Z" fill="#4a148c"/><path d="M24 12 C28 20 36 20 40 12" stroke="#5e35b1" stroke-width="4"/>
         ${cornerSun()}${duoStroke('M44 6 L62 24', '#9575cd', 2.5)}`,
