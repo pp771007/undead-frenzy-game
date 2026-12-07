@@ -78,10 +78,11 @@ CONFIG.bloodBat = {
     ...THRALL_COMMON, type: 'BloodBat', imageName: 'blood_bat', color: '#9575CD', radius: 9, imgScaleMultiplier: 3.6,
     baseHealth: 140, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
 };
-// 血爆（血魔法的招式卡）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：血魔法的卡每張乘上去（burstPower）
+// 血爆（血魔法的招式卡）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：靠血魔法各張卡的效果疊起來
 const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, missingBonus: 2.5 };
-// 沸血（卡）：血環每張粗幾成（看得出變痛）
-const BOIL_RING_WIDTH = 0.3;
+// 血印（卡）：血爆打中的怪留下血印 time 秒（記下那一下血爆傷害的卡上幾成），被飛刃（或月狼的爪擊）打中時炸開扣掉、血印消失。
+// 換掉「沸血」（血爆傷害 +%）：血爆和飛刃各打各的，有了血印才接在一起
+const BLOOD_MARK = { time: 4 };
 // 血契（卡）：眷屬每張大幾成
 const KIN_MIGHT_SCALE = 0.06;
 
@@ -137,8 +138,8 @@ Object.assign(SCHOOLS, {
     night: { name: '月夜', icon: 'moon', color: '#B39DDB', rareFx: [{ name: '永生', desc: '每局可以從棺木復活一次' }] },
 });
 Object.assign(BLESSINGS, {
-    // 沸血：血魔法的核心傷害（血爆不跟著波數長），血環跟著變粗。換掉「裂甲」（只削首領護甲的卡）
-    bmPower: { school: 'bloodmagic', name: '沸血', compound: true, max: 4, per: 0.6, desc: b => `血爆傷害 +${pct(b.per)}` },
+    bmMark: { school: 'bloodmagic', name: '血印', max: 4, per: 0.5, desc: b => bl('bmMark') ? `血印炸開的傷害再多血爆的 ${pct(b.per)}` : `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(b.per)} 的傷害）`,
+        totalDesc: () => `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(blessVal('bmMark'))} 的傷害）` },
     bmLeech: { school: 'bloodmagic', name: '回流', max: 4, per: 0.05, desc: b => `血爆傷害的 ${pct(b.per)} 回到你身上` },
     bmBlade: { school: 'bloodmagic', name: '血刃', max: 4, per: 1, desc: b => `飛刃每次多射 ${b.per} 把（先射不同的怪）` },
     bmPool: { school: 'bloodmagic', name: '血沼', max: 4, per: BLOOD_POOL.per,
@@ -317,7 +318,7 @@ CLASSES.vampire = {
     },
     drawHero: (ctx, p) => drawVampHud(ctx, p),
     drawHeroUnder: (ctx, p) => drawMoonWolfAura(ctx, p),
-    drawWorld: (ctx) => drawBatStorm(ctx),
+    drawWorld: (ctx) => { drawBloodMarks(ctx); drawBatStorm(ctx); },
     drawGround: (ctx) => drawVampGround(ctx),
     drawScreen: (ctx) => drawVampSky(ctx),
     saveExtra: () => {
@@ -473,7 +474,7 @@ SHAPE_SPRITES.huntCrescent = {
 const VAMP_BLADE_HUNT = { ...VAMP_BLADE, boltStyle: 'huntCrescent' };
 // 飛刃命中時吸血：Projectile 打中會呼叫 owner.healFromDamage
 // preHit 在傷害之前呼叫：怪在 takeDamage 裡就會死、觸發 onMonsterKill，事後才標記就來不及（狼群初擁要認「是你親手打倒的」）
-const vampBladeOwner = { healFromDamage: (dealt) => healHero(dealt * bladeLeech()), preHit: (m) => { m.heroBlowAt = worldTime; } };
+const vampBladeOwner = { healFromDamage: (dealt) => healHero(dealt * bladeLeech()), preHit: (m) => { m.heroBlowAt = worldTime; }, onHit: (m) => popBloodMark(m) };
 const vampTargets = [];
 const VAMP_BLADE_SPREAD = 8;
 function vampAttack(p, dt) {
@@ -535,6 +536,7 @@ function moonClaw(p, dt) {
         if ((dx * Math.cos(ang) + dy * Math.sin(ang)) / d < cosHalf && d > m.radius) return;
         m.heroBlowAt = worldTime;
         m.takeDamage(dmg); total += dmg;
+        popBloodMark(m);
     });
     healHero(total * bladeLeech() * MOONWOLF_LEECH);
     p.facingDirection = Math.cos(ang) >= 0 ? 1 : -1;
@@ -633,7 +635,7 @@ function drawBatStorm(ctx) {
 function burstRadius() { return BLOOD_BURST.radius; }
 function burstDamage() {
     const p = gameState.player, missing = 1 - p.currentHealth / p.maxHealth;
-    return BLOOD_BURST.damage * (1 + blessVal('bmPower')) * (1 + missing * BLOOD_BURST.missingBonus);
+    return BLOOD_BURST.damage * (1 + missing * BLOOD_BURST.missingBonus);
 }
 function bloodBurst(p, dt) {
     const v = vampState();
@@ -672,10 +674,47 @@ function burstAt(center, radius, dmg) {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (leech) healHero(dmg * leech);
+            if (m.isAlive && bl('bmMark')) { m.bloodMarkUntil = worldTime + BLOOD_MARK.time; m.bloodMarkDmg = dmg * blessVal('bmMark'); }
             if (!m.isAlive && rareLv('bloodmagic') >= 1) burstAt(m.pos, burstRadius() * BURST_CHAIN.radius, dmg * BURST_CHAIN.mult);
         });
     });
     gameState.visualEffects.push(new BloodBurstEffect(c, radius));
+}
+// 血印炸開：扣掉記下的傷害（算你親手打的，回流照算），濺一圈紫血
+function popBloodMark(m) {
+    if (!m.isAlive || !(m.bloodMarkUntil > worldTime)) return;
+    m.bloodMarkUntil = 0;
+    m.takeDamage(m.bloodMarkDmg);
+    const leech = blessVal('bmLeech');
+    if (leech) healHero(m.bloodMarkDmg * leech);
+    if (!inView(m.pos)) return;
+    const y = m.pos.y - m.imageHeight * 0.25;
+    addWorldFx({ kind: 'ring', x: m.pos.x, y, r0: 4, r1: 24, life: 0.3, color: VAMP_ATTACK_COLOR, width: 4 });
+    spawnParticles(m.pos.x, y, '#B388FF', 7, 90, 0.35, 2.5);
+}
+// 血印的樣子：怪頭上一個深紫的圓印，中間一滴紫血，外圈三段弧慢慢轉；快消失時淡掉
+const MARK_DRAW = { r: 6, ring: 9.5, spin: 2, fill: '#311B92', edge: '#B388FF', drop: '#D1C4E9', fade: 0.5 };
+function drawBloodMarks(ctx) {
+    if (!bl('bmMark')) return;
+    const M = MARK_DRAW;
+    ctx.save();
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || !(m.bloodMarkUntil > worldTime) || !inView(m.pos)) continue;
+        const x = m.pos.x, y = m.pos.y - m.imageHeight * 0.55 - M.ring;
+        ctx.globalAlpha = Math.min(1, (m.bloodMarkUntil - worldTime) / M.fade);
+        ctx.lineWidth = 1.5; ctx.strokeStyle = SHAPE_OUTLINE; ctx.fillStyle = M.fill;
+        ctx.beginPath(); ctx.arc(x, y, M.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = M.drop;
+        ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.quadraticCurveTo(x + 3.2, y + 0.5, x, y + 3.2); ctx.quadraticCurveTo(x - 3.2, y + 0.5, x, y - 4); ctx.fill();
+        const a0 = worldTime * M.spin;
+        for (const pass of [[SHAPE_OUTLINE, 3.4], [M.edge, 1.6]]) {
+            ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1];
+            ctx.beginPath();
+            for (let i = 0; i < 3; i++) { const a = a0 + i * Math.PI * 2 / 3; ctx.moveTo(x + Math.cos(a) * M.ring, y + Math.sin(a) * M.ring); ctx.arc(x, y, M.ring, a, a + 1.1); }
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
 }
 // 血沼：每 tick 秒燙一次踩在上面的怪（飛的不算）
 function updatePools(dt) {
@@ -733,7 +772,7 @@ class BloodBurstEffect extends TimedEffect {
         const k = 1 - this.life / this.duration;
         ctx.save();
         ctx.globalAlpha = (1 - k) * 0.8;
-        ctx.strokeStyle = VAMP_ATTACK_COLOR; ctx.lineWidth = (8 * (1 - k) + 2) * (1 + BOIL_RING_WIDTH * bl('bmPower'));
+        ctx.strokeStyle = VAMP_ATTACK_COLOR; ctx.lineWidth = 8 * (1 - k) + 2;
         const r = this.radius * (BLOOD_BURST_RING_START + (1 - BLOOD_BURST_RING_START) * k);
         ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y, r, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = (1 - k) * 0.25;
