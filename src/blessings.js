@@ -42,6 +42,8 @@ export function boneTauntTime() { const lv = bl('boneTaunt'); return lv ? BONE_T
 // 之後幾秒內不會再被石化（不然一群眼魔把前排的怪定到死）。首領不吃控制（bosses.js 的 showImmune）
 export const STONE_GAZE = { hits: 6, time: 0.8, immune: 2 };
 export function stoneGazeHits() { return STONE_GAZE.hits - Math.max(0, bl('stoneGaze') - 1); }
+// 索魂（怨靈）：光環每跳一次放出幾縷魂（每層一縷），各自飛向 range 內最近的不同的怪；一縷是怨靈爆炸的幾成
+export const SOUL_SEEK = { range: 260, share: 0.4, speed: 240, turn: 7, life: 2 };
 // 殘魂（怨靈）：怨靈爆炸後光環在原地多留幾秒（第一層），之後每層多幾秒；照樣每秒緩速、扣光環的傷害
 export const LINGER_AURA = { time: 2, tick: 1 };
 export function lingerAuraTime() { return LINGER_AURA.time + Math.max(0, bl('lingerAura') - 1) * BLESSINGS.lingerAura.per; }
@@ -102,7 +104,9 @@ export const BLESSINGS = {
     // 怨域：光環範圍也是怨靈爆炸、冥鏈、冥渦的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
     wraithReach: { school: 'wraith', name: '怨域', max: 4, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
     frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => `怨靈光環每秒傷害 +${b.per}` },
-    auraMight: { school: 'wraith', name: '冥界加持', max: 4, per: 0.12, desc: b => `怨靈光環裡的骷髏、眼魔傷害 +${pct(b.per)}` },
+    // 索魂：換掉「冥界加持」（光環裡的骷髏、眼魔更痛：要兵剛好站進光環，玩家管不了，docs/balance.md 第七節）
+    soulSeek: { school: 'wraith', name: '索魂', max: 4, per: 1, desc: b => bl('soulSeek') ? `多放 ${b.per} 縷魂` : '怨靈的光環每跳一次，放出一縷魂飛去撞最近的怪',
+        totalDesc: () => `光環每跳一次放出 ${bl('soulSeek')} 縷魂` },
     // 冥渦：把怪拉進怨靈的光環、拉到骷髏的刀下，怨靈陣亡炸開時圈裡的怪更多（光環裡轉著三道往內捲的青色渦紋）
     wraithVortex: { school: 'wraith', name: '冥渦', max: 3, per: WRAITH_VORTEX_PULL, desc: () => bl('wraithVortex') ? `拉力變成 ${bl('wraithVortex') + 1} 倍` : '怨靈光環把圈裡的怪往牠身上拉' },
     // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠靈魂之刃長（不跟著波數長）

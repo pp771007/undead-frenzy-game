@@ -14,11 +14,11 @@ import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, 
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
 import { getOrbGlow, getWaveStatMultiplier } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, igniteEye, infestEye, leaveLingerAura, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, igniteEye, infestEye, leaveLingerAura, releaseSoulWisps, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, BONE_THROW, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
+import { BLESSINGS, BONE_THROW, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -668,7 +668,6 @@ export class SummonUnit extends GameObject {
             w.isAlive && distanceSq(this.pos, w.pos) <= w.buffRadiusSq);
         if (!buffed) return;
         this.inWraithAura = true;
-        this.auraDamageMult = 1 + blessVal('auraMight');
         if (type === 'SkeletonWarrior') this.buffedMoveSpeedMultiplier = this.config.wraithBuffMoveSpeedMultiplier;
         else if (type === 'EyeMonster') this.buffedAttackSpeedMultiplier = this.config.wraithBuffAttackSpeedMultiplier;
     }
@@ -809,6 +808,7 @@ export class SummonUnit extends GameObject {
                 if (frostDmg) monster.takeDamage(frostDmg);
             }
         });
+        if (bl('soulSeek')) releaseSoulWisps(this, Math.round(this.explosionDamage() * SOUL_SEEK.share));
     }
 
 
