@@ -12,10 +12,11 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { SkeletonWarrior, Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, SOUL_SEEK, LINGER_AURA, lingerAuraTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
+import { TimedEffect } from './effects.js';
 
 // ---------- 倒戈的怪：一段時間內改打身邊的怪（刺客的迷魂毒、亡靈法師的怨靈附身共用） ----------
 // 怪的攻擊流程只認 target 的 isAlive／pos／maxHealth／takeDamage：給牠一個代理目標，打下去的傷害放大後轉給真正的同伴
@@ -386,32 +387,46 @@ function drawStoned(ctx, m) {
     ctx.beginPath(); ctx.ellipse(x - r * 0.55, y - r * 0.5, r * 0.18, r * 0.1, -0.6, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 }
-// 冥渦：怨靈光環裡三道往內捲的渦紋，慢慢轉（拉力越大轉越快）。
-// 只畫離主角最近的 max 隻：二十隻怨靈的光環疊在一起，每隻都畫的話整片是糾成一團的弧線（實測錄影），看不出在捲
-const VORTEX = { color: 'rgba(178, 223, 219, 0.4)', arms: 3, turn: 2.4, spin: 1.2, steps: 14, max: 5 };
-function drawVortex(ctx, w, lv) {
-    const r = w.slowRadius, base = -worldTime * VORTEX.spin * (1 + lv * 0.5);
-    ctx.lineCap = 'round';
-    for (let i = 0; i < VORTEX.arms; i++) {
-        ctx.beginPath();
-        for (let j = 0; j <= VORTEX.steps; j++) {
-            const t = j / VORTEX.steps, rr = r * (0.95 - 0.65 * t), a = base + i * Math.PI * 2 / VORTEX.arms + t * VORTEX.turn;
-            const px = w.pos.x + Math.cos(a) * rr, py = w.pos.y + Math.sin(a) * rr;
-            if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+// 怨嚎：光環裡的怪往外推（首領不吃擊退，見 bosses.js），畫出三道波浪狀的聲波從怨靈往外擴到光環邊緣
+export function wraithWail(w) {
+    const R = w.slowRadius, rSq = R * R;
+    monsterGrid.forEachInRadius(w.pos, R, m => {
+        if (!m.isAlive) return;
+        const dx = m.pos.x - w.pos.x, dy = m.pos.y - w.pos.y, dSq = dx * dx + dy * dy;
+        if (dSq > rSq) return;
+        const d = Math.sqrt(dSq) || 1;
+        m.knockVel = { x: dx / d * WRAITH_WAIL.push, y: dy / d * WRAITH_WAIL.push };
+    });
+    if (inView(w.pos)) gameState.visualEffects.push(new WailEffect(w.pos, R));
+}
+// 聲波：兩圈前後錯開往外擴的波浪環（半徑沿圓周起伏，一看就是「叫聲」不是爆炸），淡青白、越擴越淡。
+// 十隻怨靈輪流叫時畫面上同時有好幾組，所以壓淡、只兩圈（三圈、九成不透明時整片是白線，實測截圖）
+const WAIL_DRAW = { time: 0.55, rings: 2, lag: 0.14, waves: 9, wobble: 0.06, color: '224, 247, 250', width: 2.6, alpha: 0.6 };
+class WailEffect extends TimedEffect {
+    constructor(pos, radius) { super(pos, WAIL_DRAW.time); this.radius = radius; this.spin = Math.random() * Math.PI; }
+    draw(ctx) {
+        if (!this.isAlive) return;
+        const W = WAIL_DRAW, age = this.duration - this.life;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < W.rings; i++) {
+            const k = (age - i * W.lag) / (this.duration - (W.rings - 1) * W.lag);
+            if (k <= 0 || k >= 1) continue;
+            const r = this.radius * (1 - (1 - k) ** 2);
+            ctx.strokeStyle = `rgba(${W.color}, ${(W.alpha * (1 - k)).toFixed(2)})`;
+            ctx.lineWidth = W.width * (1 - k * 0.6);
+            ctx.beginPath();
+            for (let j = 0; j <= 48; j++) {
+                const a = j / 48 * Math.PI * 2, rr = r * (1 + W.wobble * Math.sin(a * W.waves + this.spin + k * 6));
+                const px = this.pos.x + Math.cos(a) * rr, py = this.pos.y + Math.sin(a) * rr;
+                if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
         }
-        ctx.strokeStyle = VORTEX.color; ctx.lineWidth = 2; ctx.stroke();
+        ctx.restore();
     }
 }
 export function drawNecroWorld(ctx) {
-    const vortex = bl('wraithVortex');
-    const p = gameState.player;
-    if (vortex && p) {
-        const near = gameState.summons.filter(s => s.isAlive && s instanceof Wraith && inView(s.pos))
-            .sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos)).slice(0, VORTEX.max);
-        ctx.save();
-        for (const s of near) drawVortex(ctx, s, vortex);
-        ctx.restore();
-    }
     drawWraithChains(ctx);
     if (bl('boneTaunt')) drawBoneTaunts(ctx);
     if (bl('stoneGaze')) for (const m of gameState.monsters) if (m.isAlive && m.stoneUntil > worldTime && inView(m.pos)) drawStoned(ctx, m);

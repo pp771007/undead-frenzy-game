@@ -1160,13 +1160,12 @@ Object.assign(ICON_BODIES, {
         + `<path d="M29 33 L34 41 L27 48 L31 56 M34 41 L42 45 M27 48 L22 50" stroke="#263238" stroke-width="2"/>`
         + `<path d="M16 58 L48 58" stroke="#78909c" stroke-width="3"/>`
         + shine(24, 13, 3, 1.6) + shine(24, 40, 3, 1.8),
-    // 冥渦（怨靈）：一隻怨靈在中間，兩道青色渦紋從外圈繞半圈捲到牠身上，兩隻小怪被捲在渦紋上往裡飛（身後拖速度線）
-    wraithVortex: duoStroke('M60 30 C60 50 44 61 28 58 C17 56 12 47 15 39', '#80cbc4', 4.5)
-        + duoStroke('M4 34 C4 14 20 3 36 6 C47 8 52 17 49 25', '#80cbc4', 4.5)
-        + duoStroke('M52 39 C50 46 44 50 38 50', '#b2dfdb', 2.5) + duoStroke('M12 25 C14 18 20 14 26 14', '#b2dfdb', 2.5)
-        + foe(54, 53, 0.24) + foe(10, 11, 0.24)
-        + `<path d="M58 60 L63 62 M60 56 L64 57" stroke="#b2dfdb" stroke-width="1.8"/><path d="M6 4 L1 2 M4 8 L0 7" stroke="#b2dfdb" stroke-width="1.8"/>`
-        + `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(19 19.5) scale(0.42)" stroke-width="5.5"/><circle cx="29.5" cy="30.5" r="1.7" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="34.5" cy="30.5" r="1.7" fill="${ICON_OUTLINE}" stroke="none"/>`,
+    // 怨嚎（怨靈）：怨靈張大嘴尖嘯，兩側各三道波浪聲波往外擴，兩隻小怪被震得往外飛（身後拖速度線）
+    wraithWail: `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(16 12) scale(0.5)" stroke-width="6"/>`
+        + `<circle cx="28.5" cy="23.5" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="35.5" cy="23.5" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="32" cy="31" rx="2.6" ry="3.6" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + [10, 16].map(d => duoStroke(`M${32 - d - 4} 18 Q${32 - d - 9} 28 ${32 - d - 4} 38`, '#b2ebf2', 2.4) + duoStroke(`M${32 + d + 4} 18 Q${32 + d + 9} 28 ${32 + d + 4} 38`, '#b2ebf2', 2.4)).join('')
+        + foe(8, 52, 0.26) + foe(56, 52, 0.26)
+        + `<path d="M15 50 L20 48 M15 55 L20 55" stroke="#b2ebf2" stroke-width="1.8"/><path d="M49 50 L44 48 M49 55 L44 55" stroke="#b2ebf2" stroke-width="1.8"/>`,
     // 冥火骨兵（骷髏＋怨靈）：骷髏頭燒著怨靈青色的火
     ghostfireBones: flameAt(32, 30, 1.05, '#4db6ac', '#e0f2f1') + skullAt(32, 42, 0.55, '#26a69a'),
     // 舉盾（骷髏流派）：骨頭色的圓盾，一圈鉚釘，正中間嵌一顆骷髏頭（堅甲是灰藍色的鳶形盾，盾怒是鐵灰圓盾冒火，死靈術的骨盾是繞圈的骨頭鳶形盾）
