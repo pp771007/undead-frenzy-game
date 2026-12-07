@@ -11,7 +11,7 @@ import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid, summonGrid } from './spatial.js';
 import { inView, view } from './view.js';
-import { distanceSq, randomInRange } from './util.js';
+import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
@@ -126,6 +126,10 @@ function biteCount() { return bl('vwBite') ? VW_BITE_FIRST + (bl('vwBite') - 1) 
 // 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
 const MONSTER_REACH = 30;
 const NIGHT_HOWL = { radius: 160, time: 0.6, per: 0.3 };
+// 叼走（卡）：蝙蝠每咬 every 口（每多一張少 per 口）把咬的那隻小怪叼起來，往遠離你的方向飛 time 秒、丟在 dist 外（被叼著的怪不能動）。
+// 首領、精英太重叼不動。換掉「夜風」（蝙蝠的速度 +%）
+const BAT_CARRY = { every: 8, per: 1, dist: 110, time: 0.45, lift: 12, dust: '#B39DDB' };
+function batCarryEvery() { return BAT_CARRY.every - Math.max(0, bl('batCarry') - 1) * BAT_CARRY.per; }
 // 長夜（卡）：入夜後你親手打倒一隻怪（飛刃、撕咬、月狼爪擊），天亮就晚卡上那幾秒（晝夜的時鐘往回撥，最多撥回剛入夜）。
 // 打得夠快夜晚就一直延下去。換掉「夜獵」（入夜後你的傷害 +%）。主角旁的月亮圖示外圈畫出夜晚還剩多少
 const LONG_NIGHT = { ring: 9, color: '#E1D5FF' };
@@ -160,8 +164,8 @@ Object.assign(BLESSINGS, {
     vwPack: { school: 'kin', name: '狼伴', max: 4, per: 1, desc: b => `每波開始時多 ${b.per} 隻狼加入眷屬` },
     batPair: { school: 'bats', name: '成雙', max: 2, per: 1, desc: b => `每次補蝙蝠多來 ${b.per} 隻（不超過上限）` },
     batDrain: { school: 'bats', name: '血線', max: 4, per: 0.1, desc: b => `蝙蝠咬到的傷害多 ${pct(b.per)} 順著血線回給你` },
-    // 夜風：蝠群的核心傷害（蝙蝠拿卡不會變壯），飛得快咬得快
-    batSpeed: { school: 'bats', name: '夜風', compound: true, max: 4, per: 0.25, desc: b => `蝙蝠的速度 +${pct(b.per)}` },
+    batCarry: { school: 'bats', name: '叼走', max: 4, per: BAT_CARRY.per, desc: b => bl('batCarry') ? `叼走要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_CARRY.every} 口把小怪叼起來，丟到離你遠一點的地方`,
+        totalDesc: () => `蝙蝠每咬 ${batCarryEvery()} 口把小怪叼起來，丟到離你遠一點的地方` },
     batSonic: { school: 'bats', name: '超音波', max: 5, per: BAT_SONIC.per,
         desc: b => bl('batSonic') ? `暈的時間多 ${b.per} 秒` : `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，身邊的怪暈 ${BAT_SONIC.time} 秒`,
         totalDesc: () => `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，身邊的怪暈 ${batSonicTime().toFixed(2)} 秒` },
@@ -1002,15 +1006,34 @@ class BloodBat extends SummonUnit {
         if (!this.isAlive) return;
         // 分裂出來的小蝙蝠：時間到就散掉
         if (this.life !== undefined && (this.life -= dt) <= 0) { this.die(); return; }
+        if (this.carry) { this.tickFlash(dt); this.carryOn(dt); return; }
         if (vampState().stormT > 0 && this.stormSlot !== undefined) { this.tickFlash(dt); stormBat(this, dt); return; }
         super.update(dt, monsters, summons, player);
+    }
+    // 叼走：抓住咬的那隻往外飛（方向是主角 → 那隻怪），怪吊在蝙蝠腳下
+    startCarry(m) {
+        const p = gameState.player, C = BAT_CARRY;
+        let d = normalizeVector({ x: m.pos.x - p.pos.x, y: m.pos.y - p.pos.y });
+        if (!d.x && !d.y) d = { x: 1, y: 0 };
+        this.carry = { m, t: C.time, vx: d.x * C.dist / C.time, vy: d.y * C.dist / C.time };
+        this.pos.x = m.pos.x; this.pos.y = m.pos.y - C.lift;
+        this.facingDirection = d.x < 0 ? -1 : 1;
+        m.stun(C.time + 0.1);
+    }
+    carryOn(dt) {
+        const c = this.carry, m = c.m;
+        c.t -= dt;
+        if (!m.isAlive || c.t <= 0) {
+            this.carry = null;
+            if (m.isAlive && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y + m.radius * 0.5, BAT_CARRY.dust, 6, 50, 0.35, 2.5);
+            return;
+        }
+        this.pos.x += c.vx * dt; this.pos.y += c.vy * dt;
+        m.pos.x = this.pos.x; m.pos.y = this.pos.y + BAT_CARRY.lift;
     }
     computeStats() {
         super.computeStats();
         this.attack *= nightMult();
-        const sp = 1 + blessVal('batSpeed');
-        this.moveSpeed *= sp;
-        this.attackSpeed *= sp;
         if (this.life !== undefined) this.drawScale = BAT_SPLIT.scale;
     }
     attackTarget() {
@@ -1024,6 +1047,7 @@ class BloodBat extends SummonUnit {
         if (Math.random() < 0.25) spawnParticles(t.pos.x, t.pos.y, VAMP_ATTACK_COLOR, 2, 40, 0.3, 2);
         this.bites++;
         if (bl('batSonic') && this.bites % BAT_SONIC.every === 0) batSonic(this);
+        if (bl('batCarry') && this.bites % batCarryEvery() === 0 && t.isAlive && !(t instanceof BossMonster) && !t.isElite) this.startCarry(t);
         // 分裂：小蝙蝠自己不再分（不然一隻變一群、一群變滿畫面）
         if (bl('batSplit') && this.life === undefined && this.bites % BAT_SPLIT.every === 0) splitBat(this);
     }

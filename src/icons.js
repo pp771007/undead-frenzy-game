@@ -523,8 +523,6 @@ export const ICON_BODIES = {
     batDrain: `<g transform="translate(20 18) scale(1.05)"><path d="M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z" fill="#4527a0" stroke-width="2.6"/><circle cx="-3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/><circle cx="3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/><path d="M-2 4 L-1.2 7 L-0.4 4 M0.4 4 L1.2 7 L2 4" fill="#fff" stroke-width="1"/></g>`
         + duoStroke('M20 26 C22 40 30 48 42 48', '#9575cd', 3.5) + `<path d="M50 34 C55 42 58 46 58 51 C58 56 54 59 50 59 C46 59 42 56 42 51 C42 46 45 42 50 34 Z" fill="#7e57c2"/>${shine(47, 47, 1.8, 3, 20)}`
         + duoStroke('M56 18 L56 30 M50 24 L62 24', '#81c784', 3),
-    batSpeed: `<path d="M38 26 C30 16 18 18 16 28 C22 26 26 28 28 32 C32 28 34 30 38 36 C42 30 44 28 48 32 C50 28 54 26 60 28 C58 18 46 16 38 26 Z" fill="#4527a0"/>
-        <path d="M4 26 L14 26 M2 36 L14 36 M6 46 L18 46" stroke="#8fd3ff" stroke-width="3.5"/>`,
     // 月夜
     // 夜之軀：一對紫色的蝠翼合起來把身子包住（擋傷害），後面一彎月亮，翼縫裡露出兩隻眼睛
     nightGuard: `<path d="M14 4 C6 6 2 13 3 20 C4 27 10 31 17 30 C12 27 10 22 11 17 C12 11 15 7 14 4 Z" fill="#fff3c4" stroke-width="2.5"/>`
@@ -1427,6 +1425,9 @@ Object.assign(ICON_BODIES, {
         + ['M24 28 C20 34 28 38 24 46', 'M32 30 C36 36 28 40 32 48', 'M40 28 C44 34 36 38 40 46'].map(d => duoStroke(d, '#b39ddb', 3)).join('')
         + batAt(32, 22, 1.05),
     // 分裂：一隻大蝙蝠，旁邊一閃金光，分出兩隻小蝙蝠
+    // 叼走：蝙蝠用腳爪抓著一隻小怪往右上飛走，身後一道虛線從左下的落點拉過來
+    batCarry: duoStroke('M4 60 C14 54 24 44 30 36', '#b39ddb', 2.4)
+        + foe(42, 38, 0.48) + `<path d="M38 26 L36 20 M46 26 L48 20" stroke-width="2.6"/>` + batAt(42, 16, 0.95),
     batSplit: batAt(22, 36, 1) + batAt(50, 16, 0.5) + batAt(51, 50, 0.5)
         + `<path d="M36 29 C39 24 41 22 44 21 M36 41 C39 46 41 48 44 49" stroke="#d1c4e9" stroke-width="2.4" stroke-dasharray="2.5 3"/>`
         + `<path d="${starPath(38, 35, 7, 2.5, 4)}" fill="#ffe082" stroke-width="1.8"/>`,
