@@ -128,11 +128,15 @@ function migrateMetaTable(m) {
 // 第 18／28 波、×2.3／×2.1 時亂挑祝福也有 4/14 通關。取兩者中間，再細的差距已經小於機器人一局一局的雜訊
 // 每個職業看到的怪一樣強：怪物的數字一律不看職業。職業之間的強弱差別只調主角那一側（走速、兵、招式、祝福），不准動怪物。
 // 數值照亡靈法師（成長全看卡片）「局外點滿＋專心選＋會閃才剛好過」量的；其他職業照設計原則重做時，去配合這條曲線
-export const MONSTER_ATK_RAMP = { from: 3, full: 16, mult: 1.945 };
-export const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 1.875 };
+// 攻擊 1.945 → 1.4、血量 1.875 → 1.6：卡片拿掉「每張都乘傷害、兵每張變壯、每張加血」之後，主角隨選卡長的那一截少了，
+// 局外不點平均從第 12～14 波掉到第 7.5～12.8 波（2026-12-07）
+export const MONSTER_ATK_RAMP = { from: 3, full: 16, mult: 1.4 };
+export const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 1.6 };
 // 怪物血量、攻擊整體再乘：每一波都乘，後期也有效（上面那條只管前中期）。
 // 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度。
-export const MONSTER_HP_MULT = 1.8, MONSTER_ATK_MULT = 1.85;
+// 1.8／1.85 → 1.45／1.5：卡片拿掉「兵每張變壯、每張乘傷害」之後，局外不點在第 6～13 波就倒（要 12～14），
+// 上面兩條曲線在這一段幾乎還沒長，動它們局外不點不會變（2026-12-07 量過兩輪）
+export const MONSTER_HP_MULT = 1.45, MONSTER_ATK_MULT = 1.5;
 // 支點加壓：跟局外的傷害、血量（might、mageHp 的 per）一起調，以「局外點滿」為支點：兩邊同比例加大，點滿的人跟怪的差距不變，
 // 點得少的人變弱 —— 曲線變陡。沒有這條、局外每級 ×1.14／×1.16 時，刺客局外點一半就打到最後一隻首領（規範要第 18～21 波）。
 // 從畫面第 5 波（設計第 10 波）之後才加：前五波只有局內的卡在比，局外還拉不開差距，
@@ -147,7 +151,8 @@ export const BOSS_HP_PER_TIER = 0.25;
 // 局外點一半的人要在後半段跟不上（沒有的話點一半的機器人 3/3 通關，後一半的局外強化可有可無）；
 // 加在前中期的話，沒點局外的新手第一隻首領就倒（三分鐘就輸，贏不到第一場）。
 // 到畫面第 20 波就加滿（最後一隻首領不變）：加到第 25 波時，刺客局外點一半平均就打到第 23 波，難度全壓在最後一隻首領
-export const MONSTER_LATE_RAMP = { from: 30, full: 40, mult: 0.7 };
+// 0.7 → 0.35：同上（卡片的成長拿掉），局外點滿＋專心的局多半倒在第 16～24 波的一般怪
+export const MONSTER_LATE_RAMP = { from: 30, full: 40, mult: 0.35 };
 export function lateRamp(wave) {
     const R = MONSTER_LATE_RAMP;
     return 1 + R.mult * Math.min(1, Math.max(0, (designWave(wave) - R.from) / (R.full - R.from)));
