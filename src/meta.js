@@ -200,16 +200,9 @@ export function metaMult(id) {
     if (!META_UPGRADES[id].compound) throw new Error(`${id} 是加法的局外強化，用 metaVal`);
     return (1 + META_UPGRADES[id].per) ** metaLv(id);
 }
-// 主角的血量一律乘局外的「主角血量」與詛咒：開局的基礎血量、卡片加的血都一樣。
-// 卡片加血各職業各寫一處（刺客、戰士、武僧的流派、通用的不死之軀），寫成固定點數直接加的話吃不到局外：
-// 怪物攻擊照局外點滿的血量調（MONSTER_ATK_PIVOT），靠卡片加血的流派點滿反而越打越薄。加血一律走 growHeroMaxHp
+// 主角的血量一律乘局外的「主角血量」與詛咒
 export function heroHpScale() { return metaMult('mageHp') * runMods().mageHpMult; }
 export function heroHpGain(points) { return Math.round(points * heroHpScale()); }
-export function growHeroMaxHp(points) {
-    const p = gameState.player, gain = heroHpGain(points);
-    p.maxHealth += gain;
-    p.currentHealth += gain;
-}
 
 // ---------- 職業專精：每個職業自己的永久強化，等級各職業分開記，結晶跟通用強化共用 ----------
 // 同類遊戲（靈石倖存者）也是「共用天賦＋每個角色一小塊專屬」：強化的是那個職業自己的特色，
