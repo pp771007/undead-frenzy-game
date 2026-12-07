@@ -73,6 +73,9 @@ const BOSS_FINAL_PHASE = 3;
 const BOSS_PHASE_PACE = [1, 1.2, 1.4];
 // 彈幕每多一階段，彈速再快這麼多
 const BARRAGE_SPEED_PER_PHASE = 0.12;
+// 首領不吃控制：暈（含定身、石化、熊抱）、擊退都沒用，頭上跳「免疫」（同一隻每 IMMUNE_FX_GAP 秒最多跳一次，不然一群兵每一下都跳）。
+// 規則收在首領身上，卡片不寫「首領改成多挨傷害」這種另一套：一張祝福一個效果（docs/balance.md 第七節）
+const IMMUNE_FX_GAP = 1.5, IMMUNE_COLOR = '#CFD8DC';
 export class BossMonster extends Monster {
     get isBoss() { return true; }
     constructor(x, y, waveNumber, config) {
@@ -102,6 +105,14 @@ export class BossMonster extends Monster {
     }
     // 飛在天上時誰都打不到、也不會被當成目標（格子不收潛行中的單位）
     get stealthed() { return this.airborne; }
+    stun() { this.showImmune(); }
+    get knockVel() { return null; }
+    set knockVel(v) { if (v) this.showImmune(); }
+    showImmune() {
+        if (worldTime < (this.immuneFxUntil || 0)) return;
+        this.immuneFxUntil = worldTime + IMMUNE_FX_GAP;
+        spawnFloatText(this.pos.x, this.pos.y - this.radius - 14, '免疫', IMMUNE_COLOR, 13, 0.8);
+    }
     // 第二階段起多出新招；每一階段節奏都更快（換階段本身另外加攻擊與移速，見 nextPhase）
     get enraged() { return this.phase >= 2; }
     get pace() { return BOSS_PHASE_PACE[Math.min(this.phase, BOSS_PHASE_PACE.length) - 1]; }
