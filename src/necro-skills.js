@@ -1,4 +1,4 @@
-// 亡靈法師的技能：倒戈與附身、冥鏈、魂彈分裂、冥火骨兵、哀魂新星、法師魂彈與魂火骷髏；飛行彈
+// 亡靈法師的技能：倒戈與附身、冥鏈、魂彈分裂、哀魂新星、法師魂彈與魂火骷髏；飛行彈
 import { GHOST_PATH } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
@@ -7,12 +7,12 @@ import { ctx, inView, spriteCache, spriteOnce } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GhostfireEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
+import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
 import { SkeletonWarrior, Wraith, castSoulVolley } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -684,12 +684,6 @@ export function drawNovaRange(ctx) {
     ctx.restore();
 }
 
-// ---------- 雙流派「冥火骨兵」：怨靈光環裡的骷髏每一擊炸出冥火 ----------
-export function ghostfireBurst(pos, dmg) {
-    const rSq = GHOSTFIRE_RADIUS * GHOSTFIRE_RADIUS;
-    monsterGrid.forEachInRadius(pos, GHOSTFIRE_RADIUS, m => { if (m.isAlive && distanceSq(m.pos, pos) <= rSq) m.takeDamage(dmg); });
-    if (inView(pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new GhostfireEffect(pos));
-}
 // ---------- 雙流派「哀魂新星」：放新星時每隻怨靈也炸開一圈 ----------
 export function wailingNova(dmg) {
     for (const w of gameState.summons) {

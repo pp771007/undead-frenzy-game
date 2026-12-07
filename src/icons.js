@@ -1177,8 +1177,10 @@ Object.assign(ICON_BODIES, {
         + [10, 16].map(d => duoStroke(`M${32 - d - 4} 18 Q${32 - d - 9} 28 ${32 - d - 4} 38`, '#b2ebf2', 2.4) + duoStroke(`M${32 + d + 4} 18 Q${32 + d + 9} 28 ${32 + d + 4} 38`, '#b2ebf2', 2.4)).join('')
         + foe(8, 52, 0.26) + foe(56, 52, 0.26)
         + `<path d="M15 50 L20 48 M15 55 L20 55" stroke="#b2ebf2" stroke-width="1.8"/><path d="M49 50 L44 48 M49 55 L44 55" stroke="#b2ebf2" stroke-width="1.8"/>`,
-    // 冥火骨兵（骷髏＋怨靈）：骷髏頭燒著怨靈青色的火
-    ghostfireBones: flameAt(32, 30, 1.05, '#4db6ac', '#e0f2f1') + skullAt(32, 42, 0.55, '#26a69a'),
+    // 怨骨（骷髏＋怨靈）：骷髏頭站在一圈怨靈青的光環上，一隻小怨靈從頭頂冒出來（光環是實心發亮的，殘魂那圈是虛線）
+    grudgeBones: `<ellipse cx="32" cy="50" rx="29" ry="11" fill="#4db6ac" fill-opacity="0.75" stroke-width="3"/><ellipse cx="32" cy="50" rx="18" ry="6" fill="#b2dfdb" fill-opacity="0.8" stroke="none"/>`
+        + `<path d="${GHOST_PATH}" fill="#b2dfdb" transform="translate(30 -2) scale(0.4)" stroke-width="7"/><circle cx="40" cy="9" r="1.4" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="44" cy="9" r="1.4" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + skullAt(28, 34, 0.62),
     // 舉盾（骷髏流派）：骨頭色的圓盾，一圈鉚釘，正中間嵌一顆骷髏頭（堅甲是灰藍色的鳶形盾，盾怒是鐵灰圓盾冒火，死靈術的骨盾是繞圈的骨頭鳶形盾）
     boneShield: `<circle cx="32" cy="32" r="27" fill="#c9b78f"/><circle cx="32" cy="32" r="20" fill="#efe6cc" stroke-width="3"/>`
         + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + Math.PI / 8; return `<circle cx="${(32 + Math.cos(a) * 23.5).toFixed(1)}" cy="${(32 + Math.sin(a) * 23.5).toFixed(1)}" r="2.3" fill="#7a6644" stroke="none"/>`; }).join('')

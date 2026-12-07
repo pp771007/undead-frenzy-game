@@ -8,7 +8,7 @@ import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { ensureMusicPlaying } from './app.js';
 import { flashUltChip, updateUI } from './hud.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
+import { SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { detonateBonePiles } from './corpse.js';
 import { wailingNova } from './necro-skills.js';
 import { classDef } from './classes.js';
@@ -16,7 +16,6 @@ import { NOVA_CHAIN_PER_KILL, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, SOUL_SHOCK_RAD
 import { getNovaCooldown, getNovaDamage, novaRadius, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { TEXT_OUTLINE, addShake } from './canvas-text.js';
-import { getGlowSprite } from './sprites.js';
 
 const NOVA_EFFECT_COLORS = { fill: '156, 39, 176', stroke: '225, 190, 231' };
 // 爆裂魔眼：眼魔的彈炸開時，爆炸點「睜開」一隻金色的眼睛（杏仁形眼眶＋直立瞳孔），外面一圈震波擴到爆炸範圍再淡掉。
@@ -226,27 +225,6 @@ export const BOLT_BLAST_RADIUS = 28, BOLT_BOUNCE_RANGE = 90;
 // 被削弱的怪（刺客傳說「枕邊匕首」）攻擊力少這麼多
 export const MONSTER_WEAKEN = 0.25;
 export const PULSE_EFFECT_COLORS = { fill: '77, 182, 172', stroke: '178, 223, 219' };
-// 雙流派「冥火骨兵」的冥火：三道怨靈青色的火舌從打中的地方竄起、往上飄散（我方特效不用紅）
-const GHOSTFIRE_COLOR = '#4DB6AC', GHOSTFIRE_CORE = '#E0F2F1';
-export class GhostfireEffect extends TimedEffect {
-    constructor(pos) { super({ x: pos.x, y: pos.y }, 0.4); this.seed = Math.random() * 6; }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos;
-        ctx.save();
-        ctx.globalAlpha = (1 - k) * 0.9;
-        ctx.drawImage(getGlowSprite(GHOSTFIRE_COLOR), x - 18, y - 22, 36, 36);
-        for (let i = 0; i < 3; i++) {
-            const ox = (i - 1) * 8 + Math.sin(this.seed + i) * 2, h = (10 + 6 * (i === 1)) * (0.6 + k), top = y - h - k * 10;
-            ctx.beginPath();
-            ctx.moveTo(x + ox - 4, y); ctx.quadraticCurveTo(x + ox - 5, y - h * 0.5, x + ox, top); ctx.quadraticCurveTo(x + ox + 5, y - h * 0.5, x + ox + 4, y); ctx.closePath();
-            ctx.fillStyle = GHOSTFIRE_COLOR; ctx.fill();
-            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2; ctx.stroke();
-        }
-        ctx.fillStyle = GHOSTFIRE_CORE;
-        ctx.beginPath(); ctx.ellipse(x, y - 3, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-    }
-}
 export const REVIVE_EFFECT_COLORS = { fill: '255, 213, 79', stroke: '255, 236, 179' };
 
 const NOVA_EFFECT_EASE = 3;
