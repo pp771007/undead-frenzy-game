@@ -436,8 +436,10 @@ export const ICON_BODIES = {
         + burrAt(15, 30, 0.95) + burrAt(32, 17, 1.05) + burrAt(49, 30, 0.95) + duoStroke('M56 46 L56 58 M50 52 L62 52', '#81c784', 3),
     // 疾播：一串荊棘種子排成一列飛，後面拖著風
     seedRate: duoStroke('M2 22 L12 22 M2 32 L10 32 M2 42 L12 42', '#dcedc8', 2.5) + burrAt(20, 32, 0.62) + burrAt(34, 32, 0.8) + burrAt(51, 32, 1.05),
-    // 尖刺：一顆特大的荊棘種子，背後一圈淡綠的衝擊光芒（種子變大、變痛）
-    seedPower: `<path d="${starPath(32, 32, 31, 23, 12)}" fill="#689f38"/>` + burrAt(32, 32, 1.65),
+    // 刺花：一朵五瓣淡綠的花（花心是荊棘種球），一圈米白的彎刺從花朝外射出去
+    thornBloom: `<g transform="translate(32 32) scale(1.4) translate(-32 -34)">` + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * 45 + 22.5; return `<g transform="rotate(${a} 32 34)"><path d="M54 34 C48 32.5 44 32 40 31 C41.5 33 41.5 35 40 37 C44 36 48 35.5 54 34 Z" fill="#f1ead6" stroke-width="1.8"/></g>`; }).join('')
+        + [0, 1, 2, 3, 4].map(i => `<g transform="rotate(${i * 72 - 90} 32 34)"><path d="M32 34 C38 26 46 28 48 34 C46 40 38 42 32 34 Z" fill="#c5e1a5" stroke-width="2.2"/><path d="M36 34 L44 34" stroke="#8bc34a" stroke-width="1.6"/></g>`).join('')
+        + burrAt(32, 34, 0.7) + '</g>',
     // 彈種：種子砸中一隻怪、彈起來再砸下一隻
     seedBounce: foe(18, 46, 0.42) + foe(42, 46, 0.42)
         + `<path d="M4 8 Q14 8 18 36 Q28 6 40 36" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/>`

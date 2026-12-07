@@ -34,7 +34,7 @@ const DRUID = {
     baseHealth: 80,
     moveSpeed: 100,
     // 普攻「荊棘種子」：丟向射程內最近的怪，落地在 radius 內造成傷害、纏住小怪（緩速 root、rootTime 秒）
-    // 成長全看卡片：種子傷害不跟著波數長，只靠荒野的尖刺。彈種每一彈飛 bounceFlight 秒、拋 bounceArc 高
+    // 成長全看卡片：種子傷害不跟著波數長，靠荒野的撒種、疾播、彈種、刺花疊起來（顆數 × 落地次數 × 刺）。彈種每一彈飛 bounceFlight 秒、拋 bounceArc 高
     seed: { interval: 1.1, range: 190, radius: 32, damage: 8, root: 0.85, rootTime: 1.0, flight: 0.45, arc: 40, bounceFlight: 0.3, bounceArc: 22 },
     // 橡樹與野獸每活 growEvery 秒長大一階（最多 3 階），每階血量、攻擊 +stageBonus
     growEvery: 20, maxStage: 3, stageBonus: 0.3,
@@ -98,8 +98,10 @@ const FEST_IMBOLC_BEAST = 0.02, FEST_IMBOLC_HERO = 0.006;
 const FEST_BELTANE_DMG = 0.35;
 const FEST_HARVEST_SOULS = 0.3;
 
-// 尖刺：每張種子畫大幾成（看得出變痛）
-const SEED_POWER_SCALE = 0.12;
+// 刺花：每顆種子落地（彈種彈出去的也算）開一朵刺花，朝四周平均射出 base 根刺（每多一張多 per 根），
+// 每根飛 speed、最遠 range，扎中第一隻怪（種子傷害 × share；種子剛砸到的那幾隻不扎，刺是往外打旁邊的）。換掉「尖刺」（種子傷害 +%）
+const THORN_BLOOM = { base: 4, per: 2, speed: 380, range: 100, hit: 6, share: 1, bloom: 0.4 };
+function thornBloomCount() { return THORN_BLOOM.base + Math.max(0, bl('thornBloom') - 1) * THORN_BLOOM.per; }
 // 聖林每張卡的成長照「紮根」給：橡樹自己長回血（林木自癒）、樹冠變大（橡實掉得更遠，停在林子外施法的首領也砸得到）、
 // 站在橡樹旁的德魯伊受傷變少（樹皮護身）。專心的林子砍不倒、德魯伊守在林子裡撐得住，亂拿幾張的照樣被砍光。
 // 沒有這些時點滿專心聖林 2/8：第 20 波以後整片林子被砍光或德魯伊（不加血的 400 血）被打死，要不然最終首領站在林子外一滴血都沒掉
@@ -220,8 +222,8 @@ Object.assign(BLESSINGS, {
     seedRoot: { school: 'wild', name: '纏根', max: 4, per: 0.3, desc: b => `種子纏住怪的時間 +${b.per} 秒` },
     seedCount: { school: 'wild', name: '撒種', max: 4, per: 1, desc: b => `每次多丟 ${b.per} 顆種子` },
     seedRate: { school: 'wild', name: '疾播', max: 4, per: 0.1, desc: b => `丟種子的間隔 -${pct(b.per)}` },
-    // 尖刺：荒野的核心傷害（種子不跟著波數長），種子跟著變大顆。換掉「鑽甲」（只削首領護甲的卡）
-    seedPower: { school: 'wild', name: '尖刺', compound: true, max: 4, per: 0.6, desc: b => `種子傷害 +${pct(b.per)}，種子變大顆` },
+    thornBloom: { school: 'wild', name: '刺花', max: 4, per: THORN_BLOOM.per, desc: b => bl('thornBloom') ? `刺花多射 ${b.per} 根刺` : `種子落地開一朵刺花，朝四周射出 ${THORN_BLOOM.base} 根刺`,
+        totalDesc: () => `種子落地開一朵刺花，朝四周射出 ${thornBloomCount()} 根刺` },
     seedBounce: { school: 'wild', name: '彈種', max: 4, per: 1, desc: b => `種子落地後再彈向旁邊 ${b.per} 隻怪` },
     goldenSickle: { school: 'grove', name: '金鐮', legendary: true, max: 1, per: 0.1, desc: b => `每波第 3 階的橡樹結出槲寄生，撿到回 ${pct(b.per)} 血、全軍狂暴` },
     yggdrasil: { school: 'grove', name: '世界樹', legendary: true, max: 1, per: 1, desc: () => '最老的那棵橡樹不會死：倒下時在你腳邊重新長成樹苗' },
@@ -530,7 +532,7 @@ function druidUpdate(dt) {
 }
 
 // ---------- 普攻：荊棘種子；化身時改成拍擊 ----------
-function seedDamage() { return DRUID.seed.damage * (1 + blessVal('seedPower')); }
+function seedDamage() { return DRUID.seed.damage; }
 function seedRadius() { return DRUID.seed.radius; }
 const seedTargets = [];
 function druidAttack(p, dt) {
@@ -600,6 +602,7 @@ class SeedEffect extends TimedEffect {
             if (!(m instanceof BossMonster)) { m.applySlow(S.root, rootTime); m.rootedUntil = worldTime + rootTime; }
         });
         if (this.bounces > 0) this.bounce(first);
+        if (bl('thornBloom')) gameState.visualEffects.push(new ThornBloomEffect(this.to, this.dmg * THORN_BLOOM.share, this.radius));
         if (rareLv('wild') >= 1) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
         spawnParticles(this.to.x, this.to.y, '#9CCC65', 6, 50, 0.4, 2);
     }
@@ -626,10 +629,7 @@ class SeedEffect extends TimedEffect {
             ctx.strokeStyle = '#9CCC65'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.ellipse(this.to.x, this.to.y, this.radius * k, this.radius * 0.6 * k, 0, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
-            const s = 1 + SEED_POWER_SCALE * bl('seedPower');
-            ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-            drawShaped('thornSeed', 0, 0, 0, this.from.x);
-            ctx.restore();
+            drawShaped('thornSeed', x, y, 0, this.from.x);
             return;
         }
         // 落地：藤蔓從地面竄出來再縮回去
@@ -644,6 +644,66 @@ class SeedEffect extends TimedEffect {
             ctx.quadraticCurveTo(this.to.x + Math.cos(a + 0.6) * r * 0.6, this.to.y + Math.sin(a + 0.6) * r * 0.6 - 6, this.to.x + Math.cos(a) * r, this.to.y + Math.sin(a) * r * 0.6);
             ctx.stroke();
         }
+        ctx.restore();
+    }
+}
+
+// 刺花：落點綻開一朵五瓣淡綠的花（花心是帶刺的種球），同時一圈米白的彎刺往外飛，各自扎中第一隻碰到的怪
+SHAPE_SPRITES.bloomThorn = {
+    len: 12, wid: 6,
+    draw(g) {
+        g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+        g.fillStyle = BRAMBLE_THORN;
+        g.beginPath(); g.moveTo(6, 0); g.quadraticCurveTo(0, -1.2, -5, -2.6); g.quadraticCurveTo(-3.6, 0.4, -5, 2.4); g.quadraticCurveTo(0, 1.4, 6, 0); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = BRAMBLE_VINE;
+        g.beginPath(); g.ellipse(-4.4, 0, 1.6, 2.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    },
+};
+const BLOOM_PETAL = '#C5E1A5', BLOOM_PETAL_EDGE = '#8BC34A', BLOOM_PETALS = 5, BLOOM_SIZE = 16;
+class ThornBloomEffect extends TimedEffect {
+    constructor(pos, dmg, seedRadius) {
+        const T = THORN_BLOOM;
+        super(pos, Math.max(T.bloom, T.range / T.speed));
+        const n = thornBloomCount(), spin = Math.random() * Math.PI * 2;
+        this.dmg = dmg; this.spin = spin;
+        this.skip = new Set();
+        monsterGrid.forEachInRadius(pos, seedRadius, m => { if (distanceSq(m.pos, pos) <= seedRadius * seedRadius) this.skip.add(m); });
+        this.thorns = Array.from({ length: n }, (_, i) => { const a = spin + i / n * Math.PI * 2; return { x: pos.x, y: pos.y, dx: Math.cos(a), dy: Math.sin(a), a, live: true }; });
+    }
+    update(dt) {
+        super.update(dt);
+        const T = THORN_BLOOM, step = T.speed * dt, flown = (this.duration - this.life) * T.speed;
+        for (const t of this.thorns) {
+            if (!t.live) continue;
+            t.x += t.dx * step; t.y += t.dy * step;
+            if (flown > T.range) { t.live = false; continue; }
+            let hit = null;
+            monsterGrid.forEachInRadius(t, T.hit + 20, m => { if (!hit && m.isAlive && !m.stealthed && !this.skip.has(m) && distanceSq(m.pos, t) <= (m.radius + T.hit) ** 2) hit = m; });
+            if (!hit) continue;
+            hit.takeDamage(this.dmg);
+            t.live = false;
+            if (inView(t)) spawnParticles(t.x, t.y, BRAMBLE_THORN, 2, 40, 0.2, 1.5);
+        }
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const age = this.duration - this.life, open = Math.min(1, age / (THORN_BLOOM.bloom * 0.4)), fade = Math.min(1, this.life / (this.duration * 0.4));
+        const { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.lineWidth = 1.3; ctx.strokeStyle = SHAPE_OUTLINE;
+        for (let i = 0; i < BLOOM_PETALS; i++) {
+            const a = this.spin + i / BLOOM_PETALS * Math.PI * 2, r = BLOOM_SIZE * open;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(1, 0.62);
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(r * 0.6, -r * 0.55, r, 0); ctx.quadraticCurveTo(r * 0.6, r * 0.55, 0, 0);
+            ctx.fillStyle = BLOOM_PETAL; ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(r * 0.2, 0); ctx.lineTo(r * 0.75, 0); ctx.strokeStyle = BLOOM_PETAL_EDGE; ctx.lineWidth = 1; ctx.stroke();
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.3;
+            ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+        drawShaped('thornSeed', x, y, 0, x);
+        for (const t of this.thorns) if (t.live) drawShaped('bloomThorn', t.x, t.y, t.a, x);
         ctx.restore();
     }
 }
