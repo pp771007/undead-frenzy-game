@@ -22,7 +22,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult, unitCardMult } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthFlat, schoolGrowthMult } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -649,9 +649,9 @@ function bearSwipe(p, dt) {
     const d = druidState(), B = DRUID.bearForm;
     d.swipeT -= dt;
     if (d.swipeT > 0) return;
-    // 化身就是德魯伊自己變成熊：拍擊跟熊一樣吃巨熊卡的攻擊成長（unitCardMult），不跟著波數長
+    // 化身就是德魯伊自己變成熊：拍擊跟熊一樣吃蠻力，不跟著波數長
     const R = bearFormRadius(), rSq = R * R;
-    const dmg = B.damage * unitCardMult('Bear') * (1 + blessVal('bearBrute'));
+    const dmg = B.damage * (1 + blessVal('bearBrute'));
     let any = false;
     monsterGrid.forEachInRadius(p.pos, R, m => {
         if (!m.isAlive || distanceSq(m.pos, p.pos) > rSq) return;
@@ -1245,8 +1245,8 @@ class SacredOak extends SummonUnit {
         super.computeStats();
         const k = 1 + (this.stage || 0) * DRUID.stageBonus;
         this.maxHealth = Math.round(this.maxHealth * k);
-        // 橡樹本身不打人（baseAttack 0）：這是落橡、樹人用的攻擊力，跟血量一樣吃聖林卡的成長
-        this.attack = this.config.treantAttack * (1 + this.level * this.config.upgradeBonus) * k * unitCardMult('SacredOak');
+        // 橡樹本身不打人（baseAttack 0）：這是落橡、樹人用的攻擊力
+        this.attack = this.config.treantAttack * (1 + this.level * this.config.upgradeBonus) * k;
         // 樹苗小、長大才高聳；樹人換成會走的那張圖
         this.drawScale = 0.55 + 0.17 * (this.stage || 0);
         const img = images[this.treant ? 'druid_treant' : 'sacred_oak'];

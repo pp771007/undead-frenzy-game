@@ -22,7 +22,7 @@ import { beamTo } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints, schoolShare, unitCardMult } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints, schoolShare } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -1479,7 +1479,7 @@ function moonBeam(o) {
 function startStampede(p) {
     const e = elfState(), left = Math.random() < 0.5;
     const y0 = p.pos.y + randomInRange(-60, 60), x0 = p.pos.x + (left ? -1 : 1) * (view.cssW / view.zoom / 2 + 60);
-    const dmg = STAMPEDE_DAMAGE * unitCardMult('Companion');
+    const dmg = STAMPEDE_DAMAGE;
     for (let i = 0; i < deerCount(); i++) e.deer.push({ x: x0 - (left ? 1 : -1) * i * 26, y: y0 + randomInRange(-STAMPEDE_WIDTH / 2, STAMPEDE_WIDTH / 2), vx: (left ? 1 : -1) * STAMPEDE_SPEED, dist: 0, dmg, hit: new Set() });
 }
 function updateStampede(dt) {

@@ -24,7 +24,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, classDef, getMoveVector, getProjectileFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints, unitCardMult } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -74,7 +74,7 @@ OPTIONAL_ART.soldier_spear = 'soldier_spear.webp';
 OPTIONAL_ART.soldier_crossbow = 'soldier_crossbow.webp';
 
 // 士兵的設定：欄位跟骷髏一樣（SummonUnit 會讀 wander*、targetSearchRadius 這些），rank 決定排在陣型第幾段。
-// 成長全看卡片：士兵不跟著主角升級（level 一直是 0），強弱只看那個流派疊了幾張（unitCardMult）與老兵星星
+// 成長全看卡片：士兵不跟著主角升級（level 一直是 0），拿那派的卡只多兵、不變壯，變強靠祝福的效果與老兵星星
 const SOLDIER_COMMON = {
     radius: 11, imgScaleMultiplier: 3.2, moveSpeed: 85, upgradeBonus: 0,
     targetSearchRadius: 150, returnDistance: 30, avoidanceRadius: 14, avoidanceForce: 100, playerAvoidanceForce: 40,
@@ -1187,7 +1187,7 @@ function fireBallista(p, w) {
     }
     w.ballistaAim = bestA;
     w.ballistaFiredAt = worldTime;
-    const dmg = CONFIG.crossbowman.baseAttack * unitCardMult('Crossbowman') * BALLISTA.mult;
+    const dmg = CONFIG.crossbowman.baseAttack * BALLISTA.mult;
     addShot({ x: at.x + Math.cos(bestA) * 16, y: at.y + Math.sin(bestA) * 16, dx: Math.cos(bestA), dy: Math.sin(bestA), speed: BALLISTA.speed, range: BALLISTA.length, width: BALLISTA.width, dmg, sprite: 'ballistaBolt', owner: null });
     if (inView(at)) spawnParticles(at.x, at.y, '#D7CCC8', 8, 70, 0.4, 3);
     addShake(2);
