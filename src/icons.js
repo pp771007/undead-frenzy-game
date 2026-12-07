@@ -1376,13 +1376,16 @@ Object.assign(ICON_BODIES, {
     tigerRoar: [-1, 1].map(k => duoStroke(`M${32 + k * 25} 14 L${32 + k * 29} 20 L${32 + k * 26} 26 L${32 + k * 30} 32 L${32 + k * 26} 38 L${32 + k * 29} 44`, '#ffcc80', 2.6)
             + duoStroke(`M${32 + k * 29} 8 L${32 + k * 32} 13 M${32 + k * 32} 48 L${32 + k * 29} 53`, '#ffcc80', 2)).join('')
         + tigerHead(32, 33, 0.66),
-    // 硬功：練成鐵的拳頭往下砸進地面，地面裂開、碎石彈起來
-    guardPower: `<path d="M4 54 L60 54" stroke-width="5"/><path d="M4 54 L60 54" stroke="#8d6e63" stroke-width="2.5"/>`
-        + `<path d="${starPath(32, 52, 11, 4.5, 8)}" fill="#ffe0b2" stroke-width="2"/>`
-        + `<path d="M14 56 L8 62 M50 56 L56 62 M32 58 L32 63" stroke-width="2.6"/>`
-        + `<path d="M8 40 L13 36 L15 42 Z M52 36 L58 38 L55 43 Z M18 30 L21 27 L23 31 Z" fill="#a1887f" stroke-width="1.8"/>`
-        + `<g transform="rotate(180 32 24)">${fistAt(32, 24, 0.72, 1, '#bcaaa4')}</g>`
-        + `<path d="M20 12 L44 12" stroke-width="7"/><path d="M20 12 L44 12" stroke="#6d4c41" stroke-width="4"/>` + shine(24, 20, 2.6, 4.5, 10),
+    // 震腳：武僧一條腿（橘褲管、白綁腿）重重踩下去，黑布鞋白鞋底，底下的地面裂開、兩邊塵土往外推，兩隻小怪被震得彈起來
+    stomp: `<path d="M4 50 L60 50" stroke-width="5"/><path d="M4 50 L60 50" stroke="#8d6e63" stroke-width="2.5"/>`
+        + `<path d="M24 54 L18 62 M40 54 L46 62 M32 55 L32 63" stroke-width="2.6"/>`
+        + `<path d="M4 46 C8 38 13 36 17 40 M60 46 C56 38 51 36 47 40" stroke-width="6"/><path d="M4 46 C8 38 13 36 17 40 M60 46 C56 38 51 36 47 40" stroke="#d7ccc8" stroke-width="3"/>`
+        + duoStroke('M15 4 L15 16 M49 4 L49 16', '#d7ccc8', 2)
+        + `<path d="M21 0 L41 0 L39 22 L25 22 Z" fill="#ffa726"/>`
+        + `<path d="M25 22 L39 22 L38 34 L26 34 Z" fill="#fff3e0"/><path d="M25.5 26 L38.5 24 M25.8 30 L38.2 28" stroke-width="1.8"/>`
+        + `<path d="M25 34 L38 34 C46 34 52 37 52 42 L52 45 L20 45 L20 39 C20 36 22 34 25 34 Z" fill="#4e342e"/>${shine(42, 37, 3, 1.4, 15)}`
+        + `<path d="M20 45 L52 45 L52 48 L20 48 Z" fill="#efebe9" stroke-width="2"/>`
+        + foe(8, 24, 0.26) + foe(56, 24, 0.26),
     // 旋風腿：竹青殘影從腰下往右側踢出一條腿（腿尖一隻大布鞋），身後一道繞了大半圈的弧光，左上右下兩隻小怪被踢中
     imageKick: whirlArc(30, 42, 25, 120, 345, '#f1f8e9', 4) + monkTint(26, 36, 1.3, 0.9)
         + duoStroke('M30 50 L50 45', IMAGE_ROBE, 6)
