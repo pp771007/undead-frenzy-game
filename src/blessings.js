@@ -32,8 +32,9 @@ export function soulRotMult() { return SOUL_ROT.base + SOUL_ROT.per * Math.max(0
 // 那隻眼每幾秒朝 range 內最近的另一隻怪射一發（眼魔一發的幾成）
 export const PARASITE_EYE = { time: 2, every: 0.9, range: 170, share: 0.6 };
 export function parasiteEyeTime() { return PARASITE_EYE.time + Math.max(0, bl('parasiteEye') - 1) * BLESSINGS.parasiteEye.per; }
-// 破綻凝視：被眼魔打中後幾秒內骷髏打牠比較痛
-export const WEAK_GAZE_TIME = 3;
+// 灼視（眼魔）：被眼魔打中的怪燒幾秒（第一層），之後每層多幾秒；每秒燒眼魔攻擊的幾成，每 tick 秒跳一次。再被打中只把時間補滿、不疊
+export const EYE_BURN = { time: 2, dps: 0.35, tick: 0.5 };
+export function eyeBurnTime() { return EYE_BURN.time + Math.max(0, bl('eyeBurn') - 1) * BLESSINGS.eyeBurn.per; }
 // 挑釁（骷髏）：砍中的怪幾秒內只追那隻骷髏（第一層），之後每層多幾秒。遠程怪也一樣：被挑釁的血瞳不再射法師
 export const BONE_TAUNT = { base: 1, per: 0.5 };
 export function boneTauntTime() { const lv = bl('boneTaunt'); return lv ? BONE_TAUNT.base + BONE_TAUNT.per * (lv - 1) : 0; }
@@ -86,8 +87,9 @@ export const BLESSINGS = {
         totalDesc: () => `被眼魔打中的怪睜開寄生眼 ${parasiteEyeTime()} 秒` },
     // 第一張學會爆炸，之後每張爆炸傷害與範圍一起長（見 eyeBlastRadius）
     eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 5, per: 0.3, desc: b => bl('eyeBlast') ? `眼魔的彈爆炸傷害 +${pct(b.per)}，範圍變大` : `眼魔的彈命中時炸開，波及旁邊的怪（${pct(b.per)} 傷害）` },
-    // 破綻凝視：眼魔替骷髏標靶，兩個流派一起養有加成
-    weakGaze: { school: 'eye', name: '破綻凝視', max: 4, per: 0.12, desc: b => `被眼魔打中的怪 ${WEAK_GAZE_TIME} 秒內受到的骷髏傷害 +${pct(b.per)}` },
+    // 灼視：換掉「破綻凝視」（骷髏打眼魔射過的怪更痛：要兩種兵剛好打同一隻，玩家管不了，docs/balance.md 第七節）
+    eyeBurn: { school: 'eye', name: '灼視', max: 4, per: 1, desc: b => bl('eyeBurn') ? `多燒 ${b.per} 秒` : `被眼魔打中的怪燒起來 ${EYE_BURN.time} 秒`,
+        totalDesc: () => `被眼魔打中的怪燒 ${eyeBurnTime()} 秒` },
     // 石化凝視：被石化的怪罩上一層裂開的灰石殼
     stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
         totalDesc: () => `被眼魔打中 ${stoneGazeHits()} 發就石化 ${STONE_GAZE.time} 秒` },
@@ -102,7 +104,7 @@ export const BLESSINGS = {
     soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 5, per: 0.8, desc: b => `魂彈、新星傷害 +${pct(b.per)}，魂彈變大顆` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
     // 魂蝕：魂彈打首領這種硬怪的爆發。打同一隻越久越痛，連射越多疊得越快；
-    // 不做射速（之後的弓箭手靠射速），也不做「受到的傷害變高」（眼魔的破綻凝視就是那個）
+    // 不做射速（之後的弓箭手靠射速），也不做「受到的傷害變高」（兩種兵剛好打同一隻才有用，玩家管不了）
     soulRot: { school: 'mage', name: '魂蝕', max: 4, per: SOUL_ROT.per, desc: b => bl('soulRot') ? `魂蝕炸開的傷害多 ${b.per} 發魂彈` : `魂彈打中同一隻怪疊滿 ${SOUL_ROT.stacks} 層就炸開，打出 ${SOUL_ROT.base} 發魂彈的傷害`,
         totalDesc: () => `魂彈疊滿 ${SOUL_ROT.stacks} 層炸開，打出 ${soulRotMult()} 發魂彈的傷害` },
     // 骨盾：沒有大軍替你擋時的保命招。首領的招式扣的是最大血量的幾成，加血量擋不住；擋一下就是整下

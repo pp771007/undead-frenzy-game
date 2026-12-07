@@ -12,7 +12,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { SkeletonWarrior, Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -94,17 +94,35 @@ function drawPossessed(ctx, m) {
     ctx.beginPath(); ctx.ellipse(26, 27, 3, 4, 0, 0, Math.PI * 2); ctx.ellipse(38, 27, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 }
-// 破綻凝視：被眼魔盯上的怪頭上一隻小小的金色眼睛
-const GAZE_MARK_COLOR = '#FFD54F';
-function drawGazeMark(ctx, m) {
-    const left = m.gazedUntil - worldTime, x = m.pos.x, y = m.pos.y - m.imageHeight * 0.5 - 8;
+// ---------- 灼視（眼魔）：被眼魔打中的怪燒起來，身上竄著金色火苗 ----------
+export function igniteEye(m, eyeAttack) {
+    if (!(m.burnUntil > worldTime)) m.burnT = EYE_BURN.tick;
+    m.burnUntil = worldTime + eyeBurnTime();
+    m.burnDmg = Math.max(1, Math.round(eyeAttack * EYE_BURN.dps * EYE_BURN.tick));
+}
+function updateEyeBurns(dt) {
+    if (!bl('eyeBurn')) return;
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || !(m.burnUntil > worldTime)) continue;
+        if ((m.burnT -= dt) > 0) continue;
+        m.burnT += EYE_BURN.tick;
+        m.takeDamage(m.burnDmg);
+    }
+}
+// 三簇火苗沿著身體輪廓竄（高低、左右搖各自錯開），外焰金、內焰淡黃、深色描邊；快燒完時變小
+const EYE_FLAME = { fill: '#FFB300', core: '#FFF3C4', h: 11, w: 4.5, flicker: 14, spots: [[-0.4, 0.2, 0.8], [0.05, 0.3, 1], [0.38, 0.16, 0.85]] };
+function drawEyeBurn(ctx, m) {
+    const F = EYE_FLAME, left = m.burnUntil - worldTime, fade = Math.min(1, left / 0.4);
+    const bodyW = m.radius * 1.6, baseY = m.pos.y - m.imageHeight * 0.05;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, left / 0.5);
-    ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.quadraticCurveTo(x, y - 6, x + 7, y); ctx.quadraticCurveTo(x, y + 6, x - 7, y); ctx.closePath();
-    ctx.fillStyle = GAZE_MARK_COLOR; ctx.fill();
-    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = SHAPE_OUTLINE;
-    ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = SHAPE_OUTLINE;
+    F.spots.forEach(([dx, dy, s], i) => {
+        const wob = Math.sin(worldTime * F.flicker + i * 2.1 + (m.flameSeed ??= Math.random() * Math.PI * 2)), h = F.h * s * fade * (1 + wob * 0.18), w = F.w * s * fade;
+        const x = m.pos.x + dx * bodyW + wob * 1.2, y = baseY + dy * m.imageHeight;
+        const flame = (hh, ww) => { ctx.beginPath(); ctx.moveTo(x, y - hh); ctx.quadraticCurveTo(x + ww * 1.3, y - hh * 0.35, x + ww * 0.8, y); ctx.quadraticCurveTo(x, y + ww * 0.6, x - ww * 0.8, y); ctx.quadraticCurveTo(x - ww * 1.3, y - hh * 0.35, x, y - hh); ctx.closePath(); };
+        flame(h, w); ctx.fillStyle = F.fill; ctx.fill(); ctx.stroke();
+        flame(h * 0.55, w * 0.5); ctx.fillStyle = F.core; ctx.fill();
+    });
     ctx.restore();
 }
 // ---------- 寄生眼（眼魔）：被眼魔打中的怪身上睜開一隻金眼，替你朝身邊的怪開火 ----------
@@ -114,7 +132,12 @@ export function infestEye(m, eyeAttack) {
     m.parasiteUntil = worldTime + parasiteEyeTime();
     m.parasiteDmg = Math.round(eyeAttack * PARASITE_EYE.share);
 }
-export function updateParasiteEyes(dt) {
+// 眼魔的兩種附在怪身上的效果每格推進（職業的 update）
+export function updateEyeEffects(dt) {
+    updateEyeBurns(dt);
+    updateParasiteEyes(dt);
+}
+function updateParasiteEyes(dt) {
     if (!bl('parasiteEye')) return;
     const R = PARASITE_EYE.range, rSq = R * R;
     for (const m of gameState.monsters) {
@@ -291,7 +314,7 @@ export function drawNecroWorld(ctx) {
     drawWraithChains(ctx);
     if (bl('boneTaunt')) drawBoneTaunts(ctx);
     if (bl('stoneGaze')) for (const m of gameState.monsters) if (m.isAlive && m.stoneUntil > worldTime && inView(m.pos)) drawStoned(ctx, m);
-    if (bl('weakGaze')) for (const m of gameState.monsters) if (m.isAlive && m.gazedUntil > worldTime && inView(m.pos)) drawGazeMark(ctx, m);
+    if (bl('eyeBurn')) for (const m of gameState.monsters) if (m.isAlive && m.burnUntil > worldTime && inView(m.pos)) drawEyeBurn(ctx, m);
     if (bl('parasiteEye')) for (const m of gameState.monsters) if (m.isAlive && m.parasiteUntil > worldTime && inView(m.pos)) drawParasiteEye(ctx, m);
     if (bl('soulRot')) for (const m of gameState.monsters) if (m.isAlive && m.rot > 0 && inView(m.pos)) drawSoulRot(ctx, m);
     for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'possess' && inView(m.pos)) drawPossessed(ctx, m);
