@@ -47,8 +47,10 @@ export const SOUL_SEEK = { range: 260, share: 0.4, speed: 240, turn: 7, life: 2 
 // 殘魂（怨靈）：怨靈爆炸後光環在原地多留幾秒（第一層），之後每層多幾秒；照樣每秒緩速、扣光環的傷害
 export const LINGER_AURA = { time: 2, tick: 1 };
 export function lingerAuraTime() { return LINGER_AURA.time + Math.max(0, bl('lingerAura') - 1) * BLESSINGS.lingerAura.per; }
-// 冥渦（怨靈）：光環每跳一次，把圈裡的怪往怨靈拉，初速每層多少（拉的距離約初速 ÷ 摩擦 CONFIG.nova.knockbackFriction）
-export const WRAITH_VORTEX_PULL = 70;
+// 怨嚎（怨靈）：每幾秒尖嘯一次（第一層），之後每層少幾秒；把光環裡的怪往外推（初速，推的距離約初速 ÷ 摩擦 CONFIG.nova.knockbackFriction）。
+// 只往外推：往主角拉近的效果玩家躲不掉（docs/balance.md 第七節）
+export const WRAITH_WAIL = { every: 4, push: 260 };
+export function wraithWailEvery() { return WRAITH_WAIL.every - Math.max(0, bl('wraithWail') - 1) * BLESSINGS.wraithWail.per; }
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
 export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
 // 傳說「連環新星」：新星每炸死一隻怪，冷卻少幾秒
@@ -101,14 +103,15 @@ export const BLESSINGS = {
     // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（光環傷害）疊在一起
     lingerAura: { school: 'wraith', name: '殘魂', max: 5, per: 1, desc: b => bl('lingerAura') ? `光環多留 ${b.per} 秒` : `怨靈爆炸後，光環在原地多留 ${LINGER_AURA.time} 秒`,
         totalDesc: () => `怨靈爆炸後光環多留 ${lingerAuraTime()} 秒` },
-    // 怨域：光環範圍也是怨靈爆炸、冥鏈、冥渦的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
+    // 怨域：光環範圍也是怨靈爆炸、冥鏈、怨嚎的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
     wraithReach: { school: 'wraith', name: '怨域', max: 4, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
     frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => `怨靈光環每秒傷害 +${b.per}` },
     // 索魂：換掉「冥界加持」（光環裡的骷髏、眼魔更痛：要兵剛好站進光環，玩家管不了，docs/balance.md 第七節）
     soulSeek: { school: 'wraith', name: '索魂', max: 4, per: 1, desc: b => bl('soulSeek') ? `多放 ${b.per} 縷魂` : '怨靈的光環每跳一次，放出一縷魂飛去撞最近的怪',
         totalDesc: () => `光環每跳一次放出 ${bl('soulSeek')} 縷魂` },
-    // 冥渦：把怪拉進怨靈的光環、拉到骷髏的刀下，怨靈陣亡炸開時圈裡的怪更多（光環裡轉著三道往內捲的青色渦紋）
-    wraithVortex: { school: 'wraith', name: '冥渦', max: 3, per: WRAITH_VORTEX_PULL, desc: () => bl('wraithVortex') ? `拉力變成 ${bl('wraithVortex') + 1} 倍` : '怨靈光環把圈裡的怪往牠身上拉' },
+    // 怨嚎：換掉「冥渦」（把怪往怨靈拉：怨靈就在主角身邊，等於把怪拉向主角）
+    wraithWail: { school: 'wraith', name: '怨嚎', max: 3, per: 1, desc: b => bl('wraithWail') ? `尖嘯快 ${b.per} 秒` : `怨靈每 ${WRAITH_WAIL.every} 秒尖嘯一次，把光環裡的怪往外推`,
+        totalDesc: () => `怨靈每 ${wraithWailEvery()} 秒尖嘯一次` },
     // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠靈魂之刃長（不跟著波數長）
     soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 5, per: 0.8, desc: b => `魂彈、新星傷害 +${pct(b.per)}，魂彈變大顆` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
