@@ -260,7 +260,7 @@ const FURY_BOLT = { width: 8, reach: 1.15 }, FURY_BOLT_SPEED = 1.3;
 
 // ---------- 狂戰：衝進怪堆 ----------
 // 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退。狂戰的核心傷害：大劍不跟著卡長，打不打得動看這張
-const HEAVY_CHOP = { every: 3, mult: 3, multPer: 3, knock: 280 };
+const HEAVY_CHOP = { every: 3, mult: 3, multPer: 4.5, knock: 280 };
 // 戰吼：進入狂怒時，radius 內的怪嚇得腿軟 base 秒（之後每層 +1 秒）：原地發抖、不能動也不能打（首領不吃控制）。
 // 不做成「嚇跑」：狂怒是衝進怪堆砍的那幾秒，把怪推開等於把自己最強的時候浪費掉
 const WAR_CRY = { radius: 130, base: 2 };
