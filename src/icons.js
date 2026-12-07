@@ -783,10 +783,12 @@ export const ICON_BODIES = {
     // 氣功
     // 排山：一隻又寬又大的氣功掌，底下標著寬度
     qiWidth: qiPalm(33, 32, 0.88, 0) + duoStroke('M4 58 L60 58 M10 53 L4 58 L10 63 M54 53 L60 58 L54 63', '#ffd54f', 2.5),
-    // 真氣（氣功）：青色的掌往右推出一顆凝實的氣團，氣團的芯是白的，外面一圈氣芒
-    qiPower: `<path d="${starPath(44, 32, 19, 12, 10)}" fill="#26c6da" stroke-width="2.4"/>`
-        + `<circle cx="44" cy="32" r="11" fill="#80deea" stroke-width="2.4"/><circle cx="44" cy="32" r="6" fill="#ffffff" stroke="none"/>${shine(40, 28, 2.4, 1.6)}`
-        + qiPalm(16, 34, 0.56, 90) + cloudCurl(54, 8, 4.5, 0, 1) + cloudCurl(56, 56, 4.5, 0, -1),
+    // 聚氣：右邊兩隻被波打倒的小怪（翻白眼）身上各飄出一縷青色真氣，彎彎地飛回左邊打坐蓄氣的武僧，武僧身上一圈氣
+    qiGather: `<circle cx="16" cy="40" r="15" stroke="#80deea" stroke-width="2.6" stroke-dasharray="4 3"/>` + monkAt(16, 42, 1.1)
+        + [[50, 16, 'M44 18 C34 10 26 18 24 28'], [52, 48, 'M46 46 C38 54 30 52 27 46']].map(([x, y, d]) =>
+            `<g transform="translate(${x - 32 * 0.36} ${y - 30 * 0.36}) scale(0.36)"><path d="${GHOST_PATH}" fill="#9e9e9e" stroke-width="7"/><path d="M22 22 L29 29 M29 22 L22 29 M35 22 L42 29 M42 22 L35 29" stroke-width="6"/></g>`
+            + `<path d="${d}" stroke-width="7"/><path d="${d}" stroke="#80deea" stroke-width="3.5"/>`).join('')
+        + [[24, 28], [27, 46]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="#26c6da" stroke-width="1.8"/><circle cx="${x - 1}" cy="${y - 1}" r="1.6" fill="#ffffff" stroke="none"/>`).join(''),
     // 雙掌：兩隻張開的手掌往前推，各推出一道氣功波
     qiCount: `${[[16, 44], [42, 50]].map(([x, y]) => `<circle cx="${x + 1}" cy="${y - 27}" r="8.5" fill="#80deea"/><circle cx="${x + 1}" cy="${y - 27}" r="4" fill="#e0f7fa" stroke="none"/><path d="M${x - 9} ${y - 36} C${x - 4} ${y - 42} ${x + 6} ${y - 42} ${x + 11} ${y - 36}" stroke="#80deea" stroke-width="2.2"/><g transform="translate(${x} ${y})"><path d="M-8 10 L-8 -10 C-8 -12.5 -4.5 -12.5 -4.5 -10 L-4.5 -3 L-3.5 -13 C-3.5 -15.5 0 -15.5 0 -13 L0 -3 L1 -12 C1 -14.5 4.5 -14.5 4.5 -12 L4.5 -2 L5.5 -8 C5.5 -10.5 9 -10.5 9 -8 L9 4 C9 10 5 14 0 14 C-5 14 -8 12 -8 10 Z" fill="#ffcc80" stroke-width="2.4"/><path d="M-8 3 L-13 -2 C-14.5 -4 -12 -6 -10.5 -4.5 L-8 -2" fill="#ffcc80" stroke-width="2.2"/></g>`).join('')}`,
     // 蓄勁：腳下那面八卦，外環多亮出一截（多蓄一秒）

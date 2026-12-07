@@ -29,7 +29,7 @@ OPTIONAL_ART.monk = 'monk.webp';
 OPTIONAL_ART.arhat = 'arhat.webp';
 OPTIONAL_ART.staff_monk = 'staff_monk.webp';
 
-// 十三棍僧（傳說）：攻擊吃外功的核心成長（見 StaffMonk.attackTarget）
+// 十三棍僧（傳說）：每一棍吃連擊加成（見 StaffMonk.attackTarget）
 CONFIG.staffMonk = {
     type: 'StaffMonk', imageName: 'staff_monk', color: '#FFB74D', radius: 11, imgScaleMultiplier: 3.6,
     baseHealth: 80, baseAttack: 10, attackRange: 30, attackSpeed: 1.2, moveSpeed: 120, upgradeBonus: 0.15,
@@ -55,8 +55,6 @@ const MONK = {
 // 羅漢陣看陣裡圍了幾隻：每隻怪讓每一拳多 perFoe（硬功的走法是走進怪群，圍得越多打得越痛；
 // 不然陣的傷害跟站在空地放一樣，硬功局外不點只靠天生拳影撐前幾波）
 const ARHAT_CROWD = { perFoe: 0.12 };
-// 真氣拿了看得出來：打中時多噴幾點火星（每張幾點）
-const POWER_SPARKS = 2;
 // 連擊越高拳影越大：每 FIST_COMBO_STEP 下大一成，最多大 FIST_COMBO_MAX
 const FIST_COMBO_STEP = 50, FIST_COMBO_MAX = 0.6;
 // 拳影的顏色：主角的拳金橘（我方不用紅），殘影的拳是竹青色
@@ -122,6 +120,9 @@ const CHARGE = { delay: 0.2, max: 1.5, min: 0.3 };
 // push：打中的怪順著波推開的初速（× 蓄氣的威力）。專心氣功第 11～14 波被一群近戰圍死，波打得死前排卻擋不住後面湧上來的
 // damage：起步降到 0.6 之後局外不點專心氣功平均 10 波（站著蓄氣時被圍死），100 → 120
 const QI = { speed: 460, length: 240, width: 30, damage: 120, widthPerCharge: 0.35, spread: 0.3, push: 300 };
+// 聚氣：氣功波打倒的怪化成一縷真氣飛回武僧（speed），每縷替你蓄 per 秒的氣（每張多 per 秒）；
+// 正在蓄就直接加上去，走動中就先存著、一站定馬上補進去（最多存到蓄滿）。換掉「真氣」（氣功波傷害 +%）
+const QI_GATHER = { per: 0.15, speed: 300, accel: 600, catch: 12, trail: 7 };
 // 瞄準：拿最近 aimCandidates 隻怪的方向當候選，挑打得到最多隻的那一個
 const QI_AIM_CANDIDATES = 16;
 // 氣旋（稀有）：蓄氣時每 every 秒把 radius 內的怪彈開（knock）、吃氣功波 share 的傷害
@@ -184,8 +185,9 @@ Object.assign(BLESSINGS, {
     qiGuard: { school: 'qigong', name: '罡氣', max: 5, per: 0.06, desc: b => bl('qiGuard') ? `罡氣再多擋 ${pct(b.per)}` : `蓄氣時罩一層罡氣，受的傷少 ${pct(b.per)}，撞上來的怪被彈開`,
         totalDesc: () => `罡氣裡受的傷少 ${pct(blessVal('qiGuard'))}` },
     zenCharge: { school: 'qigong', name: '蓄勁', max: 4, per: 1, desc: b => `最多多蓄 ${b.per} 秒的氣，蓄滿的波更粗更痛` },
-    // 真氣：氣功的核心傷害（氣功波不跟著波數長）。換掉「吐納」（回的血看「氣功有幾張卡」，不是看這張自己）
-    qiPower: { school: 'qigong', name: '真氣', compound: true, max: 4, per: 0.6, desc: b => `氣功波傷害 +${pct(b.per)}` },
+    // 聚氣：一波打倒一排，下一波馬上蓄好（氣功＝站定蓄氣、一走動轟出去）
+    qiGather: { school: 'qigong', name: '聚氣', max: 4, per: QI_GATHER.per, desc: b => bl('qiGather') ? `每縷真氣多蓄 ${b.per} 秒` : `氣功波打倒的怪化成一縷真氣飛回來，替你蓄 ${b.per} 秒的氣`,
+        totalDesc: () => `每縷真氣替你蓄 ${+blessVal('qiGather').toFixed(2)} 秒的氣` },
     // ---- 傳說 ----
     dragonFist: { school: 'external', name: '龍拳', legendary: true, max: 1, per: DRAGON.every, desc: b => `每 ${b.per} 拳放出一條金龍往前衝，路上的怪全被打飛` },
     // 沒有手下的職業突然來一群助陣：打法整個變掉
@@ -212,7 +214,7 @@ CLASSES.monk = {
     // unlockOld：已經沒有的舊解鎖條件（連殺 1000），舊存檔靠它解鎖的照樣算數
     unlock: 'wave40', unlockOld: 'streak1000',
     // 成長全看卡片（同亡靈法師）：主角升級不加數值、招式不跟著波數長，每張卡只強化卡上寫的東西。
-    // 沒有兵：四個流派都是主角自己的招式，各是一張招式卡（硬功的是大招），之後每張那一派的核心傷害乘上去、再加一項看得見的成長
+    // 沒有兵：四個流派都是主角自己的招式，各是一張招式卡（硬功的是大招），之後每張卡加一個看得見的效果
     cardGrowth: true,
     cards: [], schools: ['external', 'hardstyle', 'lightfoot', 'qigong', 'soul'], ultSchool: 'hardstyle',
     schoolLearn: {
@@ -325,7 +327,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
-        fists: [], flying: [], images: [], imageDist: 0, stompDist: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0, flowT: 0,
+        fists: [], flying: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
@@ -339,7 +341,7 @@ function addCombo(n) {
     k.bestCombo = Math.max(k.bestCombo, k.combo);
     if (bl('tigerRoar') && Math.floor(k.combo / TIGER_ROAR_EVERY) > Math.floor(before / TIGER_ROAR_EVERY)) tigerRoar(gameState.player);
 }
-// 各流派的核心數字（各派的核心傷害卡乘上去）
+// 各流派的核心數字
 function fistDamage() { return MONK.fist.damage; }
 function flow() { return monkState().flowT / FLOW.time; }
 function fistRange() { return MONK.fist.range; }
@@ -358,7 +360,7 @@ function bulldozeReach() { return BULLDOZE.reach + BULLDOZE.reachPer * Math.max(
 function crushStunTime() { return CRUSH_STUN.base + CRUSH_STUN.per * Math.max(0, bl('crushStun') - 1); }
 function counterMult() { return COUNTER.base + Math.max(0, bl('counter') - 1); }
 function chargeMax() { return CHARGE.max + blessVal('zenCharge'); }
-function qiDamage() { return QI.damage * (1 + blessVal('qiPower')); }
+function qiDamage() { return QI.damage; }
 function qiLength() { return QI.length; }
 function isBoss(m) { return m instanceof BossMonster; }
 
@@ -390,6 +392,7 @@ function monkUpdate(dt) {
     updateBulldoze(p, moving);
     updateStomp(p);
     updateQiWaves(dt);
+    updateQiWisps(dt, p);
     k.lastX = p.pos.x; k.lastY = p.pos.y;
 }
 
@@ -843,7 +846,8 @@ function updateCharge(dt, p, moving) {
     if (!moving) {
         k.chargeT += dt;
         if (k.chargeT < CHARGE.delay) return;
-        k.charge = Math.min(chargeMax(), k.charge + dt);
+        k.charge = Math.min(chargeMax(), k.charge + dt + k.qiBank);
+        k.qiBank = 0;
         if (rareLv('qigong') >= 1) qiSwirl(dt, p);
         return;
     }
@@ -858,6 +862,29 @@ function releaseQi(p) {
     gameState.visualEffects.push(new QiReleaseEffect(p.pos, Math.atan2(dir.y, dir.x), c));
     addShake(2 + c * 1.5);
     Sfx.play('nova');
+}
+// 聚氣：真氣從倒下的地方飛回武僧，越飛越快；到了正在蓄就直接加，不然先存著
+function updateQiWisps(dt, p) {
+    const k = monkState(), G = QI_GATHER;
+    for (let i = k.qiWisps.length - 1; i >= 0; i--) {
+        const w = k.qiWisps[i], dx = p.pos.x - w.x, dy = p.pos.y - 8 - w.y, d = Math.hypot(dx, dy) || 1;
+        w.v += G.accel * dt;
+        const step = w.v * dt;
+        w.trail.unshift({ x: w.x, y: w.y });
+        if (w.trail.length > G.trail) w.trail.pop();
+        if (d <= G.catch + step) {
+            k.qiWisps.splice(i, 1);
+            const gain = blessVal('qiGather');
+            if (!k.moving && k.chargeT >= CHARGE.delay) k.charge = Math.min(chargeMax(), k.charge + gain);
+            else k.qiBank = Math.min(chargeMax(), k.qiBank + gain);
+            if (inView(p.pos)) spawnParticles(p.pos.x, p.pos.y - 8, QI_LIGHT, 4, 50, 0.3, 2);
+            continue;
+        }
+        // 先往外飄一點再拐回來：一縷一縷的，不是直線子彈
+        const curl = Math.max(0, 1 - w.t * 3) * w.side;
+        w.t += dt;
+        w.x += (dx / d - dy / d * curl) * step; w.y += (dy / d + dx / d * curl) * step;
+    }
 }
 // 朝怪最多的方向：拿最近幾隻怪的方向當候選，挑那條路上打得到最多隻的
 function qiAimDir(p) {
@@ -1974,6 +2001,7 @@ function drawMonkWorld(ctx) {
         else drawQiWave(ctx, q);
     }
     for (const f of k.flying) if (inView(f.m.pos)) drawLaunchStreak(ctx, f.m);
+    for (const w of k.qiWisps) if (inView(w)) drawQiWisp(ctx, w);
     const p = gameState.player;
     if (p && p.isAlive && bl('bulldoze') && k.moving) drawBullHead(ctx, k, p);
     for (const d of k.dragons) drawDragon(ctx, d);
@@ -2018,6 +2046,28 @@ function drawLaunchStreak(ctx, m) {
 }
 // 氣功波：一隻青色大手掌指尖朝前推過去（大小照波的寬度），身後兩道漸淡的掌影、兩條左右擺動的掌風
 const QI_PALM_SCALE = 1, QI_PALM_GHOSTS = [[0.5, 0.35], [1, 0.16]], QI_STREAM = { len: 2.2, segs: 10, sway: 0.13, wave: 7, speed: 18 };
+// 聚氣的一縷真氣：青色的氣團帶白芯，身後拖一條越來越細、越來越淡的氣尾
+function drawQiWisp(ctx, w) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    const pts = [w, ...w.trail];
+    for (const [c, extra] of [[SHAPE_OUTLINE, 3], [QI_COLOR, 0]]) {
+        for (let i = 1; i < pts.length; i++) {
+            const t = i / pts.length;
+            ctx.globalAlpha = 1 - t * 0.8;
+            ctx.strokeStyle = c; ctx.lineWidth = 6 * (1 - t) + 1 + extra;
+            ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+        }
+    }
+    ctx.globalAlpha = 0.7;
+    ctx.drawImage(getGlowSprite(QI_COLOR), w.x - 12, w.y - 12, 24, 24);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = QI_MID; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(w.x, w.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(w.x - 1, w.y - 1, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
 function drawQiWave(ctx, q) {
     if (!inView(q)) return;
     const a = Math.atan2(q.uy, q.ux), size = q.w * QI_PALM_SCALE;
@@ -2206,8 +2256,8 @@ function updateQiWaves(dt) {
             m.lastQiHit = true;
             m.takeDamage(q.dmg);
             addCombo(1);
-            if (bl('qiPower') && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, QI_LIGHT, POWER_SPARKS * bl('qiPower'), 70, 0.3, 2.5);
             if (m.isAlive) m.lastQiHit = false;
+            else if (bl('qiGather')) k.qiWisps.push({ x: m.pos.x, y: m.pos.y, v: QI_GATHER.speed, t: 0, side: Math.random() < 0.5 ? -1 : 1, trail: [] });
             // 轟出去：怪順著波的方向被推開（首領不吃控制，跳「免疫」）
             if (m.isAlive && q.push) m.knockVel = { x: q.ux * q.push, y: q.uy * q.push };
         });
