@@ -24,7 +24,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, classDef, getMoveVector, getProjectileFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, SUMMON_STAT_STEP, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, schoolPoints } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -187,15 +187,13 @@ SHAPE_SPRITES.reflectBolt = {
 const SPEAR_PIERCE_RADIUS = 28;
 
 // ---------- 盾牆：站定 ----------
-// 盾擊：每 every 秒（之後每層 ×(1 - everyStep)）盾兵用盾撞面前的怪，傷害 = 攻擊 × mult、撞退、暈 stun 秒（首領暈不住，改成多挨 stun 秒份的傷害）
+// 盾擊：每 every 秒（之後每層 ×(1 - everyStep)）盾兵用盾撞面前的怪，傷害 = 攻擊 × mult、撞退、暈 stun 秒（首領不吃控制）
 const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 0.6 };
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
 const BLOCK = { base: 4, per: 1 };
-// 大盾（盾牆）：每層盾兵大幾成、擋血彈的範圍大幾成、受到的傷害少幾成
-const TOWER_SHIELD = { scalePer: 0.12, blockPer: 0.35, takenPer: 0.08 };
-// 戰意（狂戰）：每層狂怒多幾秒（怒氣累積寫在卡的 per）
-const RAGE_TIME_PER = 1.5;
-function berserkDuration() { return WARRIOR.berserkTime + RAGE_TIME_PER * bl('rageGain'); }
+// 大盾（盾牆）：每層盾兵大幾成（看得出換了大盾）、受到的傷害少幾成。一張一個效果：擋彈範圍不跟著長
+const TOWER_SHIELD = { scalePer: 0.12, takenPer: 0.12 };
+function berserkDuration() { return WARRIOR.berserkTime; }
 // 護主：戰士身邊 reach 內的盾兵替他擋下一擊，每個盾兵每 every 秒一次（每多一張少 everyPer 秒）。
 // 盾牆原本只護盾兵自己：局外點滿專心盾牆 10 局 4 局在第 19～24 波被繞過盾牆的史萊姆、腐屍連打幾下打死（一下一到四成血）。換掉「挑釁」（嘲諷範圍，純加數字）
 const GUARD = { reach: 90, every: 7, everyPer: 1.5 };
@@ -214,8 +212,8 @@ const AQUILA = { radius: 140, hp: 0.3 };
 const REFLECT = { mult: 5, speed: 520, range: 380, width: 12 };
 
 // ---------- 長槍方陣：推進 ----------
-// 拒馬：刺中的怪被頂退的速度（第一層，之後每層 +knockPer）；首領頂不動，改成多挨 bossShare 的傷害
-const BRACE = { knock: 220, knockPer: 70, bossShare: 0.3 };
+// 拒馬：刺中的怪被頂退的速度（第一層，之後每層 +knockPer）
+const BRACE = { knock: 220, knockPer: 70 };
 // 投槍：第一層每 every 秒、之後每層 ×(1 - everyStep)，朝刺不到、range 內最近的怪擲一根短槍（攻擊 × mult）
 const SPEAR_DODGE_MARGIN = 12;
 const THROW = { every: 4, everyStep: 0.2, range: 200, mult: 2, speed: 420, arc: 24 };
@@ -227,8 +225,8 @@ const ASSAULT = { every: 4, time: 0.32, speed: 360, mult: 2.5, knock: 260, hitPa
 const SPARTAN_SCALE = 1.3;
 
 // ---------- 弩陣：邊退邊射 ----------
-// 重弩：弩箭把怪擊退的速度（第一層，之後每層 +knockPer）；首領推不動，改成多挨 bossShare 的傷害
-const HEAVY_BOLT = { knock: 200, knockPer: 60, bossShare: 0.25 };
+// 重弩：弩箭把怪擊退的速度（第一層，之後每層 +knockPer）
+const HEAVY_BOLT = { knock: 200, knockPer: 60 };
 // 護衛射擊：離戰士這麼近的怪弩手先射；射倒時戰士回血（每層 per）
 const GUARD_SHOT_RADIUS = 80;
 // 箭雨（稀有）：每 every 秒射程內最密的一群（radius）被所有弩手齊射，每支 = 弩手攻擊總和 × share
@@ -244,11 +242,11 @@ const FURY_BOLT = { width: 8, reach: 1.15 }, FURY_BOLT_SPEED = 1.3;
 const SCORPIO = { time: 1, spearMult: 2 };
 
 // ---------- 狂戰：衝進怪堆 ----------
-// 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退
-const HEAVY_CHOP = { every: 3, mult: 3, multPer: 1, knock: 280 };
-// 戰吼：進入狂怒時，radius 內的怪嚇得腿軟 base 秒（之後每層 +1 秒）：原地發抖、不能動也不能打；首領不怕，改成挨 bossMult 刀大劍。
+// 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退。狂戰的核心傷害：大劍不跟著卡長，打不打得動看這張
+const HEAVY_CHOP = { every: 3, mult: 3, multPer: 3, knock: 280 };
+// 戰吼：進入狂怒時，radius 內的怪嚇得腿軟 base 秒（之後每層 +1 秒）：原地發抖、不能動也不能打（首領不吃控制）。
 // 不做成「嚇跑」：狂怒是衝進怪堆砍的那幾秒，把怪推開等於把自己最強的時候浪費掉
-const WAR_CRY = { radius: 130, base: 2, bossMult: 3 };
+const WAR_CRY = { radius: 130, base: 2 };
 // 連斬（稀有）：狂怒中大劍砍死怪，下一刀隔這麼久就砍
 const CHAIN_CUT_DELAY = 0.1;
 // 巨人之血（傳說）：狂怒時身體大幾倍、大劍範圍幾倍
@@ -262,49 +260,45 @@ Object.assign(SCHOOLS, {
     crossbow: { name: '弩陣', img: 'soldier_crossbow.webp', color: '#BCAAA4', rareFx: [{ name: '箭雨', desc: `每 ${ARROW_RAIN.every} 秒弩手對最密的一群怪齊射` }] },
     berserk: { name: '狂戰', icon: 'rage', color: '#FFAB40', rareFx: [{ name: '連斬', desc: '狂怒中大劍每砍死怪，馬上再砍一刀' }] },
 });
-Object.assign(GROWTH_KINDS, {
-    swordPower: { compound: true, text: () => `大劍傷害 +${pct(SUMMON_STAT_STEP)}` },
-    swingRate: { text: v => `揮劍速度 +${pct(v)}` },
-});
 Object.assign(BLESSINGS, {
     // ---- 盾牆：站定，盾兵擋在前面 ----
     wallGuard: { school: 'shieldwall', name: '護主', max: 4, per: GUARD.everyPer, desc: b => bl('wallGuard') ? `每個盾兵擋的間隔少 ${b.per} 秒`
-        : `你身邊的盾兵衝到你面前擋下打過來的一擊（每個盾兵每 ${GUARD.every} 秒一次，首領的招式擋不住）`,
+        : `身邊的盾兵每 ${GUARD.every} 秒衝到你面前擋下一擊`,
         totalDesc: () => `你身邊的盾兵替你擋下一擊，每個盾兵每 ${guardEvery()} 秒一次` },
     wallSpikes: { school: 'shieldwall', name: '尖刺盾', max: 4, per: 0.25, desc: b => `盾兵把近戰傷害的 ${pct(b.per)} 反彈回去` },
-    shieldBash: { school: 'shieldwall', name: '盾擊', max: 5, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞面前的怪：撞退、暈 ${BASH.stun} 秒（首領改成多挨傷害）`,
+    shieldBash: { school: 'shieldwall', name: '盾擊', max: 5, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞暈面前的怪`,
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
     ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
         totalDesc: () => `盾兵每 ${blockEvery()} 秒格擋一次攻擊` },
-    // 大盾：盾兵整隻變大（看得出換了一面大盾），血瞳的彈更容易被擋下
-    towerShield: { school: 'shieldwall', name: '大盾', max: 4, per: TOWER_SHIELD.takenPer, desc: b => `盾兵變大、擋彈範圍 +${pct(TOWER_SHIELD.blockPer)}、受到的傷害 -${pct(b.per)}` },
+    // 大盾：盾兵整隻變大，看得出換了一面大盾
+    towerShield: { school: 'shieldwall', name: '大盾', max: 4, per: TOWER_SHIELD.takenPer, desc: b => `盾兵換上大盾，受到的傷害 -${pct(b.per)}` },
     // ---- 長槍方陣：迎上去推進 ----
     phalanxCover: { school: 'phalanx', name: '並肩', max: 4, per: 0.035, desc: b => bl('phalanxCover') ? `身邊每個長槍兵再讓受傷少 ${pct(b.per)}` : `你身邊每有 1 個長槍兵，你和身邊的長槍兵受傷少 ${pct(b.per)}` },
-    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.knockPer, desc: () => bl('spearBrace') ? '刺中的怪被頂得更遠' : '長槍兵刺中的怪被頂退（首領改成多挨傷害）',
+    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.knockPer, desc: () => bl('spearBrace') ? '刺中的怪被頂得更遠' : '長槍兵刺中的怪被頂退',
         totalDesc: () => '長槍兵刺中的怪被頂退' },
     spearSweep: { school: 'phalanx', name: '掃槍', max: 4, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
-    // 挺進：推進的節奏 —— 往前走時長槍出得快，停下來就回到原本的速度
-    spearAdvance: { school: 'phalanx', name: '挺進', max: 4, per: 0.2, desc: b => `你走動時，長槍兵出槍快 ${pct(b.per)}` },
+    // 挺進：推進的節奏 —— 往前走時長槍出得快，停下來就回到原本的速度。長槍方陣的核心傷害（兵拿卡不會變壯）
+    spearAdvance: { school: 'phalanx', name: '挺進', compound: true, max: 4, per: 0.35, desc: b => `你走動時，長槍兵出槍快 ${pct(b.per)}` },
     spearThrow: { school: 'phalanx', name: '投槍', max: 4, per: THROW.everyStep, desc: b => bl('spearThrow') ? `投槍更頻繁（間隔 -${pct(b.per)}）` : `長槍兵每 ${THROW.every} 秒朝刺不到的怪擲一根短槍（${THROW.mult} 倍傷害）`,
         totalDesc: () => `長槍兵每 ${roundTo1(throwEvery())} 秒朝刺不到的怪擲一根短槍` },
     // ---- 弩陣：邊退邊射（陣型面向你走的方向，往後退時弩手就在最靠近怪的那一排） ----
     bowVolley: { school: 'crossbow', name: '連弩', max: 2, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
-    bowReload: { school: 'crossbow', name: '快速裝填', max: 6, per: 0.2, desc: b => `弩手攻速 +${pct(b.per)}` },
+    // 弩陣的核心傷害（兵拿卡不會變壯）
+    bowReload: { school: 'crossbow', name: '快速裝填', compound: true, max: 6, per: 0.2, desc: b => `弩手攻速 +${pct(b.per)}` },
     bowRange: { school: 'crossbow', name: '遠射', max: 4, per: 0.2, desc: b => `弩手射程 +${pct(b.per)}` },
-    bowPower: { school: 'crossbow', name: '重弩', max: 4, per: HEAVY_BOLT.knockPer, desc: () => bl('bowPower') ? '弩箭把怪推得更遠' : '弩箭把怪往後推（首領改成多挨傷害）',
+    bowPower: { school: 'crossbow', name: '重弩', max: 4, per: HEAVY_BOLT.knockPer, desc: () => bl('bowPower') ? '弩箭把怪推得更遠' : '弩箭把怪往後推',
         totalDesc: () => '弩箭把怪往後推' },
     guardShot: { school: 'crossbow', name: '護衛射擊', max: 4, per: 0.01, desc: b => bl('guardShot') ? `射倒時多回 ${pct(b.per)} 血` : `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血`,
         totalDesc: b => `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血` },
     // ---- 狂戰：衝進怪堆（招式卡是狂怒） ----
-    // 一派 5 種（SCHOOL_KINDS）：原本的「血怒」（狂怒多幾秒）併進來
-    rageGain: { school: 'berserk', name: '戰意', max: 4, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}，狂怒多 ${RAGE_TIME_PER} 秒` },
+    rageGain: { school: 'berserk', name: '戰意', max: 4, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}` },
     rageCleave: { school: 'berserk', name: '巨劍', max: 5, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
     // 鐵甲以前是天生的（常駐受傷 ×0.65、看不到）：特性要做成卡（平衡規範第六節第 7 條），換掉只加一點砍殺回血的「嗜血」
-    ironHide: { school: 'berserk', name: '鐵甲', icon: 'plateArmor', max: 3, per: IRON_HIDE.per, desc: b => `穿上板甲：你受到的傷害 -${pct(b.per)}，被打中時甲上迸出火星`,
+    ironHide: { school: 'berserk', name: '鐵甲', icon: 'plateArmor', max: 3, per: IRON_HIDE.per, desc: b => `穿上板甲：受到的傷害 -${pct(b.per)}`,
         totalDesc: () => `受到的傷害 -${pct(blessVal('ironHide'))}` },
-    heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${HEAVY_CHOP.mult} 倍傷害、把怪劈退`,
+    heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈，${HEAVY_CHOP.mult} 倍傷害`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
-    warCry: { school: 'berserk', name: '戰吼', max: 3, per: 1, desc: b => bl('warCry') ? `怪多腿軟 ${b.per} 秒` : `狂怒時大吼一聲，身邊的怪嚇得腿軟 ${WAR_CRY.base} 秒、不能動也不能打（首領改成挨三刀）`,
+    warCry: { school: 'berserk', name: '戰吼', max: 3, per: 1, desc: b => bl('warCry') ? `怪多腿軟 ${b.per} 秒` : `狂怒時大吼一聲，身邊的怪嚇得腿軟 ${WAR_CRY.base} 秒`,
         totalDesc: () => `狂怒時大吼，身邊的怪腿軟 ${warCryTime()} 秒` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
@@ -338,7 +332,7 @@ function heavyChopMult() { return HEAVY_CHOP.mult + HEAVY_CHOP.multPer * Math.ma
 function warCryTime() { return WAR_CRY.base + BLESSINGS.warCry.per * Math.max(0, bl('warCry') - 1); }
 function braceKnock() { return BRACE.knock + BRACE.knockPer * Math.max(0, bl('spearBrace') - 1); }
 function heavyBoltKnock() { return HEAVY_BOLT.knock + HEAVY_BOLT.knockPer * Math.max(0, bl('bowPower') - 1); }
-function swordDamage() { return WARRIOR.swingDamage * schoolGrowthMult('swordPower'); }
+function swordDamage() { return WARRIOR.swingDamage; }
 
 // 戰士專屬成就的門檻
 const WAR_ACHV = { veterans: 10, noLossWave: 10, javelinKills: 50, soloWave: 15 };
@@ -364,9 +358,6 @@ CLASSES.warrior = {
     schoolLearn: {
         berserk: { name: '狂怒', icon: 'rage', text: `受傷、砍怪累積怒氣，滿了狂怒 ${WARRIOR.berserkTime} 秒：大劍整圈砍、受傷 -${pct(1 - WARRIOR.berserkTaken)}，之後虛脫 ${WARRIOR.exhaustTime} 秒` },
     },
-    // 狂戰練的是戰士自己：大劍傷害乘上去、揮得更快、最大血量加上去（升級不加血，要走狂戰才厚得起來）。
-    // 只乘傷害的話打最終首領要七八分鐘：沒有兵的一派單體輸出全靠這把劍
-    schoolGrowth: { berserk: { swordPower: true, swingRate: 0.08, maxHp: 25 } },
     hero: { imageName: 'warrior', baseHealth: WARRIOR.baseHealth, moveSpeed: WARRIOR.moveSpeed },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -425,7 +416,7 @@ CLASSES.warrior = {
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
-        const r = WARRIOR.boltBlockRadius * (1 + TOWER_SHIELD.blockPer * bl('towerShield')), rSq = r * r;
+        const r = WARRIOR.boltBlockRadius, rSq = r * r;
         summonGrid.forEachInRadius(b.pos, r, s => {
             if (!blocker && s.isAlive && s instanceof Shieldman && !s.resting && distanceSq(s.pos, b.pos) <= rSq) blocker = s;
         });
@@ -490,7 +481,7 @@ function troopCount() { return classDef().cards.reduce((n, t) => n + gameState.u
 function isBoss(m) { return m instanceof BossMonster; }
 // 護主：離戰士最近、這一下擋得動的盾兵衝過來擋
 function guardHero(p, src) {
-    if (!bl('wallGuard') || isBoss(src)) return false;
+    if (!bl('wallGuard')) return false;
     let best = null, bd = GUARD.reach * GUARD.reach;
     for (const s of gameState.summons) {
         if (!s.isAlive || !(s instanceof Shieldman) || s.resting || (s.guardReadyAt || 0) > worldTime) continue;
@@ -532,17 +523,11 @@ function drawPhalanxCover(ctx, p) {
     ctx.restore();
 }
 function turtleTaken() { return rareLv('shieldwall') >= 1 && warState().still ? TURTLE.taken : 1; }
-// 被撞、被頂、被推：首領推不動，那股勁改成多挨 share 倍的傷害（不然那張卡打首領是空的）
-function shove(m, dx, dy, speed, hit, bossShare) {
+// 被撞、被頂、被推（首領不吃控制，見 bosses.js 的 showImmune）
+function shove(m, dx, dy, speed) {
     if (!m.isAlive) return;
-    if (isBoss(m)) { if (bossShare > 0) m.takeDamage(hit * bossShare); return; }
     const d = Math.hypot(dx, dy) || 1;
     m.knockVel = { x: dx / d * speed, y: dy / d * speed };
-}
-function stunMonster(m, t, hit) {
-    if (!m.isAlive) return;
-    if (isBoss(m)) { m.takeDamage(hit * t); return; }
-    m.stun(t);
 }
 // 雙流派「盾怒」：盾兵擋下一下，一顆橘色怒火從盾飛回戰士身上
 function shieldFury(s) {
@@ -656,7 +641,7 @@ function warriorUpdate(dt) {
 // ---------- 戰士本人：大劍橫掃 ----------
 function warriorSwing(p, dt) {
     const w = warState(), rage = w.berserkT > 0;
-    w.swingT -= dt * (rage ? WARRIOR.berserkSwingRate : w.exhaustT > 0 ? WARRIOR.exhaustSwingRate : 1) * schoolGrowthMult('swingRate');
+    w.swingT -= dt * (rage ? WARRIOR.berserkSwingRate : w.exhaustT > 0 ? WARRIOR.exhaustSwingRate : 1);
     if (w.swingT > 0) return;
     const range = WARRIOR.swingRange * (rage ? WARRIOR.berserkRange : 1) * (1 + blessVal('rageCleave')) * (rage && bl('giantBlood') ? GIANT.range : 1);
     // 狂怒時整圈都砍；平常只砍面向前方
@@ -678,7 +663,7 @@ function warriorSwing(p, dt) {
     for (const m of hits) {
         m.takeDamage(dmg);
         if (!m.isAlive) kills++;
-        else if (chop) shove(m, m.pos.x - p.pos.x, m.pos.y - p.pos.y, HEAVY_CHOP.knock, 0, 0);
+        else if (chop) shove(m, m.pos.x - p.pos.x, m.pos.y - p.pos.y, HEAVY_CHOP.knock);
     }
     // 大劍親手砍死的怪回血：站最前線又沒有波間回血，戰士要靠打下去撐住
     if (kills > 0 && p.currentHealth < p.maxHealth) {
@@ -702,12 +687,12 @@ function warriorSwing(p, dt) {
     }
     Sfx.play('hit');
 }
-// 戰吼：進入狂怒時身邊的怪嚇得腿軟；首領不怕，改成挨幾刀大劍
+// 戰吼：進入狂怒時身邊的怪嚇得腿軟（首領不吃控制）
 function warCry(p) {
     const w = warState(), t = warCryTime(), R = WAR_CRY.radius;
     monsterGrid.forEachInRadius(p.pos, R + 20, m => {
         if (!m.isAlive || distanceSq(m.pos, p.pos) > (R + m.radius) * (R + m.radius)) return;
-        if (isBoss(m)) { m.takeDamage(swordDamage() * WAR_CRY.bossMult); return; }
+        if (isBoss(m)) { m.showImmune(); return; }
         const cur = w.feared.find(f => f.m === m);
         if (cur) cur.until = Math.max(cur.until, worldTime + t);
         else w.feared.push({ m, until: worldTime + t });
@@ -872,8 +857,8 @@ class Soldier extends SummonUnit {
         const hit = this.attack * BASH.mult;
         t.takeDamage(hit);
         this.onHit(t);
-        shove(t, t.pos.x - this.pos.x, t.pos.y - this.pos.y, BASH.knock, 0, 0);
-        stunMonster(t, BASH.stun, hit);
+        shove(t, t.pos.x - this.pos.x, t.pos.y - this.pos.y, BASH.knock);
+        if (t.isAlive) t.stun(BASH.stun);
         if (inView(this.pos)) gameState.visualEffects.push(new ShieldBashEffect(this, t.pos));
     }
     // 投槍：刺不到的怪就擲一根短槍過去，落地才扣血。投得到首領就先投首領（同弩兵）：
@@ -959,7 +944,7 @@ class Soldier extends SummonUnit {
             this.onHit(t);
             let reachEnd = t.pos;
             if (c.type === 'Spearman') {
-                if (bl('spearBrace')) shove(t, t.pos.x - this.pos.x, t.pos.y - this.pos.y, braceKnock(), dmg, BRACE.bossShare);
+                if (bl('spearBrace')) shove(t, t.pos.x - this.pos.x, t.pos.y - this.pos.y, braceKnock());
                 const pierce = bl('spearSweep');
                 if (pierce > 0) {
                     // 掃槍：順著刺的方向再串起後面的怪
@@ -984,7 +969,7 @@ class Soldier extends SummonUnit {
     onHit(m) {
         const crossbow = this.config.type === 'Crossbowman';
         if (crossbow && m.isAlive) {
-            if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock(), this.attack, HEAVY_BOLT.bossShare);
+            if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock());
             if (bl('scorpio')) pinMonster(m);
         }
         if (m.isAlive) return;
