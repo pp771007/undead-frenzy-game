@@ -13,7 +13,6 @@ import { monsterGrid, summonGrid } from './spatial.js';
 import { inView, view } from './view.js';
 import { distanceSq, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
-import { hudTop } from './render.js';
 import { updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
@@ -1160,44 +1159,12 @@ class KinBurstEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 白天一層淡淡的暖光、黑夜一層藍黑（血月是深紫：整個畫面泛紅會跟低血量的紅暈搞混）。整個畫面一次 fillRect，不影響效能
+// 白天一層淡淡的暖光、黑夜一層藍黑（血月是深紫：整個畫面泛紅會跟低血量的紅暈搞混）。整個畫面一次 fillRect，不影響效能。
+// 血月不另外畫一顆大月亮：畫在畫面上方會擋住走位、整片發光刺眼（試玩回報）；血月還在不在看主角旁的小月亮圖示
 function drawVampSky(ctx) {
     const v = vampState();
     ctx.fillStyle = v.moonT > 0 ? 'rgba(45, 10, 90, 0.26)' : v.night ? 'rgba(10, 6, 40, 0.24)' : 'rgba(255, 196, 110, 0.07)';
     ctx.fillRect(0, 0, view.cssW, view.cssH);
-    if (v.moonT > 0) drawBloodMoon(ctx, v);
 }
-// 血月：畫面右上方升起一輪巨大的夜紫色月亮，背後幾道慢慢轉的紫光，快結束時淡掉（我方大招不用紅，見專案 CLAUDE.md）
-const MOON_R = 46, MOON_RISE = 0.7, MOON_FADE = 1, MOON_RAYS = 9, MOON_BATS = 12;
-const MOON_LIGHT = '#D1C4E9', MOON_DARK = VAMP_ATTACK_DARK, MOON_CRATER = 'rgba(40, 20, 90, 0.25)', MOON_RAY = 'rgba(179, 157, 219, 0.1)';
-const MOON_CRATERS = [[-0.35, -0.2, 0.2], [0.28, 0.18, 0.26], [0.08, -0.48, 0.1], [-0.22, 0.42, 0.13], [0.45, -0.25, 0.08], [-0.55, 0.15, 0.07]];
-function drawBloodMoon(ctx, v) {
-    const since = VAMPIRE.bloodMoon.duration - v.moonT;
-    const rise = Math.min(1, Math.max(0, since) / MOON_RISE), ease = 1 - (1 - rise) * (1 - rise);
-    const alpha = Math.min(1, v.moonT / MOON_FADE) * ease;
-    const cx = view.cssW * 0.72, cy = hudTop + 110 - (1 - ease) * 80;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    // 光芒
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(worldTime * 0.15);
-    ctx.fillStyle = MOON_RAY;
-    for (let i = 0; i < MOON_RAYS; i++) {
-        ctx.rotate(Math.PI * 2 / MOON_RAYS);
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-14, -MOON_R * 4.5); ctx.lineTo(14, -MOON_R * 4.5); ctx.closePath(); ctx.fill();
-    }
-    ctx.restore();
-    ctx.globalAlpha = alpha * (0.75 + 0.25 * Math.sin(worldTime * 2));
-    const gs = MOON_R * 5;
-    ctx.drawImage(getGlowSprite(VAMP_ATTACK_COLOR), cx - gs / 2, cy - gs / 2, gs, gs);
-    ctx.globalAlpha = alpha;
-    const g = ctx.createRadialGradient(cx - MOON_R * 0.3, cy - MOON_R * 0.3, MOON_R * 0.1, cx, cy, MOON_R);
-    g.addColorStop(0, MOON_LIGHT);
-    g.addColorStop(1, MOON_DARK);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(cx, cy, MOON_R, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = MOON_CRATER;
-    for (const [x, y, r] of MOON_CRATERS) { ctx.beginPath(); ctx.arc(cx + x * MOON_R, cy + y * MOON_R, r * MOON_R, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-}
+// 血月降臨時四散飛出幾隻蝙蝠
+const MOON_BATS = 12;
