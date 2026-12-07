@@ -13,14 +13,16 @@ import { classMeta } from './meta.js';
 // ---------- 祝福（每 3 波 / 首領波三選一，可疊層）；圖示名稱 = 祝福 id（icons.js） ----------
 export const CLEAVE_RADIUS = 35;
 // 選了就看得到的變化：橫掃第二層起每層刀光（波及範圍）大多少、爆裂魔眼第二層起每層爆炸範圍大幾成、靈魂之刃每層魂彈大幾成
-const CLEAVE_RADIUS_PER = 8, EYE_BLAST_RADIUS_STEP = 0.12, SOUL_BLADE_SCALE = 0.1;
+const CLEAVE_RADIUS_PER = 8, EYE_BLAST_RADIUS_STEP = 0.12;
 export function cleaveRadius() { return CLEAVE_RADIUS + CLEAVE_RADIUS_PER * Math.max(0, bl('cleave') - 1); }
 // 擲骨（骷髏）：每砍幾刀擲一根骨頭（第一層），之後每層少砍一刀；只擲給至少 minDist 外、range 內的怪（貼身那隻刀就砍得到）；
 // 骨頭是骷髏一刀的幾倍、飛幾秒、拋多高
 export const BONE_THROW = { every: 6, range: 240, minDist: 70, mult: 1.5, flight: 0.45, arc: 46 };
 export function boneThrowEvery() { return BONE_THROW.every - Math.max(0, bl('boneThrow') - 1); }
 export function eyeBlastRadiusMult() { return 1 + EYE_BLAST_RADIUS_STEP * Math.max(0, bl('eyeBlast') - 1); }
-export function soulBoltScale() { return 1 + SOUL_BLADE_SCALE * bl('soulBlade'); }
+// 留魂（死靈術）：法師每走 step 距離，原地留下一個魂影，替法師射魂彈幾秒（第一層），之後每層多幾秒
+export const SOUL_ECHO = { step: 110, time: 2 };
+export function soulEchoTime() { return SOUL_ECHO.time + Math.max(0, bl('soulEcho') - 1) * BLESSINGS.soulEcho.per; }
 // 傳說「噬魂」：魂彈每打中一隻回最大血量的幾成；「大軍無疆」：兵種數量上限乘幾倍
 export const SOUL_LEECH_HP = 0.01, ARMY_BOUNDLESS_MULT = 2;
 // 骨盾（死靈術）：碎掉的盾幾秒長回一面
@@ -112,8 +114,10 @@ export const BLESSINGS = {
     // 怨嚎：換掉「冥渦」（把怪往怨靈拉：怨靈就在主角身邊，等於把怪拉向主角）
     wraithWail: { school: 'wraith', name: '怨嚎', max: 3, per: 1, desc: b => bl('wraithWail') ? `尖嘯快 ${b.per} 秒` : `怨靈每 ${WRAITH_WAIL.every} 秒尖嘯一次，把光環裡的怪往外推`,
         totalDesc: () => `怨靈每 ${wraithWailEvery()} 秒尖嘯一次` },
-    // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈只靠靈魂之刃長（不跟著波數長）
-    soulBlade: { school: 'mage', name: '靈魂之刃', compound: true, max: 5, per: 0.8, desc: b => `魂彈、新星傷害 +${pct(b.per)}，魂彈變大顆` },
+    // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈與新星的傷害固定（不跟著波數長），變強靠效果疊效果
+    // 留魂：換掉「靈魂之刃」（魂彈、新星傷害 +X%，docs/balance.md 第七節）。走位越多、魂影越多；魂影射的是同一輪魂彈（連射、魂蝕、魂彈分裂都有）
+    soulEcho: { school: 'mage', name: '留魂', max: 5, per: 1, desc: b => bl('soulEcho') ? `魂影多留 ${b.per} 秒` : `法師每走一段路，原地留下魂影，替你射魂彈 ${SOUL_ECHO.time} 秒`,
+        totalDesc: () => `魂影替你射魂彈 ${soulEchoTime()} 秒` },
     soulVolley: { school: 'mage', name: '靈魂連射', max: 4, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
     // 魂蝕：魂彈打首領這種硬怪的爆發。打同一隻越久越痛，連射越多疊得越快；
     // 不做射速（之後的弓箭手靠射速），也不做「受到的傷害變高」（兩種兵剛好打同一隻才有用，玩家管不了）

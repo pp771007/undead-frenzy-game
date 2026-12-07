@@ -9,10 +9,10 @@ import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from '.
 import { Sfx } from './sfx.js';
 import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, GhostfireEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
-import { SkeletonWarrior, Wraith } from './units.js';
+import { SkeletonWarrior, Wraith, castSoulVolley } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -133,11 +133,73 @@ export function infestEye(m, eyeAttack) {
     m.parasiteUntil = worldTime + parasiteEyeTime();
     m.parasiteDmg = Math.round(eyeAttack * PARASITE_EYE.share);
 }
-// 亡靈法師的持續效果每格推進（職業的 update）：眼魔附在怪身上的兩種、怨靈留下的殘魂
+// 亡靈法師的持續效果每格推進（職業的 update）：眼魔附在怪身上的兩種、怨靈留下的殘魂、法師的魂影
 export function updateNecroEffects(dt) {
     updateEyeBurns(dt);
     updateParasiteEyes(dt);
     updateLingerAuras(dt);
+    updateSoulEchoes(dt);
+}
+// 新的一局：場上留著的東西清掉（職業的 reset）
+export function clearNecroEffects() {
+    lingerAuras = [];
+    soulEchoes = []; echoWalk = 0; echoLast = null;
+}
+// ---------- 留魂（死靈術）：法師每走一段路，原地留下一個魂影，替法師射魂彈幾秒 ----------
+// 魂影是法師本人的樣子染成靈魂青、半透明、上下飄；射的時候杖頭亮一下（跟法師一樣）。計時從亂數起跳，不會跟法師同一格齊射
+let soulEchoes = [], echoWalk = 0, echoLast = null;
+const ECHO_DRAW = { alpha: 0.6, tint: 'rgba(127, 240, 240, 0.42)', bob: 2.5, bobSpeed: 3, fadeIn: 0.2, fadeOut: 0.4, glow: 26, wispEvery: 0.25 };
+function updateSoulEchoes(dt) {
+    const p = gameState.player;
+    if (p && bl('soulEcho')) {
+        if (echoLast) echoWalk += Math.hypot(p.pos.x - echoLast.x, p.pos.y - echoLast.y);
+        echoLast = { x: p.pos.x, y: p.pos.y };
+        if (echoWalk >= SOUL_ECHO.step) {
+            echoWalk = 0;
+            soulEchoes.push({ pos: { ...p.pos }, face: p.facingDirection, w: p.imageWidth, h: p.imageHeight, born: worldTime, until: worldTime + soulEchoTime(),
+                boltT: Math.random() * CONFIG.player.boltInterval, glow: 0, wispT: 0, seed: Math.random() * Math.PI * 2 });
+        }
+    }
+    if (!soulEchoes.length) return;
+    soulEchoes = soulEchoes.filter(e => e.until > worldTime);
+    for (const e of soulEchoes) {
+        e.glow = Math.max(0, e.glow - dt * CAST_GLOW_DECAY);
+        if ((e.wispT -= dt) <= 0 && inView(e.pos)) {
+            e.wispT = ECHO_DRAW.wispEvery;
+            spawnParticles(e.pos.x + (Math.random() - 0.5) * e.w * 0.5, e.pos.y + e.h * 0.3, SOUL_BOLT_GLOW, 1, 14, 0.7, 2);
+        }
+        if ((e.boltT -= dt) > 0) continue;
+        if (castSoulVolley(e.pos, echoTip(e))) { e.boltT = CONFIG.player.boltInterval; e.glow = 1; }
+    }
+}
+function echoTip(e) { return { x: e.pos.x + e.face * e.w * MAGE_STAFF_TIP_X, y: e.pos.y - e.h * MAGE_STAFF_TIP_Y }; }
+// 法師的圖染成靈魂青（每個朝向一張，畫一次就留著）
+const echoSprites = {};
+function echoSprite(img, face) {
+    return echoSprites[face] || (echoSprites[face] = spriteOnce(img.naturalWidth, img.naturalHeight, (g, cv) => {
+        if (face < 0) { g.translate(cv.width, 0); g.scale(-1, 1); }
+        g.drawImage(img, 0, 0);
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = ECHO_DRAW.tint; g.fillRect(0, 0, cv.width, cv.height);
+    }));
+}
+function drawSoulEchoes(ctx) {
+    const img = gameState.player && gameState.player.image;
+    if (!img || !img.naturalWidth) return;
+    for (const e of soulEchoes) {
+        if (!inView(e.pos)) continue;
+        const k = Math.min(1, (worldTime - e.born) / ECHO_DRAW.fadeIn, (e.until - worldTime) / ECHO_DRAW.fadeOut);
+        const y = e.pos.y + Math.sin(worldTime * ECHO_DRAW.bobSpeed + e.seed) * ECHO_DRAW.bob;
+        ctx.save();
+        ctx.globalAlpha = ECHO_DRAW.alpha * k;
+        ctx.drawImage(echoSprite(img, e.face)(), e.pos.x - e.w / 2, y - e.h / 2, e.w, e.h);
+        if (e.glow > 0) {
+            const t = echoTip(e), s = ECHO_DRAW.glow * e.glow;
+            ctx.globalAlpha = k * e.glow;
+            ctx.drawImage(getGlowSprite(SOUL_BOLT_GLOW), t.x - s / 2, t.y - s / 2 + (y - e.pos.y), s, s);
+        }
+        ctx.restore();
+    }
 }
 // ---------- 索魂（怨靈）：光環每跳一次放出幾縷魂，轉彎追向最近的怪，撞上就散 ----------
 export function releaseSoulWisps(w, dmg) {
@@ -201,7 +263,6 @@ class SoulWisp {
 // ---------- 殘魂（怨靈）：怨靈爆炸後光環留在原地幾秒，照樣緩速、扣血 ----------
 // 光環的數值在爆炸那一刻記下來（之後再拿到怨域、寒冥光環不影響已經留下的）
 let lingerAuras = [];
-export function clearLingerAuras() { lingerAuras = []; }
 export function leaveLingerAura(w) {
     lingerAuras.push({ pos: { ...w.pos }, r: w.slowRadius, slow: w.slowAmount, slowTime: w.config.slowDuration, dmg: w.auraDamage(), color: w.config.auraColor, born: worldTime, until: worldTime + lingerAuraTime(), t: 0, wispT: 0 });
 }
@@ -427,6 +488,7 @@ class WailEffect extends TimedEffect {
     }
 }
 export function drawNecroWorld(ctx) {
+    drawSoulEchoes(ctx);
     drawWraithChains(ctx);
     if (bl('boneTaunt')) drawBoneTaunts(ctx);
     if (bl('stoneGaze')) for (const m of gameState.monsters) if (m.isAlive && m.stoneUntil > worldTime && inView(m.pos)) drawStoned(ctx, m);
@@ -475,9 +537,7 @@ function soulSplit(m) {
     for (let i = 0; i < Math.min(RES_SOUL_SPLIT, near.length); i++) fireSoulBolt(m.pos, near[i], RES_SOUL_SPLIT_SHARE);
     spawnParticles(m.pos.x, m.pos.y, SOUL_BOLT_GLOW, 6, 80, 0.3, 2);
 }
-export function mageBoltDamage() {
-    return CONFIG.player.boltDamage * (1 + blessVal('soulBlade'));
-}
+export function mageBoltDamage() { return CONFIG.player.boltDamage; }
 export function mageBoltRange() { return CONFIG.player.boltRange; }
 // 傳說「噬魂」：魂彈打中一隻，法師回一點血
 function soulLeechHeal() {
@@ -491,7 +551,6 @@ export function fireSoulBolt(from, target, share = 1) {
     pr.init(from.x, from.y, target, CONFIG.player.bolt, mageBoltDamage() * share, null, 0, false);
     pr.homing = true;
     pr.mage = true;
-    pr.sizeMult = soulBoltScale();
     gameState.projectiles.push(pr);
 }
 
@@ -652,11 +711,10 @@ export class Projectile {
         this.init(startX, startY, target, shooterConfig, damage);
     }
 
-    // mage：法師的魂彈（傳說「噬魂」打中回血）；sizeMult：畫多大（靈魂之刃讓魂彈變大顆）
+    // mage：法師的魂彈（傳說「噬魂」打中回血）
     init(startX, startY, target, shooterConfig, damage, owner = null, bounces = 0, blast = false) {
         this.homing = false;
         this.mage = false;
-        this.sizeMult = 1;
         this.age = 0;
         this.trailT = 0;
         this.owner = owner;
@@ -793,7 +851,7 @@ export function drawProjectilesBatched() {
         }
         const idx = ((Math.round(Math.atan2(dy, dx) / (Math.PI * 2) * BOLT_DIRECTIONS) % BOLT_DIRECTIONS) + BOLT_DIRECTIONS) % BOLT_DIRECTIONS;
         const sp = getBoltDirSprite(pr.style, idx);
-        const scale = (pr.homing ? SOUL_BOLT_TAIL_SCALE : 1) * pr.sizeMult;
+        const scale = pr.homing ? SOUL_BOLT_TAIL_SCALE : 1;
         const w = sp.width / k * scale, h = sp.height / k * scale;
         // 圖的中心是整顆彗星的中心，在彈頭後方半條拖尾的位置
         const cx = pr.pos.x - dx * BOLT_TAIL_LEN * scale / 2, cy = pr.pos.y - dy * BOLT_TAIL_LEN * scale / 2;
@@ -801,8 +859,7 @@ export function drawProjectilesBatched() {
         if (pr.homing) {
             // 彈頭是一顆不跟著轉的骷髏（頭上腳下），往左飛時鏡像
             const sk = getSoulSkullSprite(dx < 0);
-            const s = SOUL_SKULL_SIZE * pr.sizeMult;
-            ctx.drawImage(sk, pr.pos.x - s / 2, pr.pos.y - s / 2, s, s);
+            ctx.drawImage(sk, pr.pos.x - SOUL_SKULL_SIZE / 2, pr.pos.y - SOUL_SKULL_SIZE / 2, SOUL_SKULL_SIZE, SOUL_SKULL_SIZE);
         }
     }
 }

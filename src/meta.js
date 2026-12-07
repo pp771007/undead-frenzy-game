@@ -453,6 +453,6 @@ export function getMagnetRadius() {
 export function novaRadius() { return CONFIG.nova.radius; }
 export function getNovaCooldown() { return CONFIG.nova.cooldown; }
 export function getNovaDamage() {
-    return Math.round(CONFIG.nova.baseDamage * (1 + blessVal('soulBlade')));
+    return CONFIG.nova.baseDamage;
 }
 

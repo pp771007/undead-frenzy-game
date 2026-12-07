@@ -8,7 +8,7 @@ import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
 import { EyeMonster, SkeletonWarrior, Wraith } from './units.js';
-import { Projectile, clearLingerAuras, drawLingerAuras, updateNecroEffects, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard } from './necro-skills.js';
+import { Projectile, clearNecroEffects, drawLingerAuras, updateNecroEffects, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard } from './necro-skills.js';
 import { bl, pct } from './blessings.js';
 import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
@@ -75,7 +75,7 @@ Object.assign(CLASSES, {
         // 屍爆：死掉的怪也留下骸骨（陣亡的兵在 onSummonDeath 留）
         onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); },
         update: dt => updateNecroEffects(dt),
-        reset: () => clearLingerAuras(),
+        reset: () => clearNecroEffects(),
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
         attack: (p, dt) => { p.shootBolt(dt); updateBoneWard(p, dt); },
         blockHeroHit: p => blockWithBoneWard(p),
