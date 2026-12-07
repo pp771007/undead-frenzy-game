@@ -86,9 +86,9 @@ const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
 // 疾風箭：移動中每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，旁邊的怪挨 burstShare 的傷害。
 // 數箭數觸發：被圍住時一圈風刃反而打得最多。不做「一直跑不停才疊」（追風）：一停下來或被圍住就散掉，最需要火力的時候發揮不出來
 const WIND_ARROW = { every: 3, burstR: 60, burstShare: 0.5, color: '#4DD0E1', blades: 3, bladeArc: 2.2, bladeW: 7, life: 0.35, pipR: 2.6, pipGap: 8 };
-// 元素箭：移動中射的箭輪流帶火、冰、雷。第一張火 +fire 傷害、冰緩速 ice（ice 秒）、雷跳 chains 隻；之後每張火 +firePer、冰 +icePer（最多 iceMax）、雷多跳 1 隻
-const ELEM_ARROW = { fire: 0.3, firePer: 0.3, ice: 0.3, icePer: 0.12, iceMax: 0.9, iceTime: 1.5, chains: 1, chainR: 90, chainShare: 0.5 };
-const ELEM_ORDER = ['fire', 'ice', 'thunder'];
+// 雷箭：移動中射的箭打中時跳到 chainR 內 chains 隻（每張多跳 1 隻），打 share 的傷害。
+// 原本是火、冰、雷輪流的「元素箭」：一張三個效果、升級三個數字一起長（docs/balance.md 第七節），火的傷害風勁已經在做，只留雷
+const THUNDER_ARROW = { chains: 1, chainR: 90, share: 0.5, color: '#FFF176' };
 
 // ---- 陷阱：每「停下來一次」佈一次。站著不動不會一直佈：走了 rearm 以上、再停 settle 秒才算停下來一次 ----
 const TRAP_STOP = { settle: 0.25, rearm: 60 };
@@ -114,9 +114,10 @@ const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick:
 // 月輝（卡）：月光矛的光暈每張大幾成（看得出變痛）
 const MOON_POWER_GLOW = 0.2;
 // 滿月：每 every 秒滿月 time 秒（每張多 timePer），圈大 scale 倍、灼燒 ×mult
-const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5, mult: 2 };
+const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5 };
 // 潮汐：站在圈裡每 every 秒，圈邊湧出一道浪：圈裡的小怪往外推 push，挨（月光矛 × 潮汐張數）
-const TIDE = { every: 4, push: 240, time: 0.5 };
+// 潮汐：每 every 秒一道浪把圈裡的怪推開（第一張 push，之後每張遠 pushPer）
+const TIDE = { every: 4, push: 240, pushPer: 0.25, time: 0.5 };
 // 星落：站在圈裡時每秒落幾顆星（星落張數），落在圈裡的怪身上（圈裡沒怪就圈外最近的），炸開 r，月光矛的 mult 倍
 const STARFALL = { r: 36, mult: 1.5, reach: 2 };
 // 有首領時，月光轉向首領的速度是平常亂漂的幾倍
@@ -126,12 +127,12 @@ const MOON_FOLLOW = 0.5;
 
 Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
-    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, per: 2, desc: b => bl('windArrow') ? `疾風箭傷害再 +${pct(b.per)}` : `移動中每射 ${WIND_ARROW.every} 支箭，下一支是疾風箭：傷害 +${pct(b.per)}，打中時炸開一圈風刃，旁邊的怪也挨一半`,
+    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, per: 2, desc: b => bl('windArrow') ? `疾風箭傷害再 +${pct(b.per)}` : `移動中每 ${WIND_ARROW.every} 支箭射出一支會炸開的疾風箭（傷害 +${pct(b.per)}）`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，傷害 +${pct(blessVal('windArrow'))}` },
     focusShot: { school: 'windrunner', name: '連中', max: 4, per: 0.05, desc: b => bl('focusShot') ? `每支插著的箭再 +${pct(b.per)}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}（最多 ${FOCUS_MAX} 支）` },
-    elemArrow: { school: 'windrunner', name: '元素箭', max: 4, per: 1,
-        desc: () => bl('elemArrow') ? `火再 +${pct(ELEM_ARROW.firePer)} 傷害、冰再多緩速 ${pct(ELEM_ARROW.icePer)}、雷多跳 1 隻` : `移動中射的箭輪流帶火、冰、雷：火 +${pct(ELEM_ARROW.fire)} 傷害、冰緩速 ${pct(ELEM_ARROW.ice)}、雷跳到旁邊 ${ELEM_ARROW.chains} 隻`,
-        totalDesc: () => `火 +${pct(elemFire())}、冰緩速 ${pct(elemIce())}、雷跳 ${elemChains()} 隻` },
+    thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
+        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中射的箭帶雷，打中時跳到旁邊 ${THUNDER_ARROW.chains} 隻（${pct(THUNDER_ARROW.share)} 傷害）`,
+        totalDesc: () => `雷跳 ${thunderChains()} 隻` },
     // 風勁：風行的核心傷害（箭不跟著波數長），跑著射的箭青光變大。換掉「絆腳箭」（緩速：元素箭的冰已經在做）
     windPower: { school: 'windrunner', name: '風勁', compound: true, max: 4, per: 0.6, desc: b => `移動中射的箭傷害 +${pct(b.per)}` },
     backRush: { school: 'windrunner', name: '腳底抹油', max: 4, per: 0.1, desc: b => bl('backRush') ? `腳底抹油的移速再 +${pct(b.per)}` : `移動中射的箭打倒怪時，${BACK_RUSH_TIME} 秒內移速 +${pct(b.per)}` },
@@ -145,18 +146,16 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `荊棘叢撐 ${thornLife()} 秒` },
     trapPit: { school: 'trapper', name: '地穴', max: 4, per: PIT.swallowPer, desc: b => bl('trapPit') ? `地穴多吞 ${b.per} 隻` : `停下來時在腳下挖一個地穴：走進去的小怪掉下去，吞 ${PIT.swallow} 隻就封起來`,
         totalDesc: () => `地穴吞 ${pitSwallow()} 隻` },
-    trapLure: { school: 'trapper', name: '誘餌', max: 4, per: SCARECROW.radiusPer, desc: b => bl('trapLure') ? `稻草人引怪的範圍 +${b.per}` : `停下來時在腳下插一個稻草人（每 ${SCARECROW.cooldown} 秒最多一個）：${SCARECROW.radius} 內的小怪轉去打它 ${SCARECROW.life} 秒`,
-        totalDesc: () => `稻草人引 ${crowRadius()} 內的小怪` },
+    trapLure: { school: 'trapper', name: '誘餌', max: 4, per: SCARECROW.radiusPer, desc: b => bl('trapLure') ? `稻草人引怪的範圍 +${pct(b.per / SCARECROW.radius)}` : `停下來時在腳下插一個稻草人（每 ${SCARECROW.cooldown} 秒最多一個）：身邊的小怪轉去打它 ${SCARECROW.life} 秒` },
     // 機關：陷阱派的核心傷害（陷阱不跟著波數長）。換掉「回春藤」（回的血看「陷阱有幾張卡」，不是看這張自己）
     trapPower: { school: 'trapper', name: '機關', compound: true, max: 4, per: 0.6, desc: b => `陷阱傷害 +${pct(b.per)}` },
     // 獵人之網：捕獸夾從「夾一隻」變成「攔下一群」
     hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `捕獸夾夾住時張開一張網，網住的怪 ${b.per} 秒動不了` },
-    chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => `捕獸夾夾住時，再彈一個捕獸夾到 ${CHAIN_TRAP_RADIUS} 內下一隻怪腳下（彈出去的不會再彈）` },
+    chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => '捕獸夾夾住時，再彈一個捕獸夾到附近另一隻怪腳下' },
     // ---- 月光 ----
-    fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒：月光圈大一半、灼燒 ×${FULL_MOON.mult}`,
+    fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒，月光圈大一半`,
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
-    tide: { school: 'moonlight', name: '潮汐', max: 4, per: 1, desc: () => bl('tide') ? '浪再痛一支月光矛' : `站在圈裡時，每 ${TIDE.every} 秒圈邊湧出一道浪：把圈裡的小怪推出去，割一下（月光矛那麼痛）`,
-        totalDesc: () => `每 ${TIDE.every} 秒一道浪，${bl('tide')} 支月光矛那麼痛` },
+    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把圈裡的怪推出去` },
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, per: 1, desc: b => `月光矛多 ${b.per} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 4, per: 1, desc: () => bl('starfall') ? '每秒多落 1 顆星' : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${bl('starfall')} 顆星` },
@@ -180,9 +179,7 @@ Object.assign(BLESSINGS, {
     hawkMark: { school: DUO_SCHOOL, duo: ['windrunner', 'wildfriends'], name: '鷹眼標記', legendary: true, max: 1, per: HAWK_MARK_MULT, desc: b => `鷹抓過的怪 ${HAWK_MARK_TIME} 秒內挨你的箭傷害 ×${b.per}` },
     moonTrap: { school: DUO_SCHOOL, duo: ['trapper', 'moonlight'], name: '月下陷阱', legendary: true, max: 1, per: MOON_TRAP_SPEARS, desc: b => `陷阱在月光圈裡觸發時，往四周射出 ${b.per} 支月光矛` },
 });
-function elemFire() { return ELEM_ARROW.fire + ELEM_ARROW.firePer * Math.max(0, bl('elemArrow') - 1); }
-function elemIce() { return Math.min(ELEM_ARROW.iceMax, ELEM_ARROW.ice + ELEM_ARROW.icePer * Math.max(0, bl('elemArrow') - 1)); }
-function elemChains() { return ELEM_ARROW.chains + Math.max(0, bl('elemArrow') - 1); }
+function thunderChains() { return THUNDER_ARROW.chains + Math.max(0, bl('thunderArrow') - 1); }
 function bearCount() { return 1 + classMeta('trapCount'); }
 function thornLife() { return THORN.life + THORN.lifePer * Math.max(0, bl('thornBush') - 1); }
 function pitSwallow() { return PIT.swallow + PIT.swallowPer * Math.max(0, bl('trapPit') - 1); }
@@ -271,7 +268,7 @@ const GALE_TIME = 8, GALE_MULT = 1.5;
 
 // movingT：還算「在移動」的剩餘秒數；walked：上次佈陷阱後走了多遠；stopT：這次停了多久；armed：再停下來就會佈陷阱
 function newElfState() {
-    return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, lastX: null, lastY: null, mx: 1, my: 0, elem: 0, windN: 0, galeT: 0, rushT: 0, lureCd: 0,
+    return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, lastX: null, lastY: null, mx: 1, my: 0, windN: 0, galeT: 0, rushT: 0, lureCd: 0,
         rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, thornPending: false, pitCd: 0, crowCd: 0,
         traps: [], cones: [], thorns: [], pits: [], crows: [], sinks: [], nets: [],
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, tides: [], starAcc: 0, moonT: 0, beams: [], shines: [],
@@ -372,12 +369,6 @@ function trackFocus(e, m) {
 }
 const FOCUS_INTRO_AT = 3;
 function focusMult(m) { const e = elfState(); return e.focusM === m ? 1 + blessVal('focusShot') * e.focusN : 1; }
-// 元素箭：移動中射的箭火、冰、雷輪流
-function nextElement() {
-    const e = elfState();
-    e.elem = (e.elem + 1) % ELEM_ORDER.length;
-    return ELEM_ORDER[e.elem];
-}
 function fireArrow(x, y, target, run) {
     const aim = leadPoint(x, y, target, ELF.bow.speed);
     const dx = aim.x - x, dy = aim.y - y, d = Math.hypot(dx, dy) || 1;
@@ -386,8 +377,7 @@ function fireArrow(x, y, target, run) {
     const wind = run && bl('windArrow') > 0 && ++e.windN % WIND_ARROW.every === 0;
     const pierce = run && rareLv('windrunner') >= 1 ? Infinity : 0;
     const dmg = ELF.bow.damage * arrowMult(run) * (wind ? 1 + blessVal('windArrow') : 1);
-    const elem = run && bl('elemArrow') ? nextElement() : null;
-    const a = new Arrow(x, y, dir, target, dmg, pierce, run, elem, bl('windBow') && run, run && bl('noReturn') ? BLESSINGS.noReturn.per : 0);
+    const a = new Arrow(x, y, dir, target, dmg, pierce, run, run && bl('thunderArrow') > 0, bl('windBow') && run, run && bl('noReturn') ? BLESSINGS.noReturn.per : 0);
     a.wind = wind;
     gameState.visualEffects.push(a);
 }
@@ -403,9 +393,9 @@ function windBurst(m, dmg) {
 // 箭：直線飛、碰到怪就打（可以穿透）；不用 Projectile 是因為要穿透、要記「是不是移動中射的」
 const ARROW_HIT_R = 12, ARROW_LIFE = 0.9, ARROW_TURN = 7;
 class Arrow extends TimedEffect {
-    constructor(x, y, dir, target, dmg, pierce, run, elem, homing, chains) {
+    constructor(x, y, dir, target, dmg, pierce, run, thunder, homing, chains) {
         super({ x, y }, ARROW_LIFE);
-        this.dir = dir; this.target = target; this.dmg = dmg; this.pierce = pierce; this.run = run; this.elem = elem; this.homing = homing; this.chains = chains;
+        this.dir = dir; this.target = target; this.dmg = dmg; this.pierce = pierce; this.run = run; this.thunder = thunder; this.homing = homing; this.chains = chains;
         this.hit = new Set();
         this.from = { x, y };
     }
@@ -434,8 +424,6 @@ class Arrow extends TimedEffect {
         let dmg = this.dmg;
         if (this.run) dmg *= focusMult(m);
         if (m.hawkMarkUntil > worldTime) dmg *= HAWK_MARK_MULT;
-        const el = this.elem;
-        if (el === 'fire') dmg *= 1 + elemFire();
         m.takeDamage(dmg);
         m.lastArrowHit = true;
         if (this.wind) { this.wind = false; windBurst(m, dmg); }
@@ -444,22 +432,21 @@ class Arrow extends TimedEffect {
                 stats().elfBackKills = (stats().elfBackKills || 0) + 1;
                 if (bl('backRush')) elfState().rushT = BACK_RUSH_TIME;
             }
-            if (bl('pushArrow') && m.isAlive && !(m instanceof BossMonster)) m.knockVel = { x: this.dir.x * PUSH_ARROW_KNOCK, y: this.dir.y * PUSH_ARROW_KNOCK };
+            if (bl('pushArrow') && m.isAlive) m.knockVel = { x: this.dir.x * PUSH_ARROW_KNOCK, y: this.dir.y * PUSH_ARROW_KNOCK };
             // 雙流派「誘敵深入」：追著你的那隻腳下留一個小陷阱
             const e = elfState();
             if (bl('lureTrap') && e.lureCd <= 0) { e.lureCd = LURE_TRAP_EVERY; placeBear(m.pos.x, m.pos.y, LURE_TRAP_SCALE); spawnParticles(m.pos.x, m.pos.y, '#FFCC80', 5, 40, 0.3, 2); }
         }
-        if (el === 'ice' && m.isAlive) m.applySlow(elemIce(), ELEM_ARROW.iceTime);
-        if (el === 'thunder') {
-            let left = elemChains();
-            const R = ELEM_ARROW.chainR, rSq = R * R;
+        if (this.thunder) {
+            let left = thunderChains();
+            const R = THUNDER_ARROW.chainR, rSq = R * R;
             monsterGrid.forEachInRadius(m.pos, R, o => {
                 if (left <= 0 || o === m || !o.isAlive || distanceSq(o.pos, m.pos) > rSq) return;
-                o.takeDamage(dmg * ELEM_ARROW.chainShare); left--;
+                o.takeDamage(dmg * THUNDER_ARROW.share); left--;
                 gameState.visualEffects.push(new ZapEffect(m.pos, o.pos));
             });
+            spawnParticles(m.pos.x, m.pos.y, THUNDER_ARROW.color, 4, 50, 0.3, 2);
         }
-        if (el) spawnParticles(m.pos.x, m.pos.y, ELEM_COLORS[el], 4, 50, 0.3, 2);
         // 不歸之箭：打倒就彈向下一隻
         if (!m.isAlive && this.chains > 0) {
             const next = monsterGrid.nearestShared(m.pos, ELF.bow.range * 0.5);
@@ -472,8 +459,8 @@ class Arrow extends TimedEffect {
     }
     draw(ctx) {
         if (!inView(this.pos)) return;
-        // 元素箭身上帶那個元素的光；背射（加倍）的箭換成青色箭桿＋青光
-        const glow = this.elem ? ELEM_COLORS[this.elem] : this.run ? ARROW_RUN_GLOW : null;
+        // 雷箭身上帶黃色的雷光；移動中射的箭換成青色箭桿＋青光
+        const glow = this.thunder ? THUNDER_ARROW.color : this.run ? ARROW_RUN_GLOW : null;
         if (glow) {
             const g = ARROW_GLOW_SIZE * (this.run ? 1 + WIND_POWER_GLOW * bl('windPower') : 1);
             ctx.globalAlpha = 0.7;
@@ -489,7 +476,6 @@ class Arrow extends TimedEffect {
         drawShaped(this.wind ? 'arrowWind' : this.run ? 'arrowRun' : 'arrow', this.pos.x - this.dir.x * 6, this.pos.y - this.dir.y * 6, Math.atan2(this.dir.y, this.dir.x), 0);
     }
 }
-const ELEM_COLORS = { fire: '#FF7043', ice: '#81D4FA', thunder: '#FFF176' };
 const ARROW_RUN_GLOW = '#80CBC4', ARROW_GLOW_SIZE = 26;
 // 箭：細長木桿、葉形箭頭、綠色羽毛；永遠朝飛行方向
 function drawArrowShape(g, shaft, feather) {
@@ -775,10 +761,10 @@ function updateMoons(dt, p) {
     const inside = e.moons.filter(o => o.inside);
     if (!inside.length) return;
     introduceOnce('moonlight', '月光', '站在月光圈裡：圈裡的怪被灼燒，月光矛往外射', MOON_SILVER, 'moonlight');
-    const pw = moonPower(), full = e.fullLeft > 0;
+    const pw = moonPower();
     if ((e.burnT -= dt) <= 0) {
         e.burnT = MOON.tick;
-        const dmg = MOON.burn * pw * (full ? FULL_MOON.mult : 1), rSq = R * R;
+        const dmg = MOON.burn * pw, rSq = R * R;
         for (const o of inside) monsterGrid.forEachInRadius(o, R, m => {
             if (!m.isAlive || distanceSq(m.pos, o) > rSq) return;
             m.takeDamage(dmg);
@@ -814,13 +800,11 @@ function moonBurst(pos, n) {
     for (let i = 0; i < n; i++) gameState.visualEffects.push(new MoonSpear(pos.x, pos.y, a0 + i * Math.PI * 2 / n, dmg));
 }
 function tideWave(o, R) {
-    const dmg = MOON.spear * moonPower() * bl('tide'), rSq = R * R;
+    const rSq = R * R, push = TIDE.push * (1 + blessVal('tide') - TIDE.pushPer);
     monsterGrid.forEachInRadius(o, R, m => {
         if (!m.isAlive || distanceSq(m.pos, o) > rSq) return;
-        m.takeDamage(dmg);
-        if (!m.isAlive || m instanceof BossMonster) return;
         const dx = m.pos.x - o.x, dy = m.pos.y - o.y, d = Math.hypot(dx, dy) || 1;
-        m.knockVel = { x: dx / d * TIDE.push, y: dy / d * TIDE.push };
+        m.knockVel = { x: dx / d * push, y: dy / d * push };
     });
     gameState.visualEffects.push(new TideEffect(o, R));
 }
@@ -1418,7 +1402,7 @@ function updateStampede(dt) {
     for (let i = e.deer.length - 1; i >= 0; i--) {
         const d = e.deer[i];
         d.x += d.vx * dt; d.dist += Math.abs(d.vx * dt);
-        monsterGrid.forEachInRadius(d, 22, m => { if (m.isAlive && !d.hit.has(m) && distanceSq(m.pos, d) < 22 * 22) { d.hit.add(m); m.takeDamage(d.dmg); if (m.isAlive && !(m instanceof BossMonster)) m.knockVel = { x: Math.sign(d.vx) * 160, y: randomInRange(-60, 60) }; } });
+        monsterGrid.forEachInRadius(d, 22, m => { if (m.isAlive && !d.hit.has(m) && distanceSq(m.pos, d) < 22 * 22) { d.hit.add(m); m.takeDamage(d.dmg); if (m.isAlive) m.knockVel = { x: Math.sign(d.vx) * 160, y: randomInRange(-60, 60) }; } });
         if (d.dist > maxDist) e.deer.splice(i, 1);
     }
 }

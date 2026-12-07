@@ -792,7 +792,7 @@ export class SummonUnit extends GameObject {
             if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
                 monster.applySlow(this.slowAmount, this.config.slowDuration);
                 // 冥渦：已經貼在怨靈身上的不拉（拉過頭會從另一邊甩出去）
-                if (pull && !monster.isBoss) {
+                if (pull) {
                     const dx = this.pos.x - monster.pos.x, dy = this.pos.y - monster.pos.y, d = Math.hypot(dx, dy);
                     if (d > this.radius * 2) monster.knockVel = { x: dx / d * pull, y: dy / d * pull };
                 }
