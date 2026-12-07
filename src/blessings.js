@@ -8,7 +8,7 @@ import { Sfx } from './sfx.js';
 import { levelUpUnit, spawnUnit } from './hud.js';
 import { openDraft, queueDraft } from './draft.js';
 import { UNIT_TYPES, classDef, summonBlocked } from './classes.js';
-import { classMeta, heroHpGain } from './meta.js';
+import { classMeta } from './meta.js';
 
 // ---------- 祝福（每 3 波 / 首領波三選一，可疊層）；圖示名稱 = 祝福 id（icons.js） ----------
 export const CLEAVE_RADIUS = 35;
@@ -229,7 +229,7 @@ export function unitCardId(type) { return `unit_${type}`; }
 // 兵種疊了幾層：成長全看卡片的職業（cardGrowth）沒有召喚卡，那種兵流派的卡每拿一張就是一層（第一張就學會那種兵）；
 // 其他職業是召喚卡的張數
 export function unitStacks(type) {
-    return classDef().cardGrowth ? schoolGrowthStacks(UNIT_TYPES[type].school) : bl(unitCardId(type));
+    return classDef().cardGrowth ? schoolCardStacks(UNIT_TYPES[type].school) : bl(unitCardId(type));
 }
 // 這個流派帶的兵（骷髏流派 → 骷髏）；修練類與不帶兵的流派是 null
 export function unitOfSchool(s) {
@@ -246,12 +246,10 @@ export function summonCap(type, n) {
 // 成長全看卡片的職業（cardGrowth）：那種兵流派的卡每張只多召兵（卡下面寫的那行），補兵間隔、兵的攻擊血量都不跟著卡長 ——
 // 卡下面不寫能力值、兵要變強只靠祝福的效果（docs/balance.md 第七節）
 export function summonEvery(type, n) { return summonCardDef(type).every * (classDef().cardGrowth ? 1 : SUMMON_EVERY_STACK ** (n - 1)) * (1 - classMeta('summonRefill')); }
-// 不帶兵的流派成長（GROWTH_KINDS 的 compound）每張乘 1 + SUMMON_STAT_STEP
-export const SUMMON_STAT_STEP = 0.12;
 // 每個流派的普通卡（傳說、稀有另計）：SCHOOL_KINDS 種、上限合計 SCHOOL_SLOTS 張，全職業一樣（開頁面時 checkSchoolSlots 檢查）。
 // 照 draft.js 的抽法模擬算出來的（一局選約 48 次、局外點滿 4 選 1、重抽 9 次、放逐 3 張）：
 // 專心選四派的職業約第 29 次、五派的約第 35 次拿滿主派（第 16～19 波），九成以上的局拿得滿；
-// 亂選拿最多的那一派平均 12～13 張，專心選多 7～8 張（核心 ×1.12 的 7～8 次方，兩倍多）。
+// 亂選拿最多的那一派平均 12～13 張，專心選多 7～8 張（多拿到的是那一派的核心傷害卡與招式的層數）。
 // 一派 15 張的話專心跟亂選只差兩三張；25 張的話五派的職業只有六成局拿得滿
 export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
 export function checkSchoolSlots() {
@@ -266,17 +264,6 @@ export function checkSchoolSlots() {
         }
     }
 }
-// 不帶兵的流派（亡靈法師的死靈術、武僧四派；職業的 schoolGrowth）：這個流派的卡每拿一張，卡上第二行那幾項再長一點。
-// 兵種流派每張卡都多兵又加攻擊血量，死靈術只有卡上那一項的話，只走這一路的人撐不住（自動遊玩：法師卡在第 10 波首領）。
-// 招式卡（buildSkillBlessings）不算成長，只算那一派的普通卡
-// 每一項成長登記在 GROWTH_KINDS（職業檔自己加）：compound 的是核心戰力，跟兵的攻擊血量一樣每張乘 1 + SUMMON_STAT_STEP（設定寫 true）；
-// 其他的每張加設定寫的值（射程這種比例、或血量這種點數）
-export const GROWTH_KINDS = {
-    // 主角自己的流派每張加血（武僧硬功、戰士狂戰、刺客三派）：升級不加血，要走那一派才厚得起來。
-    // 選卡時（draft.js 的 pickBlessing）照 schoolGrowthFlat 的差加 growHeroMaxHp；卡上寫的是乘過局外血量的實際點數
-    maxHp: { text: v => `最大血量 +${heroHpGain(v)}` },
-};
-function schoolGrowthOf(school) { return classDef().schoolGrowth && classDef().schoolGrowth[school]; }
 // ---------- 招式卡：流派的招式（職業的大招 ultimate、schoolLearn）自己是一張祝福 ----------
 // 不附在同派別張卡下面那行：那行只寫兵的數量和一點數值，機制寫在那裡會跟祝福本身混在一起（docs/balance.md 驗收第 8 條）。
 // 有招式的流派，其他卡（含稀有、傳說）要等招式卡拿了才抽得到（draft.js 的 blessingInClass），不會拿到「血沼」卻還沒有血爆
@@ -294,8 +281,8 @@ export function buildSkillBlessings() {
             : { school: s, skill: true, name: learn.name, icon: learn.icon, max: 1, desc: () => learn.text };
     }
 }
-// 招式卡不算成長：流派成長只算那一派的普通卡
-function schoolGrowthStacks(school) {
+// 帶兵的流派每張普通卡多一層兵（招式卡不算）
+function schoolCardStacks(school) {
     return schoolPoints(school) - (hasSkill(school) ? bl(skillId(school)) : 0);
 }
 // 學會這一派了：有招式的流派看招式卡，沒有的看拿過任何一張
@@ -306,41 +293,15 @@ export function schoolSkillPending(school) { return hasSkill(school) && !bl(skil
 export function isClassSchool(s) { return s !== ARMY_SCHOOL && s !== SOUL_SCHOOL && classDef().schools.includes(s); }
 // 成長全看卡片的職業還沒走上任何一條路（手上只有普攻）
 export function noSchoolLearned() { return !!classDef().cardGrowth && !classDef().schools.some(s => isClassSchool(s) && schoolLearned(s)); }
-// key：GROWTH_KINDS 裡的鍵；這個職業沒有這項成長時，比例類是 1、加數量的是 0。每張加點數的（血量）直接拿這個加總。
-// 好幾個流派都有同一項（刺客的暗殺、煙霧都加血）就全部加起來（乘的那種就乘起來）
-export function schoolGrowthFlat(key) {
-    const all = classDef().schoolGrowth || {};
-    let sum = 0;
-    for (const s in all) if (all[s][key]) sum += all[s][key] * schoolGrowthStacks(s);
-    return sum;
-}
-// 卡的份量：卡的層數 × 那一派拿了幾張卡（含招式卡）。保命卡這種「亂選拿一兩張就很賺」的用這個，專心二十張是一整套、亂選只有一部分
-// （武僧吐納照層數算時，亂選贏的 21 局全都有吐納，沒有的 51 局一局都沒贏）
-export function schoolShare(id) { return blessVal(id) * schoolPoints(BLESSINGS[id].school); }
-export function schoolGrowthMult(key) {
-    if (!GROWTH_KINDS[key].compound) return 1 + schoolGrowthFlat(key);
-    const all = classDef().schoolGrowth || {};
-    let n = 0;
-    for (const s in all) if (all[s][key]) n += schoolGrowthStacks(s);
-    // base：主角自己的招式起步打幾成。幾個流派同時在打的職業（武僧、精靈、盜賊），每派核心傷害長得陡、起步低，
-    // 練精一派才比幾派各練一半強（各派是同時在打的傷害來源，一半一半加起來不輸專心）
-    return (GROWTH_KINDS[key].base ?? 1) * (1 + (GROWTH_KINDS[key].step || SUMMON_STAT_STEP)) ** n;
-}
-// 流派卡順便帶的兵，寫在卡片說明的第二行：還沒學就是「學會」，學過了就是多幾隻
+// 流派卡順便帶的兵，寫在卡片說明的第二行：還沒學就是「學會」，學過了就是多幾隻（卡下面只寫兵的數量，不寫能力值：docs/balance.md 第七節）
 export function unitGainText(id) {
     if (!classDef().cardGrowth) return '';
     if (BLESSINGS[id].skill) return '';
-    const s = BLESSINGS[id].school, growth = schoolGrowthOf(s), type = unitOfSchool(s);
-    // 帶兵的流派第一張普通卡學會那種兵（還不算成長）
-    if (type && !unitStacks(type)) return `學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`;
-    const parts = [];
-    if (type) {
-        const n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
-        if (now !== next) parts.push(`${UNIT_TYPES[type].name} ${now}→${next} ${unitMeasure(type)}`);
-    }
-    // 某一項這張沒有變化時 text 回空字串（精靈長弓要好幾張才多 1 支箭），不寫
-    if (growth) parts.push(...Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).filter(Boolean));
-    return parts.join('，');
+    const type = unitOfSchool(BLESSINGS[id].school);
+    if (!type) return '';
+    if (!unitStacks(type)) return `學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`;
+    const n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
+    return now !== next ? `${UNIT_TYPES[type].name} ${now}→${next} ${unitMeasure(type)}` : '';
 }
 const UNIT_MEASURE = '隻';
 function unitMeasure(type) { return UNIT_TYPES[type].measure || UNIT_MEASURE; }
