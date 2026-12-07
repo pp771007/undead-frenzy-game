@@ -580,10 +580,12 @@ export const ICON_BODIES = {
     stride: `<path d="M18 10 L32 10 L32 36 C40 38 48 40 52 44 C56 48 54 54 48 54 L18 54 C16 54 15 52 15 50 Z" fill="#81c784"/><path d="M16 18 L33 18" stroke-width="5"/><path d="M16 18 L33 18" stroke="#c5e1a5" stroke-width="2.4"/>
         <path d="M15 48 L54 48" stroke-width="3"/><path d="M33 13 C40 2 54 2 60 10 C52 10 47 14 43 20 C47 18 53 18 57 22 C49 25 41 25 34 22 Z" fill="#c5e1a5"/><path d="M35 18 C43 12 50 9 57 10" stroke="#7cb342" stroke-width="1.6"/>
         ${shine(22, 28, 2.5, 6, 0)}<path d="M2 30 L11 30 M4 40 L12 40" stroke="#8fd3ff" stroke-width="3"/>`,
-    // 風勁：一支裹著青光的粗箭從一串腳印上射出去（跑著射的箭變痛）
-    windPower: [[9, 58, -30], [20, 50, 0], [31, 58, -30]].map(([x, y, r]) => `<g transform="rotate(${r} ${x} ${y})"><ellipse cx="${x}" cy="${y}" rx="4" ry="5.5" fill="#80deea" stroke-width="2"/><ellipse cx="${x}" cy="${y - 8}" rx="2.6" ry="2.4" fill="#80deea" stroke-width="1.8"/></g>`).join('')
-        + duoStroke('M2 30 L16 30 M6 20 L18 22 M4 40 L14 38', '#4dd0e1', 3)
-        + arrow(14, 36, 60, 8, '#e0f7fa', '#4dd0e1', 1.5),
+    // 風痕：從左下拖過來三道捲尾的青色風（跑過的路），右上的小怪身上一道白色割痕
+    windTrail: foe(46, 22, 0.52)
+        + duoStroke('M38 18 L56 30', '#ffffff', 2.4)
+        + duoStroke('M4 48 C16 42 24 48 34 42 C40 38 40 31 34 31 C30 31 30 36 33 37', '#4dd0e1', 3.4)
+        + duoStroke('M10 60 C22 54 32 58 44 52 C50 49 52 43 47 42 C43 41 42 46 45 47', '#b2ebf2', 3)
+        + duoStroke('M4 34 C10 31 14 33 20 30', '#80deea', 2.6),
 
     // 連中：一隻怪身上從同一邊插滿四支箭（箭頭沒入、箭尾朝外散開），旁邊的小箭頭表示還在繼續射
     // 先畫箭、再把怪疊上去：箭頭沒進身體裡，只露出箭桿和箭羽，才像插在身上（反過來畫像是從身上射出去）

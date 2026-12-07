@@ -31,7 +31,7 @@ const ELF = {
     baseHealth: 70,
     moveSpeed: 100,
     // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
-    // 不跟著波數長：只有風行的風勁會長，而且只長移動中射的箭。
+    // 不跟著波數長：變強靠各派卡片的效果疊起來。
     // 站著射的箭不能太痛：22 時專心陷阱局外點滿 9/10 → 3/10（怪還沒走到夾子就被射倒，夾子的回春藤也跟著不觸發）
     bow: { range: 250, interval: 0.75, damage: 15, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
     // 箭雨（風行的招式卡）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
@@ -79,8 +79,10 @@ Object.assign(SCHOOLS, {
 // ---- 風行 ----
 // 連中：一隻怪身上最多插幾支（同 FOCUS_DRAWN，畫得出來的支數）
 const FOCUS_MAX = 8;
-// 風勁（卡）：移動中射的箭身上的青光每張大幾成（看得出變痛）
-const WIND_POWER_GLOW = 0.18;
+// 風痕（卡）：你移動時每 drop 秒在腳下留一個風點，風點撐 time 秒（每多一張多 per 秒）；
+// 每 tick 秒，碰到風痕（任一風點 hit 內）的怪被割一下（弓的基本傷害 × share，一隻一次）。換掉「風勁」（移動中射的箭傷害 +%）
+const WIND_TRAIL = { time: 1.5, per: 0.5, drop: 0.08, hit: 18, tick: 0.5, share: 0.6, color: '#B2EBF2', edge: '#4DD0E1' };
+function windTrailTime() { return WIND_TRAIL.time + Math.max(0, bl('windTrail') - 1) * WIND_TRAIL.per; }
 // 腳底抹油：移動中射的箭打倒怪時移速加成撐幾秒
 const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
 // 疾風箭：移動中每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，旁邊的怪挨 burstShare 的傷害。
@@ -133,8 +135,9 @@ Object.assign(BLESSINGS, {
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
         desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中射的箭帶雷，打中時跳到旁邊 ${THUNDER_ARROW.chains} 隻（${pct(THUNDER_ARROW.share)} 傷害）`,
         totalDesc: () => `雷跳 ${thunderChains()} 隻` },
-    // 風勁：風行的核心傷害（箭不跟著波數長），跑著射的箭青光變大。換掉「絆腳箭」（緩速：元素箭的冰已經在做）
-    windPower: { school: 'windrunner', name: '風勁', compound: true, max: 4, per: 0.6, desc: b => `移動中射的箭傷害 +${pct(b.per)}` },
+    // 風痕：跑出來的一條傷害帶，跑得越多割到越多（風行＝一直跑）
+    windTrail: { school: 'windrunner', name: '風痕', max: 4, per: WIND_TRAIL.per, desc: b => bl('windTrail') ? `風痕多留 ${b.per} 秒` : `你跑過的地上留下一道風痕 ${WIND_TRAIL.time} 秒，碰到的怪被風割傷`,
+        totalDesc: () => `你跑過的地上留下一道風痕 ${windTrailTime()} 秒，碰到的怪被風割傷` },
     backRush: { school: 'windrunner', name: '腳底抹油', max: 4, per: 0.1, desc: b => bl('backRush') ? `腳底抹油的移速再 +${pct(b.per)}` : `移動中射的箭打倒怪時，${BACK_RUSH_TIME} 秒內移速 +${pct(b.per)}` },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
     pushArrow: { school: 'windrunner', name: '破風箭', legendary: true, max: 1, per: PUSH_ARROW_KNOCK, desc: () => '移動中射中的怪被箭推開' },
@@ -272,7 +275,7 @@ function newElfState() {
         rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, thornPending: false, pitCd: 0, crowCd: 0,
         traps: [], cones: [], thorns: [], pits: [], crows: [], sinks: [], nets: [],
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, tides: [], starAcc: 0, moonT: 0, beams: [], shines: [],
-        stampedeT: DEER_CALL.every, deer: [], foxfires: [] };
+        stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -291,6 +294,7 @@ function elfUpdate(dt) {
         e.stillT += dt;
         if (e.stillT > ELF.bow.keepMoving && !gameState.betweenWaves) e.waveStill = true;
     }
+    if (bl('windTrail')) updateWindTrail(e, p, moving, dt);
     e.galeT = Math.max(0, e.galeT - dt);
     e.rushT = Math.max(0, e.rushT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
@@ -336,11 +340,50 @@ function elfUpdate(dt) {
     if (bl('compHeal')) for (const s of gameState.summons) if (s.isAlive && s instanceof Companion) s.currentHealth = Math.min(s.maxHealth, s.currentHealth + s.maxHealth * blessVal('compHeal') * dt);
 }
 function elfMoving() { return elfState().movingT > 0; }
+// 風痕：真的在走才留風點；風點過期就丟掉；每 tick 割一次碰到風痕的怪
+function updateWindTrail(e, p, moving, dt) {
+    const W = WIND_TRAIL, tr = e.trail;
+    for (const o of tr) o.t -= dt;
+    while (tr.length && tr[0].t <= 0) tr.shift();
+    if (moving && (e.trailDrop -= dt) <= 0) { e.trailDrop = W.drop; tr.push({ x: p.pos.x, y: p.pos.y + p.imageHeight * 0.35, t: windTrailTime(), life: windTrailTime() }); }
+    if ((e.trailTick -= dt) > 0 || !tr.length) return;
+    e.trailTick = W.tick;
+    const hit = new Set(), dmg = ELF.bow.damage * W.share;
+    for (const o of tr) monsterGrid.forEachInRadius(o, W.hit + 20, m => {
+        if (hit.has(m) || !m.isAlive || isFlying(m) || distanceSq(m.pos, o) > (W.hit + m.radius) ** 2) return;
+        hit.add(m);
+        m.takeDamage(dmg);
+        if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, W.color, 2, 50, 0.25, 1.5);
+    });
+}
+// 風痕的樣子：沿著走過的路一條淡青的風帶（深色描邊），上面兩條細白的風紋往前流；越舊越淡越細
+function drawWindTrail(ctx, e) {
+    const tr = e.trail, W = WIND_TRAIL;
+    if (tr.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 1; i < tr.length; i++) {
+        const a = tr[i - 1], b = tr[i], k = Math.min(1, b.t / b.life);
+        if (!inView(b)) continue;
+        // 風帶寬度就是割得到的範圍（hit 的兩倍），越舊越窄
+        const w = W.hit * 2 * (0.35 + 0.65 * k);
+        ctx.globalAlpha = 0.45 * k;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = W.edge; ctx.lineWidth = w; ctx.stroke();
+        ctx.strokeStyle = W.color; ctx.lineWidth = w * 0.6; ctx.stroke();
+    }
+    // 風紋：兩條白線在風帶上一段一段往前流
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4; ctx.setLineDash([6, 10]); ctx.lineDashOffset = -worldTime * 60;
+    for (const side of [-3, 3]) {
+        ctx.beginPath();
+        tr.forEach((o, i) => { const k = Math.min(1, o.t / o.life), y = o.y + side * k; if (i) ctx.lineTo(o.x, y); else ctx.moveTo(o.x, y); });
+        ctx.globalAlpha = 0.6; ctx.stroke();
+    }
+    ctx.restore();
+}
 
 // ---------- 弓 ----------
 export function bowRange() { return ELF.bow.range; }
-// 只有風行會長箭，而且只長移動中射的：站著射永遠是基本傷害
-function arrowMult(moving) { return moving ? 1 + blessVal('windPower') : 1; }
 const elfTargets = [];
 function elfShoot(p, dt) {
     const e = elfState();
@@ -376,7 +419,7 @@ function fireArrow(x, y, target, run) {
     const e = elfState();
     const wind = run && bl('windArrow') > 0 && ++e.windN % WIND_ARROW.every === 0;
     const pierce = run && rareLv('windrunner') >= 1 ? Infinity : 0;
-    const dmg = ELF.bow.damage * arrowMult(run) * (wind ? 1 + blessVal('windArrow') : 1);
+    const dmg = ELF.bow.damage * (wind ? 1 + blessVal('windArrow') : 1);
     const a = new Arrow(x, y, dir, target, dmg, pierce, run, run && bl('thunderArrow') > 0, bl('windBow') && run, run && bl('noReturn') ? BLESSINGS.noReturn.per : 0);
     a.wind = wind;
     gameState.visualEffects.push(a);
@@ -462,7 +505,7 @@ class Arrow extends TimedEffect {
         // 雷箭身上帶黃色的雷光；移動中射的箭換成青色箭桿＋青光
         const glow = this.thunder ? THUNDER_ARROW.color : this.run ? ARROW_RUN_GLOW : null;
         if (glow) {
-            const g = ARROW_GLOW_SIZE * (this.run ? 1 + WIND_POWER_GLOW * bl('windPower') : 1);
+            const g = ARROW_GLOW_SIZE;
             ctx.globalAlpha = 0.7;
             ctx.drawImage(getGlowSprite(glow), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
             ctx.globalAlpha = 1;
@@ -1451,6 +1494,7 @@ const BEAR_PULSE = 3;
 function circleInView(c, r) { return c.x > camera.x - r && c.x < camera.x + view.w + r && c.y > camera.y - r && c.y < camera.y + view.h + r; }
 function drawElfGround(ctx) {
     const e = elfState();
+    drawWindTrail(ctx, e);
     if (e.moons.length) { const R = moonR(), full = e.fullLeft > 0; for (const o of e.moons) if (circleInView(o, R)) drawMoon(ctx, o, R, full); }
     for (const t of e.thorns) {
         if (!circleInView(t, t.r)) continue;
