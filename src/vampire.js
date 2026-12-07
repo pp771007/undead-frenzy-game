@@ -126,6 +126,9 @@ function biteCount() { return bl('vwBite') ? VW_BITE_FIRST + (bl('vwBite') - 1) 
 // 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
 const MONSTER_REACH = 30;
 const NIGHT_HOWL = { radius: 160, time: 0.6, per: 0.3 };
+// 長夜（卡）：入夜後你親手打倒一隻怪（飛刃、撕咬、月狼爪擊），天亮就晚卡上那幾秒（晝夜的時鐘往回撥，最多撥回剛入夜）。
+// 打得夠快夜晚就一直延下去。換掉「夜獵」（入夜後你的傷害 +%）。主角旁的月亮圖示外圈畫出夜晚還剩多少
+const LONG_NIGHT = { ring: 9, color: '#E1D5FF' };
 const RES_NIGHTVEIL_RADIUS = 18, RES_NIGHTVEIL_COST = 0.15;
 const RES_REBORN_HP = 0.5;
 // 伯爵夫人：溢出轉最大血量的上限（基礎血量的幾倍）
@@ -169,8 +172,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${biteCount()} 隻怪` },
     // 夜之軀：沒有它時點滿專心月夜 2/8，後期一波掉好幾條血條、補不回來（4 張 ×8% 左右時 6/8）
     nightGuard: { school: 'night', name: '夜之軀', max: 4, per: 0.13, desc: b => bl('nightGuard') ? `入夜後受傷再 -${pct(b.per)}` : `入夜後你受的傷 -${pct(b.per)}` },
-    // 夜獵：月夜的核心傷害（飛刃、撕咬不跟著波數長），夜裡的飛刃大一號。換掉「霧化」（機率閃避，看不出有沒有在作用）
-    nightHunt: { school: 'night', name: '夜獵', compound: true, max: 4, per: 0.6, desc: b => `入夜後你的傷害 +${pct(b.per)}` },
+    longNight: { school: 'night', name: '長夜', max: 4, per: 0.15, desc: b => bl('longNight') ? `每打倒一隻怪天亮再晚 ${b.per} 秒` : `入夜後你每親手打倒一隻怪，天亮晚 ${b.per} 秒`,
+        totalDesc: () => `入夜後你每親手打倒一隻怪，天亮晚 ${blessVal('longNight').toFixed(2)} 秒` },
     nightHowl: { school: 'night', name: '狼嚎', max: 4, per: NIGHT_HOWL.per,
         desc: b => bl('nightHowl') ? `暈的時間多 ${b.per} 秒` : `入夜那一刻嚎一聲，身邊的怪暈 ${NIGHT_HOWL.time} 秒`,
         totalDesc: () => `入夜那一刻嚎一聲，身邊的怪暈 ${nightHowlTime().toFixed(1)} 秒` },
@@ -245,6 +248,7 @@ CLASSES.vampire = {
     onOrbCollect: (value) => bloodPickup(value),
     onMonsterKill: (m) => {
         kinKill(m);
+        if (bl('longNight')) longNightKill(m);
         if (!convertOnKill(m)) plagueRise(m);
     },
     onWaveStart: () => {
@@ -352,9 +356,15 @@ function newVampState() {
 function vampState() { return gameState.vamp || (gameState.vamp = newVampState()); }
 function thrallCap() { return summonCap('Thrall', unitStacks('Thrall')); }
 function nightTime() { return VAMPIRE.nightTime; }
-// 飛刃、撕咬跟眷屬一樣：黑夜變強、白天變弱（nightMult）；夜獵（卡）入夜再乘上去，血月期間再乘上去
-function hunting() { return bl('nightHunt') > 0 && vampState().night; }
-function heroNightMult() { return nightMult() * (hunting() ? 1 + blessVal('nightHunt') : 1) * (vampState().moonT > 0 ? VAMPIRE.bloodMoon.heroMult : 1); }
+// 飛刃、撕咬跟眷屬一樣：黑夜變強、白天變弱（nightMult）；血月期間再乘上去
+function heroNightMult() { return nightMult() * (vampState().moonT > 0 ? VAMPIRE.bloodMoon.heroMult : 1); }
+// 長夜：親手打倒的怪把晝夜的時鐘往回撥（只在真的黑夜裡：血月強制入夜的白天不算）
+function longNightKill(m) {
+    const v = vampState();
+    if (gameState.betweenWaves || m.heroBlowAt !== worldTime || v.cycle < VAMPIRE.dayTime) return;
+    v.cycle = Math.max(VAMPIRE.dayTime, v.cycle - blessVal('longNight'));
+    if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - 8, LONG_NIGHT.color, 3, 40, 0.4, 2);
+}
 function bladeDamage() { return VAMPIRE.blade.damage * heroNightMult(); }
 function convertChance() {
     return (VAMPIRE.convertChance + classMeta('kinRate')) * (vampState().night ? VAMPIRE.nightConvert : 1);
@@ -458,13 +468,6 @@ SHAPE_SPRITES.nightCrescent = {
         g.beginPath(); g.arc(0, 0, 6.8, -Math.PI * 0.6, Math.PI * 0.6); g.stroke();
     },
 };
-// 夜獵（卡）：入夜後射大一號的月牙刃，看得出夜裡變痛
-const HUNT_SCALE = 1.45;
-SHAPE_SPRITES.huntCrescent = {
-    ...SHAPE_SPRITES.nightCrescent, len: 18 * HUNT_SCALE, wid: 18 * HUNT_SCALE,
-    draw(g) { g.scale(HUNT_SCALE, HUNT_SCALE); SHAPE_SPRITES.nightCrescent.draw(g); },
-};
-const VAMP_BLADE_HUNT = { ...VAMP_BLADE, boltStyle: 'huntCrescent' };
 // 飛刃命中時吸血：Projectile 打中會呼叫 owner.healFromDamage
 // preHit 在傷害之前呼叫：怪在 takeDamage 裡就會死、觸發 onMonsterKill，事後才標記就來不及（狼群初擁要認「是你親手打倒的」）
 const vampBladeOwner = { healFromDamage: (dealt) => healHero(dealt * bladeLeech()), preHit: (m) => { m.heroBlowAt = worldTime; }, onHit: (m) => popBloodMark(m) };
@@ -483,7 +486,7 @@ function vampAttack(p, dt) {
     v.bladeT = B.interval;
     // 血刃多幾把：先射不同的怪，身邊只有一隻（單挑首領）時每把都射牠
     const n = 1 + bl('bmBlade'), len = vampTargets.length;
-    const dmg = bladeDamage(), cfg = hunting() ? VAMP_BLADE_HUNT : VAMP_BLADE;
+    const dmg = bladeDamage(), cfg = VAMP_BLADE;
     for (let i = 0; i < n; i++) {
         const pr = getProjectileFromPool();
         pr.init(p.pos.x, p.pos.y - 6 + (i >= len ? VAMP_BLADE_SPREAD : 0), vampTargets[i % len].m, cfg, dmg, vampBladeOwner, 0, false);
@@ -1086,6 +1089,15 @@ function drawVampHud(ctx, p) {
     const v = vampState();
     const icon = getIconImage(v.night ? (v.moonT > 0 ? 'bloodmoon' : 'moon') : 'sun');
     if (icon) ctx.drawImage(icon, p.pos.x + 22, p.pos.y + p.imageHeight * 0.5 - 4, 14, 14);
+    // 長夜：月亮外圈一道銀紫弧，剩多少夜晚就剩多長；打倒怪時看得到它變長
+    if (bl('longNight') && v.night && v.cycle >= VAMPIRE.dayTime && !gameState.betweenWaves) {
+        const left = (VAMPIRE.dayTime + nightTime() - v.cycle) / nightTime(), cx = p.pos.x + 29, cy = p.pos.y + p.imageHeight * 0.5 + 3;
+        ctx.save(); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(cx, cy, LONG_NIGHT.ring, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.4; ctx.stroke();
+        ctx.strokeStyle = LONG_NIGHT.color; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.restore();
+    }
 }
 // ---------- 地上：血沼、血霧 ----------
 // 血沼：一灘深紫的血，邊緣不規則地起伏，表面一圈圈漣漪往外擴、幾顆氣泡冒上來破掉；快乾的時候縮小變淡
