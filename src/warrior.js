@@ -3,7 +3,7 @@
 // 從背後與側翼挨打的士兵傷害加倍；士兵各自累積擊殺升老兵，陣亡就沒了；戰士本人站在陣型中央揮大劍。
 // 成長全看卡片（同亡靈法師）：主角升級不加任何數值，盾牆、長槍、弩陣的卡帶兵，狂戰的卡練主角自己。
 // 四個流派＝四種走位：盾牆站定縮成龜甲、長槍迎上去推進、弩陣邊退邊射、狂戰衝進怪堆。
-// 典故：羅馬軍團的龜甲陣（testudo）、先擲標槍再衝鋒、鷹旗、蠍弩（scorpio）；斯巴達三百壯士；維京狂戰士。
+// 典故：羅馬軍團的龜甲陣（testudo）、先擲標槍再衝鋒、鷹旗；斯巴達三百壯士；維京狂戰士。
 
 import { getIconImage } from './icons.js';
 import { CLASSES } from './registry.js';
@@ -257,8 +257,6 @@ const SWALLOW_TAIL = { count: 3, range: 150, share: 0.6 };
 const BALLISTA = { every: 5, mult: 6, length: 560, width: 16, speed: 760, back: 72, aimCandidates: 12, recoil: 0.35 };
 // 怒射（雙流派）：狂怒時弩箭貫穿，飛到射程的幾倍
 const FURY_BOLT = { width: 8, reach: 1.15 }, FURY_BOLT_SPEED = 1.3;
-// 蠍弩（雙流派）：釘住幾秒、被釘住的怪挨長槍傷害幾倍
-const SCORPIO = { time: 1, spearMult: 2 };
 
 // ---------- 狂戰：衝進怪堆 ----------
 // 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退。狂戰的核心傷害：大劍不跟著卡長，打不打得動看這張
@@ -343,8 +341,9 @@ Object.assign(BLESSINGS, {
     shieldFury: { school: DUO_SCHOOL, duo: ['shieldwall', 'berserk'], name: '盾怒', legendary: true, max: 1, per: 4, desc: b => `盾兵每擋下一次攻擊，你的怒氣 +${b.per}` },
     // 怒射：狂怒時弩箭貫穿整排（弩陣打怪海、狂戰打近身，兩邊接在一起）
     furyVolley: { school: DUO_SCHOOL, duo: ['crossbow', 'berserk'], name: '怒射', legendary: true, max: 1, per: 1, desc: () => '你狂怒時，弩箭貫穿整排' },
-    // 蠍弩：弩陣替槍陣定住靶子 —— 弩手先釘、長槍再捅
-    scorpio: { school: DUO_SCHOOL, duo: ['phalanx', 'crossbow'], name: '蠍弩', legendary: true, max: 1, per: SCORPIO.time, desc: b => `弩箭把怪釘在原地 ${b.per} 秒，被釘住的怪挨長槍傷害 ×${SCORPIO.spearMult}` },
+    // 槍弩陣：換掉「蠍弩」（被弩手釘住的怪挨長槍加倍：要長槍兵剛好去捅那一隻，玩家管不了）。
+    // 長槍在前面收割、弩手跟著齊放；火矢、重弩、燕尾箭在這些箭上照樣有
+    pikeShot: { school: DUO_SCHOOL, duo: ['phalanx', 'crossbow'], name: '槍弩陣', legendary: true, max: 1, per: 1, desc: () => '長槍兵每刺倒一隻怪，每名弩手立刻多射一支箭' },
 });
 const roundTo1 = x => Math.round(x * 10) / 10;
 function bashEvery() { return BASH.every * (1 - BASH.everyStep) ** Math.max(0, bl('shieldBash') - 1); }
@@ -914,7 +913,7 @@ class Soldier extends SummonUnit {
         if (boss) { best = boss; bd = bossD; }
         if (!best) return;
         this.throwT = throwEvery();
-        const m = best, dmg = this.attack * THROW.mult * (isPinned(m) ? SCORPIO.spearMult : 1), flight = Math.sqrt(bd) / THROW.speed;
+        const m = best, dmg = this.attack * THROW.mult, flight = Math.sqrt(bd) / THROW.speed;
         gameState.visualEffects.push(new ThrownSpearEffect(this.pos, m, flight));
         afterDelay(flight, () => { if (m.isAlive && this.isAlive) { m.takeDamage(dmg); this.onHit(m); } });
     }
@@ -975,7 +974,6 @@ class Soldier extends SummonUnit {
             }
         } else {
             if (c.bigMult && (isBoss(t) || t.flying || t.radius >= c.bigRadius)) dmg *= c.bigMult;
-            if (c.type === 'Spearman' && isPinned(t)) dmg *= SCORPIO.spearMult;
             t.takeDamage(dmg);
             this.healFromDamage(dmg);
             this.onHit(t);
@@ -1002,17 +1000,17 @@ class Soldier extends SummonUnit {
         }
         this.attackCooldown = 1 / this.attackSpeed;
     }
-    // 打中了（弩箭由 Projectile 命中時呼叫）：火矢點火、重弩推、蠍弩釘、燕尾箭裂開；打死了就記一筆，累積到門檻升老兵。
+    // 打中了（弩箭由 Projectile 命中時呼叫）：火矢點火、重弩推、燕尾箭裂開；長槍兵刺倒怪時槍弩陣齊放；打死了就記一筆，累積到門檻升老兵。
     // split：這支是燕尾箭裂出來的小箭（不再裂）
     onHit(m, split = false) {
         const crossbow = this.config.type === 'Crossbowman';
         if (crossbow && m.isAlive) {
             if (bl('fireArrow')) igniteMonster(m, this.attack * FIRE_ARROW.dps * BURN_TICK, fireArrowTime(), FIRE_ARROW.look);
             if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock());
-            if (bl('scorpio')) pinMonster(m);
         }
         if (crossbow && !split && bl('swallowTail')) this.splitBolt(m);
         if (m.isAlive) return;
+        if (this.config.type === 'Spearman' && bl('pikeShot')) pikeVolley();
         // 護衛射擊：射倒貼近戰士的怪，戰士回血
         const p = gameState.player;
         if (crossbow && bl('guardShot') && p && distanceSq(m.pos, p.pos) <= GUARD_SHOT_RADIUS * GUARD_SHOT_RADIUS && p.currentHealth < p.maxHealth) {
@@ -1134,7 +1132,7 @@ function spearWall(p, w) {
         const along = dx * w.fx + dy * w.fy, side = Math.abs(dx * -w.fy + dy * w.fx);
         if (along < from - m.radius || along > to + m.radius || side > halfW + m.radius) continue;
         // 槍尖刺到牠那裡才扣血
-        afterDelay(SPEAR_WALL.flight * Math.max(0, along - from) / (to - from), () => { if (m.isAlive) m.takeDamage(isPinned(m) ? dmg * SCORPIO.spearMult : dmg); });
+        afterDelay(SPEAR_WALL.flight * Math.max(0, along - from) / (to - from), () => { if (m.isAlive) m.takeDamage(dmg); });
         any = true;
     }
     if (!any) return;
@@ -1268,40 +1266,17 @@ function drawBallista(ctx, p, w) {
     }
 }
 
-// ---------- 雙流派「蠍弩」：弩箭把怪釘在地上 ----------
-// 首領吃 slowResist，只會被拖慢、不會完全定住；被釘住的標記照樣算（長槍照樣加倍）
-const PIN_DUST = '#A1887F', PIN_HOLE = 'rgba(20, 14, 10, 0.55)', PIN_BOLT_SCALE = 1.5, PIN_FADE = 0.25, PIN_TILT = 0.45;
-function isPinned(m) { return bl('scorpio') && m.pinUntil > worldTime; }
-function pinMonster(m) {
-    if (!(m.pinUntil > worldTime)) {
-        m.pinTilt = (Math.random() * 2 - 1) * PIN_TILT;
-        spawnParticles(m.pos.x, m.pos.y + m.radius * 0.6, PIN_DUST, 5, 55, 0.35, 3);
-    }
-    m.pinUntil = worldTime + SCORPIO.time;
-    m.applySlow(1, SCORPIO.time);
-}
-// 釘住的樣子：腳下一個打穿的坑和裂痕，一支弩箭斜插進坑裡（箭羽朝上、軍團藍）
-function drawScorpioPins(ctx) {
-    if (!bl('scorpio')) return;
-    const S = SHAPE_SPRITES.crossbowBolt;
-    for (const m of gameState.monsters) {
-        if (!m.isAlive || !(m.pinUntil > worldTime) || !inView(m.pos)) continue;
-        const left = m.pinUntil - worldTime;
-        const gx = m.pos.x + m.radius * 0.25, gy = m.pos.y + m.radius * 0.7;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, left / PIN_FADE);
-        ctx.fillStyle = PIN_HOLE;
-        ctx.beginPath(); ctx.ellipse(gx, gy, 6, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = PIN_HOLE; ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        for (const [ax, ay] of [[-1, 0.2], [1, -0.1], [0.4, 0.5], [-0.5, -0.45]]) { ctx.moveTo(gx + ax * 5, gy + ay * 2); ctx.lineTo(gx + ax * 10, gy + ay * 4); }
-        ctx.stroke();
-        ctx.translate(gx, gy);
-        ctx.rotate(Math.PI / 2 + (m.pinTilt || 0) - 0.35);
-        ctx.scale(PIN_BOLT_SCALE, PIN_BOLT_SCALE);
-        ctx.translate(-8, 0);
-        S.draw(ctx);
-        ctx.restore();
+// ---------- 雙流派「槍弩陣」：長槍兵刺倒一隻怪，每名弩手立刻朝射程內最近的怪多射一支（不佔裝填），手上閃一下金光 ----------
+function pikeVolley() {
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Crossbowman)) continue;
+        const t = monsterGrid.nearestShared(s.pos, s.attackRange);
+        if (!t) continue;
+        const pr = getProjectileFromPool();
+        pr.init(s.pos.x, s.pos.y, t, s.config, s.attack, s, 0, false);
+        if (bl('fireArrow')) pr.style = 'fireBolt';
+        gameState.projectiles.push(pr);
+        if (inView(s.pos)) spawnParticles(s.pos.x, s.pos.y - 6, LEGION_GOLD, 3, 50, 0.25, 2);
     }
 }
 
@@ -1371,7 +1346,6 @@ function drawWarriorHud(ctx, p) {
 }
 function drawWarriorWorld(ctx) {
     const w = warState(), p = gameState.player;
-    drawScorpioPins(ctx);
     if (rareLv('shieldwall') >= 1 && w.still) drawTestudoRoof(ctx);
     for (const f of w.feared) if (inView(f.m.pos)) drawFear(ctx, f.m);
     if (bl('wallSpikes')) drawShieldSpikes(ctx);
