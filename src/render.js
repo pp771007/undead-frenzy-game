@@ -13,6 +13,7 @@ import { EVENT_LABEL_Y, drawBuffChips } from './waves.js';
 import { BOSS_ARMOR_COLOR, BOSS_BREAK_COLOR, BOSS_REAP_COLOR, BOSS_FIGHT, BossMonster, drawBossIntro, drawBossMarks, getAliveBoss } from './bosses.js';
 import { ThiefMonster, TombstoneMonster, drawBossEntrance, drawBossEntranceOverlay, drawEnemyBolts, drawOwnedTombs } from './foes.js';
 import { drawHazards, drawLobs } from './hazards.js';
+import { drawBurns } from './monsters.js';
 import { drawOvertimeOverlay } from './units.js';
 import { drawBonePiles, drawNovaCharge } from './corpse.js';
 import { drawProjectilesBatched } from './necro-skills.js';
@@ -550,6 +551,7 @@ export function drawGame() {
         const m = gameState.monsters[i];
         if (m.isAlive && m.mark) m.drawMark(ctx);
     }
+    drawBurns(ctx);
     drawLobs();
     drawNovaCharge();
     drawBossEntrance();

@@ -4,6 +4,7 @@ import { ICON_OUTLINE } from './icons.js';
 import { CONFIG, designWave } from './config.js';
 import { frameNo, gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
+import { inView } from './view.js';
 import { MONSTER_FAR_DIST, MONSTER_FAR_RETARGET_FRAMES, MONSTER_RETARGET_FRAMES, MONSTER_SEEK_MAX, monsterGrid, nextAvoidSlot, summonCoarseGrid } from './spatial.js';
 import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
@@ -11,7 +12,7 @@ import { heroHiddenNow } from './runlog.js';
 import { updateUI } from './hud.js';
 import { MONSTER_WEAKEN } from './skills.js';
 import { drawDangerMark } from './bosses.js';
-import { dropSouls, getWaveStatMultiplier } from './projectiles.js';
+import { SHAPE_OUTLINE, dropSouls, getWaveStatMultiplier } from './projectiles.js';
 import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHit, heroHitCap, overtimeBeat, overtimeMult, warnHero } from './units.js';
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
@@ -562,6 +563,44 @@ export class FastMeleeMonster extends Monster {
     }
 }
 // 撲空撞暈（赤鷲、石像鬼）：頭上一圈轉的小星星，看得出「現在打牠不會被打」
+// ---------- 燒傷：怪身上的持續傷害（眼魔的灼視、弩手的火矢），首領也吃 ----------
+// 每 BURN_TICK 秒跳一次 tickDmg；再被點燃只把時間補滿、傷害換成這一次的，不疊。
+// look：火苗的顏色 { fill 外焰, core 內焰 }，各職業用自己的主色（我方特效不用紅）。
+// 計時與畫都由主迴圈對全部的怪跑（見 runlog.js、render.js），哪個職業點的火都一樣會燒、會畫
+export const BURN_TICK = 0.5;
+export function igniteMonster(m, tickDmg, time, look) {
+    if (!(m.burnUntil > worldTime)) m.burnT = BURN_TICK;
+    m.burnUntil = worldTime + time;
+    m.burnDmg = Math.max(1, Math.round(tickDmg));
+    m.burnLook = look;
+}
+export function updateBurns(dt) {
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || !(m.burnUntil > worldTime)) continue;
+        if ((m.burnT -= dt) > 0) continue;
+        m.burnT += BURN_TICK;
+        m.takeDamage(m.burnDmg);
+    }
+}
+export function drawBurns(ctx) {
+    for (const m of gameState.monsters) if (m.isAlive && m.burnUntil > worldTime && inView(m.pos)) drawBurn(ctx, m);
+}
+// 三簇火苗沿著身體下半竄（高低、左右搖各自錯開），深色描邊；快燒完時變小
+const BURN_FLAME = { h: 11, w: 4.5, flicker: 14, spots: [[-0.4, 0.2, 0.8], [0.05, 0.3, 1], [0.38, 0.16, 0.85]] };
+function drawBurn(ctx, m) {
+    const F = BURN_FLAME, L = m.burnLook, left = m.burnUntil - worldTime, fade = Math.min(1, left / 0.4);
+    const bodyW = m.radius * 1.6, baseY = m.pos.y - m.imageHeight * 0.05;
+    ctx.save();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = SHAPE_OUTLINE;
+    F.spots.forEach(([dx, dy, s], i) => {
+        const wob = Math.sin(worldTime * F.flicker + i * 2.1 + (m.flameSeed ??= Math.random() * Math.PI * 2)), h = F.h * s * fade * (1 + wob * 0.18), w = F.w * s * fade;
+        const x = m.pos.x + dx * bodyW + wob * 1.2, y = baseY + dy * m.imageHeight;
+        const flame = (hh, ww) => { ctx.beginPath(); ctx.moveTo(x, y - hh); ctx.quadraticCurveTo(x + ww * 1.3, y - hh * 0.35, x + ww * 0.8, y); ctx.quadraticCurveTo(x, y + ww * 0.6, x - ww * 0.8, y); ctx.quadraticCurveTo(x - ww * 1.3, y - hh * 0.35, x, y - hh); ctx.closePath(); };
+        flame(h, w); ctx.fillStyle = L.fill; ctx.fill(); ctx.stroke();
+        flame(h * 0.55, w * 0.5); ctx.fillStyle = L.core; ctx.fill();
+    });
+    ctx.restore();
+}
 export function drawDazeStars(ctx, m) {
     const hy = m.pos.y - m.imageHeight * 0.55, R = m.imageWidth * DAZE.orbit, glow = getGlowSprite(DAZE.glow), g = DAZE.size * 4;
     ctx.strokeStyle = ICON_OUTLINE; ctx.lineWidth = 1.5;

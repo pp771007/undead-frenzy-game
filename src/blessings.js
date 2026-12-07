@@ -34,8 +34,8 @@ export function soulRotMult() { return SOUL_ROT.base + SOUL_ROT.per * Math.max(0
 // 那隻眼每幾秒朝 range 內最近的另一隻怪射一發（眼魔一發的幾成）
 export const PARASITE_EYE = { time: 2, every: 0.9, range: 170, share: 0.6 };
 export function parasiteEyeTime() { return PARASITE_EYE.time + Math.max(0, bl('parasiteEye') - 1) * BLESSINGS.parasiteEye.per; }
-// 灼視（眼魔）：被眼魔打中的怪燒幾秒（第一層），之後每層多幾秒；每秒燒眼魔攻擊的幾成，每 tick 秒跳一次。再被打中只把時間補滿、不疊
-export const EYE_BURN = { time: 2, dps: 0.35, tick: 0.5 };
+// 灼視（眼魔）：被眼魔打中的怪燒幾秒（第一層），之後每層多幾秒；每秒燒眼魔攻擊的幾成（燒傷本身見 monsters.js 的 igniteMonster）
+export const EYE_BURN = { time: 2, dps: 0.35 };
 export function eyeBurnTime() { return EYE_BURN.time + Math.max(0, bl('eyeBurn') - 1) * BLESSINGS.eyeBurn.per; }
 // 挑釁（骷髏）：砍中的怪幾秒內只追那隻骷髏（第一層），之後每層多幾秒。遠程怪也一樣：被挑釁的血瞳不再射法師
 export const BONE_TAUNT = { base: 1, per: 0.5 };

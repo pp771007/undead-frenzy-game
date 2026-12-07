@@ -17,7 +17,7 @@ import { CONFIG } from './config.js';
 import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster, dangerExit } from './bosses.js';
-import { Monster } from './monsters.js';
+import { BURN_TICK, Monster, igniteMonster } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -113,6 +113,20 @@ SHAPE_SPRITES.crossbowBolt = {
         g.beginPath(); g.moveTo(5, -2.4); g.lineTo(10.5, 0); g.lineTo(5, 2.4); g.closePath(); g.fill(); g.stroke();
         g.strokeStyle = STEEL_LIGHT; g.lineWidth = 0.8;
         g.beginPath(); g.moveTo(5.8, -1); g.lineTo(9, 0); g.stroke();
+    },
+};
+// 火矢：弩箭點燃打中的怪，燒幾秒（第一層），之後每層多幾秒；每秒燒那支弩手攻擊的幾成。火是火焰橘（我方不用紅）
+const FIRE_ARROW = { time: 2, dps: 0.4, look: { fill: '#FFA726', core: '#FFF3C4' } };
+// 火矢：同一支弩箭，鐵頭後面綁著一團燒著的油布，火舌往後拖、身後的速度線是橘的
+SHAPE_SPRITES.fireBolt = {
+    len: 22, wid: 9, spin: 0, streak: 16, streakColor: FIRE_ARROW.look.fill, glow: FIRE_ARROW.look.fill,
+    draw(g) {
+        SHAPE_SPRITES.crossbowBolt.draw(g);
+        g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE;
+        g.fillStyle = FIRE_ARROW.look.fill;
+        g.beginPath(); g.moveTo(6, -3.2); g.quadraticCurveTo(0, -4.6, -6, -1.8); g.quadraticCurveTo(-1, -1, -3, 0); g.quadraticCurveTo(-1, 1, -6, 1.8); g.quadraticCurveTo(0, 4.6, 6, 3.2); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = FIRE_ARROW.look.core;
+        g.beginPath(); g.moveTo(5, -1.6); g.quadraticCurveTo(1, -2, -2, 0); g.quadraticCurveTo(1, 2, 5, 1.6); g.closePath(); g.fill();
     },
 };
 // 雙流派「怒射」：狂怒時的弩箭拖著金黃的光、一路穿過去
@@ -227,6 +241,7 @@ const SPARTAN_SCALE = 1.3;
 // ---------- 弩陣：邊退邊射 ----------
 // 重弩：弩箭把怪擊退的速度（第一層，之後每層 +knockPer）
 const HEAVY_BOLT = { knock: 200, knockPer: 60 };
+function fireArrowTime() { return FIRE_ARROW.time + Math.max(0, bl('fireArrow') - 1) * BLESSINGS.fireArrow.per; }
 // 護衛射擊：離戰士這麼近的怪弩手先射；射倒時戰士回血（每層 per）
 const GUARD_SHOT_RADIUS = 80;
 // 箭雨（稀有）：每 every 秒射程內最密的一群（radius）被所有弩手齊射，每支 = 弩手攻擊總和 × share
@@ -284,7 +299,9 @@ Object.assign(BLESSINGS, {
     // ---- 弩陣：邊退邊射（陣型面向你走的方向，往後退時弩手就在最靠近怪的那一排） ----
     bowVolley: { school: 'crossbow', name: '連弩', max: 2, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
     // 弩陣的核心傷害（兵拿卡不會變壯）
-    bowReload: { school: 'crossbow', name: '快速裝填', compound: true, max: 6, per: 0.2, desc: b => `弩手攻速 +${pct(b.per)}` },
+    // 火矢：換掉「快速裝填」（弩手攻速 +X%，docs/balance.md 第七節）。連弩多射幾支就點燃幾隻，重弩推開的怪身上還燒著
+    fireArrow: { school: 'crossbow', name: '火矢', max: 6, per: 1, desc: b => bl('fireArrow') ? `多燒 ${b.per} 秒` : `弩箭點燃打中的怪，燒 ${FIRE_ARROW.time} 秒`,
+        totalDesc: () => `弩箭點燃的怪燒 ${fireArrowTime()} 秒` },
     bowRange: { school: 'crossbow', name: '遠射', max: 4, per: 0.2, desc: b => `弩手射程 +${pct(b.per)}` },
     bowPower: { school: 'crossbow', name: '重弩', max: 4, per: HEAVY_BOLT.knockPer, desc: () => bl('bowPower') ? '弩箭把怪推得更遠' : '弩箭把怪往後推',
         totalDesc: () => '弩箭把怪往後推' },
@@ -777,7 +794,6 @@ class Soldier extends SummonUnit {
         if (type === 'Shieldman') this.drawScale *= 1 + TOWER_SHIELD.scalePer * bl('towerShield');
         if (type === 'Crossbowman') {
             this.attackRange = bl('longShot') ? LONG_SHOT_RANGE : this.attackRange * (1 + blessVal('bowRange'));
-            this.attackSpeed *= 1 + blessVal('bowReload');
         }
         this.attackRangeSq = this.attackRange * this.attackRange;
     }
@@ -933,6 +949,7 @@ class Soldier extends SummonUnit {
                 }
                 const pr = getProjectileFromPool();
                 pr.init(this.pos.x, this.pos.y, target, c, dmg, this, 0, false);
+                if (bl('fireArrow')) pr.style = 'fireBolt';
                 gameState.projectiles.push(pr);
             }
         } else {
@@ -968,6 +985,7 @@ class Soldier extends SummonUnit {
     onHit(m) {
         const crossbow = this.config.type === 'Crossbowman';
         if (crossbow && m.isAlive) {
+            if (bl('fireArrow')) igniteMonster(m, this.attack * FIRE_ARROW.dps * BURN_TICK, fireArrowTime(), FIRE_ARROW.look);
             if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock());
             if (bl('scorpio')) pinMonster(m);
         }
