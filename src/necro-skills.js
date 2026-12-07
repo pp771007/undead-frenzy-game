@@ -12,10 +12,10 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { SkeletonWarrior, Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, LINGER_AURA, lingerAuraTime, GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
-import { getGlowSprite, getSprite } from './sprites.js';
+import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
 
 // ---------- 倒戈的怪：一段時間內改打身邊的怪（刺客的迷魂毒、亡靈法師的怨靈附身共用） ----------
 // 怪的攻擊流程只認 target 的 isAlive／pos／maxHealth／takeDamage：給牠一個代理目標，打下去的傷害放大後轉給真正的同伴
@@ -132,10 +132,52 @@ export function infestEye(m, eyeAttack) {
     m.parasiteUntil = worldTime + parasiteEyeTime();
     m.parasiteDmg = Math.round(eyeAttack * PARASITE_EYE.share);
 }
-// 眼魔的兩種附在怪身上的效果每格推進（職業的 update）
-export function updateEyeEffects(dt) {
+// 亡靈法師的持續效果每格推進（職業的 update）：眼魔附在怪身上的兩種、怨靈留下的殘魂
+export function updateNecroEffects(dt) {
     updateEyeBurns(dt);
     updateParasiteEyes(dt);
+    updateLingerAuras(dt);
+}
+// ---------- 殘魂（怨靈）：怨靈爆炸後光環留在原地幾秒，照樣緩速、扣血 ----------
+// 光環的數值在爆炸那一刻記下來（之後再拿到怨域、寒冥光環不影響已經留下的）
+let lingerAuras = [];
+export function clearLingerAuras() { lingerAuras = []; }
+export function leaveLingerAura(w) {
+    lingerAuras.push({ pos: { ...w.pos }, r: w.slowRadius, slow: w.slowAmount, slowTime: w.config.slowDuration, dmg: w.auraDamage(), color: w.config.auraColor, born: worldTime, until: worldTime + lingerAuraTime(), t: 0, wispT: 0 });
+}
+function updateLingerAuras(dt) {
+    if (!lingerAuras.length) return;
+    lingerAuras = lingerAuras.filter(a => a.until > worldTime);
+    for (const a of lingerAuras) {
+        if ((a.wispT -= dt) <= 0 && inView(a.pos)) {
+            a.wispT = LINGER_DRAW.wispEvery;
+            const ang = Math.random() * Math.PI * 2, d = Math.random() * a.r * 0.8;
+            spawnParticles(a.pos.x + Math.cos(ang) * d, a.pos.y + Math.sin(ang) * d, a.color, 1, 18, 0.9, 3);
+        }
+        if ((a.t -= dt) > 0) continue;
+        a.t += LINGER_AURA.tick;
+        const rSq = a.r * a.r;
+        monsterGrid.forEachInRadius(a.pos, a.r, m => {
+            if (!m.isAlive || distanceSq(a.pos, m.pos) > rSq) return;
+            m.applySlow(a.slow, a.slowTime);
+            if (a.dmg) m.takeDamage(a.dmg);
+        });
+    }
+}
+// 留下的光環：同一張光環貼圖越來越淡，外緣一圈虛線慢慢轉（跟活著的怨靈的光環分得開），圈裡飄起青色的魂火（見上面的粒子）
+const LINGER_DRAW = { alpha: 0.6, ring: 'rgba(178, 235, 230, 0.7)', dash: [6, 7], spin: 12, wispEvery: 0.18, fadeIn: 0.25 };
+export function drawLingerAuras(ctx) {
+    for (const a of lingerAuras) {
+        if (!inView(a.pos) && !inView({ x: a.pos.x + a.r, y: a.pos.y }) && !inView({ x: a.pos.x - a.r, y: a.pos.y })) continue;
+        const k = Math.min(1, (worldTime - a.born) / LINGER_DRAW.fadeIn, (a.until - worldTime) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = LINGER_DRAW.alpha * k;
+        ctx.drawImage(getAuraSprite(a.color, a.r, a.r * 0.2), a.pos.x - a.r, a.pos.y - a.r, a.r * 2, a.r * 2);
+        ctx.strokeStyle = LINGER_DRAW.ring; ctx.lineWidth = 2; ctx.setLineDash(LINGER_DRAW.dash);
+        ctx.lineDashOffset = -worldTime * LINGER_DRAW.spin;
+        ctx.beginPath(); ctx.arc(a.pos.x, a.pos.y, a.r * 0.96, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
 }
 function updateParasiteEyes(dt) {
     if (!bl('parasiteEye')) return;

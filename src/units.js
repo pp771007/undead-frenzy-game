@@ -14,7 +14,7 @@ import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, 
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
 import { getOrbGlow, getWaveStatMultiplier } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, igniteEye, infestEye, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, igniteEye, infestEye, leaveLingerAura, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
@@ -796,9 +796,7 @@ export class SummonUnit extends GameObject {
 
     applySlowAura() {
         if (this.config.type !== 'Wraith') return;
-        // 光環本身每秒就有一點傷害（寒冥光環再加）：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲
-        const frost = this.config.auraDamage + blessVal('frostAura');
-        const frostDmg = Math.round(frost * (1 + this.level * this.config.upgradeBonus));
+        const frostDmg = this.auraDamage();
         const pull = WRAITH_VORTEX_PULL * bl('wraithVortex');
         monsterGrid.forEachInRadius(this.pos, this.slowRadius, monster => {
             if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
@@ -1084,9 +1082,12 @@ export class Wraith extends SummonUnit {
 
     attackTarget() { }
 
+    // 光環本身每秒就有一點傷害（寒冥光環再加）：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲
+    auraDamage() { return Math.round((this.config.auraDamage + blessVal('frostAura')) * (1 + this.level * this.config.upgradeBonus)); }
+
     explosionDamage() {
         const explosionDamageMultiplier = 1 + this.level * this.config.upgradeBonus;
-        return Math.round(CONFIG.wraith.explosionBaseDamage * explosionDamageMultiplier * (1 + blessVal('wraithBlast')));
+        return Math.round(CONFIG.wraith.explosionBaseDamage * explosionDamageMultiplier);
     }
 
     update(deltaTime, monsters, otherSummons, player) {
@@ -1118,6 +1119,7 @@ export class Wraith extends SummonUnit {
         Sfx.play('explode');
 
         if (bl('possession')) possessNear(this.pos, radius * POSSESS_REACH);
+        if (bl('lingerAura')) leaveLingerAura(this);
 
         this.isAlive = false;
         gameState.units.Wraith.count--;

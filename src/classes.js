@@ -8,7 +8,7 @@ import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
 import { EyeMonster, SkeletonWarrior, Wraith } from './units.js';
-import { Projectile, updateEyeEffects, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard } from './necro-skills.js';
+import { Projectile, clearLingerAuras, drawLingerAuras, updateNecroEffects, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard } from './necro-skills.js';
 import { bl, pct } from './blessings.js';
 import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
@@ -74,13 +74,14 @@ Object.assign(CLASSES, {
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'soul'], ultSchool: 'mage',
         // 屍爆：死掉的怪也留下骸骨（陣亡的兵在 onSummonDeath 留）
         onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); },
-        update: dt => updateEyeEffects(dt),
+        update: dt => updateNecroEffects(dt),
+        reset: () => clearLingerAuras(),
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
         attack: (p, dt) => { p.shootBolt(dt); updateBoneWard(p, dt); },
         blockHeroHit: p => blockWithBoneWard(p),
         drawHeroUnder: (ctx, p) => { drawBoneWardOrbit(ctx, p); drawBoneWard(ctx, p, false); },
         drawHeroOver: (ctx, p) => drawBoneWard(ctx, p, true),
-        drawGround: (ctx) => drawNovaRange(ctx),
+        drawGround: (ctx) => { drawLingerAuras(ctx); drawNovaRange(ctx); },
         drawWorld: (ctx) => drawNecroWorld(ctx),
         // 新星是死靈術的主力，冷卻畫成沿新星範圍圈燒的引信（見 drawNovaRange），不放左上角：眼睛本來就盯著主角
         ultimate: { name: '新星', icon: 'burst', hint: '新星：炸開身邊的怪', use: () => useNova(), onHero: true },

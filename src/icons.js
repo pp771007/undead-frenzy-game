@@ -1037,8 +1037,12 @@ export const ICON_BODIES = {
     parasiteEye: foe(24, 38, 0.85) + `<path d="M12 40 C18 31 30 31 36 40 C30 49 18 49 12 40 Z" fill="#fff8e1" stroke-width="3"/>
         <circle cx="24" cy="40" r="6" fill="#ffd54f" stroke-width="2"/><ellipse cx="24" cy="40" rx="1.6" ry="4.4" fill="${ICON_OUTLINE}" stroke="none"/>${shine(21, 37, 1.6, 1.2)}`
         + duoStroke('M38 30 L50 18', '#ffd54f', 2.6) + `<circle cx="51" cy="17" r="4" fill="#ffd54f" stroke-width="2.2"/>` + foe(54, 12, 0.3),
-    wraithBlast: `<path d="${starPath(32, 32, 30, 18, 9)}" fill="#ffb74d"/><path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(9.6 7) scale(0.7)"/>
-        <circle cx="29" cy="27" r="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="35" cy="27" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`,
+    // 殘魂：地上留著一圈青色光環（虛線外緣），怨靈只剩半透明的虛影往上飄散
+    lingerAura: `<ellipse cx="32" cy="48" rx="28" ry="11" fill="#4db6ac" fill-opacity="0.7" stroke-width="3"/>
+        <ellipse cx="32" cy="48" rx="24" ry="8" stroke="#e0f2f1" stroke-width="2.4" stroke-dasharray="5 5"/>
+        <path d="${GHOST_PATH}" fill="#b2dfdb" fill-opacity="0.8" stroke-dasharray="5 4" stroke-width="3" transform="translate(12 -4) scale(0.62)"/>
+        <circle cx="28" cy="13" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="36" cy="13" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/>
+        <circle cx="14" cy="30" r="3" fill="#b2ebf2" stroke-width="2"/><circle cx="50" cy="26" r="2.4" fill="#b2ebf2" stroke-width="2"/><circle cx="46" cy="38" r="2" fill="#b2ebf2" stroke-width="1.8"/>`,
     // 怨域：小怨靈外面兩圈光環，四個斜角的箭頭往外推（光環變大）
     wraithReach: `<circle cx="32" cy="32" r="20" stroke-width="9"/><circle cx="32" cy="32" r="20" stroke="#80cbc4" stroke-width="4.5"/>`
         + [45, 135, 225, 315].map(a => placeAt(32, 32, a, `<path d="M25 -8 L37 0 L25 8 Z" fill="#b2dfdb" stroke-width="3"/>`)).join('')
