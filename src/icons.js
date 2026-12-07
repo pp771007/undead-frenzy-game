@@ -1266,11 +1266,11 @@ Object.assign(ICON_BODIES, {
     novaChain: duoStroke('M14 50 C4 38 8 18 24 12', '#e1bee7', 4) + `<path d="M20 6 L30 11 L21 18 Z" fill="#e1bee7" stroke-width="2.5"/>`
         + `<path d="${starPath(17, 47, 11, 5, 8)}" fill="#ab47bc" stroke-width="2.2"/><path d="${starPath(31, 31, 14, 6.5, 8)}" fill="#ba68c8" stroke-width="2.4"/><path d="${starPath(47, 45, 17, 8, 8)}" fill="#c06bf5" stroke-width="2.6"/>`
         + `<circle cx="47" cy="45" r="5.5" fill="#f6dcff" stroke-width="2"/><circle cx="31" cy="31" r="4" fill="#f6dcff" stroke="none"/><circle cx="17" cy="47" r="3" fill="#f6dcff" stroke="none"/>${shine(42, 39, 2.4, 1.4)}`,
-    // 撕扯：狼咬住一隻大怪的邊，扯下一條一條的皮肉往外飛
-    wolfTear: foe(47, 24, 0.78) + `<path d="M34 18 L38 21 L35 25 L39 28 L35 32 L38 35 L33 36 C32 30 32 24 34 18 Z" fill="#4a148c" stroke-width="2"/>`
-        + wolfHeadAt(19, 40, 1.45)
-        + `<path d="M35 22 C40 26 38 34 34 40 C30 46 26 50 21 53 L19 49 C24 46 27 42 30 37 C33 32 33 27 33 23 Z" fill="#b39ddb" stroke-width="2"/>`
-        + `${[[46, 46, 20], [54, 54, -20], [44, 58, 50]].map(([x, y, r]) => `<path d="M${x - 4} ${y} l3 -3 l2 2 l3 -2 l1 4 l-4 2 l-2 -2 Z" transform="rotate(${r} ${x} ${y})" fill="#d1c4e9" stroke-width="1.6"/>`).join('')}`,
+    // 爪痕：小怪身上三道銀色爪痕，旁邊一圈虛線的碼錶（還會繼續扣），左下是咬過牠的狼頭
+    wolfClaw: foe(40, 30, 0.95)
+        + [[30, 20, 38, 44], [38, 18, 46, 42], [46, 20, 53, 42]].map(([x1, y1, x2, y2]) => clawSlash(x1, y1, x2, y2, 2.6)).join('')
+        + `<circle cx="54" cy="53" r="8" fill="#37474f" stroke-width="2.2"/><path d="M54 47.5 L54 53 L58 55" stroke="#eceff1" stroke-width="2.2" fill="none"/>`
+        + wolfHeadAt(14, 48, 1.05),
     // 撲咬：狼頭往前撲，身後拖速度線，嘴邊一顆金色火花
     wolfPounce: duoStroke('M2 20 L14 20 M4 32 L16 32 M2 44 L14 44', '#cfd8dc', 3) + wolfHeadAt(36, 32, 1.75) + `<path d="${starPath(54, 50, 9, 3.5, 4)}" fill="#ffe0b2" stroke-width="2.2"/>`,
     // 熊爪橫掃：熊掌揮出三道弧形爪痕

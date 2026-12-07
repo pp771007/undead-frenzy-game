@@ -27,6 +27,7 @@ import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
+import { DOT_TICK, afflictMonster, registerDot } from './monsters.js';
 
 const DRUID = {
     // 比法師（50）厚一點：野獸不像骷髏那樣人海，怪比較容易漏到德魯伊身上
@@ -147,9 +148,9 @@ const WOLF_MARK = { time: 4, reach: 200 };
 // 護主：站在遠處朝德魯伊射的怪（血瞳、投手、祭司⋯射程 ≥ minRange、目標是德魯伊），德魯伊身邊 reach 內就有一隻狼撲過去咬（一隻怪只派一隻）。
 // 狼原本只守家，血瞳停在 190 外一直射：點滿專心狼群輸的局一半被血瞳射死（一局吃掉 2～3 條命的血彈）
 const WOLF_GUARD = { reach: 320, minRange: 140, hold: 3, color: '#ECEFF1' };
-// 撕扯（卡）：狼群的核心傷害（狼拿卡不會變壯），咬下去扯出幾撮毛。
-// 以前是「多咬掉怪最大生命的一點點、首領除外」：一張卡裡兩套算法，改成單純加傷害（docs/balance.md 第七節）
-const WOLF_TEAR_FUR = '#CFD8DC', WOLF_TEAR_FUR_CHANCE = 0.3;
+// 爪痕（卡）：狼咬過的怪留下爪痕 time 秒，每秒掉「一口」的幾成（一口 = 狼的攻擊 × 林地、節氣加成，不含撲咬、獵物的加傷）。
+// 換掉「撕扯」（狼的傷害 +%，docs/balance.md 第七節不放這種卡）。狼換目標時爪痕留在前一隻身上繼續扣，跟撲咬（專咬新目標）搭
+const WOLF_CLAW = { time: 3 };
 const WOLF_DODGE_MARGIN = 12;
 // 舔傷（天生，看得到的動作）：血量掉到 leave 以下的狼退回家（德魯伊身邊）舔傷口，每秒回 regen，回到 back 再撲回去。
 // 沒有這條時第 22 波以後的狼被野豬、史萊姆一隻一隻咬死（三波死 380 隻），補一隻死一隻，第 24 波場上一隻都不剩（點滿專心狼群 4/8 全卡在第 24 波）
@@ -194,7 +195,8 @@ Object.assign(BLESSINGS, {
     packHunt: { school: 'pack', name: '群獵', max: 4, per: 0.06, desc: b => `身邊每多一隻狼，狼的傷害 +${pct(b.per)}` },
     wolfPounce: { school: 'pack', name: '撲咬', max: 4, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向附近還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
         totalDesc: () => `狼撲向新目標，第一口傷害 +${pct(blessVal('wolfPounce'))}` },
-    wolfTear: { school: 'pack', name: '撕扯', compound: true, max: 4, per: 0.4, desc: b => `狼的傷害 +${pct(b.per)}` },
+    wolfClaw: { school: 'pack', name: '爪痕', max: 4, per: 0.5, desc: b => bl('wolfClaw') ? `爪痕每秒多掉一口的 ${pct(b.per)}` : `狼咬過的怪留下爪痕，${WOLF_CLAW.time} 秒內每秒掉一口的 ${pct(b.per)}`,
+        totalDesc: () => `狼咬過的怪留下爪痕，${WOLF_CLAW.time} 秒內每秒掉一口的 ${pct(blessVal('wolfClaw'))}` },
     wolfTrip: { school: 'pack', name: '撲倒', max: 4, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把怪撲倒 ${WOLF_TRIP.time} 秒`,
         totalDesc: () => `狼每咬 ${wolfTripBites()} 口把怪撲倒 ${WOLF_TRIP.time} 秒` },
     wolfMark: { school: 'pack', name: '獵物', max: 4, per: 0.2, desc: b => bl('wolfMark') ? `狼咬獵物的傷害再 +${pct(b.per)}` : `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物：身邊的狼改咬牠，傷害 +${pct(b.per)}`,
@@ -795,6 +797,24 @@ function drawDruidGround(ctx) {
     const d = druidState();
     if (d.patches.length) drawThornPatches(ctx, d.patches);
 }
+// 爪痕的樣子：身上三道斜斜的銀灰刮痕（兩頭尖、中間寬，深色描邊），每扣一次血亮一下；快消失時淡掉
+const CLAW_DRAW = { fill: '#ECEFF1', flash: '#FFFFFF', len: 1.3, gap: 0.42, w: 2.6, fade: 0.5 };
+registerDot('claw', (ctx, m, d) => {
+    const C = CLAW_DRAW, L = m.radius * C.len, cx = m.pos.x, cy = m.pos.y - m.imageHeight * 0.3;
+    const flash = d.t > DOT_TICK * 0.75;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (d.until - worldTime) / C.fade);
+    ctx.lineWidth = 1.4; ctx.strokeStyle = SHAPE_OUTLINE; ctx.fillStyle = flash ? C.flash : C.fill;
+    for (let i = -1; i <= 1; i++) {
+        const ox = cx + i * m.radius * C.gap, x1 = ox - L * 0.3, y1 = cy - L * 0.5, x2 = ox + L * 0.3, y2 = cy + L * 0.5;
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, nx = -(y2 - y1) / L, ny = (x2 - x1) / L;
+        ctx.beginPath(); ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(mx + nx * C.w * 2, my + ny * C.w * 2, x2, y2);
+        ctx.quadraticCurveTo(mx - nx * C.w * 0.4, my - ny * C.w * 0.4, x1, y1);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+});
 function drawDruidWorld(ctx) {
     const d = druidState();
     for (const s of d.hugged) if (inView(s.m.pos)) drawHugPaw(ctx, s);
@@ -1487,6 +1507,7 @@ class Beast extends SummonUnit {
         const type = this.config.type;
         let dmg = this.attack * groveMult(this.pos) * (1 + festivalStrength('beltane') * FEST_BELTANE_DMG);
         if (type === 'Wolf') {
+            if (bl('wolfClaw')) afflictMonster(t, 'claw', dmg * blessVal('wolfClaw') * DOT_TICK, WOLF_CLAW.time);
             let pack = 0;
             if (bl('packHunt')) summonGrid.forEachInRadius(this.pos, 60, s => { if (s !== this && s.isAlive && s instanceof Wolf) pack++; });
             dmg *= 1 + pack * blessVal('packHunt');
@@ -1495,10 +1516,6 @@ class Beast extends SummonUnit {
                 if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, WOLF_POUNCE_COLOR, 6, 80, 0.3, 2);
             }
             if (bl('wolfMark') && t.preyUntil > worldTime) dmg *= 1 + blessVal('wolfMark');
-            if (bl('wolfTear')) {
-                dmg *= 1 + blessVal('wolfTear');
-                if (inView(t.pos) && Math.random() < WOLF_TEAR_FUR_CHANCE) spawnParticles(t.pos.x, t.pos.y - t.radius * 0.3, WOLF_TEAR_FUR, 3, 70, 0.3, 2.5);
-            }
             if (bl('thornWolves')) thornSnare(t);
         }
         this.lastTarget = t;
