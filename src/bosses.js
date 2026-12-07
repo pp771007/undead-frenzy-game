@@ -217,7 +217,6 @@ export class BossMonster extends Monster {
         spawnFloatText(this.pos.x, this.pos.y - 60, '破防！', BOSS_BREAK_COLOR, 24, 1.6, 'bossBreak');
         addShake(9);
         Sfx.play('armorBreak');
-        classDef().onBossBreak?.(this);
     }
     nextPhase() {
         this.phase++;
