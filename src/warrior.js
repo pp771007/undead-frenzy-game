@@ -17,7 +17,7 @@ import { CONFIG } from './config.js';
 import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster, dangerExit } from './bosses.js';
-import { BURN_TICK, Monster, igniteMonster } from './monsters.js';
+import { DOT_TICK, Monster, afflictMonster } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -1005,7 +1005,7 @@ class Soldier extends SummonUnit {
     onHit(m, split = false) {
         const crossbow = this.config.type === 'Crossbowman';
         if (crossbow && m.isAlive) {
-            if (bl('fireArrow')) igniteMonster(m, this.attack * FIRE_ARROW.dps * BURN_TICK, fireArrowTime(), FIRE_ARROW.look);
+            if (bl('fireArrow')) afflictMonster(m, 'burn', this.attack * FIRE_ARROW.dps * DOT_TICK, fireArrowTime(), FIRE_ARROW.look);
             if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock());
         }
         if (crossbow && !split && bl('swallowTail')) this.splitBolt(m);
