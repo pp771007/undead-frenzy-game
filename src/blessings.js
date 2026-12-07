@@ -278,7 +278,7 @@ export function summonEvery(type, n) { return summonCardDef(type).every * (class
 // 每個流派的普通卡（傳說、稀有另計）：SCHOOL_KINDS 種、上限合計 SCHOOL_SLOTS 張，全職業一樣（開頁面時 checkSchoolSlots 檢查）。
 // 照 draft.js 的抽法模擬算出來的（一局選約 48 次、局外點滿 4 選 1、重抽 9 次、放逐 3 張）：
 // 專心選四派的職業約第 29 次、五派的約第 35 次拿滿主派（第 16～19 波），九成以上的局拿得滿；
-// 亂選拿最多的那一派平均 12～13 張，專心選多 7～8 張（多拿到的是那一派的核心傷害卡與招式的層數）。
+// 亂選拿最多的那一派平均 12～13 張，專心選多 7～8 張（多拿到的是那一派各張卡的層數）。
 // 一派 15 張的話專心跟亂選只差兩三張；25 張的話五派的職業只有六成局拿得滿
 export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
 export function checkSchoolSlots() {
