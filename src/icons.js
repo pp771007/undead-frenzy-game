@@ -1684,10 +1684,14 @@ Object.assign(ICON_BODIES, {
     chainSlow: chainCurve(2, 30, 14, 34, 26, 30, 4) + foe(40, 32, 0.66, '#9e9e9e') + placeAt(22, 30, -20, sickleL(0.75, true))
         + `${[[50, 52, 5], [57, 48, 4], [62, 54, 3.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`
         + duoStroke('M30 58 L44 56 M28 52 L38 51', '#d7ccc8', 2),
-    // 重鐮：一把特大的鐮刀，連著的鐵鏈繃直發亮（鎖鐮變痛）
-    chainPower: `<path d="M4 62 L22 46" stroke="#e0f7fa" stroke-width="12" opacity="0.5"/>` + chainCurve(3, 63, 12, 54, 22, 46, 4)
-        + placeAt(22, 46, -50, sickleL(1.12, true))
-        + [[54, 50], [14, 22]].map(([x, y]) => `<path d="${starPath(x, y, 5, 2, 4)}" fill="#ffffff" stroke-width="1.4"/>`).join(''),
+    // 抖鏈：鐮刀勾住右邊的怪，鐵鏈中段整截鼓成一個發光的波峰往牠衝；波峰上方一隻小怪被彈飛
+    chainWave: `<path d="M14 46 Q25 16 36 46" stroke="#e0f7fa" stroke-width="10" opacity="0.6"/>`
+        + foe(52, 36, 0.55, '#9e9e9e')
+        + chainCurve(2, 46, 8, 46, 14, 46, 2) + chainCurve(14, 46, 25, 16, 36, 46, 6) + chainCurve(36, 46, 39, 45, 42, 43, 1)
+        + duoStroke('M2 36 L9 36 M4 30 L10 30', '#eceff1', 2)
+        + placeAt(42, 42, -20, sickleL(0.75, true))
+        + foe(25, 9, 0.28, '#9e9e9e') + duoStroke('M19 20 L18 24 M31 20 L32 24', '#eceff1', 2)
+        + `<path d="${starPath(25, 30, 5, 2, 4)}" fill="#ffffff" stroke-width="1.5"/>`,
     // 雙鐮：兩把鐮刀交叉，兩條鐵鏈在底下接成一條
     chainTwin: chainCurve(12, 58, 22, 64, 32, 60, 4) + chainCurve(52, 58, 42, 64, 32, 60, 4)
         + placeAt(12, 58, -52, sickleL(1.3, true)) + placeAt(52, 58, -128, sickleL(1.3)),

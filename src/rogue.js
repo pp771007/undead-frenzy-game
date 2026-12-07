@@ -31,8 +31,6 @@ import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
 
 // 飛刀、毒、旋風、袖箭、鎖鐮都不跟著波數長：變強靠各派卡片的效果疊起來。
-// 重鐮拿了看得出來：鐵鏈發亮（每張多幾成）
-const CHAIN_POWER_GLOW = 0.15;
 // 經驗跟別的職業一樣照怪掉。以前雜兵只給 0.8、刺殺目標再噴一筆賞金：經驗約 1.4 倍＝一局多抽好幾張卡（balance.md 第三節不做加張數），
 // 總量拉回 1 倍的賞金不管怎麼分（0.8＋0.2、一半一半）玩起來都沒意思，整條拿掉
 const ROGUE = {
@@ -134,6 +132,9 @@ const SPLIT_DART = { split: 2, mult: 0.7, range: 160 };
 const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 4.5, hookMult: 1.5, width: 9, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
 // 奪命鐮（傳說）：甩出鐮刀時先繞刺客轉一整圈（time 秒），圈裡的怪各挨一刀 mult 倍
 const REAPER = { time: 0.35, mult: 3 };
+// 抖鏈：鐵鏈拉到 taut 成以上時每 every 秒抖一下，一道波從手上沿著鏈子衝到鐮刀（speed），碰到鏈子的怪挨 per 倍（每張多 per 倍，
+// 一樣乘「拉出去多長」），被往鏈子兩邊彈開；被勾的那隻挨 hookMult 倍。換掉「重鐮」（鎖鐮傷害 +%）
+const CHAIN_WAVE = { every: 1.5, per: 2, taut: 0.75, speed: 700, push: 170, hump: 13, len: 30 };
 // 流星錘（傳說）：勾住的小怪被甩起來繞著刺客轉（每秒 spin 弧度、半徑是鏈長的 reach 倍），撞到的怪挨 mult 倍、同一隻 cd 秒一次
 const FLAIL = { spin: 4, reach: 0.6, mult: 2, cd: 0.5, hit: 22 };
 
@@ -183,8 +184,9 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `袖箭射中目標傷害 +${pct(blessVal('sleeveHeart'))}` },
     // ---- 鎖鐮：勾住大怪拉開距離（招式卡是鎖鐮） ----
     chainSlow: { school: 'kusarigama', name: '拖行', max: 3, per: 0.15, desc: b => `被勾住的怪變慢 ${pct(b.per)}` },
-    // 重鐮：鎖鐮的核心傷害，鐵鏈發亮。換掉「碎甲」（只啃首領護甲的卡）
-    chainPower: { school: 'kusarigama', name: '重鐮', compound: true, max: 5, per: 0.5, desc: b => `鎖鐮傷害 +${pct(b.per)}` },
+    // 抖鏈：跑遠把鏈子拉直，鏈子自己會甩（鎖鐮＝勾住大怪、拉開距離）
+    chainWave: { school: 'kusarigama', name: '抖鏈', max: 5, per: CHAIN_WAVE.per, desc: b => bl('chainWave') ? `抖鏈多 ${b.per} 倍` : `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，波沿著鏈子衝出去，碰到的怪挨 ${b.per} 倍、被彈開`,
+        totalDesc: () => `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，${blessVal('chainWave')} 倍` },
     chainTwin: { school: 'kusarigama', name: '雙鐮', max: 4, per: 1, desc: b => bl('chainTwin') ? `再多勾 ${b.per} 隻` : `多一把鐮刀：同時勾住 ${1 + b.per} 隻`,
         totalDesc: () => `同時勾住 ${hookSlots()} 隻` },
     chainReturn: { school: 'kusarigama', name: '收鐮', max: 5, per: 2, desc: b => bl('chainReturn') ? `收鐮多 ${b.per} 倍` : `被勾的怪倒下時，鐮刀飛回手上的路上割一刀 ${b.per} 倍`,
@@ -927,7 +929,7 @@ function dropDart() {
 
 // ---------- 鎖鐮（招式）：勾住大怪，跑遠拉直鐵鏈割怪 ----------
 export function chainLength() { return KUSARI.length * (1 + classMeta('chainReach')); }
-function chainPower() { return KUSARI.damage * (1 + blessVal('chainPower')); }
+function chainDamage() { return KUSARI.damage; }
 function hookSlots() { return 1 + blessVal('chainTwin'); }
 // 勾誰：目標 > 首領 > 精英 > 會幫別人的怪 > 血最多的，已經勾住的不重複
 function hookCandidate(from) {
@@ -947,7 +949,7 @@ function useKusari() {
     for (let free = hookSlots() - r.hooks.length; free > 0; free--) {
         const m = hookCandidate(p.pos);
         if (!m) break;
-        r.hooks.push({ m, state: 'fly', x: p.pos.x, y: p.pos.y - 6, spin: 0, hit: new Set(), ang: 0 });
+        r.hooks.push({ m, state: 'fly', x: p.pos.x, y: p.pos.y - 6, spin: 0, hit: new Set(), ang: 0, waveT: CHAIN_WAVE.every });
         cast++;
     }
     if (!cast) return false;
@@ -985,11 +987,12 @@ function updateHooks(dt, p) {
             if (h.state !== 'hooked') continue;
             h.x = m.pos.x; h.y = m.pos.y - (m.imageHeight || 30) * 0.15;
             if (bl('chainSlow')) m.applySlow(blessVal('chainSlow'), 0.3);
+            if (bl('chainWave') && (h.waveT -= dt) <= 0 && chainPull(p, m, L) >= CHAIN_WAVE.taut) { h.waveT = CHAIN_WAVE.every; chainWave(p, h, L); }
             if (!(m.armor > 0) && bl('chainStrangle') && m.currentHealth < m.maxHealth * blessVal('chainStrangle')) strangle(m);
         } else {
             // 收回：飛回手上，收鐮的話路上碰到的怪各挨一刀
             if (bl('chainReturn')) {
-                const dmg = chainPower() * blessVal('chainReturn');
+                const dmg = chainDamage() * blessVal('chainReturn');
                 monsterGrid.forEachInRadius(h, 30, o => {
                     if (!o.isAlive || h.hit.has(o) || distanceSq(o.pos, h) > (14 + o.radius) ** 2) return;
                     h.hit.add(o);
@@ -1015,7 +1018,7 @@ function moveToward(o, to, step) {
 // 鏈子越長越痛：照「拉出去多長」算（拉直到鏈長為止），不是照「拉了幾成」—— 鐵鏈每長一截，拉直時就痛一截
 function chainPull(p, m, L) { return Math.max(KUSARI.minPull, Math.min(L, Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y)) / KUSARI.length); }
 function chainCut(p, h, L) {
-    const m = h.m, pull = chainPull(p, m, L), dmg = chainPower() * pull;
+    const m = h.m, pull = chainPull(p, m, L), dmg = chainDamage() * pull;
     m.takeDamage(dmg * KUSARI.hookMult * hitMult(m));
     const x0 = p.pos.x, y0 = p.pos.y - 6, dx = m.pos.x - x0, dy = m.pos.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, W = KUSARI.width;
     monsterGrid.forEachInRadius({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + W + 20, o => {
@@ -1027,6 +1030,30 @@ function chainCut(p, h, L) {
         if (inView(o.pos) && Math.random() < 0.5) spawnParticles(o.pos.x, o.pos.y, '#ECEFF1', 2, 50, 0.2, 2);
     });
     if (bl('venomChain') && m.isAlive) addPoison(m, 1);
+}
+// 抖鏈：波走到哪割到哪（照離手多遠延後），鏈子兩邊的怪各往自己那一邊彈開
+function chainWave(p, h, L) {
+    const m = h.m, W = CHAIN_WAVE, dmg = chainDamage() * chainPull(p, m, L) * blessVal('chainWave');
+    const x0 = p.pos.x, y0 = p.pos.y - 6, dx = m.pos.x - x0, dy = m.pos.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, R = KUSARI.width;
+    monsterGrid.forEachInRadius({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + R + 20, o => {
+        if (!o.isAlive || o === m || o.stealthed) return;
+        const rx = o.pos.x - x0, ry = o.pos.y - y0, along = rx * ux + ry * uy, side = rx * uy - ry * ux;
+        if (along < 0 || along > d || Math.abs(side) > R + o.radius) return;
+        afterDelay(along / W.speed, () => {
+            if (!o.isAlive) return;
+            o.takeDamage(dmg * hitMult(o));
+            const s = side < 0 ? -1 : 1;
+            if (o.isAlive && !isBoss(o)) o.knockVel = { x: uy * s * W.push, y: -ux * s * W.push };
+            if (inView(o.pos)) spawnParticles(o.pos.x, o.pos.y, '#ECEFF1', 4, 90, 0.25, 2);
+        });
+    });
+    afterDelay(d / W.speed, () => {
+        if (!m.isAlive) return;
+        m.takeDamage(dmg * KUSARI.hookMult * hitMult(m));
+        if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, '#FFFFFF', 7, 110, 0.3, 2);
+    });
+    if (inView(p.pos) || inView(m.pos)) gameState.visualEffects.push(new ChainWaveEffect(p, h, d / W.speed));
+    Sfx.play('click');
 }
 // 被勾的倒下：收回（迴旋鐮：直接甩向下一隻，不用等冷卻）
 function releaseHook(h, p) {
@@ -1046,7 +1073,7 @@ function strangle(m) {
 }
 // 奪命鐮：鐮刀先繞刺客轉一整圈，轉到哪割到哪
 function reaperSpin(p) {
-    const R = chainLength(), dmg = chainPower() * REAPER.mult, a0 = Math.random() * Math.PI * 2;
+    const R = chainLength(), dmg = chainDamage() * REAPER.mult, a0 = Math.random() * Math.PI * 2;
     monsterGrid.forEachInRadius(p.pos, R, m => {
         if (!m.isAlive || m.stealthed) return;
         const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y;
@@ -1062,7 +1089,7 @@ function swingFlail(h, p, L, dt) {
     h.ang += FLAIL.spin * dt;
     m.pos.x = p.pos.x + Math.cos(h.ang) * R; m.pos.y = p.pos.y + Math.sin(h.ang) * R;
     m.knockVel = null;
-    const dmg = chainPower() * FLAIL.mult;
+    const dmg = chainDamage() * FLAIL.mult;
     monsterGrid.forEachInRadius(m.pos, FLAIL.hit + 30, o => {
         if (!o.isAlive || o === m || o.stealthed || o.flailT > worldTime || distanceSq(o.pos, m.pos) > (FLAIL.hit + o.radius) ** 2) return;
         o.flailT = worldTime + FLAIL.cd;
@@ -1210,6 +1237,45 @@ class ReaperSpinEffect extends TimedEffect {
     }
 }
 
+// 抖鏈：鐵鏈上一個鼓起來的白色波峰從手上衝向鐮刀（端點跟著主角和鐮刀走），波峰前後拖兩道速度線
+class ChainWaveEffect extends TimedEffect {
+    constructor(p, h, travel) { super(p.pos, travel); this.p = p; this.h = h; }
+    draw(ctx) {
+        const W = CHAIN_WAVE, x0 = this.p.pos.x + 8, y0 = this.p.pos.y - 6, dx = this.h.x - x0, dy = this.h.y - y0, d = Math.hypot(dx, dy) || 1;
+        const ux = dx / d, uy = dy / d, nx = -uy, ny = ux, s = (1 - this.life / this.duration) * d, N = 12;
+        const side = o => {
+            const pts = [];
+            for (let i = 0; i <= N; i++) {
+                const u = s - W.len + (i / N) * W.len * 2;
+                if (u < 0 || u > d) continue;
+                const k = Math.sin(Math.PI * i / N) * W.hump * o;
+                pts.push([x0 + ux * u + nx * k, y0 + uy * u + ny * k]);
+            }
+            return pts;
+        };
+        const arcs = [side(1), side(-1)];
+        if (arcs[0].length < 2) return;
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.globalAlpha = 0.7;
+        ctx.drawImage(getGlowSprite('#ECEFF1'), x0 + ux * s - 22, y0 + uy * s - 22, 44, 44);
+        ctx.globalAlpha = 1;
+        for (const [col, lw] of [[SHAPE_OUTLINE, 7], ['#FFFFFF', 3.5]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            for (const pts of arcs) {
+                ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+                for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]);
+                ctx.stroke();
+            }
+        }
+        ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.8;
+        for (const o of [-1, 1]) {
+            const bx = x0 + ux * (s - W.len * 1.2) + nx * o * W.hump * 1.4, by = y0 + uy * (s - W.len * 1.2) + ny * o * W.hump * 1.4;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - ux * 14, by - uy * 14); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
 // 傳染：一團綠毒液沿著拋物線甩到身邊那隻身上，後面拖一條細線
 class VenomArcEffect extends TimedEffect {
     constructor(a, b) { super(a, 0.35); this.b = { ...b }; }
@@ -1604,7 +1670,7 @@ function drawHooks(ctx, p, r) {
     const L = chainLength(), hx = p.pos.x + 8, hy = p.pos.y - 6;
     for (const h of r.hooks) {
         if (h.state === 'hooked' && h.m.isAlive) {
-            const pull = chainPull(p, h.m, L), glow = Math.max(CHAIN_POWER_GLOW * bl('chainPower'), (pull - CHAIN_GLOW_FROM) / (1 - CHAIN_GLOW_FROM));
+            const pull = chainPull(p, h.m, L), glow = Math.max(0, (pull - CHAIN_GLOW_FROM) / (1 - CHAIN_GLOW_FROM));
             drawChain(ctx, hx, hy, h.x, h.y, CHAIN_SAG * (1 - pull), glow);
             drawShaped('sickle', h.x, h.y, Math.atan2(h.y - hy, h.x - hx) - Math.PI / 2, 0);
         } else {
