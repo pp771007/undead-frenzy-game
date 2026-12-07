@@ -12,11 +12,13 @@ import { classMeta } from './meta.js';
 
 // ---------- 祝福（每 3 波 / 首領波三選一，可疊層）；圖示名稱 = 祝福 id（icons.js） ----------
 export const CLEAVE_RADIUS = 35;
-// 選了就看得到的變化：橫掃第二層起每層刀光（波及範圍）大多少、骨刃每層骷髏大多少、爆裂魔眼第二層起每層爆炸範圍大幾成、
-// 寒冥光環每層光環半徑大多少、靈魂之刃每層魂彈大幾成
-const CLEAVE_RADIUS_PER = 8, BONE_BLADE_SCALE = 0.07, EYE_BLAST_RADIUS_STEP = 0.12, SOUL_BLADE_SCALE = 0.1;
+// 選了就看得到的變化：橫掃第二層起每層刀光（波及範圍）大多少、爆裂魔眼第二層起每層爆炸範圍大幾成、靈魂之刃每層魂彈大幾成
+const CLEAVE_RADIUS_PER = 8, EYE_BLAST_RADIUS_STEP = 0.12, SOUL_BLADE_SCALE = 0.1;
 export function cleaveRadius() { return CLEAVE_RADIUS + CLEAVE_RADIUS_PER * Math.max(0, bl('cleave') - 1); }
-export function boneBladeScale() { return 1 + BONE_BLADE_SCALE * bl('boneBlade'); }
+// 擲骨（骷髏）：每砍幾刀擲一根骨頭（第一層），之後每層少砍一刀；只擲給至少 minDist 外、range 內的怪（貼身那隻刀就砍得到）；
+// 骨頭是骷髏一刀的幾倍、飛幾秒、拋多高
+export const BONE_THROW = { every: 6, range: 240, minDist: 70, mult: 1.5, flight: 0.45, arc: 46 };
+export function boneThrowEvery() { return BONE_THROW.every - Math.max(0, bl('boneThrow') - 1); }
 export function eyeBlastRadiusMult() { return 1 + EYE_BLAST_RADIUS_STEP * Math.max(0, bl('eyeBlast') - 1); }
 export function soulBoltScale() { return 1 + SOUL_BLADE_SCALE * bl('soulBlade'); }
 // 傳說「噬魂」：魂彈每打中一隻回最大血量的幾成；「大軍無疆」：兵種數量上限乘幾倍
@@ -61,8 +63,9 @@ export const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'spe
 // 什麼都拿只會每條路都半吊子（專精才有爆發）。每一張都要選下去就看得到變化：數量、體型、範圍、頻率，不只是傷害數字。
 // 移速、多射幾發這種疊多了會失控的，上限低一點
 export const BLESSINGS = {
-    // 骨刃、狂熱之眼、怨念爆裂、靈魂之刃是各派的核心傷害：兵拿卡不會變壯，後期打不打得動全看這張（docs/balance.md 第七節）
-    boneBlade: { school: 'skel', name: '骨刃', compound: true, max: 5, per: 0.6, desc: b => `骷髏傷害 +${pct(b.per)}，體型變大` },
+    // 擲骨：近戰的骷髏也搆得到後排，骷髏越多骨頭越多（不做「傷害 +X%」的卡，docs/balance.md 第七節）
+    boneThrow: { school: 'skel', name: '擲骨', max: 5, per: 1, desc: b => bl('boneThrow') ? `少砍 ${b.per} 刀就擲一根` : `骷髏每砍 ${BONE_THROW.every} 刀，擲一根骨頭砸向遠處的怪`,
+        totalDesc: () => `骷髏每砍 ${boneThrowEvery()} 刀擲一根骨頭` },
     cleave: { school: 'skel', name: '橫掃', max: 5, per: 0.2, desc: b => `骷髏一刀砍到周圍的怪（${pct(b.per)} 傷害），刀光變大` },
     boneArmor: { school: ARMY_SCHOOL, name: '堅甲', needsSummon: true, max: 5, per: 0.3, desc: b => `召喚物血量 +${pct(b.per)}` },
     swiftBones: { school: 'skel', name: '疾骨', max: 3, per: 0.12, desc: b => `骷髏移速 +${pct(b.per)}` },
@@ -82,7 +85,7 @@ export const BLESSINGS = {
     // 石化凝視：被石化的怪罩上一層裂開的灰石殼
     stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
         totalDesc: () => `被眼魔打中 ${stoneGazeHits()} 發就石化 ${STONE_GAZE.time} 秒` },
-    wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 5, per: 0.6, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
+    wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 5, per: 0.75, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
     // 怨域：光環範圍也是怨靈爆炸、冥鏈、冥渦的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
     wraithReach: { school: 'wraith', name: '怨域', max: 4, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
     frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => `怨靈光環每秒傷害 +${b.per}` },

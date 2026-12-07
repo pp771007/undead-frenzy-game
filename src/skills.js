@@ -49,6 +49,41 @@ export class ExecuteEffect extends TimedEffect {
         ctx.restore();
     }
 }
+// 擲骨（骷髏）：一根骨頭邊轉邊拋過去，追著目標落下，砸中迸出骨屑。目標半路死了就落在牠倒下的地方、不打別隻
+const THROWN_BONE = { len: 15, knob: 3.6, shaft: 2.6, spin: 16, shards: 6, color: '#F1EAD6', shade: '#C9B78F' };
+export class ThrownBone extends TimedEffect {
+    constructor(from, target, dmg, flight, arc) {
+        super(from, flight);
+        this.from = { ...from }; this.target = target; this.to = { ...target.pos }; this.dmg = dmg; this.arc = arc;
+    }
+    update(dt) {
+        if (this.target.isAlive) this.to = { ...this.target.pos };
+        const k = 1 - this.life / this.duration;
+        this.pos.x = this.from.x + (this.to.x - this.from.x) * k;
+        this.pos.y = this.from.y + (this.to.y - this.from.y) * k - Math.sin(k * Math.PI) * this.arc;
+        super.update(dt);
+        if (this.isAlive) return;
+        if (this.target.isAlive) this.target.takeDamage(this.dmg);
+        spawnParticles(this.to.x, this.to.y, THROWN_BONE.shade, THROWN_BONE.shards, 90, 0.35, 2.5);
+    }
+    draw(ctx) {
+        if (!this.isAlive || !inView(this.pos)) return;
+        const B = THROWN_BONE, h = B.len / 2, r = B.knob;
+        ctx.save();
+        ctx.translate(this.pos.x, this.pos.y);
+        ctx.rotate((this.duration - this.life) * B.spin);
+        // 先畫一層粗的深色當描邊，再疊骨白：兩端各兩顆骨節、中間一根骨幹
+        const shape = (grow) => {
+            ctx.beginPath();
+            ctx.rect(-h, -B.shaft - grow, B.len, (B.shaft + grow) * 2);
+            for (const [x, y] of [[-h, -r * 0.7], [-h, r * 0.7], [h, -r * 0.7], [h, r * 0.7]]) { ctx.moveTo(x + r + grow, y); ctx.arc(x, y, r + grow, 0, Math.PI * 2); }
+        };
+        shape(1.6); ctx.fillStyle = TEXT_OUTLINE; ctx.fill();
+        shape(0); ctx.fillStyle = B.color; ctx.fill();
+        ctx.fillStyle = B.shade; ctx.fillRect(-h + r * 0.6, 0.4, B.len - r * 1.2, B.shaft * 0.6);
+        ctx.restore();
+    }
+}
 // 魂震（經驗的傳說）：一圈青色的震波擴開，十團靈魂火往外飛
 const SOUL_SHOCK_TIME = 0.5, SOUL_SHOCK_WISPS = 10;
 const SOUL_SHOCK_COLORS = { ring: '#62DBE2', wisp: '#D6FBFB' };
