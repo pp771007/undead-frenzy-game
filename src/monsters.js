@@ -564,10 +564,11 @@ export class FastMeleeMonster extends Monster {
 }
 // ---------- 持續傷害：燒傷（眼魔的灼視、弩手的火矢）、爪痕（狼）……怪身上可以同時有好幾種，首領也吃 ----------
 // 每 DOT_TICK 秒跳一次 tickDmg；同一種再上一次只把時間補滿、傷害換成這一次的，不疊。
-// kind：哪一種（畫法照 DOT_DRAW[kind]；燒傷在這裡，其他的由職業在自己的檔案登記）；look：給畫法的顏色（各職業用自己的主色，我方特效不用紅）。
+// kind：哪一種（畫法照 DOT_DRAW[kind]；燒傷在這裡，其他的由職業用 registerDot 登記）；look：給畫法的顏色（各職業用自己的主色，我方特效不用紅）。
 // 計時與畫都由主迴圈對全部的怪跑（見 runlog.js、render.js），哪個職業上的都一樣會扣、會畫
 export const DOT_TICK = 0.5;
-export const DOT_DRAW = { burn: drawBurn };
+const DOT_DRAW = { burn: drawBurn };
+export function registerDot(kind, draw) { DOT_DRAW[kind] = draw; }
 export function afflictMonster(m, kind, tickDmg, time, look) {
     const d = (m.dots ??= {})[kind] ??= { until: 0, t: 0 };
     if (!(d.until > worldTime)) d.t = DOT_TICK;
