@@ -60,8 +60,11 @@ const PUSH_ARROW_KNOCK = 220, NO_RETURN_CHAINS = 3;
 const NET_TIME = 2, NET_RADIUS = 70, CHAIN_TRAP_RADIUS = 110;
 // 狐火：傷害是靈狐攻擊的幾成、飛多快、找多遠的怪、爆炸範圍、飛多久沒碰到就散掉；場上最多幾團
 const FOXFIRE_SHARE = 0.6, FOXFIRE_SPEED = 230, FOXFIRE_SEEK = 170, FOXFIRE_RADIUS = 32, FOXFIRE_LIFE = 1.4, FOXFIRE_MAX = 30;
-// 雙流派：誘敵深入（每幾秒最多留一個小捕獸夾、多大）、鷹眼標記（倍率、幾秒）、月下陷阱（陷阱在月光圈裡觸發時往四周射幾支月光矛）
-const LURE_TRAP_EVERY = 0.8, LURE_TRAP_SCALE = 0.7, HAWK_MARK_MULT = 2, HAWK_MARK_TIME = 4, MOON_TRAP_SPEARS = 6;
+// 雙流派：誘敵深入（每幾秒最多留一個小捕獸夾、多大）、月下陷阱（陷阱在月光圈裡觸發時往四周射幾支月光矛）
+const LURE_TRAP_EVERY = 0.8, LURE_TRAP_SCALE = 0.7, MOON_TRAP_SPEARS = 6;
+// 雙流派「鷹隨風」：你跑著射中怪時，離牠最近的一隻鷹順著風衝到牠身上抓一下（每隻鷹每 every 秒一次）；
+// 衝過去那一下畫一道 time 秒的風（殘影在 ghosts 的位置）。換掉「鷹眼標記」（鷹抓過的怪挨箭 ×2：倍率卡）
+const HAWK_WIND = { every: 2, time: 0.32, ghosts: [0.3, 0.62], ghostAlpha: 0.65, color: '#B2EBF2', edge: '#4DD0E1' };
 // 鹿鳴：每幾秒一群鹿踏過（第一張幾隻、每張多幾隻）；鷹擊：鷹撞到的小怪暈幾秒（每張多幾秒）
 const DEER_CALL = { every: 15, deer: 4, per: 2 };
 const HAWK_DIVE = { time: 0.5, per: 0.2 };
@@ -190,7 +193,7 @@ Object.assign(BLESSINGS, {
     foxfire: { school: 'wildfriends', name: '狐火', legendary: true, max: 1, per: FOXFIRE_SHARE, desc: () => '靈狐每咬一口就點起一團狐火，飛去炸附近的怪' },
     // ---- 雙流派傳說 ----
     lureTrap: { school: DUO_SCHOOL, duo: ['windrunner', 'trapper'], name: '誘敵深入', legendary: true, max: 1, per: LURE_TRAP_EVERY, desc: () => `移動中射中的怪腳下會留一個小捕獸夾（每 ${LURE_TRAP_EVERY} 秒一個）` },
-    hawkMark: { school: DUO_SCHOOL, duo: ['windrunner', 'wildfriends'], name: '鷹眼標記', legendary: true, max: 1, per: HAWK_MARK_MULT, desc: b => `鷹抓過的怪 ${HAWK_MARK_TIME} 秒內挨你的箭傷害 ×${b.per}` },
+    hawkWind: { school: DUO_SCHOOL, duo: ['windrunner', 'wildfriends'], name: '鷹隨風', legendary: true, max: 1, per: HAWK_WIND.every, desc: b => `你跑著射中怪時，一隻鷹順風衝過去抓牠（每隻鷹每 ${b.per} 秒一次）` },
     moonTrap: { school: DUO_SCHOOL, duo: ['trapper', 'moonlight'], name: '月下陷阱', legendary: true, max: 1, per: MOON_TRAP_SPEARS, desc: b => `陷阱在月光圈裡觸發時，往四周射出 ${b.per} 支月光矛` },
 });
 function thunderChains() { return THUNDER_ARROW.chains + Math.max(0, bl('thunderArrow') - 1); }
@@ -478,7 +481,6 @@ class Arrow extends TimedEffect {
     strike(m) {
         let dmg = this.dmg;
         if (this.run) dmg *= focusMult(m);
-        if (m.hawkMarkUntil > worldTime) dmg *= HAWK_MARK_MULT;
         m.takeDamage(dmg);
         m.lastArrowHit = true;
         if (this.wind) { this.wind = false; windBurst(m, dmg); }
@@ -488,6 +490,7 @@ class Arrow extends TimedEffect {
                 if (bl('backRush')) elfState().rushT = BACK_RUSH_TIME;
             }
             if (bl('pushArrow') && m.isAlive) m.knockVel = { x: this.dir.x * PUSH_ARROW_KNOCK, y: this.dir.y * PUSH_ARROW_KNOCK };
+            if (bl('hawkWind') && m.isAlive) hawkGust(m);
             // 雙流派「誘敵深入」：追著你的那隻腳下留一個小陷阱
             const e = elfState();
             if (bl('lureTrap') && e.lureCd <= 0) { e.lureCd = LURE_TRAP_EVERY; placeBear(m.pos.x, m.pos.y, LURE_TRAP_SCALE); spawnParticles(m.pos.x, m.pos.y, '#FFCC80', 5, 40, 0.3, 2); }
@@ -1374,19 +1377,50 @@ function spawnFloatTextOnce(m, n) {
     e.focusShown = n;
     spawnFloatText(m.pos.x, m.pos.y - m.imageHeight * 0.6, `×${n}`, FOCUS_FEATHER, 13, 0.5);
 }
-// 雙流派「鷹眼標記」：被鷹抓過的怪頭上一根金色的鷹羽
-function drawHawkMarks(ctx) {
-    if (!bl('hawkMark')) return;
-    for (const m of gameState.monsters) {
-        if (!m.isAlive || !(m.hawkMarkUntil > worldTime) || !inView(m.pos)) continue;
-        const x = m.pos.x, y = m.pos.y - m.imageHeight * 0.5 - 12, left = m.hawkMarkUntil - worldTime;
+// ---------- 雙流派「鷹隨風」：跑著射中的怪，最近一隻歇夠了的鷹衝過去抓一下 ----------
+function hawkGust(m) {
+    let best = null, bd = Infinity;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Companion) || s.kind !== 'hawk' || s.gustAt > worldTime) continue;
+        const d = distanceSq(s.pos, m.pos);
+        if (d < bd) { bd = d; best = s; }
+    }
+    if (!best) return;
+    best.gustAt = worldTime + HAWK_WIND.every;
+    const from = { x: best.pos.x, y: best.pos.y };
+    best.pos.x = m.pos.x; best.pos.y = m.pos.y - m.radius;
+    best.target = m;
+    best.attackTarget();
+    gameState.visualEffects.push(new HawkGustEffect(best, from));
+}
+// 鷹衝過去的那一下：從原本的位置到怪身上一道青色的風（深色描邊），風上兩個白色小漩，沿路兩個鷹的殘影
+class HawkGustEffect extends TimedEffect {
+    constructor(hawk, from) {
+        super(from, HAWK_WIND.time);
+        this.to = { x: hawk.pos.x, y: hawk.pos.y };
+        this.sprite = hawk.getCachedSprite(this.to.x < from.x);
+        this.w = hawk.imageWidth; this.h = hawk.imageHeight;
+        if (inView(this.to)) spawnParticles(this.to.x, this.to.y, '#D7CCC8', 5, 60, 0.35, 2);
+    }
+    draw(ctx) {
+        const W = HAWK_WIND, a = this.pos, b = this.to, k = 1 - this.life / this.duration;
+        if (!inView(a) && !inView(b)) return;
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, ang = Math.atan2(dy, dx);
         ctx.save();
-        ctx.globalAlpha = Math.min(1, left / 0.5);
-        ctx.translate(x, y); ctx.rotate(-0.5 + Math.sin(worldTime * 3 + x) * 0.1);
-        ctx.beginPath(); ctx.moveTo(0, 9); ctx.quadraticCurveTo(-6, 0, 0, -9); ctx.quadraticCurveTo(6, 0, 0, 9); ctx.closePath();
-        ctx.fillStyle = '#FFD54F'; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4; ctx.stroke();
-        ctx.strokeStyle = '#8D6E63'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(0, 11); ctx.lineTo(0, -7); ctx.moveTo(0, -2); ctx.lineTo(-3, -5); ctx.moveTo(0, 2); ctx.lineTo(3, -1); ctx.stroke();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 1 - k;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = W.edge; ctx.lineWidth = 9; ctx.stroke();
+        ctx.strokeStyle = W.color; ctx.lineWidth = 5; ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.6;
+        for (const [t, side] of [[0.35, 1], [0.7, -1]]) {
+            const x = a.x + dx * t + nx * side * 7, y = a.y + dy * t + ny * side * 7;
+            ctx.beginPath(); ctx.arc(x, y, 5, ang + Math.PI, ang + Math.PI * 2.4, side < 0); ctx.stroke();
+        }
+        for (const t of W.ghosts) {
+            ctx.globalAlpha = W.ghostAlpha * (0.5 + 0.5 * t) * (1 - k);
+            ctx.drawImage(this.sprite, a.x + dx * t - this.w / 2, a.y + dy * t - this.h / 2, this.w, this.h);
+        }
         ctx.restore();
     }
 }
@@ -1675,7 +1709,6 @@ function drawElfWorld(ctx) {
         ctx.restore();
     }
     for (const n of e.nets) if (inView(n)) drawNet(ctx, n);
-    drawHawkMarks(ctx);
     drawFocusArrows(ctx);
     for (const f of e.foxfires) if (inView(f)) drawFoxfire(ctx, f);
     const deer = images.deer;
@@ -1780,7 +1813,6 @@ class Companion extends SummonUnit {
         this.healFromDamage(this.attack);
         if (this.kind === 'hawk') {
             spawnParticles(t.pos.x, t.pos.y, '#D7CCC8', 6, 70, 0.35, 2);
-            if (bl('hawkMark') && t.isAlive) t.hawkMarkUntil = worldTime + HAWK_MARK_TIME;
             if (bl('hawkDive') && t.isAlive) t.stun(hawkDiveTime());
             if (bl('hawkFeather')) shedFeathers(this, t);
         }

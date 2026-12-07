@@ -1263,9 +1263,11 @@ Object.assign(ICON_BODIES, {
     // 誘敵深入（風行＋陷阱）：一支邊跑邊射的箭落在一個小陷阱上
     lureTrap: smallTrap(42, 46, 1) + duoStroke('M8 50 C4 30 20 14 40 16', '#80cbc4', 2.6) + arrow(42, 16, 44, 36, STEEL, '#80cbc4', 0.9),
 
-    // 鷹眼標記（風行＋森林之友）：一根金色鷹羽插在準星上
-    hawkMark: `<circle cx="32" cy="36" r="20" stroke-width="7"/><circle cx="32" cy="36" r="20" stroke="#a5d6a7" stroke-width="3"/>` + duoStroke('M32 10 L32 20 M32 52 L32 62 M6 36 L16 36 M48 36 L58 36', '#a5d6a7', 2.6)
-        + placeAt(32, 36, -60, `<path d="M0 0 C6 -7 22 -7 30 0 C22 7 6 7 0 0 Z" fill="#ffd54f" stroke-width="2.4"/><path d="M-4 0 L28 0" stroke="#8d6e63" stroke-width="2"/><path d="M10 0 L14 -4 M18 0 L22 -4 M10 0 L14 4 M18 0 L22 4" stroke="#e0a82e" stroke-width="1.4"/>`),
+    // 鷹隨風（風行＋森林之友）：左下一支青色的跑射箭插進右上的小怪，一隻鷹順著一道青色的風從左上衝下來抓牠
+    hawkWind: duoStroke('M4 8 C20 10 30 18 40 28', '#4dd0e1', 6) + `<path d="M4 8 C20 10 30 18 40 28" stroke="#b2ebf2" stroke-width="2.6"/>`
+        + `<path d="M16 6 C20 2 25 4 24 8 M28 16 C33 13 37 17 34 20" stroke="#ffffff" stroke-width="1.6"/>`
+        + foe(46, 40, 0.42) + arrow(6, 58, 36, 44, '#eceff1', '#80cbc4', 0.8)
+        + placeAt(38, 26, 0, `<g transform="rotate(-50) scale(0.6)">${hawkDiveL()}</g>`),
 });
 
 // 怒吼的熊頭（64×64）：眉頭壓低、張嘴露出獠牙
