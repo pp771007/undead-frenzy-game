@@ -274,8 +274,7 @@ function loseChasers(t, decoy) {
     const r = rogueState(), p = gameState.player;
     monsterGrid.forEachInRadius(p.pos, LOST_RADIUS, m => {
         // 正在逃（潰散）的不蓋掉
-        if (!m.isAlive || m.target !== p || isBoss(m) || m.tauntT > 0) return;
-        m.tauntBy = decoy; m.tauntT = t; m.target = decoy;
+        if (!m.isAlive || m.target !== p || m.tauntT > 0 || !m.taunt(decoy, t)) return;
         const cur = r.lost.find(l => l.m === m);
         if (cur) cur.until = Math.max(cur.until, worldTime + t);
         else r.lost.push({ m, until: worldTime + t });
@@ -349,10 +348,9 @@ function targetDown(m) {
     if (m.markedFullHp && m.lastHitWasOneShot) gameState.run.flags.rogueOneShot = true;
     // 身邊的怪潰散逃跑
     monsterGrid.forEachInRadius(m.pos, ROGUE.fearRadius, o => {
-        if (!o.isAlive || o === m || isBoss(o)) return;
+        if (!o.isAlive || o === m) return;
         const dx = o.pos.x - m.pos.x, dy = o.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
-        o.tauntBy = { isAlive: true, pos: { x: o.pos.x + dx / d * 400, y: o.pos.y + dy / d * 400 }, takeDamage() {} };
-        o.tauntT = ROGUE.fearTime;
+        if (!o.taunt({ isAlive: true, pos: { x: o.pos.x + dx / d * 400, y: o.pos.y + dy / d * 400 }, takeDamage() {} }, ROGUE.fearTime)) return;
     });
     addShake(5);
     Sfx.play('boss');
@@ -491,7 +489,7 @@ function addPoison(m, stacks) {
     m.poisonStacks = Math.min(poisonCap(), m.poisonStacks + stacks);
     m.poisonTime = POISON.time;
     if (bl('madVenom') && m.poisonStacks >= MAD_STACKS && !(m.turnT > 0) && !(m.madCd > worldTime)) {
-        if (isBoss(m)) m.showImmune(); else goMad(m);
+        goMad(m);
     }
     if (bl('toxicBurst') && m.poisonStacks >= TOXIC_BURST.at && !(m.burstCd > worldTime)) {
         m.burstCd = worldTime + TOXIC_BURST.cd;

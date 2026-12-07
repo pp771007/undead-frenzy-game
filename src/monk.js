@@ -553,7 +553,7 @@ function updateImages(dt, p) {
         const r = decoyRadius(), rSq = r * r;
         k.decoyT = DECOY.every;
         im.life = Math.max(im.life, DECOY.time); im.maxLife = Math.max(im.maxLife, im.life);
-        monsterGrid.forEachInRadius(im.pos, r, m => { if (m.isAlive && !isBoss(m) && distanceSq(m.pos, im.pos) <= rSq) { m.tauntBy = im; m.tauntT = DECOY.time; } });
+        monsterGrid.forEachInRadius(im.pos, r, m => { if (m.isAlive && distanceSq(m.pos, im.pos) <= rSq) m.taunt(im, DECOY.time); });
         if (inView(im.pos)) gameState.visualEffects.push(new DecoyEffect(im, r));
     }
     for (let i = k.images.length - 1; i >= 0; i--) {

@@ -31,8 +31,9 @@ function turnProxy(m) {
         takeDamage(d) { if (this.victim) this.victim.takeDamage(d * TURN_DMG_MULT); },
     });
 }
-// kind：誰讓牠倒戈的（各職業照 kind 畫自己的樣子）
+// kind：誰讓牠倒戈的（各職業照 kind 畫自己的樣子）。首領不吃控制
 export function turnMonster(m, time, kind) {
+    if (m.isBoss) { m.showImmune(); return; }
     if (!(m.turnT > 0)) gameState.turned.push(m);
     m.turnT = Math.max(m.turnT || 0, time);
     m.turnMax = m.turnT;
@@ -48,7 +49,7 @@ function turnRetarget(m) {
     });
     const proxy = turnProxy(m);
     proxy.victim = best;
-    if (best) { m.tauntBy = proxy; m.tauntT = m.turnT; m.target = proxy; }
+    if (best) m.taunt(proxy, m.turnT);
     else if (m.target === proxy) { m.target = null; m.tauntBy = null; m.tauntT = 0; }
 }
 export function updateTurned(dt) {

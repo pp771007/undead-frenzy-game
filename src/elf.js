@@ -719,8 +719,8 @@ function updateCrows(dt) {
         c.pulseT = SCARECROW.pulse;
         const R = crowRadius(), rSq = R * R;
         monsterGrid.forEachInRadius(c.pos, R, m => {
-            if (!m.isAlive || m instanceof BossMonster || m.isElite || distanceSq(m.pos, c.pos) > rSq) return;
-            m.tauntBy = c; m.tauntT = c.life;
+            if (!m.isAlive || m.isElite || distanceSq(m.pos, c.pos) > rSq) return;
+            m.taunt(c, c.life);
         });
     }
 }

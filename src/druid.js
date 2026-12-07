@@ -491,7 +491,7 @@ function druidUpdate(dt) {
     for (const s of gameState.summons) {
         if (!s.isAlive) continue;
         if (imbolc > 0 && (s instanceof Beast || s instanceof SacredOak)) s.currentHealth = Math.min(s.maxHealth, s.currentHealth + s.maxHealth * FEST_IMBOLC_BEAST * imbolc * dt);
-        if (taunt && s instanceof Bear) monsterGrid.forEachInRadius(s.pos, RES_BEARHIDE_RADIUS, m => { if (m.isAlive && !(m instanceof BossMonster)) { m.tauntBy = s; m.tauntT = RES_BEARHIDE_TIME; } });
+        if (taunt && s instanceof Bear) monsterGrid.forEachInRadius(s.pos, RES_BEARHIDE_RADIUS, m => { if (m.isAlive) m.taunt(s, RES_BEARHIDE_TIME); });
         if (s instanceof SacredOak) {
             // 靈泉旁邊的橡樹直接長到第 3 階
             for (const r of springs) if (s.stage < DRUID.maxStage && distanceSq(s.pos, r) <= (RELIC_RADIUS + 60) * (RELIC_RADIUS + 60)) { s.grow(DRUID.maxStage - s.stage); spawnFloatText(s.pos.x, s.pos.y - 30, '神木', '#C5E1A5', 13, 1, 'oakHp'); }
