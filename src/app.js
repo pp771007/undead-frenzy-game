@@ -14,7 +14,7 @@ import { LB_ALL, closeLbCongrats, closeLeaderboard, continueEndless, endRunFromV
 import { checkHeroSpeeds } from './monsters.js';
 import { tapCoffinWheel } from './relics.js';
 import { MOVE_KEYS, keysDown, loadAllImages, loadProgress, runClass, trackLoad } from './classes.js';
-import { buildRareBlessings, buildSkillBlessings, buildSummonBlessings, checkSchoolSlots } from './blessings.js';
+import { buildRareBlessings, buildSkillBlessings, buildSummonBlessings, checkBlessingIcons, checkSchoolSlots } from './blessings.js';
 import { META_KEY, loadMeta, renderAchievements, saveMeta, setAchvClassTab, setAchvTab } from './meta.js';
 import { resizeCanvas, uiElements } from './camera.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, drawOutlinedText } from './canvas-text.js';
@@ -436,6 +436,7 @@ function init() {
     buildSkillBlessings();
     checkSchoolSlots();
     buildSummonBlessings();
+    checkBlessingIcons();
     new ResizeObserver(measureHudTop).observe(uiElements.hudTop);
     cancelTextZoom();
     hydrateIcons();
