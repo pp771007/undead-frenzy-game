@@ -18,7 +18,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, BONE_THROW, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
+import { BLESSINGS, BONE_THROW, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -67,6 +67,36 @@ export const ABSORB_GLOW_PER_ORB = 0.35;
 const ABSORB_GLOW_DECAY = 2.5;
 
 const boltTargets = [];
+// 一輪魂彈：挑 center 附近最近的幾隻，從 tip 射出去；沒有怪就不射（回傳 false）。法師自己和留魂的魂影共用
+export function castSoulVolley(center, tip) {
+    const P = CONFIG.player;
+    // 一次射幾顆就挑最近的幾隻，各打一隻（靈魂連射）；怪比魂彈少時多的照順序再打一輪 —— 卡上寫多射幾顆就真的多射，
+    // 只剩首領一隻時也一樣（只打不同的怪的話，打首領時連射等於沒拿）
+    const n = 1 + blessVal('soulVolley');
+    const range = mageBoltRange(), rSq = range * range;
+    boltTargets.length = 0;
+    monsterGrid.forEachInRadius(center, range, m => {
+        if (!m.isAlive) return;
+        const d = distanceSq(center, m.pos);
+        if (d <= rSq) boltTargets.push({ m, d });
+    });
+    if (!boltTargets.length) return false;
+    if (boltTargets.length > n) boltTargets.sort((a, b) => a.d - b.d);
+    const dmg = mageBoltDamage();
+    for (let i = 0; i < n; i++) {
+        const pr = getProjectileFromPool();
+        pr.init(tip.x, tip.y, boltTargets[i % boltTargets.length].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null);
+        // 多發時扇形散開、一發時隨機偏一點，再由追蹤彎回目標：看起來是「放出去的魂」而不是直線射擊
+        const spread = n > 1 ? (i / (n - 1) - 0.5) * SOUL_BOLT_FAN * 2 : randomInRange(-SOUL_BOLT_WOBBLE, SOUL_BOLT_WOBBLE);
+        const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
+        pr.direction = { x: d.x * c - d.y * s, y: d.x * s + d.y * c };
+        pr.homing = true;
+        pr.mage = true;
+        gameState.projectiles.push(pr);
+    }
+    spawnParticles(tip.x, tip.y, SOUL_BOLT_GLOW, 5, 70, 0.3, 2.5);
+    return true;
+}
 // 給「主角在不在都可能呼叫」的地方（吸血、回血類的祝福）；主角在時就是 gameState.player.heal
 export function healHero(amount) { return gameState.player ? gameState.player.heal(amount) : 0; }
 export class Player extends GameObject {
@@ -88,37 +118,9 @@ export class Player extends GameObject {
     shootBolt(deltaTime) {
         this.boltT -= deltaTime;
         if (this.boltT > 0) return;
-        const P = CONFIG.player;
-        // 一次射幾顆就挑最近的幾隻，各打一隻（靈魂連射）；怪比魂彈少時多的照順序再打一輪 —— 卡上寫多射幾顆就真的多射，
-        // 只剩首領一隻時也一樣（只打不同的怪的話，打首領時連射等於沒拿）
-        const shots = 1 + blessVal('soulVolley');
-        const range = mageBoltRange(), rSq = range * range;
-        boltTargets.length = 0;
-        monsterGrid.forEachInRadius(this.pos, range, m => {
-            if (!m.isAlive) return;
-            const d = distanceSq(this.pos, m.pos);
-            if (d <= rSq) boltTargets.push({ m, d });
-        });
-        if (!boltTargets.length) return;
-        if (boltTargets.length > shots) boltTargets.sort((a, b) => a.d - b.d);
-        this.boltT = P.boltInterval;
-        const dmg = mageBoltDamage();
-        const tip = this.staffTip();
-        const n = shots;
-        for (let i = 0; i < n; i++) {
-            const pr = getProjectileFromPool();
-            pr.init(tip.x, tip.y, boltTargets[i % boltTargets.length].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null);
-            // 多發時扇形散開、一發時隨機偏一點，再由追蹤彎回目標：看起來是「放出去的魂」而不是直線射擊
-            const spread = n > 1 ? (i / (n - 1) - 0.5) * SOUL_BOLT_FAN * 2 : randomInRange(-SOUL_BOLT_WOBBLE, SOUL_BOLT_WOBBLE);
-            const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
-            pr.direction = { x: d.x * c - d.y * s, y: d.x * s + d.y * c };
-            pr.homing = true;
-            pr.mage = true;
-            pr.sizeMult = soulBoltScale();
-            gameState.projectiles.push(pr);
-        }
+        if (!castSoulVolley(this.pos, this.staffTip())) return;
+        this.boltT = CONFIG.player.boltInterval;
         this.castGlow = 1;
-        spawnParticles(tip.x, tip.y, SOUL_BOLT_GLOW, 5, 70, 0.3, 2.5);
         Sfx.play('mageBolt');
     }
     update(deltaTime, moveVec) {

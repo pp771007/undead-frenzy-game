@@ -1061,9 +1061,11 @@ export const ICON_BODIES = {
     lifesteal: `<path d="M32 6 C40 20 50 30 50 40 C50 50 42 57 32 57 C22 57 14 50 14 40 C14 30 24 20 32 6 Z" fill="#c62828"/>${shine(24, 38, 3, 6, 15)}
         <path d="M23 30 L27 43 L31 30 Z" fill="#f1ead6" stroke-width="2.5"/><path d="M33 30 L37 43 L41 30 Z" fill="#f1ead6" stroke-width="2.5"/>`,
     // 法師的靈魂彈：跟遊戲裡的彈同一個青色
-    soulBlade: `<path d="M46 6 L58 6 L58 18 L30 46 L18 34 Z" fill="#7ff0f0"/><path d="M52 10 L26 38" stroke="#d6fbfb" stroke-width="3"/>
-        <path d="M12 32 L32 52" stroke-width="10"/><path d="M12 32 L32 52" stroke="#5c6bc0" stroke-width="5"/>
-        <path d="M20 44 L9 55" stroke-width="9"/><path d="M20 44 L9 55" stroke="#9fa8da" stroke-width="5"/>${shine(50, 12, 3, 2, 45)}`,
+    // 留魂：法師（紫袍尖帽）往右下走，走過的路上留著兩個半透明的青色魂影，各自射出一顆魂彈
+    soulEcho: `<path d="M8 50 Q24 42 40 50" stroke="#b2ebf2" stroke-width="2.2" stroke-dasharray="2 5" fill="none"/>`
+        + echoMage(14, 38, 0.62, '#7ff0f0', 0.55) + echoMage(30, 34, 0.75, '#7ff0f0', 0.7) + echoMage(48, 40, 0.95, '#7e57c2', 1)
+        + `<circle cx="26" cy="10" r="4" fill="#7ff0f0" stroke-width="2.2"/><circle cx="42" cy="8" r="4.5" fill="#7ff0f0" stroke-width="2.2"/>`
+        + duoStroke('M18 22 L24 13', '#b2ebf2', 1.8) + duoStroke('M35 18 L40 11', '#b2ebf2', 1.8),
     // 疾骨：一根骨頭往前衝，後面拖著速度線
     swiftBones: duoStroke('M4 22 L18 22 M2 34 L14 34 M6 46 L18 46', '#8fd3ff', 3)
         + `<g transform="rotate(-20 38 34)"><path d="M22 30 C18 26 20 20 25 22 C26 18 32 18 32 23 L46 23 C46 18 52 18 53 22 C58 20 60 26 56 30 C60 34 58 40 53 38 C52 42 46 42 46 37 L32 37 C32 42 26 42 25 38 C20 40 18 34 22 30 Z" fill="#f1ead6"/>
@@ -1115,6 +1117,15 @@ const SKULL_SHAPE = 'M32 7 C18 7 10 17 10 29 C10 37 14 42 20 45 L20 55 L44 55 L4
 const WOLF_HEAD = 'M-12 8 L-12 -6 L-8 -14 L-4 -6 L4 -6 L8 -14 L12 -6 L12 8 C8 14 -8 14 -12 8 Z';
 const BAT_SHAPE = 'M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z';
 // 一簇小火苗（灼視），(x, y) 是火苗底部；這張表載入時就要用，所以不用 flameAt（它的路徑常數宣告在表後面）
+// 一個小法師的剪影（尖帽＋寬袍＋白臉黑眼）：腳在 (x, y)，s 是大小，op 是不透明度（魂影用淡的、虛線描邊）
+function echoMage(x, y, s, color, op) {
+    const ghost = op < 1, dash = ghost ? ' stroke-dasharray="4 3"' : '';
+    return `<g transform="translate(${x} ${y}) scale(${s})" fill-opacity="${op}">
+        <path d="M-11 0 L-6 -16 L6 -16 L11 0 Z" fill="${color}" stroke-width="3"${dash}/>
+        <circle cx="0" cy="-19" r="6" fill="#eceff1" stroke-width="3"${dash}/>
+        <path d="M-10 -22 L0 -40 L10 -22 Z" fill="${color}" stroke-width="3"${dash}/>
+        <circle cx="-2.3" cy="-19" r="1.4" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="2.3" cy="-19" r="1.4" fill="${ICON_OUTLINE}" stroke="none"/></g>`;
+}
 function burnFlameAt(x, y, s) {
     return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -13 C6 -7 7 -2 5 2 C3 5 -3 5 -5 2 C-7 -2 -6 -7 0 -13 Z" fill="#ffb300" stroke-width="${(2.2 / s).toFixed(1)}"/>`
         + `<path d="M0 -6 C2.5 -3 2.5 0 1.5 2 C0.5 3 -0.5 3 -1.5 2 C-2.5 0 -2 -3 0 -6 Z" fill="#fff3c4" stroke="none"/></g>`;
