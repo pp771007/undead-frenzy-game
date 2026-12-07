@@ -672,7 +672,6 @@ export class SummonUnit extends GameObject {
     applyWraithBuff() {
         this.buffedMoveSpeedMultiplier = 1.0;
         this.buffedAttackSpeedMultiplier = 1.0;
-        this.auraDamageMult = 1;
         const type = this.config.type;
         if (type === 'Wraith') return;
         const buffed = wraithGrid.forEachInRadius(this.pos, gameState.wraithBuffRadius, w =>
@@ -726,7 +725,7 @@ export class SummonUnit extends GameObject {
     attackTarget() {
         if (!this.target || !this.target.isAlive) return;
 
-        const currentAttackDamage = Math.round(this.attack * this.auraDamageMult);
+        const currentAttackDamage = Math.round(this.attack);
 
         if (this.config.type === 'EyeMonster') {
             const targets = [this.target];
@@ -1063,7 +1062,7 @@ export class TombWolf extends SummonUnit {
     attackTarget() {
         const t = this.target;
         if (!t || !t.isAlive) return;
-        const dmg = Math.round(this.attack * (this.auraDamageMult || 1));
+        const dmg = Math.round(this.attack);
         t.takeDamage(dmg);
         this.healFromDamage(dmg);
         const fx = getVisualEffectFromPool(SlashEffect);
