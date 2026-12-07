@@ -760,7 +760,6 @@ class Soldier extends SummonUnit {
         this.vet = 0;
         this.resting = false;
         this.slot = { x, y };
-        this.auraDamageMult = 1;
         this.blockT = 0;
         // 盾擊、投槍的計時錯開：同一種兵不會整排同一格出手
         this.bashT = Math.random() * BASH.every;
