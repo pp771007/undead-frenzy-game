@@ -710,6 +710,10 @@ export const ICON_BODIES = {
         + `<circle cx="46" cy="34" r="15" stroke-width="8"/><circle cx="46" cy="34" r="15" stroke="#ffb74d" stroke-width="4"/>`
         + `<path d="${starPath(46, 34, 10, 4.5, 8)}" fill="#fff3e0" stroke-width="2"/>`
         + `<g transform="rotate(90 23 34)">${fistAt(23, 34, 0.62)}</g>`,
+    // 連珠拳：三記拳影一上一中一下同時打出去，各打中右邊一隻不同的小怪（打中處一顆衝擊星）
+    flurry: [14, 34, 54].map((y, i) => duoStroke(`M2 ${y - 5} L9 ${y - 5} M2 ${y + 5} L9 ${y + 5}`, '#ffb74d', 2)
+        + `<g transform="rotate(90 ${22 + i % 2 * 4} ${y})">${fistAt(22 + i % 2 * 4, y, 0.44)}</g>`
+        + foe(54, y, 0.3) + `<path d="${starPath(43 + i % 2 * 3, y, 5, 2.2, 6)}" fill="#fffde7" stroke-width="1.6"/>`).join(''),
     // 拳勁（外功）：拳頭外面一圈金橘色的勁氣炸開，拳頭前面打出一顆白色衝擊星
     fistPower: `<path d="${starPath(27, 34, 27, 17, 12)}" fill="#ffb74d" stroke-width="2.4"/><path d="${starPath(27, 34, 21, 14, 12)}" fill="#ffe0b2" stroke="none"/>`
         + `<g transform="rotate(90 26 34)">${fistAt(26, 34, 0.78)}</g>`
@@ -774,6 +778,8 @@ export const ICON_BODIES = {
     // 無盡連打（局外強化「連擊加成上限」）：拳頭打出一串越來越大的打擊星，最上面那顆還在往上長
     comboCap: fistAt(22, 42, 0.72) + `${[[42, 46, 5], [48, 32, 6.5], [54, 16, 8]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.42, 6)}" fill="#ffb74d" stroke-width="2"/>`).join('')}` + duoStroke('M44 10 L44 2 M40 6 L44 2 L48 6', '#ffd54f', 2.2),
     // 氣功
+    // 排山：一隻又寬又大的氣功掌，底下標著寬度
+    qiWidth: qiPalm(33, 32, 0.88, 0) + duoStroke('M4 58 L60 58 M10 53 L4 58 L10 63 M54 53 L60 58 L54 63', '#ffd54f', 2.5),
     // 真氣（氣功）：青色的掌往右推出一顆凝實的氣團，氣團的芯是白的，外面一圈氣芒
     qiPower: `<path d="${starPath(44, 32, 19, 12, 10)}" fill="#26c6da" stroke-width="2.4"/>`
         + `<circle cx="44" cy="32" r="11" fill="#80deea" stroke-width="2.4"/><circle cx="44" cy="32" r="6" fill="#ffffff" stroke="none"/>${shine(40, 28, 2.4, 1.6)}`

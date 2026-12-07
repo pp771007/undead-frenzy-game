@@ -293,6 +293,11 @@ export function checkSchoolSlots() {
         }
     }
 }
+// 每張祝福都要有圖示（blessIcon）：漏畫的卡在選卡畫面只是一個空格、不會報錯，所以開頁面時就檢查（init 在所有祝福建好之後呼叫）
+export function checkBlessingIcons() {
+    const miss = Object.keys(BLESSINGS).filter(id => { const n = blessIcon(id); return !n.startsWith(IMG_ICON) && !ICON_SVGS[n]; });
+    if (miss.length) throw new Error(`這些祝福沒有圖示（icons.js）：${miss.join('、')}`);
+}
 // ---------- 招式卡：流派的招式（職業的大招 ultimate、schoolLearn）自己是一張祝福 ----------
 // 不附在同派別張卡下面那行：那行只寫兵的數量和一點數值，機制寫在那裡會跟祝福本身混在一起（docs/balance.md 驗收第 8 條）。
 // 有招式的流派，其他卡（含稀有、傳說）要等招式卡拿了才抽得到（draft.js 的 blessingInClass），不會拿到「血沼」卻還沒有血爆
