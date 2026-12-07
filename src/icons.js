@@ -1025,9 +1025,9 @@ export const ICON_BODIES = {
         <path d="M32 20 L32 44 M26 24 L36 24 C40 24 40 31 36 31 L28 31 C24 31 24 40 28 40 L38 40" stroke="#b8860b" stroke-width="3.5"/>${shine(22, 20, 4, 2.5)}`,
     close: duoStroke('M16 16 L48 48 M48 16 L16 48', '#f1ead6', 6),
     // ---- 祝福 ----
-    boneBlade: `<path d="M44 8 L56 8 L56 20 L28 46 L18 36 Z" fill="#e3eaee"/><path d="M48 13 L24 39" stroke-width="2" stroke="#9fb0ba"/>
-        <path d="M12 34 L30 52" stroke-width="10"/><path d="M12 34 L30 52" stroke="#8d6e63" stroke-width="5"/>
-        <path d="M18 44 L9 53" stroke-width="9"/><path d="M18 44 L9 53" stroke="#f1ead6" stroke-width="5"/><circle cx="8" cy="55" r="4.5" fill="#f1ead6" stroke-width="3"/>`,
+    boneThrow: `<path d="M8 56 C12 30 30 16 42 22" stroke="#f1ead6" stroke-width="2.5" stroke-dasharray="4 5"/>`
+        + placeAt(30, 20, -35, flyingBoneL()) + duoStroke('M16 8 C20 4 26 4 30 6', '#f1ead6', 2.2) + duoStroke('M44 32 C40 36 34 36 30 34', '#f1ead6', 2.2)
+        + foe(48, 48, 0.42) + `<path d="${starPath(44, 38, 8, 3.5, 5)}" fill="#ffe0b2" stroke-width="2"/>`,
     cleave: `<path d="M8 50 C14 22 34 8 58 10 C40 16 26 30 20 52 Z" fill="#e3eaee"/><path d="M14 46 C20 26 34 15 50 13" stroke="#9fb0ba" stroke-width="2"/>`,
     boneArmor: `<path d="M32 6 L54 14 L52 34 C50 46 42 54 32 58 C22 54 14 46 12 34 L10 14 Z" fill="#78909c"/>
         <path d="M22 22 L42 42 M42 22 L22 42" stroke-width="9"/><path d="M22 22 L42 42 M42 22 L22 42" stroke="#f1ead6" stroke-width="5"/>${shine(22, 14, 5, 2.5)}`,
@@ -1108,6 +1108,13 @@ const FLAME_CORE = 'M32 53 C25 53 22 47 25 41 C27 37 31 35 32 30 C37 35 40 40 39
 const SKULL_SHAPE = 'M32 7 C18 7 10 17 10 29 C10 37 14 42 20 45 L20 55 L44 55 L44 45 C50 42 54 37 54 29 C54 17 46 7 32 7 Z';
 const WOLF_HEAD = 'M-12 8 L-12 -6 L-8 -14 L-4 -6 L4 -6 L8 -14 L12 -6 L12 8 C8 14 -8 14 -12 8 Z';
 const BAT_SHAPE = 'M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z';
+// 一根骨頭（擲骨），以中心為原點橫放：兩端各兩顆骨節、中間骨幹，下緣一道陰影
+function flyingBoneL() {
+    const knobs = [[-13, -4], [-13, 4], [13, -4], [13, 4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join('');
+    return `<g fill="${ICON_OUTLINE}" stroke-width="5">${knobs}<rect x="-13" y="-3.5" width="26" height="7"/></g>`
+        + `<g fill="#f1ead6" stroke="none">${knobs}<rect x="-13" y="-3.5" width="26" height="7"/></g>`
+        + `<path d="M-10 1.5 L10 1.5" stroke="#c9b78f" stroke-width="2.4"/>${shine(-13, -6, 2.4, 1.4)}`;
+}
 function skullAt(x, y, s, eye = ICON_OUTLINE) {
     return `<g transform="translate(${x} ${y}) scale(${s}) translate(-32 -31)"><path d="${SKULL_SHAPE}" fill="#f1ead6" stroke-width="${(4 / s).toFixed(1)}"/>`
         + `<ellipse cx="23" cy="30" rx="6" ry="7" fill="${eye}" stroke="none"/><ellipse cx="41" cy="30" rx="6" ry="7" fill="${eye}" stroke="none"/><path d="M32 37 L28.5 44 L35.5 44 Z" fill="${ICON_OUTLINE}" stroke="none"/></g>`;

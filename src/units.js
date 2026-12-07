@@ -10,7 +10,7 @@ import { hudTop, roundRect } from './render.js';
 import { recordHeroHit, showGameOver } from './runlog.js';
 import { appScreen } from './screens.js';
 import { updateUI } from './hud.js';
-import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
+import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
 import { getOrbGlow, getWaveStatMultiplier } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
@@ -18,7 +18,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, EYE_RAY_DAMAGE, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
+import { BLESSINGS, BONE_THROW, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -310,7 +310,6 @@ export class SummonUnit extends GameObject {
         const multiplier = 1 + this.level * this.config.upgradeBonus;
         this.maxHealth = Math.round(this.config.baseHealth * multiplier * (1 + blessVal('boneArmor')) * (1 + classMeta('summonHp')));
         let attack = (this.config.baseAttack > 0) ? (this.config.baseAttack * multiplier) : 0;
-        if (type === 'SkeletonWarrior') attack *= 1 + blessVal('boneBlade');
         this.attack = attack;
         this.attackSpeed = this.config.attackSpeed * (type === 'EyeMonster' ? 1 + blessVal('frenzyEye') : 1);
         this.moveSpeed = this.config.moveSpeed * (type === 'SkeletonWarrior' ? 1 + blessVal('swiftBones') : 1);
@@ -338,7 +337,7 @@ export class SummonUnit extends GameObject {
 
         this.tint = null;
         this.tintStrength = 0;
-        this.drawScale = type === 'SkeletonWarrior' ? boneBladeScale() : 1;
+        this.drawScale = 1;
         // 傳說「巨骨」召出來的巨人：算在數值裡，選別的祝福重算時才不會被洗掉
         if (this.giant) {
             this.maxHealth *= GIANT_STAT_MULT;
@@ -760,6 +759,7 @@ export class SummonUnit extends GameObject {
                 mainTarget.die();
             }
             if (this.inWraithAura && bl('ghostfireBones')) ghostfireBurst(mainTarget.pos, dmg * GHOSTFIRE_SHARE);
+            if (bl('boneThrow') && (this.boneSwings = (this.boneSwings || 0) + 1) >= boneThrowEvery()) this.throwBone(currentAttackDamage);
             const splash = blessVal('cleave');
             if (splash > 0) {
                 const splashDmg = Math.round(dmg * splash);
@@ -780,6 +780,19 @@ export class SummonUnit extends GameObject {
             cooldownDuration /= this.buffedAttackSpeedMultiplier;
         }
         this.attackCooldown = cooldownDuration;
+    }
+
+    // 擲骨：挑 minDist 外最近的一隻（貼身的刀就砍得到）；沒有就留著這一刀，下一刀再找
+    throwBone(dmg) {
+        const B = BONE_THROW, minSq = B.minDist * B.minDist, maxSq = B.range * B.range;
+        let best = null, bd = Infinity;
+        monsterGrid.forEachInRadius(this.pos, B.range, m => {
+            const d = distanceSq(this.pos, m.pos);
+            if (m.isAlive && d >= minSq && d <= maxSq && d < bd) { best = m; bd = d; }
+        });
+        if (!best) return;
+        this.boneSwings = 0;
+        gameState.visualEffects.push(new ThrownBone(this.pos, best, Math.round(dmg * B.mult), B.flight, B.arc));
     }
 
     applySlowAura() {
