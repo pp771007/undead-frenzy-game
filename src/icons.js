@@ -1235,9 +1235,9 @@ Object.assign(ICON_BODIES, {
         + ghostAt(32, 30, 0.72, '#ce93d8')
         + `<path d="M46 40 C49 45 51 48 51 51 C51 54 49 56 46 56 C43 56 41 54 41 51 C41 48 43 45 46 40 Z" fill="#7c4dff" stroke-width="2"/>`
         + duoStroke('M8 8 L14 14 M56 8 L50 14', '#b388ff', 2.6),
-    // 蝠群護主（蝠群＋不死）：一隻蝙蝠張開翅膀擋在棺木前
-    batGuard: `<path d="M22 8 L42 8 L50 22 L44 60 L20 60 L14 22 Z" fill="#5d4037"/><path d="M32 18 L32 34 M26 24 L38 24" stroke="#d1c4e9" stroke-width="3"/>`
-        + `<g transform="translate(32 44) scale(1.2)"><path d="${BAT_SHAPE}" fill="#4527a0" stroke-width="3.2"/><circle cx="-3" cy="-2" r="1.8" fill="#ffd54f" stroke="none"/><circle cx="3" cy="-2" r="1.8" fill="#ffd54f" stroke="none"/></g>`,
+    // 蝠潮（蝠群＋月夜）：右上一彎月亮，一長串蝙蝠從月亮底下湧出來往左下撲，越近越大
+    batTide: `<path d="M62 2 C52 3 46 10 46 18 C46 26 52 32 62 31 C56 28 53 23 53 17 C53 11 56 6 62 2 Z" fill="#fff3c4" stroke-width="2.4"/>`
+        + [[44, 12, 0.32], [50, 30, 0.36], [36, 24, 0.42], [40, 40, 0.5], [26, 34, 0.56], [16, 50, 0.7], [32, 54, 0.6]].map(([x, y, s]) => batAt(x, y, s)).join(''),
     // 狼群初擁（狼化＋眷屬）：彎月下，被狼咬過的地方站起一個紫色眷屬
     wolfEmbrace: `<path d="M56 4 C49 4 44 9 44 16 C44 23 49 28 56 28 C52 25 50 21 50 16 C50 11 52 7 56 4 Z" fill="#fff3c4" stroke-width="2.5"/>` + ghostAt(30, 32, 0.75, '#ce93d8')
         + `<path d="M4 50 C14 44 22 46 26 52 M34 52 C40 46 50 44 60 50" stroke-width="4"/>${[[10, 50], [18, 48], [42, 48], [50, 48]].map(([x, y]) => `<path d="M${x - 3} ${y} L${x} ${y + 7} L${x + 3} ${y} Z" fill="#eceff1" stroke-width="1.6"/>`).join('')}`,
