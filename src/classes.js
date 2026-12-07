@@ -51,7 +51,7 @@ export const UNIT_TYPES = {
 //   blockBolt(bolt)：射向主角的血彈飛行途中每格問一次，回傳 true 就被擋下（戰士的盾兵）
 //   onUpgrade(type)：兵種升一級之後（跟著主角等級、或寶棺開出來的）
 //   onWaveStart()／onWaveEnd()：每一波開始時、清完時
-//   onBossKill(boss)：打倒首領時；onBossBreak(boss)：首領護甲被打破那一刻；onRelic(relic)：遺跡讀條完成時，回傳 true 就取代預設效果
+//   onBossKill(boss)：打倒首領時；onRelic(relic)：遺跡讀條完成時，回傳 true 就取代預設效果
 //   onOrbCollect(value)：撿到靈魂時（吸血鬼的血珠回血；經驗照算）
 //   soulMult(monster)：這隻怪掉的靈魂倍率；onMonsterKill(monster)：怪死掉時
 //   heroHidden()：主角這一格怪看不到（刺客隱身）；heroAlpha()：主角身體的透明度；drawHeroUnder(ctx, player)：畫在主角身體之前（腳下）

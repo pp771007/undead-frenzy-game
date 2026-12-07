@@ -16,13 +16,12 @@ import { updateUI } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
-import { SummonUnit, healHero } from './units.js';
+import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
-import { beamTo } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, GROWTH_KINDS, SCHOOLS, bl, blessVal, pct, rareLv, schoolGrowthMult, schoolLearned, schoolPoints, schoolShare } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -32,10 +31,10 @@ const ELF = {
     baseHealth: 70,
     moveSpeed: 100,
     // 弓：射程內最近的怪；站著不動時每 interval 秒一箭，移動中射速 ×movingRate；停下來 keepMoving 秒內還算在移動。
-    // 不跟著波數長：只有風行的卡會長，而且只長移動中射的箭（backArrow）。
+    // 不跟著波數長：只有風行的風勁會長，而且只長移動中射的箭。
     // 站著射的箭不能太痛：22 時專心陷阱局外點滿 9/10 → 3/10（怪還沒走到夾子就被射倒，夾子的回春藤也跟著不觸發）
     bow: { range: 250, interval: 0.75, damage: 15, speed: 560, movingRate: 1.6, keepMoving: 0.6 },
-    // 箭雨（風行的招式卡）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭，跟著風行的成長
+    // 箭雨（風行的招式卡）：duration 秒內每 tick 秒對畫面上 perTick 隻怪降下一箭
     rain: { cooldown: 26, duration: 5, tick: 0.2, perTick: 8, damage: 24 },
 };
 
@@ -57,8 +56,8 @@ CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius
 
 // 傳說「破風箭」：移動中射中的怪被推開的速度；「不歸之箭」：打倒怪時彈幾次
 const PUSH_ARROW_KNOCK = 220, NO_RETURN_CHAINS = 3;
-// 獵人之網：網住幾秒、網多大、首領被拖慢多少；連環爆破：彈到多遠的怪
-const NET_TIME = 2, NET_RADIUS = 70, NET_BOSS_SLOW = 0.5, CHAIN_TRAP_RADIUS = 110;
+// 獵人之網：網住幾秒、網多大；連環爆破：彈到多遠的怪
+const NET_TIME = 2, NET_RADIUS = 70, CHAIN_TRAP_RADIUS = 110;
 // 狐火：傷害是靈狐攻擊的幾成、飛多快、找多遠的怪、爆炸範圍、飛多久沒碰到就散掉；場上最多幾團
 const FOXFIRE_SHARE = 0.6, FOXFIRE_SPEED = 230, FOXFIRE_SEEK = 170, FOXFIRE_RADIUS = 32, FOXFIRE_LIFE = 1.4, FOXFIRE_MAX = 30;
 // 雙流派：誘敵深入（每幾秒最多留一個小捕獸夾、多大）、鷹眼標記（倍率、幾秒）、月下陷阱（陷阱在月光圈裡觸發時往四周射幾支月光矛）
@@ -78,6 +77,10 @@ Object.assign(SCHOOLS, {
 });
 
 // ---- 風行 ----
+// 連中：一隻怪身上最多插幾支（同 FOCUS_DRAWN，畫得出來的支數）
+const FOCUS_MAX = 8;
+// 風勁（卡）：移動中射的箭身上的青光每張大幾成（看得出變痛）
+const WIND_POWER_GLOW = 0.18;
 // 腳底抹油：移動中射的箭打倒怪時移速加成撐幾秒
 const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
 // 疾風箭：移動中每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，旁邊的怪挨 burstShare 的傷害。
@@ -89,34 +92,33 @@ const ELEM_ORDER = ['fire', 'ice', 'thunder'];
 
 // ---- 陷阱：每「停下來一次」佈一次。站著不動不會一直佈：走了 rearm 以上、再停 settle 秒才算停下來一次 ----
 const TRAP_STOP = { settle: 0.25, rearm: 60 };
-// 捕獸夾（招式卡）：放在腳下，怪踩到（trigger 內）就夾住：挨 damage、定住 hold 秒。首領夾不住，改咬掉 damage × bossShred 的護甲。
+// 捕獸夾（招式卡）：放在腳下，怪踩到（trigger 內）就夾住：挨 damage、定住 hold 秒（首領的緩速抗性照常算）。
 // life 秒沒人踩就收掉（最後 fade 秒變淡）。好幾個一起放時散開（不然疊成一個看不出來）
-const BEAR_TRAP = { trigger: 20, damage: 60, hold: 2, bossShred: 1, life: 25, fade: 2, size: 34, spread: 22 };
+const BEAR_TRAP = { trigger: 20, damage: 60, hold: 2, life: 25, fade: 2, size: 34, spread: 22 };
+// 機關（卡）：陷阱觸發時每張多噴幾顆火星（看得出變痛）
+const TRAP_POWER_SPARKS = 3;
 // 爆裂松果：往射程內怪最擠的地方丟（有首領就丟首領），每張多丟一顆；飛 flight 秒落地炸開 radius。好幾顆時在落點附近散開 spread
 const PINECONE = { damage: 40, radius: 55, flight: 0.5, arc: 70, spread: 30, crowd: 50 };
 // 荊棘叢：停下來 grow 秒才長出來（一次停下只長一叢），半徑 radius、撐 life 秒（每張多 lifePer）；叢裡的小怪慢 slow，每 tick 秒扎 damage
 export const THORN = { grow: 1.5, radius: 60, life: 6, lifePer: 3, slow: 0.45, tick: 0.5, damage: 8, rise: 0.5 };
 // 地穴：停下來時挖在腳下（每 cooldown 秒最多一個）。走進去的小怪掉下去（直接倒），吞 swallow 隻（每張多 swallowPer）就封起來；
-// 精英、首領掉不下去，卡住 stuck 秒（同一個坑同一隻只卡一次）；life 秒沒吞滿也塌掉。會飛的不會掉
-const PIT = { radius: 24, cooldown: 6, swallow: 1, swallowPer: 2, stuck: 1.2, stuckSlow: 0.9, life: 15, seal: 0.5, sink: 0.45 };
+// 精英、首領太大掉不下去（直接走過去，不另外給效果：見 docs/balance.md 第七節）；life 秒沒吞滿也塌掉。會飛的不會掉
+const PIT = { radius: 24, cooldown: 6, swallow: 1, swallowPer: 2, life: 15, seal: 0.5, sink: 0.45 };
 // 誘餌：停下來時在腳下插一個稻草人（每 cooldown 秒最多一個），radius 內（每張 +radiusPer）的小怪轉去打它，撐 life 秒；每 pulse 秒再叫一次走進範圍的怪
 const SCARECROW = { radius: 110, radiusPer: 30, life: 3, cooldown: 6, pulse: 0.5 };
-// 回春藤：陷阱每觸發一次（捕獸夾夾住、松果炸開、地穴吞怪）回的血 × 陷阱張數（最大血量的比例）
-const TRAP_HEAL_PER = 0.00002;
 
 // ---- 月光 ----
 // 月光圈：半徑 radius，每秒漂 drift（方向每秒最多轉 turn 弧度），離主角超過 leash 就往主角那邊漂（快 leashMult 倍）。
 // 主角站在圈裡：每 tick 秒灼燒圈裡的怪 burn；每 spearEvery 秒往圈外最近的怪射 spears 支貫穿的月光矛（傷害 spear）。
-// 首領破防那一刻（站哪都算），一道月光照在首領身上，breakMult 倍月光矛的傷害
-const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick: 0.25, burn: 3, spearEvery: 1, spears: 2, spear: 14, spearSpeed: 520, spearRange: 340, breakMult: 25 };
+const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick: 0.25, burn: 3, spearEvery: 1, spears: 2, spear: 14, spearSpeed: 520, spearRange: 340 };
+// 月輝（卡）：月光矛的光暈每張大幾成（看得出變痛）
+const MOON_POWER_GLOW = 0.2;
 // 滿月：每 every 秒滿月 time 秒（每張多 timePer），圈大 scale 倍、灼燒 ×mult
 const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5, mult: 2 };
 // 潮汐：站在圈裡每 every 秒，圈邊湧出一道浪：圈裡的小怪往外推 push，挨（月光矛 × 潮汐張數）
 const TIDE = { every: 4, push: 240, time: 0.5 };
 // 星落：站在圈裡時每秒落幾顆星（星落張數），落在圈裡的怪身上（圈裡沒怪就圈外最近的），炸開 r，月光矛的 mult 倍
 const STARFALL = { r: 36, mult: 1.5, reach: 2 };
-// 月華：站在圈裡每秒回的血 × 月光張數（最大血量的比例）
-const MOON_HEAL_PER = 0.00005;
 // 有首領時，月光轉向首領的速度是平常亂漂的幾倍
 const MOON_BOSS_TURN = 4;
 // 追月（傳說）：月光圈跟著你漂，速度是你走速的 follow 倍
@@ -126,12 +128,12 @@ Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
     windArrow: { school: 'windrunner', name: '疾風箭', max: 4, per: 2, desc: b => bl('windArrow') ? `疾風箭傷害再 +${pct(b.per)}` : `移動中每射 ${WIND_ARROW.every} 支箭，下一支是疾風箭：傷害 +${pct(b.per)}，打中時炸開一圈風刃，旁邊的怪也挨一半`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，傷害 +${pct(blessVal('windArrow'))}` },
-    focusShot: { school: 'windrunner', name: '連中', max: 4, per: 0.03, desc: b => bl('focusShot') ? `每支插著的箭再 +${pct(b.per)}` : `移動中連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}；最多插風行張數那麼多支（換目標就重來）` },
+    focusShot: { school: 'windrunner', name: '連中', max: 4, per: 0.05, desc: b => bl('focusShot') ? `每支插著的箭再 +${pct(b.per)}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}（最多 ${FOCUS_MAX} 支）` },
     elemArrow: { school: 'windrunner', name: '元素箭', max: 4, per: 1,
         desc: () => bl('elemArrow') ? `火再 +${pct(ELEM_ARROW.firePer)} 傷害、冰再多緩速 ${pct(ELEM_ARROW.icePer)}、雷多跳 1 隻` : `移動中射的箭輪流帶火、冰、雷：火 +${pct(ELEM_ARROW.fire)} 傷害、冰緩速 ${pct(ELEM_ARROW.ice)}、雷跳到旁邊 ${ELEM_ARROW.chains} 隻`,
         totalDesc: () => `火 +${pct(elemFire())}、冰緩速 ${pct(elemIce())}、雷跳 ${elemChains()} 隻` },
-    // 每層 10%：一直在跑、射得又快，每層 20% 時點滿射中的怪幾乎一直慢八成
-    backSlow: { school: 'windrunner', name: '絆腳箭', max: 4, per: 0.1, desc: b => `移動中射中的怪緩速 ${pct(b.per)}` },
+    // 風勁：風行的核心傷害（箭不跟著波數長），跑著射的箭青光變大。換掉「絆腳箭」（緩速：元素箭的冰已經在做）
+    windPower: { school: 'windrunner', name: '風勁', compound: true, max: 4, per: 0.6, desc: b => `移動中射的箭傷害 +${pct(b.per)}` },
     backRush: { school: 'windrunner', name: '腳底抹油', max: 4, per: 0.1, desc: b => bl('backRush') ? `腳底抹油的移速再 +${pct(b.per)}` : `移動中射的箭打倒怪時，${BACK_RUSH_TIME} 秒內移速 +${pct(b.per)}` },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
     pushArrow: { school: 'windrunner', name: '破風箭', legendary: true, max: 1, per: PUSH_ARROW_KNOCK, desc: () => '移動中射中的怪被箭推開' },
@@ -141,14 +143,14 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `每次停下來丟 ${bl('pinecone')} 顆松果` },
     thornBush: { school: 'trapper', name: '荊棘叢', max: 4, per: THORN.lifePer, desc: b => bl('thornBush') ? `荊棘叢多撐 ${b.per} 秒` : `停下來 ${THORN.grow} 秒，腳下長出一叢荊棘（${THORN.life} 秒）：叢裡的怪變慢、一直被扎`,
         totalDesc: () => `荊棘叢撐 ${thornLife()} 秒` },
-    trapPit: { school: 'trapper', name: '地穴', max: 4, per: PIT.swallowPer, desc: b => bl('trapPit') ? `地穴多吞 ${b.per} 隻` : `停下來時在腳下挖一個地穴（每 ${PIT.cooldown} 秒最多一個）：走進去的小怪掉下去，吞 ${PIT.swallow} 隻就封起來；精英、首領會卡住一下`,
+    trapPit: { school: 'trapper', name: '地穴', max: 4, per: PIT.swallowPer, desc: b => bl('trapPit') ? `地穴多吞 ${b.per} 隻` : `停下來時在腳下挖一個地穴：走進去的小怪掉下去，吞 ${PIT.swallow} 隻就封起來`,
         totalDesc: () => `地穴吞 ${pitSwallow()} 隻` },
     trapLure: { school: 'trapper', name: '誘餌', max: 4, per: SCARECROW.radiusPer, desc: b => bl('trapLure') ? `稻草人引怪的範圍 +${b.per}` : `停下來時在腳下插一個稻草人（每 ${SCARECROW.cooldown} 秒最多一個）：${SCARECROW.radius} 內的小怪轉去打它 ${SCARECROW.life} 秒`,
         totalDesc: () => `稻草人引 ${crowRadius()} 內的小怪` },
-    trapHeal: { school: 'trapper', name: '回春藤', max: 4, per: TRAP_HEAL_PER, desc: b => bl('trapHeal') ? `陷阱每張卡再讓每次觸發多回 ${pct2(b.per)} 血` : `陷阱觸發時（夾住、炸開、吞怪）長出藤蔓回血：陷阱每有一張卡，每次回 ${pct2(b.per)} 血`,
-        totalDesc: () => `陷阱每觸發一次回 ${pct2(schoolShare('trapHeal'))} 血（陷阱 ${schoolPoints('trapper')} 張）` },
+    // 機關：陷阱派的核心傷害（陷阱不跟著波數長）。換掉「回春藤」（回的血看「陷阱有幾張卡」，不是看這張自己）
+    trapPower: { school: 'trapper', name: '機關', compound: true, max: 4, per: 0.6, desc: b => `陷阱傷害 +${pct(b.per)}` },
     // 獵人之網：捕獸夾從「夾一隻」變成「攔下一群」
-    hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `捕獸夾夾住時張開一張網，網住的怪 ${b.per} 秒動不了（首領只會變慢）` },
+    hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `捕獸夾夾住時張開一張網，網住的怪 ${b.per} 秒動不了` },
     chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => `捕獸夾夾住時，再彈一個捕獸夾到 ${CHAIN_TRAP_RADIUS} 內下一隻怪腳下（彈出去的不會再彈）` },
     // ---- 月光 ----
     fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒：月光圈大一半、灼燒 ×${FULL_MOON.mult}`,
@@ -158,16 +160,17 @@ Object.assign(BLESSINGS, {
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, per: 1, desc: b => `月光矛多 ${b.per} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 4, per: 1, desc: () => bl('starfall') ? '每秒多落 1 顆星' : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${bl('starfall')} 顆星` },
-    moonHeal: { school: 'moonlight', name: '月華', max: 4, per: MOON_HEAL_PER, desc: b => bl('moonHeal') ? `月光每張卡再讓圈裡每秒多回 ${pct2(b.per)} 血` : `站在月光圈裡回血：月光每有一張卡，每秒回 ${pct2(b.per)} 血`,
-        totalDesc: () => `圈裡每秒回 ${pct2(schoolShare('moonHeal'))} 血（月光 ${schoolPoints('moonlight')} 張）` },
+    // 月輝：月光的核心傷害（月光不跟著波數長）。換掉「月華」（回的血看「月光有幾張卡」，不是看這張自己）
+    moonPower: { school: 'moonlight', name: '月輝', compound: true, max: 4, per: 0.6, desc: b => `月光傷害 +${pct(b.per)}` },
     moonArrow: { school: 'moonlight', name: '月光箭', legendary: true, max: 1, per: 20, desc: b => `每 ${b.per} 秒，月光圈往怪最多的那個方向射出一道月光` },
     moonFollow: { school: 'moonlight', name: '追月', legendary: true, max: 1, per: MOON_FOLLOW, desc: () => '月光圈跟著你漂（比你走得慢一半）' },
     // ---- 森林之友 ----
     compSync: { school: 'wildfriends', name: '同步', max: 4, per: 0.2, desc: b => `你移動時，夥伴攻速 +${pct(b.per)}` },
     compHeal: { school: 'wildfriends', name: '舔傷', max: 4, per: 0.01, desc: b => `夥伴每秒回 ${pct(b.per)} 血` },
-    foxSwift: { school: 'wildfriends', name: '疾奔', max: 4, per: 0.12, desc: b => `夥伴移速與攻速 +${pct(b.per)}` },
-    hawkDive: { school: 'wildfriends', name: '鷹擊', max: 4, per: HAWK_DIVE.per, desc: b => bl('hawkDive') ? `暈的時間多 ${b.per} 秒` : `鷹撞到的小怪暈 ${HAWK_DIVE.time} 秒（首領、精英不會）`,
-        totalDesc: () => `鷹撞到的小怪暈 ${hawkDiveTime().toFixed(1)} 秒` },
+    // 疾奔：森林之友的核心傷害（夥伴拿卡不會變壯），跑得快咬得快
+    foxSwift: { school: 'wildfriends', name: '疾奔', compound: true, max: 4, per: 0.25, desc: b => `夥伴的速度 +${pct(b.per)}` },
+    hawkDive: { school: 'wildfriends', name: '鷹擊', max: 4, per: HAWK_DIVE.per, desc: b => bl('hawkDive') ? `暈的時間多 ${b.per} 秒` : `鷹撞到的怪暈 ${HAWK_DIVE.time} 秒`,
+        totalDesc: () => `鷹撞到的怪暈 ${hawkDiveTime().toFixed(1)} 秒` },
     deerCall: { school: 'wildfriends', name: '鹿鳴', max: 4, per: DEER_CALL.per, desc: b => bl('deerCall') ? `鹿群多 ${b.per} 隻` : `每 ${DEER_CALL.every} 秒一群鹿（${DEER_CALL.deer} 隻）從畫面一端踏過另一端`,
         totalDesc: () => `每 ${DEER_CALL.every} 秒 ${deerCount()} 隻鹿踏過畫面` },
     // 狐火：靈狐從「只打一隻」變成會往旁邊撒火，近戰夥伴也能清一群
@@ -177,7 +180,6 @@ Object.assign(BLESSINGS, {
     hawkMark: { school: DUO_SCHOOL, duo: ['windrunner', 'wildfriends'], name: '鷹眼標記', legendary: true, max: 1, per: HAWK_MARK_MULT, desc: b => `鷹抓過的怪 ${HAWK_MARK_TIME} 秒內挨你的箭傷害 ×${b.per}` },
     moonTrap: { school: DUO_SCHOOL, duo: ['trapper', 'moonlight'], name: '月下陷阱', legendary: true, max: 1, per: MOON_TRAP_SPEARS, desc: b => `陷阱在月光圈裡觸發時，往四周射出 ${b.per} 支月光矛` },
 });
-const pct2 = v => `${+(v * 100).toFixed(3)}%`;
 function elemFire() { return ELEM_ARROW.fire + ELEM_ARROW.firePer * Math.max(0, bl('elemArrow') - 1); }
 function elemIce() { return Math.min(ELEM_ARROW.iceMax, ELEM_ARROW.ice + ELEM_ARROW.icePer * Math.max(0, bl('elemArrow') - 1)); }
 function elemChains() { return ELEM_ARROW.chains + Math.max(0, bl('elemArrow') - 1); }
@@ -189,22 +191,6 @@ function fullMoonTime() { return FULL_MOON.time + FULL_MOON.timePer * Math.max(0
 function moonSpears() { return MOON.spears + blessVal('silverGlow'); }
 function hawkDiveTime() { return HAWK_DIVE.time + HAWK_DIVE.per * Math.max(0, bl('hawkDive') - 1); }
 function deerCount() { return DEER_CALL.deer + DEER_CALL.per * Math.max(0, bl('deerCall') - 1); }
-// 風行、陷阱、月光練的是精靈自己：每張加血（升級不加血）、那一派的傷害乘上去，再加一項看得見的數字（射程、陷阱範圍、月光圈大小）。
-// 箭只有風行會長、而且只長跑著射的那種：站著射、別派的時候箭一直是基本傷害（不跟別派「取最強」，見 balance-fits-identity）
-// 起步弱、每張陡：每張 ×1.2 時局外點滿陷阱 3/10（中後期被圍死）、月光 3/10 卡在最後一隻首領，局外不點卻在 12～15 波。
-// 風行起步比另外兩派低：箭一開始就在射、跑著射的射速又快六成，陷阱、月光要先學會才有東西。
-// 風行局外不點撐多久幾乎不看傷害（起步 1、0.75、0.5 都在 17～18 波）：一路跑著射幾乎不挨打，看的是後期被圍時血夠不夠（每張加的血比另外兩派少）
-const WIND_POWER = { compound: true, step: 0.25, base: 0.5 }, TRAP_POWER = { compound: true, step: 0.24, base: 1.15 }, MOON_POWER = { compound: true, step: 0.23, base: 0.9 };
-Object.assign(GROWTH_KINDS, {
-    backArrow: { ...WIND_POWER, text: () => `移動中射的箭傷害 +${pct(WIND_POWER.step)}` },
-    arrowRange: { text: v => `射程 +${pct(v)}` },
-    trapPower: { ...TRAP_POWER, text: () => `陷阱傷害 +${pct(TRAP_POWER.step)}` },
-    trapRadius: { text: v => `陷阱範圍 +${pct(v)}` },
-    moonPower: { ...MOON_POWER, text: () => `月光傷害 +${pct(MOON_POWER.step)}` },
-    moonRadius: { text: v => `月光圈 +${pct(v)}` },
-});
-// 移動回血、回春藤的葉子與藤蔓
-const TRAP_HEAL_VINE = { color: '#9CCC65', w: 4, life: 0.4 };
 const MOONBEAM_WIDTH = 40, MOONBEAM_LENGTH = 900, MOONBEAM_DAMAGE = 90;
 const STAMPEDE_WIDTH = 70, STAMPEDE_SPEED = 420, STAMPEDE_DAMAGE = 40;
 const ELF_ACHV = { backKills: 10000, movingWave: 5, rainKills: 100 };
@@ -226,14 +212,8 @@ CLASSES.elf = {
     startCards: [],
     cards: ['Companion'], schools: ['windrunner', 'trapper', 'moonlight', 'wildfriends', 'soul'], ultSchool: 'windrunner',
     schoolLearn: {
-        trapper: { name: '捕獸夾', icon: 'trapper', text: `每停下來一次，在腳下放一個捕獸夾：怪踩到就夾住、定住 ${BEAR_TRAP.hold} 秒；首領夾不住，改咬掉護甲` },
-        moonlight: { name: '月光', icon: 'moonlight', text: '地上一圈月光慢慢漂：站在圈裡時，圈裡的怪被灼燒、往外射出貫穿的月光矛；首領破防那一刻，月光照在首領身上' },
-    },
-    schoolGrowth: {
-        windrunner: { backArrow: true, arrowRange: 0.03, maxHp: 4 },
-        trapper: { trapPower: true, trapRadius: 0.04, maxHp: 10 },
-        moonlight: { moonPower: true, moonRadius: 0.04, maxHp: 10 },
-        wildfriends: { maxHp: 10 },
+        trapper: { name: '捕獸夾', icon: 'trapper', text: `每停下來一次，在腳下放一個捕獸夾：怪踩到就夾住、定住 ${BEAR_TRAP.hold} 秒` },
+        moonlight: { name: '月光', icon: 'moonlight', text: '地上一圈月光慢慢漂：站在圈裡時，圈裡的怪被灼燒、往外射出貫穿的月光矛' },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -247,7 +227,6 @@ CLASSES.elf = {
     onWaveStart: () => { elfState().waveStill = false; },
     onWaveEnd: () => { const e = elfState(); if (gameState.currentWave >= ELF_ACHV.movingWave && !e.waveStill) gameState.run.flags.elfMoving = true; },
     onBossKill: (b) => { if (b.lastArrowHit && !inView(b.pos)) gameState.run.flags.elfSnipe = true; },
-    onBossBreak: (b) => { if (schoolLearned('moonlight')) moonShine(b); },
     heroSpeedMult: () => (1 + classMeta('stride')) * (elfState().galeT > 0 ? GALE_MULT : 1) * (elfState().rushT > 0 ? 1 + blessVal('backRush') : 1),
     // 戰鼓祭壇變成「疾風」：一陣子移速、射速 ×1.5
     buffs: () => {
@@ -362,9 +341,9 @@ function elfUpdate(dt) {
 function elfMoving() { return elfState().movingT > 0; }
 
 // ---------- 弓 ----------
-export function bowRange() { return ELF.bow.range * schoolGrowthMult('arrowRange'); }
+export function bowRange() { return ELF.bow.range; }
 // 只有風行會長箭，而且只長移動中射的：站著射永遠是基本傷害
-function arrowMult(moving) { return moving ? schoolGrowthMult('backArrow') : 1; }
+function arrowMult(moving) { return moving ? 1 + blessVal('windPower') : 1; }
 const elfTargets = [];
 function elfShoot(p, dt) {
     const e = elfState();
@@ -387,7 +366,7 @@ function elfShoot(p, dt) {
 }
 // 連中：移動中同一隻怪連續被當成目標，身上插的箭 +1（上限是風行的張數）；換目標或牠死了就重來
 function trackFocus(e, m) {
-    if (e.focusM === m && m.isAlive) e.focusN = Math.min(schoolPoints('windrunner'), e.focusN + 1);
+    if (e.focusM === m && m.isAlive) e.focusN = Math.min(FOCUS_MAX, e.focusN + 1);
     else { e.focusM = m; e.focusN = 0; }
     if (e.focusN >= FOCUS_INTRO_AT) introduceOnce('focusShot', '連中', '跑著一直射同一隻，插在牠身上的箭越多越痛', FOCUS_FEATHER, 'focusShot');
 }
@@ -466,7 +445,6 @@ class Arrow extends TimedEffect {
                 if (bl('backRush')) elfState().rushT = BACK_RUSH_TIME;
             }
             if (bl('pushArrow') && m.isAlive && !(m instanceof BossMonster)) m.knockVel = { x: this.dir.x * PUSH_ARROW_KNOCK, y: this.dir.y * PUSH_ARROW_KNOCK };
-            if (bl('backSlow') && m.isAlive) m.applySlow(blessVal('backSlow'), 1);
             // 雙流派「誘敵深入」：追著你的那隻腳下留一個小陷阱
             const e = elfState();
             if (bl('lureTrap') && e.lureCd <= 0) { e.lureCd = LURE_TRAP_EVERY; placeBear(m.pos.x, m.pos.y, LURE_TRAP_SCALE); spawnParticles(m.pos.x, m.pos.y, '#FFCC80', 5, 40, 0.3, 2); }
@@ -497,7 +475,7 @@ class Arrow extends TimedEffect {
         // 元素箭身上帶那個元素的光；背射（加倍）的箭換成青色箭桿＋青光
         const glow = this.elem ? ELEM_COLORS[this.elem] : this.run ? ARROW_RUN_GLOW : null;
         if (glow) {
-            const g = ARROW_GLOW_SIZE;
+            const g = ARROW_GLOW_SIZE * (this.run ? 1 + WIND_POWER_GLOW * bl('windPower') : 1);
             ctx.globalAlpha = 0.7;
             ctx.drawImage(getGlowSprite(glow), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
             ctx.globalAlpha = 1;
@@ -542,8 +520,7 @@ class ZapEffect extends TimedEffect {
 }
 
 // ---------- 陷阱：每停下來一次佈一次 ----------
-function trapPower() { return schoolGrowthMult('trapPower'); }
-function trapRadius() { return schoolGrowthMult('trapRadius'); }
+function trapPower() { return 1 + blessVal('trapPower'); }
 function isFlying(m) { return !!(m.flying || m.config?.flying); }
 // 射程內最近的 n 隻怪，近的排前面
 function nearestMonsters(pos, range, n) {
@@ -569,13 +546,9 @@ function layTraps(p) {
     if (bl('trapLure') && e.crowCd <= 0) { e.crowCd = SCARECROW.cooldown; plantScarecrow(p.pos.x, p.pos.y); }
     introduceOnce('trapStop', '停下來佈陷阱', '每停下來一次佈一次陷阱，再跑開讓怪踩', TRAP_GLOW, 'trapper');
 }
-// 陷阱觸發一次（夾住、炸開、吞怪）：回春藤回血；月下陷阱在月光圈裡射一圈月光矛
+// 陷阱觸發一次（夾住、炸開、吞怪）：機關噴火星；月下陷阱在月光圈裡射一圈月光矛
 function trapFired(pos) {
-    if (bl('trapHeal')) {
-        const hero = gameState.player;
-        healHero(hero.maxHealth * schoolShare('trapHeal'));
-        if (inView(pos)) addWorldFx({ kind: 'beam', x: pos.x, y: pos.y, ...beamTo(pos, hero.pos), w: TRAP_HEAL_VINE.w, life: TRAP_HEAL_VINE.life, color: TRAP_HEAL_VINE.color });
-    }
+    if (bl('trapPower') && inView(pos)) spawnParticles(pos.x, pos.y, TRAP_GLOW, TRAP_POWER_SPARKS * bl('trapPower'), 90, 0.4, 2.5);
     if (bl('moonTrap') && inMoon(pos)) moonBurst(pos, MOON_TRAP_SPEARS);
 }
 
@@ -618,13 +591,12 @@ function updateBears(dt) {
     }
 }
 function snapBear(t, m) {
-    const dmg = BEAR_TRAP.damage * trapPower() * t.scale, boss = m instanceof BossMonster;
+    const dmg = BEAR_TRAP.damage * trapPower() * t.scale;
     m.takeDamage(dmg);
-    if (boss) m.shredArmor(dmg * BEAR_TRAP.bossShred);
-    else if (m.isAlive) m.applySlow(1, BEAR_TRAP.hold);
-    gameState.visualEffects.push(new BearSnapEffect(m, t.scale, boss || !m.isAlive ? BEAR_SNAP.short : BEAR_TRAP.hold));
+    if (m.isAlive) m.applySlow(1, BEAR_TRAP.hold);
+    gameState.visualEffects.push(new BearSnapEffect(m, t.scale, !m.isAlive ? BEAR_SNAP.short : BEAR_TRAP.hold));
     trapFired(t);
-    if (bl('hunterNet')) castNet(t, NET_RADIUS * trapRadius());
+    if (bl('hunterNet')) castNet(t, NET_RADIUS);
     if (bl('chainTrap') && !t.chained) {
         const next = nearestMonsters(t, CHAIN_TRAP_RADIUS, Infinity).find(o => o !== m && !isFlying(o));
         if (next) placeBear(next.pos.x, next.pos.y, 1, t, next).chained = true;
@@ -665,7 +637,7 @@ function updateCones(dt) {
         if (c.target.isAlive) { c.x = c.target.pos.x + c.ox; c.y = c.target.pos.y + c.oy; }
         if (c.t < PINECONE.flight) continue;
         e.cones.splice(i, 1);
-        const r = PINECONE.radius * trapRadius(), rSq = r * r, dmg = PINECONE.damage * trapPower();
+        const r = PINECONE.radius, rSq = r * r, dmg = PINECONE.damage * trapPower();
         monsterGrid.forEachInRadius(c, r, m => { if (m.isAlive && distanceSq(m.pos, c) <= rSq) m.takeDamage(dmg); });
         gameState.visualEffects.push(new ConeBurstEffect(c, r));
         addShake(2);
@@ -676,7 +648,7 @@ function updateCones(dt) {
 // ---- 荊棘叢：停下來站一下才長出來 ----
 const THORN_LEAF = '#9CCC65';
 function growThorn(x, y) {
-    elfState().thorns.push({ x, y, r: THORN.radius * trapRadius(), life: thornLife(), age: 0, tickT: THORN.tick, rot: Math.random() * Math.PI * 2 });
+    elfState().thorns.push({ x, y, r: THORN.radius, life: thornLife(), age: 0, tickT: THORN.tick, rot: Math.random() * Math.PI * 2 });
     spawnParticles(x, y, THORN_LEAF, 10, 60, 0.5, 3);
     introduceOnce('thornBush', '荊棘叢', '停下來站一下，腳下長出荊棘：叢裡的怪變慢、一直被扎', THORN_LEAF, 'thornBush');
 }
@@ -693,7 +665,7 @@ function updateThorns(dt) {
         monsterGrid.forEachInRadius(t, t.r, m => {
             if (!m.isAlive || isFlying(m) || distanceSq(m.pos, t) > rSq) return;
             m.takeDamage(dmg);
-            if (m.isAlive && !(m instanceof BossMonster)) m.applySlow(THORN.slow, THORN.tick + 0.1);
+            if (m.isAlive) m.applySlow(THORN.slow, THORN.tick + 0.1);
             if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y + 6, THORN_LEAF, 1, 30, 0.3, 2);
         });
     }
@@ -702,7 +674,7 @@ function updateThorns(dt) {
 // ---- 地穴：小怪掉下去，吞滿就封起來 ----
 const PIT_DIRT = '#8D6E63';
 function digPit(x, y) {
-    elfState().pits.push({ x, y, r: PIT.radius * trapRadius(), life: PIT.life, left: pitSwallow(), stuck: new Set(), seal: 0, age: 0 });
+    elfState().pits.push({ x, y, r: PIT.radius, life: PIT.life, left: pitSwallow(), seal: 0, age: 0 });
     spawnParticles(x, y, PIT_DIRT, 12, 70, 0.45, 3);
     introduceOnce('trapPit', '地穴', `小怪走進坑裡就掉下去，吞滿 ${pitSwallow()} 隻封起來`, PIT_DIRT, 'trapPit');
 }
@@ -717,14 +689,7 @@ function updatePits(dt) {
         if (pit.life <= 0 || pit.left <= 0) { pit.seal = PIT.seal; spawnParticles(pit.x, pit.y, PIT_DIRT, 8, 50, 0.4, 3); continue; }
         const rSq = pit.r * pit.r;
         monsterGrid.forEachInRadius(pit, pit.r + 10, m => {
-            if (pit.left <= 0 || !m.isAlive || m.stealthed || isFlying(m) || distanceSq(m.pos, pit) > rSq) return;
-            if (m instanceof BossMonster || m.isElite) {
-                if (pit.stuck.has(m)) return;
-                pit.stuck.add(m);
-                m.applySlow(PIT.stuckSlow, PIT.stuck);
-                spawnParticles(m.pos.x, m.pos.y + 8, PIT_DIRT, 8, 60, 0.4, 3);
-                return;
-            }
+            if (pit.left <= 0 || !m.isAlive || m.stealthed || isFlying(m) || m instanceof BossMonster || m.isElite || distanceSq(m.pos, pit) > rSq) return;
             pit.left--;
             if (inView(m.pos) && m.image) e.sinks.push({ m, sprite: m.getCachedSprite ? m.getCachedSprite(m.facingDirection < 0) : m.image, w: m.imageWidth, h: m.imageHeight, px: pit.x, py: pit.y, x0: m.pos.x, y0: m.pos.y, life: PIT.sink });
             // 掉下去就倒（照常掉經驗）
@@ -762,9 +727,9 @@ function updateCrows(dt) {
 
 // ---------- 月光：地上的月光圈，站在圈裡才發威 ----------
 const MOON_SILVER = '#E1F5FE', MOON_RIM = '#B3E5FC', MOON_FULL = '#FFF8E1', STAR_GOLD = '#FFF59D', STAR_CORE = '#FFFDE7';
-function moonPower() { return schoolGrowthMult('moonPower'); }
+function moonPower() { return 1 + blessVal('moonPower'); }
 function moonCount() { return 1 + (rareLv('moonlight') >= 1 ? 1 : 0); }
-export function moonR() { return MOON.radius * schoolGrowthMult('moonRadius') * (elfState().fullLeft > 0 ? FULL_MOON.scale : 1); }
+export function moonR() { return MOON.radius * (elfState().fullLeft > 0 ? FULL_MOON.scale : 1); }
 function inMoon(pos) { const R = moonR(); return elfState().moons.some(o => distanceSq(o, pos) <= R * R); }
 // 兩圈月光（雙月）之間至少隔多遠（半徑的倍數），疊在一起看起來像一圈
 const MOON_APART = 1.8;
@@ -826,7 +791,6 @@ function updateMoons(dt, p) {
         e.starAcc += dt * bl('starfall');
         while (e.starAcc >= 1) { e.starAcc--; dropStar(inside[Math.floor(Math.random() * inside.length)], R); }
     }
-    if (bl('moonHeal') && p.currentHealth < p.maxHealth) healHero(p.maxHealth * schoolShare('moonHeal') * dt);
     // 站在圈裡時，月光從地上往上飄（看得出「站對地方了」）
     e.moteT = (e.moteT || 0) - dt;
     if (e.moteT <= 0) { e.moteT = MOON_MOTE_EVERY; for (const o of inside) if (inView(o)) spawnParticles(o.x + randomInRange(-R, R) * 0.7, o.y + randomInRange(-R, R) * 0.7, MOON_SILVER, 1, 15, 0.9, 2.5); }
@@ -873,14 +837,6 @@ function dropStar(o, R) {
         monsterGrid.forEachInRadius(c, STARFALL.r, m => { if (m.isAlive && distanceSq(m.pos, c) <= sSq) m.takeDamage(dmg); });
         gameState.visualEffects.push(new StarBurstEffect(c));
     });
-}
-// 首領破防那一刻：一道月光從天上照下來
-const MOON_SHINE = { time: 1, land: 0.25, width: 46, height: 300 };
-function moonShine(b) {
-    const dmg = MOON.spear * moonPower() * MOON.breakMult;
-    gameState.visualEffects.push(new MoonShineEffect(b));
-    afterDelay(MOON_SHINE.land, () => { if (b.isAlive) b.takeDamage(dmg); });
-    introduceOnce('moonShine', '月光照下', '首領破防那一刻，月光照在牠身上', MOON_SILVER, 'moonlight');
 }
 
 // ---------- 陷阱、月光的畫法 ----------
@@ -1182,7 +1138,7 @@ class MoonSpear extends TimedEffect {
     }
     draw(ctx) {
         if (!inView(this.pos)) return;
-        const g = 30;
+        const g = 30 * (1 + MOON_POWER_GLOW * bl('moonPower'));
         ctx.globalAlpha = 0.7;
         ctx.drawImage(getGlowSprite(MOON_RIM), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
         ctx.globalAlpha = 1;
@@ -1246,31 +1202,6 @@ class StarBurstEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 月光照下：一道銀白的光柱從天上落到首領身上，頭頂一彎新月，落地那一下光最亮
-class MoonShineEffect extends TimedEffect {
-    constructor(b) { super({ x: b.pos.x, y: b.pos.y }, MOON_SHINE.time); this.b = b; this.top = (b.imageHeight || 60) * 0.6; }
-    update(dt) {
-        super.update(dt);
-        if (this.b.isAlive) { this.pos.x = this.b.pos.x; this.pos.y = this.b.pos.y; }
-        const age = this.duration - this.life;
-        if (!this.landed && age >= MOON_SHINE.land) { this.landed = true; spawnParticles(this.pos.x, this.pos.y, MOON_SILVER, 24, 160, 0.6, 3); addShake(5); }
-    }
-    draw(ctx) {
-        const age = this.duration - this.life, k = Math.min(1, age / MOON_SHINE.land), x = this.pos.x, y = this.pos.y, W = MOON_SHINE.width;
-        const a = age < MOON_SHINE.land ? k : this.life / (this.duration - MOON_SHINE.land);
-        ctx.save();
-        const y0 = y - MOON_SHINE.height, y1 = y0 + (y - y0) * k;
-        const grd = ctx.createLinearGradient(x - W / 2, 0, x + W / 2, 0);
-        grd.addColorStop(0, 'rgba(179,229,252,0)'); grd.addColorStop(0.5, 'rgba(255,255,255,0.85)'); grd.addColorStop(1, 'rgba(179,229,252,0)');
-        ctx.globalAlpha = a; ctx.fillStyle = grd; ctx.fillRect(x - W / 2, y0, W, y1 - y0);
-        ctx.drawImage(getGlowSprite(MOON_SILVER), x - W * 1.4, y - W * 0.9, W * 2.8, W * 1.8);
-        ctx.fillStyle = MOON_SILVER; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
-        crescentPath(ctx, x, y - this.top - 18, 12 * (0.6 + 0.4 * k), -Math.PI * 0.75);
-        ctx.fill(); ctx.stroke();
-        ctx.restore();
-    }
-}
-
 // 連中：箭從精靈射來的那一側插在目標身上（箭頭沒入、箭尾朝精靈），一支比一支多、往兩邊散開；
 // 最多畫 FOCUS_DRAWN 支，再多就在頭上寫數字。箭羽用亮綠、比平射的箭大一號：跟滿天的箭雨分得出來
 // 插的位置：在身體朝精靈那一面，沿著跟精靈連線垂直的方向一支一支排開（FOCUS_SLOTS 是相對身體寬度的位置與上下錯開），
@@ -1327,7 +1258,7 @@ function castNet(c, r) {
     const rSq = r * r;
     monsterGrid.forEachInRadius(c, r, m => {
         if (!m.isAlive || distanceSq(m.pos, c) > rSq) return;
-        m.applySlow(m instanceof BossMonster ? NET_BOSS_SLOW : 1, NET_TIME);
+        m.applySlow(1, NET_TIME);
     });
     elfState().nets.push({ x: c.x, y: c.y, r, life: NET_TIME, spin: Math.random() * Math.PI });
 }
@@ -1432,7 +1363,7 @@ function useArrowRain() {
 function rainVolley() {
     const e = elfState();
     const pool = gameState.monsters.filter(m => m.isAlive && !m.stealthed && inView(m.pos) && m.currentHealth > (m.rainIncoming || 0));
-    const dmg = ELF.rain.damage * schoolGrowthMult('backArrow');
+    const dmg = ELF.rain.damage;
     for (let i = 0; i < ELF.rain.perTick && pool.length; i++) {
         const m = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
         m.rainIncoming = (m.rainIncoming || 0) + dmg;
@@ -1653,7 +1584,7 @@ class Companion extends SummonUnit {
         if (this.kind === 'hawk') {
             spawnParticles(t.pos.x, t.pos.y, '#D7CCC8', 6, 70, 0.35, 2);
             if (bl('hawkMark') && t.isAlive) t.hawkMarkUntil = worldTime + HAWK_MARK_TIME;
-            if (bl('hawkDive') && t.isAlive && !(t instanceof BossMonster) && !t.isElite) t.stun(hawkDiveTime());
+            if (bl('hawkDive') && t.isAlive) t.stun(hawkDiveTime());
         }
         else if (bl('foxfire')) lightFoxfire(this);
         const fx = getVisualEffectFromPool(SlashEffect);
