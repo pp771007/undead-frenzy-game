@@ -95,8 +95,11 @@ const UNDYING_THRALL_CHANCE = 0.5, UNDYING_THRALL_HP = 0.5;
 // 蝠群風暴：轉幾秒、繞多遠（每隻蝙蝠半徑錯開一點，看起來是一團不是一條線）、轉多快、每隻多久咬一次、咬的傷害倍率
 const STORM_TIME = 5, STORM_RADIUS = 52, STORM_SPREAD = 22, STORM_SPIN = 3.2, STORM_BITE_EVERY = 0.3, STORM_HIT_RADIUS = 18, STORM_MULT = 1.5;
 // 月狼：爪擊範圍、扇形角度、間隔、傷害是飛刃的幾倍（近戰要貼身，比遠程危險）、吸血倍率、夜裡移速
-// 雙流派：血之紐帶（眷屬回幾成血）、蝠群護主（替你擋幾成、多近的蝙蝠才擋得到、擋一下蝙蝠扣自己幾成血）
-const BLOOD_BOND_HEAL = 0.2, BAT_GUARD_CUT = 0.25, BAT_GUARD_RADIUS = 80, BAT_GUARD_COST = 0.15;
+// 雙流派：蝠群護主（替你擋幾成、多近的蝙蝠才擋得到、擋一下蝙蝠扣自己幾成血）
+const BAT_GUARD_CUT = 0.25, BAT_GUARD_RADIUS = 80, BAT_GUARD_COST = 0.15;
+// 雙流派「血祭」：你血爆時，每隻眷屬花自己 cost 的血（扣不死），在自己身邊炸一圈血爆（範圍 radius 倍、傷害 share 倍）。
+// 換掉「血之紐帶」（血爆替範圍裡的眷屬回血：要眷屬剛好站在你身邊，玩家管不了）
+const BLOOD_RITE = { cost: 0.1, radius: 0.6, share: 0.5 };
 const MOONWOLF_RANGE = 62, MOONWOLF_ARC = Math.PI * 0.75, MOONWOLF_EVERY = 0.55, MOONWOLF_MULT = 2.4, MOONWOLF_LEECH = 2, MOONWOLF_SPEED = 1.4;
 
 // 血崩（血魔法稀有）：炸死的怪原地再炸一圈，範圍是血爆的 radius 倍、傷害是上一圈的 mult 倍（一圈比一圈弱，自己會停）
@@ -194,7 +197,7 @@ Object.assign(BLESSINGS, {
     // 月狼：夜裡從遠程換成近戰，月夜「天黑就是你的」推到底
     moonWolf: { school: 'night', name: '月狼', legendary: true, max: 1, per: MOONWOLF_LEECH, desc: b => `入夜時飛刃換成扇形爪擊，吸血 ×${b.per}、移速 +${pct(MOONWOLF_SPEED - 1)}` },
     // ---- 雙流派傳說 ----
-    bloodBond: { school: DUO_SCHOOL, duo: ['bloodmagic', 'kin'], name: '血之紐帶', legendary: true, max: 1, per: BLOOD_BOND_HEAL, desc: b => `血爆時，範圍裡的眷屬回 ${pct(b.per)} 血` },
+    bloodRite: { school: DUO_SCHOOL, duo: ['bloodmagic', 'kin'], name: '血祭', legendary: true, max: 1, per: BLOOD_RITE.share, desc: b => `你血爆時，每隻眷屬也花自己的血炸一圈（${pct(b.per)} 傷害）` },
     batGuard: { school: DUO_SCHOOL, duo: ['bats', 'night'], name: '蝠群護主', legendary: true, max: 1, per: BAT_GUARD_CUT, desc: b => `身邊有蝙蝠時，牠替你擋下 ${pct(b.per)} 的傷害` },
     wolfEmbrace: { school: DUO_SCHOOL, duo: ['night', 'kin'], name: '狼群初擁', legendary: true, max: 1, per: 1, desc: () => '入夜時，你親手打倒的怪一定轉化成眷屬' },
 });
@@ -648,16 +651,16 @@ function bloodBurst(p, dt) {
     if (!bl('freeBlood')) p.currentHealth = Math.max(1, p.currentHealth - p.currentHealth * BLOOD_BURST.hpCost);
     heroBurst(p, radius);
 }
-// 主角腳下炸一次（定時的血爆、血湧）：血環、血之紐帶、血沼
+// 主角腳下炸一次（定時的血爆、血湧）：血環、血祭、血沼
 function heroBurst(p, radius) {
-    const dmg = burstDamage(), rSq = radius * radius;
+    const dmg = burstDamage();
     burstAt(p.pos, radius, dmg);
-    // 雙流派「血之紐帶」：範圍裡的眷屬回血，身上冒一圈紫色的血光
-    if (bl('bloodBond')) summonGrid.forEachInRadius(p.pos, radius, s => {
-        if (!s.isAlive || !(s instanceof Thrall) || distanceSq(s.pos, p.pos) > rSq) return;
-        s.currentHealth = Math.min(s.maxHealth, s.currentHealth + s.maxHealth * BLOOD_BOND_HEAL);
-        if (inView(s.pos)) { spawnParticles(s.pos.x, s.pos.y, '#E1BEE7', 5, 40, 0.5, 2.5); addWorldFx({ kind: 'ring', x: s.pos.x, y: s.pos.y, r0: 4, r1: 18, life: 0.35, color: VAMP_ATTACK_COLOR, width: 3 }); }
-    });
+    // 雙流派「血祭」：每隻眷屬花一點自己的血，在身邊跟著炸（扣不死）
+    if (bl('bloodRite')) for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Thrall)) continue;
+        s.currentHealth = Math.max(1, s.currentHealth - s.maxHealth * BLOOD_RITE.cost);
+        burstAt(s.pos, radius * BLOOD_RITE.radius, dmg * BLOOD_RITE.share);
+    }
     if (bl('bmPool')) {
         const life = bloodPoolTime();
         vampState().pools.push({ x: p.pos.x, y: p.pos.y, r: radius * BLOOD_POOL.radius, t: life, life, tick: BLOOD_POOL.tick, dmg: dmg * BLOOD_POOL.share, seed: Math.random() * 10 });

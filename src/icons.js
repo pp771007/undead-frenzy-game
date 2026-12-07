@@ -1230,9 +1230,11 @@ Object.assign(ICON_BODIES, {
     // 狩獵之月（四大節＋狼群）：一輪滿月底下兩隻小狼探頭
     huntMoon: `<circle cx="32" cy="22" r="18" fill="#fff3c4"/><circle cx="26" cy="18" r="3.5" fill="#ffe082" stroke="none"/><circle cx="38" cy="26" r="4.5" fill="#ffe082" stroke="none"/>${shine(24, 12, 4, 2)}`
         + wolfHeadAt(20, 50, 0.95, '#eceff1', '#1b1424') + wolfHeadAt(44, 50, 0.95, '#cfd8dc', '#1b1424'),
-    // 血之紐帶（血魔法＋眷屬）：兩顆紫色的心用一條血線連著
-    bloodBond: `<g transform="translate(-6 8) scale(0.55)"><path d="${HEART_PATH}" fill="#7c4dff" stroke-width="7"/></g><g transform="translate(30 20) scale(0.55)"><path d="${HEART_PATH}" fill="#ce93d8" stroke-width="7"/></g>`
-        + duoStroke('M22 30 C30 22 34 46 44 34', '#b388ff', 3) + `<path d="M32 46 C32 50 35 52 35 55 C35 58 29 58 29 55 C29 52 32 50 32 46 Z" fill="#7c4dff" stroke-width="2"/>`,
+    // 血祭（血魔法＋眷屬）：中間一隻染紫的眷屬，身上滴下一滴紫血，腳下炸開一圈紫色血環（跟你的血爆同一種環）
+    bloodRite: `<circle cx="32" cy="40" r="22" stroke-width="7"/><circle cx="32" cy="40" r="22" stroke="#b39ddb" stroke-width="3.5" stroke-dasharray="9 5"/>`
+        + ghostAt(32, 30, 0.72, '#ce93d8')
+        + `<path d="M46 40 C49 45 51 48 51 51 C51 54 49 56 46 56 C43 56 41 54 41 51 C41 48 43 45 46 40 Z" fill="#7c4dff" stroke-width="2"/>`
+        + duoStroke('M8 8 L14 14 M56 8 L50 14', '#b388ff', 2.6),
     // 蝠群護主（蝠群＋不死）：一隻蝙蝠張開翅膀擋在棺木前
     batGuard: `<path d="M22 8 L42 8 L50 22 L44 60 L20 60 L14 22 Z" fill="#5d4037"/><path d="M32 18 L32 34 M26 24 L38 24" stroke="#d1c4e9" stroke-width="3"/>`
         + `<g transform="translate(32 44) scale(1.2)"><path d="${BAT_SHAPE}" fill="#4527a0" stroke-width="3.2"/><circle cx="-3" cy="-2" r="1.8" fill="#ffd54f" stroke="none"/><circle cx="3" cy="-2" r="1.8" fill="#ffd54f" stroke="none"/></g>`,
