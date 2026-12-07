@@ -1033,8 +1033,10 @@ export const ICON_BODIES = {
         <path d="M22 22 L42 42 M42 22 L22 42" stroke-width="9"/><path d="M22 22 L42 42 M42 22 L22 42" stroke="#f1ead6" stroke-width="5"/>${shine(22, 14, 5, 2.5)}`,
     splitGaze: `<circle cx="32" cy="18" r="11" fill="#f1ead6"/><circle cx="17" cy="42" r="11" fill="#f1ead6"/><circle cx="47" cy="42" r="11" fill="#f1ead6"/>
         <circle cx="32" cy="19" r="5" fill="#26a69a" stroke-width="2.5"/><circle cx="17" cy="43" r="5" fill="#26a69a" stroke-width="2.5"/><circle cx="47" cy="43" r="5" fill="#26a69a" stroke-width="2.5"/>`,
-    frenzyEye: `<path d="M5 32 C15 18 49 18 59 32 C49 46 15 46 5 32 Z" fill="#f1ead6"/><circle cx="32" cy="32" r="10" fill="#26a69a"/><circle cx="32" cy="32" r="4" fill="${ICON_OUTLINE}" stroke="none"/>
-        <path d="M44 2 L36 16 L44 16 L38 28" stroke-width="7"/><path d="M44 2 L36 16 L44 16 L38 28" stroke="#ffd54f" stroke-width="3.5"/>`,
+    // 寄生眼：怪的肚子上睜開一隻金眼，朝旁邊的小怪射出一發金彈
+    parasiteEye: foe(24, 38, 0.85) + `<path d="M12 40 C18 31 30 31 36 40 C30 49 18 49 12 40 Z" fill="#fff8e1" stroke-width="3"/>
+        <circle cx="24" cy="40" r="6" fill="#ffd54f" stroke-width="2"/><ellipse cx="24" cy="40" rx="1.6" ry="4.4" fill="${ICON_OUTLINE}" stroke="none"/>${shine(21, 37, 1.6, 1.2)}`
+        + duoStroke('M38 30 L50 18', '#ffd54f', 2.6) + `<circle cx="51" cy="17" r="4" fill="#ffd54f" stroke-width="2.2"/>` + foe(54, 12, 0.3),
     wraithBlast: `<path d="${starPath(32, 32, 30, 18, 9)}" fill="#ffb74d"/><path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(9.6 7) scale(0.7)"/>
         <circle cx="29" cy="27" r="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="35" cy="27" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`,
     // 怨域：小怨靈外面兩圈光環，四個斜角的箭頭往外推（光環變大）

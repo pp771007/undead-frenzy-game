@@ -14,7 +14,7 @@ import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, 
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
 import { getOrbGlow, getWaveStatMultiplier } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, ghostfireBurst, infestEye, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
@@ -311,7 +311,7 @@ export class SummonUnit extends GameObject {
         this.maxHealth = Math.round(this.config.baseHealth * multiplier * (1 + blessVal('boneArmor')) * (1 + classMeta('summonHp')));
         let attack = (this.config.baseAttack > 0) ? (this.config.baseAttack * multiplier) : 0;
         this.attack = attack;
-        this.attackSpeed = this.config.attackSpeed * (type === 'EyeMonster' ? 1 + blessVal('frenzyEye') : 1);
+        this.attackSpeed = this.config.attackSpeed;
         this.moveSpeed = this.config.moveSpeed * (type === 'SkeletonWarrior' ? 1 + blessVal('swiftBones') : 1);
 
         if (this.config.type === 'EyeMonster') {
@@ -1001,6 +1001,7 @@ export class EyeMonster extends SummonUnit {
     onHit(m) {
         if (!m.isAlive) return;
         if (bl('weakGaze')) m.gazedUntil = worldTime + WEAK_GAZE_TIME;
+        if (bl('parasiteEye')) infestEye(m, this.attack);
         if (bl('stoneGaze') && !(m.stoneImmuneUntil > worldTime) && (m.stoneHits = (m.stoneHits || 0) + 1) >= stoneGazeHits()) {
             m.stoneHits = 0;
             spawnParticles(m.pos.x, m.pos.y - m.imageHeight * 0.3, STONE_DUST, 8, 60, 0.4, 2.5);

@@ -28,6 +28,10 @@ export const BONE_WARD_REGROW = 5;
 // 魂蝕（死靈術）：疊幾層炸開；炸開的傷害是幾發魂彈（第一層），之後每層多幾發
 export const SOUL_ROT = { stacks: 5, base: 4, per: 2 };
 export function soulRotMult() { return SOUL_ROT.base + SOUL_ROT.per * Math.max(0, bl('soulRot') - 1); }
+// 寄生眼（眼魔）：被眼魔打中的怪身上睜開一隻眼幾秒（第一層），之後每層多幾秒；
+// 那隻眼每幾秒朝 range 內最近的另一隻怪射一發（眼魔一發的幾成）
+export const PARASITE_EYE = { time: 2, every: 0.9, range: 170, share: 0.6 };
+export function parasiteEyeTime() { return PARASITE_EYE.time + Math.max(0, bl('parasiteEye') - 1) * BLESSINGS.parasiteEye.per; }
 // 破綻凝視：被眼魔打中後幾秒內骷髏打牠比較痛
 export const WEAK_GAZE_TIME = 3;
 // 挑釁（骷髏）：砍中的怪幾秒內只追那隻骷髏（第一層），之後每層多幾秒。遠程怪也一樣：被挑釁的血瞳不再射法師
@@ -77,7 +81,9 @@ export const BLESSINGS = {
         totalDesc: () => `骷髏砍中的怪 ${boneTauntTime()} 秒內只追那隻骷髏` },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
     splitGaze: { school: 'eye', name: '分裂凝視', max: 3, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
-    frenzyEye: { school: 'eye', name: '狂熱之眼', compound: true, max: 5, per: 0.35, desc: b => `眼魔攻速 +${pct(b.per)}` },
+    // 寄生眼：眼魔打到的怪變成替你開火的砲台，怪越密射得越多
+    parasiteEye: { school: 'eye', name: '寄生眼', max: 5, per: 1, desc: b => bl('parasiteEye') ? `寄生眼多睜 ${b.per} 秒` : `被眼魔打中的怪身上睜開一隻眼 ${PARASITE_EYE.time} 秒，替你射牠身邊的怪`,
+        totalDesc: () => `被眼魔打中的怪睜開寄生眼 ${parasiteEyeTime()} 秒` },
     // 第一張學會爆炸，之後每張爆炸傷害與範圍一起長（見 eyeBlastRadius）
     eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 5, per: 0.3, desc: b => bl('eyeBlast') ? `眼魔的彈爆炸傷害 +${pct(b.per)}，範圍變大` : `眼魔的彈命中時炸開，波及旁邊的怪（${pct(b.per)} 傷害）` },
     // 破綻凝視：眼魔替骷髏標靶，兩個流派一起養有加成
