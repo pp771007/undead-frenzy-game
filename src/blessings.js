@@ -42,6 +42,9 @@ export function boneTauntTime() { const lv = bl('boneTaunt'); return lv ? BONE_T
 // 之後幾秒內不會再被石化（不然一群眼魔把前排的怪定到死）。首領不吃控制（bosses.js 的 showImmune）
 export const STONE_GAZE = { hits: 6, time: 0.8, immune: 2 };
 export function stoneGazeHits() { return STONE_GAZE.hits - Math.max(0, bl('stoneGaze') - 1); }
+// 殘魂（怨靈）：怨靈爆炸後光環在原地多留幾秒（第一層），之後每層多幾秒；照樣每秒緩速、扣光環的傷害
+export const LINGER_AURA = { time: 2, tick: 1 };
+export function lingerAuraTime() { return LINGER_AURA.time + Math.max(0, bl('lingerAura') - 1) * BLESSINGS.lingerAura.per; }
 // 冥渦（怨靈）：光環每跳一次，把圈裡的怪往怨靈拉，初速每層多少（拉的距離約初速 ÷ 摩擦 CONFIG.nova.knockbackFriction）
 export const WRAITH_VORTEX_PULL = 70;
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
@@ -93,7 +96,9 @@ export const BLESSINGS = {
     // 石化凝視：被石化的怪罩上一層裂開的灰石殼
     stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
         totalDesc: () => `被眼魔打中 ${stoneGazeHits()} 發就石化 ${STONE_GAZE.time} 秒` },
-    wraithBlast: { school: 'wraith', name: '怨念爆裂', compound: true, max: 5, per: 0.75, desc: b => `怨靈爆炸傷害 +${pct(b.per)}` },
+    // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（光環傷害）疊在一起
+    lingerAura: { school: 'wraith', name: '殘魂', max: 5, per: 1, desc: b => bl('lingerAura') ? `光環多留 ${b.per} 秒` : `怨靈爆炸後，光環在原地多留 ${LINGER_AURA.time} 秒`,
+        totalDesc: () => `怨靈爆炸後光環多留 ${lingerAuraTime()} 秒` },
     // 怨域：光環範圍也是怨靈爆炸、冥鏈、冥渦的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
     wraithReach: { school: 'wraith', name: '怨域', max: 4, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
     frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => `怨靈光環每秒傷害 +${b.per}` },
