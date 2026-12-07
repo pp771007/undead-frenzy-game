@@ -412,9 +412,6 @@ export const ICON_BODIES = {
         ${duoStroke('M52 32 L52 22 M47 27 L52 22 L57 27', '#ffd54f', 2.5)}`,
     oakHeal: `<path d="M4 20 C14 4 50 4 60 20 C50 18 14 18 4 20 Z" fill="#558b2f"/><path d="M32 18 L32 60" stroke-width="5"/><path d="M32 18 L32 60" stroke="#6d4c41" stroke-width="2.5"/>
         ${[[16, 38], [48, 34], [24, 52], [44, 52]].map(([x, y]) => `<path d="M${x} ${y - 5} L${x} ${y + 5} M${x - 5} ${y} L${x + 5} ${y}" stroke="#81c784" stroke-width="3"/>`).join('')}`,
-    // 狼群
-    packHunt: `${[[14, 22, 0.8], [50, 22, 0.8], [32, 40, 1]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-12 8 L-12 -6 L-8 -14 L-4 -6 L4 -6 L8 -14 L12 -6 L12 8 C8 14 -8 14 -12 8 Z" fill="#90a4ae"/>
-        <circle cx="-5" cy="0" r="2" fill="#ffd54f" stroke="none"/><circle cx="5" cy="0" r="2" fill="#ffd54f" stroke="none"/><path d="M-2 7 L0 9 L2 7" stroke-width="2"/></g>`).join('')}`,
     // 樹皮：一面樹皮做的盾（粗糙的直紋、樹節），外面圍一圈綠葉（同戰鬥中德魯伊腳下那圈葉子）
     barkGuard: [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * 45, r = a * Math.PI / 180, x = 32 + Math.cos(r) * 25, y = 33 + Math.sin(r) * 25; return `<path d="M${x.toFixed(1)} ${(y - 5).toFixed(1)} C${(x + 5).toFixed(1)} ${(y - 2).toFixed(1)} ${(x + 4).toFixed(1)} ${(y + 4).toFixed(1)} ${x.toFixed(1)} ${(y + 5).toFixed(1)} C${(x - 4).toFixed(1)} ${(y + 4).toFixed(1)} ${(x - 5).toFixed(1)} ${(y - 2).toFixed(1)} ${x.toFixed(1)} ${(y - 5).toFixed(1)} Z" transform="rotate(${a + 90} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${i % 2 ? '#9ccc65' : '#7cb342'}" stroke-width="2"/>`; }).join('')
         + `<path d="M32 12 C40 14 46 16 47 18 C47 34 43 46 32 54 C21 46 17 34 17 18 C18 16 24 14 32 12 Z" fill="#795548"/>`
@@ -1273,6 +1270,11 @@ Object.assign(ICON_BODIES, {
         + wolfHeadAt(14, 48, 1.05),
     // 撲咬：狼頭往前撲，身後拖速度線，嘴邊一顆金色火花
     wolfPounce: duoStroke('M2 20 L14 20 M4 32 L16 32 M2 44 L14 44', '#cfd8dc', 3) + wolfHeadAt(36, 32, 1.75) + `<path d="${starPath(54, 50, 9, 3.5, 4)}" fill="#ffe0b2" stroke-width="2.2"/>`,
+    // 連撲：左下一隻被咬死的小怪（打叉的眼睛），狼頭沿著一道虛線弧跳到右邊下一隻怪身上
+    wolfChain: `<g transform="translate(-1 34) scale(0.48)"><path d="${GHOST_PATH}" fill="#b39ddb" stroke-width="4"/>
+            <path d="M22 23 L29 30 M29 23 L22 30 M35 23 L42 30 M42 23 L35 30" stroke-width="4"/></g>`
+        + `<path d="M12 36 Q18 4 30 16" fill="none" stroke="${ICON_OUTLINE}" stroke-width="4.5" stroke-linecap="round"/><path d="M12 36 Q18 4 30 16" fill="none" stroke="#eceff1" stroke-width="2.2" stroke-dasharray="4 3.5" stroke-linecap="round"/>`
+        + foe(50, 48, 0.55) + wolfHeadAt(38, 26, 0.9),
     // 熊爪橫掃：熊掌揮出三道弧形爪痕
     bearSwipe: [0, 1, 2].map(i => duoStroke(`M${16 + i * 9} ${60 - i * 2} C${28 + i * 9} ${44 - i * 4} ${42 + i * 5} ${30 - i * 4} ${54 + i * 3} ${12 + i * 5}`, '#fff3e0', 5)).join('') + bearPawAt(15, 17, 0.95),
     // 震地：熊掌往下砸在地上，地面裂開、兩道震波往兩邊擴

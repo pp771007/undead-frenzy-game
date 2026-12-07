@@ -151,6 +151,9 @@ const WOLF_GUARD = { reach: 320, minRange: 140, hold: 3, color: '#ECEFF1' };
 // 爪痕（卡）：狼咬過的怪留下爪痕 time 秒，每秒掉「一口」的幾成（一口 = 狼的攻擊 × 林地、節氣加成，不含撲咬、獵物的加傷）。
 // 換掉「撕扯」（狼的傷害 +%，docs/balance.md 第七節不放這種卡）。狼換目標時爪痕留在前一隻身上繼續扣，跟撲咬（專咬新目標）搭
 const WOLF_CLAW = { time: 3 };
+// 連撲（卡）：狼一口咬死怪，立刻撲向 reach 內最近的另一隻再咬一口；那口又咬死就再撲，最多連卡上的次數。
+// 換掉「群獵」（身邊狼越多越痛：要看狼站在哪，玩家管不了）。撲過去那口算新目標，撲咬的加傷照算
+const WOLF_CHAIN = { reach: 90 };
 const WOLF_DODGE_MARGIN = 12;
 // 舔傷（天生，看得到的動作）：血量掉到 leave 以下的狼退回家（德魯伊身邊）舔傷口，每秒回 regen，回到 back 再撲回去。
 // 沒有這條時第 22 波以後的狼被野豬、史萊姆一隻一隻咬死（三波死 380 隻），補一隻死一隻，第 24 波場上一隻都不剩（點滿專心狼群 4/8 全卡在第 24 波）
@@ -192,7 +195,8 @@ Object.assign(BLESSINGS, {
     barkGuard: { school: 'grove', name: '樹皮', max: 4, per: 0.09, desc: b => bl('barkGuard') ? `站在橡樹旁受傷再 -${pct(b.per)}` : `站在橡樹旁時樹皮護住你，受傷 -${pct(b.per)}` },
     oakHeal: { school: 'grove', name: '樹蔭', max: 4, per: 0.01, desc: b => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(b.per)} 血` },
     festPower: { school: 'grove', name: '祭司', max: 4, per: 0.25, desc: b => `節氣效果 +${pct(b.per)}` },
-    packHunt: { school: 'pack', name: '群獵', max: 4, per: 0.06, desc: b => `身邊每多一隻狼，狼的傷害 +${pct(b.per)}` },
+    wolfChain: { school: 'pack', name: '連撲', max: 4, per: 1, desc: b => bl('wolfChain') ? `連撲多連 ${b.per} 次` : `狼咬死怪時立刻撲向旁邊一隻再咬一口（最多連 ${b.per} 次）`,
+        totalDesc: () => `狼咬死怪時立刻撲向旁邊一隻再咬一口（最多連 ${bl('wolfChain')} 次）` },
     wolfPounce: { school: 'pack', name: '撲咬', max: 4, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向附近還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
         totalDesc: () => `狼撲向新目標，第一口傷害 +${pct(blessVal('wolfPounce'))}` },
     wolfClaw: { school: 'pack', name: '爪痕', max: 4, per: 0.5, desc: b => bl('wolfClaw') ? `爪痕每秒多掉一口的 ${pct(b.per)}` : `狼咬過的怪留下爪痕，${WOLF_CLAW.time} 秒內每秒掉一口的 ${pct(b.per)}`,
@@ -1501,16 +1505,14 @@ class Beast extends SummonUnit {
         });
         if (best) { this.target = best; this.isReturning = false; this.isWandering = false; }
     }
-    attackTarget() {
+    // chain：這是連撲的第幾口（一般攻擊是 0）
+    attackTarget(chain = 0) {
         const t = this.target;
         if (!t || !t.isAlive) return;
         const type = this.config.type;
         let dmg = this.attack * groveMult(this.pos) * (1 + festivalStrength('beltane') * FEST_BELTANE_DMG);
         if (type === 'Wolf') {
             if (bl('wolfClaw')) afflictMonster(t, 'claw', dmg * blessVal('wolfClaw') * DOT_TICK, WOLF_CLAW.time);
-            let pack = 0;
-            if (bl('packHunt')) summonGrid.forEachInRadius(this.pos, 60, s => { if (s !== this && s.isAlive && s instanceof Wolf) pack++; });
-            dmg *= 1 + pack * blessVal('packHunt');
             if (bl('wolfPounce') && t !== this.lastTarget) {
                 dmg *= 1 + blessVal('wolfPounce');
                 if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, WOLF_POUNCE_COLOR, 6, 80, 0.3, 2);
@@ -1530,6 +1532,7 @@ class Beast extends SummonUnit {
             this.currentHealth = Math.min(this.maxHealth, this.currentHealth + this.maxHealth * blessVal('bearHoney'));
             if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y - this.radius, HONEY_DROP, HONEY_DROPS, 50, 0.6, 3);
         }
+        if (type === 'Wolf' && !t.isAlive && chain < bl('wolfChain') && this.chainLeap(t)) { this.attackTarget(chain + 1); return; }
         if (type === 'Wolf') {
             this.bites++;
             // 撲倒：每咬幾口撲倒一次
@@ -1602,5 +1605,53 @@ class Beast extends SummonUnit {
         updateUI();
     }
 }
-class Wolf extends Beast { constructor(x, y, level, p) { super(x, y, CONFIG.wolf, level, p); } }
+class Wolf extends Beast {
+    constructor(x, y, level, p) { super(x, y, CONFIG.wolf, level, p); }
+    // 連撲：從剛咬死的那隻撲到最近的另一隻身邊（落在牠靠這邊的那一側），回傳有沒有撲到
+    chainLeap(dead) {
+        let best = null, bd = WOLF_CHAIN.reach * WOLF_CHAIN.reach;
+        monsterGrid.forEachInRadius(dead.pos, WOLF_CHAIN.reach, m => {
+            if (m === dead || !m.isAlive || m.stealthed) return;
+            const dd = distanceSq(m.pos, dead.pos);
+            if (dd < bd) { bd = dd; best = m; }
+        });
+        if (!best) return false;
+        const from = { x: this.pos.x, y: this.pos.y }, dir = normalizeVector({ x: from.x - best.pos.x, y: from.y - best.pos.y }), gap = best.radius + this.radius;
+        this.pos.x = best.pos.x + dir.x * gap; this.pos.y = best.pos.y + dir.y * gap;
+        this.facingDirection = best.pos.x < this.pos.x ? -1 : 1;
+        this.target = best;
+        if (inView(from) || inView(this.pos)) gameState.visualEffects.push(new LeapEffect(this, from, this.pos));
+        return true;
+    }
+}
+// 連撲的樣子：沿著往上拱的弧（狼跳過去的路線）留下三個淡淡的狼殘影和一條銀灰虛線，從起點那頭先消失；落地揚一小撮灰毛
+const LEAP_DRAW = { time: 0.35, arc: 0.35, ghosts: [0.3, 0.55, 0.8], ghostAlpha: 0.6, line: '#ECEFF1', dash: [4, 4], fur: '#CFD8DC' };
+class LeapEffect extends TimedEffect {
+    constructor(wolf, from, to) {
+        super(from, LEAP_DRAW.time);
+        this.to = { x: to.x, y: to.y };
+        this.sprite = wolf.getCachedSprite(wolf.facingDirection < 0);
+        this.w = wolf.imageWidth * (wolf.drawScale || 1); this.h = wolf.imageHeight * (wolf.drawScale || 1);
+        spawnParticles(to.x, to.y, LEAP_DRAW.fur, 4, 60, 0.3, 2.5);
+    }
+    draw(ctx) {
+        const L = LEAP_DRAW, a = this.pos, b = this.to, k = 1 - this.life / this.duration;
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2 - len * L.arc;
+        const at = t => ({ x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * cx + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * cy + t * t * b.y });
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.setLineDash(L.dash);
+        ctx.beginPath();
+        for (let i = 0; i <= 12; i++) { const p = at(k + (1 - k) * i / 12); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.4; ctx.stroke();
+        ctx.strokeStyle = L.line; ctx.lineWidth = 1.6; ctx.stroke();
+        for (const t of L.ghosts) {
+            if (t <= k) continue;
+            const p = at(t);
+            ctx.globalAlpha = L.ghostAlpha * (0.4 + 0.6 * t) * (1 - k);
+            ctx.drawImage(this.sprite, p.x - this.w / 2, p.y - this.h / 2, this.w, this.h);
+        }
+        ctx.restore();
+    }
+}
 class Bear extends Beast { constructor(x, y, level, p) { super(x, y, CONFIG.bear, level, p); } }
