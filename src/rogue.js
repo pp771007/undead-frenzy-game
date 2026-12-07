@@ -30,9 +30,9 @@ import { TimedEffect } from './effects.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
 
-// 四派的核心傷害各是一張卡（毒性、磨刀、勁弩、重鐮）：飛刀、毒、旋風、袖箭、鎖鐮都不跟著波數長。
-// 拿了看得出來：毒泡變大、刀光變粗、袖箭打中噴更多火花、鐵鏈發亮（每張多幾成）
-const POISON_POWER_BUBBLE = 0.15, BLADE_POWER_TRAIL = 0.2, SLEEVE_POWER_SPARKS = 2, CHAIN_POWER_GLOW = 0.15;
+// 飛刀、毒、旋風、袖箭、鎖鐮都不跟著波數長：變強靠各派卡片的效果疊起來。
+// 磨刀、勁弩、重鐮拿了看得出來：刀光變粗、袖箭打中噴更多火花、鐵鏈發亮（每張多幾成）
+const BLADE_POWER_TRAIL = 0.2, SLEEVE_POWER_SPARKS = 2, CHAIN_POWER_GLOW = 0.15;
 // 經驗跟別的職業一樣照怪掉。以前雜兵只給 0.8、刺殺目標再噴一筆賞金：經驗約 1.4 倍＝一局多抽好幾張卡（balance.md 第三節不做加張數），
 // 總量拉回 1 倍的賞金不管怎麼分（0.8＋0.2、一半一半）玩起來都沒意思，整條拿掉
 const ROGUE = {
@@ -72,6 +72,10 @@ const POISON = { dps: 2.6, time: 3, maxStacks: 5, tick: 0.5 };
 // 繞回自己的毒跡上（離舊的一段不到 width、而且那段至少 relay 秒前留的），新的這段比舊的深一層，最多 maxLv 層：
 // 劇毒的成長綁在「繞圈」這個走法上 —— 只是直直跑開的話每段都只有一層
 const TRAIL = { gap: 10, life: 3, width: 18, maxLv: 3, relay: 0.6 };
+// 毒沼（卡）：中毒的怪倒下時，原地冒出一灘毒沼（半徑 r，rise 秒冒滿），撐 time 秒（每張多 per 秒）；
+// 踩在裡面的怪跟踩在一層的毒跡上一樣，每拍疊一層。倒在還沒乾的毒沼裡（merge 內）就讓那灘重新撐滿，不另外冒一灘。換掉「毒性」（毒傷 +%）
+const VENOM_POOL = { r: 34, time: 2, per: 1, rise: 0.25, fade: 0.5, merge: 20 };
+function venomPoolTime() { return VENOM_POOL.time + Math.max(0, bl('venomPool') - 1) * VENOM_POOL.per; }
 // 毒爆：毒疊到 at 層的怪炸開、扣掉 at 層，radius 內的怪挨 mult 倍「at 層每秒毒傷」、各疊 stacks 層；同一隻 cd 秒內不再爆。
 // 門檻固定、不是「疊滿」：毒層上限跟著劇毒的卡長，疊滿的話雜兵死前根本疊不到，毒爆只剩打首領。
 // delay：一隻一隻接著爆（看得出是連鎖，也不會一格裡遞迴爆整片）
@@ -143,8 +147,9 @@ Object.assign(BLESSINGS, {
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
     venomKnife: { school: 'venomschool', name: '淬毒', max: 4, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
         totalDesc: () => `飛刀命中疊 ${bl('venomKnife')} 層毒` },
-    // 毒性：劇毒的核心傷害，毒泡變大。換掉「蝕甲」（只蝕首領護甲的卡）
-    poisonPower: { school: 'venomschool', name: '毒性', compound: true, max: 4, per: 0.6, desc: b => `毒傷 +${pct(b.per)}` },
+    // 毒沼：毒死一隻，地上多一塊毒（劇毒繞圈時，圈裡越死越毒）
+    venomPool: { school: 'venomschool', name: '毒沼', max: 4, per: VENOM_POOL.per, desc: b => bl('venomPool') ? `毒沼多撐 ${b.per} 秒` : `中毒的怪倒下時原地冒出一灘毒沼（${VENOM_POOL.time} 秒），踩進去的怪中毒`,
+        totalDesc: () => `毒沼撐 ${venomPoolTime()} 秒` },
     poisonSlow: { school: 'venomschool', name: '麻痺', max: 3, per: 0.15, desc: b => `中毒的怪緩速 ${pct(b.per)}` },
     poisonSpread: { school: 'venomschool', name: '傳染', max: 4, per: SPREAD.per, desc: b => `毒死的怪把毒傳給身邊 ${b.per} 隻` },
     toxicBurst: { school: 'venomschool', name: '毒爆', max: 5, per: 1, desc: b => bl('toxicBurst') ? `毒爆多 ${b.per} 倍傷害` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開，炸傷身邊的怪（${TOXIC_BURST.mult} 倍毒傷）`,
@@ -257,7 +262,7 @@ const RELIC_SLIP_CHANNEL = 3;
 // scarred：身上有刀痕的怪；hooks：鎖鐮（每把一筆：飛出去、勾住、收回）；loaded：手腕上裝了幾支袖箭
 function newRogueState() {
     return { targets: [], markT: 0, knifeT: 0, slipT: 0, slipMax: 1, afterimages: [], lost: [], ambush: false, waveTargets: 0,
-        poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0,
+        poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [],
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [],
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
         hooks: [], hookTick: 0, sickles: [] };
@@ -317,6 +322,7 @@ function rogueUpdate(dt) {
     }
     r.poisonT -= dt;
     if (r.poisonT <= 0) { r.poisonT = POISON.tick; r.trailTick++; trailPoisonTick(); tickPoison(); }
+    if (r.pools.length) { for (const o of r.pools) o.t -= dt; r.pools = r.pools.filter(o => o.t > 0); }
     if (schoolLearned('venomschool')) updateTrail(p);
     else r.trail.length = 0;
     updateBlade(dt, p);
@@ -482,7 +488,7 @@ const POISON_GLOW_BASE = 0.35, POISON_GLOW_PER_STACK = 0.07, POISON_GLOW_MAX = 0
 const POISON_BUBBLES = 3, POISON_BUBBLE_RISE = 22, POISON_BUBBLE_SPEED = 0.9;
 const POISON_HIT_SPARKS = 3, POISON_DEATH_PUFF = 10;
 function poisonCap() { return POISON.maxStacks + classMeta('poisonStacks'); }
-function poisonDps() { return POISON.dps * (1 + blessVal('poisonPower')); }
+function poisonDps() { return POISON.dps; }
 function addPoison(m, stacks) {
     if (!m.isAlive) return;
     const r = rogueState();
@@ -519,6 +525,7 @@ function tickPoison() {
 function poisonDeath(m) {
     const stacks = m.poisonStacks;
     if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, POISON_GREEN, POISON_DEATH_PUFF, 70, 0.5, 3);
+    if (bl('venomPool')) spawnVenomPool(m.pos);
     if (!bl('poisonSpread')) return;
     let left = blessVal('poisonSpread');
     monsterGrid.forEachInRadius(m.pos, SPREAD.radius, o => {
@@ -527,6 +534,11 @@ function poisonDeath(m) {
         addPoison(o, stacks);
         if (inView(o.pos)) gameState.visualEffects.push(new VenomArcEffect(m.pos, o.pos));
     });
+}
+function spawnVenomPool(pos) {
+    const pools = rogueState().pools, life = venomPoolTime(), near = pools.find(o => distanceSq(o, pos) < VENOM_POOL.merge * VENOM_POOL.merge);
+    if (near) { near.t = Math.max(near.t, life); near.life = Math.max(near.life, near.t); return; }
+    pools.push({ x: pos.x, y: pos.y, t: life, life, seed: Math.random() * 10 });
 }
 // 毒爆：疊到門檻的那隻鼓起來炸開
 function toxicBurst(m) {
@@ -563,9 +575,13 @@ function updateTrail(p) {
 const trailHits = new Map();
 function trailPoisonTick() {
     const r = rogueState();
-    if (!r.trail.length) return;
-    const W = TRAIL.width;
+    if (!r.trail.length && !r.pools.length) return;
+    const W = TRAIL.width, P = VENOM_POOL.r;
     trailHits.clear();
+    for (const o of r.pools) monsterGrid.forEachInRadius(o, P + 20, m => {
+        if (!m.isAlive || distanceSq(m.pos, o) > (P + m.radius * 0.5) ** 2) return;
+        if (!trailHits.get(m)) trailHits.set(m, 1);
+    });
     for (let i = 0; i < r.trail.length; i += 2) {
         const pt = r.trail[i];
         monsterGrid.forEachInRadius(pt, W + 20, m => {
@@ -1311,6 +1327,37 @@ function drawTrail(ctx) {
     }
     ctx.restore();
 }
+// 毒沼：一灘不規則的深綠毒液（深色描邊、亮綠的芯、一道白色反光），上面的毒泡鼓起來再破成一圈；剛冒出來時從小漲大，快乾時淡掉
+const POOL_LOBES = 9, POOL_BUBBLES = 3;
+function drawVenomPools(ctx) {
+    const P = VENOM_POOL;
+    for (const o of rogueState().pools) {
+        if (!inView(o)) continue;
+        const age = o.life - o.t, grow = Math.min(1, age / P.rise), R = P.r * (0.3 + 0.7 * grow);
+        const blob = (s) => {
+            ctx.beginPath();
+            for (let i = 0; i <= POOL_LOBES * 2; i++) {
+                const a = i / (POOL_LOBES * 2) * Math.PI * 2, k = s * (1 + 0.14 * Math.sin(a * 3 + o.seed) + 0.08 * Math.sin(a * 5 + o.seed * 2));
+                const x = o.x + Math.cos(a) * R * k, y = o.y + Math.sin(a) * R * k * 0.55;
+                if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+            }
+            ctx.closePath();
+        };
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, o.t / P.fade);
+        blob(1); ctx.fillStyle = 'rgba(46, 125, 50, 0.75)'; ctx.fill(); ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 2; ctx.stroke();
+        blob(0.62); ctx.fillStyle = 'rgba(118, 255, 3, 0.45)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(o.x - R * 0.3, o.y - R * 0.18, R * 0.3, R * 0.1, -0.2, Math.PI * 1.1, Math.PI * 1.8); ctx.stroke();
+        for (let i = 0; i < POOL_BUBBLES; i++) {
+            const ph = (worldTime * 1.1 + i / POOL_BUBBLES + o.seed) % 1, bx = o.x + Math.cos(o.seed + i * 2.1) * R * 0.5, by = o.y + Math.sin(o.seed + i * 2.1) * R * 0.25;
+            ctx.lineWidth = 1.2; ctx.strokeStyle = POISON_BUBBLE_EDGE;
+            if (ph < 0.8) { ctx.fillStyle = POISON_BUBBLE; ctx.beginPath(); ctx.arc(bx, by, 1.5 + ph * 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+            else { ctx.strokeStyle = POISON_BUBBLE; ctx.beginPath(); ctx.arc(bx, by, 5 + (ph - 0.8) * 25, 0, Math.PI * 2); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
 // 腐蝕（稀有）：站在毒跡上的怪身上往下滴綠色毒液
 function drawCorrode(ctx, m) {
     const x = m.pos.x, y = m.pos.y, w = (m.imageWidth || 30) * 0.35;
@@ -1336,6 +1383,7 @@ function drawWhirlGround(ctx, p, r) {
 function drawRogueGround(ctx) {
     const r = rogueState(), p = gameState.player;
     drawTrail(ctx);
+    drawVenomPools(ctx);
     if (p && r.bladeR > 0) drawWhirlGround(ctx, p, r);
 }
 // 殘影：刺客的身影留在原地，腳下一圈紫光、身上往上飄紫煙，慢慢淡掉（追丟的怪在砍它）
@@ -1532,7 +1580,7 @@ function drawRogueWorld(ctx) {
         for (let i = 0; i < n; i++) {
             const ph = (worldTime * POISON_BUBBLE_SPEED + i / n + (m.pos.x % 1)) % 1;
             ctx.globalAlpha = 1 - ph * 0.8;
-            ctx.beginPath(); ctx.arc(m.pos.x + (i - (n - 1) / 2) * 7, top - ph * POISON_BUBBLE_RISE, (3 + ph * 2.5) * (1 + POISON_POWER_BUBBLE * bl('poisonPower')), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(m.pos.x + (i - (n - 1) / 2) * 7, top - ph * POISON_BUBBLE_RISE, 3 + ph * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
         ctx.globalAlpha = 1;
         if (corrode && onTrail(m)) drawCorrode(ctx, m);

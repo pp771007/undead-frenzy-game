@@ -663,12 +663,13 @@ export const ICON_BODIES = {
         + `<path d="M46 42 C40 45 42 50 33 52" stroke="#c5e1a5" stroke-width="2"/>`
         + shadeAt(50, 22, 0.8, '#37474f') + foe(17, 40, 0.4, '#aed581')
         + `${[[10, 24, 2.6], [17, 18, 2], [24, 23, 1.7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#c5e1a5" stroke-width="1.6"/>`).join('')}`,
-    // 毒性：一對彎彎的毒牙，牙尖滴下濃綠的毒液，落地積成一灘冒泡（毒變痛）
-    poisonPower: `<ellipse cx="32" cy="57" rx="22" ry="5" fill="#7cb342" stroke-width="2.5"/>`
-        + [[22, 1], [42, -1]].map(([x, s]) => `<path d="M${x - 9 * s} 4 C${x - 9 * s} 18 ${x - 3 * s} 30 ${x + 3 * s} 36 C${x + 2 * s} 26 ${x + 4 * s} 14 ${x + 8 * s} 4 Z" fill="#fafafa" stroke-width="2.6"/><path d="M${x - 6 * s} 8 C${x - 5 * s} 16 ${x - 2 * s} 24 ${x + 1 * s} 29" stroke="#cfd8dc" stroke-width="1.6"/>`).join('')
-        + [[25, 44, 4], [39, 46, 3.4]].map(([x, y, r]) => `<path d="M${x} ${y - r * 2} C${x + r} ${y - r * 0.6} ${x + r} ${y} ${x + r} ${y + r * 0.3} C${x + r} ${y + r * 1.2} ${x - r} ${y + r * 1.2} ${x - r} ${y + r * 0.3} C${x - r} ${y} ${x - r} ${y - r * 0.6} ${x} ${y - r * 2} Z" fill="#76ff03" stroke-width="2"/>`).join('')
-        + [[24, 37], [40, 35]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#76ff03" stroke-width="1.6"/>`).join('')
-        + `${[[18, 55, 2.4], [44, 54, 2]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ccff90" stroke-width="1.4"/>`).join('')}`,
+    // 毒沼：一大灘冒泡的毒沼，一隻淡綠的小怪沉在裡面只剩上半身（先畫怪、再用毒沼的前緣蓋住下半身），右邊另一隻小怪頭上冒毒泡
+    venomPool: `<path d="M4 46 C4 36 18 34 26 36 C34 32 50 34 56 38 C64 42 62 56 50 58 C40 62 22 62 12 58 C4 56 2 50 4 46 Z" fill="#2e7d32" stroke-width="2.6"/>`
+        + foe(30, 36, 0.5, '#aed581')
+        + `<path d="M5 46 C16 49 44 49 59 45 C62 51 58 57 50 58 C40 62 22 62 12 58 C5 56 3 51 5 46 Z" fill="#2e7d32" stroke-width="2.4"/>`
+        + `<path d="M12 52 C20 50 42 50 52 51 C48 56 20 57 12 52 Z" fill="#76ff03" stroke="none" opacity="0.5"/>`
+        + foe(54, 26, 0.3) + [[51, 12, 2.6], [56, 7, 1.8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ccff90" stroke-width="1.4"/>`).join('')
+        + [[14, 54, 2.4], [40, 55, 2], [48, 51, 1.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ccff90" stroke-width="1.4"/>`).join(''),
     poisonStacks: `${[[20, 46], [32, 30], [44, 46]].map(([x, y]) => `<path d="M${x} ${y - 14} C${x + 6} ${y - 4} ${x + 10} ${y} ${x + 10} ${y + 5} C${x + 10} ${y + 11} ${x + 5} ${y + 14} ${x} ${y + 14} C${x - 5} ${y + 14} ${x - 10} ${y + 11} ${x - 10} ${y + 5} C${x - 10} ${y} ${x - 6} ${y - 4} ${x} ${y - 14} Z" fill="#7cb342"/>`).join('')}`,
     poisonSpread: `<circle cx="32" cy="32" r="10" fill="#7cb342"/>${[0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3; return `<circle cx="${(32 + Math.cos(a) * 22).toFixed(1)}" cy="${(32 + Math.sin(a) * 22).toFixed(1)}" r="5" fill="#9ccc65" stroke-width="2"/><path d="M${(32 + Math.cos(a) * 12).toFixed(1)} ${(32 + Math.sin(a) * 12).toFixed(1)} L${(32 + Math.cos(a) * 17).toFixed(1)} ${(32 + Math.sin(a) * 17).toFixed(1)}" stroke="#c5e1a5" stroke-width="2.5"/>`; }).join('')}`,
     poisonSlow: `<ellipse cx="32" cy="36" rx="18" ry="14" fill="#aed581"/><path d="M24 34 L28 34 M36 34 L40 34" stroke-width="2.5"/><path d="M26 42 C30 40 34 44 38 42" stroke-width="2.5"/>
