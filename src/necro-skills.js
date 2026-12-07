@@ -12,7 +12,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { SkeletonWarrior, Wraith } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { GHOSTFIRE_RADIUS, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { GHOSTFIRE_RADIUS, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, soulBoltScale, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -105,6 +105,51 @@ function drawGazeMark(ctx, m) {
     ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = SHAPE_OUTLINE;
     ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+// ---------- 寄生眼（眼魔）：被眼魔打中的怪身上睜開一隻金眼，替你朝身邊的怪開火 ----------
+// 傷害記在怪身上（打中牠的那隻眼魔的攻擊），計時從亂數起跳：同一群一起被打中的才不會同一格齊射
+export function infestEye(m, eyeAttack) {
+    if (!(m.parasiteUntil > worldTime)) { m.parasiteT = Math.random() * PARASITE_EYE.every; m.parasiteAt = worldTime; }
+    m.parasiteUntil = worldTime + parasiteEyeTime();
+    m.parasiteDmg = Math.round(eyeAttack * PARASITE_EYE.share);
+}
+export function updateParasiteEyes(dt) {
+    if (!bl('parasiteEye')) return;
+    const R = PARASITE_EYE.range, rSq = R * R;
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || !(m.parasiteUntil > worldTime)) continue;
+        if ((m.parasiteT -= dt) > 0) continue;
+        m.parasiteT += PARASITE_EYE.every;
+        let best = null, bd = rSq;
+        monsterGrid.forEachInRadius(m.pos, R, o => {
+            if (o === m || !o.isAlive) return;
+            const d = distanceSq(m.pos, o.pos);
+            if (d < bd) { bd = d; best = o; }
+        });
+        if (!best) continue;
+        const eye = parasiteEyePos(m);
+        gameState.projectiles.push(getProjectileFromPool().init(eye.x, eye.y, best, CONFIG.eyeMonster, m.parasiteDmg));
+        m.parasiteBlink = worldTime;
+    }
+}
+function parasiteEyePos(m) { return { x: m.pos.x, y: m.pos.y - m.imageHeight * 0.18 }; }
+// 寄生眼：杏仁形眼眶睜開（剛寄生時從一條線張開）、金色虹膜、直立瞳孔（眼睛只有十幾像素，再加反光會跟瞳孔糊成一團）；開火那一下瞇一下
+const PARASITE_DRAW = { w: 8, h: 5.5, open: 0.18, blink: 0.12, iris: '#FFD54F', irisDark: '#E0A82E', sclera: '#FFF8E1' };
+function drawParasiteEye(ctx, m) {
+    const P = PARASITE_DRAW, { x, y } = parasiteEyePos(m);
+    const left = m.parasiteUntil - worldTime, open = Math.min(1, (worldTime - m.parasiteAt) / P.open, left / P.open);
+    const blink = m.parasiteBlink && worldTime - m.parasiteBlink < P.blink ? 0.45 : 1;
+    const h = P.h * open * blink;
+    if (h < 0.5) return;
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(x - P.w, y); ctx.quadraticCurveTo(x, y - h * 2, x + P.w, y); ctx.quadraticCurveTo(x, y + h * 2, x - P.w, y); ctx.closePath();
+    ctx.fillStyle = P.sclera; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = P.irisDark; ctx.beginPath(); ctx.arc(x, y, P.h, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.iris; ctx.beginPath(); ctx.arc(x, y, P.h * 0.75, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = SHAPE_OUTLINE; ctx.beginPath(); ctx.ellipse(x, y, 1.3, P.h * 0.75, 0, 0, Math.PI * 2); ctx.fill();    ctx.restore();
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.8; ctx.stroke();
     ctx.restore();
 }
 // ---------- 稀有祝福「冥鏈」：每隻怨靈連到最近的那隻，鏈上的怪持續受傷 ----------
@@ -247,6 +292,7 @@ export function drawNecroWorld(ctx) {
     if (bl('boneTaunt')) drawBoneTaunts(ctx);
     if (bl('stoneGaze')) for (const m of gameState.monsters) if (m.isAlive && m.stoneUntil > worldTime && inView(m.pos)) drawStoned(ctx, m);
     if (bl('weakGaze')) for (const m of gameState.monsters) if (m.isAlive && m.gazedUntil > worldTime && inView(m.pos)) drawGazeMark(ctx, m);
+    if (bl('parasiteEye')) for (const m of gameState.monsters) if (m.isAlive && m.parasiteUntil > worldTime && inView(m.pos)) drawParasiteEye(ctx, m);
     if (bl('soulRot')) for (const m of gameState.monsters) if (m.isAlive && m.rot > 0 && inView(m.pos)) drawSoulRot(ctx, m);
     for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'possess' && inView(m.pos)) drawPossessed(ctx, m);
 }
