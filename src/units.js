@@ -18,7 +18,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, EYE_RAY_DAMAGE, FROST_AURA_RADIUS, FROST_SHRED, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits, unitCardMult } from './blessings.js';
+import { BLESSINGS, EYE_RAY_DAMAGE, FROST_AURA_RADIUS, FROST_SHRED, boneBladeScale, cleaveRadius, soulBoltScale, EYE_RAY_EVERY, GHOSTFIRE_SHARE, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WEAK_GAZE_TIME, WRAITH_CHAIN_RANGE, WRAITH_VORTEX_PULL, bl, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
@@ -307,7 +307,7 @@ export class SummonUnit extends GameObject {
 
     computeStats() {
         const type = this.config.type;
-        const multiplier = (1 + this.level * this.config.upgradeBonus) * unitCardMult(type);
+        const multiplier = 1 + this.level * this.config.upgradeBonus;
         this.maxHealth = Math.round(this.config.baseHealth * multiplier * (1 + blessVal('boneArmor')) * (1 + classMeta('summonHp')));
         let attack = (this.config.baseAttack > 0) ? (this.config.baseAttack * multiplier) : 0;
         if (type === 'SkeletonWarrior') attack *= 1 + blessVal('boneBlade');
@@ -787,7 +787,7 @@ export class SummonUnit extends GameObject {
         if (this.config.type !== 'Wraith') return;
         // 光環本身每秒就有一點傷害（寒冥光環再加）：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲
         const frost = this.config.auraDamage + blessVal('frostAura');
-        const frostDmg = Math.round(frost * (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith'));
+        const frostDmg = Math.round(frost * (1 + this.level * this.config.upgradeBonus));
         const pull = WRAITH_VORTEX_PULL * bl('wraithVortex');
         monsterGrid.forEachInRadius(this.pos, this.slowRadius, monster => {
             if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
@@ -1083,7 +1083,7 @@ export class Wraith extends SummonUnit {
     attackTarget() { }
 
     explosionDamage() {
-        const explosionDamageMultiplier = (1 + this.level * this.config.upgradeBonus) * unitCardMult('Wraith');
+        const explosionDamageMultiplier = 1 + this.level * this.config.upgradeBonus;
         return Math.round(CONFIG.wraith.explosionBaseDamage * explosionDamageMultiplier * (1 + blessVal('wraithBlast')));
     }
 

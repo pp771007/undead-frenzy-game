@@ -247,12 +247,10 @@ export function summonCap(type, n) {
     const d = summonCardDef(type), k = n - 1, c = Math.floor(d.cap + d.capPer * k + (d.capAccel || 0) * k * (k - 1) / 2 + CAP_EPS), mod = UNIT_TYPES[type].capMod;
     return (mod ? mod(c) : c) * (bl('armyBoundless') ? ARMY_BOUNDLESS_MULT : 1);
 }
-// 成長全看卡片的職業一個流派會疊到十幾層（召喚卡最多 8 張），補兵間隔每層縮得少一點
-const SCHOOL_EVERY_STACK = 0.95;
-export function summonEvery(type, n) { return summonCardDef(type).every * (classDef().cardGrowth ? SCHOOL_EVERY_STACK : SUMMON_EVERY_STACK) ** (n - 1) * (1 - classMeta('summonRefill')); }
-// 成長全看卡片的職業（cardGrowth）：那種兵流派的卡第二張起，每多一張，那種兵的攻擊、血量再乘 1 + SUMMON_STAT_STEP（寫在卡上）。
-// 用乘的：加基礎值的話越疊每張越不明顯，分散拿反而不吃虧（自動遊玩：亂選的通關率比專心走法師還高）。
-// 一個流派一局約 20 層，1.12 的 19 次方約 8.6 倍；以前一個流派會疊到三、四十層時 1.2 倍乘上去是上千倍
+// 成長全看卡片的職業（cardGrowth）：那種兵流派的卡每張只多召兵（卡下面寫的那行），補兵間隔、兵的攻擊血量都不跟著卡長 ——
+// 卡下面不寫能力值、兵要變強只靠祝福的效果（docs/balance.md 第七節）
+export function summonEvery(type, n) { return summonCardDef(type).every * (classDef().cardGrowth ? 1 : SUMMON_EVERY_STACK ** (n - 1)) * (1 - classMeta('summonRefill')); }
+// 不帶兵的流派成長（GROWTH_KINDS 的 compound）每張乘 1 + SUMMON_STAT_STEP
 export const SUMMON_STAT_STEP = 0.12;
 // 每個流派的普通卡（傳說、稀有另計）：SCHOOL_KINDS 種、上限合計 SCHOOL_SLOTS 張，全職業一樣（開頁面時 checkSchoolSlots 檢查）。
 // 照 draft.js 的抽法模擬算出來的（一局選約 48 次、局外點滿 4 選 1、重抽 9 次、放逐 3 張）：
@@ -271,10 +269,6 @@ export function checkSchoolSlots() {
             if (ids.length !== SCHOOL_KINDS || slots !== SCHOOL_SLOTS) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${SCHOOL_KINDS} 種、${SCHOOL_SLOTS} 張（SCHOOL_SLOTS）`);
         }
     }
-}
-export function unitCardMult(type) {
-    const n = unitStacks(type);
-    return classDef().cardGrowth && n > 1 ? (1 + SUMMON_STAT_STEP) ** (n - 1) : 1;
 }
 // 不帶兵的流派（亡靈法師的死靈術、武僧四派；職業的 schoolGrowth）：這個流派的卡每拿一張，卡上第二行那幾項再長一點。
 // 兵種流派每張卡都多兵又加攻擊血量，死靈術只有卡上那一項的話，只走這一路的人撐不住（自動遊玩：法師卡在第 10 波首領）。
@@ -338,26 +332,23 @@ export function schoolGrowthMult(key) {
     // 練精一派才比幾派各練一半強（各派是同時在打的傷害來源，一半一半加起來不輸專心）
     return (GROWTH_KINDS[key].base ?? 1) * (1 + (GROWTH_KINDS[key].step || SUMMON_STAT_STEP)) ** n;
 }
-// 流派卡順便帶的兵，寫在卡片說明的第二行：還沒學就是「學會」，學過了就是多幾隻、強多少
+// 流派卡順便帶的兵，寫在卡片說明的第二行：還沒學就是「學會」，學過了就是多幾隻
 export function unitGainText(id) {
     if (!classDef().cardGrowth) return '';
     if (BLESSINGS[id].skill) return '';
     const s = BLESSINGS[id].school, growth = schoolGrowthOf(s), type = unitOfSchool(s);
     // 帶兵的流派第一張普通卡學會那種兵（還不算成長）
     if (type && !unitStacks(type)) return `學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`;
-    // 帶兵的流派也有 schoolGrowth 時兩樣都寫（兵多幾隻、強多少＋那一派自己的成長）：只寫一樣的話另一樣照樣生效、卡上看不到
     const parts = [];
     if (type) {
-        const U = UNIT_TYPES[type], n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
-        const stat = `${U.statName || UNIT_STAT_NAME} +${pct(SUMMON_STAT_STEP)}`;
-        // 越後面給越多隻（capAccel）的兵，前幾張可能不多一隻：只寫有變的那項，不寫「3→3 隻」
-        parts.push(now === next ? `${U.name}${stat}` : `${U.name} ${now}→${next} ${unitMeasure(type)}、${stat}`);
+        const n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
+        if (now !== next) parts.push(`${UNIT_TYPES[type].name} ${now}→${next} ${unitMeasure(type)}`);
     }
     // 某一項這張沒有變化時 text 回空字串（精靈長弓要好幾張才多 1 支箭），不寫
     if (growth) parts.push(...Object.entries(growth).map(([k, v]) => GROWTH_KINDS[k].text(v)).filter(Boolean));
     return parts.join('，');
 }
-const UNIT_STAT_NAME = '攻擊血量', UNIT_MEASURE = '隻';
+const UNIT_MEASURE = '隻';
 function unitMeasure(type) { return UNIT_TYPES[type].measure || UNIT_MEASURE; }
 const oneDecimal = x => Math.round(x * 10) / 10;
 function summonCardDesc(type) {
