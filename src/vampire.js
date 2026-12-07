@@ -95,8 +95,9 @@ const UNDYING_THRALL_CHANCE = 0.5, UNDYING_THRALL_HP = 0.5;
 // 蝠群風暴：轉幾秒、繞多遠（每隻蝙蝠半徑錯開一點，看起來是一團不是一條線）、轉多快、每隻多久咬一次、咬的傷害倍率
 const STORM_TIME = 5, STORM_RADIUS = 52, STORM_SPREAD = 22, STORM_SPIN = 3.2, STORM_BITE_EVERY = 0.3, STORM_HIT_RADIUS = 18, STORM_MULT = 1.5;
 // 月狼：爪擊範圍、扇形角度、間隔、傷害是飛刃的幾倍（近戰要貼身，比遠程危險）、吸血倍率、夜裡移速
-// 雙流派：蝠群護主（替你擋幾成、多近的蝙蝠才擋得到、擋一下蝙蝠扣自己幾成血）
-const BAT_GUARD_CUT = 0.25, BAT_GUARD_RADIUS = 80, BAT_GUARD_COST = 0.15;
+// 雙流派「蝠潮」：入夜後蝙蝠的上限 ×mult；天亮時多出來的蝙蝠往天上飛走（leave 秒內淡掉，不化血霧、不算倒下）。
+// 換掉「蝠群護主」（身邊的蝙蝠替你擋傷害：要蝙蝠剛好在你身邊，玩家管不了）
+const BAT_TIDE = { mult: 2, leave: 0.8, rise: 160 };
 // 雙流派「血祭」：你血爆時，每隻眷屬花自己 cost 的血（扣不死），在自己身邊炸一圈血爆（範圍 radius 倍、傷害 share 倍）。
 // 換掉「血之紐帶」（血爆替範圍裡的眷屬回血：要眷屬剛好站在你身邊，玩家管不了）
 const BLOOD_RITE = { cost: 0.1, radius: 0.6, share: 0.5 };
@@ -198,7 +199,7 @@ Object.assign(BLESSINGS, {
     moonWolf: { school: 'night', name: '月狼', legendary: true, max: 1, per: MOONWOLF_LEECH, desc: b => `入夜時飛刃換成扇形爪擊，吸血 ×${b.per}、移速 +${pct(MOONWOLF_SPEED - 1)}` },
     // ---- 雙流派傳說 ----
     bloodRite: { school: DUO_SCHOOL, duo: ['bloodmagic', 'kin'], name: '血祭', legendary: true, max: 1, per: BLOOD_RITE.share, desc: b => `你血爆時，每隻眷屬也花自己的血炸一圈（${pct(b.per)} 傷害）` },
-    batGuard: { school: DUO_SCHOOL, duo: ['bats', 'night'], name: '蝠群護主', legendary: true, max: 1, per: BAT_GUARD_CUT, desc: b => `身邊有蝙蝠時，牠替你擋下 ${pct(b.per)} 的傷害` },
+    batTide: { school: DUO_SCHOOL, duo: ['bats', 'night'], name: '蝠潮', legendary: true, max: 1, per: BAT_TIDE.mult, desc: b => `入夜後蝙蝠的上限 ×${b.per}，天亮時多的飛走` },
     wolfEmbrace: { school: DUO_SCHOOL, duo: ['night', 'kin'], name: '狼群初擁', legendary: true, max: 1, per: 1, desc: () => '入夜時，你親手打倒的怪一定轉化成眷屬' },
 });
 function bloodPoolTime() { return BLOOD_POOL.time + BLOOD_POOL.per * Math.max(0, bl('bmPool') - 1); }
@@ -227,7 +228,8 @@ Object.assign(UNIT_TYPES, {
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
     // 補得快（every 1.5，同骷髏）：蝠群是一大群小兵，首領波被打光後要很快補回來；every 3 時打光要將近一分鐘才補滿，主角在那段被圍死（專心 3/8）
     // 每張 +3 隻時局外不點專心蝠群平均撐到 21 波（規範 12～14），一局疊到上百隻
-    BloodBat: { school: 'bats', card: { cap: 3, capPer: 1, every: 1.5 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200] },
+    BloodBat: { school: 'bats', card: { cap: 3, capPer: 1, every: 1.5 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200],
+        capMod: c => (bl('batTide') && vampState().night ? c * BAT_TIDE.mult : c) },
 });
 
 CLASSES.vampire = {
@@ -269,7 +271,7 @@ CLASSES.vampire = {
     heroSpeedMult: () => moonWolfActive() ? MOONWOLF_SPEED : 1,
     onHeroOverheal: (over) => countessOverheal(over),
     heroDamageTakenMult: () => {
-        return (batGuard() ? 1 - BAT_GUARD_CUT : 1) * (vampState().night ? 1 - blessVal('nightGuard') : 1);
+        return vampState().night ? 1 - blessVal('nightGuard') : 1;
     },
     // 血湧：挨一下就有機率立刻血爆（不花血）
     onHeroHurt: () => {
@@ -412,6 +414,7 @@ function vampUpdate(dt) {
     }
     v.stormT = Math.max(0, v.stormT - dt);
     if (wasNight !== v.night) for (const s of gameState.summons) if (s.isAlive && (s instanceof Thrall || s instanceof BloodBat)) s.refreshStats();
+    if (wasNight && !v.night && bl('batTide')) batTideDawn();
     v.surgeCd = Math.max(0, v.surgeCd - dt);
     // 白天曬傷（不會曬到 sunFloor 以下）
     if (fighting && !v.night && !bl('garlic') && p.currentHealth > p.maxHealth * VAMPIRE.sunFloor) {
@@ -502,20 +505,17 @@ function vampAttack(p, dt) {
     Sfx.play('mageBolt');
 }
 
-// ---------- 雙流派「蝠群護主」：身邊最近的蝙蝠替你擋一截 ----------
-// 主角每挨一下問一次：有蝙蝠在身邊就由牠扣一截血、主角少扣一截，中間拉一道紫線讓人看到是誰擋的
-function batGuard() {
-    if (!bl('batGuard')) return false;
-    const p = gameState.player;
-    let best = null, bd = BAT_GUARD_RADIUS * BAT_GUARD_RADIUS;
-    for (const s of gameState.summons) { if (!s.isAlive || !(s instanceof BloodBat)) continue; const d = distanceSq(s.pos, p.pos); if (d < bd) { bd = d; best = s; } }
-    if (!best) return false;
-    const from = { x: best.pos.x, y: best.pos.y };
-    best.takeDamage(best.maxHealth * BAT_GUARD_COST);
-    const dx = p.pos.x - from.x, dy = p.pos.y - from.y, len = Math.hypot(dx, dy) || 1;
-    addWorldFx({ kind: 'beam', x: from.x, y: from.y, dx: dx / len, dy: dy / len, len, w: 4, life: 0.25, color: '#B39DDB' });
-    spawnParticles(from.x, from.y, VAMP_ATTACK_COLOR, 4, 40, 0.3, 2);
-    return true;
+// ---------- 雙流派「蝠潮」：天亮時超出上限的蝙蝠飛走 ----------
+function batTideDawn() {
+    let extra = gameState.units.BloodBat.count - summonCap('BloodBat', unitStacks('BloodBat'));
+    for (const s of gameState.summons) {
+        if (extra <= 0) break;
+        if (!s.isAlive || !(s instanceof BloodBat) || s.life !== undefined || s.leaving) continue;
+        s.leaving = BAT_TIDE.leave; s.carry = null;
+        gameState.units.BloodBat.count--;
+        extra--;
+    }
+    updateUI();
 }
 
 // ---------- 傳說「月狼」：入夜時飛刃換成扇形爪擊 ----------
@@ -1009,6 +1009,12 @@ class BloodBat extends SummonUnit {
         if (!this.isAlive) return;
         // 分裂出來的小蝙蝠：時間到就散掉
         if (this.life !== undefined && (this.life -= dt) <= 0) { this.die(); return; }
+        // 蝠潮：天亮了，多出來的往天上飛走（名額在天亮那一刻就還了）
+        if (this.leaving) {
+            this.pos.y -= BAT_TIDE.rise * dt;
+            if ((this.leaving -= dt) <= 0) this.isAlive = false;
+            return;
+        }
         if (this.carry) { this.tickFlash(dt); this.carryOn(dt); return; }
         if (vampState().stormT > 0 && this.stormSlot !== undefined) { this.tickFlash(dt); stormBat(this, dt); return; }
         super.update(dt, monsters, summons, player);
@@ -1057,7 +1063,7 @@ class BloodBat extends SummonUnit {
     die() {
         if (!this.isAlive) return;
         this.isAlive = false;
-        if (this.life !== undefined) { spawnParticles(this.pos.x, this.pos.y, VAMP_ATTACK_COLOR, 5, 40, 0.3); return; }
+        if (this.life !== undefined || this.leaving) { spawnParticles(this.pos.x, this.pos.y, VAMP_ATTACK_COLOR, 5, 40, 0.3); return; }
         gameState.units.BloodBat.count--;
         if (bl('batMist')) { const life = batMistTime(); vampState().mists.push({ x: this.pos.x, y: this.pos.y, t: life, life, tick: 0, seed: Math.random() * 10 }); }
         onSummonDeath(this);
