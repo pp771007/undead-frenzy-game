@@ -1459,19 +1459,25 @@ Object.assign(ICON_BODIES, {
     backRush: skullAt(16, 40, 0.34) + arrow(40, 30, 20, 38, '#eceff1', '#80cbc4', 0.8)
         + duoStroke('M34 14 L48 28 L34 42 M46 14 L60 28 L46 42', '#b2ebf2', 3.5) + duoStroke('M30 52 L44 52 M36 58 L50 58', '#b2ebf2', 2),
 
-    // 疾奔：靈狐的頭往前衝，後面拖著三道速度線
-    foxSwift: placeAt(40, 32, 0, `<g transform="scale(0.72) translate(-32 -28)">${foxHead()}</g>`) + duoStroke('M2 22 L18 22 M6 34 L20 34 M2 46 L18 46', '#b2ebf2', 3),
+    // 落羽：左上一隻鷹往右下俯衝，抖出三根褐色羽毛扇形射向右下的兩隻小怪
+    hawkFeather: foe(56, 30, 0.32) + foe(46, 54, 0.32)
+        + placeAt(26, 14, 12, featherL(27)) + placeAt(24, 28, 40, featherL(27)) + placeAt(14, 32, 68, featherL(24))
+        + placeAt(13, 13, 0, `<g transform="rotate(-45) scale(0.6)">${hawkDiveL()}</g>`),
     // 鷹擊：一隻鷹收翅俯衝撞下來，底下的小怪頭上轉星星
     hawkDive: placeAt(32, 22, 0, hawkDiveL()) + foe(32, 54, 0.36) + dazeStars([[16, 46, 4], [48, 46, 4], [24, 40, 3.2]]),
     // 鹿鳴：鹿頭頂著分叉的鹿角，兩邊兩道叫聲
     deerCall: deerHead() + [10, 16].map(r => duoStroke(arcD(32, 40, r + 14, 150, 210), '#fff8e1', 2.4) + duoStroke(arcD(32, 40, r + 14, -30, 30), '#fff8e1', 2.4)).join(''),
 });
-// 精靈的夥伴：靈狐的頭（狐火那張的頭，64×56 的座標）、俯衝的鷹（頭朝下，以身體中心為原點）、鹿頭
-function foxHead() {
-    return '<path d="M10 22 L14 4 L26 16 L38 16 L50 4 L54 22 C56 34 46 46 32 50 C18 46 8 34 10 22 Z" fill="#ffb74d"/>'
-    + '<path d="M14 8 L16 16 L22 15 Z M50 8 L48 16 L42 15 Z" fill="#fff3e0" stroke="none"/>'
-    + '<path d="M12 26 C18 36 26 40 32 48 C38 40 46 36 52 26 C46 30 40 32 32 32 C24 32 18 30 12 26 Z" fill="#fff8e1" stroke-width="2.5"/>'
-    + '<path d="M20 22 C22 20 26 20 28 23 M36 23 C38 20 42 20 44 22" stroke-width="3"/><circle cx="32" cy="38" r="2.6" fill="#1b1424" stroke="none"/>';
+// 精靈的夥伴：俯衝的鷹（頭朝下，以身體中心為原點）、鷹的羽毛、鹿頭
+// 鷹的羽毛（同遊戲裡的 drawFeather），尖端朝 +x、以羽根為原點
+function featherL(len) {
+    // 圖示很小：羽片比遊戲裡寬、羽軸只畫一條細淺線（描深色邊的話整根看起來像骨頭）、根部絨毛短
+    const s = len / 19, vane = 'M-6 0 C-4 -4.6 3 -5 9 0 C5 6 3 6.4 2 6 L0.5 3.2 L-0.5 6 C-3 5.8 -5 4 -6 0 Z';
+    return `<g transform="scale(${s.toFixed(2)}) translate(10 0)">`
+        + `<path d="M-6 0 Q-7 -1.8 -8.6 -1.8 M-6 0 Q-7 2 -8.8 1.9 M-6 0 L-9.8 0" stroke-width="2.4"/><path d="M-6 0 Q-7 -1.8 -8.6 -1.8 M-6 0 Q-7 2 -8.8 1.9 M-6 0 L-9.8 0" stroke="#efebe9" stroke-width="1"/>`
+        + `<path d="M-6 0 C-4 -4.6 3 -5 9 0 Z" fill="#a1887f" stroke="none"/><path d="M-6 0 L9 0 C5 6 3 6.4 2 6 L0.5 3.2 L-0.5 6 C-3 5.8 -5 4 -6 0 Z" fill="#8d6e63" stroke="none"/>`
+        + `<path d="M-3.4 -3.2 L-2.2 4.6 M0.8 -4 L1.2 2.4 M4.6 -3.2 L5.4 3.6" stroke="#5d4037" stroke-width="1.3"/><circle cx="7.2" cy="0" r="1.6" fill="#efebe9" stroke="none"/>`
+        + `<path d="M-6 0 L8 0" stroke="#d7ccc8" stroke-width="0.9"/><path d="${vane}" stroke-width="1.4"/></g>`;
 }
 function hawkDiveL() {
     const HAWK_WING = 'M-3 4 C-8 -2 -16 -8 -28 -14 L-24 -9 L-29 -7 L-22 -4 L-26 -1 L-17 0 C-12 2 -7 6 -4 10 Z';

@@ -65,6 +65,10 @@ const LURE_TRAP_EVERY = 0.8, LURE_TRAP_SCALE = 0.7, HAWK_MARK_MULT = 2, HAWK_MAR
 // 鹿鳴：每幾秒一群鹿踏過（第一張幾隻、每張多幾隻）；鷹擊：鷹撞到的小怪暈幾秒（每張多幾秒）
 const DEER_CALL = { every: 15, deer: 4, per: 2 };
 const HAWK_DIVE = { time: 0.5, per: 0.2 };
+// 落羽（卡）：鷹每抓一下，抖出 count 根羽毛（每張多 per 根），射向被抓那隻身邊 reach 內其他的怪（怪不夠就輪著射），
+// 每根打鷹一爪的 share 倍。換掉「疾奔」（夥伴速度 +%）
+const FEATHER = { count: 2, per: 1, reach: 160, share: 0.5, speed: 420, turn: 9, spread: 0.9, life: 0.9, size: 24, hit: 10 };
+function featherCount() { return FEATHER.count + Math.max(0, bl('hawkFeather') - 1) * FEATHER.per; }
 
 // ---------- 四個流派：各 5 種 20 張（SCHOOL_SLOTS），一段稀有（blessings.js 從 rareFx 產生），傳說。圖示名稱 = 祝福 id（icons.js） ----------
 // 每派綁一種走法，成長只在照那派走法時生效（見 docs/characters.md 第 7 節）：
@@ -175,8 +179,9 @@ Object.assign(BLESSINGS, {
     // ---- 森林之友 ----
     compSync: { school: 'wildfriends', name: '同步', max: 4, per: 0.2, desc: b => `你移動時，夥伴攻速 +${pct(b.per)}` },
     compHeal: { school: 'wildfriends', name: '舔傷', max: 4, per: 0.01, desc: b => `夥伴每秒回 ${pct(b.per)} 血` },
-    // 疾奔：森林之友的核心傷害（夥伴拿卡不會變壯），跑得快咬得快
-    foxSwift: { school: 'wildfriends', name: '疾奔', compound: true, max: 4, per: 0.25, desc: b => `夥伴的速度 +${pct(b.per)}` },
+    // 落羽：鷹從「抓一隻」變成會往旁邊撒羽毛（狐狸那邊的往外撒是傳說狐火）
+    hawkFeather: { school: 'wildfriends', name: '落羽', max: 4, per: FEATHER.per, desc: b => bl('hawkFeather') ? `多抖 ${b.per} 根羽毛` : `鷹每抓一下，抖出 ${FEATHER.count} 根羽毛射向附近的怪`,
+        totalDesc: () => `鷹每抓一下抖出 ${featherCount()} 根羽毛` },
     hawkDive: { school: 'wildfriends', name: '鷹擊', max: 4, per: HAWK_DIVE.per, desc: b => bl('hawkDive') ? `暈的時間多 ${b.per} 秒` : `鷹撞到的怪暈 ${HAWK_DIVE.time} 秒`,
         totalDesc: () => `鷹撞到的怪暈 ${hawkDiveTime().toFixed(1)} 秒` },
     deerCall: { school: 'wildfriends', name: '鹿鳴', max: 4, per: DEER_CALL.per, desc: b => bl('deerCall') ? `鹿群多 ${b.per} 隻` : `每 ${DEER_CALL.every} 秒一群鹿（${DEER_CALL.deer} 隻）從畫面一端踏過另一端`,
@@ -1687,6 +1692,68 @@ function drawElfWorld(ctx) {
 const PINE_SIZE = 22, MOONBEAM_LIFE = 0.5;
 
 // ---------- 夥伴：靈狐（近戰、快）與鷹（俯衝、出手慢但痛）輪流 ----------
+// ---- 落羽：鷹抓一下，羽毛往旁邊的怪射 ----
+function shedFeathers(hawk, t) {
+    const n = featherCount(), list = nearestMonsters(t.pos, FEATHER.reach, n + 1).filter(m => m !== t);
+    if (!list.length) return;
+    for (let i = 0; i < n; i++) gameState.visualEffects.push(new FeatherShot(hawk.pos, list[i % list.length], hawk.attack * FEATHER.share));
+    if (inView(hawk.pos)) spawnParticles(hawk.pos.x, hawk.pos.y, '#D7CCC8', 4, 50, 0.4, 1.8);
+}
+// 羽毛：先往旁邊散開，再轉彎追目標；目標倒了就照原方向飛到沒力
+class FeatherShot extends TimedEffect {
+    constructor(from, target, dmg) {
+        super({ x: from.x, y: from.y - 6 }, FEATHER.life);
+        this.target = target; this.dmg = dmg;
+        const a = Math.atan2(target.pos.y - from.y, target.pos.x - from.x) + randomInRange(-FEATHER.spread, FEATHER.spread);
+        this.vx = Math.cos(a) * FEATHER.speed; this.vy = Math.sin(a) * FEATHER.speed;
+    }
+    update(dt) {
+        super.update(dt);
+        if (!this.isAlive) return;
+        const t = this.target;
+        if (t.isAlive) {
+            const dx = t.pos.x - this.pos.x, dy = t.pos.y - this.pos.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, FEATHER.turn * dt);
+            this.vx += (dx / d * FEATHER.speed - this.vx) * k; this.vy += (dy / d * FEATHER.speed - this.vy) * k;
+        }
+        this.pos.x += this.vx * dt; this.pos.y += this.vy * dt;
+        if (!t.isAlive || distanceSq(this.pos, t.pos) > (FEATHER.hit + t.radius) ** 2) return;
+        t.takeDamage(this.dmg);
+        this.isAlive = false;
+        if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, '#EFEBE9', 4, 60, 0.3, 2);
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const S = FEATHER.size;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.life / 0.15);
+        ctx.translate(this.pos.x, this.pos.y); ctx.rotate(Math.atan2(this.vy, this.vx));
+        ctx.drawImage(elfSprite('feather', S, drawFeather), -S / 2, -S / 2, S, S);
+        ctx.restore();
+    }
+}
+// 鷹的羽毛（尖端朝 +x）：白色羽軸貫穿，上半片窄、淺褐，下半片寬、深褐、邊上裂一道缺口，橫著三道深色斑紋，
+// 尖端一抹白，根部一撮白色絨毛
+function drawFeather(g) {
+    const O = SHAPE_OUTLINE;
+    const vane = () => {
+        g.beginPath(); g.moveTo(-6, 0); g.bezierCurveTo(-4, -3.4, 3, -3.8, 8.5, 0);
+        g.bezierCurveTo(5, 4.6, 3, 5, 2, 4.6); g.lineTo(0.5, 2.4); g.lineTo(-0.5, 4.6); g.bezierCurveTo(-3, 4.4, -5, 3, -6, 0); g.closePath();
+    };
+    g.strokeStyle = O; g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(-6, 0); g.quadraticCurveTo(-8, -2.6, -10, -2.4); g.moveTo(-6, 0); g.quadraticCurveTo(-8, 2.8, -10.4, 2.4); g.moveTo(-6.5, 0.4); g.lineTo(-10.2, 0.8); g.stroke();
+    g.strokeStyle = '#EFEBE9'; g.lineWidth = 1.1; g.stroke();
+    g.save();
+    vane(); g.clip();
+    g.fillStyle = '#A1887F'; g.fillRect(-7, -5, 16, 5);
+    g.fillStyle = '#8D6E63'; g.fillRect(-7, 0, 16, 5);
+    g.strokeStyle = '#5D4037'; g.lineWidth = 1.3;
+    for (const x of [-2.5, 1.5, 5]) { g.beginPath(); g.moveTo(x - 1, -5); g.lineTo(x + 1, 5); g.stroke(); }
+    g.fillStyle = '#EFEBE9'; g.beginPath(); g.ellipse(7, 0, 2, 3, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+    // 羽軸只畫細淺的一條：描深色邊的話整根看起來像骨頭
+    g.strokeStyle = '#D7CCC8'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-6, 0); g.lineTo(7.5, 0); g.stroke();
+    vane(); g.strokeStyle = O; g.lineWidth = 1.1; g.stroke();
+}
 class Companion extends SummonUnit {
     constructor(x, y, level, p) {
         super(x, y, CONFIG.companion, level, p);
@@ -1705,12 +1772,6 @@ class Companion extends SummonUnit {
         }
         this.refreshStats();
     }
-    computeStats() {
-        super.computeStats();
-        const sp = 1 + blessVal('foxSwift');
-        this.moveSpeed *= sp;
-        this.attackSpeed *= sp;
-    }
     attackTarget() {
         const t = this.target;
         if (!t || !t.isAlive) return;
@@ -1721,6 +1782,7 @@ class Companion extends SummonUnit {
             spawnParticles(t.pos.x, t.pos.y, '#D7CCC8', 6, 70, 0.35, 2);
             if (bl('hawkMark') && t.isAlive) t.hawkMarkUntil = worldTime + HAWK_MARK_TIME;
             if (bl('hawkDive') && t.isAlive) t.stun(hawkDiveTime());
+            if (bl('hawkFeather')) shedFeathers(this, t);
         }
         else if (bl('foxfire')) lightFoxfire(this);
         const fx = getVisualEffectFromPool(SlashEffect);
