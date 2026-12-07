@@ -8,6 +8,7 @@ import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
+import { BURN_TICK, igniteMonster } from './monsters.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
 import { SkeletonWarrior, Wraith, castSoulVolley } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
@@ -95,37 +96,9 @@ function drawPossessed(ctx, m) {
     ctx.beginPath(); ctx.ellipse(26, 27, 3, 4, 0, 0, Math.PI * 2); ctx.ellipse(38, 27, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 }
-// ---------- 灼視（眼魔）：被眼魔打中的怪燒起來，身上竄著金色火苗 ----------
-export function igniteEye(m, eyeAttack) {
-    if (!(m.burnUntil > worldTime)) m.burnT = EYE_BURN.tick;
-    m.burnUntil = worldTime + eyeBurnTime();
-    m.burnDmg = Math.max(1, Math.round(eyeAttack * EYE_BURN.dps * EYE_BURN.tick));
-}
-function updateEyeBurns(dt) {
-    if (!bl('eyeBurn')) return;
-    for (const m of gameState.monsters) {
-        if (!m.isAlive || !(m.burnUntil > worldTime)) continue;
-        if ((m.burnT -= dt) > 0) continue;
-        m.burnT += EYE_BURN.tick;
-        m.takeDamage(m.burnDmg);
-    }
-}
-// 三簇火苗沿著身體輪廓竄（高低、左右搖各自錯開），外焰金、內焰淡黃、深色描邊；快燒完時變小
-const EYE_FLAME = { fill: '#FFB300', core: '#FFF3C4', h: 11, w: 4.5, flicker: 14, spots: [[-0.4, 0.2, 0.8], [0.05, 0.3, 1], [0.38, 0.16, 0.85]] };
-function drawEyeBurn(ctx, m) {
-    const F = EYE_FLAME, left = m.burnUntil - worldTime, fade = Math.min(1, left / 0.4);
-    const bodyW = m.radius * 1.6, baseY = m.pos.y - m.imageHeight * 0.05;
-    ctx.save();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = SHAPE_OUTLINE;
-    F.spots.forEach(([dx, dy, s], i) => {
-        const wob = Math.sin(worldTime * F.flicker + i * 2.1 + (m.flameSeed ??= Math.random() * Math.PI * 2)), h = F.h * s * fade * (1 + wob * 0.18), w = F.w * s * fade;
-        const x = m.pos.x + dx * bodyW + wob * 1.2, y = baseY + dy * m.imageHeight;
-        const flame = (hh, ww) => { ctx.beginPath(); ctx.moveTo(x, y - hh); ctx.quadraticCurveTo(x + ww * 1.3, y - hh * 0.35, x + ww * 0.8, y); ctx.quadraticCurveTo(x, y + ww * 0.6, x - ww * 0.8, y); ctx.quadraticCurveTo(x - ww * 1.3, y - hh * 0.35, x, y - hh); ctx.closePath(); };
-        flame(h, w); ctx.fillStyle = F.fill; ctx.fill(); ctx.stroke();
-        flame(h * 0.55, w * 0.5); ctx.fillStyle = F.core; ctx.fill();
-    });
-    ctx.restore();
-}
+// ---------- 灼視（眼魔）：被眼魔打中的怪燒起來，身上竄著金色火苗（眼魔的金黃） ----------
+const EYE_FLAME = { fill: '#FFB300', core: '#FFF3C4' };
+export function igniteEye(m, eyeAttack) { igniteMonster(m, eyeAttack * EYE_BURN.dps * BURN_TICK, eyeBurnTime(), EYE_FLAME); }
 // ---------- 寄生眼（眼魔）：被眼魔打中的怪身上睜開一隻金眼，替你朝身邊的怪開火 ----------
 // 傷害記在怪身上（打中牠的那隻眼魔的攻擊），計時從亂數起跳：同一群一起被打中的才不會同一格齊射
 export function infestEye(m, eyeAttack) {
@@ -133,9 +106,8 @@ export function infestEye(m, eyeAttack) {
     m.parasiteUntil = worldTime + parasiteEyeTime();
     m.parasiteDmg = Math.round(eyeAttack * PARASITE_EYE.share);
 }
-// 亡靈法師的持續效果每格推進（職業的 update）：眼魔附在怪身上的兩種、怨靈留下的殘魂、法師的魂影
+// 亡靈法師的持續效果每格推進（職業的 update）：眼魔的寄生眼、怨靈留下的殘魂、法師的魂影（灼視的火由主迴圈燒，見 monsters.js 的 updateBurns）
 export function updateNecroEffects(dt) {
-    updateEyeBurns(dt);
     updateParasiteEyes(dt);
     updateLingerAuras(dt);
     updateSoulEchoes(dt);
@@ -492,7 +464,6 @@ export function drawNecroWorld(ctx) {
     drawWraithChains(ctx);
     if (bl('boneTaunt')) drawBoneTaunts(ctx);
     if (bl('stoneGaze')) for (const m of gameState.monsters) if (m.isAlive && m.stoneUntil > worldTime && inView(m.pos)) drawStoned(ctx, m);
-    if (bl('eyeBurn')) for (const m of gameState.monsters) if (m.isAlive && m.burnUntil > worldTime && inView(m.pos)) drawEyeBurn(ctx, m);
     if (bl('parasiteEye')) for (const m of gameState.monsters) if (m.isAlive && m.parasiteUntil > worldTime && inView(m.pos)) drawParasiteEye(ctx, m);
     if (bl('soulRot')) for (const m of gameState.monsters) if (m.isAlive && m.rot > 0 && inView(m.pos)) drawSoulRot(ctx, m);
     for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'possess' && inView(m.pos)) drawPossessed(ctx, m);

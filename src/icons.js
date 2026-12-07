@@ -306,7 +306,10 @@ export const ICON_BODIES = {
         + foe(50, 44, 0.48) + spear(30, 6, 52, 34, 14, 4)
         + `<path d="${starPath(51, 36, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>`,
     // 弩陣
-    bowReload: crossbow(26, 32, -45, 1.05) + duoStroke('M46 40 C58 38 62 52 54 58 C48 62 40 60 38 54', '#81c784', 3) + `<path d="M38 54 L33 46 L43 47 Z" fill="#81c784" stroke-width="2"/>`,
+    // 火矢：弩射出一支鐵頭燒著火的箭，前方的小怪身上竄起火苗
+    fireArrow: crossbow(14, 52, -40, 0.75) + arrow(22, 42, 44, 22, STEEL, '#90caf9', 0.85)
+        + placeAt(40, 25.5, -42, `<path d="M3 -4.5 Q-5 -6 -13 -2 Q-6 -1.2 -8 0 Q-6 1.2 -13 2 Q-5 6 3 4.5 Z" fill="#ffa726" stroke-width="2"/><path d="M2 -2 Q-3 -2.4 -7 0 Q-3 2.4 2 2 Z" fill="#fff3c4" stroke="none"/>`)
+        + foe(54, 14, 0.4) + burnFlameAt(47, 27, 0.55, '#ffa726') + burnFlameAt(60, 26, 0.5, '#ffa726'),
     // 重弩：一支粗弩箭把小怪往後推飛（身後三道速度線）
     bowPower: crossbow(16, 48, -30, 0.85) + arrow(30, 38, 46, 28, STEEL, '#90caf9', 0.9) + flungFoe(50, 22, 0.5, 0.82, -0.57)
         + `<path d="${starPath(45, 28, 7, 2.6, 6)}" fill="#fff59d" stroke-width="1.8"/>`,
@@ -1116,7 +1119,6 @@ const FLAME_CORE = 'M32 53 C25 53 22 47 25 41 C27 37 31 35 32 30 C37 35 40 40 39
 const SKULL_SHAPE = 'M32 7 C18 7 10 17 10 29 C10 37 14 42 20 45 L20 55 L44 55 L44 45 C50 42 54 37 54 29 C54 17 46 7 32 7 Z';
 const WOLF_HEAD = 'M-12 8 L-12 -6 L-8 -14 L-4 -6 L4 -6 L8 -14 L12 -6 L12 8 C8 14 -8 14 -12 8 Z';
 const BAT_SHAPE = 'M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z';
-// 一簇小火苗（灼視），(x, y) 是火苗底部；這張表載入時就要用，所以不用 flameAt（它的路徑常數宣告在表後面）
 // 一個小法師的剪影（尖帽＋寬袍＋白臉黑眼）：腳在 (x, y)，s 是大小，op 是不透明度（魂影用淡的、虛線描邊）
 function echoMage(x, y, s, color, op) {
     const ghost = op < 1, dash = ghost ? ' stroke-dasharray="4 3"' : '';
@@ -1126,8 +1128,9 @@ function echoMage(x, y, s, color, op) {
         <path d="M-10 -22 L0 -40 L10 -22 Z" fill="${color}" stroke-width="3"${dash}/>
         <circle cx="-2.3" cy="-19" r="1.4" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="2.3" cy="-19" r="1.4" fill="${ICON_OUTLINE}" stroke="none"/></g>`;
 }
-function burnFlameAt(x, y, s) {
-    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -13 C6 -7 7 -2 5 2 C3 5 -3 5 -5 2 C-7 -2 -6 -7 0 -13 Z" fill="#ffb300" stroke-width="${(2.2 / s).toFixed(1)}"/>`
+// 一簇小火苗（灼視、火矢；外焰用各自的顏色），(x, y) 是火苗底部；這張表載入時就要用，所以不用 flameAt（它的路徑常數宣告在表後面）
+function burnFlameAt(x, y, s, fill = '#ffb300') {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -13 C6 -7 7 -2 5 2 C3 5 -3 5 -5 2 C-7 -2 -6 -7 0 -13 Z" fill="${fill}" stroke-width="${(2.2 / s).toFixed(1)}"/>`
         + `<path d="M0 -6 C2.5 -3 2.5 0 1.5 2 C0.5 3 -0.5 3 -1.5 2 C-2.5 0 -2 -3 0 -6 Z" fill="#fff3c4" stroke="none"/></g>`;
 }
 // 一根骨頭（擲骨），以中心為原點橫放：兩端各兩顆骨節、中間骨幹，下緣一道陰影
