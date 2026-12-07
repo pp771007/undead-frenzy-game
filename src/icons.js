@@ -1383,10 +1383,12 @@ Object.assign(ICON_BODIES, {
         + `<path d="M8 40 L13 36 L15 42 Z M52 36 L58 38 L55 43 Z M18 30 L21 27 L23 31 Z" fill="#a1887f" stroke-width="1.8"/>`
         + `<g transform="rotate(180 32 24)">${fistAt(32, 24, 0.72, 1, '#bcaaa4')}</g>`
         + `<path d="M20 12 L44 12" stroke-width="7"/><path d="M20 12 L44 12" stroke="#6d4c41" stroke-width="4"/>` + shine(24, 20, 2.6, 4.5, 10),
-    // 殘影（輕功）：竹青色的拳頭往右上打進怪身上炸開，身後拖著三道竹青色的拳風
-    imagePower: foe(51, 17, 0.44) + `<path d="${starPath(41, 26, 10, 4, 7)}" fill="#f1f8e9" stroke-width="2"/>`
-        + duoStroke('M4 44 L16 32 M10 56 L24 42 M22 60 L30 52', '#c5e1a5', 3)
-        + `<g transform="rotate(45 29 37)">${fistAt(29, 37, 0.62, 1, IMAGE_ROBE)}</g>`,
+    // 旋風腿：竹青殘影從腰下往右側踢出一條腿（腿尖一隻大布鞋），身後一道繞了大半圈的弧光，左上右下兩隻小怪被踢中
+    imageKick: whirlArc(30, 42, 25, 120, 345, '#f1f8e9', 4) + monkTint(26, 36, 1.3, 0.9)
+        + duoStroke('M30 50 L50 45', IMAGE_ROBE, 6)
+        + placeAt(51, 45, -14, `<g transform="scale(1.35)"><path d="M-5 -4 L4 -4 C9 -4 10 -1 10 1.5 C10 4 8 4.5 5 4.5 L-5 4.5 Z" fill="#f1f8e9" stroke-width="1.8"/><path d="M-4 3 L7 3" stroke="#8baf6b" stroke-width="1.8"/></g>`)
+        + foe(8, 12, 0.28) + `<path d="${starPath(14, 19, 4.5, 2, 6)}" fill="#f1f8e9" stroke-width="1.5"/>`
+        + foe(54, 22, 0.28) + `<path d="${starPath(52, 32, 4.5, 2, 6)}" fill="#f1f8e9" stroke-width="1.5"/>`,
     // 無影分身：三個實心的竹青分身排在武僧身後，跟著一起出拳
     shadowClones: [[12, 50], [22, 41], [32, 32]].map(([x, y]) => monkTint(x, y, 1.05, 1, CLONE_ROBE) + `<g transform="rotate(90 ${x + 12} ${y - 3})">${fistAt(x + 12, y - 3, 0.22, 1, IMAGE_ROBE)}</g>`).join('')
         + monkAt(45, 23, 1.15) + `<g transform="rotate(90 58 20)">${fistAt(58, 20, 0.26)}</g>`,

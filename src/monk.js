@@ -55,7 +55,7 @@ const MONK = {
 // 羅漢陣看陣裡圍了幾隻：每隻怪讓每一拳多 perFoe（硬功的走法是走進怪群，圍得越多打得越痛；
 // 不然陣的傷害跟站在空地放一樣，硬功局外不點只靠天生拳影撐前幾波）
 const ARHAT_CROWD = { perFoe: 0.12 };
-// 殘影、硬功、真氣拿了看得出來：打中時多噴幾點火星（每張幾點）
+// 硬功、真氣拿了看得出來：打中時多噴幾點火星（每張幾點）
 const POWER_SPARKS = 2;
 // 連擊越高拳影越大：每 FIST_COMBO_STEP 下大一成，最多大 FIST_COMBO_MAX
 const FIST_COMBO_STEP = 50, FIST_COMBO_MAX = 0.6;
@@ -85,6 +85,9 @@ const TIGER_ROAR_EVERY = 25, TIGER_ROAR_RADIUS = 80;
 const IMAGE = { gap: 46, gapStep: 0.15, minGap: 26, life: 1.6, reach: 70, interval: 0.55, intervalStep: 0.15, damage: 6 };
 // 燕子三抄：殘影消失時往主角衝回來，路上的怪吃 share 倍殘影的拳；碰到的寬度第一層 width、之後每層 +widthPer
 const IMAGE_DASH = { speed: 520, width: 14, widthPer: 8, share: 1.2, maxTravel: 420, catch: 16 };
+// 旋風腿：每個殘影（分身也算）每出 every 拳，那一下改成一記旋風腿，踢中身邊 r 內每一隻（殘影一拳的 per 倍，每張多 per 倍）；
+// 身邊沒有怪就照常出拳。換掉「殘影」（殘影傷害 +%）
+const IMAGE_KICK = { every: 3, per: 1, r: 46, time: 0.3 };
 // 迷蹤：殘影每 every 秒引開 radius 內的怪（第一層，之後每層 +radiusPer），怪 time 秒內先打殘影
 // 迷蹤：每 every 秒，離你最遠的那個殘影停下來，把 radius 內的小怪引過去 time 秒。
 // 不做成「每個殘影一直引怪」：殘影走路就一直生，怪整場都在打殘影、主角永遠安全，
@@ -159,8 +162,9 @@ Object.assign(BLESSINGS, {
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
     quickImages: { school: 'lightfoot', name: '疾影', max: 3, per: IMAGE.intervalStep, desc: b => `殘影出拳更快（間隔 -${pct(b.per)}）` },
     imageDash: { school: 'lightfoot', name: '燕子三抄', max: 3, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳' },
-    // 殘影：輕功的核心傷害（殘影不跟著波數長）。換掉「凌波」（閃避看「輕功有幾張卡」；局外的閃避率還在）
-    imagePower: { school: 'lightfoot', name: '殘影', compound: true, max: 5, per: 0.5, desc: b => `殘影傷害 +${pct(b.per)}` },
+    // 旋風腿：殘影不只會出拳，隔幾拳掃一圈（輕功＝一直走，殘影排在怪堆裡）
+    imageKick: { school: 'lightfoot', name: '旋風腿', max: 5, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
+        totalDesc: () => `殘影每 ${IMAGE_KICK.every} 拳一記旋風腿，${blessVal('imageKick')} 倍` },
     decoy: { school: 'lightfoot', name: '迷蹤', max: 4, per: DECOY.radiusPer, desc: b => bl('decoy') ? `殘影引開的範圍 +${b.per}` : `每 ${DECOY.every} 秒，最遠的殘影停下來，把身邊的怪引過去 ${DECOY.time} 秒` },
     // ---- 硬功：不用閃，直接走進怪群 ----
     bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷' },
@@ -341,7 +345,7 @@ function heavyFistRadius() { return HEAVY_FIST.radius + HEAVY_FIST.radiusPer * M
 // 連環撞第二層起，每層打飛的初速多幾成（第一層是學會連環）
 const CHAIN_LAUNCH_FAR = 0.2;
 function launchSpeed() { return LAUNCH.speed * (1 + CHAIN_LAUNCH_FAR * Math.max(0, bl('chainLaunch') - 1)); }
-function imageDamage() { return IMAGE.damage * (1 + blessVal('imagePower')) * (1 + FLOW.bonus * flow()); }
+function imageDamage() { return IMAGE.damage * (1 + FLOW.bonus * flow()); }
 function imageLife() { return IMAGE.life; }
 function imageGap() { return Math.max(IMAGE.minGap, IMAGE.gap * (1 - blessVal('moreImages'))); }
 function imageInterval() { return IMAGE.interval * (1 - blessVal('quickImages')); }
@@ -461,7 +465,6 @@ function fistHit(f) {
     const m = f.t;
     m.takeDamage(f.dmg);
     addCombo(1);
-    if (f.kind === 'image' && bl('imagePower') && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, FIST_COLORS.image[0], POWER_SPARKS * bl('imagePower'), 70, 0.3, 2.5);
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, f.a, f.scale, f.kind));
     if (!m.isAlive && f.kind === 'hero' && f.hops < bl('fistCarry')) carryFist(f, m);
     // 崩拳：震開一圈
@@ -586,6 +589,7 @@ function spawnImage(p) {
         isAlive: true, radius: p.radius, maxHealth: 1, takeDamage() {} });
 }
 function imagePunch(im) {
+    if (bl('imageKick') && (im.kickN = (im.kickN || 0) + 1) % IMAGE_KICK.every === 0 && imageKick(im)) return;
     const t = nearestMonsters(im.pos, IMAGE.reach, 1)[0];
     if (!t) return;
     im.face = t.pos.x >= im.pos.x ? 1 : -1;
@@ -593,6 +597,21 @@ function imagePunch(im) {
     throwFist(im.pos, t, imageDamage() * comboMult(), 'image', IMAGE_FIST_SCALE);
 }
 const IMAGE_PUNCH_FLASH = 0.15, IMAGE_FIST_SCALE = 0.75;
+// 旋風腿：身邊 r 內每一隻挨一腳；一隻都沒有就不踢（回 false，照常出拳）
+function imageKick(im) {
+    const r = IMAGE_KICK.r, hit = [];
+    monsterGrid.forEachInRadius(im.pos, r + LAUNCH.searchPad, m => { if (m.isAlive && !m.stealthed && Math.sqrt(distanceSq(m.pos, im.pos)) - m.radius <= r) hit.push(m); });
+    if (!hit.length) return false;
+    const dmg = imageDamage() * comboMult() * blessVal('imageKick');
+    for (const m of hit) {
+        m.takeDamage(dmg);
+        addCombo(1);
+        if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, FIST_COLORS.image[2], 3, 60, 0.25, 2);
+    }
+    im.flash = IMAGE_PUNCH_FLASH;
+    if (inView(im.pos)) gameState.visualEffects.push(new ImageKickEffect(im.pos, r, im.face));
+    return true;
+}
 function updateImageDashes(dt, p) {
     const k = monkState();
     for (let i = k.dashes.length - 1; i >= 0; i--) {
@@ -931,6 +950,40 @@ class FistCarryEffect extends TimedEffect {
                 ctx.beginPath(); ctx.moveTo(x + ux * s0 + nx * off, y + uy * s0 + ny * off); ctx.lineTo(x + ux * s1 + nx * off, y + uy * s1 + ny * off); ctx.stroke();
             }
         }
+        ctx.restore();
+    }
+}
+// 旋風腿：殘影腰間伸出一條竹青的腿繞一整圈（腿尖一隻布鞋），腿掃過的地方留一道越來越淡的弧光
+const KICK_FX = { trail: 8, seg: 0.28, hip: 6 };
+class ImageKickEffect extends TimedEffect {
+    constructor(pos, r, face) { super({ x: pos.x, y: pos.y }, IMAGE_KICK.time); this.r = r; this.dir = face < 0 ? -1 : 1; this.a0 = Math.random() * Math.PI * 2; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x } = this.pos, y = this.pos.y - KICK_FX.hip, R = this.r * 0.8, d = this.dir;
+        const a = this.a0 + d * k * Math.PI * 2, [robe, dark, light] = FIST_COLORS.image;
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const fade = Math.min(1, this.life / this.duration * 3);
+        for (const [c, extra] of [[SHAPE_OUTLINE, 3], [light, 0]]) {
+            for (let i = 0; i < KICK_FX.trail; i++) {
+                const t = i / KICK_FX.trail;
+                ctx.globalAlpha = fade * 0.8 * (1 - t);
+                ctx.strokeStyle = c; ctx.lineWidth = 9 * (1 - t * 0.6) + extra;
+                const b1 = a - d * i * KICK_FX.seg, b0 = a - d * (i + 1) * KICK_FX.seg;
+                ctx.beginPath(); ctx.arc(x, y, R, Math.min(b0, b1), Math.max(b0, b1)); ctx.stroke();
+            }
+        }
+        ctx.globalAlpha = fade;
+        const tx = x + Math.cos(a) * R, ty = y + Math.sin(a) * R;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 9], [robe, 5.5]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+        }
+        // 布鞋：鞋尖朝掃的方向，深色鞋底
+        ctx.translate(tx, ty); ctx.rotate(a + d * Math.PI / 2);
+        ctx.fillStyle = light; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-3, -3.5); ctx.lineTo(5, -3.5); ctx.bezierCurveTo(11, -3.5, 13, -0.5, 13, 2); ctx.bezierCurveTo(13, 4.5, 10, 5, 7, 5); ctx.lineTo(-3, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = dark; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-2, 3.6); ctx.lineTo(10, 3.6); ctx.stroke();
         ctx.restore();
     }
 }
