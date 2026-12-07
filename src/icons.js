@@ -502,11 +502,10 @@ export const ICON_BODIES = {
         + [[-90, 7], [-30, 6], [30, 6], [90, 7], [150, 6], [210, 6]].map(([a, r]) => { const t = a * Math.PI / 180, x = 32 + Math.cos(t) * 26, y = 34 + Math.sin(t) * 26; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r / 2.4}" fill="#9575cd" stroke-width="1.6"/>`; }).join('')
         + `<path d="M32 18 C37 25 41 30 41 36 C41 42 37 46 32 46 C27 46 23 42 23 36 C23 30 27 25 32 18 Z" fill="#7e57c2"/>${shine(28, 34, 2, 3.5, 20)}`
         + [[9, 11, -0.7, -0.7], [55, 11, 0.7, -0.7], [55, 57, 0.7, 0.7]].map(([x, y, dx, dy]) => duoStroke(`M${x - dx * 7 - dy * 3} ${y - dy * 7 + dx * 3} L${x - dx * 11 - dy * 3} ${y - dy * 11 + dx * 3} M${x - dx * 7 + dy * 3} ${y - dy * 7 - dx * 3} L${x - dx * 11 + dy * 3} ${y - dy * 11 - dx * 3}`, '#d1c4e9', 1.8) + foe(x, y, 0.26)).join(''),
-    // 沸血：一口鐵鍋裡的紫血滾到冒泡、從鍋邊溢出來（血爆變痛）
-    bmPower: `<path d="M9 32 C9 52 18 60 32 60 C46 60 55 52 55 32 Z" fill="#455a64"/>${shine(18, 42, 2.5, 6, 20)}`
-        + `<path d="M45 33 C45 41 48 42 48 46 C48 49 44 49 44 46 C44 42 45 40 45 33 Z" fill="#7e57c2" stroke-width="2"/>`
-        + `<rect x="5" y="27" width="54" height="8" rx="4" fill="#78909c"/><ellipse cx="32" cy="28" rx="22" ry="4.5" fill="#7e57c2"/>`
-        + [[20, 22, 5], [34, 17, 7.5], [47, 23, 4.5], [26, 7, 3.2], [44, 8, 2.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#9575cd" stroke-width="2.2"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${(r * 0.3).toFixed(1)}" fill="${ICON_SHINE}" stroke="none"/>`).join(''),
+    // 血印：小怪頭上一個深紫圓印（中間一滴紫血、外圈三段弧），一把飛刃從左下飛來打中，印炸開一圈紫光
+    bmMark: `<path d="${starPath(40, 17, 17, 9, 8)}" fill="#b388ff" stroke-width="2"/><circle cx="40" cy="17" r="10" fill="#311b92" stroke-width="2.6"/>`
+        + `<path d="M40 10 C45 17 45 20.5 40 23.5 C35 20.5 35 17 40 10 Z" fill="#7c4dff" stroke-width="1.5"/>`
+        + foe(42, 46, 0.66) + duoStroke('M2 46 L12 46 M4 54 L12 54', '#b39ddb', 2.4) + placeAt(20, 48, 0, nightBladeL()),
     bmLeech: `<path d="M32 10 C38 20 44 26 44 34 C44 42 38 46 32 46 C26 46 20 42 20 34 C20 26 26 20 32 10 Z" fill="#7e57c2"/>
         <path d="M10 40 C8 54 20 60 32 58 M54 40 C56 54 44 60 32 58" stroke-width="5"/><path d="M10 40 C8 54 20 60 32 58 M54 40 C56 54 44 60 32 58" stroke="#81c784" stroke-width="2.5"/><path d="M6 44 L10 38 L14 44" stroke="#81c784" stroke-width="2.5"/>`,
     // 眷屬
