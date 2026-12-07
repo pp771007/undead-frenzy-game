@@ -31,8 +31,8 @@ import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
 
 // 飛刀、毒、旋風、袖箭、鎖鐮都不跟著波數長：變強靠各派卡片的效果疊起來。
-// 磨刀、勁弩、重鐮拿了看得出來：刀光變粗、袖箭打中噴更多火花、鐵鏈發亮（每張多幾成）
-const BLADE_POWER_TRAIL = 0.2, SLEEVE_POWER_SPARKS = 2, CHAIN_POWER_GLOW = 0.15;
+// 勁弩、重鐮拿了看得出來：袖箭打中噴更多火花、鐵鏈發亮（每張多幾成）
+const SLEEVE_POWER_SPARKS = 2, CHAIN_POWER_GLOW = 0.15;
 // 經驗跟別的職業一樣照怪掉。以前雜兵只給 0.8、刺殺目標再噴一筆賞金：經驗約 1.4 倍＝一局多抽好幾張卡（balance.md 第三節不做加張數），
 // 總量拉回 1 倍的賞金不管怎麼分（0.8＋0.2、一半一半）玩起來都沒意思，整條拿掉
 const ROGUE = {
@@ -101,6 +101,10 @@ const BLADE_STORM = { at: 8, mult: 2 };
 const BLADE_SCREEN_PER = 1;
 // 飛旋：旋風每轉一圈（every 秒）往外甩 per 把刀（每張多一把），每把是旋風一刀的 mult 倍、貫穿 pierce 隻：打得到站在後面的巫醫
 const BLADE_FLING = { every: 1, per: 1, mult: 2, speed: 380, range: 170, pierce: 2 };
+// 餘刃：你移動時，旋風每離開上一圈殘影 gap 倍半徑，就在原地留下一圈一樣大的殘影刀光，撐 time 秒（每張多 per 秒）；
+// 殘影跟旋風同一個節拍割圈裡的怪（旋風一刀的 share 倍，不疊刀痕）。站著不動不會留：不然等於旋風傷害加倍。換掉「磨刀」（旋風傷害 +%）
+const BLADE_ECHO = { time: 1, per: 0.5, gap: 0.6, share: 0.5, alpha: 0.55, fade: 0.3, trail: 6 };
+function bladeEchoTime() { return BLADE_ECHO.time + Math.max(0, bl('bladeEcho') - 1) * BLADE_ECHO.per; }
 // 千刃（傳說）：刀痕疊滿的怪炸開，刀痕化成一圈飛刀（每層一把，每把是旋風一刀的 mult 倍）
 const THOUSAND = { mult: 1.5, speed: 420, range: 140, pierce: 2 };
 // 風暴眼（傳說）：每 every 秒旋風往外炸開一次，半徑是旋風的 reach 倍：推開身邊的怪、割一刀 mult 倍
@@ -160,8 +164,9 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `旋風每秒擋下 ${blessVal('bladeScreen')} 次攻擊` },
     bladeDrink: { school: 'bladedance', name: '飲刃', max: 3, per: 0.004, desc: b => bl('bladeDrink') ? `再多回 ${pct(b.per)} 血` : `旋風每割倒一隻怪，回 ${pct(b.per)} 血` },
     bladeReach: { school: 'bladedance', name: '迴旋', max: 4, per: 0.1, desc: b => `旋風範圍 +${pct(b.per)}` },
-    // 磨刀：刀舞的核心傷害，刀光變粗。換掉「剮」（每層刀痕多幾成：跟刀痕上限綁在一起，算不出拿了多痛）
-    bladePower: { school: 'bladedance', name: '磨刀', compound: true, max: 5, per: 0.5, desc: b => `旋風傷害 +${pct(b.per)}` },
+    // 餘刃：鑽過怪群的路上留下一串還在轉的刀光（刀舞＝鑽進怪群，穿過去再回頭）
+    bladeEcho: { school: 'bladedance', name: '餘刃', max: 5, per: BLADE_ECHO.per, desc: b => bl('bladeEcho') ? `殘影多撐 ${b.per} 秒` : `你移動時，旋風在走過的地方留下殘影刀光（${BLADE_ECHO.time} 秒），繼續割怪`,
+        totalDesc: () => `旋風的殘影撐 ${bladeEchoTime()} 秒` },
     bladeFling: { school: 'bladedance', name: '飛旋', max: 5, per: BLADE_FLING.per, desc: b => bl('bladeFling') ? `多甩 ${b.per} 把` : `旋風每轉一圈往外甩出 ${b.per} 把飛刀（貫穿）`,
         totalDesc: () => `旋風每轉一圈甩出 ${blessVal('bladeFling')} 把飛刀` },
     // ---- 袖箭：停一停、走一步（招式卡是袖箭） ----
@@ -263,7 +268,7 @@ const RELIC_SLIP_CHANNEL = 3;
 function newRogueState() {
     return { targets: [], markT: 0, knifeT: 0, slipT: 0, slipMax: 1, afterimages: [], lost: [], ambush: false, waveTargets: 0,
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [],
-        flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [],
+        flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
         hooks: [], hookTick: 0, sickles: [] };
 }
@@ -670,7 +675,7 @@ function drawMadness(ctx, m) {
 }
 
 // ---------- 刀舞：身邊一圈刀光旋風，身邊的怪越多轉得越大；一直割同一隻，刀痕越疊越深 ----------
-function bladePower() { return BLADE.damage * (1 + blessVal('bladePower')); }
+function bladeDamage() { return BLADE.damage; }
 function scarCap() { return BLADE.scarCap + classMeta('scarStacks'); }
 function scarPer() { return BLADE.scarPer; }
 function bladeRadius(n) { return (BLADE.r0 + BLADE.grow * Math.sqrt(n)) * (1 + blessVal('bladeReach')); }
@@ -681,7 +686,7 @@ const BLADE_SPIN = { base: 6, per: 0.5, ease: 6 };
 const BLADE_CUT_FX = 6;
 function updateBlade(dt, p) {
     const r = rogueState();
-    if (!schoolLearned('bladedance')) { r.bladeR = 0; return; }
+    if (!schoolLearned('bladedance')) { r.bladeR = 0; r.echoes.length = 0; return; }
     let n = 0;
     const S = BLADE.sense;
     monsterGrid.forEachInRadius(p.pos, S, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, p.pos) <= S * S) n++; });
@@ -693,13 +698,16 @@ function updateBlade(dt, p) {
         if (r.screenT <= 0) { r.screenT = 1; r.screenLeft = blessVal('bladeScreen'); }
     }
     for (let i = r.cuts.length - 1; i >= 0; i--) { r.cuts[i].life -= dt; if (r.cuts[i].life <= 0) r.cuts.splice(i, 1); }
+    if (bl('bladeEcho')) dropBladeEcho(p, r);
+    for (const o of r.echoes) { o.t -= dt; o.spin += dt * BLADE_SPIN.base; }
+    if (r.echoes.length) r.echoes = r.echoes.filter(o => o.t > 0);
     r.bladeT -= dt;
-    if (r.bladeT <= 0) { r.bladeT = BLADE.tick; bladeCut(p, r); }
+    if (r.bladeT <= 0) { r.bladeT = BLADE.tick; bladeCut(p, r); echoCut(r); }
     if (bl('bladeFling')) { r.flingT -= dt; if (r.flingT <= 0) { r.flingT = BLADE_FLING.every; bladeFling(p, r); } }
     if (bl('stormEye')) { r.eyeT -= dt; if (r.eyeT <= 0) { r.eyeT = STORM_EYE.every; stormEye(p, r); } }
 }
 function bladeCut(p, r) {
-    const R = r.bladeR, base = bladePower() * (bladeStorm() ? BLADE_STORM.mult : 1), cap = scarCap(), per = scarPer();
+    const R = r.bladeR, base = bladeDamage() * (bladeStorm() ? BLADE_STORM.mult : 1), cap = scarCap(), per = scarPer();
     let hits = 0;
     monsterGrid.forEachInRadius(p.pos, R + 30, m => {
         if (!m.isAlive || m.stealthed) return;
@@ -719,6 +727,26 @@ function bladeCut(p, r) {
     if (hits >= ROGUE_ACHV.whirl) gameState.run.flags.rogueWhirl = true;
 }
 const BLADE_CUT_LIFE = 0.22;
+// 餘刃：離上一圈殘影夠遠才留新的一圈（站著不動不留）
+function dropBladeEcho(p, r) {
+    if (r.bladeR <= 0) return;
+    const gap = r.bladeR * BLADE_ECHO.gap;
+    if (r.echoAt && distanceSq(r.echoAt, p.pos) < gap * gap) return;
+    r.echoAt = { x: p.pos.x, y: p.pos.y };
+    const life = bladeEchoTime();
+    r.echoes.push({ x: p.pos.x, y: p.pos.y, R: r.bladeR, t: life, life, spin: r.bladeSpin });
+}
+function echoCut(r) {
+    if (!r.echoes.length) return;
+    const dmg = bladeDamage() * BLADE_ECHO.share;
+    for (const o of r.echoes) monsterGrid.forEachInRadius(o, o.R + 30, m => {
+        if (!m.isAlive || m.stealthed) return;
+        const rr = o.R + m.radius * 0.5;
+        if (distanceSq(m.pos, o) > rr * rr) return;
+        m.takeDamage(dmg * hitMult(m));
+        if (inView(m.pos) && Math.random() < 0.3) r.cuts.push({ m, a: Math.random() * Math.PI, life: BLADE_CUT_LIFE });
+    });
+}
 // 飲刃：割倒一隻回一點血，一縷綠光飄回身上（回血用綠，我方不用紅）
 const DRINK_COLOR = '#A5D6A7';
 function bladeKill(p) {
@@ -766,19 +794,19 @@ function bladeParry(p, src) {
 }
 // 飛旋：旋風往外甩出飛刀，從刀尖現在指的方向開始平均分
 function bladeFling(p, r) {
-    const n = blessVal('bladeFling'), F = BLADE_FLING, dmg = bladePower() * F.mult;
+    const n = blessVal('bladeFling'), F = BLADE_FLING, dmg = bladeDamage() * F.mult;
     for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 4, r.bladeSpin + i * Math.PI * 2 / n, F.speed, F.range, dmg, F.pierce, 'knife', plainBladeHit);
 }
 // 千刃：刀痕疊滿的那隻炸開，每層刀痕一把刀往外射，刀痕歸零
 function thousandBlades(m) {
-    const n = m.scar, T = THOUSAND, dmg = bladePower() * T.mult, a0 = Math.random() * Math.PI;
+    const n = m.scar, T = THOUSAND, dmg = bladeDamage() * T.mult, a0 = Math.random() * Math.PI;
     m.scar = 0;
     for (let i = 0; i < n; i++) flyBlade(m.pos.x, m.pos.y, a0 + i * Math.PI * 2 / n, T.speed, T.range, dmg, T.pierce, 'knife', plainBladeHit, { from: m });
     if (inView(m.pos)) gameState.visualEffects.push(new ThousandBladesEffect(m.pos, Math.max(18, (m.imageWidth || 30) * 0.6)));
 }
 // 風暴眼：旋風往外炸開，推開身邊的怪、割一刀
 function stormEye(p, r) {
-    const R = Math.max(r.bladeR, BLADE.r0) * STORM_EYE.reach, dmg = bladePower() * STORM_EYE.mult, per = scarPer();
+    const R = Math.max(r.bladeR, BLADE.r0) * STORM_EYE.reach, dmg = bladeDamage() * STORM_EYE.mult, per = scarPer();
     monsterGrid.forEachInRadius(p.pos, R, m => {
         if (!m.isAlive || m.stealthed) return;
         const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
@@ -1443,13 +1471,37 @@ function drawWhirl(ctx, p, r) {
         for (let i = 0; i < WHIRL_TRAIL.segs; i++) {
             const k = i / WHIRL_TRAIL.segs;
             ctx.globalAlpha = WHIRL_TRAIL.alpha * (1 - k);
-            ctx.strokeStyle = col; ctx.lineWidth = WHIRL_TRAIL.width * (1 - k * 0.7) * (1 + BLADE_POWER_TRAIL * bl('bladePower'));
+            ctx.strokeStyle = col; ctx.lineWidth = WHIRL_TRAIL.width * (1 - k * 0.7);
             ctx.beginPath(); ctx.arc(x, y, R, a - (i + 1) * WHIRL_TRAIL.seg, a - i * WHIRL_TRAIL.seg); ctx.stroke();
         }
         ctx.globalAlpha = 1;
         drawScimitar(ctx, x + Math.cos(a) * R, y + Math.sin(a) * R, a + Math.PI / 2, gold);
     }
     ctx.restore();
+}
+// 餘刃的殘影：一把半透明的彎刀在原地繼續轉，身後一道淡藍灰的弧光，地上一圈虛線標出割得到的範圍；快沒時淡掉
+const ECHO_COLOR = '#B0BEC5';
+function drawBladeEchoes(ctx, r) {
+    const E = BLADE_ECHO;
+    for (const o of r.echoes) {
+        if (!inView(o)) continue;
+        const a = o.spin, fade = E.alpha * Math.min(1, o.t / E.fade);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = fade * 0.6;
+        ctx.strokeStyle = ECHO_COLOR; ctx.lineWidth = 1.5; ctx.setLineDash([4, 6]);
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.R, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        for (let i = 0; i < E.trail; i++) {
+            const k = i / E.trail;
+            ctx.globalAlpha = fade * 0.7 * (1 - k);
+            ctx.strokeStyle = ECHO_COLOR; ctx.lineWidth = WHIRL_TRAIL.width * (1 - k * 0.7);
+            ctx.beginPath(); ctx.arc(o.x, o.y, o.R, a - (i + 1) * WHIRL_TRAIL.seg, a - i * WHIRL_TRAIL.seg); ctx.stroke();
+        }
+        ctx.globalAlpha = fade;
+        drawScimitar(ctx, o.x + Math.cos(a) * o.R, o.y + Math.sin(a) * o.R, a + Math.PI / 2, false);
+        ctx.restore();
+    }
 }
 // 刀痕：身上一道道交錯的刀口（白芯深色描邊，最多畫 SCAR_DRAW 道），疊滿時刀口變金、發光
 const SCAR_DRAW = 6;
@@ -1599,6 +1651,7 @@ function drawRogueWorld(ctx) {
         if (r.hooks.length) drawHooks(ctx, p, r);
         if (r.bladeR > 0) drawWhirl(ctx, p, r);
     }
+    if (r.echoes.length) drawBladeEchoes(ctx, r);
     drawDropped(ctx, r);
     // 直線飛的刀、袖箭
     for (const k of r.flyBlades) if (inView(k)) drawShaped(k.sprite, k.x, k.y, Math.atan2(k.vy, k.vx), k.seed);

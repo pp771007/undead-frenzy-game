@@ -1635,11 +1635,10 @@ Object.assign(ICON_BODIES, {
     bladeReach: `<circle cx="32" cy="32" r="10" stroke="#b0bec5" stroke-width="2.5" stroke-dasharray="4 4"/>` + whirlArc(32, 32, 24, 120, 380)
         + [45, 135, 225, 315].map(d => `<path d="${arrowHeadAt(32 + Math.cos(d * Math.PI / 180) * 19, 32 + Math.sin(d * Math.PI / 180) * 19, d, 7, 5)}" fill="#eceff1" stroke-width="2"/>`).join('')
         + scimitarOn(32, 32, 24, 20, 24),
-    // 磨刀：一把彎刀斜壓在磨刀石上，刀口迸出一串火星（旋風變痛）
-    bladePower: `<rect x="8" y="44" width="48" height="12" rx="3" fill="#78909c"/><path d="M12 50 L52 50" stroke="#546e7a" stroke-width="2"/>`
-        + placeAt(58, 4, 122, `<g transform="scale(1.25)">${scimitarL(40)}</g>`)
-        + [[20, 30, 5], [12, 36, 3.6], [28, 24, 3]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.4, 4)}" fill="#fff59d" stroke-width="1.4"/>`).join('')
-        + duoStroke('M22 42 L14 38 M24 40 L20 32', '#ffe082', 2),
+    // 餘刃：刺客帶著旋風往右上走，身後一路留下兩圈越來越淡的殘影刀光（各一把還在轉的彎刀）
+    bladeEcho: `<g opacity="0.4">${whirlArc(13, 48, 10, 120, 330, '#b0bec5', 2.6)}${scimitarOn(13, 48, 10, 330, 16)}</g>`
+        + `<g opacity="0.7">${whirlArc(27, 36, 12, 140, 350, '#b0bec5', 3)}${scimitarOn(27, 36, 12, 350, 18)}</g>`
+        + whirlArc(45, 22, 15, 160, 380) + shadeAt(45, 26, 0.5, '#37474f') + scimitarOn(45, 22, 15, 20, 20),
     // 飛旋：旋風往外甩出三把飛刀，每把後面拖一道速度線
     bladeFling: whirlArc(24, 40, 14, 160, 420, '#eceff1', 3)
         + [[-80, 30, 18], [-35, 44, 26], [10, 48, 46]].map(([d, x, y]) => {
