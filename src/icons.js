@@ -370,14 +370,11 @@ export const ICON_BODIES = {
         + `<path d="M12 40 L4 52 M48 40 L56 50" stroke-width="7"/><path d="M12 40 L4 52 M48 40 L56 50" stroke="#ffcc80" stroke-width="3.5"/>`
         + legionHelmAt(30, 22, 0.78) + foe(56, 56, 0.28)
         + duoStroke('M58 30 L58 18 M54 22 L58 17 L62 22', '#ffab40', 2.6),
-    // 蠍弩：一支粗弩箭斜斜穿過小怪、釘進裂開的地面
-    scorpio: `<ellipse cx="34" cy="54" rx="26" ry="7" fill="#6d4c41"/><ellipse cx="30" cy="52" rx="14" ry="3" fill="#8d6e63" stroke="none"/>`
-        + `<g transform="translate(7.3 9.6) scale(0.8)"><path d="${GHOST_PATH}" fill="#b39ddb" stroke-width="3"/>
-            <path d="M22 23 L29 30 M29 23 L22 30 M35 23 L42 30 M42 23 L35 30" stroke-width="3"/></g>`
-        + arrow(18, 0, 41, 54, STEEL, '#42a5f5', 1.45)
-        + `<ellipse cx="41" cy="54.5" rx="7" ry="3" fill="#2e1f17" stroke-width="2.2"/>
-        <path d="M33 56 L26 60 M49 55 L57 58 M46 52 L53 48 M36 52 L30 49" stroke-width="2.2"/>
-        <circle cx="51" cy="45" r="3" fill="#bcaaa4" stroke-width="2"/><circle cx="56" cy="50" r="2.2" fill="#bcaaa4" stroke-width="1.8"/><circle cx="28" cy="46" r="2.2" fill="#bcaaa4" stroke-width="1.8"/>`,
+    // 槍弩陣（長槍＋弩陣）：一根長槍從左下刺倒小怪（打叉的眼睛、星星），上方兩支弩箭跟著飛過去
+    pikeShot: spear(2, 62, 34, 30, 14, 4.5) + `<g transform="translate(22 18) scale(0.6)"><path d="${GHOST_PATH}" fill="#b39ddb" stroke-width="4"/>
+            <path d="M22 23 L29 30 M29 23 L22 30 M35 23 L42 30 M42 23 L35 30" stroke-width="4"/></g>`
+        + `<path d="${starPath(34, 31, 8, 3, 6)}" fill="#fff59d" stroke-width="1.6"/>`
+        + arrow(2, 22, 22, 12, STEEL, '#42a5f5', 0.65) + arrow(8, 6, 28, 4, STEEL, '#42a5f5', 0.65),
     // 刀槍不入：金色護身符文（ᛉ）擋住砍來的劍和刺來的槍，兩把都斷成兩截
     unbreakable: `<circle cx="32" cy="32" r="18" fill="#ffca28"/><circle cx="32" cy="32" r="12" fill="#fff3c4" stroke-width="2.5"/>
         <path d="M32 23 L32 42 M32 31 L25 24 M32 31 L39 24" stroke-width="3.5"/><path d="M32 23 L32 42 M32 31 L25 24 M32 31 L39 24" stroke="#e65100" stroke-width="1.6"/>`
