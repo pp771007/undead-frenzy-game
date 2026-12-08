@@ -270,6 +270,8 @@ await page.evaluate(() => {
             // lost：這一波陣亡的召喚物佔開戰時大軍的比例（開戰時的數量＋這一波召的－結束時還在的）。
             // 法師躲在大軍後面時主角幾乎不掉血，壓力全落在大軍身上，只看主角掉血會以為很輕鬆
             const summonedTotal = () => Object.values(gameState.totalSummons).reduce((a, b) => a + b, 0);
+            // 首領波開打時手上的牌：亂選通關的局要看「打那隻首領當下」拿了哪派幾張，局末的牌組幾乎什麼都有、看不出來
+            if (!gameState.betweenWaves && (!B.cur || B.cur.wave !== gameState.currentWave) && gameState.currentWave % CONFIG.wave.bossEvery === 0) (B.bossDecks = B.bossDecks || {})[gameState.currentWave] = { ...gameState.blessings };
             if (!gameState.betweenWaves && (!B.cur || B.cur.wave !== gameState.currentWave)) B.cur = { wave: gameState.currentWave, start: B.t, minHp: 1, dmg: 0, peak: 0, ev: gameState.waveEvent, army0: gameState.summons.length, summoned0: summonedTotal(), cards: Object.entries(gameState.blessings).map(([k, v]) => `${k}${v}`).join(',') };
             if (gameState.betweenWaves && B.cur && !B.cur.end) {
                 B.cur.end = B.t; B.cur.dur = +(B.cur.end - B.cur.start).toFixed(1); B.cur.summons = gameState.summons.length;
@@ -735,7 +737,7 @@ const out = await page.evaluate(() => ({
     killedBy: gameState.killedBy && gameState.killedBy.config && gameState.killedBy.config.type,
     // 倒在首領波時：那隻首領打了幾秒、剩幾成血（打完的波在每波那行的 bt、bhp）
     bossEnd: window.__bot.cur && window.__bot.cur.bossT ? { wave: window.__bot.cur.wave, bt: +window.__bot.cur.bossT.toFixed(1), bhp: +window.__bot.cur.bossHp.toFixed(2), barmor: +(window.__bot.cur.bossArmor || 0).toFixed(2) } : null,
-    levels: window.__bot.levels || [], souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
+    levels: window.__bot.levels || [], souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, bossDecks: window.__bot.bossDecks || {}, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
     units: Object.fromEntries(Object.entries(gameState.units).filter(([, u]) => u.count || u.level).map(([t, u]) => [t, `${u.count}@L${u.level}`])),
     hero: Math.round(gameState.player.maxHealth),
@@ -779,6 +781,7 @@ console.log('ACHV', out.achv.length, out.achv.join(' '), 'maxArmy', out.maxArmy)
 // 每種怪一局打倒幾隻：圖鑑成就的門檻照這個定
 console.log('KILLS', JSON.stringify(out.kills));
 console.log('RARE_TIERS', JSON.stringify(out.rareTiers), JSON.stringify(out.blessings));
+for (const [w, d] of Object.entries(out.bossDecks)) console.log(`DECK w${w}`, JSON.stringify(d));
 console.log('wave\tdur\tminHp\tdmg\tpeakMon\tsummons\tlost\tevent');
 for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv} left=${w.left}`, ...(w.wave % out.bossEvery === 0 ? [`inRange=${Math.round((w.bossNear || 0) / Math.max(1e-6, w.bossT || 0) * 100)}%`, `cards=${w.cards}`, `bt=${(w.bossT || 0).toFixed(1)}`, `bhp=${(w.bossHp ?? 1).toFixed(2)}`] : [])].join('\t'));
 // 遊戲自己記的對局紀錄（玩家在設定畫面複製出來的就是這一份）：拿來跟真人的局逐欄對照
