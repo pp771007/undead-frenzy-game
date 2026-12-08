@@ -64,6 +64,7 @@ for (const d of dirs) {
         const end = s.match(/^BOSSEND wave=(\d+) bt=([\d.]+) bhp=([\d.]+)/m);
         runs.push({ pick: r[1], meta: metaKind(r[2]), cls: r[3], focus: r[4] === '-' ? null : r[4], wave: +r[5], min: +r[6], won: r[7] === 'true', killedBy: r[8],
             duels, final: end && +end[1] >= FINAL_SEGMENT ? { sec: +end[2], left: +end[3] } : null,
+            thrown: (s.match(/^RESULT .* throw=([\d,]+)/m)?.[1] || '').split(',').filter(Boolean).map(Number),
             levels: +(s.match(/^LEVELS n=(\d+)/m)?.[1] || 0), error: s.includes('PAGEERROR') });
         n++;
     }
@@ -129,8 +130,15 @@ for (const [label, list] of [['局外點滿', full], ['局外不點', none]]) {
 }
 
 P(`\n${quote(4)}`);
-for (const [lost, list] of [...group(full, r => Math.min(2, r.duels.filter(d => !d.won).length))].sort((a, b) => a[0] - b[0]))
+// 故意輸掉的局（bal.sh 的 /t<第幾隻>）另外列：同一派、同一批種子，差別只有少拿那一張
+const natural = full.filter(r => !r.thrown.length);
+for (const [lost, list] of [...group(natural, r => Math.min(2, r.duels.filter(d => !d.won).length))].sort((a, b) => a[0] - b[0]))
     P(`  局外點滿、前四隻首領輸 ${lost === 2 ? '2 隻以上' : `${lost} 隻`}：通關 ${rate(list)}`);
+for (const [k, list] of group(full.filter(r => r.thrown.length), r => `${r.cls} ${r.focus || '亂選'}`)) {
+    const same = natural.filter(r => `${r.cls} ${r.focus || '亂選'}` === k);
+    P(`  ${k}：首領都打（${same.length ? `通關 ${rate(same)}` : '沒跑'}）`);
+    for (const [t, l] of [...group(list, r => r.thrown.join('、'))].sort()) P(`      故意輸掉第 ${t} 隻：通關 ${rate(l)}；停在：${tally(l)}`);
+}
 
 const wins = runs.filter(r => r.won);
 P('\n【一局的樣子】一局在動的時間約十五分鐘');
