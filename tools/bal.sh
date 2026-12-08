@@ -48,7 +48,9 @@ for c in "$@"; do
   f=$(echo "$c" | tr ':/' '__')
   res=$(grep -h "^RESULT" "$OUT/${f}"_*.log | sed -E 's/.*wave=([0-9]+).*won=(\w+) killedBy=(\S+).*/\1:\2:\3/' | tr '\n' ' ')
   err=$(grep -l "PAGEERROR" "$OUT/${f}"_*.log 2>/dev/null | wc -l)
-  echo "$c  $res  err=$err"
+  # 平均倒在第幾波 ± 標準誤：兩組的差小於兩邊標準誤加起來，就是雜訊（局外不點一派 3 局的標準誤常常 ±2 波）
+  avg=$(grep -h "^RESULT" "$OUT/${f}"_*.log | sed -E 's/.*wave=([0-9]+).*/\1/' | awk '{s+=$1; q+=$1*$1; n++} END {if (n) {m=s/n; v=n>1?(q-n*m*m)/(n-1):0; printf "avg=%.1f±%.1f", m, sqrt(v/n)}}')
+  echo "$c  $res  $avg  err=$err"
 done
 echo "WHY: $WHY"
 echo "→ 結果跟預期不一樣、或這批白跑了：先寫下為什麼，再往下做"
