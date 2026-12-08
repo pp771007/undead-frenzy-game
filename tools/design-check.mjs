@@ -60,8 +60,11 @@ for (const d of dirs) {
         if (!r) continue;
         const duels = (s.match(/^DUELS (.*)$/m)?.[1] || '').split(' ').map(x => x.match(/^(\d):(won|down|fall)@(\d+)s$/)).filter(Boolean)
             .map(m => ({ i: +m[1], won: m[2] === 'won', how: m[2], sec: +m[3] }));
+        // 最終首領那一場：這局結束時打了幾秒、首領還剩幾成血（沒有這一行＝最終首領還沒落地這局就結束了）
+        const end = s.match(/^BOSSEND wave=(\d+) bt=([\d.]+) bhp=([\d.]+)/m);
         runs.push({ pick: r[1], meta: metaKind(r[2]), cls: r[3], focus: r[4] === '-' ? null : r[4], wave: +r[5], min: +r[6], won: r[7] === 'true', killedBy: r[8],
-            duels, levels: +(s.match(/^LEVELS n=(\d+)/m)?.[1] || 0), error: s.includes('PAGEERROR') });
+            duels, final: end && +end[1] >= FINAL_SEGMENT ? { sec: +end[2], left: +end[3] } : null,
+            levels: +(s.match(/^LEVELS n=(\d+)/m)?.[1] || 0), error: s.includes('PAGEERROR') });
         n++;
     }
     sources.push(`${d.replace(/\\/g, '/').split('/').pop()}（${n} 局，種子：${seed}）`);
@@ -71,7 +74,7 @@ const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; retu
 const rate = (list, ok = r => r.won) => `${list.filter(ok).length}/${list.length}${list.length < MIN_RUNS ? '（局數不足）' : ''}`;
 const group = (list, key) => { const g = new Map(); for (const r of list) { const k = key(r); if (!g.has(k)) g.set(k, []); g.get(k).push(r); } return g; };
 // 這局停在哪：通關、最終首領那一段、或第幾大波的怪海
-const endedAt = r => r.won ? '通關' : r.wave >= FINAL_SEGMENT ? '最終首領' : `第 ${Math.ceil(r.wave / SEGMENTS_PER_WAVE)} 大波怪海`;
+const endedAt = r => r.won ? '通關' : r.final ? '最終首領' : `第 ${Math.ceil(Math.min(r.wave, FINAL_SEGMENT - 1) / SEGMENTS_PER_WAVE)} 大波怪海`;
 const tally = list => [...group(list, endedAt)].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant')).map(([k, v]) => `${k} ${v.length}`).join('、');
 
 const P = console.log;
@@ -112,6 +115,17 @@ for (const [label, list] of [['局外點滿', full], ['局外不點', none]]) {
         const w = d.filter(x => x.won).map(x => x.sec);
         P(`      第 ${i} 隻：${d.length} 場，贏 ${w.length}、被打死 ${d.filter(x => x.how === 'down').length}、掉下去 ${d.filter(x => x.how === 'fall').length}；贏的那幾場打了 ${median(w)} 秒（中位；最短 ${Math.min(...w)}、最長 ${Math.max(...w)}）`);
     }
+}
+
+P(`\n${quote(13)}`);
+for (const [label, list] of [['局外點滿', full], ['局外不點', none]]) {
+    const f = list.filter(r => r.final);
+    if (!f.length) continue;
+    const w = f.filter(r => r.won).map(r => r.final.sec), lost = f.filter(r => !r.won);
+    P(`  ${label}：打到最終首領 ${f.length} 場，贏 ${w.length}${w.length ? `（打了 ${median(w)} 秒，中位；最短 ${Math.min(...w)}、最長 ${Math.max(...w)}）` : ''}`
+        + (lost.length ? `；輸 ${lost.length}（結束時打了 ${median(lost.map(r => r.final.sec))} 秒、首領還剩 ${Math.round(median(lost.map(r => r.final.left)) * 100)}% 血，中位）` : ''));
+    for (const [k, l] of group(lost, r => `${r.cls} ${r.focus || '亂選'}`))
+        P(`      ${k.padEnd(20)} 輸 ${l.length} 場：${l.map(r => `${Math.round(r.final.sec)} 秒剩 ${Math.round(r.final.left * 100)}%`).join('、')}`);
 }
 
 P(`\n${quote(4)}`);
