@@ -710,6 +710,8 @@ const out = await page.evaluate(() => ({
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
     units: Object.fromEntries(Object.entries(gameState.units).filter(([, u]) => u.count || u.level).map(([t, u]) => [t, `${u.count}@L${u.level}`])),
     hero: Math.round(gameState.player.maxHealth),
+    // 刺客這局刺殺了幾個目標（每次刺殺都脫身一次）：看脫身多久觸發一次
+    rogueTargets: stats().rogueTargets || 0,
     hidden: +((window.__bot.hid || 0) / Math.max(1, window.__bot.t)).toFixed(2),
     // 這一局主力是哪個流派（層數最多的；全軍通用與契約不算）
     build: Object.keys(SCHOOLS).map(s => [s, schoolPoints(s)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || 'none',
@@ -742,6 +744,7 @@ console.log('SOULS', JSON.stringify(out.souls));
     console.log('LEVELS', `n=${out.levels.length} avgGap=${(gaps.reduce((a, b) => a + b, 0) / Math.max(1, gaps.length)).toFixed(1)}s maxGap=${Math.max(0, ...gaps)}s maxBurst=${burst}`, JSON.stringify(gaps));
 }
 console.log('UNITS', JSON.stringify(out.units), 'heroMaxHp', out.hero);
+if (CLASS === 'rogue') console.log('ROGUE', `targets=${out.rogueTargets}`, `perMin=${(out.rogueTargets / (out.t / 60)).toFixed(1)}`);
 console.log('RELICS', JSON.stringify(out.relics), 'blessings', Object.values(out.blessings).reduce((a, b) => a + b, 0));
 console.log('ACHV', out.achv.length, out.achv.join(' '), 'maxArmy', out.maxArmy);
 // 每種怪一局打倒幾隻：圖鑑成就的門檻照這個定
