@@ -187,7 +187,7 @@ await page.evaluate(() => {
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
         // 飛彈（血彈、首領彈幕）離彈道多近算會被打到、要往旁邊閃
         const BOT_BOLT_W = 30;
-        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9, BOT_CHAIN_ORB = 200;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_PILE_SAFE = 80, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9, BOT_CHAIN_ORB = 200;
         const BOT_CHAIN_KITE = 150, BOT_CHAIN_DIRS = 16, BOT_CHAIN_KEEP = 0.25, BOT_CHAIN_ORB_W = 0.3;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
@@ -456,10 +456,14 @@ await page.evaluate(() => {
                             }
                         }
                     }
-                    // 袖箭的撿結晶在它自己那段（裝滿邁步時順路撿）：在這裡先去撿的話一路都在走、裝不了箭
-                    if (BOT_PILE_CLASS[runClass()] && rogueMain !== 'sleevebow' && !hold && Math.hypot(hx, hy) < 0.1 && gameState.orbs.length) {
+                    // 袖箭手上有箭時不走這段（一路都在走就裝不了箭，裝滿邁步時在它自己那段順路撿）。剛齊射完手上沒箭、前排又被推開的那個空檔
+                    // 才去撿一堆：只靠邁那一步撿的話，錄影第二、三大波滿地結晶、地上留兩三百經驗。怪海裡身邊 BOT_PILE_SAFE 內永遠有怪，
+                    // 所以袖箭看的是沒有怪貼身（BOT_SLEEVE_PILE_SAFE）；怪再貼上來就照袖箭那段站定裝箭
+                    const sleeveEmpty = rogueMain === 'sleevebow' && rogueState().loaded === 0;
+                    const pileSafe = sleeveEmpty ? BOT_SLEEVE_PILE_SAFE : BOT_PILE_SAFE;
+                    if (BOT_PILE_CLASS[runClass()] && (rogueMain !== 'sleevebow' || sleeveEmpty) && !hold && Math.hypot(hx, hy) < 0.1 && gameState.orbs.length) {
                         const live = gameState.monsters.filter(m => m.isAlive && !m.stealthed);
-                        if (!live.some(m => distanceSq(m.pos, p.pos) < BOT_PILE_SAFE * BOT_PILE_SAFE)) {
+                        if (!live.some(m => distanceSq(m.pos, p.pos) < pileSafe * pileSafe)) {
                             let pile = null, pv = 0, pw = 0;
                             for (const o of gameState.orbs) {
                                 const d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y);
