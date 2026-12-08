@@ -561,6 +561,9 @@ export const FINAL_BOSS_ID = 'LichBoss';
 // 鍵是那隻首領自己的代號。招式、血量、彈幕都照 base 那套
 export const BOSS_SKINS = {
     StitchedBoss: { base: 'ColossusBoss', name: '縫合巨人', art: 'boss_stitched', artScale: 5, color: '#7CB342' },
+    CerberusBoss: { base: 'DragonBoss', name: '地獄三頭犬', art: 'boss_cerberus', artScale: 5.4, color: '#FF7043' },
+    HydraBoss: { base: 'DragonBoss', name: '多頭骨蛇', art: 'boss_hydra', artScale: 5.4, color: '#4FC3F7' },
+    WendigoBoss: { base: 'BaphometBoss', name: '鹿角骸獸', art: 'boss_wendigo', artScale: 5.4, color: '#BCAAA4' },
 };
 export function progressText(cleared) {
     const { stage, pct } = progressOf(cleared);
