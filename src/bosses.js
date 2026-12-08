@@ -16,7 +16,7 @@ import { BOLT_STYLES } from './projectiles.js';
 import { OVERTIME_COLOR, heroHit, overtimeMult, warnHero } from './units.js';
 import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
 import { showBanner } from './relics.js';
-import { classDef, getVisualEffectFromPool, images } from './classes.js';
+import { classDef, getVisualEffectFromPool } from './classes.js';
 import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, stats } from './meta.js';
 import { ExplosionEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
@@ -58,18 +58,11 @@ const BOSS_FINAL_PHASE = 3;
 // 量過：1.3、1.6 加上彈幕，第 30 波首領打掉主角六成血（原本不到三成），波與波之間又不回血，之後幾波就被刺客收掉。
 // 彈幕要的是「一直有東西要閃」，所以單發扣得少、數量多（config.barrage 的 hp）
 const BOSS_PHASE_PACE = [1, 1.2, 1.4];
-// 同一種首領每局可能排在第 1～4 大波的任何一波（見 getBossClass）：排得越後面出招越快、長得越兇。
-// 外觀：第 2 階起換成 <art>_t<階> 那張圖（同一隻、多了盔甲和角），畫面上也大一點
+// 同一種首領每局可能排在第 1～4 大波的任何一波（見 getBossClass）：排得越後面出招越快
 const BOSS_TIER_PACE = [0.85, 0.95, 1.05, 1.15];
-const BOSS_ART_TIERS = 4, BOSS_TIER_GROW = 0.07;
 // 這一招第幾階段才會用：config 寫 phase: n，或舊寫法 phase2: true
 function moveMinPhase(M) { return M.phase || (M.phase2 ? 2 : 1); }
 export function bossTierOf(wave) { return Math.max(1, Math.floor(wave / CONFIG.wave.bossEvery)); }
-export function bossLook(config, tier) {
-    const t = Math.min(tier, BOSS_ART_TIERS), art = `${config.art}_t${t}`;
-    if (t < 2 || !images[art]) return config;
-    return { ...config, art, artScale: (config.artScale || config.imgScaleMultiplier) * (1 + BOSS_TIER_GROW * (t - 1)) };
-}
 // 彈幕每多一階段，彈速再快這麼多
 const BARRAGE_SPEED_PER_PHASE = 0.12;
 // 首領不吃控制：暈（含定身、石化、熊抱）、擊退都沒用，頭上跳「免疫」（同一隻每 IMMUNE_FX_GAP 秒最多跳一次，不然一群兵每一下都跳）。
@@ -78,7 +71,7 @@ const IMMUNE_FX_GAP = 1.5, IMMUNE_COLOR = '#CFD8DC';
 export class BossMonster extends Monster {
     get isBoss() { return true; }
     constructor(x, y, waveNumber, config) {
-        super(x, y, bossLook(config, bossTierOf(waveNumber)), waveNumber, false);
+        super(x, y, config, waveNumber, false);
         this.tier = bossTierOf(waveNumber);
         this.maxHealth = this.currentHealth = Math.round(this.maxHealth * BOSS_TIER_HP[Math.min(this.tier, BOSS_TIER_HP.length) - 1]);
         this.fightT = 0;
