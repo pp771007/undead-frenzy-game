@@ -120,7 +120,9 @@ function migrateMetaTable(m) {
 // 最後一格是打完最後一大波該到的位置；大波裡的五段照直線補。每個職業看到的怪一樣強，職業強弱只調主角那一側。
 // 形狀照 docs/core-design.md：主角一局約 24 級、卡片是加法、每隻首領給一張傳說，所以怪也只能平平地長；
 // 沒拿到首領的傳說、卡又亂選的人，會在後面幾大波的怪海跟不上。無盡模式每段再乘 CONFIG.wave.endlessGrowth
-export const SEA_CURVE = { hp: [1.5, 2.6, 4.5, 6.5, 8.5, 11], atk: [1.55, 2.7, 4, 4.6, 5.1, 5.6] };
+// 攻擊長得比血量慢很多：兵的血量不隨等級長（成長全看卡片），怪的攻擊一路乘上去的話，第 2 大波起兵補一隻倒一隻
+// （骷髏 23 血，攻擊 ×4 的血狼兩口一隻）。後面的壓力靠數量和血量，不靠一口咬多重
+export const SEA_CURVE = { hp: [1.5, 2.6, 4.5, 6.5, 8.5, 11], atk: [1.55, 2.2, 2.9, 3.4, 3.8, 4.2] };
 export function monsterScale(wave) {
     const n = CONFIG.wave.bossEvery, last = SEA_CURVE.hp.length - 2;
     const w = Math.min(wave, CONFIG.wave.finalWave) - 1, s = Math.min(last, Math.floor(w / n)), k = (w - s * n) / n;
