@@ -43,7 +43,8 @@
 
 ## 六、怎麼量
 
-`tools/bal.sh`（固定種子，用法見 `tools/README.md`）跑自動遊玩；改動前後用同一批局面比，下結論至少換兩批（`SEEDOFF=`），一個條件至少 8 局。
+`tools/bal.sh`（固定種子，用法見 `tools/README.md`）跑自動遊玩，跑完印對照 `docs/core-design.md` 條目的驗收表（`tools/design-check.mjs`）；
+改動前後用同一批局面比，下結論要另外用沒調過的種子跑一批（`HOLDOUT=1`），一個條件至少 8 局。
 每一派分開看：只看整個職業的話，強的那派會把弱的蓋過去。
 
 看的方向（不是門檻）：
