@@ -325,7 +325,9 @@ await page.evaluate(() => {
                         if (!m.isAlive) continue;
                         const dx = p.pos.x - m.pos.x, dy = p.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
                         // 被貼身就退開（戰士不退：他要站在怪堆前砍；亡靈法師在下面整體算往哪繞，這裡先推一下會把那段蓋掉）
-                        if (d < 70 && !melee && runClass() !== 'necro') { hx += dx / d; hy += dy / d; }
+                        // 袖箭不走這條：它要站著裝箭，怪貼近時怎麼辦由下面袖箭那段決定（手上有箭就邁步齊射推開）。
+                        // 走這條的話怪一進 70 就退、一退就裝不了箭，整局只有一成時間在裝箭齊射，第二大波每秒打 34（別派 150～200）
+                        if (d < 70 && !melee && runClass() !== 'necro' && rogueMain !== 'sleevebow') { hx += dx / d; hy += dy / d; }
                         // 怪自己的預警：赤鷲突進的紅線往垂直方向閃；刺客、屍蟲、石像鬼俯衝的紅圈往外走
                         if (m.mark && noticed(m.mark)) {
                             const mk = m.mark;
@@ -422,7 +424,8 @@ await page.evaluate(() => {
                             }
                         }
                     }
-                    if (BOT_PILE_CLASS[runClass()] && !hold && Math.hypot(hx, hy) < 0.1 && gameState.orbs.length) {
+                    // 袖箭的撿結晶在它自己那段（裝滿邁步時順路撿）：在這裡先去撿的話一路都在走、裝不了箭
+                    if (BOT_PILE_CLASS[runClass()] && rogueMain !== 'sleevebow' && !hold && Math.hypot(hx, hy) < 0.1 && gameState.orbs.length) {
                         const live = gameState.monsters.filter(m => m.isAlive && !m.stealthed);
                         if (!live.some(m => distanceSq(m.pos, p.pos) < BOT_PILE_SAFE * BOT_PILE_SAFE)) {
                             let pile = null, pv = 0, pw = 0;
