@@ -38,7 +38,7 @@ export const CONFIG = {
         wraithBuffMoveSpeedMultiplier: 2.0,
     },
     eyeMonster: {
-        type: 'EyeMonster', baseHealth: 11.5, baseAttack: 6.3, radius: 11,
+        type: 'EyeMonster', baseHealth: 11.5, baseAttack: 8.5, radius: 11,
         imageName: 'eye_monster', imgScaleMultiplier: 2.8,
         attackRange: 150,
         attackRangeUpgrade: 3,
