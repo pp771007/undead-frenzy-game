@@ -9,7 +9,7 @@
 // 直接讀寫遊戲的變數與函式（gameState、updateGame、trySummon…），遊戲裡改名的話這裡要跟著改。
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -177,6 +177,8 @@ if (process.env.BOSSBY === '1') await page.evaluate((onlyWave) => {
     };
 }, +(process.env.BOSSBY_WAVE || 0));
 
+// PROBE=<檔案>：開局前在頁面裡跑那個檔（掛自己的計數器，結果放 window.__probe），局末印 PROBE。診斷用，跑完就丟的計數器不用寫進這支工具
+if (process.env.PROBE) await page.evaluate(readFileSync(process.env.PROBE, 'utf8'));
 // GOD=1：主角不會受傷。只拿來量「打完整局的收入、升級節奏」這種跟死不死無關的曲線，不能拿來判斷難度
 if (process.env.GOD === '1') await page.evaluate(() => { Player.prototype.takeDamage = function () { return 0; }; Player.prototype.drain = function () { return 0; }; });
 // 機器人每一格做的事（選卡、走位、updateGame、記數據），回傳 null 表示還沒結束。快轉時一次跑很多格；錄影時跟著畫面一格一格跑
@@ -185,14 +187,12 @@ await page.evaluate(() => {
         const B = window.__bot, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
         // 刺客照主修流派走（真人也是）：劇毒繞著身邊怪群的中心轉 BOT_VENOM_ORBIT 的圈（毒跡圍起來、繞回去疊深）；
         // 刀舞站在旋風邊上（最近的怪落在旋風半徑 × BOT_BLADE_EDGE 那一圈）；袖箭站著裝滿、裝滿了或最近的怪貼到 BOT_SLEEVE_NEAR 內（手上至少 BOT_SLEEVE_MIN 支）才邁一步（往遠離怪的那側）；
-        // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉，勾著小怪而身邊 BOT_CHAIN_KITE 內有怪就改成邊退邊繞；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內。
-        // 勾著時 BOT_CHAIN_ORB 內有經驗就先去撿（真人會順手撿）：只顧繞圈的話經驗全留在地上，第 14 波比其他派少 3～5 級
+        // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉，勾著而身邊 KITE_R 內有怪就邊退邊繞、夠安全就回頭撿成堆的經驗（safePile／bestPile）；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內。
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
         // 飛彈（血彈、首領彈幕）離彈道多近算會被打到、要往旁邊閃
         const BOT_BOLT_W = 30;
-        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_PILE_SAFE = 80, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9, BOT_CHAIN_ORB = 200;
-        const BOT_CHAIN_KITE = 150, BOT_CHAIN_DIRS = 16, BOT_CHAIN_KEEP = 0.25, BOT_CHAIN_ORB_W = 0.3;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_PILE_SAFE = 80, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_HARD_TANK = 8, BOT_ARHAT_CENTER = 20;
@@ -329,7 +329,8 @@ await page.evaluate(() => {
                     // 再偏好沿著上一次的方向，才會繞成弧線而不是左右抖。首領的危險度算 BOSS_W 倍。near 是 KITE_R 內的近戰怪 { m, d, w }
                     const KITE_R = 150, KITE_DIRS = 16, KITE_KEEP_DIR = 0.25, RANGED_FOE = 100, ORB_R = 160, ORB_W = 0.25, ORB_CAP = 3, BOSS_W = 2;
                     const SAFE_NEAR = 45, SAFE_FAR = 120, ORB_SAFE_MAX = 2.5, ORB_SEEK_R = 450, ORB_CLUSTER = 80, RANGED_NEAR = 230;
-                    const kiteDir = (near) => {
+                    // pull：{ x, y, w } 往這個方向拉（單位向量 × 權重），沒有就不拉
+                    const kiteDir = (near, pull) => {
                         const nearest = Math.min(...near.map(x => x.d));
                         const safety = Math.min(ORB_SAFE_MAX, Math.max(0.2, (nearest - SAFE_NEAR) / (SAFE_FAR - SAFE_NEAR)));
                         let best = null, bs = Infinity;
@@ -340,10 +341,36 @@ await page.evaluate(() => {
                             let orb = 0;
                             for (const o of gameState.orbs) { const ox = o.pos.x - p.pos.x, oy = o.pos.y - p.pos.y, d = Math.hypot(ox, oy); if (d < ORB_R && d > 1) { const c = (ux * ox + uy * oy) / d; if (c > 0) orb += c * (1 - d / ORB_R); } }
                             s -= Math.min(ORB_CAP, ORB_W * safety * orb) + KITE_KEEP_DIR * (ux * (B.kdx || 0) + uy * (B.kdy || 0));
+                            if (pull) s -= pull.w * (ux * pull.x + uy * pull.y);
                             if (s < bs) { bs = s; best = [ux, uy]; }
                         }
                         B.kdx = best[0]; B.kdy = best[1];
                         return best;
+                    };
+                    // 撿成堆的經驗（亡靈法師、勾著怪的鎖鐮共用：打倒的怪都在遠處，經驗不會自己掉在腳邊）
+                    const PILE_R = 200, PILE_WORTH = 0.6, PILE_CLEAR = 60;
+                    const pileValue = (o) => { let v = 0; for (const q of gameState.orbs) if (Math.abs(q.pos.x - o.pos.x) < ORB_CLUSTER && Math.abs(q.pos.y - o.pos.y) < ORB_CLUSTER) v += q.value; return v; };
+                    // 身邊有近戰怪（near）：附近有一大堆經驗（值 PILE_WORTH 級以上）、那堆旁邊 PILE_CLEAR 內沒有近戰怪、自己沒被貼身，就衝過去撿（真人會這樣判斷）
+                    const safePile = (near) => {
+                        if (Math.min(...near.map(x => x.d)) <= SAFE_NEAR + 15) return null;
+                        let pile = null, pv = 0;
+                        for (const o of gameState.orbs) {
+                            if (Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y) > PILE_R) continue;
+                            const v = pileValue(o);
+                            if (v > pv && !near.some(({ m }) => Math.hypot(m.pos.x - o.pos.x, m.pos.y - o.pos.y) < PILE_CLEAR)) { pv = v; pile = o; }
+                        }
+                        return pile && pv >= PILE_WORTH * xpToNext(gameState.heroLevel) ? pile : null;
+                    };
+                    // 身邊沒有近戰怪：ORB_SEEK_R 內最划算的一堆（附近的總經驗 ÷ 距離）
+                    const bestPile = () => {
+                        let pile = null, pv = 0;
+                        for (const o of gameState.orbs) {
+                            const d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y);
+                            if (d > ORB_SEEK_R) continue;
+                            const v = pileValue(o) / (d + 40);
+                            if (v > pv) { pv = v; pile = o; }
+                        }
+                        return pile;
                     };
                     let crowded = false;
                     for (const m of gameState.monsters) {
@@ -548,30 +575,20 @@ await page.evaluate(() => {
                         const hook = rogueMain === 'kusarigama' ? r.hooks.find(h => h.state === 'hooked' && h.m.isAlive) : null;
                         if (hook) {
                             const dx = p.pos.x - hook.m.pos.x, dy = p.pos.y - hook.m.pos.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-                            let orb = null, od = BOT_CHAIN_ORB * BOT_CHAIN_ORB;
-                            for (const o of gameState.orbs) { const q = distanceSq(o.pos, p.pos); if (q < od) { od = q; orb = o; } }
-                            // 勾著小怪而身邊 BOT_CHAIN_KITE 內有怪：往怪最少的方向邊退邊繞（偏好沿著上一格的方向，繞成弧線），順路撿經驗。
-                            // 只繞著被勾的那隻轉的話不看身邊的怪，場上 30～70 隻時直接繞進怪堆：局外點滿專心鎖鐮 6 局有 3 局在第 15～20 波
-                            // 被近戰怪圍死（真人會拉著跑）。鏈子掃到的怪數沒有變多，少的是挨咬
-                            const crowd = [];
-                            if (!(hook.m instanceof BossMonster)) for (const m of gameState.monsters) {
-                                if (!m.isAlive || m.stealthed || m === hook.m) continue;
+                            // 勾著的時候：身邊 KITE_R 內有怪就邊退邊繞（kiteDir：往怪最少的方向、偏好沿著上一格的方向繞成弧線、順路撿經驗），
+                            // 夠安全就回頭衝去撿成堆的經驗；身邊沒怪先去撿經驗，再把鏈子拉直繞圈。
+                            // 只繞著被勾的那隻轉的話不看身邊的怪，場上 30～70 隻時直接繞進怪堆被圍死（真人會拉著跑）；
+                            // 鏈子打倒的怪都在一個鏈長外，經驗掉在那裡：只顧著退、只看 200 內最近一顆的話整大波撿不到
+                            // （錄影：局外點滿專心鎖鐮第 4 大波每秒打倒 7 隻，卻連續 387 秒沒升級，地上留了 2700 點經驗）
+                            const near = [];
+                            for (const m of gameState.monsters) {
+                                if (!m.isAlive || m.stealthed || m === hook.m || m instanceof BossMonster) continue;
                                 const q = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
-                                if (q < BOT_CHAIN_KITE) crowd.push({ m, q });
+                                if (q < KITE_R) near.push({ m, d: q, w: 1 });
                             }
-                            if (crowd.length) {
-                                let bs = Infinity;
-                                for (let k = 0; k < BOT_CHAIN_DIRS; k++) {
-                                    const a = k * Math.PI * 2 / BOT_CHAIN_DIRS, kx = Math.cos(a), ky = Math.sin(a);
-                                    let s = 0;
-                                    for (const { m, q } of crowd) { const c = (kx * (m.pos.x - p.pos.x) + ky * (m.pos.y - p.pos.y)) / (q || 1); if (c > -0.3) s += (c + 0.3) * (BOT_CHAIN_KITE - q) / BOT_CHAIN_KITE; }
-                                    if (orb) s -= BOT_CHAIN_ORB_W * (kx * (orb.pos.x - p.pos.x) + ky * (orb.pos.y - p.pos.y)) / (Math.sqrt(od) || 1);
-                                    s -= BOT_CHAIN_KEEP * (kx * (B.chainX || 0) + ky * (B.chainY || 0));
-                                    if (s < bs) { bs = s; hx = kx; hy = ky; }
-                                }
-                                B.chainX = hx; B.chainY = hy;
-                            }
-                            else if (orb) { hx = orb.pos.x - p.pos.x; hy = orb.pos.y - p.pos.y; }
+                            const pile = near.length ? safePile(near) : bestPile();
+                            if (pile) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
+                            else if (near.length) [hx, hy] = kiteDir(near);
                             else if (d < chainLength() * BOT_CHAIN_TAUT) { hx = ux; hy = uy; } else { hx = -uy; hy = ux; }
                         } else if (rogueMain === 'bladedance') {
                             // 貼著怪群的邊繞圈：最近的怪落在旋風圈的外緣，一邊繞一邊讓追上來的怪撞進旋風。
@@ -584,6 +601,10 @@ await page.evaluate(() => {
                                 if (d < nd) { nd = d; nm = m; }
                                 if (d < BOT_BLADE_SEEK * 0.5) { n++; cx += m.pos.x; cy += m.pos.y; }
                             });
+                            // 首領在場就繞著首領轉，讓圍上來的小怪自己撞進旋風。只繞最近的怪的話，最終首領叫出來的怪海把人一路帶走，
+                            // 首領大半時間不在旋風裡（錄影：局外點滿專心刀舞，最終首領 111 秒只打掉一半多）。真人會貼著首領打
+                            const bladeBoss = gameState.monsters.find(m => m.isAlive && !m.stealthed && m instanceof BossMonster);
+                            if (bladeBoss) { nm = bladeBoss; nd = Math.hypot(nm.pos.x - p.pos.x, nm.pos.y - p.pos.y) - nm.radius * 0.5; n = 0; }
                             if (nm) {
                                 const edge = r.bladeR * BOT_BLADE_EDGE, d = Math.hypot(nm.pos.x - p.pos.x, nm.pos.y - p.pos.y) || 1;
                                 // 往外：離開身邊怪群的中心（沒有就離開最近那隻）
@@ -643,40 +664,30 @@ await page.evaluate(() => {
                     if (runClass() === 'necro' && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
                         // 有近戰怪就邊退邊繞（kiteDir）。身邊沒有近戰怪時，先去撿 ORB_SEEK_R 內最划算的一堆（附近 ORB_CLUSTER 內的總經驗 ÷ 距離），
                         // 再去追遠程怪；遠程怪就在 RANGED_NEAR 內的話先打牠
+                        // 主修怨靈（光環、結霜都要怪待在圈裡）：首領在場時把牠圈在怨靈的光環裡打，不把牠當成要退開的近戰怪。
+                        // 只顧著退的話首領大半場在光環外（專心怨靈打最終首領的時間線：前 50 秒離首領 200～460，首領只掉 7% 血）。真人會貼著首領、看到預警再閃
+                        const NECRO_SCHOOLS = ['skel', 'eye', 'wraith', 'mage'], BOT_WRAITH_HUG = 90, BOT_WRAITH_PULL = 1.2;
+                        const wraithMain = gameState.units.Wraith.count > 0 && (B.focus || NECRO_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) === 'wraith';
+                        const hugBoss = wraithMain ? gameState.monsters.find(m => m.isAlive && !m.stealthed && m instanceof BossMonster) : null;
+                        const hugD = hugBoss ? Math.hypot(hugBoss.pos.x - p.pos.x, hugBoss.pos.y - p.pos.y) || 1 : 0;
+                        const hugPull = hugBoss && hugD > BOT_WRAITH_HUG ? { x: (hugBoss.pos.x - p.pos.x) / hugD, y: (hugBoss.pos.y - p.pos.y) / hugD, w: BOT_WRAITH_PULL } : null;
                         const melee = [];
                         let ranged = null, rd = Infinity;
                         for (const m of gameState.monsters) {
-                            if (!m.isAlive || m.stealthed) continue;
+                            if (!m.isAlive || m.stealthed || m === hugBoss) continue;
                             const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
                             if ((m.config.attackRange || 0) >= RANGED_FOE && !(m instanceof BossMonster)) { if (d < rd) { rd = d; ranged = m; } }
                             else if (d < KITE_R) melee.push({ m, d, w: m instanceof BossMonster ? BOSS_W : 1 });
                         }
                         if (melee.length) {
                             // 每個方向的危險度：朝著哪隻近戰怪走、離牠多近；再偏好沿著上一次的方向，才會繞成弧線而不是左右抖
-                            const nearest = Math.min(...melee.map(x => x.d));
-                            [hx, hy] = kiteDir(melee); necroBusy = true;
-                            // 附近有一大堆經驗（值 PILE_WORTH 級以上）、那堆旁邊 PILE_CLEAR 內沒有近戰怪、自己沒被貼身：衝過去撿（真人會這樣判斷）
-                            const PILE_R = 200, PILE_WORTH = 0.6, PILE_CLEAR = 60;
-                            if (nearest > SAFE_NEAR + 15) {
-                                let pile = null, pv = 0;
-                                for (const o of gameState.orbs) {
-                                    if (Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y) > PILE_R) continue;
-                                    let v = 0;
-                                    for (const q of gameState.orbs) if (Math.abs(q.pos.x - o.pos.x) < ORB_CLUSTER && Math.abs(q.pos.y - o.pos.y) < ORB_CLUSTER) v += q.value;
-                                    if (v > pv && !melee.some(({ m }) => Math.hypot(m.pos.x - o.pos.x, m.pos.y - o.pos.y) < PILE_CLEAR)) { pv = v; pile = o; }
-                                }
-                                if (pile && pv >= PILE_WORTH * xpToNext(gameState.heroLevel)) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
-                            }
-                        } else {
-                            // 身邊沒有近戰怪：最划算的一堆經驗（附近的總經驗 ÷ 距離）
-                            let pile = null, pv = 0;
-                            for (const o of gameState.orbs) {
-                                const d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y);
-                                if (d > ORB_SEEK_R) continue;
-                                let v = 0;
-                                for (const q of gameState.orbs) if (Math.abs(q.pos.x - o.pos.x) < ORB_CLUSTER && Math.abs(q.pos.y - o.pos.y) < ORB_CLUSTER) v += q.value;
-                                if (v / (d + 40) > pv) { pv = v / (d + 40); pile = o; }
-                            }
+                            [hx, hy] = kiteDir(melee, hugPull); necroBusy = true;
+                            const pile = safePile(melee);
+                            if (pile) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
+                        } else if (hugPull) { hx = hugPull.x; hy = hugPull.y; necroBusy = true; }
+                        else if (hugBoss) necroBusy = true;
+                        else {
+                            const pile = bestPile();
                             const rangedFirst = ranged && rd < RANGED_NEAR && rd > mageBoltRange() * 0.85;
                             // 有遺跡在等的話讓給下面去拿遺跡（遺跡會消散，經驗不會）
                             const relicWaiting = gameState.relics.some(x => !x.done && noticed(x));
@@ -823,6 +834,7 @@ const out = await page.evaluate(() => ({
     blocks: window.__bot.blocks,
     duels: window.__bot.duels,
 }));
+if (process.env.PROBE) console.log('PROBE', await page.evaluate(() => JSON.stringify(window.__probe)));
 if (process.env.BOSSBY === '1') console.log('BOSSTL', await page.evaluate(() => window.__bossTL.join(' | ')));
 if (process.env.BOSSBY === '1') console.log('BOSSBY', await page.evaluate(() => { const by = window.__bossBy, tot = Object.values(by).reduce((a, b) => a + b, 0) || 1; return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(' | ') + ` | total ${Math.round(tot)}`; }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
