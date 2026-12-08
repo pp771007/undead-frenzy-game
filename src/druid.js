@@ -1630,7 +1630,7 @@ class Beast extends SummonUnit {
         }
         this.lastTarget = t;
         // 餓狼：殘血的一口咬死
-        if (type === 'Wolf' && bl('hungryWolf') && !(t.armor > 0) && t.currentHealth - dmg <= t.maxHealth * HUNGRY_WOLF) {
+        if (type === 'Wolf' && bl('hungryWolf') && t.currentHealth - dmg <= t.maxHealth * HUNGRY_WOLF) {
             dmg = t.currentHealth;
             if (inView(t.pos)) gameState.visualEffects.push(new DevourEffect(t.pos));
         }

@@ -10,7 +10,7 @@ import { drawTitleWisps, isWorldFrozen } from './app.js';
 import { appScreen } from './screens.js';
 import { drawJoystick, drawTutorial, tutorialHolding } from './hud.js';
 import { EVENT_LABEL_Y, drawBuffChips } from './waves.js';
-import { BOSS_ARMOR_COLOR, BOSS_BREAK_COLOR, BOSS_REAP_COLOR, BOSS_FIGHT, BossMonster, drawBossIntro, drawBossMarks, getAliveBoss } from './bosses.js';
+import { BOSS_FIGHT, BossMonster, drawBossIntro, drawBossMarks, getAliveBoss } from './bosses.js';
 import { ThiefMonster, TombstoneMonster, drawBossEntrance, drawBossEntranceOverlay, drawEnemyBolts, drawOwnedTombs } from './foes.js';
 import { drawHazards, drawLobs } from './hazards.js';
 import { drawDots } from './monsters.js';
@@ -142,7 +142,6 @@ function drawBossBar() {
     // 名字＋三顆階段燈（打過的階段暗掉）
     const label = `${boss.config.name}  Lv${boss.tier}`;
     drawIconLabel('boss', label, view.cssW / 2, y - 8, 15, '#E1BEE7');
-    drawReapClock(boss, x + w, y - 8);
     // 外框：深色粗框 + 暗金細框，跟介面面板同一套
     ctx.fillStyle = TEXT_OUTLINE;
     roundRect(x - 3, y - 3, w + 6, h + 6, 9); ctx.fill();
@@ -151,8 +150,7 @@ function drawBossBar() {
     const ratio = Math.max(0, boss.currentHealth / boss.maxHealth);
     if (ratio > 0) {
         const g = ctx.createLinearGradient(0, y, 0, y + h);
-        const broken = boss.breakT > 0;
-        g.addColorStop(0, broken ? '#f3b4ff' : '#d17cf0'); g.addColorStop(1, broken ? '#ab47bc' : '#7b1fa2');
+        g.addColorStop(0, '#d17cf0'); g.addColorStop(1, '#7b1fa2');
         ctx.fillStyle = g;
         roundRect(x, y, w * ratio, h, 7); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.3)';
@@ -169,118 +167,18 @@ function drawBossBar() {
     ctx.strokeStyle = '#9c7a3c';
     ctx.lineWidth = 1.5;
     roundRect(x - 1, y - 1, w + 2, h + 2, 8); ctx.stroke();
-    // 血條上面一條護甲／破防倒數
-    const ay = y + h + 5, ah = 7;
-    ctx.fillStyle = TEXT_OUTLINE;
-    roundRect(x - 2, ay - 2, w + 4, ah + 4, 5); ctx.fill();
-    let caption, capColor = BOSS_ARMOR_COLOR;
-    if (boss.transT > 0) {
-        caption = '換階段中 · 無敵'; capColor = '#E1BEE7';
-        ctx.fillStyle = '#6d4c7d'; roundRect(x, ay, w, ah, 3); ctx.fill();
-    } else if (boss.breakT > 0) {
-        const k = boss.breakT / BOSS_FIGHT.breakTime;
-        ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 14);
-        ctx.fillStyle = BOSS_BREAK_COLOR; roundRect(x, ay, w * k, ah, 3); ctx.fill();
-        ctx.globalAlpha = 1;
-        caption = `破防！傷害 ×${BOSS_FIGHT.breakMult}  ${boss.breakT.toFixed(1)}s`; capColor = BOSS_BREAK_COLOR;
-    } else if (boss.armor > 0) {
-        const k = boss.armor / boss.armorMax;
-        ctx.fillStyle = '#4a3b12'; roundRect(x, ay, w, ah, 3); ctx.fill();
-        ctx.fillStyle = BOSS_ARMOR_COLOR; roundRect(x, ay, w * k, ah, 3); ctx.fill();
-        caption = '護甲：打破才傷得到牠';
-    } else {
-        // 暈完了、這一階段護甲不會再長：空的護甲條，換階段才長回來
-        ctx.fillStyle = '#4a3b12'; roundRect(x, ay, w, ah, 3); ctx.fill();
-        caption = '護甲已破'; capColor = BOSS_BREAK_COLOR;
-    }
-    drawIconLabel(boss.transT > 0 ? 'bossPhase' : boss.breakT > 0 || boss.armor <= 0 ? 'bossBreak' : 'bossArmor', caption, view.cssW / 2, ay + ah + 12, 12, capColor);
+    if (boss.transT > 0) drawIconLabel('bossPhase', '換階段中 · 無敵', view.cssW / 2, y + h + 14, 12, '#E1BEE7');
     ctx.restore();
 }
 
-// 索命倒數：血條右上角沙漏＋剩幾秒，最後 REAP_WARN 秒閃紅；時間到換成閃動的「索命！」
-const REAP_WARN = 10, REAP_CLOCK_COLOR = '#FFE0B2', REAP_BLINK_HZ = 3;
-function drawReapClock(boss, right, y) {
-    const left = boss.reapLeft, blink = 0.6 + 0.4 * Math.sin(worldTime * Math.PI * 2 * REAP_BLINK_HZ);
-    const urgent = boss.reaping || left <= REAP_WARN;
-    ctx.save();
-    if (urgent) ctx.globalAlpha = blink;
-    drawIconLabel('bossReap', boss.reaping ? '索命！' : `${Math.ceil(left)}`, right, y, 15, urgent ? BOSS_REAP_COLOR : REAP_CLOCK_COLOR, 'right');
-    ctx.restore();
-}
-
-// 首領身上：護甲在時一圈金色護盾；破防時頭上轉圈的星星、身上冒天藍裂光；換階段時紫色怒吼光；索命時一串血滴從主角飛進首領、首領脈動紅光
-const REAP_GLOW_HZ = 2.5;
-// 血滴：一條往上拱的弧線上 count 顆，speed 是每秒走完幾趟；離主角越遠越小（被吸進去）
-const REAP_DROPS = { count: 9, speed: 0.9, size: 8.5, arc: 0.35, fill: '#C62828', shade: '#7F0000', shine: '#FF8A80' };
-function drawReapDrops(from, to) {
-    const D = REAP_DROPS, dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1;
-    // 控制點：中點往法線方向（偏上）拱起 arc × 距離
-    const nx = -dy / len, ny = dx / len, s = ny > 0 ? -1 : 1;
-    const cx = (from.x + to.x) / 2 + nx * s * len * D.arc, cy = (from.y + to.y) / 2 + ny * s * len * D.arc;
-    for (let i = 0; i < D.count; i++) {
-        const u = (worldTime * D.speed + i / D.count) % 1, v = 1 - u;
-        const x = v * v * from.x + 2 * v * u * cx + u * u * to.x, y = v * v * from.y + 2 * v * u * cy + u * u * to.y;
-        // 切線方向：圓頭朝前、尖尾拖在後面（飛行中的水滴）
-        const tx = 2 * v * (cx - from.x) + 2 * u * (to.x - cx), ty = 2 * v * (cy - from.y) + 2 * u * (to.y - cy);
-        const r = D.size * (1 - 0.55 * u);
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, u * 8, (1 - u) * 6);
-        ctx.translate(x, y); ctx.rotate(Math.atan2(ty, tx) + Math.PI);
-        ctx.beginPath();
-        ctx.moveTo(r * 1.9, 0);
-        ctx.quadraticCurveTo(r * 0.6, -r * 0.95, -r * 0.2, -r * 0.95);
-        ctx.arc(-r * 0.2, 0, r * 0.95, -Math.PI / 2, Math.PI / 2, true);
-        ctx.quadraticCurveTo(r * 0.6, r * 0.95, r * 1.9, 0);
-        ctx.closePath();
-        ctx.fillStyle = D.fill; ctx.fill();
-        ctx.lineWidth = 1.6; ctx.strokeStyle = TEXT_OUTLINE; ctx.stroke();
-        ctx.fillStyle = D.shade;
-        ctx.beginPath(); ctx.arc(-r * 0.2, r * 0.35, r * 0.5, 0, Math.PI); ctx.fill();
-        ctx.fillStyle = D.shine;
-        ctx.beginPath(); ctx.ellipse(-r * 0.35, -r * 0.4, r * 0.32, r * 0.18, -0.4, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-    }
-}
+// 首領身上：換階段時紫色怒吼光
 function drawBossFightWorld() {
     const boss = getAliveBoss();
-    if (!boss || !inView(boss.pos)) return;
-    const t = worldTime, r = Math.max(boss.imageWidth || 0, boss.radius * 3) * 0.62;
+    if (!boss || !inView(boss.pos) || !(boss.transT > 0)) return;
+    const r = Math.max(boss.imageWidth || 0, boss.radius * 3) * 0.62, g = r * 3;
     ctx.save();
-    if (boss.reaping) {
-        const p = gameState.player;
-        if (p && p.isAlive) drawReapDrops(p.pos, boss.pos);
-        ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * Math.PI * 2 * REAP_GLOW_HZ);
-        const g = r * 3.2;
-        ctx.drawImage(getGlowSprite(BOSS_REAP_COLOR), boss.pos.x - g / 2, boss.pos.y - g / 2, g, g);
-        ctx.globalAlpha = 1;
-    }
-    if (boss.transT > 0) {
-        ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 18);
-        const g = r * 3;
-        ctx.drawImage(getGlowSprite('#CE93D8'), boss.pos.x - g / 2, boss.pos.y - g / 2, g, g);
-    } else if (boss.breakT > 0) {
-        const hy = boss.pos.y - (boss.imageHeight || boss.radius * 3) * 0.55;
-        for (let i = 0; i < 3; i++) {
-            const a = t * 4 + i * Math.PI * 2 / 3;
-            const sx = boss.pos.x + Math.cos(a) * r * 0.55, sy = hy + Math.sin(a) * r * 0.18;
-            ctx.fillStyle = BOSS_BREAK_COLOR; ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 2, sy - 2); ctx.lineTo(sx + 6, sy); ctx.lineTo(sx + 2, sy + 2); ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 2, sy + 2); ctx.lineTo(sx - 6, sy); ctx.lineTo(sx - 2, sy - 2); ctx.closePath();
-            ctx.fill(); ctx.stroke();
-        }
-        if (Math.random() < 0.4) spawnParticles(boss.pos.x + randomInRange(-r * 0.5, r * 0.5), boss.pos.y + randomInRange(-r * 0.5, r * 0.3), BOSS_BREAK_COLOR, 1, 30, 0.4, 2.5);
-    } else if (boss.armor > 0) {
-        const k = boss.armor / boss.armorMax;
-        ctx.globalAlpha = 0.35 + 0.45 * k;
-        ctx.strokeStyle = BOSS_ARMOR_COLOR;
-        ctx.lineWidth = 3 + 3 * k;
-        ctx.setLineDash([10, 6]);
-        ctx.lineDashOffset = -t * 30;
-        ctx.beginPath(); ctx.ellipse(boss.pos.x, boss.pos.y, r, r * 0.9, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 0.18 * k;
-        ctx.fillStyle = BOSS_ARMOR_COLOR;
-        ctx.beginPath(); ctx.ellipse(boss.pos.x, boss.pos.y, r, r * 0.9, 0, 0, Math.PI * 2); ctx.fill();
-    }
+    ctx.globalAlpha = 0.5 + 0.3 * Math.sin(worldTime * 18);
+    ctx.drawImage(getGlowSprite('#CE93D8'), boss.pos.x - g / 2, boss.pos.y - g / 2, g, g);
     ctx.restore();
 }
 

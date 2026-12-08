@@ -155,7 +155,7 @@ if (process.env.BOSSBY === '1') await page.evaluate((onlyWave) => {
             if (k !== this.__tlK) {
                 this.__tlK = k;
                 const p = gameState.player;
-                tl.push(`${Math.round(this.fightT)}s hp${(this.currentHealth / this.maxHealth).toFixed(2)} ar${(this.armor / this.armorMax).toFixed(2)} ph${this.phase} d${p ? Math.round(Math.hypot(p.pos.x - this.pos.x, p.pos.y - this.pos.y)) : '-'}${this.invulnerable ? ' inv' : ''}${this.breakT > 0 ? ' brk' : ''} mons${gameState.monsters.filter(m => m.isAlive).length} sum${gameState.summons.filter(s => s.isAlive).length}`);
+                tl.push(`${Math.round(this.fightT)}s hp${(this.currentHealth / this.maxHealth).toFixed(2)} ph${this.phase} d${p ? Math.round(Math.hypot(p.pos.x - this.pos.x, p.pos.y - this.pos.y)) : '-'}${this.invulnerable ? ' inv' : ''}${this.breakT > 0 ? ' brk' : ''} mons${gameState.monsters.filter(m => m.isAlive).length} sum${gameState.summons.filter(s => s.isAlive).length}`);
             }
         }
         return bt.call(this, dt);
@@ -669,7 +669,6 @@ await page.evaluate(() => {
             if (B.cur && boss) {
                 B.cur.bossT = (B.cur.bossT || 0) + DT;
                 B.cur.bossHp = boss.currentHealth / boss.maxHealth;
-                B.cur.bossArmor = boss.armorMax ? boss.armor / boss.armorMax : 0;
                 if (typeof mageBoltRange === 'function' && Math.hypot(p.pos.x - boss.pos.x, p.pos.y - boss.pos.y) <= mageBoltRange() + boss.radius) B.cur.bossNear = (B.cur.bossNear || 0) + DT;
             }
             B.maxArmy = Math.max(B.maxArmy || 0, gameState.summons.length);
@@ -683,7 +682,7 @@ await page.evaluate(() => {
                     // 首領卡住時看牠停在哪個狀態（換階段、破防、登場、出招、無敵）、索命倒數有沒有在走，以及畫面是不是停在選卡
                     // fightT 很小＝首領才剛落地：卡的是落地前那段清小怪，不是首領本身
                     draft: !!gameState.draftOpen, intro: !!gameState.bossIntro,
-                    boss: (b => b && { phase: b.phase, transT: +b.transT.toFixed(2), breakT: +b.breakT.toFixed(2), armor: Math.round(b.armor), fightT: +b.fightT.toFixed(1), act: b.act ? (b.lastMove || 1) : null, recover: +(b.recover || 0).toFixed(2), inv: b.invulnerable, air: !!b.airborne })(gameState.monsters.find(m => m.isAlive && m.isBoss)),
+                    boss: (b => b && { phase: b.phase, transT: +b.transT.toFixed(2), fightT: +b.fightT.toFixed(1), act: b.act ? (b.lastMove || 1) : null, recover: +(b.recover || 0).toFixed(2), inv: b.invulnerable, air: !!b.airborne })(gameState.monsters.find(m => m.isAlive && m.isBoss)),
                     mons: gameState.monsters.filter(m => m.isAlive).slice(0, 10).map(m => {
                         const s = summonGrid.nearest(m.pos, 2000);
                         return {
@@ -763,7 +762,7 @@ if (process.env.BOSSBY === '1') console.log('BOSSTL', await page.evaluate(() => 
 if (process.env.BOSSBY === '1') console.log('BOSSBY', await page.evaluate(() => { const by = window.__bossBy, tot = Object.values(by).reduce((a, b) => a + b, 0) || 1; return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(' | ') + ` | total ${Math.round(tot)}`; }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
 // 最後一波是首領波就印：倒下的局看首領還剩多少血，通關的局看最後一隻打了幾秒（每波那張表沒有最後一波）
-if (out.bossEnd) console.log('BOSSEND', `wave=${out.bossEnd.wave} bt=${out.bossEnd.bt} bhp=${r.won ? 0 : out.bossEnd.bhp} barmor=${out.bossEnd.barmor}`);
+if (out.bossEnd) console.log('BOSSEND', `wave=${out.bossEnd.wave} bt=${out.bossEnd.bt} bhp=${r.won ? 0 : out.bossEnd.bhp}`);
 if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
 console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden}`);
 console.log('BUILD', out.build);
