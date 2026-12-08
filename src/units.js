@@ -789,7 +789,7 @@ export class SummonUnit extends GameObject {
         this.attackCooldown = cooldownDuration;
     }
 
-    // 擲骨：挑 minDist 外最近的一隻（貼身的刀就砍得到）；沒有就留著這一刀，下一刀再找
+    // 擲骨：挑 minDist 外最近的一隻（貼身的刀就砍得到）；遠處沒有怪就砸眼前這隻（只剩一隻首領時這張卡才不會整張沒用）
     throwBone(dmg) {
         const B = BONE_THROW, minSq = B.minDist * B.minDist, maxSq = B.range * B.range;
         let best = null, bd = Infinity;
@@ -797,6 +797,7 @@ export class SummonUnit extends GameObject {
             const d = distanceSq(this.pos, m.pos);
             if (m.isAlive && d >= minSq && d <= maxSq && d < bd) { best = m; bd = d; }
         });
+        if (!best) best = this.target && this.target.isAlive ? this.target : null;
         if (!best) return;
         this.boneSwings = 0;
         gameState.visualEffects.push(new ThrownBone(this.pos, best, Math.round(dmg * B.mult), B.flight, B.arc));

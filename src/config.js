@@ -25,8 +25,9 @@ export const CONFIG = {
     },
     skeletonWarrior: {
         // 兵的強度量過（docs/balance.md）：36 血 5 攻時局外不點平均撐到第 17 波、點一半幾乎全破關，比曲線高四、五波；
-        // 27 血 2.8 攻時還是第 16 波、點一半全破關、亂選點滿 8 局全過
-        type: 'SkeletonWarrior', baseHealth: 23, baseAttack: 2.1, radius: 10,
+        // 27 血 2.8 攻時還是第 16 波、點一半全破關、亂選點滿 8 局全過（那時每張卡還會讓兵變壯）。
+        // 兵不再跟著卡變壯之後 2.1 攻太低：專心骷髏打第三隻首領時 25 隻骷髏合計每秒 41，比法師自己的魂彈還少，局外不點平均倒在第 6.7 波
+        type: 'SkeletonWarrior', baseHealth: 23, baseAttack: 8, radius: 10,
         imageName: 'skeleton_warrior', imgScaleMultiplier: 2.8,
         attackRange: 25, attackSpeed: 1.0, moveSpeed: 80, color: '#FFFFFF',
         upgradeBonus: 0.10,
