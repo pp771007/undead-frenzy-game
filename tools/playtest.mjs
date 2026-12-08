@@ -632,6 +632,9 @@ await page.evaluate(() => {
                 // queue：還沒出場的怪（countRemainingMonsters 也算它們）；tgtD：牠跟牠的目標隔多遠；near：離牠最近的召喚物多遠、那隻在幹嘛
                 B.stuck = {
                     wave: gameState.currentWave, summons: gameState.summons.length, level: gameState.heroLevel, heroHp: Math.round(p.currentHealth / p.maxHealth * 100), queue: gameState.spawnQueue.length, spawnTimer: gameState.spawnTimer, pendingBoss: !!gameState.pendingBoss, entrance: !!gameState.bossEntrance, straggling: gameState.straggling,
+                    // 首領卡住時看牠停在哪個狀態（換階段、破防、登場、出招、無敵）、索命倒數有沒有在走，以及畫面是不是停在選卡
+                    draft: !!gameState.draftOpen, intro: !!gameState.bossIntro,
+                    boss: (b => b && { phase: b.phase, transT: +b.transT.toFixed(2), breakT: +b.breakT.toFixed(2), armor: Math.round(b.armor), fightT: +b.fightT.toFixed(1), act: b.act ? (b.lastMove || 1) : null, recover: +(b.recover || 0).toFixed(2), inv: b.invulnerable, air: !!b.airborne })(gameState.monsters.find(m => m.isAlive && m.isBoss)),
                     mons: gameState.monsters.filter(m => m.isAlive).slice(0, 10).map(m => {
                         const s = summonGrid.nearest(m.pos, 2000);
                         return {
