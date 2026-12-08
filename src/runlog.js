@@ -6,29 +6,27 @@ import { CLASSES } from './registry.js';
 import { advanceWorld, gameState, meta, setGameState, setInputState } from './state.js';
 import { formatNumberK, randomInRange } from './util.js';
 import { monsterGrid, rebuildEyeTargetCounts, summonCoarseGrid, summonGrid, wraithGrid } from './spatial.js';
-import { Sfx } from './sfx.js';
 import { ensureMusicPlaying, isWorldFrozen, pauseMusic, setLoopLastTime, syncSettingControls } from './app.js';
 import { appScreen, bannedBlessings, canBuyAnyMeta, showConfirm, showScreen, showTitle } from './screens.js';
 import { getRunReward, getSurvivedWaves, renderRewardDetail, setTutorial, showMessage, updateTimers, updateUI } from './hud.js';
 import { REROLLS_PER_RUN, noUnitLearned, queueDraft, renderBlessingDetail, renderBlessingList } from './draft.js';
 import { lbNextTargetHtml, lbRunNow, lbSubmit, openLbCongrats } from './records.js';
 import { checkWaveEndCondition, countRemainingMonsters } from './waves.js';
-import { BOSS_FIGHT, updateBossMarks, updateOvertimeGrudge } from './bosses.js';
+import { BOSS_FIGHT, updateBossMarks } from './bosses.js';
 import { GravePriestMonster, updateBossEntrance, updateEnemyBolts, updateOwnedTombs } from './foes.js';
 import { updateDuel, updateDuelFlash } from './arena.js';
 import { updateHazards } from './hazards.js';
 import { monsterLook, updateDots } from './monsters.js';
-import { OVERTIME_COLOR, OVERTIME_NAME, OVERTIME_SHAKE, Player, STRAGGLER_MAX, overtimeMult, spawnOvertimeEmbers } from './units.js';
+import { Player, STRAGGLER_MAX } from './units.js';
 import { updateBonePiles } from './corpse.js';
 import { updateTurned, updateWraithChains } from './necro-skills.js';
 import { updateWorldFx } from './worldfx.js';
-import { RELIC_FIRST_DELAY_MAX, RELIC_FIRST_DELAY_MIN, RELIC_LIFE, showBanner, updateRelics } from './relics.js';
+import { RELIC_FIRST_DELAY_MAX, RELIC_FIRST_DELAY_MIN, RELIC_LIFE, updateRelics } from './relics.js';
 import { invalidateRunMods } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, emptyKillStats, emptySummonStats, emptyUnits, getMoveVector, getRandomSpawnPosNearPlayer, images, projectilePool, returnProjectileToPool, returnVisualEffectToPool, runClass, selectedClass, visualEffectPool } from './classes.js';
 import { BLESSINGS, refreshRareTiers, unitCardId, updateSummonProduction } from './blessings.js';
 import { checkAchievements, emptyRunStats, heroHpGain, metaLv, metaScopes, metaVal, releaseAchvToasts, saveMeta, stats, upgradeLevels } from './meta.js';
 import { snapCamera, uiElements, updateCamera } from './camera.js';
-import { addShake } from './canvas-text.js';
 import { SPRITE_RES, getSprite } from './sprites.js';
 
 // ---------- 對局紀錄：每一波最低剩幾成血、挨了多少、被誰打、最後怎麼死 ----------
@@ -371,7 +369,7 @@ function resetGameInternalState() {
         spawnQueue: [], spawnTimer: 0, banner: null,
         blessings: {}, pendingDraft: null, draftOpen: false, ultCooldown: 0, ultCooldownMax: 0, frenzyTimer: 0, bossIntro: null, ownedTombs: [], wardTimer: 0, altarSlowTimer: 0, altarSlowTick: 0, extraDrafts: 0, extraBossDrafts: 0,
         waveEvent: null, lastEventWave: 0,
-        hazards: [], enemyBolts: [], bossMarks: [], worldFx: [], bonePiles: [], boneBlasts: [], turned: [], pendingBoss: null, bossEntrance: null, overtimeFrom: 0, bossLandFade: 0, duel: null, duelResult: null, duelFlash: 0, bossForfeit: 0, bossOrder: null, bannerQueue: [], delayedHits: [], curse: 0, endless: false, victoryOpen: false,
+        hazards: [], enemyBolts: [], bossMarks: [], worldFx: [], bonePiles: [], boneBlasts: [], turned: [], pendingBoss: null, bossEntrance: null, bossLandFade: 0, duel: null, duelResult: null, duelFlash: 0, bossForfeit: 0, bossOrder: null, bannerQueue: [], delayedHits: [], curse: 0, endless: false, victoryOpen: false,
         rareTiers: {}, banished: [], rerollsLeft: 0,
         relics: [], relicTimer: 0, relicDrafts: 0, tierDrafts: [], wheelOpen: false, runLog: emptyRunLog(),
         bossKills: {}, achvCrystals: 0, achvCount: 0, run: emptyRunStats(), runTime: 0,
@@ -485,13 +483,6 @@ export function updateGame(deltaTime) {
     rebuildEyeTargetCounts(gameState.summons);
     gameState.priests = gameState.monsters.filter(m => m.isAlive && m instanceof GravePriestMonster);
     gameState.straggling = !gameState.betweenWaves && countRemainingMonsters() <= STRAGGLER_MAX;
-    if (overtimeMult() > 1 && !gameState.overtimeShown) {
-        gameState.overtimeShown = true;
-        showBanner({ text: OVERTIME_NAME, sub: '拖太久了：怪越來越痛，腳下會噴出怨氣', color: OVERTIME_COLOR, life: CONFIG.wave.bannerDuration * 1.3, icon: 'overtime' });
-        addShake(OVERTIME_SHAKE);
-        Sfx.play('boss');
-    }
-    spawnOvertimeEmbers();
     updateRunLog(deltaTime);
 
     const cls = classDef();
@@ -518,7 +509,6 @@ export function updateGame(deltaTime) {
     updateHazards(deltaTime);
     updateBonePiles(deltaTime);
     if (gameState.turned.length) updateTurned(deltaTime);
-    updateOvertimeGrudge(deltaTime);
     updateBossMarks(deltaTime);
     updateWorldFx(deltaTime);
     updateBossEntrance(deltaTime);

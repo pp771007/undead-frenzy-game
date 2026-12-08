@@ -15,7 +15,6 @@ import { ThiefMonster, TombstoneMonster, drawBossEntrance, drawBossEntranceOverl
 import { drawArenaGround, drawArenaOverlay, heroFallScale } from './arena.js';
 import { drawHazards, drawLobs } from './hazards.js';
 import { drawDots } from './monsters.js';
-import { drawOvertimeOverlay } from './units.js';
 import { drawBonePiles, drawNovaCharge } from './corpse.js';
 import { drawProjectilesBatched } from './necro-skills.js';
 import { drawWorldFx } from './worldfx.js';
@@ -502,7 +501,6 @@ export function drawGame() {
     setScreenTransform();
     drawEventOverlay();
     drawFrenzyOverlay();
-    drawOvertimeOverlay();
     drawBossEntranceOverlay();
     drawArenaOverlay();
     if (drawCls.drawScreen && gameState.player && appScreen !== 'title') drawCls.drawScreen(ctx);

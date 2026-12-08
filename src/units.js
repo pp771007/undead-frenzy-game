@@ -2,13 +2,12 @@
 import { CONFIG, designWave } from './config.js';
 import { frameNo, gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
-import { ctx, inView, view } from './view.js';
+import { inView } from './view.js';
 import { AVOID_RECALC_FRAMES, GRID_CELL, MAX_AVOID_NEIGHBORS, TARGET_SEARCH_FRAMES, eyeTargetCounts, monsterGrid, nextAvoidSlot, summonGrid, wraithGrid } from './spatial.js';
 import { particleCap, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { hudTop, roundRect } from './render.js';
+import { roundRect } from './render.js';
 import { recordHeroHit, showGameOver } from './runlog.js';
-import { appScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
@@ -22,7 +21,7 @@ import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPl
 import { BLESSINGS, BONE_THROW, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
-import { addShake, drawIconLabel } from './canvas-text.js';
+import { addShake } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite } from './sprites.js';
 import { GameObject } from './entity.js';
 
@@ -856,92 +855,6 @@ export class SummonUnit extends GameObject {
         if (this.config.type !== 'Wraith') {
             updateUI();
         }
-    }
-}
-
-// 一波打超過 OVERTIME_START 秒，場上的怪開始狂暴：之後每 OVERTIME_STEP 秒移動與攻擊再多 OVERTIME_GAIN。
-// 沒有大軍的主角跑得比硬怪快、自己又磨不死牠時，會被追著繞圈好幾分鐘，不會死也打不完。
-// 狂暴讓這種局一定分出結果；正常一波 20～90 秒，碰不到
-const OVERTIME_START = 120;
-const OVERTIME_STEP = 10;
-const OVERTIME_GAIN = 0.1;
-// 叫「怨氣沸騰」不叫狂暴：精英詞綴（腳下冒火）和大招的大軍狂暴（紫框）已經叫狂暴了。顏色也跟那兩個分開（深紅）
-export const OVERTIME_NAME = '怨氣沸騰';
-export const OVERTIME_COLOR = '#FF1744';
-const OVERTIME_TEXT = '#FF8A80';      // 字用淺紅：深紅字在昏暗的戰場上讀不清楚
-const OVERTIME_DEEP = 'rgba(120, 0, 20, 0.85)';
-// 開始前幾秒在畫面上方倒數，最後 OVERTIME_BLINK 秒閃：讓玩家來得及收尾，不是突然變強
-const OVERTIME_WARN = 15;
-const OVERTIME_BLINK = 5;
-const OVERTIME_HUD_Y = 58;            // 倒數／倍率那一行離狀態列頂多遠（避開首領血條）
-const OVERTIME_BEAT_HZ = 1.3;         // 四周紅光跟著心跳脈動
-const OVERTIME_VIGNETTE_MIN = 0.65;   // 剛開始的濃度，越沸騰越濃
-// 怪背後紅光 × 圖寬、濃度：怪擠成一團時一隻隻的紅光會疊成一顆大紅球、看不清怪，所以小而淡
-export const OVERTIME_GLOW_SCALE = 1.5;
-export const OVERTIME_GLOW_ALPHA = 0.4;
-const OVERTIME_EMBER_CHANCE = 0.05;   // 每隻畫面內的怪每格冒火星的機率
-export const OVERTIME_SHAKE = 8;
-export function overtimeMult() {
-    // 首領戰打多久由場地塌陷管，不另外加壓
-    if (gameState.betweenWaves || gameState.duel) return 1;
-    const t = worldTime - gameState.overtimeFrom - OVERTIME_START;
-    return t > 0 ? 1 + OVERTIME_GAIN * t / OVERTIME_STEP : 1;
-}
-// 心跳：一下重一下輕（0～1）
-export function overtimeBeat() {
-    const ph = (worldTime * OVERTIME_BEAT_HZ) % 1;
-    const bump = (c, w) => Math.max(0, 1 - Math.abs(ph - c) / w);
-    return Math.max(bump(0.1, 0.1), bump(0.32, 0.1) * 0.6);
-}
-// 怨氣沸騰的倒數／倍率那一行現在有沒有畫出來（左上角的狀態圖示要排到它下面）
-export function overtimeShowing() {
-    return appScreen === 'playing' && !gameState.betweenWaves && !!gameState.player && OVERTIME_START - (worldTime - gameState.overtimeFrom) <= OVERTIME_WARN;
-}
-export function drawOvertimeOverlay() {
-    if (appScreen !== 'playing' || gameState.betweenWaves || !gameState.player) return;
-    if (!overtimeShowing()) return;
-    const left = OVERTIME_START - (worldTime - gameState.overtimeFrom);
-    const W = view.cssW, y = hudTop + OVERTIME_HUD_Y;
-    ctx.save();
-    if (left > 0) {
-        const blink = left < OVERTIME_BLINK ? 0.55 + 0.45 * Math.cos(worldTime * Math.PI * 4) : 1;
-        ctx.globalAlpha = blink;
-        drawIconLabel('overtime', `${OVERTIME_NAME} ${Math.ceil(left)}`, W / 2, y, 18, OVERTIME_TEXT);
-        ctx.restore();
-        return;
-    }
-    const lv = overtimeMult(), beat = overtimeBeat();
-    const H = view.cssH;
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.62);
-    g.addColorStop(0, 'rgba(120, 0, 20, 0)');
-    g.addColorStop(1, OVERTIME_DEEP);
-    ctx.globalAlpha = Math.min(1, OVERTIME_VIGNETTE_MIN + (lv - 1) * 0.6) * (0.7 + 0.3 * beat);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 1;
-    // 橫幅（含剛跳出來的「怨氣沸騰」）還在的時候不畫倍率，兩行字會疊在一起
-    if (gameState.banner) { ctx.restore(); return; }
-    // 倍率跟著心跳微微放大：一直在漲，不是一次性的提示
-    ctx.translate(W / 2, y);
-    ctx.scale(1 + 0.08 * beat, 1 + 0.08 * beat);
-    drawIconLabel('overtime', `怪物 ×${lv.toFixed(1)}`, 0, 0, 18, OVERTIME_TEXT);
-    ctx.restore();
-}
-// 沸騰中，畫面內的怪往上冒火星
-const OVERTIME_EMBER_RISE = 110;
-const OVERTIME_EMBER_LIFE = 0.8;
-const OVERTIME_EMBER_SIZE = 3;
-export function spawnOvertimeEmbers() {
-    if (overtimeMult() <= 1) return;
-    const ps = gameState.particles;
-    for (const m of gameState.monsters) {
-        if (ps.length >= particleCap()) return;
-        if (!m.isAlive || Math.random() > OVERTIME_EMBER_CHANCE || !inView(m.pos)) continue;
-        ps.push({
-            x: m.pos.x + randomInRange(-m.radius, m.radius), y: m.pos.y - m.imageHeight * 0.2,
-            vx: randomInRange(-15, 15), vy: -OVERTIME_EMBER_RISE * (0.6 + Math.random() * 0.4),
-            life: OVERTIME_EMBER_LIFE, maxLife: OVERTIME_EMBER_LIFE, color: Math.random() < 0.5 ? OVERTIME_COLOR : '#FFAB40', size: OVERTIME_EMBER_SIZE * (0.6 + Math.random() * 0.6),
-        });
     }
 }
 

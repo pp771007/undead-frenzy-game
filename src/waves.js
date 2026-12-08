@@ -16,7 +16,6 @@ import { AssassinMonster, BatMonster, BloodEyeMonster, CorpseWormMonster, Gargoy
 import { POISON_LIGHT } from './hazards.js';
 import { ArmoredMeleeMonster, BasicMeleeMonster, BloaterMonster, FastMeleeMonster, monsterLook } from './monsters.js';
 import { ORB_HINT_MIN } from './projectiles.js';
-import { overtimeShowing } from './units.js';
 import { ALTAR_EFFECTS, introduceOnce, scheduleRelic, settleRelicsAtWaveEnd, showBanner } from './relics.js';
 import { BATS_EARLY_WAVE, getWaveEvent, isFinalWave, runMods } from './rules.js';
 import { classDef, currencyIcon, getRandomPositionOutsideView, returnProjectileToPool, returnVisualEffectToPool } from './classes.js';
@@ -28,14 +27,13 @@ const BUFF_CHIP_R = 15;
 const BUFF_CHIP_GAP = 8;
 const BUFF_CHIP_LEFT = 14;
 const BUFF_CHIP_TOP = 26;
-// 左上角由上往下排：波次事件的名字 → 狀態圖示。正中間那排（首領血條連護甲條與說明、怨氣沸騰倒數）有的時候，狀態圖示排到它們底下。
-// 數字是各自離狀態列底多遠（看 drawEventOverlay、drawBossBar、drawOvertimeOverlay 畫在哪）
-export const EVENT_LABEL_Y = 20, EVENT_ROW_BOTTOM = 36, BOSS_BAR_BOTTOM = 84, OVERTIME_ROW_BOTTOM = 72;
+// 左上角由上往下排：波次事件的名字 → 狀態圖示。正中間那排（首領血條）有的時候，狀態圖示排到它底下。
+// 數字是各自離狀態列底多遠（看 drawEventOverlay、drawBossBar 畫在哪）
+export const EVENT_LABEL_Y = 20, EVENT_ROW_BOTTOM = 36, BOSS_BAR_BOTTOM = 84;
 function buffChipsY() {
     let top = hudTop + BUFF_CHIP_TOP - BUFF_CHIP_R;
     if (getWaveEvent()) top = Math.max(top, hudTop + EVENT_ROW_BOTTOM);
     if (getAliveBoss() && !gameState.bossIntro) top = Math.max(top, hudTop + BOSS_BAR_BOTTOM);
-    if (overtimeShowing()) top = Math.max(top, hudTop + OVERTIME_ROW_BOTTOM);
     return top + BUFF_CHIP_R;
 }
 const FRENZY_CHIP_COLOR = '#E1BEE7';
@@ -271,9 +269,7 @@ function startSegment() {
     if (classDef().onWaveStart) classDef().onWaveStart();
     gameState.run.flags.waveHit = false;
     gameState.waveStartAt = worldTime;
-    gameState.overtimeFrom = worldTime;
     gameState.pendingBoss = bossClassOf(waveNum);
-    gameState.overtimeShown = false;
     scheduleRelic(waveNum);
     const ev = getWaveEvent();
     // 新威脅：一大波的第一段在開戰前的倒數就介紹過了（見 checkWaveEndCondition）；怪海中途登場的，出場時講
