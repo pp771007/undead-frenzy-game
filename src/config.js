@@ -409,13 +409,6 @@ export const CONFIG = {
         // 生怪間隔都拿 designWave(第幾波) 去查下面這些照 50 波調好的數字，所以這些「第幾波」都是設計波數，不是畫面上的波數。
         // 一波的怪物量等於原本那一波，總量剩一半，一局的時間就剩一半
         pace: 2,
-        // 前 earlyWaves 波每波成長較多，讓前期就有壓力
-        earlyWaves: 20, earlyScalePerWave: 0.035,
-        scalePerWave: 0.02, lateWave: 50, lateScalePerWave: 0.007,
-        // 召喚物不設上限時，玩家收入隨怪物「數量」成長、戰力隨累積收入成長，線性變強的怪物永遠追不上
-        // （舊版就是這樣撐到無限波）。從 expStartWave 起再乘上 expGrowth^(超過的波數)，保證終究會被淹沒
-        // 前中期的壓力改由 MONSTER_ATK_RAMP／MONSTER_HP_RAMP 補上，這裡比原本的 1.11 小：後期一樣難，但不會最後幾波一口氣斷崖
-        expStartWave: 20, expGrowth: 1.09,
         // 一局的目標：第 finalWave 波最終首領墮落亡靈王出場，打贏算通關（約 15 分鐘）。這兩個是畫面上的波數。
         // 之後可以選擇繼續無盡模式，每波再多乘 endlessGrowth，通常幾波內結束，不會變成一小時的慢慢輸
         finalWave: 25, endlessGrowth: 1.1,
@@ -439,6 +432,8 @@ export const CONFIG = {
         // 一大波裡的怪海不停頓：這一段的怪都出場之後，場上剩不到 seaStragglers 隻、或過了 seaGrace 秒，下一段就接著出。
         // 清得快的人一路割過去；清得慢的人怪越積越多，被淹沒（docs/core-design.md）
         seaGrace: 10, seaStragglers: 6,
+        // 最後一段的怪都出場後，首領最多等這麼久（清光了就馬上來）；沒清完的怪跟著上平台，見 updateBossEntrance
+        bossWait: 30,
     },
     // 首領場地（src/arena.js）：平台半徑；首領報完名字後撐 holdTime 秒，再用 collapseTime 秒由外往內塌光（一場最長兩個相加）
     // warnTime：接下來幾秒會塌的那一圈先亮出來；edgeGrace：踩出邊緣多少才算掉下去；depth：岩台側面畫多厚

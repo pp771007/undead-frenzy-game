@@ -65,6 +65,8 @@ export function enterDuel() {
     markBossEntered();
     introduceOnce('duel', '首領戰', final ? '地面會一直塌，別掉下去' : '地面會塌光：倒下或掉下去就拿不到獎勵', ARENA_COLOR, 'boss');
     Sfx.play('boss');
+    // 沒清完的怪跟著上來了（首領只等 CONFIG.wave.bossWait 秒，見 updateBossEntrance）
+    if (gameState.monsters.some(m => m.isAlive)) showBanner({ text: '首領不等了', sub: '沒清完的怪一起上了平台', color: ARENA_COLOR, life: CONFIG.wave.bannerDuration * 1.3, icon: 'boss' });
     return true;
 }
 

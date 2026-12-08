@@ -42,7 +42,11 @@ export function updateBossEntrance(deltaTime) {
     if (!e) {
         const p = gameState.player;
         if (!gameState.pendingBoss || gameState.spawnQueue.length || !p) return;
-        for (const m of gameState.monsters) if (m.isAlive) return;
+        // 怪海清不完首領也會來：最後一段的怪都出場後再等 bossWait 秒，還活著的怪跟著一起上平台（平台小、會塌，躲不了多久）。
+        // 一定要清光才來的話，打不動又不會被追上的人會永遠卡在這一段
+        let left = 0;
+        for (const m of gameState.monsters) if (m.isAlive) left++;
+        if (left > 0 && (gameState.seaDrainedAt === null || worldTime - gameState.seaDrainedAt < CONFIG.wave.bossWait)) return;
         if (!enterDuel()) return;
         const a = Math.random() * Math.PI * 2;
         const Cls = gameState.pendingBoss;

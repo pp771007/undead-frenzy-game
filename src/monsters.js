@@ -12,12 +12,12 @@ import { heroHiddenNow } from './runlog.js';
 import { updateUI } from './hud.js';
 import { MONSTER_WEAKEN } from './skills.js';
 import { drawDangerMark } from './bosses.js';
-import { SHAPE_OUTLINE, dropSouls, getWaveStatMultiplier } from './projectiles.js';
+import { SHAPE_OUTLINE, dropSouls } from './projectiles.js';
 import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHit, heroHitCap, overtimeBeat, overtimeMult, warnHero } from './units.js';
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
-import { CRYSTALS_PER_THIEF, MONSTER_ATK_MULT, MONSTER_ATK_PIVOT, MONSTER_ATK_RAMP, MONSTER_HP_MULT, MONSTER_HP_PIVOT, MONSTER_HP_RAMP, atkDamp, hpDamp, lateRamp, monsterRamp, stats } from './meta.js';
+import { CRYSTALS_PER_THIEF, monsterScale, stats } from './meta.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getAffixOrbSprite, getEmberSprite, getGlowSprite } from './sprites.js';
@@ -143,9 +143,8 @@ export class Monster extends GameObject {
             }
         }
         const cm = runMods();
-        const late = lateRamp(waveNumber);
-        this.maxHealth = Math.round(this.maxHealth * cm.hpMult * monsterRamp(waveNumber, MONSTER_HP_RAMP) * monsterRamp(waveNumber, MONSTER_HP_PIVOT) * MONSTER_HP_MULT * late * hpDamp(waveNumber));
-        this.attack *= cm.atkMult * monsterRamp(waveNumber, MONSTER_ATK_RAMP) * monsterRamp(waveNumber, MONSTER_ATK_PIVOT) * MONSTER_ATK_MULT * late * atkDamp(waveNumber);
+        this.maxHealth = Math.round(this.maxHealth * cm.hpMult);
+        this.attack *= cm.atkMult;
         this.baseMoveSpeed *= cm.speedMult;
         this.moveSpeed = this.baseMoveSpeed;
         this.currentHealth = this.maxHealth;
@@ -229,9 +228,9 @@ export class Monster extends GameObject {
     }
 
     applyWaveScaling(wave) {
-        const baseStatMultiplier = getWaveStatMultiplier(wave);
-        this.maxHealth = Math.round(this.config.baseHealth * baseStatMultiplier);
-        this.attack = this.config.baseAttack * baseStatMultiplier;
+        const scale = monsterScale(wave);
+        this.maxHealth = Math.round(this.config.baseHealth * scale.hp);
+        this.attack = this.config.baseAttack * scale.atk;
         this.attackRange = this.config.attackRange;
         this.attackRangeSq = this.attackRange * this.attackRange;
         this.attackSpeed = this.config.attackSpeed;
