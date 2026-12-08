@@ -513,7 +513,9 @@ await page.evaluate(() => {
                             for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
                             // 最近的怪在射程外：走過去再停下來裝。原本只會原地裝、裝滿往後退，射程外的怪（遠遠放紅光的血眼）
                             // 打不到也不靠過去，齊射往退的方向射空，局外不點第 4 波拖到一百多秒（真人會靠過去）
-                            if (nm && nd > sleeveRange() * BOT_SLEEVE_CLOSE && r.loaded === 0) { hx = (nm.pos.x - p.pos.x) / nd; hy = (nm.pos.y - p.pos.y) / nd; }
+                            // 有標記的目標就往目標靠（齊射也優先射它）：首領戰只往最近的怪靠的話，一路打首領生的腐屍、首領一直在畫面外，打到索命倒數
+                            const goal = r.targets.find(x => x.isAlive && !x.stealthed) || nm, gd = goal ? Math.hypot(goal.pos.x - p.pos.x, goal.pos.y - p.pos.y) || 1 : 0;
+                            if (goal && gd > sleeveRange() * BOT_SLEEVE_CLOSE && r.loaded === 0) { hx = (goal.pos.x - p.pos.x) / gd; hy = (goal.pos.y - p.pos.y) / gd; }
                             else if (nm && (nd < BOT_SLEEVE_NEAR || r.loaded >= sleeveCap())) { hx = (p.pos.x - nm.pos.x) / (nd || 1); hy = (p.pos.y - nm.pos.y) / (nd || 1); }
                             else hold = true;
                         } else if (rogueMain === 'venomschool') {
