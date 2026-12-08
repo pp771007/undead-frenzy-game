@@ -761,7 +761,8 @@ const out = await page.evaluate(() => ({
 if (process.env.BOSSBY === '1') console.log('BOSSTL', await page.evaluate(() => window.__bossTL.join(' | ')));
 if (process.env.BOSSBY === '1') console.log('BOSSBY', await page.evaluate(() => { const by = window.__bossBy, tot = Object.values(by).reduce((a, b) => a + b, 0) || 1; return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(' | ') + ` | total ${Math.round(tot)}`; }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
-if (!r.won && out.bossEnd) console.log('BOSSEND', `wave=${out.bossEnd.wave} bt=${out.bossEnd.bt} bhp=${out.bossEnd.bhp} barmor=${out.bossEnd.barmor}`);
+// 最後一波是首領波就印：倒下的局看首領還剩多少血，通關的局看最後一隻打了幾秒（每波那張表沒有最後一波）
+if (out.bossEnd) console.log('BOSSEND', `wave=${out.bossEnd.wave} bt=${out.bossEnd.bt} bhp=${r.won ? 0 : out.bossEnd.bhp} barmor=${out.bossEnd.barmor}`);
 if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
 console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden}`);
 console.log('BUILD', out.build);
