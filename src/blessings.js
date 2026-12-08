@@ -306,8 +306,24 @@ export function checkBlessingIcons() {
     const miss = Object.keys(BLESSINGS).filter(id => { const n = blessIcon(id); return !n.startsWith(IMG_ICON) && !ICON_SVGS[n]; });
     if (miss.length) throw new Error(`這些祝福沒有圖示（icons.js）：${miss.join('、')}`);
 }
+// 卡面文字裡寫得成規則的準則（docs/balance.md 第七節的編號）：違反的卡在遊戲裡不會報錯、只是悄悄跑偏，所以開頁面時就檢查（init 在所有祝福建好之後呼叫）。
+// 只看第一次拿到時的那句說明。其餘的準則（有不有趣、看不看得到、名字有沒有畫出來）要逐條對：node tools/blessing-check.mjs <卡的代號>
+const TEXT_RULES = [
+    [4, /^[^，：:（(；]*傷害\s*[+＋]\s*\d+(\.\d+)?%?$/, '整張卡只是「傷害 +X」：做成一個效果，數值不夠就調效果本身的數字'],
+    [9, /每(有|拿|多)\s*(一|1)\s*張/, '數字看別張卡的張數：只看這張自己的等級'],
+    [13, /(拉|吸|扯|拖)(向|到|往)(你|主角)(?!勾|的)/, '把怪拉向主角：玩家躲不掉，做成往外推或拉向別的東西'],
+    [15, /(對|遇到|打)首領.{0,8}(改|則|另|加倍)|首領(改成|則)/, '對首領另一套規則：效果寫成對誰都一樣'],
+];
+export function checkBlessingText() {
+    const bad = [];
+    for (const [id, b] of Object.entries(BLESSINGS)) {
+        const text = String(b.desc(b)).replace(/<[^>]+>/g, '');
+        for (const [n, rule, why] of TEXT_RULES) if (rule.test(text)) bad.push(`${id}「${b.name}｜${text}」不合第 ${n} 條（${why}）`);
+    }
+    if (bad.length) throw new Error(`祝福的卡面文字不合 docs/balance.md 第七節：\n${bad.join('\n')}`);
+}
 // ---------- 招式卡：流派的招式（職業的大招 ultimate、schoolLearn）自己是一張祝福 ----------
-// 不附在同派別張卡下面那行：那行只寫兵的數量和一點數值，機制寫在那裡會跟祝福本身混在一起（docs/balance.md 驗收第 8 條）。
+// 不附在同派別張卡下面那行：那行只寫兵的數量和一點數值，機制寫在那裡會跟祝福本身混在一起（docs/balance.md 第七節第 10 條）。
 // 有招式的流派，其他卡（含稀有、傳說）要等招式卡拿了才抽得到（draft.js 的 blessingInClass），不會拿到「血沼」卻還沒有血爆
 export function skillId(school) { return `skill_${school}`; }
 function hasSkill(school) { return !!BLESSINGS[skillId(school)]; }

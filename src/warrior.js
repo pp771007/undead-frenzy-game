@@ -290,6 +290,8 @@ Object.assign(BLESSINGS, {
     // 大盾：盾兵整隻變大，看得出換了一面大盾
     towerShield: { school: 'shieldwall', name: '大盾', max: 4, per: TOWER_SHIELD.takenPer, desc: b => `盾兵換上大盾，受到的傷害 -${pct(b.per)}` },
     // ---- 長槍方陣：迎上去推進 ----
+    // 並肩的條件「身邊有幾個長槍兵」玩家自己掌控（docs/balance.md 第七節第 8 條）：長槍兵照陣型排在戰士前方幾十格內、不會自己跑遠，
+    // 所以數的是「還活著幾個」；把兵帶進會被掃到的地方、或自己衝出陣型，減傷才會掉
     phalanxCover: { school: 'phalanx', name: '並肩', max: 4, per: 0.035, desc: b => bl('phalanxCover') ? `身邊每個長槍兵再讓受傷少 ${pct(b.per)}` : `你身邊每有 1 個長槍兵，你和身邊的長槍兵受傷少 ${pct(b.per)}` },
     spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.knockPer, desc: () => bl('spearBrace') ? '刺中的怪被頂得更遠' : '長槍兵刺中的怪被頂退',
         totalDesc: () => '長槍兵刺中的怪被頂退' },
