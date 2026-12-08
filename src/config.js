@@ -445,6 +445,8 @@ export const CONFIG = {
     arena: {
         radius: 430, holdTime: 12, collapseTime: 78, warnTime: 3, edgeGrace: 6, depth: 46,
         outroTime: 1.3, flashTime: 0.5, chunkEvery: 0.07, chunkLife: 1.1, chunkFall: 170,
+        // 最終首領：塌得慢一點（整場更長），而且怪海不停：每 seaEvery 秒從平台邊緣爬上來一批，每過 seaGrowEvery 秒多一隻
+        final: { holdTime: 20, collapseTime: 130, seaEvery: 9, seaCount: 5, seaGrowEvery: 25 },
     },
     visuals: {
         slashEffectDuration: 0.15,
