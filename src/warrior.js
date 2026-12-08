@@ -116,6 +116,7 @@ SHAPE_SPRITES.crossbowBolt = {
     },
 };
 // 火矢：弩箭點燃打中的怪，燒幾秒（第一層），之後每層多幾秒；每秒燒那支弩手攻擊的幾成。火是火焰橘（我方不用紅）
+// 火矢：每支箭各燒各的（afflictMonster 的 stack）。只燒一份、多中只是重新計時的話，一直被射的首領身上「多燒 1 秒」的五張卡全是空的
 const FIRE_ARROW = { time: 2, dps: 0.4, look: { fill: '#FFA726', core: '#FFF3C4' } };
 // 火矢：同一支弩箭，鐵頭後面綁著一團燒著的油布，火舌往後拖、身後的速度線是橘的
 SHAPE_SPRITES.fireBolt = {
@@ -303,8 +304,8 @@ Object.assign(BLESSINGS, {
     // ---- 弩陣：邊退邊射（陣型面向你走的方向，往後退時弩手就在最靠近怪的那一排） ----
     bowVolley: { school: 'crossbow', name: '連弩', max: 2, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
     // 火矢：換掉「快速裝填」（弩手攻速 +X%，docs/balance.md 第七節）。連弩多射幾支就點燃幾隻，重弩推開的怪身上還燒著
-    fireArrow: { school: 'crossbow', name: '火矢', max: 6, per: 1, desc: b => bl('fireArrow') ? `多燒 ${b.per} 秒` : `弩箭點燃打中的怪，燒 ${FIRE_ARROW.time} 秒`,
-        totalDesc: () => `弩箭點燃的怪燒 ${fireArrowTime()} 秒` },
+    fireArrow: { school: 'crossbow', name: '火矢', max: 6, per: 1, desc: b => bl('fireArrow') ? `每支多燒 ${b.per} 秒` : `弩箭點燃打中的怪，每支各燒 ${FIRE_ARROW.time} 秒`,
+        totalDesc: () => `弩箭點燃打中的怪，每支各燒 ${fireArrowTime()} 秒` },
     bowRange: { school: 'crossbow', name: '遠射', max: 4, per: 0.2, desc: b => `弩手射程 +${pct(b.per)}` },
     bowPower: { school: 'crossbow', name: '重弩', max: 4, per: HEAVY_BOLT.knockPer, desc: () => bl('bowPower') ? '弩箭把怪推得更遠' : '弩箭把怪往後推',
         totalDesc: () => '弩箭把怪往後推' },
@@ -1006,7 +1007,7 @@ class Soldier extends SummonUnit {
     onHit(m, split = false) {
         const crossbow = this.config.type === 'Crossbowman';
         if (crossbow && m.isAlive) {
-            if (bl('fireArrow')) afflictMonster(m, 'burn', this.attack * FIRE_ARROW.dps * DOT_TICK, fireArrowTime(), FIRE_ARROW.look);
+            if (bl('fireArrow')) afflictMonster(m, 'burn', this.attack * FIRE_ARROW.dps * DOT_TICK, fireArrowTime(), FIRE_ARROW.look, true);
             if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock());
         }
         if (crossbow && !split && bl('swallowTail')) this.splitBolt(m);
