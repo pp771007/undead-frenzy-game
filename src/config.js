@@ -66,7 +66,7 @@ export const CONFIG = {
         slowAmountMax: 0.7,
         slowAmountBase: 0.6,
         slowAmountUpgrade: 0.025,
-        // auraDamage：光環每次（attackSpeed 每秒一次）對裡面每隻怪的傷害，寒冥光環再往上加
+        // auraDamage：光環每次（attackSpeed 每秒一次）對裡面每隻怪的傷害，寒冥光環的霜再往上加（units.js 的 frostBite）
         slowDuration: 1.5, attackSpeed: 1.0, moveSpeed: 55, color: '#4DB6AC', auraDamage: 2.3,
         upgradeBonus: 0.15,
         targetSearchRadius: 200, returnDistance: 40,

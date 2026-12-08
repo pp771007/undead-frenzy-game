@@ -10,10 +10,10 @@ import { Sfx } from './sfx.js';
 import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { DOT_TICK, afflictMonster } from './monsters.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
-import { SkeletonWarrior, Wraith, castSoulVolley } from './units.js';
+import { SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -233,7 +233,7 @@ class SoulWisp {
     }
 }
 // ---------- 殘魂（怨靈）：怨靈爆炸後光環留在原地幾秒，照樣緩速、扣血 ----------
-// 光環的數值在爆炸那一刻記下來（之後再拿到怨域、寒冥光環不影響已經留下的）
+// 光環的大小、緩速在爆炸那一刻記下來（之後再拿到怨域不影響已經留下的）；結霜照當下的寒冥光環算
 let lingerAuras = [];
 export function leaveLingerAura(w) {
     lingerAuras.push({ pos: { ...w.pos }, r: w.slowRadius, slow: w.slowAmount, slowTime: w.config.slowDuration, dmg: w.auraDamage(), color: w.config.auraColor, born: worldTime, until: worldTime + lingerAuraTime(), t: 0, wispT: 0 });
@@ -253,7 +253,7 @@ function updateLingerAuras(dt) {
         monsterGrid.forEachInRadius(a.pos, a.r, m => {
             if (!m.isAlive || distanceSq(a.pos, m.pos) > rSq) return;
             m.applySlow(a.slow, a.slowTime);
-            if (a.dmg) m.takeDamage(a.dmg);
+            m.takeDamage(a.dmg + frostBite(m));
         });
     }
 }
@@ -459,9 +459,82 @@ class WailEffect extends TimedEffect {
         ctx.restore();
     }
 }
+// ---------- 寒冥光環（怨靈）：怪身上的霜 ----------
+// 腳邊長出一簇冰晶：層數越多，冰晶越多根、越高，整隻怪也越白；剛多結一層時冰晶脹一下，疊滿時冰晶尖端閃光。
+// 冰晶只長到怪的小腿肚（tallMax、spreadMax 是大隻的怪和首領的上限）：蓋住整隻的話看不出牠在做什麼，首領的出招動作也被擋住
+const FROST_LOOK = {
+    tint: '#B3E5FC', strength: 0.8, tintMin: 0.15, tintMax: 0.6,
+    light: '#E1F5FE', dark: '#81D4FA', edge: '#0D3B66', shine: '#FFFFFF',
+    px: 3, pad: 2, minShards: 2, baseY: 0.46, spread: 0.4, spreadMax: 30, tallMin: 0.2, tallGrow: 0.22, tallMax: 24, outerShrink: 0.45, tilt: 0.5,
+    pop: 0.2, popTime: 0.2, glint: 4.5, glintSpeed: 7,
+};
+// 三種冰晶：寬、高、尖端往哪邊偏（佔寬度的比例）
+const FROST_SHARDS = [{ w: 9, h: 22, lean: -0.15 }, { w: 7, h: 17, lean: 0.22 }, { w: 11, h: 26, lean: 0.06 }];
+// 一簇最多七根：站在腳邊的哪裡（-1 最左、1 最右），先長出來的排前面；越靠外越矮、越往外倒。畫的時候由外往內，中間的蓋在前面
+const FROST_SLOTS = [-0.5, 0.55, -1, 1, 0.08, -0.22, 0.32];
+const FROST_DRAW_ORDER = FROST_SLOTS.map((s, i) => i).sort((a, b) => Math.abs(FROST_SLOTS[b]) - Math.abs(FROST_SLOTS[a]));
+const frostSprites = spriteCache();
+// 一根冰晶：六角柱加尖頂，左半亮面、右半暗面，中間一道稜線，柱身與尖頂交界一圈折線，亮面上一道反光
+function frostShardSprite(i) {
+    const S = FROST_SHARDS[i], L = FROST_LOOK, P = L.px;
+    return frostSprites.get(i) || frostSprites.canvas(i, (S.w + L.pad * 2) * P, (S.h + L.pad * 2) * P, g => {
+        const hw = S.w / 2, tip = S.lean * S.w, ridge = tip * 0.5 - hw * 0.15, top = -S.h, lsh = -S.h * 0.55, rsh = -S.h * 0.68;
+        const foldX = tip + (ridge - tip) * 0.52, foldY = -S.h * 0.48;
+        g.setTransform(P, 0, 0, P, (L.pad + hw) * P, (L.pad + S.h) * P);
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        g.fillStyle = L.light;
+        g.beginPath(); g.moveTo(-hw, 0); g.lineTo(-hw, lsh); g.lineTo(tip, top); g.lineTo(ridge, 0); g.closePath(); g.fill();
+        g.fillStyle = L.dark;
+        g.beginPath(); g.moveTo(ridge, 0); g.lineTo(tip, top); g.lineTo(hw, rsh); g.lineTo(hw, 0); g.closePath(); g.fill();
+        g.strokeStyle = L.edge; g.lineWidth = 1.1;
+        g.beginPath(); g.moveTo(-hw, 0); g.lineTo(-hw, lsh); g.lineTo(tip, top); g.lineTo(hw, rsh); g.lineTo(hw, 0); g.closePath(); g.stroke();
+        g.lineWidth = 0.6;
+        g.beginPath(); g.moveTo(tip, top); g.lineTo(ridge, 0); g.moveTo(-hw, lsh); g.lineTo(foldX, foldY); g.lineTo(hw, rsh); g.stroke();
+        g.strokeStyle = L.shine; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(-hw * 0.55, lsh * 0.8); g.lineTo(-hw * 0.55, lsh * 0.25); g.stroke();
+    });
+}
+function drawFrost(ctx, m, layers, cap) {
+    const L = FROST_LOOK, k = layers / cap, sc = m.drawScale || 1, w = m.imageWidth * sc, h = m.imageHeight * sc, x = m.pos.x, y = m.pos.y;
+    ctx.save();
+    if (m.image) {
+        ctx.globalAlpha = L.tintMin + (L.tintMax - L.tintMin) * k;
+        ctx.drawImage(getSprite(m.image, m.imageWidth, m.imageHeight, L.tint, L.strength, m.facingDirection < 0), x - w / 2, y - h / 2, w, h);
+        ctx.globalAlpha = 1;
+    }
+    const n = Math.max(L.minShards, Math.round(FROST_SLOTS.length * k)), baseY = y + h * L.baseY, spread = Math.min(L.spreadMax, w * L.spread);
+    const tall = Math.min(L.tallMax, h * (L.tallMin + L.tallGrow * k)) * (1 + L.pop * Math.max(0, 1 - (worldTime - m.frostT) / L.popTime));
+    for (const i of FROST_DRAW_ORDER) {
+        if (i >= n) continue;
+        const slot = FROST_SLOTS[i], v = i % FROST_SHARDS.length, S = FROST_SHARDS[v], s = tall * (1 - L.outerShrink * Math.abs(slot)) / S.h;
+        ctx.save();
+        ctx.translate(x + slot * spread, baseY);
+        ctx.rotate(slot * L.tilt);
+        ctx.drawImage(frostShardSprite(v), -(S.w / 2 + L.pad) * s, -(S.h + L.pad) * s, (S.w + L.pad * 2) * s, (S.h + L.pad * 2) * s);
+        ctx.restore();
+    }
+    // 疊滿：最高的兩根尖端各一顆四角星輪流閃
+    if (layers >= cap) {
+        ctx.fillStyle = L.shine;
+        for (const i of [0, 4]) {
+            const slot = FROST_SLOTS[i], len = tall * (1 - L.outerShrink * Math.abs(slot)), a = slot * L.tilt;
+            const gx = x + slot * spread + Math.sin(a) * len, gy = baseY - Math.cos(a) * len, tw = 0.5 + 0.5 * Math.sin(worldTime * L.glintSpeed + i * 2.1), r = L.glint * (0.5 + 0.5 * tw);
+            ctx.globalAlpha = 0.4 + 0.6 * tw;
+            ctx.beginPath();
+            ctx.moveTo(gx, gy - r); ctx.quadraticCurveTo(gx, gy, gx + r, gy); ctx.quadraticCurveTo(gx, gy, gx, gy + r);
+            ctx.quadraticCurveTo(gx, gy, gx - r, gy); ctx.quadraticCurveTo(gx, gy, gx, gy - r);
+            ctx.fill();
+        }
+    }
+    ctx.restore();
+}
 export function drawNecroWorld(ctx) {
     drawSoulEchoes(ctx);
     drawWraithChains(ctx);
+    if (bl('frostAura')) {
+        const cap = frostCap();
+        for (const m of gameState.monsters) if (m.isAlive && m.frost && inView(m.pos)) { const n = frostLayers(m); if (n) drawFrost(ctx, m, n, cap); }
+    }
     if (bl('boneTaunt')) drawBoneTaunts(ctx);
     if (bl('stoneGaze')) for (const m of gameState.monsters) if (m.isAlive && m.stoneUntil > worldTime && inView(m.pos)) drawStoned(ctx, m);
     if (bl('parasiteEye')) for (const m of gameState.monsters) if (m.isAlive && m.parasiteUntil > worldTime && inView(m.pos)) drawParasiteEye(ctx, m);

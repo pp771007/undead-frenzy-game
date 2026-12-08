@@ -46,6 +46,10 @@ export const STONE_GAZE = { hits: 6, time: 0.8, immune: 2 };
 export function stoneGazeHits() { return STONE_GAZE.hits - Math.max(0, bl('stoneGaze') - 1); }
 // 索魂（怨靈）：光環每跳一次放出幾縷魂（每層一縷），各自飛向 range 內最近的不同的怪；一縷是怨靈爆炸的幾成
 export const SOUL_SEEK = { range: 260, share: 0.4, speed: 240, turn: 7, life: 2 };
+// 寒冥光環（怨靈）：怨靈的光環每跳一次替圈裡的怪結一層霜（殘魂留下的光環、怨骨的骷髏光環也算），每層讓那一跳多扣 per 血，最多幾層看卡的等級。
+// 離開光環 grace 秒後開始化，每 melt 秒化一層。首領照樣結霜：把牠留在光環裡越久越痛，這一派打首領靠這張
+export const FROST = { per: 2, grace: 1.5, melt: 0.4 };
+export function frostCap() { return blessVal('frostAura'); }
 // 殘魂（怨靈）：怨靈爆炸後光環在原地多留幾秒（第一層），之後每層多幾秒；照樣每秒緩速、扣光環的傷害
 export const LINGER_AURA = { time: 2, tick: 1 };
 export function lingerAuraTime() { return LINGER_AURA.time + Math.max(0, bl('lingerAura') - 1) * BLESSINGS.lingerAura.per; }
@@ -102,12 +106,14 @@ export const BLESSINGS = {
     // 石化凝視：被石化的怪罩上一層裂開的灰石殼
     stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
         totalDesc: () => `被眼魔打中 ${stoneGazeHits()} 發就石化 ${STONE_GAZE.time} 秒` },
-    // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（光環傷害）疊在一起
+    // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（留下的光環照樣結霜）疊在一起
     lingerAura: { school: 'wraith', name: '殘魂', max: 5, per: 1, desc: b => bl('lingerAura') ? `光環多留 ${b.per} 秒` : `怨靈爆炸後，光環在原地多留 ${LINGER_AURA.time} 秒`,
         totalDesc: () => `怨靈爆炸後光環多留 ${lingerAuraTime()} 秒` },
     // 怨域：光環範圍也是怨靈爆炸、冥鏈、怨嚎的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
     wraithReach: { school: 'wraith', name: '怨域', max: 4, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
-    frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 5, desc: b => `怨靈光環每秒傷害 +${b.per}` },
+    // 寒冥光環：怪在光環裡待越久扣越多（小怪走不到主角面前、首領要留在光環裡打）；怨域放大光環、殘魂多留光環、怨嚎把怪推回去重走，都讓霜疊得更滿
+    frostAura: { school: 'wraith', name: '寒冥光環', max: 4, per: 4, desc: b => bl('frostAura') ? `霜多疊 ${b.per} 層` : `怨靈光環裡的怪越待越結霜，最多 ${b.per} 層，每層多扣 ${FROST.per} 血`,
+        totalDesc: () => `光環裡的怪最多結 ${frostCap()} 層霜，每層多扣 ${FROST.per} 血` },
     // 索魂：換掉「冥界加持」（光環裡的骷髏、眼魔更痛：要兵剛好站進光環，玩家管不了，docs/balance.md 第七節）
     soulSeek: { school: 'wraith', name: '索魂', max: 4, per: 1, desc: b => bl('soulSeek') ? `多放 ${b.per} 縷魂` : '怨靈的光環每跳一次，放出一縷魂飛去撞最近的怪',
         totalDesc: () => `光環每跳一次放出 ${bl('soulSeek')} 縷魂` },
@@ -152,7 +158,7 @@ export const BLESSINGS = {
     armyBoundless: { school: ARMY_SCHOOL, only: 'necro', name: '大軍無疆', legendary: true, max: 1, per: ARMY_BOUNDLESS_MULT, desc: b => `所有兵種的數量上限 ×${b.per}` },
     // ---- 雙流派傳說 ----
     // 怨骨：換掉「冥火骨兵」（怨靈光環裡的骷髏才有效：要兵剛好站在一起，玩家管不了）。整支骷髏大軍都帶著怨靈的光環，
-    // 光環的緩速、傷害跟怨靈一樣（寒冥光環加傷害、怨域放大範圍都吃得到）
+    // 光環的緩速、傷害跟怨靈一樣（寒冥光環的結霜、怨域放大範圍都吃得到）
     grudgeBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '怨骨', legendary: true, max: 1, per: GRUDGE_BONES.reach, desc: () => '每隻骷髏身上都帶一圈怨靈的光環，讓怪變慢、扣血' },
     wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
     // 不做「每次選祝福拿兩張」這類加張數的卡：一局拿幾張是流派張數（SCHOOL_SLOTS）的前提，

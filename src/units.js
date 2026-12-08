@@ -18,7 +18,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, BONE_THROW, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
+import { BLESSINGS, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -811,11 +811,11 @@ export class SummonUnit extends GameObject {
 
     applySlowAura() {
         if (this.config.type !== 'Wraith') return;
-        const frostDmg = this.auraDamage();
+        const auraDmg = this.auraDamage();
         monsterGrid.forEachInRadius(this.pos, this.slowRadius, monster => {
             if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
                 monster.applySlow(this.slowAmount, this.config.slowDuration);
-                if (frostDmg) monster.takeDamage(frostDmg);
+                monster.takeDamage(auraDmg + frostBite(monster));
             }
         });
         if (bl('soulSeek')) releaseSoulWisps(this, Math.round(this.explosionDamage() * SOUL_SEEK.share));
@@ -920,7 +920,7 @@ export class SkeletonWarrior extends SummonUnit {
         monsterGrid.forEachInRadius(this.pos, r, m => {
             if (!m.isAlive || distanceSq(this.pos, m.pos) > rSq) return;
             m.applySlow(W.slowAmountBase, W.slowDuration);
-            if (dmg) m.takeDamage(dmg);
+            m.takeDamage(dmg + frostBite(m));
         });
     }
 }
@@ -1009,8 +1009,22 @@ export class TombWolf extends SummonUnit {
     }
 }
 
-// 怨靈光環每跳一次的傷害（寒冥光環再加）：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲。怨骨的骷髏光環也用這個
-export function wraithAuraDamage(level) { const W = CONFIG.wraith; return Math.round((W.auraDamage + blessVal('frostAura')) * (1 + level * W.upgradeBonus)); }
+// 怨靈光環每跳一次的傷害：怨靈不會攻擊，沒有這一點的話只學怨靈打不破首領的護甲。怨骨的骷髏光環也用這個
+export function wraithAuraDamage(level) { const W = CONFIG.wraith; return Math.round(W.auraDamage * (1 + level * W.upgradeBonus)); }
+// 寒冥光環：怪身上現在有幾層霜。離開光環一陣子之後一層一層化掉，化到哪裡用時間算（不用每格去更新每隻怪）
+export function frostLayers(m) {
+    if (!m.frost) return 0;
+    const idle = worldTime - m.frostT - FROST.grace;
+    return idle <= 0 ? m.frost : Math.max(0, m.frost - Math.floor(idle / FROST.melt));
+}
+// 光環跳到這隻怪身上：多結一層，回傳這一跳多扣的血（沒拿寒冥光環就是 0）
+export function frostBite(m) {
+    const cap = frostCap();
+    if (!cap) return 0;
+    m.frost = Math.min(cap, frostLayers(m) + 1);
+    m.frostT = worldTime;
+    return m.frost * FROST.per;
+}
 export class Wraith extends SummonUnit {
     constructor(x, y, level, playerTransform) {
         super(x, y, CONFIG.wraith, level, playerTransform);
