@@ -154,7 +154,7 @@ Object.assign(BLESSINGS, {
     // ---- 外功：找角度，把怪往怪堆裡打 ----
     heavyFist: { school: 'external', name: '崩拳', max: 5, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，圈裡的怪再挨一下（${pct(HEAVY_FIST.share)} 傷害）`,
         totalDesc: () => `拳影打中時震開半徑 ${heavyFistRadius()} 的一圈` },
-    flurry: { school: 'external', name: '連珠拳', max: 3, steps: [1, 3, 5], desc: () => `每次多打出 ${stepUp('flurry')} 記拳影，先打不同的怪` },
+    flurry: { school: 'external', name: '連珠拳', max: 3, steps: [2, 4, 6], desc: () => `每次多打出 ${stepUp('flurry')} 記拳影，先打不同的怪` },
     // 餘勁：打倒一隻、拳勁接著打下一隻（外功＝把怪打進怪堆，越打越順）
     fistCarry: { school: 'external', name: '餘勁', max: 5, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
         totalDesc: () => `拳影打倒怪後再傳 ${bl('fistCarry')} 隻` },

@@ -204,17 +204,18 @@ export function refreshRareTiers() {
 }
 // 各職業的流派都登記完才建得出來（init 一開始呼叫）。圖示借那個流派在成就裡的圖：畫的就是這個效果
 // ---------- 經驗與升級：撿到的靈魂就是經驗值，集滿升一級、跳一次三選一 ----------
-// 升下一級要 XP_SCALE × 等級^XP_POW：開局幾秒就第一次升級（馬上選到第一張卡），之後每波約 1.6 級，第 25 波約 40 級。
-// 照收入曲線反推：一局的累積經驗大約跟波數的 2.6 次方成正比，門檻用 1.6 次方，每一級花的時間才會差不多。
-// 太陡的話越後面越久才升一級（1.8 次方時後期一級要等一兩分鐘）；一局的經驗總量被怪物數量限制住，不會因為曲線平緩就滾雪球
-const XP_SCALE = 3.3, XP_POW = 1.6, XP_MIN = 3;
+// 升下一級要 XP_SCALE × 等級^XP_POW：開局幾秒就第一次升級（馬上選到第一張卡），之後每一大波約 5 級，一局約 24 級。
+// 一局的升級次數比一派的卡（20 張）多不了多少，三選一又不一定出自己那一派：一派拿不滿，每局才會長得不一樣（docs/core-design.md）。
+// 想讓一派更拿不滿，可以改成補新的祝福把卡池加大，不一定要再壓升級次數。
+// 指數照收入曲線配：一局的累積經驗大約跟大波數的 2.75 次方成正比，門檻用 1.75 次方，每一級花的時間才會差不多
+const XP_SCALE = 5, XP_POW = 1.75, XP_MIN = 3;
 export function xpToNext(level) { return Math.max(XP_MIN, Math.round(XP_SCALE * level ** XP_POW)); }
 // 兵種（召喚物與修練類技能）的等級跟著主角走：主角每升 1 級，兵種升 UNIT_LEVEL_PER_HERO 級。
 // 不再另外花錢升級，玩家只管選卡；等級只讓數值變強，新能力一律靠祝福（不會升到某一級自己冒出來）
 const UNIT_LEVEL_PER_HERO = 0.4;
-// 一局改成 25 波之後，同一個難度（設計波數）時主角等級比以前少約四成：兵種等級照這個倍數補回，同一波的兵才跟以前一樣強。
+// 主角一局的等級數壓低過兩次（一局改成 25 段、一派不能拿滿）：兵種等級照這個倍數補回，同一段的兵才不會跟著變弱。
 // 等這些職業照「升級不改數值」重做時，兵種就不再跟著主角等級升，這個倍數一起拿掉
-const UNIT_LEVEL_PACE = 1.4;
+const UNIT_LEVEL_PACE = 1.95;
 export function gainXp(amount) {
     if (!gameState.player || gameState.gameOver) return;
     gameState.xp += amount;
@@ -392,8 +393,8 @@ export const BONE_BURST_RADIUS = 40;
 export function bl(id) { return (gameState.blessings && gameState.blessings[id]) || 0; }
 // compound：每一層乘上去（+35% 疊五層是 ×4.5，不是 +175%）。成長全靠卡片的職業，練滿一條路要跟得上怪物的指數成長
 export function blessVal(id) { return compoundTotal(BLESSINGS[id], bl(id)); }
-// steps：每一級的累計值直接列出來，越後面加越多。專心一派才拿得滿，最大的那一段只有專心吃得到；
-// 亂選每張各拿一兩級，拿到的是前面小的那幾段（開頁面時 checkSchoolSlots 檢查長度 = max）。卡上「這一張加多少」用 stepUp 寫
+// steps：每一級的累計值直接列出來（開頁面時 checkSchoolSlots 檢查長度 = max）。卡上「這一張加多少」用 stepUp 寫。
+// 每一級加的要差不多：一派本來就拿不滿，把大的那一段壓在最後幾級等於沒有人吃得到（docs/core-design.md）
 export function compoundTotal(B, lv) { return B.steps ? (lv > 0 ? B.steps[lv - 1] : 0) : B.compound ? (1 + B.per) ** lv - 1 : B.per * lv; }
 export function stepUp(id) { const S = BLESSINGS[id].steps, lv = Math.min(bl(id), S.length - 1); return +(S[lv] - (lv ? S[lv - 1] : 0)).toFixed(4); }
 
