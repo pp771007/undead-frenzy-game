@@ -80,8 +80,8 @@ const STAFF_MONKS = 13, STAFF_MONK_TIME = 15;
 const TIGER_ROAR_EVERY = 25, TIGER_ROAR_RADIUS = 80;
 
 // ---- 輕功：走動時每走 gap 留下一個殘影，殘影留 life 秒、每 interval 秒對 reach 內最近的怪出一拳（damage） ----
-// 幻影每層間距 -gapStep（最密 minGap）、疾影每層出拳間隔 -intervalStep
-const IMAGE = { gap: 46, gapStep: 0.15, minGap: 26, life: 1.6, reach: 70, interval: 0.55, intervalStep: 0.15, damage: 6 };
+// 幻影每層間距 -gapStep（最密 minGap）
+const IMAGE = { gap: 46, gapStep: 0.15, minGap: 26, life: 1.6, reach: 70, interval: 0.55, damage: 6 };
 // 燕子三抄：殘影消失時往主角衝回來，路上的怪吃 share 倍殘影的拳；碰到的寬度第一層 width、之後每層 +widthPer
 const IMAGE_DASH = { speed: 520, width: 14, widthPer: 8, share: 1.2, maxTravel: 420, catch: 16 };
 // 旋風腿：每個殘影（分身也算）每出 every 拳，那一下改成一記旋風腿，踢中身邊 r 內每一隻（殘影一拳的 per 倍，每張多 per 倍）；
@@ -96,6 +96,9 @@ const DECOY_FX = { time: 0.5, tint: '#DCEDC8', ticks: 10 };
 // 傳說「無影分身」：count 個分身排在主角走過的路上，一個隔 spacing；路線每走 step 記一個點（站著不動時分身也停在原地）
 const CLONES = { count: 3, spacing: 34, step: 4, punchStagger: 0.15 };
 const IMAGE_TINT = '#DCEDC8', CLONE_TINT = '#AED581';
+// 坐忘：殘影散去的那一刻入定，替你回血（跟站著入定一樣吃局外的入定回血）。輕功要一直走、站著入定用不上，
+// 沒有這張整局的血只減不回。heal 是每個殘影回最大生命的幾成；time、lotus 是那朵蓮花開多久、多大
+const IMAGE_ZEN = { heal: 0.001, time: 0.6, lotus: 0.6, rise: 10 };
 
 // ---- 硬功：走進怪群時把擋路的怪撞開（鐵牛）；招式卡是十八羅漢陣 ----
 // reach：主角邊緣再多多遠算撞到（第一層，之後每層 +reachPer）；push：撞開的速度；同一隻怪每 every 秒最多被撞一次；
@@ -164,7 +167,7 @@ Object.assign(BLESSINGS, {
     tigerRoar: { school: 'external', name: '虎嘯', max: 3, per: 0.4, desc: b => bl('tigerRoar') ? `暈住的時間多 ${b.per} 秒` : `連擊每滿 ${TIGER_ROAR_EVERY} 下大吼一聲，身邊的怪暈 ${b.per} 秒` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
-    quickImages: { school: 'lightfoot', name: '疾影', max: 3, per: IMAGE.intervalStep, desc: b => `殘影出拳更快（間隔 -${pct(b.per)}）` },
+    imageZen: { school: 'lightfoot', name: '坐忘', max: 3, per: IMAGE_ZEN.heal, desc: b => `殘影散去時入定，替你回 ${pct(b.per)} 血` },
     imageDash: { school: 'lightfoot', name: '燕子三抄', max: 3, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳' },
     // 旋風腿：殘影不只會出拳，隔幾拳掃一圈（輕功＝一直走，殘影排在怪堆裡）
     imageKick: { school: 'lightfoot', name: '旋風腿', max: 5, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
@@ -354,7 +357,7 @@ function launchSpeed() { return LAUNCH.speed * (1 + CHAIN_LAUNCH_FAR * Math.max(
 function imageDamage() { return IMAGE.damage * (1 + FLOW.bonus * flow()); }
 function imageLife() { return IMAGE.life; }
 function imageGap() { return Math.max(IMAGE.minGap, IMAGE.gap * (1 - blessVal('moreImages'))); }
-function imageInterval() { return IMAGE.interval * (1 - blessVal('quickImages')); }
+function imageInterval() { return IMAGE.interval; }
 function decoyRadius() { return DECOY.radius + DECOY.radiusPer * Math.max(0, bl('decoy') - 1); }
 function dashWidth() { return IMAGE_DASH.width + IMAGE_DASH.widthPer * Math.max(0, bl('imageDash') - 1); }
 function bulldozeReach() { return BULLDOZE.reach + BULLDOZE.reachPer * Math.max(0, bl('bulldoze') - 1); }
@@ -583,6 +586,10 @@ function updateImages(dt, p) {
             im.isAlive = false;
             k.images.splice(i, 1);
             if (bl('imageDash')) k.dashes.push({ x: im.pos.x, y: im.pos.y, face: im.face, travel: 0, hit: new Set(), trail: [] });
+            if (bl('imageZen')) {
+                healHero(p.maxHealth * blessVal('imageZen') * (1 + classMeta('zenHeal')));
+                if (inView(im.pos)) gameState.visualEffects.push(new ImageZenEffect(im, p));
+            }
             continue;
         }
         if (im.punchT <= 0) { im.punchT = imageInterval(); imagePunch(im); }
@@ -769,6 +776,20 @@ class CounterEffect extends TimedEffect {
 }
 // 閃避：武僧往旁邊一側身，原地留下一個淡青色的殘影往後散，旁邊幾道風
 const DODGE_FX = { time: 0.35, slide: 10, tint: '#E0F7FA' };
+// 坐忘：殘影散去的地方開一朵小蓮花（跟入定同一朵），身影在蓮花上淡掉、往上飄
+class ImageZenEffect extends TimedEffect {
+    constructor(im, p) { super(im.pos, IMAGE_ZEN.time); this.face = im.face; this.feet = im.pos.y + p.imageHeight * 0.4; }
+    draw(ctx) {
+        const p = gameState.player, k = 1 - this.life / this.duration;
+        if (!p) return;
+        ctx.save();
+        const w = LOTUS.size * IMAGE_ZEN.lotus * (0.6 + 0.4 * Math.min(1, k * 3)), h = w * LOTUS.h / LOTUS.w;
+        ctx.globalAlpha = 1 - k * k;
+        ctx.drawImage(lotusSprite(), this.pos.x - w / 2, this.feet + 4 - h * 34 / LOTUS.h, w, h);
+        drawFigure(ctx, p, { pos: { x: this.pos.x, y: this.pos.y - IMAGE_ZEN.rise * k }, face: this.face, flash: 0 }, IMAGE_TINT, IMAGE_ALPHA * (1 - k));
+        ctx.restore();
+    }
+}
 // 迷蹤發動：那個殘影亮起來、身影往外擴一圈，一圈短線往外推到引怪的範圍
 class DecoyEffect extends TimedEffect {
     constructor(im, r) { super(im.pos, DECOY_FX.time); this.face = im.face; this.r = r; }
