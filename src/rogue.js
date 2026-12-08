@@ -48,6 +48,10 @@ const ROGUE = {
     execute: 0.1,
     // 目標死時，身邊 fearRadius 內的怪逃跑 fearTime 秒；下一個目標隔 markDelay 秒才標
     fearRadius: 150, fearTime: 1.2, markDelay: 6,
+    // 刺殺得手回最大血的 killHeal：刺客血最少、天生沒有回血，第 3 波起近戰怪一口就頂到 20% 上限，咬痕一路累積到下一波。
+    // 回血綁在刺殺上：專心追目標的人才回得來；首領不是靠回血打死的，亂選照樣卡首領。
+    // 局外不點兩批 24 局：9.3 → 11.0 波（加血 36→50、脫身 1.5→2.5 秒、飛刀 1.6→2.2 都在誤差內）
+    killHeal: 0.08,
 };
 
 OPTIONAL_ART.rogue = 'rogue.webp';
@@ -377,6 +381,11 @@ function targetDown(m) {
     Sfx.play('boss');
     // 刺殺得手：脫身；伏擊留給下一個目標
     slipAway(ROGUE.slip);
+    const p = gameState.player, healed = p.heal(p.maxHealth * ROGUE.killHeal);
+    if (healed > 0) {
+        spawnFloatText(p.pos.x, p.pos.y - 60, `+${Math.round(healed)}`, DRINK_COLOR, 14, 1);
+        spawnParticles(p.pos.x, p.pos.y - 6, DRINK_COLOR, 10, 50, 0.5, 3);
+    }
 }
 
 // ---------- 飛刀：一次射兩隻，射程內的目標一定分到一把；伏擊只用在射向目標的那一把 ----------
