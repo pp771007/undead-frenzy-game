@@ -423,13 +423,13 @@ function drawStoned(ctx, m) {
 }
 // 怨嚎：光環裡的怪往外推（首領不吃擊退，見 bosses.js），畫出三道波浪狀的聲波從怨靈往外擴到光環邊緣
 export function wraithWail(w) {
-    const R = w.slowRadius, rSq = R * R;
+    const R = w.slowRadius, rSq = R * R, W = WRAITH_WAIL;
     monsterGrid.forEachInRadius(w.pos, R, m => {
-        if (!m.isAlive) return;
-        const dx = m.pos.x - w.pos.x, dy = m.pos.y - w.pos.y, dSq = dx * dx + dy * dy;
-        if (dSq > rSq) return;
-        const d = Math.sqrt(dSq) || 1;
-        m.knockVel = { x: dx / d * WRAITH_WAIL.push, y: dy / d * WRAITH_WAIL.push };
+        if (!m.isAlive || distanceSq(m.pos, w.pos) > rSq) return;
+        const layers = frostLayers(m);
+        m.takeDamage(W.base + layers * W.perFrost);
+        // 霜被震碎：冰屑跟著霜的厚度噴
+        if (layers >= W.shard && inView(m.pos) && gameState.particles.length < particleCap()) spawnParticles(m.pos.x, m.pos.y - m.radius * 0.3, W.shardColor, Math.ceil(layers / W.shard), 90, 0.35, 2.5);
     });
     if (inView(w.pos)) gameState.visualEffects.push(new WailEffect(w.pos, R));
 }
