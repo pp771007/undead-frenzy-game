@@ -67,8 +67,9 @@ const LOST_MARK_SIZE = 20, LOST_MARK_BOB = 3;
 
 // ---------- 劇毒（在怪群外圍繞圈） ----------
 // 毒：每層每秒傷害、一層持續幾秒、最多幾層。不跟著波數長：成長全看劇毒流派的卡
-// 毒傷比其他三派低一截、局外的毒層上限（metaUpgrades.poisonStacks）補回來：3.25 時專精劇毒不點局外撐到第 20 波（規範第 12～14 波）、
-// 點滿卻常倒在最後一隻首領 —— 曲線是平的
+// 單隻怪身上的毒傷 = 層數 × dps，所以打首領的上限是毒層上限：成長放在劇毒的卡「毒深」上（專心才拿得滿），局外那項只補一點。
+// 上限只放局外（每級 +3）時，局外不點的劇毒卡在 5 層（每秒 13），6/6 倒在第 10 波首領；卡上 +15、局外每級 +3 疊起來點滿 35 層，亂選撿滿毒深就通關。
+// 毒深 +5×3、局外每級 +1：局外不點 13.3 波（兩批 6 局），點滿 6/6 通關
 const POISON = { dps: 2.6, time: 3, maxStacks: 5, tick: 0.5 };
 // 毒跡：每走 gap 留一點、留 life 秒、半寬 width；站在上面的怪每 tick 秒疊「那一段的層數」層。
 // 繞回自己的毒跡上（離舊的一段不到 width、而且那段至少 relay 秒前留的），新的這段比舊的深一層，最多 maxLv 層：
@@ -157,7 +158,7 @@ Object.assign(SCHOOLS, {
     kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5', rareFx: [{ name: '迴旋鐮', desc: '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' }] },
 });
 // 每派五張卡的上限合計 SCHOOL_SLOTS（blessings.js，開頁面時檢查）。
-// 疊多會壞的給 3 張（麻痺、拖行緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心、絞殺疊太多只剩秒殺），核心傷害卡、數量型的補足
+// 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、拖行緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心、絞殺疊太多只剩秒殺），核心傷害卡、數量型的補足
 Object.assign(BLESSINGS, {
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
     venomKnife: { school: 'venomschool', name: '淬毒', max: 4, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
@@ -165,7 +166,8 @@ Object.assign(BLESSINGS, {
     // 毒沼：毒死一隻，地上多一塊毒（劇毒繞圈時，圈裡越死越毒）
     venomPool: { school: 'venomschool', name: '毒沼', max: 4, per: VENOM_POOL.per, desc: b => bl('venomPool') ? `毒沼多撐 ${b.per} 秒` : `中毒的怪倒下時原地冒出一灘毒沼（${VENOM_POOL.time} 秒），踩進去的怪中毒`,
         totalDesc: () => `毒沼撐 ${venomPoolTime()} 秒` },
-    poisonSlow: { school: 'venomschool', name: '麻痺', max: 3, per: 0.15, desc: b => `中毒的怪緩速 ${pct(b.per)}` },
+    // 毒深：毒層上限（同局外那項的概念，用同一張圖示）
+    poisonDeep: { school: 'venomschool', name: '毒深', icon: 'poisonStacks', max: 3, per: 5, desc: b => `毒層上限 +${b.per}` },
     poisonSpread: { school: 'venomschool', name: '傳染', max: 4, per: SPREAD.per, desc: b => `毒死的怪把毒傳給身邊 ${b.per} 隻` },
     toxicBurst: { school: 'venomschool', name: '毒爆', max: 5, per: TOXIC_BURST.per, desc: b => bl('toxicBurst') ? `毒爆多 ${b.per} 倍傷害` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開，炸傷身邊的怪（牠身上毒傷的 ${TOXIC_BURST.mult} 倍）`,
         totalDesc: () => `毒疊到 ${TOXIC_BURST.at} 層的怪炸開（${toxicBurstMult()} 倍）` },
@@ -232,7 +234,7 @@ CLASSES.rogue = {
     },
     metaUpgrades: {
         // 一派一項：毒層上限（劇毒）、刀痕上限（刀舞）、袖箭支數（袖箭）、鐵鏈長（鎖鐮）
-        poisonStacks: { icon: 'poisonStacks', name: '毒層上限', max: 5, per: 3, costBase: 35, desc: m => `毒層上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
+        poisonStacks: { icon: 'poisonStacks', name: '毒層上限', max: 5, per: 1, costBase: 35, desc: m => `毒層上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
         scarStacks: { icon: 'scarStacks', name: '刀痕上限', max: 5, per: 3, costBase: 35, desc: m => `刀痕上限 +${m.per}`, total: (m, lv) => `+${m.per * lv}` },
         sleeveStock: { icon: 'sleeveStock', name: '袖箭支數', max: 5, per: 1, costBase: 35, desc: m => `袖箭 +${m.per} 支`, total: (m, lv) => `+${m.per * lv} 支` },
         chainReach: { icon: 'chainReach', name: '鐵鏈長', max: 5, per: 0.14, costBase: 35, desc: m => `鐵鏈長 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
@@ -510,7 +512,7 @@ const POISON_GREEN = '#76FF03', POISON_BUBBLE = '#CCFF90', POISON_BUBBLE_EDGE = 
 const POISON_GLOW_BASE = 0.35, POISON_GLOW_PER_STACK = 0.07, POISON_GLOW_MAX = 0.75, POISON_GLOW_SIZE = 1.4;  // 大小 × 圖寬
 const POISON_BUBBLES = 3, POISON_BUBBLE_RISE = 22, POISON_BUBBLE_SPEED = 0.9;
 const POISON_HIT_SPARKS = 3, POISON_DEATH_PUFF = 10;
-function poisonCap() { return POISON.maxStacks + classMeta('poisonStacks'); }
+function poisonCap() { return POISON.maxStacks + classMeta('poisonStacks') + blessVal('poisonDeep'); }
 function poisonDps() { return POISON.dps; }
 function addPoison(m, stacks) {
     if (!m.isAlive) return;
@@ -536,7 +538,6 @@ function tickPoison() {
         if (!m.isAlive) { if (m.poisonStacks > 0) poisonDeath(m); m.poisonStacks = 0; continue; }
         m.poisonTime -= POISON.tick;
         if (m.poisonTime <= 0) { m.poisonStacks = 0; continue; }
-        if (bl('poisonSlow')) m.applySlow(blessVal('poisonSlow'), POISON.tick * 2);
         const dmg = per * m.poisonStacks * hitMult(m);
         m.takeDamage(dmg);
         if (!m.isAlive) { poisonDeath(m); m.poisonStacks = 0; continue; }
