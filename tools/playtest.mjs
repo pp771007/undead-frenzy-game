@@ -192,7 +192,7 @@ await page.evaluate(() => {
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
         // 飛彈（血彈、首領彈幕）離彈道多近算會被打到、要往旁邊閃
         const BOT_BOLT_W = 30;
-        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_PILE_SAFE = 80, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_PILE_SAFE = 80, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_SLEEVE_STRIDE = 0.8, BOT_CHAIN_TAUT = 0.9;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_HARD_TANK = 8, BOT_ARHAT_CENTER = 20;
@@ -623,7 +623,9 @@ await page.evaluate(() => {
                             // 有標記的目標就往目標靠：齊射只射最近的怪，要走到目標變成最近的那隻。首領戰只往最近的怪靠的話，一路打首領生的腐屍、首領一直在畫面外，打到索命倒數
                             // 怪貼上來時手上有 BOT_SLEEVE_MIN 支以上才邁步齊射（順便推開前排），沒有就站著裝：貼近一律後退的話，
                             // 第 10 波首領的腐屍一直貼在身邊，整場裝箭數都是 0、一支沒射出去，首領 85 秒滿血（真人會站一下裝幾支再射）
-                            const goal = r.targets.find(x => x.isAlive && !x.stealthed) || nm, gd = goal ? Math.hypot(goal.pos.x - p.pos.x, goal.pos.y - p.pos.y) || 1 : 0;
+                            // 怪海裡射程內還有怪就先打眼前的：為了遠處一隻標記的目標一路走過去的話，手上一直是 0 支（走著不能裝），穿過整群怪一箭沒射
+                            const mark = r.targets.find(x => x.isAlive && !x.stealthed);
+                            const goal = mark && (gameState.duel || nd > sleeveRange() * BOT_SLEEVE_CLOSE) ? mark : nm, gd = goal ? Math.hypot(goal.pos.x - p.pos.x, goal.pos.y - p.pos.y) || 1 : 0;
                             const away = () => { hx = (p.pos.x - nm.pos.x) / (nd || 1); hy = (p.pos.y - nm.pos.y) / (nd || 1); };
                             if (nm && nd < BOT_SLEEVE_NEAR) { if (r.loaded >= BOT_SLEEVE_MIN) away(); else hold = true; }
                             else if (goal && gd > sleeveRange() * BOT_SLEEVE_CLOSE && r.loaded === 0) { hx = (goal.pos.x - p.pos.x) / gd; hy = (goal.pos.y - p.pos.y) / gd; }
@@ -699,7 +701,11 @@ await page.evaluate(() => {
                     // 二選一時挑比較需要的那座：殘血先拿靈泉，其他先開寶棺（祝福），再來才是祭壇
                     const RELIC_PREF = { coffin: 0, altar: 1, spring: 2 };
                     const relicRank = (x) => x.kind === 'spring' && p.currentHealth < p.maxHealth * 0.5 ? -1 : RELIC_PREF[x.kind];
-                    const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && gameState.relics.filter(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring')).sort((a, b) => relicRank(a) - relicRank(b))[0];
+                    // 袖箭走著不能裝箭：射程內有怪時，只在剛齊射完那一小段（BOT_SLEEVE_STRIDE 秒，連發還在射）順路往遺跡走，接著照樣停下來裝。
+                    // 一路直直走去遺跡的話十幾秒一箭沒射，怪從十幾隻圍到八十隻（量過：倒下前 10～15 秒手上都是 0 支）
+                    if (rogueMain === 'sleevebow') { const ld = rogueState().loaded; if (B.sleevePrev > 0 && ld === 0) B.sleeveShotAt = B.t; B.sleevePrev = ld; }
+                    const sleeveBusy = rogueMain === 'sleevebow' && !gameState.betweenWaves && B.t - (B.sleeveShotAt ?? -9) > BOT_SLEEVE_STRIDE && monsterGrid.anyWithin(p.pos, sleeveRange());
+                    const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && !sleeveBusy && gameState.relics.filter(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring')).sort((a, b) => relicRank(a) - relicRank(b))[0];
                     // 走進圈裡就站定等它啟動：一直往正中心擠的話，每格都算「在走」，武僧蓄不了氣、入定不了（量過：專心氣功受的傷大半是這樣挨的）
                     if (relic) { const dx = relic.x - p.pos.x, dy = relic.y - p.pos.y; if (Math.hypot(dx, dy) > BOT_RELIC_STAND) { hx = dx; hy = dy; } else hold = true; }
                     else if (BOT_ORBIT[runClass()] && !hold && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
