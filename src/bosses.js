@@ -1,5 +1,5 @@
 // 首領：登場、護甲與破防、三階段、地面預警、招式特效，以及五隻首領各自的招式
-import { CONFIG, telegraph } from './config.js';
+import { CONFIG, stageOf, telegraph } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { ctx, inView, view } from './view.js';
@@ -16,7 +16,6 @@ import { BOLT_STYLES } from './projectiles.js';
 import { OVERTIME_COLOR, heroHit, overtimeMult, warnHero } from './units.js';
 import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
 import { showBanner } from './relics.js';
-import { runMods } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, stats } from './meta.js';
 import { ExplosionEffect } from './effects.js';
@@ -88,7 +87,7 @@ export class BossMonster extends Monster {
     constructor(x, y, waveNumber, config) {
         super(x, y, bossLook(config, bossTierOf(waveNumber)), waveNumber, false);
         this.tier = bossTierOf(waveNumber);
-        this.maxHealth = this.currentHealth = Math.round(this.maxHealth * runMods().bossHpMult * (1 + BOSS_HP_PER_TIER * this.tier) * BOSS_TIER_HP[Math.min(this.tier, BOSS_TIER_HP.length) - 1]);
+        this.maxHealth = this.currentHealth = Math.round(this.maxHealth * (1 + BOSS_HP_PER_TIER * this.tier) * BOSS_TIER_HP[Math.min(this.tier, BOSS_TIER_HP.length) - 1]);
         this.fightT = 0;
         this.attack *= 1 + BOSS_ATK_PER_TIER * this.tier;
         this.spawnedAt = worldTime;
@@ -1048,7 +1047,7 @@ export function drawBossIntro() {
     const slide = (1 - Math.min(1, I.t / 0.45)) * 40;
     ctx.globalAlpha = a;
     ctx.textAlign = 'center';
-    drawOutlinedText(final ? '最終決戰' : `第 ${gameState.currentWave} 波首領`, view.cssW / 2, y - 34, 15, final ? '#FF8A65' : '#E1BEE7');
+    drawOutlinedText(final ? '最終決戰' : `第 ${stageOf(gameState.currentWave)} 波首領`, view.cssW / 2, y - 34, 15, final ? '#FF8A65' : '#E1BEE7');
     drawOutlinedText(boss.config.name, view.cssW / 2 + slide, y, 34, '#FFF3E0');
     const w = Math.min(view.cssW * 0.6, 240) * Math.min(1, k * 3);
     ctx.fillStyle = final ? '#FF8A65' : '#CE93D8';

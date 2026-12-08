@@ -11,7 +11,7 @@ import { distanceSq, normalizeVector } from './util.js';
 import { monsterGrid } from './spatial.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
-import { CONFIG } from './config.js';
+import { CONFIG, stageOf } from './config.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE } from './projectiles.js';
@@ -192,11 +192,11 @@ Object.assign(BLESSINGS, {
     // ---- 傳說 ----
     dragonFist: { school: 'external', name: '龍拳', legendary: true, max: 1, per: DRAGON.every, desc: b => `每 ${b.per} 拳放出一條金龍往前衝，路上的怪全被打飛` },
     // 沒有手下的職業突然來一群助陣：打法整個變掉
-    thirteenMonks: { school: 'external', name: '十三棍僧', legendary: true, max: 1, per: STAFF_MONKS, desc: b => `每波開始時 ${b.per} 名棍僧助陣 ${STAFF_MONK_TIME} 秒` },
+    thirteenMonks: { school: 'external', name: '十三棍僧', legendary: true, max: 1, per: STAFF_MONKS, desc: b => `每段怪海開始時 ${b.per} 名棍僧助陣 ${STAFF_MONK_TIME} 秒` },
     shadowClones: { school: 'lightfoot', name: '無影分身', legendary: true, max: 1, per: CLONES.count, desc: b => `${b.per} 個分身一直跟在你身後出拳` },
     // 金剛怒目：被打斷是武僧最大的懲罰，硬功把它變成反擊——疊得越高，斷的那一下炸得越大
     vajraWrath: { school: 'hardstyle', name: '金剛怒目', legendary: true, max: 1, per: VAJRA_MIN_COMBO, desc: b => `連擊 ${b.per} 以上被打斷時炸出震波，斷掉的連擊越多炸得越大` },
-    diamondBody: { school: 'hardstyle', name: '不壞金身', legendary: true, max: 1, per: DIAMOND.heal, desc: b => `倒下時化成金身 ${DIAMOND.time} 秒無敵，站起來回 ${pct(b.per)} 血（每波一次）` },
+    diamondBody: { school: 'hardstyle', name: '不壞金身', legendary: true, max: 1, per: DIAMOND.heal, desc: b => `倒下時化成金身 ${DIAMOND.time} 秒無敵，站起來回 ${pct(b.per)} 血（每段怪海一次）` },
     // 回龍勁：同一排怪挨兩次，站位要讓怪排在你和波的路線上
     returningQi: { school: 'qigong', name: '回龍勁', legendary: true, max: 1, per: 1, desc: () => '氣功波飛到盡頭會折返，回程再打一次' },
     qiBurst: { school: 'qigong', name: '爆勁', legendary: true, max: 1, per: QI_BURST_SHARE, desc: () => '氣功波飛到盡頭炸開，炸傷周圍的怪' },
@@ -310,7 +310,7 @@ CLASSES.monk = {
         win: '少林方丈', speed: ['腳踏實地', '健步如飛', '一日千里'],
         feats: [
             ['combo', '千錘百鍊', `連擊 ${MONK_ACHV.combo}`, 50, () => monkState().bestCombo >= MONK_ACHV.combo],
-            ['clean', '片葉不沾身', `第 ${MONK_ACHV.cleanWave} 波以後，一整波沒被打中`, 50, () => !!gameState.run.flags.monkClean],
+            ['clean', '片葉不沾身', `第 ${stageOf(MONK_ACHV.cleanWave + 1)} 波以後，一整段怪海沒被打中`, 50, () => !!gameState.run.flags.monkClean],
             ['zen', '面壁', `入定滿 ${MONK_ACHV.zen} 秒`, 30, () => monkState().bestZen >= MONK_ACHV.zen],
             ['arhats', '羅漢降世', `一次十八羅漢陣打倒 ${MONK_ACHV.arhatKills} 隻`, 50, () => gameState.run.novaBest >= MONK_ACHV.arhatKills],
             ['qiBoss', '氣貫長虹', '用氣功波打倒首領', 40, () => !!gameState.run.flags.monkQiBoss],

@@ -50,8 +50,8 @@ await page.evaluate((cls) => {
     if (CLASSES[cls].unlock) meta.achv[CLASSES[cls].unlock] = true;
     // 開新局會排一張「選第一種兵」，下面直接把兵塞滿，不用它（不清掉的話它會蓋住整個戰鬥畫面）
     resetGame(); gameState.pendingDraft = null; enterPlaying();
-    gameState.currentWave = 21; prepareNextWave(); gameState.banner = null;
-    // 打到第 21 波的樣子：主角 30 級（兵種跟著升）、每種兵都學了幾張、場上擺滿
+    gameState.currentWave = 21; startStage(); gameState.banner = null;
+    // 打到最後一大波（第 22 段）的樣子：主角 30 級（兵種跟著升）、每種兵都學了幾張、場上擺滿
     gameState.heroLevel = 30; gameState.xp = xpToNext(30) * 0.6; syncUnitLevels();
     for (const t of CLASSES[cls].cards) {
         if (UNIT_TYPES[t].upgradeOnly) continue;
@@ -101,7 +101,7 @@ await page.evaluate((cls) => {
 await shot('4c-draft-duo');
 await page.evaluate(() => { gameState.draftOpen = false; showScreen(uiElements.draftScreen, false); togglePause(); });
 await shot('5-pause');
-// 第 21 波陣亡會上榜：先跳恭喜，關掉後是排行榜，再點開自己那一筆
+// 打到最後一大波陣亡會上榜：先跳恭喜，關掉後是排行榜，再點開自己那一筆
 await page.evaluate(() => { togglePause(); gameState.gameOver = true; showGameOver('died'); });
 await shot('6a-lb-congrats');
 await page.evaluate(() => closeLbCongrats());

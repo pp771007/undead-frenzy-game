@@ -1,6 +1,6 @@
 // 畫面：地板、戰場與疊加層（事件、大軍狂暴、首領血條、畫面外指標、倒數、橫幅）、每一格怎麼畫
 import { getIconImage } from './icons.js';
-import { CONFIG } from './config.js';
+import { CONFIG, stageOf } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq } from './util.js';
 import { CULL_MARGIN, camera, ctx, inView, patternOnce, view } from './view.js';
@@ -293,7 +293,7 @@ function drawCountdown() {
     ctx.scale(scale, scale);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    drawOutlinedText(`第 ${gameState.currentWave + 1} 波`, 0, -64, 20, '#f4ecd8', 700);
+    drawOutlinedText(`第 ${stageOf(gameState.currentWave + 1)} 波`, 0, -64, 20, '#f4ecd8', 700);
     drawOutlinedText(String(n), 0, 0, 96, n === 1 ? '#ff8a65' : '#e9c46a');
     ctx.restore();
 }

@@ -1,6 +1,6 @@
 // 波次：增益狀態圖示、這一局的規則（詛咒加成）、波次事件、出怪佇列與節奏、首領登場鏡頭、波次開始與結束
 import { getIconImage } from './icons.js';
-import { CONFIG, designWave, isStageEnd, stageCount, stageOf } from './config.js';
+import { CONFIG, designWave, isStageEnd, progressOf, stageCount, stageOf } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { randomInRange } from './util.js';
 import { ctx } from './view.js';
@@ -232,7 +232,9 @@ function getNewcomer(wave) {
 
 // 通關前顯示離終點還有多遠；通關後是無盡模式。wave 是段，畫面上講的是大波
 export function waveLabel(wave) {
-    return gameState.endless ? `無盡 ${stageOf(wave)}` : `第 ${stageOf(wave)}/${stageCount()} 波`;
+    // 後面的百分比是這一大波的怪海走到哪（每段 20%），跟結算畫面「第 3 波 60%」同一種講法
+    const pct = gameState.betweenWaves ? '' : ` ${progressOf(wave - 1).pct}%`;
+    return gameState.endless ? `無盡 ${stageOf(wave)}${pct}` : `第 ${stageOf(wave)}/${stageCount()} 波${pct}`;
 }
 
 // 一大波開始：場上清乾淨，第一段怪海開始出

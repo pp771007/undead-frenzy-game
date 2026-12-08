@@ -509,6 +509,13 @@ export function progressOf(cleared) {
     const n = CONFIG.wave.bossEvery;
     return { stage: Math.floor(cleared / n) + 1, pct: Math.round((cleared % n) / n * 100) };
 }
+// 門檻的講法（成就、上榜條件）：「打完第 2 波」「打到第 2 波 60%」。cleared 是打完幾段
+export function clearedText(cleared) {
+    const n = CONFIG.wave.bossEvery;
+    if (cleared % n === 0) return `打完第 ${cleared / n} 波`;
+    const { stage, pct } = progressOf(cleared);
+    return `打到第 ${stage} 波 ${pct}%`;
+}
 export function progressText(cleared) {
     const { stage, pct } = progressOf(cleared);
     return `第 ${stage} 波 ${pct}%`;

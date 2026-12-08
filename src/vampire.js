@@ -165,7 +165,7 @@ Object.assign(BLESSINGS, {
     kinThirst: { school: 'kin', name: '嗜血', max: 4, per: KIN_THIRST, desc: b => `眷屬打倒怪時自己回 ${pct(b.per)} 血` },
     kinBurst: { school: 'kin', name: '殉主', max: 4, per: KIN_BURST.mult, desc: b => bl('kinBurst') ? `殉主的爆炸再 +${b.per} 倍` : `眷屬倒下時炸開，傷害是牠攻擊的 ${b.per} 倍`,
         totalDesc: () => `眷屬倒下時炸開，傷害是牠攻擊的 ${blessVal('kinBurst')} 倍` },
-    vwPack: { school: 'kin', name: '狼伴', max: 4, per: 1, desc: b => `每波開始時多 ${b.per} 隻狼加入眷屬` },
+    vwPack: { school: 'kin', name: '狼伴', max: 4, per: 1, desc: b => `每段怪海開始時多 ${b.per} 隻狼加入眷屬` },
     batPair: { school: 'bats', name: '成雙', max: 2, per: 1, desc: b => `每次補蝙蝠多來 ${b.per} 隻（不超過上限）` },
     batDrain: { school: 'bats', name: '血線', max: 4, per: 0.1, desc: b => `蝙蝠咬到的傷害多 ${pct(b.per)} 順著血線回給你` },
     batCarry: { school: 'bats', name: '叼走', max: 4, per: BAT_CARRY.per, desc: b => bl('batCarry') ? `叼走要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_CARRY.every} 口把小怪叼起來，丟到離你遠一點的地方`,

@@ -13,7 +13,7 @@ import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from '.
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
 import { inView } from './view.js';
 import { distanceSq, formatNumberK, leadPoint, randomInRange } from './util.js';
-import { CONFIG } from './config.js';
+import { CONFIG, clearedText, stageOf } from './config.js';
 import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster, dangerExit } from './bosses.js';
@@ -320,7 +320,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `狂怒時大吼，身邊的怪腿軟 ${warCryTime()} 秒` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
-    aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每波），留 ${pct(b.per)} 血` },
+    aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每段怪海），留 ${pct(b.per)} 血` },
     // 反射盾：怪的遠程變成自己的武器 —— 盾兵越多、站在越前面，彈回去的越多
     reflectShield: { school: 'shieldwall', name: '反射盾', legendary: true, max: 1, per: REFLECT.mult, desc: () => '盾兵擋下的血彈原路彈回去，貫穿路上的怪' },
     // 三百壯士：人少而精推到極端
@@ -419,10 +419,10 @@ CLASSES.warrior = {
         feats: [
             ['veterans', '百戰精兵', `陣型裡同時有 ${WAR_ACHV.veterans} 個百戰老兵`, 60,
                 () => gameState.summons.filter(s => s.isAlive && s instanceof Soldier && s.vet >= WARRIOR.vetKills.length).length >= WAR_ACHV.veterans],
-            ['noLoss', '寸土不讓', `第 ${WAR_ACHV.noLossWave} 波以後，一整波沒有任何士兵陣亡`, 40, () => !!gameState.run.flags.warNoLoss],
+            ['noLoss', '寸土不讓', `第 ${stageOf(WAR_ACHV.noLossWave + 1)} 波以後，一整段怪海沒有任何士兵陣亡`, 40, () => !!gameState.run.flags.warNoLoss],
             ['berserkBoss', '血怒弒王', '狂怒中打倒首領', 40, () => !!gameState.run.flags.warBerserkBoss],
             ['javelin', '投槍如雨', `一次標槍齊射打倒 ${WAR_ACHV.javelinKills} 隻`, 50, () => gameState.run.novaBest >= WAR_ACHV.javelinKills],
-            ['solo', '孤身陷陣', `一個兵都不帶，撐過第 ${WAR_ACHV.soloWave} 波`, 60, () => getSurvivedWaves() >= WAR_ACHV.soloWave && classDef().cards.every(t => schoolPoints(UNIT_TYPES[t].school) === 0)],
+            ['solo', '孤身陷陣', `一個兵都不帶，${clearedText(WAR_ACHV.soloWave)}`, 60, () => getSurvivedWaves() >= WAR_ACHV.soloWave && classDef().cards.every(t => schoolPoints(UNIT_TYPES[t].school) === 0)],
         ],
     },
     heroSpeedMult: () => warState().berserkT > 0 ? WARRIOR.berserkSpeed : warState().exhaustT > 0 ? WARRIOR.exhaustSpeed : 1,

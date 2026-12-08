@@ -11,7 +11,7 @@ import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid } from './spatial.js';
 import { camera, inView, spriteCache, view } from './view.js';
 import { distanceSq, leadPoint, randomInRange } from './util.js';
-import { CONFIG } from './config.js';
+import { CONFIG, stageOf } from './config.js';
 import { updateUI } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster } from './bosses.js';
@@ -270,7 +270,7 @@ CLASSES.elf = {
         win: '風之子', speed: ['御風而行', '流星', '疾風迅雷'],
         feats: [
             ['backKills', '疾風之魂', `移動中射的箭累計打倒 ${ELF_ACHV.backKills} 隻`, 80, () => (stats().elfBackKills || 0) >= ELF_ACHV.backKills],
-            ['moving', '不曾停步', `第 ${ELF_ACHV.movingWave} 波以後，一整波都在移動、沒停下來過`, 40, () => !!gameState.run.flags.elfMoving],
+            ['moving', '不曾停步', `第 ${stageOf(ELF_ACHV.movingWave + 1)} 波以後，一整段怪海都在移動、沒停下來過`, 40, () => !!gameState.run.flags.elfMoving],
             ['rain', '萬箭齊發', `一次箭雨打倒 ${ELF_ACHV.rainKills} 隻`, 50, () => gameState.run.novaBest >= ELF_ACHV.rainKills],
             ['snipe', '百步穿楊', '一箭打倒畫面外的首領', 50, () => !!gameState.run.flags.elfSnipe],
             ['lone', '獨行', '一隻夥伴都不召喚，通關', 100, () => gameState.endless && !gameState.totalSummons.Companion],

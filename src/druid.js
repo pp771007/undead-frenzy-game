@@ -12,7 +12,7 @@ import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
 import { inView, spriteOnce } from './view.js';
 import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
-import { CONFIG } from './config.js';
+import { CONFIG, clearedText } from './config.js';
 import { getSurvivedWaves, updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster, dangerExit } from './bosses.js';
@@ -225,11 +225,11 @@ Object.assign(BLESSINGS, {
     thornBloom: { school: 'wild', name: '刺花', max: 4, per: THORN_BLOOM.per, desc: b => bl('thornBloom') ? `刺花多射 ${b.per} 根刺` : `種子落地開一朵刺花，朝四周射出 ${THORN_BLOOM.base} 根刺`,
         totalDesc: () => `種子落地開一朵刺花，朝四周射出 ${thornBloomCount()} 根刺` },
     seedBounce: { school: 'wild', name: '彈種', max: 4, per: 1, desc: b => `種子落地後再彈向旁邊 ${b.per} 隻怪` },
-    goldenSickle: { school: 'grove', name: '金鐮', legendary: true, max: 1, per: 0.1, desc: b => `每波第 3 階的橡樹結出槲寄生，撿到回 ${pct(b.per)} 血、全軍狂暴` },
+    goldenSickle: { school: 'grove', name: '金鐮', legendary: true, max: 1, per: 0.1, desc: b => `每段怪海第 3 階的橡樹結出槲寄生，撿到回 ${pct(b.per)} 血、全軍狂暴` },
     yggdrasil: { school: 'grove', name: '世界樹', legendary: true, max: 1, per: 1, desc: () => '最老的那棵橡樹不會死：倒下時在你腳邊重新長成樹苗' },
     // 巨石陣：節氣原本整片地圖都吃，這張把它綁在一個位置上，跟德魯伊「選地方打這一仗」同一個方向
     stonehenge: { school: 'grove', name: '巨石陣', legendary: true, max: 1, per: HENGE_MULT, desc: b => `換節氣時在你腳下立起一圈巨石，站在圈裡節氣效果 ×${b.per}` },
-    whiteBull: { school: 'bear', name: '白牛獻祭', legendary: true, max: 1, per: 3, desc: b => `熊倒下時，整片林地這一波長大速度 ×${b.per}` },
+    whiteBull: { school: 'bear', name: '白牛獻祭', legendary: true, max: 1, per: 3, desc: b => `熊倒下時，整片林地這一段怪海長大速度 ×${b.per}` },
     bearQuake: { school: 'bear', name: '震地', legendary: true, max: 1, per: BEAR_SLAM_EVERY, desc: b => `熊每 ${b.per} 秒震地一次，把身邊的怪震飛` },
     // 狼母：狼群要「養大」才有回報，林地上限不再是狼數的天花板
     wolfMother: { school: 'pack', name: '狼母', legendary: true, max: 1, per: 1, desc: () => '狼長到第 3 階時生出一隻小狼，小狼不佔林地' },
@@ -358,7 +358,7 @@ CLASSES.druid = {
             ['bearBoss', '熊王', '化身巨熊時打倒首領', 40, () => !!gameState.run.flags.druidBearBoss],
             ['evergreen', '四季常青', `連續 ${DRUID_ACHV.evergreenWaves} 波沒有任何一棵橡樹倒下`, 50, () => !!gameState.run.flags.druidEvergreen],
             ['kings', '群狼之首', `同時有 ${DRUID_ACHV.kings} 隻狼王`, 50, () => gameState.summons.filter(s => s.isAlive && s.king).length >= DRUID_ACHV.kings],
-            ['loneOak', '孤木', `只靠開局那棵橡樹，撐過第 ${DRUID_ACHV.loneOakWave} 波`, 60, () => getSurvivedWaves() >= DRUID_ACHV.loneOakWave && druidState().planted === 0],
+            ['loneOak', '孤木', `只靠開局那棵橡樹，${clearedText(DRUID_ACHV.loneOakWave)}`, 60, () => getSurvivedWaves() >= DRUID_ACHV.loneOakWave && druidState().planted === 0],
         ],
     },
     ultimate: {

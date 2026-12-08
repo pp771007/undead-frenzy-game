@@ -71,7 +71,7 @@ export const DUO_SCHOOL = 'duo';
 // 通用的那派（經驗收割、牽引、魂震）：每個職業的 schools 都列了它，但它不是職業自己的路線
 export const SOUL_SCHOOL = 'soul';
 // 詛咒疊出來的整局乘數（見 runMods）
-export const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'speedMult', 'eliteMult', 'bossHpMult'];
+export const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'speedMult', 'eliteMult', 'collapseMult'];
 // school：所屬流派（見 SCHOOLS）；全軍都吃的寫 ARMY_SCHOOL，不算進任何流派
 // 亡靈法師一局約 40 次三選一，抽卡不偏向任何流派。每個流派的普通卡加起來約 20 層：只走一條路剛好拿得到最後，
 // 什麼都拿只會每條路都半吊子（專精才有爆發）。每一張都要選下去就看得到變化：數量、體型、範圍、頻率，不只是傷害數字。

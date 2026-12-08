@@ -2,6 +2,7 @@
 import { SaveStore } from './storage.js';
 import { iconHtml } from './icons.js';
 import { CLASSES, META_GLOBAL } from './registry.js';
+import { stageOf } from './config.js';
 import { gameState, meta } from './state.js';
 import { camera } from './view.js';
 import { Sfx } from './sfx.js';
@@ -43,7 +44,7 @@ function peekSave() {
 export function refreshTitle() {
     const save = peekSave();
     uiElements.titleContinueBtn.classList.toggle('hidden', !save);
-    if (save) uiElements.titleContinueBtn.innerHTML = `${iconHtml('play', 'icon btn-icon')}繼續 · 第 ${save.currentWave} 波`;
+    if (save) uiElements.titleContinueBtn.innerHTML = `${iconHtml('play', 'icon btn-icon')}繼續 · 第 ${stageOf(save.currentWave + 1)} 波`;
     uiElements.titleStartBtn.classList.toggle('btn-gold', !save);
     uiElements.titleStartBtn.classList.toggle('btn-green', !!save);
     const curse = Math.min(meta.curseSelected || 0, meta.curseUnlocked || 0);
@@ -116,7 +117,7 @@ export function startNewRun() {
         resetGame(); enterPlaying();
     };
     const save = peekSave();
-    if (save && save.currentWave > 0) showConfirm('開始新的一局？', `第 ${save.currentWave} 波的進度會被覆蓋`, '開始', begin);
+    if (save && save.currentWave > 0) showConfirm('開始新的一局？', `打到第 ${stageOf(save.currentWave + 1)} 波的進度會被覆蓋`, '開始', begin);
     else begin();
 }
 
@@ -317,7 +318,7 @@ function affordableCount(scope) {
 const META_GROUPS = [['power', '變強'], ['tools', '選卡與保命']];
 export function renderMeta() {
     uiElements.metaCrystals.innerHTML = `${iconHtml('gold')}${meta.crystals}`;
-    uiElements.metaEarn.innerHTML = `<span>${iconHtml('skull')}每撐過 1 波 +${CRYSTALS_PER_WAVE}</span><span>${iconHtml('boss')}首領 +${CRYSTALS_PER_BOSS}</span><span>${iconHtml('sack')}竊賊 +${CRYSTALS_PER_THIEF}</span><span>${iconHtml('crown')}通關 +${VICTORY_CRYSTALS}</span>`;
+    uiElements.metaEarn.innerHTML = `<span>${iconHtml('skull')}每打完一段怪海 +${CRYSTALS_PER_WAVE}</span><span>${iconHtml('boss')}首領 +${CRYSTALS_PER_BOSS}</span><span>${iconHtml('sack')}竊賊 +${CRYSTALS_PER_THIEF}</span><span>${iconHtml('crown')}通關 +${VICTORY_CRYSTALS}</span>`;
     uiElements.metaRefundBtn.disabled = metaRefundTotal() <= 0;
     // 一排分頁：通用＋每個職業（頭像＋名字，沒解鎖的上鎖、點不了），只列選中那一組
     const badge = scope => { const n = affordableCount(scope); return n ? `<b class="meta-tab-count">${n}</b>` : ''; };
