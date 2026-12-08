@@ -256,6 +256,7 @@ export const OPTIONAL_ART = {
     boss_colossus: 'boss_colossus.webp',
     boss_plague: 'boss_plague.webp',
     boss_hunter: 'boss_hunter.webp',
+    boss_deathknight: 'boss_deathknight.webp',
     bloater: 'bloater.webp',
     thief: 'thief.webp',
     assassin: 'assassin.webp',

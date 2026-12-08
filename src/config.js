@@ -550,6 +550,17 @@ export function clearedText(cleared) {
     const { stage, pct } = progressOf(cleared);
     return `打到第 ${stage} 波 ${pct}%`;
 }
+// 每套首領行為（招式）的代號 → 它在 CONFIG 裡的設定名。代號是討伐紀錄（gameState.bossKills）和成就的鍵，
+// 一律明寫在這裡：正式建置會把類別名稱壓成一個字母，不能拿類別的 name 當鍵
+export const BOSS_KINDS = {
+    ColossusBoss: 'boss', PlagueBoss: 'plagueBoss', HunterBoss: 'hunterBoss', DragonBoss: 'dragonBoss',
+    BaphometBoss: 'baphometBoss', DeathKnightBoss: 'deathKnightBoss', LichBoss: 'lichBoss',
+};
+export const FINAL_BOSS_ID = 'LichBoss';
+// 首領的外觀：同一套招式（base 是 BOSS_KINDS 的代號）由好幾隻不同的怪來用，每隻只換名字、立繪、代表色。
+// 鍵是那隻首領自己的代號。招式、血量、彈幕都照 base 那套
+export const BOSS_SKINS = {
+};
 export function progressText(cleared) {
     const { stage, pct } = progressOf(cleared);
     return `第 ${stage} 波 ${pct}%`;

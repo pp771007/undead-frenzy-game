@@ -1,5 +1,5 @@
 // 首領：登場、護甲與破防、三階段、地面預警、招式特效，以及五隻首領各自的招式
-import { CONFIG, stageOf, telegraph } from './config.js';
+import { BOSS_KINDS, BOSS_SKINS, CONFIG, FINAL_BOSS_ID, stageOf, telegraph } from './config.js';
 import { devHooks, gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { ctx, inView, view } from './view.js';
@@ -334,7 +334,7 @@ export class BossMonster extends Monster {
     }
     die() {
         super.die();
-        gameState.bossKills[this.constructor.name] = true;
+        gameState.bossKills[BOSS_ID_OF.get(this.constructor)] = true;
         stats().bosses++;
         if (classDef().onBossKill) classDef().onBossKill(this);
         if (gameState.currentWave >= ACHV_BOSS_CHALLENGE_WAVE && worldTime - this.spawnedAt <= ACHV_BLITZ_SECONDS) gameState.run.flags.bossBlitz = true;
@@ -557,7 +557,7 @@ export const COLOSSUS_DUST = '#BCAAA4';
 const COLOSSUS_GLOW = '#BA68C8';
 const COLOSSUS_JUMP = 34;
 export class ColossusBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.boss); }
+    constructor(x, y, waveNumber, config = CONFIG.boss) { super(x, y, waveNumber, config); }
     get auraColor() { return COLOSSUS_GLOW; }
     buildMoves() {
         const M = this.config.moves;
@@ -655,7 +655,7 @@ export class ColossusBoss extends BossMonster {
 
 const PLAGUE_GREEN = '#9CCC65';
 export class PlagueBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.plagueBoss); }
+    constructor(x, y, waveNumber, config = CONFIG.plagueBoss) { super(x, y, waveNumber, config); }
     get auraColor() { return PLAGUE_GREEN; }
     buildMoves() {
         const M = this.config.moves;
@@ -752,7 +752,7 @@ export class PlagueBoss extends BossMonster {
 const HUNTER_SHADOW = '#7E57C2';
 const HUNTER_FADE = 0.3;
 export class HunterBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.hunterBoss); }
+    constructor(x, y, waveNumber, config = CONFIG.hunterBoss) { super(x, y, waveNumber, config); }
     get auraColor() { return HUNTER_SHADOW; }
     buildMoves() {
         const M = this.config.moves;
@@ -832,7 +832,7 @@ export class HunterBoss extends BossMonster {
 
 const DRAGON_FIRE = '#76FF03';
 export class DragonBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.dragonBoss); }
+    constructor(x, y, waveNumber, config = CONFIG.dragonBoss) { super(x, y, waveNumber, config); }
     get auraColor() { return DRAGON_FIRE; }
     buildMoves() {
         const M = this.config.moves;
@@ -888,7 +888,7 @@ export class DragonBoss extends BossMonster {
 const BAPHOMET_FIRE = '#FF5722';
 const BAPHOMET_SIGIL = 'rgba(255, 138, 101, 0.85)';
 export class BaphometBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.baphometBoss); }
+    constructor(x, y, waveNumber, config = CONFIG.baphometBoss) { super(x, y, waveNumber, config); }
     get auraColor() { return BAPHOMET_FIRE; }
     buildMoves() {
         const M = this.config.moves;
@@ -958,7 +958,7 @@ export class BaphometBoss extends BossMonster {
 // 死亡騎士：近身型，一刀一刀有拍子
 const KNIGHT_FROST = '#82B1FF';
 export class DeathKnightBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.deathKnightBoss); }
+    constructor(x, y, waveNumber, config = CONFIG.deathKnightBoss) { super(x, y, waveNumber, config); }
     get auraColor() { return KNIGHT_FROST; }
     buildMoves() {
         const M = this.config.moves;
@@ -1022,18 +1022,6 @@ export class DeathKnightBoss extends BossMonster {
     }
 }
 
-// 前四大波的首領：六種首領每局洗一次順序、前四種各出場一次（gameState.bossOrder，跟著存檔走），所以每局碰到的首領和順序都不一樣。
-// 無盡模式照同一個順序接下去（等級隨波數提高）
-const BOSS_ROTATION = [ColossusBoss, PlagueBoss, HunterBoss, DragonBoss, BaphometBoss, DeathKnightBoss];
-export function getBossClass(wave) {
-    if (!gameState.bossOrder && devHooks.bossOrder) gameState.bossOrder = devHooks.bossOrder;
-    if (!gameState.bossOrder) {
-        const order = BOSS_ROTATION.map((_, i) => i);
-        for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-        gameState.bossOrder = order;
-    }
-    return BOSS_ROTATION[gameState.bossOrder[(bossTierOf(wave) - 1) % gameState.bossOrder.length]];
-}
 // 最終首領：施法型，站在遠處不普攻。前四隻首領的招牌招各借一招（docs/core-design.md）：第二階段多出地裂、毒雨，最終階段再多影襲、流星
 // 借來的招數值照原本那隻（LICH_BORROWED 的 from），函式直接掛到亡靈王身上（見類別後面那段），畫法也一樣：玩家前面學過怎麼躲，這裡一起考
 const LICH_GLOW = '#E040FB';
@@ -1135,7 +1123,41 @@ const CURSE_POOL_DAMAGE_MULT = 0.5;
 for (const [Cls, names] of [[ColossusBoss, ['actFissure', 'spikeLine']], [PlagueBoss, ['actRain', 'swell']], [HunterBoss, ['actCross']], [DragonBoss, ['actMeteors']]]) {
     for (const n of names) LichBoss.prototype[n] = Cls.prototype[n];
 }
-export const BOSS_CONFIG_OF = new Map([[ColossusBoss, () => CONFIG.boss], [PlagueBoss, () => CONFIG.plagueBoss], [HunterBoss, () => CONFIG.hunterBoss], [DragonBoss, () => CONFIG.dragonBoss], [BaphometBoss, () => CONFIG.baphometBoss], [DeathKnightBoss, () => CONFIG.deathKnightBoss], [LichBoss, () => CONFIG.lichBoss]]);
+// 每套行為（BOSS_KINDS 的代號）的類別。這裡的鍵是寫死的字串，建置壓縮不會動到
+const BOSS_CLASSES = { ColossusBoss, PlagueBoss, HunterBoss, DragonBoss, BaphometBoss, DeathKnightBoss, LichBoss };
+export const BOSS_CONFIG_OF = new Map(), BOSS_ID_OF = new Map();
+// 前四大波輪替的首領：每套行為一格，裡面是用這套招式的每一隻（第一隻是原本那隻，其餘是外觀）
+const BOSS_ROSTER = {};
+for (const [id, key] of Object.entries(BOSS_KINDS)) {
+    const Cls = BOSS_CLASSES[id];
+    if (!Cls) throw new Error(`BOSS_KINDS 的 ${id} 在 bosses.js 沒有類別`);
+    BOSS_CONFIG_OF.set(Cls, () => CONFIG[key]);
+    BOSS_ID_OF.set(Cls, id);
+    if (id !== FINAL_BOSS_ID) BOSS_ROSTER[id] = [Cls];
+}
+// 外觀（BOSS_SKINS）：每個外觀是那套行為的子類別，設定接在那套行為的設定後面、只蓋掉外觀欄位，
+// 所以登場、血條、討伐紀錄這些「看類別」的地方都不用知道有外觀這回事
+for (const [id, { base, ...look }] of Object.entries(BOSS_SKINS)) {
+    let config = null;
+    const getConfig = () => config || (config = Object.assign(Object.create(CONFIG[BOSS_KINDS[base]]), look));
+    const Cls = class extends BOSS_CLASSES[base] { constructor(x, y, waveNumber) { super(x, y, waveNumber, getConfig()); } };
+    BOSS_CONFIG_OF.set(Cls, getConfig);
+    BOSS_ID_OF.set(Cls, id);
+    BOSS_ROSTER[base].push(Cls);
+}
+const BOSS_LIST = Object.values(BOSS_ROSTER).flat();
+// 前四大波的首領：每局把幾套行為洗一次順序、每套抽一隻外觀（gameState.bossOrder 存的是 BOSS_LIST 的索引，跟著存檔走），
+// 所以一局裡不會連著遇到同一套招式。無盡模式照同一個順序接下去（等級隨波數提高）
+function shuffled(list) {
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+}
+export function getBossClass(wave) {
+    if (!gameState.bossOrder && devHooks.bossOrder) gameState.bossOrder = devHooks.bossOrder.map(id => BOSS_LIST.findIndex(Cls => BOSS_ID_OF.get(Cls) === id));
+    if (!gameState.bossOrder) gameState.bossOrder = shuffled(Object.values(BOSS_ROSTER)).map(skins => BOSS_LIST.indexOf(skins[Math.floor(Math.random() * skins.length)]));
+    return BOSS_LIST[gameState.bossOrder[(bossTierOf(wave) - 1) % gameState.bossOrder.length]];
+}
 
 export const BOSS_ROAR_COLORS = { fill: '206, 147, 216', stroke: '243, 229, 245' };
 export function startBossIntro(boss) {
