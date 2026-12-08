@@ -102,8 +102,9 @@ const BLADE_SCREEN_PER = 1;
 const BLADE_FLING = { every: 1, per: 1, mult: 2, speed: 380, range: 170, pierce: 2 };
 // 餘刃：你移動時，旋風每離開上一圈殘影 gap 倍半徑，就在原地留下一圈一樣大的殘影刀光，撐 time 秒（每張多 per 秒）；
 // 殘影跟旋風同一個節拍割圈裡的怪（旋風一刀的 share 倍，吃那隻身上的刀痕、不再疊）。站著不動不會留：不然等於旋風傷害加倍。
-// 撐得越久，身後同時轉著的殘影越多：繞著大怪貼身轉時每一圈都罩得到牠 —— 這張是刀舞打首領的成長（專心才疊得到 5 張）
-const BLADE_ECHO = { time: 0.6, per: 1, gap: 0.6, share: 1, alpha: 0.55, fade: 0.3, trail: 6 };
+// 殘影每秒飄 drift 格追向 seek 內最近的怪，飄到中心離牠 stop 倍半徑內就停：首領一邊追你一邊出招，留在原地的殘影一下就罩不到牠
+// （量過：撐 4.6 秒的殘影平均只疊兩圈在首領身上）。撐得越久，同時追著同一隻割的殘影越多 —— 這張是刀舞打首領的成長（專心才疊得到 5 張）
+const BLADE_ECHO = { time: 0.6, per: 1, gap: 0.6, share: 1, alpha: 0.55, fade: 0.3, trail: 6, drift: 90, seek: 180, stop: 0.35 };
 function bladeEchoTime() { return BLADE_ECHO.time + Math.max(0, bl('bladeEcho') - 1) * BLADE_ECHO.per; }
 // 千刃（傳說）：刀痕疊滿的怪炸開，刀痕化成一圈飛刀（每層一把，每把是旋風一刀的 mult 倍）
 const THOUSAND = { mult: 1.5, speed: 420, range: 140, pierce: 2 };
@@ -171,7 +172,7 @@ Object.assign(BLESSINGS, {
     bladeDrink: { school: 'bladedance', name: '飲刃', max: 3, per: 0.004, desc: b => bl('bladeDrink') ? `再多回 ${pct(b.per)} 血` : `旋風每割倒一隻怪，回 ${pct(b.per)} 血` },
     bladeReach: { school: 'bladedance', name: '迴旋', max: 4, per: 0.1, desc: b => `旋風範圍 +${pct(b.per)}` },
     // 餘刃：鑽過怪群的路上留下一串還在轉的刀光（刀舞＝鑽進怪群，穿過去再回頭）
-    bladeEcho: { school: 'bladedance', name: '餘刃', max: 5, per: BLADE_ECHO.per, desc: b => bl('bladeEcho') ? `殘影多撐 ${b.per} 秒` : `你移動時，旋風在走過的地方留下殘影刀光（${BLADE_ECHO.time} 秒），繼續割怪`,
+    bladeEcho: { school: 'bladedance', name: '餘刃', max: 5, per: BLADE_ECHO.per, desc: b => bl('bladeEcho') ? `殘影多撐 ${b.per} 秒` : `你移動時，旋風在走過的地方留下殘影刀光（${BLADE_ECHO.time} 秒），飄向最近的怪繼續割`,
         totalDesc: () => `旋風的殘影撐 ${bladeEchoTime()} 秒` },
     bladeFling: { school: 'bladedance', name: '飛旋', max: 5, per: BLADE_FLING.per, desc: b => bl('bladeFling') ? `多甩 ${b.per} 把` : `旋風每轉一圈往外甩出 ${b.per} 把飛刀（貫穿）`,
         totalDesc: () => `旋風每轉一圈甩出 ${blessVal('bladeFling')} 把飛刀` },
@@ -705,7 +706,7 @@ function updateBlade(dt, p) {
     }
     for (let i = r.cuts.length - 1; i >= 0; i--) { r.cuts[i].life -= dt; if (r.cuts[i].life <= 0) r.cuts.splice(i, 1); }
     if (bl('bladeEcho')) dropBladeEcho(p, r);
-    for (const o of r.echoes) { o.t -= dt; o.spin += dt * BLADE_SPIN.base; }
+    for (const o of r.echoes) { o.t -= dt; o.spin += dt * BLADE_SPIN.base; driftEcho(o, dt); }
     if (r.echoes.length) r.echoes = r.echoes.filter(o => o.t > 0);
     r.bladeT -= dt;
     if (r.bladeT <= 0) { r.bladeT = BLADE.tick; bladeCut(p, r); echoCut(r); }
@@ -741,6 +742,15 @@ function dropBladeEcho(p, r) {
     r.echoAt = { x: p.pos.x, y: p.pos.y };
     const life = bladeEchoTime();
     r.echoes.push({ x: p.pos.x, y: p.pos.y, R: r.bladeR, t: life, life, spin: r.bladeSpin });
+}
+function driftEcho(o, dt) {
+    const E = BLADE_ECHO;
+    if (!o.m || !o.m.isAlive || o.m.stealthed) o.m = monsterGrid.nearest(o, E.seek);
+    if (!o.m || o.m.stealthed) return;
+    const dx = o.m.pos.x - o.x, dy = o.m.pos.y - o.y, d = Math.hypot(dx, dy);
+    if (d <= o.R * E.stop) return;
+    const step = Math.min(d - o.R * E.stop, E.drift * dt);
+    o.x += dx / d * step; o.y += dy / d * step;
 }
 function echoCut(r) {
     if (!r.echoes.length) return;
