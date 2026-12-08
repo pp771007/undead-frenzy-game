@@ -373,7 +373,7 @@ export const CONFIG = {
     // 死亡騎士：近身型，一刀一刀有拍子。考的是「看刀的方向和距離」：三連斬繞到側面、劍圍要貼上去、衝鋒往旁邊閃
     deathKnightBoss: {
         type: 'Boss', name: '死亡騎士', baseHealth: 600, baseAttack: 30, radius: 22,
-        imageName: 'armored_melee', art: 'boss_deathknight', imgScaleMultiplier: 4.5, artScale: 5, tint: '#283593', tintStrength: 0.6,
+        imageName: 'armored_melee', art: 'boss_deathknight', imgScaleMultiplier: 4.5, artScale: 6.2, tint: '#283593', tintStrength: 0.6,
         attackRange: 30, attackSpeed: 0.8, moveSpeed: 46, color: '#283593',
         soulDrop: 50, waveSpeedIncreaseFactor: 0.005, slowResist: 0.5,
         moveGap: 0.8,
@@ -560,6 +560,7 @@ export const FINAL_BOSS_ID = 'LichBoss';
 // 首領的外觀：同一套招式（base 是 BOSS_KINDS 的代號）由好幾隻不同的怪來用，每隻只換名字、立繪、代表色。
 // 鍵是那隻首領自己的代號。招式、血量、彈幕都照 base 那套
 export const BOSS_SKINS = {
+    StitchedBoss: { base: 'ColossusBoss', name: '縫合巨人', art: 'boss_stitched', artScale: 5, color: '#7CB342' },
 };
 export function progressText(cleared) {
     const { stage, pct } = progressOf(cleared);
