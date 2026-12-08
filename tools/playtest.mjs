@@ -138,6 +138,10 @@ console.log('META', JSON.stringify(await page.evaluate(() => ({ ...meta.upgrades
 // BAN=流派 id 或祝福 id（逗號分隔）：這個流派的卡（含稀有、傳說、牽涉它的雙流派）或這張卡整局都不出。量「亂選能過是不是靠某一派、某一張在撐」
 // BOSSES=BaphometBoss,DeathKnightBoss,ColossusBoss,PlagueBoss：指定這一局首領的順序（src/config.js 的 BOSS_KINDS、BOSS_SKINS 的代號）
 if (process.env.BOSSES) await page.evaluate((order) => { devHooks.bossOrder = order; }, process.env.BOSSES.split(','));
+// THROW=3 或 2,4：這幾隻首領（第幾大波的）故意走出平台輸掉、不拿獎勵。量「少拿一張核心祝福還過不過得了」（docs/core-design.md 第 4 條）：
+// 只看自然輸掉的局會跟流派強弱混在一起（強的流派根本不輸首領、輸的都是本來就弱的局）
+const THROW = (process.env.THROW || '').split(',').filter(Boolean).map(Number);
+await page.evaluate((list) => { window.__botThrow = list; }, THROW);
 if (process.env.BAN) await page.evaluate((bans) => {
     for (const ban of bans.split(',')) gameState.banished.push(...Object.keys(BLESSINGS).filter(id => id === ban || BLESSINGS[id].school === ban || (BLESSINGS[id].duo || []).includes(ban)));
 }, process.env.BAN);
@@ -699,7 +703,8 @@ await page.evaluate(() => {
                     if (duel && !duel.result) {
                         const ex = p.pos.x - duel.cx, ey = p.pos.y - duel.cy, ed = Math.hypot(ex, ey) || 1;
                         const safe = Math.max(0, duel.r - BOT_ARENA_MARGIN);
-                        if (ed > safe) {
+                        if (window.__botThrow.includes(Math.ceil(gameState.currentWave / CONFIG.wave.bossEvery))) { hx = ed > 1 ? ex / ed : 1; hy = ed > 1 ? ey / ed : 0; }
+                        else if (ed > safe) {
                             const m0 = Math.hypot(hx, hy) || 1, pull = Math.min(3, (ed - safe) / BOT_ARENA_MARGIN * 3);
                             hx = hx / m0 - ex / ed * pull; hy = hy / m0 - ey / ed * pull;
                         }
@@ -825,7 +830,7 @@ if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
 console.log('DUELS', out.duels.join(' '));
 if (out.bossEnd) console.log('BOSSEND', `wave=${out.bossEnd.wave} bt=${out.bossEnd.bt} bhp=${r.won ? 0 : out.bossEnd.bhp}`);
 if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
-console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden}`);
+console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden} throw=${THROW.join(',') || '-'}`);
 console.log('BUILD', out.build);
 if (!r.won) console.log('BURST', out.burst, JSON.stringify(out.lastHits));
 console.log('HURT', JSON.stringify(out.hurt), 'blocks', out.blocks);

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 平衡量測（docs/balance.md 第六節）：固定種子跑一批自動遊玩，跑完印每個條件的結果。
 #   CLS=rogue WHY='…' bash tools/bal.sh <tag> <每個條件幾局> <條件...>
-# 條件：m<局外>:<派>（m1:venomschool、m0:skel、m0.5:pack）| random（局外點滿亂選）| still（站著不動）| zero（局外不點、不指定派）
+# 條件：m<局外>:<派>（m1:venomschool、m0:skel、m0.5:pack）| m<局外>:<派>/t<第幾隻>（那隻首領故意輸掉、不拿獎勵，m1:phalanx/t3）
+#       | random（局外點滿亂選）| still（站著不動）| zero（局外不點、不指定派）
 #       | ban:<派或卡>（亂選、那一派／那張不出）| x<局外>/<局外項目>/<等級>/<派>（只把某一項局外設成某級）
 # 第 i 局的種子 = (i + SEEDOFF) × 7919：程式沒改、種子沒換，重跑會得到一模一樣的結果
 # 環境變數：CLS（職業，必填）、WHY（必填）、CLAUSE（必填，見下）、PORT（預設 8765）、PAR（同時幾局，最多 3）、SEEDOFF、HOLDOUT、PICKOV、BANOV
@@ -32,8 +33,9 @@ echo "${SEED_KIND}（SEEDOFF=${SEEDOFF:-0}）" > "$OUT/seed.txt"
 jobs=()
 for c in "$@"; do for i in $(seq 1 "$RUNS"); do jobs+=("$c#$i"); done; done
 runone() {
-  local c=${1%#*} i=${1#*#} meta=max pick=smart focus= policy=human ban= mset=
+  local c=${1%#*} i=${1#*#} meta=max pick=smart focus= policy=human ban= mset= throw=
   case $c in
+    m*:*/t*) meta=${c%%:*}; meta=${meta#m}; focus=${c#*:}; throw=${focus#*/t}; focus=${focus%%/*};;
     m*:*) meta=${c%%:*}; meta=${meta#m}; focus=${c#*:};;
     x*) IFS=/ read -r meta mid mlv focus <<< "${c#x}"; mset="$mid:$mlv";;
     ban:*) ban=${c#ban:}; pick=random;;
@@ -44,7 +46,7 @@ runone() {
   esac
   [ -n "${PICKOV:-}" ] && pick=$PICKOV
   [ -n "${BANOV:-}" ] && ban=$BANOV
-  SEED=$(((i + ${SEEDOFF:-0}) * 7919)) META_SET=$mset BAN=$ban META=$meta PICK=$pick FOCUS=$focus \
+  SEED=$(((i + ${SEEDOFF:-0}) * 7919)) META_SET=$mset BAN=$ban META=$meta PICK=$pick FOCUS=$focus THROW=$throw \
     node "$ROOT/tools/playtest.mjs" "http://localhost:${PORT:-8765}/" $policy "$c#$i" "$CLS" > "$OUT/$(echo "$c" | tr ':/' '__')_$i.log" 2>&1
 }
 for j in "${jobs[@]}"; do
