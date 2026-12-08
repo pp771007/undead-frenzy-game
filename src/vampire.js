@@ -25,7 +25,7 @@ import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, summonCap, unitStacks } from './blessings.js';
-import { META_SUMMON_HP, classMeta, heroHpScale, stats } from './meta.js';
+import { META_SUMMON_HP, classMeta, heroHpScale, heroStrike, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -249,7 +249,7 @@ CLASSES.vampire = {
         kinRate: { icon: 'kinRate', name: '轉化機率', max: 4, per: 0.02, costBase: 35, desc: m => `轉化機率 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
         sunWard: { icon: 'sunWard', name: '白天曬傷', max: 4, per: 0.12, costBase: 25, desc: m => `白天曬傷 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
     },
-    hero: { imageName: 'vampire', baseHealth: VAMPIRE.baseHealth, moveSpeed: VAMPIRE.moveSpeed },
+    hero: { imageName: 'vampire', baseHealth: VAMPIRE.baseHealth, moveSpeed: VAMPIRE.moveSpeed, mightPer: 1.6 },
     currency: { icon: 'blood', glow: [124, 77, 255] },
     attack: (p, dt) => vampAttack(p, dt),
     update: (dt) => vampUpdate(dt),
@@ -374,7 +374,7 @@ function longNightKill(m) {
     v.cycle = Math.max(VAMPIRE.dayTime, v.cycle - blessVal('longNight'));
     if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - 8, LONG_NIGHT.color, 3, 40, 0.4, 2);
 }
-function bladeDamage() { return VAMPIRE.blade.damage * heroNightMult(); }
+function bladeDamage() { return heroStrike(VAMPIRE.blade.damage) * heroNightMult(); }
 function convertChance() {
     return (VAMPIRE.convertChance + classMeta('kinRate')) * (vampState().night ? VAMPIRE.nightConvert : 1);
 }

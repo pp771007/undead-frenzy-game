@@ -23,7 +23,7 @@ import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
-import { META_SUMMON_HP, classMeta, stats } from './meta.js';
+import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -275,7 +275,7 @@ CLASSES.druid = {
         summonHp: META_SUMMON_HP,
         bearTime: { icon: 'bearTime', name: '巨熊化身時間', max: 3, per: 1, costBase: 35, desc: m => `巨熊化身 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
     },
-    hero: { imageName: 'druid', baseHealth: DRUID.baseHealth, moveSpeed: DRUID.moveSpeed },
+    hero: { imageName: 'druid', baseHealth: DRUID.baseHealth, moveSpeed: DRUID.moveSpeed, mightPer: 0.8 },
     attack: (p, dt) => druidAttack(p, dt),
     update: (dt) => druidUpdate(dt),
     reset: () => { gameState.druid = newDruidState(); },
@@ -532,7 +532,7 @@ function druidUpdate(dt) {
 }
 
 // ---------- 普攻：荊棘種子；化身時改成拍擊 ----------
-function seedDamage() { return DRUID.seed.damage; }
+function seedDamage() { return heroStrike(DRUID.seed.damage); }
 function seedRadius() { return DRUID.seed.radius; }
 const seedTargets = [];
 function druidAttack(p, dt) {

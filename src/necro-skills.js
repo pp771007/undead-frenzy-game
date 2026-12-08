@@ -14,7 +14,7 @@ import { SkeletonWarrior, Wraith, castSoulVolley } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
 import { EYE_BURN, eyeBurnTime, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
-import { novaRadius } from './meta.js';
+import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
 import { TimedEffect } from './effects.js';
@@ -508,7 +508,7 @@ function soulSplit(m) {
     for (let i = 0; i < Math.min(RES_SOUL_SPLIT, near.length); i++) fireSoulBolt(m.pos, near[i], RES_SOUL_SPLIT_SHARE);
     spawnParticles(m.pos.x, m.pos.y, SOUL_BOLT_GLOW, 6, 80, 0.3, 2);
 }
-export function mageBoltDamage() { return CONFIG.player.boltDamage; }
+export function mageBoltDamage() { return heroStrike(CONFIG.player.boltDamage); }
 export function mageBoltRange() { return CONFIG.player.boltRange; }
 // 傳說「噬魂」：魂彈打中一隻，法師回一點血
 function soulLeechHeal() {

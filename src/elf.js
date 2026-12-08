@@ -22,7 +22,7 @@ import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp } from './blessings.js';
-import { META_SUMMON_HP, classMeta, stats } from './meta.js';
+import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -234,7 +234,7 @@ CLASSES.elf = {
         stride: { icon: 'stride', name: '移速', max: 5, per: 0.04, costBase: 30, desc: m => `你的移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
         trapCount: { icon: 'trapCount', name: '捕獸夾數量', max: 3, per: 1, costBase: 40, desc: m => `每次停下來多放 ${m.per} 個捕獸夾`, total: (m, lv) => `+${m.per * lv}` },
     },
-    hero: { imageName: 'elf_archer', baseHealth: ELF.baseHealth, moveSpeed: ELF.moveSpeed },
+    hero: { imageName: 'elf_archer', baseHealth: ELF.baseHealth, moveSpeed: ELF.moveSpeed, mightPer: 1.5 },
     attack: (p, dt) => elfShoot(p, dt),
     update: (dt) => elfUpdate(dt),
     reset: () => { gameState.elf = newElfState(); },
@@ -363,7 +363,7 @@ function updateWindTrail(e, p, moving, dt) {
     if (moving && (e.trailDrop -= dt) <= 0) { e.trailDrop = W.drop; tr.push({ x: p.pos.x, y: p.pos.y + p.imageHeight * 0.35, t: windTrailTime(), life: windTrailTime() }); }
     if ((e.trailTick -= dt) > 0 || !tr.length) return;
     e.trailTick = W.tick;
-    const hit = new Set(), dmg = ELF.bow.damage * W.share;
+    const hit = new Set(), dmg = heroStrike(ELF.bow.damage) * W.share;
     for (const o of tr) monsterGrid.forEachInRadius(o, W.hit + 20, m => {
         if (hit.has(m) || !m.isAlive || isFlying(m) || distanceSq(m.pos, o) > (W.hit + m.radius) ** 2) return;
         hit.add(m);
@@ -434,7 +434,7 @@ function fireArrow(x, y, target, run) {
     const e = elfState();
     const wind = run && bl('windArrow') > 0 && ++e.windN % WIND_ARROW.every === 0;
     const pierce = run && rareLv('windrunner') >= 1 ? Infinity : 0;
-    const dmg = ELF.bow.damage * (wind ? 1 + blessVal('windArrow') : 1);
+    const dmg = heroStrike(ELF.bow.damage) * (wind ? 1 + blessVal('windArrow') : 1);
     const a = new Arrow(x, y, dir, target, dmg, pierce, run, run && bl('thunderArrow') > 0, bl('windBow') && run, run && bl('noReturn') ? BLESSINGS.noReturn.per : 0);
     a.wind = wind;
     gameState.visualEffects.push(a);

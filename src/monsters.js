@@ -17,7 +17,7 @@ import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_A
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
-import { CRYSTALS_PER_THIEF, MONSTER_ATK_MULT, MONSTER_ATK_PIVOT, MONSTER_ATK_RAMP, MONSTER_HP_MULT, MONSTER_HP_PIVOT, MONSTER_HP_RAMP, atkDamp, hpDamp, lateRamp, metaMult, monsterRamp, stats } from './meta.js';
+import { CRYSTALS_PER_THIEF, MONSTER_ATK_MULT, MONSTER_ATK_PIVOT, MONSTER_ATK_RAMP, MONSTER_HP_MULT, MONSTER_HP_PIVOT, MONSTER_HP_RAMP, atkDamp, hpDamp, lateRamp, monsterRamp, stats } from './meta.js';
 import { DeathFadeEffect, ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getAffixOrbSprite, getEmberSprite, getGlowSprite } from './sprites.js';
@@ -352,7 +352,7 @@ export class Monster extends GameObject {
     }
 
     // 我方打出 amount 時這隻怪實際扣多少（takeDamage 用；首領要先知道會不會打穿階段門檻也用這個）
-    dealtDamage(amount, cut = shieldWallCut(this)) { return amount * metaMult('might') * (1 - cut); }
+    dealtDamage(amount, cut = shieldWallCut(this)) { return amount * (1 - cut); }
     takeDamage(amount) {
         if (!this.isAlive) return;
         // 打在怪身上的傷害都是我方造成的：局外的「全軍傷害」與骨盾衛兵的盾陣都在這裡統一算，主角、召喚物、大招、反傷都算

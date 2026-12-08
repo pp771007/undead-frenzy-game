@@ -76,7 +76,7 @@ Object.assign(CLASSES, {
         onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); },
         update: dt => updateNecroEffects(dt),
         reset: () => clearNecroEffects(),
-        hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed },
+        hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed, mightPer: 0.4 },
         attack: (p, dt) => { p.shootBolt(dt); updateBoneWard(p, dt); },
         blockHeroHit: p => blockWithBoneWard(p),
         drawHeroUnder: (ctx, p) => { drawBoneWardOrbit(ctx, p); drawBoneWard(ctx, p, false); },
