@@ -98,9 +98,10 @@ const MAD_TIME = 3, MAD_COOLDOWN = 2, MAD_STACKS = 4;
 
 // ---------- 刀舞（鑽進怪群） ----------
 // 旋風：每 tick 秒割一下半徑內的怪。半徑 r0 + grow × √(身邊 sense 內的怪數)：怪越多圈越大。用開根號、不設上限（上限玩家看不到）
-// 刀痕：同一隻每被割一下疊一層（上限 scarCap，刀舞每張再 +1），每層多 scarPer 的傷害；沒被割每 fade 秒退一層，
+// 刀痕：同一隻每被割一下疊一層（上限 scarCap，局外「刀痕層數」再加），每層多 scarPer 的傷害；沒被割每 fade 秒退一層，
 // 不是一離開就歸零：閃開首領的大招再貼回去，刀痕接著疊
-const BLADE = { tick: 0.25, damage: 4.8, r0: 48, grow: 11, sense: 110, scarCap: 4, scarPer: 0.2, fade: 0.6 };
+// damage、scarPer 的份量：整派 20 張在第 4 大波就拿得滿，之後怪的血量還要再漲三成，旋風一刀是飛旋、餘刃、千刃、風暴眼共用的底
+const BLADE = { tick: 0.25, damage: 7, r0: 48, grow: 11, sense: 110, scarCap: 4, scarPer: 0.3, fade: 0.6 };
 // 刀暴（稀有）：身邊同時有 at 隻以上的怪，旋風傷害 ×mult、刀光換成金色
 const BLADE_STORM = { at: 8, mult: 2 };
 // 刀幕：旋風每秒最多擋下 per 次攻擊（每張多 per 次）：碰到旋風的敵方子彈、旋風裡的怪咬過來的那一下都算
@@ -113,8 +114,9 @@ const BLADE_FLING = { every: 1, per: 1, mult: 2, speed: 380, range: 170, pierce:
 // （量過：撐 4.6 秒的殘影平均只疊兩圈在首領身上）。撐得越久，同時追著同一隻割的殘影越多 —— 這張是刀舞打首領的成長（專心才疊得到 5 張）
 const BLADE_ECHO = { time: 0.6, per: 1, gap: 0.6, share: 1, alpha: 0.55, fade: 0.3, trail: 6, drift: 90, seek: 180, stop: 0.35 };
 function bladeEchoTime() { return BLADE_ECHO.time + Math.max(0, bl('bladeEcho') - 1) * BLADE_ECHO.per; }
-// 千刃（傳說）：刀痕疊滿的怪炸開，刀痕化成一圈飛刀（每層一把，每把是旋風一刀的 mult 倍）
-const THOUSAND = { mult: 1.5, speed: 420, range: 140, pierce: 2 };
+// 千刃（傳說）：刀痕疊滿的怪炸開，刀痕化成一圈飛刀（每層一把，每把是旋風一刀的 mult 倍）；刀痕留著，滿著的怪每 again 秒再炸一次。
+// 炸完把刀痕清掉的話，單挑首領時刀痕永遠在半滿，拿了這張傳說打首領反而變慢
+const THOUSAND = { mult: 1.5, speed: 420, range: 140, pierce: 2, again: 2 };
 // 風暴眼（傳說）：每 every 秒旋風往外炸開一次，半徑是旋風的 reach 倍：推開身邊的怪、割一刀 mult 倍
 const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 
@@ -139,14 +141,20 @@ const SPLIT_DART = { split: 2, mult: 0.7, range: 160 };
 
 // ---------- 鎖鐮（勾住大怪，拉開距離） ----------
 // 招式：冷卻 cooldown 秒，鐮刀甩向 reach 內的目標（沒有就精英、會幫別人的怪、血最多的），勾住了鐵鏈連到刺客手上，直到牠倒下或拉斷。
-// 鏈子越長越痛：每 tick 秒割一次碰到鏈子的怪（半寬 width），被勾的那隻挨 hookMult 倍；傷害 × (距離 ÷ 鏈長 length)，貼著牠打幾乎沒傷害。
-// 拉得比鏈長遠：小怪被拖著走（主角的位置只有玩家能動，動的是怪）；首領拖不動，超過鏈長 snap 倍就拉斷收回
-const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 4.5, hookMult: 1.5, width: 9, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
+// 鏈子越長越痛：鏈子（半寬 width）一碰到怪就割一下，同一條鏈同一隻怪 tick 秒內不割第二下；被勾的那隻每 tick 秒挨 hookMult 倍；
+// 傷害 × (距離 ÷ 鏈長 length)，貼著牠打幾乎沒傷害。
+// 被勾住的小怪釘在原地（咬得到的照咬）：鏈子拉多長完全看玩家怎麼走。牠照常走向主角的話，主角只比怪快一點，
+// 鏈子幾乎永遠是鬆的（量過：三張抖鏈整個第 2 大波一次都沒抖），「越長越痛」變成玩家管不到的條件
+// 拉得比鏈長遠：小怪被拖著走（主角的位置只有玩家能動，動的是怪）；首領釘不住也拖不動，超過鏈長 snap 倍就拉斷收回
+// damage 的份量：拉直的鏈子掃過去，第 1 大波的小怪兩下倒；之後靠多幾條鏈、抖鏈、收鐮跟上怪的血量
+const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 10, hookMult: 1.5, width: 9, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
 // 奪命鐮（傳說）：甩出鐮刀時先繞刺客轉一整圈（time 秒），圈裡的怪各挨一刀 mult 倍
 const REAPER = { time: 0.35, mult: 3 };
 // 抖鏈：鐵鏈拉到 taut 成以上時每 every 秒抖一下，一道波從手上沿著鏈子衝到鐮刀（speed），碰到鏈子的怪挨 per 倍（每張多 per 倍，
 // 一樣乘「拉出去多長」），被往鏈子兩邊彈開；被勾的那隻挨 hookMult 倍。換掉「重鐮」（鎖鐮傷害 +%）
-const CHAIN_WAVE = { every: 1.5, per: 3, taut: 0.75, speed: 700, push: 170, hump: 13, len: 30 };
+const CHAIN_WAVE = { every: 1.5, per: 4, taut: 0.75, speed: 700, push: 170, hump: 13, len: 30 };
+// 絆鏈：碰到鐵鏈的怪被絆住，time 秒內慢 per（每張多 per），腳邊纏著一截鏈子
+const CHAIN_TRIP = { per: 0.2, time: 0.8 };
 // 流星錘（傳說）：勾住的小怪被甩起來繞著刺客轉（每秒 spin 弧度、半徑是鏈長的 reach 倍），撞到的怪挨 mult 倍、同一隻 cd 秒一次
 const FLAIL = { spin: 4, reach: 0.6, mult: 2, cd: 0.5, hit: 22 };
 
@@ -162,7 +170,7 @@ Object.assign(SCHOOLS, {
     kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5', rareFx: [{ name: '迴旋鐮', desc: '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' }] },
 });
 // 每派五張卡的上限合計 SCHOOL_SLOTS（blessings.js，開頁面時檢查）。
-// 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、拖行緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心、絞殺疊太多只剩秒殺），核心傷害卡、數量型的補足
+// 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、絆鏈緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心、絞殺疊太多只剩秒殺），核心傷害卡、數量型的補足
 Object.assign(BLESSINGS, {
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
     venomKnife: { school: 'venomschool', name: '淬毒', max: 4, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
@@ -197,14 +205,14 @@ Object.assign(BLESSINGS, {
     sleeveRetort: { school: 'sleevebow', name: '暗箭', max: 3, per: SLEEVE_RETORT.per, desc: b => bl('sleeveRetort') ? `多射 ${b.per} 支` : `被打中時，袖裡彈出 ${b.per} 支箭射向打你的怪`,
         totalDesc: () => `被打中時回射 ${blessVal('sleeveRetort')} 支袖箭` },
     // ---- 鎖鐮：勾住大怪拉開距離（招式卡是鎖鐮） ----
-    chainSlow: { school: 'kusarigama', name: '拖行', max: 3, per: 0.15, desc: b => `被勾住的怪變慢 ${pct(b.per)}` },
+    chainTrip: { school: 'kusarigama', name: '絆鏈', max: 3, per: CHAIN_TRIP.per, desc: b => bl('chainTrip') ? `絆住的怪再慢 ${pct(b.per)}` : `碰到鐵鏈的怪被絆住，變慢 ${pct(b.per)}` },
     // 抖鏈：跑遠把鏈子拉直，鏈子自己會甩（鎖鐮＝勾住大怪、拉開距離）
     chainWave: { school: 'kusarigama', name: '抖鏈', max: 5, per: CHAIN_WAVE.per, desc: b => bl('chainWave') ? `抖鏈多 ${b.per} 倍` : `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，波沿著鏈子衝出去，碰到的怪挨 ${b.per} 倍、被彈開`,
         totalDesc: () => `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，${blessVal('chainWave')} 倍` },
-    chainTwin: { school: 'kusarigama', name: '雙鐮', max: 4, per: 1, desc: b => bl('chainTwin') ? `再多 ${b.per} 把鐮刀` : `多一把鐮刀：同時甩出 ${1 + b.per} 把，沒別的怪就勾同一隻`,
+    chainTwin: { school: 'kusarigama', name: '雙鐮', max: 4, per: 1, desc: b => bl('chainTwin') ? `再多 ${b.per} 把鐮刀` : `多一把鐮刀：同時甩出 ${1 + b.per} 把，大怪、小怪輪流勾`,
         totalDesc: () => `同時甩出 ${hookSlots()} 把鐮刀` },
-    chainReturn: { school: 'kusarigama', name: '收鐮', max: 5, per: 2, desc: b => bl('chainReturn') ? `收鐮多 ${b.per} 倍` : `被勾的怪倒下時，鐮刀飛回手上的路上割一刀 ${b.per} 倍`,
-        totalDesc: () => `鐮刀飛回的路上割一刀 ${blessVal('chainReturn')} 倍` },
+    chainReturn: { school: 'kusarigama', name: '收鐮', max: 5, per: 2, desc: b => bl('chainReturn') ? `收鐮多 ${b.per} 倍` : `被勾的怪倒下時，鐮刀飛走的路上割一刀 ${b.per} 倍`,
+        totalDesc: () => `鐮刀飛走的路上割一刀 ${blessVal('chainReturn')} 倍` },
     chainStrangle: { school: 'kusarigama', name: '絞殺', max: 3, per: 0.05, desc: b => bl('chainStrangle') ? `絞殺門檻 +${pct(b.per)}` : `被勾住的怪血量低於 ${pct(b.per)} 時，鐵鏈收緊絞死牠`,
         totalDesc: () => `被勾住的怪血量低於 ${pct(blessVal('chainStrangle'))} 時絞死` },
     // ---- 傳說 ----
@@ -212,7 +220,7 @@ Object.assign(BLESSINGS, {
     madVenom: { school: 'venomschool', name: '迷魂毒', legendary: true, max: 1, per: MAD_TIME, desc: b => `毒疊到 ${MAD_STACKS} 層的怪發瘋 ${b.per} 秒，改打身邊的怪` },
     // 畫地為牢：繞圈的走法推到底 —— 毒跡把怪群圈起來，圈裡整片毒滿、定住
     cage: { school: 'venomschool', name: '畫地為牢', legendary: true, max: 1, per: CAGE.root, desc: () => '毒跡繞成一圈時，圈裡的怪毒疊滿、定住' },
-    thousandBlades: { school: 'bladedance', name: '千刃', legendary: true, max: 1, per: 1, desc: () => '刀痕疊滿的怪炸開，每層刀痕化成一把飛刀射向身邊的怪' },
+    thousandBlades: { school: 'bladedance', name: '千刃', legendary: true, max: 1, per: 1, desc: () => `刀痕疊滿的怪每 ${THOUSAND.again} 秒炸出一圈飛刀，每層一把` },
     stormEye: { school: 'bladedance', name: '風暴眼', legendary: true, max: 1, per: STORM_EYE.mult, desc: b => `每 ${STORM_EYE.every} 秒旋風往外炸開一次：推開身邊的怪、割一刀 ${b.per} 倍` },
     homingDarts: { school: 'sleevebow', name: '追魂', legendary: true, max: 1, per: 1, desc: () => '袖箭飛出去會轉彎，追向最近的怪' },
     splitDarts: { school: 'sleevebow', name: '連環', legendary: true, max: 1, per: SPLIT_DART.split, desc: b => `袖箭打倒怪時分裂成 ${b.per} 支，射向身邊的怪` },
@@ -278,7 +286,7 @@ CLASSES.rogue = {
         ],
     },
     ultimate: {
-        name: '鎖鐮', icon: 'kusarigama', hint: '鎖鐮：甩出鐮刀勾住目標，跑遠拉直鐵鏈割怪',
+        name: '鎖鐮', icon: 'kusarigama', hint: '鎖鐮：甩出鐮刀把怪釘在原地，跑遠拉直鐵鏈割怪',
         use: () => useKusari(),
     },
 };
@@ -292,7 +300,7 @@ function newRogueState() {
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [],
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
-        hooks: [], hookTick: 0, sickles: [] };
+        hooks: [], hookTick: 0, sickles: [], tripped: [] };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
 function isBoss(m) { return m instanceof BossMonster; }
@@ -745,7 +753,7 @@ function bladeCut(p, r) {
         if (!m.scarListed) { m.scarListed = true; m.scar = 0; r.scarred.push(m); }
         m.scarFade = BLADE.fade;
         if (m.scar < cap) m.scar++;
-        else if (bl('thousandBlades')) thousandBlades(m);
+        else if (bl('thousandBlades') && !(m.thousandT > worldTime)) { m.thousandT = worldTime + THOUSAND.again; thousandBlades(m); }
     });
     if (hits) introduceOnce('scar', '刀痕', `旋風一直割同一隻，刀痕一層層疊上去，每層多一截傷害（最多 ${cap} 層）`, '#E0E0E0', 'bladedance');
     if (hits >= ROGUE_ACHV.whirl) gameState.run.flags.rogueWhirl = true;
@@ -830,10 +838,9 @@ function bladeFling(p, r) {
     const n = blessVal('bladeFling'), F = BLADE_FLING, dmg = bladeDamage() * F.mult;
     for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 4, r.bladeSpin + i * Math.PI * 2 / n, F.speed, F.range, dmg, F.pierce, 'knife', plainBladeHit);
 }
-// 千刃：刀痕疊滿的那隻炸開，每層刀痕一把刀往外射，刀痕歸零
+// 千刃：刀痕疊滿的那隻炸開，每層刀痕一把刀往外射，刀痕留著
 function thousandBlades(m) {
     const n = m.scar, T = THOUSAND, dmg = bladeDamage() * T.mult, a0 = Math.random() * Math.PI;
-    m.scar = 0;
     for (let i = 0; i < n; i++) flyBlade(m.pos.x, m.pos.y, a0 + i * Math.PI * 2 / n, T.speed, T.range, dmg, T.pierce, 'knife', plainBladeHit, { from: m });
     if (inView(m.pos)) gameState.visualEffects.push(new ThousandBladesEffect(m.pos, Math.max(18, (m.imageWidth || 30) * 0.6)));
 }
@@ -957,17 +964,22 @@ function hookSlots() { return 1 + blessVal('chainTwin'); }
 function hookCount(m) { return rogueState().hooks.filter(h => h.m === m).length; }
 // 同一隻身上的第幾把鐮刀勾在哪：第一把勾正中間，之後的繞著牠錯開，看得出是好幾條鏈
 const HOOK_SPREAD = { turn: 2.4, r: 1 };
-// 勾誰：目標 > 首領 > 精英 > 會幫別人的怪 > 血最多的，已經勾住的不重複
+// 勾誰：大怪（目標 > 首領 > 精英 > 會幫別人的怪）和小怪輪流勾。大怪身上的鏈不比小怪身上的多就勾大怪（好幾隻大怪先分給鏈少的），
+// 不然勾一隻還沒被勾的小怪（血最多的）；那一邊沒得勾就勾另一邊，全場只剩一隻就好幾條鏈一起割牠。
+// 全勾大怪的話，打最終首領時沒有一條鏈在清怪海；一隻怪只勾一條的話，首領身上永遠只有一條鏈、打不完
+function hookRank(m) { return rogueState().targets.includes(m) ? 4 : isBoss(m) ? 3 : m.isElite ? 2 : TARGET_PRIORITY[m.config.type] ? 1 : 0; }
+const HOOK_SCORE = { hooked: 1e9, rank: 1e7 };
 function hookCandidate(from) {
-    const r = rogueState();
-    let best = null, bestScore = -Infinity;
+    let big = null, bigScore = -Infinity, small = null, smallScore = -Infinity;
     monsterGrid.forEachInRadius(from, KUSARI.reach, m => {
         if (!m.isAlive || m.stealthed || distanceSq(m.pos, from) > KUSARI.reach * KUSARI.reach) return;
-        // 已經勾住的排在所有沒勾的後面：多的鐮刀先找別隻，沒別隻才勾同一隻（單挑大怪時雙鐮就是好幾條鏈一起割）
-        const score = -hookCount(m) * 1e9 + (r.targets.includes(m) ? 1e7 : 0) + (isBoss(m) ? 1e6 : 0) + (m.isElite ? 1e4 : 0) + (TARGET_PRIORITY[m.config.type] ? 5e3 : 0) + m.maxHealth;
-        if (score > bestScore) { bestScore = score; best = m; }
+        const rank = hookRank(m), score = -hookCount(m) * HOOK_SCORE.hooked + rank * HOOK_SCORE.rank + m.maxHealth;
+        if (rank) { if (score > bigScore) { bigScore = score; big = m; } }
+        else if (score > smallScore) { smallScore = score; small = m; }
     });
-    return best;
+    const held = rogueState().hooks.filter(h => h.m.isAlive), onBig = held.filter(h => hookRank(h.m)).length;
+    const wantBig = big && (onBig <= held.length - onBig || !small || hookCount(small) > 0);
+    return wantBig ? big : small || big;
 }
 function useKusari() {
     const r = rogueState(), p = gameState.player;
@@ -976,7 +988,7 @@ function useKusari() {
     for (let free = hookSlots() - r.hooks.length; free > 0; free--) {
         const m = hookCandidate(p.pos);
         if (!m) break;
-        r.hooks.push({ m, slot: hookCount(m), state: 'fly', x: p.pos.x, y: p.pos.y - 6, spin: 0, hit: new Set(), ang: 0, waveT: CHAIN_WAVE.every });
+        r.hooks.push({ m, slot: hookCount(m), state: 'fly', x: p.pos.x, y: p.pos.y - 6, spin: 0, hit: new Set(), cutAt: new WeakMap(), ang: 0, waveT: CHAIN_WAVE.every });
         cast++;
     }
     if (!cast) return false;
@@ -989,20 +1001,28 @@ function useKusari() {
 }
 function updateHooks(dt, p) {
     const r = rogueState(), L = chainLength();
+    for (let i = r.tripped.length - 1; i >= 0; i--) {
+        const o = r.tripped[i];
+        if (o.isAlive && o.tripUntil > worldTime) continue;
+        o.tripListed = false;
+        r.tripped.splice(i, 1);
+    }
     for (let i = r.hooks.length - 1; i >= 0; i--) {
         const h = r.hooks[i], m = h.m;
         h.spin += dt * 14;
         if (h.state === 'fly') {
             if (!m.isAlive) { h.state = 'back'; continue; }
+            if (h.slash) sickleSlash(h);
             if (moveToward(h, m.pos, KUSARI.flySpeed * dt)) {
-                h.state = 'hooked'; h.ang = Math.atan2(m.pos.y - p.pos.y, m.pos.x - p.pos.x);
+                h.state = 'hooked'; h.slash = false; h.ang = Math.atan2(m.pos.y - p.pos.y, m.pos.x - p.pos.x);
                 spawnParticles(m.pos.x, m.pos.y, '#ECEFF1', 8, 80, 0.3, 2);
                 Sfx.play('hit');
-                introduceOnce('kusari', '鎖鐮', '跑遠把鐵鏈拉直：鏈子越長越痛，掃到的怪都挨一下', '#B0BEC5', 'kusarigama');
+                introduceOnce('kusari', '鎖鐮', '勾住的怪被釘在原地。跑遠把鐵鏈拉直：鏈子越長越痛，掃到的怪都挨一下', '#B0BEC5', 'kusarigama');
             }
         } else if (h.state === 'hooked') {
             if (!m.isAlive) { releaseHook(h, p); continue; }
-            if (bl('meteorFlail') && !isBoss(m)) swingFlail(h, p, L, dt);
+            // 流星錘：同一隻身上好幾條鏈時由第一條甩，其他幾條跟著牠走
+            if (bl('meteorFlail') && !isBoss(m)) { if (!h.slot) swingFlail(h, p, L, dt); }
             else {
                 const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
                 if (d > L) {
@@ -1014,20 +1034,13 @@ function updateHooks(dt, p) {
             if (h.state !== 'hooked') continue;
             const off = h.slot ? (m.radius || 12) * HOOK_SPREAD.r : 0, oa = (h.slot || 0) * HOOK_SPREAD.turn;
             h.x = m.pos.x + Math.cos(oa) * off; h.y = m.pos.y - (m.imageHeight || 30) * 0.15 + Math.sin(oa) * off;
-            if (bl('chainSlow')) m.applySlow(blessVal('chainSlow'), 0.3);
+            if (!isBoss(m)) m.applySlow(1, HOOK_PIN);
             if (bl('chainWave') && (h.waveT -= dt) <= 0 && chainPull(p, m, L) >= CHAIN_WAVE.taut) { h.waveT = CHAIN_WAVE.every; chainWave(p, h, L); }
             if (bl('chainStrangle') && m.currentHealth < m.maxHealth * blessVal('chainStrangle')) strangle(m);
+            if (m.isAlive) chainSweep(p, h, L);
         } else {
-            // 收回：飛回手上，收鐮的話路上碰到的怪各挨一刀
-            if (bl('chainReturn')) {
-                const dmg = chainDamage() * blessVal('chainReturn');
-                monsterGrid.forEachInRadius(h, 30, o => {
-                    if (!o.isAlive || h.hit.has(o) || distanceSq(o.pos, h) > (14 + o.radius) ** 2) return;
-                    h.hit.add(o);
-                    o.takeDamage(dmg * hitMult(o));
-                    addWorldFx({ kind: 'slash', x: o.pos.x, y: o.pos.y, a: Math.random() * Math.PI, arc: Math.PI * 0.8, r: 14, width: 5, life: 0.25, color: '#ECEFF1' });
-                });
-            }
+            // 收回：飛回手上
+            sickleSlash(h);
             if (moveToward(h, { x: p.pos.x, y: p.pos.y - 6 }, KUSARI.returnSpeed * dt)) r.hooks.splice(i, 1);
         }
     }
@@ -1036,28 +1049,58 @@ function updateHooks(dt, p) {
     r.hookTick = KUSARI.tick;
     for (const h of r.hooks) if (h.state === 'hooked' && h.m.isAlive) chainCut(p, h, L);
 }
+// 收鐮：被勾的怪倒下之後鐮刀飛的那一趟（收回手上，或迴旋鐮直接甩向下一隻），路上碰到的怪各挨一刀。
+// 兩種飛法都算：只算收回的話，拿了稀有「迴旋鐮」鐮刀就不收回，收鐮五張卡等於白拿
+function sickleSlash(h) {
+    if (!bl('chainReturn')) return;
+    const dmg = chainDamage() * blessVal('chainReturn');
+    monsterGrid.forEachInRadius(h, 30, o => {
+        if (!o.isAlive || h.hit.has(o) || distanceSq(o.pos, h) > (14 + o.radius) ** 2) return;
+        h.hit.add(o);
+        o.takeDamage(dmg * hitMult(o));
+        addWorldFx({ kind: 'slash', x: o.pos.x, y: o.pos.y, a: Math.random() * Math.PI, arc: Math.PI * 0.8, r: 14, width: 5, life: 0.25, color: '#ECEFF1' });
+    });
+}
 function moveToward(o, to, step) {
     const dx = to.x - o.x, dy = to.y - o.y, d = Math.hypot(dx, dy);
     if (d <= step + 2) { o.x = to.x; o.y = to.y; return true; }
     o.x += dx / d * step; o.y += dy / d * step;
     return false;
 }
-// 鏈子越長越痛：被勾的那隻挨 hookMult 倍，碰到鏈子的怪各挨一下
+// 被勾住的小怪每一格補 HOOK_PIN 秒的定身（走不動、照樣能咬）
+const HOOK_PIN = 0.3;
 // 鏈子越長越痛：照「拉出去多長」算（拉直到鏈長為止），不是照「拉了幾成」—— 鐵鏈每長一截，拉直時就痛一截
 function chainPull(p, m, L) { return Math.max(KUSARI.minPull, Math.min(L, Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y)) / KUSARI.length); }
+// 被勾的那隻：每 tick 秒挨 hookMult 倍
 function chainCut(p, h, L) {
-    const m = h.m, pull = chainPull(p, m, L), dmg = chainDamage() * pull;
-    m.takeDamage(dmg * KUSARI.hookMult * hitMult(m));
+    const m = h.m;
+    m.takeDamage(chainDamage() * chainPull(p, m, L) * KUSARI.hookMult * hitMult(m));
+    if (bl('venomChain') && m.isAlive) addPoison(m, 1);
+}
+// 鏈子掃到的怪：每一格都看誰碰到鏈子，碰到就割（h.cutAt 記這條鏈下次能再割牠的時間）。
+// 每 tick 秒才看一次的話，鏈子掃得快時（跑動中、流星錘一秒轉大半圈）怪在兩次之間穿過去，整下沒割到
+function chainSweep(p, h, L) {
+    const m = h.m, dmg = chainDamage() * chainPull(p, m, L), trip = blessVal('chainTrip');
     const x0 = p.pos.x, y0 = p.pos.y - 6, dx = m.pos.x - x0, dy = m.pos.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, W = KUSARI.width;
     monsterGrid.forEachInRadius({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + W + 20, o => {
         if (!o.isAlive || o === m || o.stealthed) return;
         const rx = o.pos.x - x0, ry = o.pos.y - y0, along = rx * ux + ry * uy;
         if (along < 0 || along > d || Math.abs(rx * uy - ry * ux) > W + o.radius) return;
+        if (trip) tripFoe(o, trip);
+        if (h.cutAt.get(o) > worldTime) return;
+        h.cutAt.set(o, worldTime + KUSARI.tick);
         o.takeDamage(dmg * hitMult(o));
         if (bl('venomChain') && o.isAlive) addPoison(o, 1);
         if (inView(o.pos) && Math.random() < 0.5) spawnParticles(o.pos.x, o.pos.y, '#ECEFF1', 2, 50, 0.2, 2);
     });
-    if (bl('venomChain') && m.isAlive) addPoison(m, 1);
+}
+// 絆鏈：碰到鐵鏈的怪慢下來（首領照自己的抗性打折），r.tripped 記著誰腳邊要畫鏈子
+function tripFoe(o, amount) {
+    o.applySlow(amount, CHAIN_TRIP.time);
+    o.tripUntil = worldTime + CHAIN_TRIP.time;
+    if (o.tripListed) return;
+    o.tripListed = true;
+    rogueState().tripped.push(o);
 }
 // 抖鏈：波走到哪割到哪（照離手多遠延後），鏈子兩邊的怪各往自己那一邊彈開
 function chainWave(p, h, L) {
@@ -1087,7 +1130,7 @@ function chainWave(p, h, L) {
 function releaseHook(h, p) {
     if (rareLv('kusarigama') >= 1) {
         const next = hookCandidate(p.pos);
-        if (next) { h.m = next; h.state = 'fly'; h.x = h.x || p.pos.x; spawnFloatText(h.x, h.y - 20, '迴旋鐮', '#B0BEC5', 12, 0.7, 'kusarigama'); return; }
+        if (next) { h.slot = hookCount(next); h.m = next; h.state = 'fly'; h.slash = true; h.hit = new Set(); h.x = h.x || p.pos.x; spawnFloatText(h.x, h.y - 20, '迴旋鐮', '#B0BEC5', 12, 0.7, 'kusarigama'); return; }
     }
     h.state = 'back';
     h.hit = new Set();
@@ -1683,6 +1726,11 @@ function drawChain(ctx, x0, y0, x1, y1, sag, glow = 0) {
     }
     ctx.restore();
 }
+// 絆鏈：被絆住的怪腳邊橫著一截垂下來的鐵鏈
+function drawTrip(ctx, m) {
+    const w = Math.max(11, (m.imageWidth || 30) * 0.34), y = m.pos.y + (m.radius || 10) * 0.7;
+    drawChain(ctx, m.pos.x - w, y, m.pos.x + w, y, 6);
+}
 // 一圈纏在怪身上的鐵鏈（絞殺）
 function drawChainRing(ctx, x, y, rx, ry) {
     ctx.save();
@@ -1757,6 +1805,7 @@ function drawRogueWorld(ctx) {
         const cap = scarCap();
         for (const m of r.scarred) if (m.isAlive && m.scar > 0 && inView(m.pos)) drawScars(ctx, m, cap);
     }
+    for (const o of r.tripped) if (o.isAlive && inView(o.pos)) drawTrip(ctx, o);
     for (const c of r.cuts) if (c.m.isAlive) drawCut(ctx, c);
     for (const a of r.afterimages) if (inView(a.pos)) drawAfterimage(ctx, a);
     for (const l of r.lost) if (inView(l.m.pos)) drawLostMark(ctx, l.m);

@@ -1684,10 +1684,12 @@ Object.assign(ICON_BODIES, {
     kusarigama: chainCurve(14, 56, 34, 64, 50, 50, 9)
         + `<circle cx="52" cy="47" r="7.5" fill="#78909c" stroke-width="2.5"/>${shine(49.5, 44.5, 2.4, 1.5)}`
         + placeAt(17, 54, -72, sickleL(1.2, true)),
-    // 拖行：鐮刀勾住一隻怪，鐵鏈往左拖，牠腳跟抵著地、揚起一串塵土
-    chainSlow: chainCurve(2, 30, 14, 34, 26, 30, 4) + foe(40, 32, 0.66, '#9e9e9e') + placeAt(22, 30, -20, sickleL(0.75, true))
-        + `${[[50, 52, 5], [57, 48, 4], [62, 54, 3.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`
-        + duoStroke('M30 58 L44 56 M28 52 L38 51', '#d7ccc8', 2),
+    // 絆鏈：一條拉直的鐵鏈橫在腳邊，一隻怪被絆得整隻往前栽、頭上冒金星
+    chainTrip: placeAt(35, 27, 30, foe(0, 0, 0.88, '#9e9e9e'))
+        + dazeStars([[12, 13, 4.8], [24, 5, 3.8]])
+        + duoStroke('M54 11 L61 7 M57 21 L63 20', '#eceff1', 2.2)
+        + chainCurve(1, 48, 28, 62, 63, 48, 9)
+        + `<path d="${starPath(27, 53, 6.5, 2.6, 4)}" fill="#ffffff" stroke-width="1.6"/>`,
     // 抖鏈：鐮刀勾住右邊的怪，鐵鏈中段整截鼓成一個發光的波峰往牠衝；波峰上方一隻小怪被彈飛
     chainWave: `<path d="M14 46 Q25 16 36 46" stroke="#e0f7fa" stroke-width="10" opacity="0.6"/>`
         + foe(52, 36, 0.55, '#9e9e9e')
