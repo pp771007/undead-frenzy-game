@@ -169,14 +169,14 @@ await page.evaluate(() => {
     window.__botStep = (DT) => {
         const B = window.__bot, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
         // 刺客照主修流派走（真人也是）：劇毒繞著身邊怪群的中心轉 BOT_VENOM_ORBIT 的圈（毒跡圍起來、繞回去疊深）；
-        // 刀舞站在旋風邊上（最近的怪落在旋風半徑 × BOT_BLADE_EDGE 那一圈）；袖箭站著裝滿、最近的怪貼到 BOT_SLEEVE_NEAR 內或裝滿了才邁一步（往遠離怪的那側）；
+        // 刀舞站在旋風邊上（最近的怪落在旋風半徑 × BOT_BLADE_EDGE 那一圈）；袖箭站著裝滿、裝滿了或最近的怪貼到 BOT_SLEEVE_NEAR 內（手上至少 BOT_SLEEVE_MIN 支）才邁一步（往遠離怪的那側）；
         // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內。
         // 勾著時 BOT_CHAIN_ORB 內有經驗就先去撿（真人會順手撿）：只顧繞圈的話經驗全留在地上，第 14 波比其他派少 3～5 級
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
         // 飛彈（血彈、首領彈幕）離彈道多近算會被打到、要往旁邊閃
         const BOT_BOLT_W = 30;
-        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9, BOT_CHAIN_ORB = 200;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9, BOT_CHAIN_ORB = 200;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_HARD_TANK = 8, BOT_ARHAT_CENTER = 20;
@@ -513,10 +513,14 @@ await page.evaluate(() => {
                             for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
                             // 最近的怪在射程外：走過去再停下來裝。原本只會原地裝、裝滿往後退，射程外的怪（遠遠放紅光的血眼）
                             // 打不到也不靠過去，齊射往退的方向射空，局外不點第 4 波拖到一百多秒（真人會靠過去）
-                            // 有標記的目標就往目標靠（齊射也優先射它）：首領戰只往最近的怪靠的話，一路打首領生的腐屍、首領一直在畫面外，打到索命倒數
+                            // 有標記的目標就往目標靠：齊射只射最近的怪，要走到目標變成最近的那隻。首領戰只往最近的怪靠的話，一路打首領生的腐屍、首領一直在畫面外，打到索命倒數
+                            // 怪貼上來時手上有 BOT_SLEEVE_MIN 支以上才邁步齊射（順便推開前排），沒有就站著裝：貼近一律後退的話，
+                            // 第 10 波首領的腐屍一直貼在身邊，整場裝箭數都是 0、一支沒射出去，首領 85 秒滿血（真人會站一下裝幾支再射）
                             const goal = r.targets.find(x => x.isAlive && !x.stealthed) || nm, gd = goal ? Math.hypot(goal.pos.x - p.pos.x, goal.pos.y - p.pos.y) || 1 : 0;
-                            if (goal && gd > sleeveRange() * BOT_SLEEVE_CLOSE && r.loaded === 0) { hx = (goal.pos.x - p.pos.x) / gd; hy = (goal.pos.y - p.pos.y) / gd; }
-                            else if (nm && (nd < BOT_SLEEVE_NEAR || r.loaded >= sleeveCap())) { hx = (p.pos.x - nm.pos.x) / (nd || 1); hy = (p.pos.y - nm.pos.y) / (nd || 1); }
+                            const away = () => { hx = (p.pos.x - nm.pos.x) / (nd || 1); hy = (p.pos.y - nm.pos.y) / (nd || 1); };
+                            if (nm && nd < BOT_SLEEVE_NEAR) { if (r.loaded >= BOT_SLEEVE_MIN) away(); else hold = true; }
+                            else if (goal && gd > sleeveRange() * BOT_SLEEVE_CLOSE && r.loaded === 0) { hx = (goal.pos.x - p.pos.x) / gd; hy = (goal.pos.y - p.pos.y) / gd; }
+                            else if (nm && r.loaded >= sleeveCap()) away();
                             else hold = true;
                         } else if (rogueMain === 'venomschool') {
                             let n = 0, cx = 0, cy = 0;
@@ -533,7 +537,8 @@ await page.evaluate(() => {
                     }
                     // 只剩最後幾隻、而且沒有要閃的東西：走過去收尾。站在原地的話，停在射程外的遠程怪（血瞳 190）永遠打不到，這一波收不掉
                     // 剩下的怪都在遠處（例：兩隻巫醫互補血、站在大軍搆不到的地方，首領又等著場上清空才下來）也一樣走過去，真人會帶大軍過去
-                    if ((gameState.straggling || (fight === 0 && !gameState.betweenWaves)) && Math.hypot(hx, hy) < 0.1) {
+                    // 刻意站著（hold）的那一格不拉走：首領戰場上剩不到幾隻，袖箭每一格想站著裝箭都被拉去追最近的怪，整場首領戰一格都沒站定、一支箭都沒裝上
+                    if ((gameState.straggling || (fight === 0 && !gameState.betweenWaves)) && !hold && Math.hypot(hx, hy) < 0.1) {
                         let nm = null, nd = Infinity;
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = distanceSq(m.pos, p.pos); if (d < nd) { nd = d; nm = m; } }
                         if (nm && nd > BOT_FINISH_DIST * BOT_FINISH_DIST) { hx = nm.pos.x - p.pos.x; hy = nm.pos.y - p.pos.y; }
