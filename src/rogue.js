@@ -36,7 +36,7 @@ import { getGlowSprite, getSprite } from './sprites.js';
 const ROGUE = {
     baseHealth: 36,
     moveSpeed: 108,
-    // 飛刀：一次射 count 隻（射程內的目標優先，其餘挑最近的）。天生的，不吃任何流派的成長：成長全在四派的招式上。
+    // 飛刀：一次射最近的 count 隻（不優先射目標：被圍時刀飛去遠處的目標，玩家會覺得有一把刀沒在幫他）。天生的，不吃任何流派的成長：成長全在四派的招式上。
     // 只有前幾波（流派還沒幾張卡）份量重：0.95 時局外不點專心劇毒、刀舞、袖箭兩成倒在第 5 波以前，3 時 36 局倒 2 局，後期照樣幾乎沒份量。
     // 也不能太高（局外的全軍傷害一樣乘在飛刀上）：2.3 時局外點滿站著不動的刀舞撐到第 10 波
     knife: { interval: 0.6, range: 190, damage: 1.6, count: 2 },
@@ -117,7 +117,7 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 
 // ---------- 袖箭（停一停、走一步） ----------
 // 站著不動 still 秒後開始裝，fill 秒裝滿 cap 支（袖箭每張 +1 支；上限越多裝得越快，停多久都是 fill 秒，越後期停的時間不會越長）。
-// 一邁步全部扇形齊射：射向射程內的目標（沒有就最近的怪，再沒有就往走的方向），每支錯開 spread 度、最寬 maxSpread 度；
+// 一邁步全部扇形齊射：射向射程內最近的怪（沒有就往走的方向），每支錯開 spread 度、最寬 maxSpread 度；
 // 射中的怪往後推 push（首領推不動）。被打中掉一支：要找空檔才裝得起來，被圍住時是刀舞的場合
 // 起步支數多、每支輕：袖箭是「支數 × 每支」，支數每張 +1、每支每張 ×1.18，兩個一起長太陡 ——
 // 起步 4 支時局外不點三成倒在第 5 波以前、運氣好的又一路通關。起步 10 支：前期強一截、後期（二十幾支）每支輕所以不會更強
@@ -388,7 +388,7 @@ function targetDown(m) {
     }
 }
 
-// ---------- 飛刀：一次射兩隻，射程內的目標一定分到一把；伏擊只用在射向目標的那一把 ----------
+// ---------- 飛刀：一次射最近的兩隻；伏擊只用在射向目標的那一把（走近目標、讓牠變成最近的，那一刀就是伏擊） ----------
 const ROGUE_KNIFE = { projectileSpeed: 520, projectileRadius: 3, projectileColor: '#CFD8DC', boltStyle: 'knife' };
 // 飛刀：銀色刀身、皮繩纏的刀柄、尾端一個環，邊飛邊轉
 SHAPE_SPRITES.knife = {
@@ -418,14 +418,14 @@ function rogueKnives(p, dt) {
     if (r.knifeT > 0) return;
     const range = K.range, rSq = range * range;
     rogueTargets.length = 0;
-    monsterGrid.forEachInRadius(p.pos, range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, p.pos); if (d <= rSq) rogueTargets.push({ m, d: r.targets.includes(m) ? -1 : d }); } });
+    monsterGrid.forEachInRadius(p.pos, range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, p.pos); if (d <= rSq) rogueTargets.push({ m, d }); } });
     if (!rogueTargets.length) return;
     rogueTargets.sort((a, b) => a.d - b.d);
     r.knifeT = K.interval;
     // 一隻分一把，怪比刀少時剩下的刀再從頭分（只剩首領時整輪都射牠）
     const len = rogueTargets.length;
     for (let i = 0; i < K.count; i++) {
-        const t = rogueTargets[i % len].m, isTarget = rogueTargets[i % len].d < 0, lap = Math.floor(i / len);
+        const t = rogueTargets[i % len].m, isTarget = r.targets.includes(t), lap = Math.floor(i / len);
         let dmg = knifeDamage();
         // 伏擊：刺殺得手換來的那一刀，留給目標
         if (r.ambush && isTarget) {
@@ -870,7 +870,7 @@ function updateSleeve(dt, p) {
     }
 }
 const SLEEVE_COLOR = '#80DEEA';
-// 齊射：射程內的目標 > 最近的怪 > 走的方向；裝滿時拿到暴雨梨花，扇形之外再射一整圈。
+// 齊射：射程內最近的怪 > 走的方向（不優先射目標：整把扇子飛去遠處的首領、身邊的怪一支都沒打到，玩家會困惑）；裝滿時拿到暴雨梨花，扇形之外再射一整圈。
 // 一整圈是「另外多射」不是「改成一圈」：把扇形攤成一圈的話支數少時大半往沒怪的方向飛，
 // 局外不點拿到它的局一半倒在第 5 波以前（禁掉這張 12 局只倒 1 局）。
 // 那一圈是扇形支數的 RAIN_RING_SHARE：一樣多支時配上追魂（袖箭轉彎追怪）一圈全部打中＝傷害翻倍，局外不點 12 局通關 2 局
@@ -881,14 +881,10 @@ function fireVolley(p, mv, r) {
     shootVolley(p, mv, r, n, ring);
     for (let k = 1; k <= blessVal('sleeveRapid'); k++) afterDelay(k * SLEEVE_RAPID.gap, () => { if (p.isAlive) shootVolley(p, mv, r, n, false); });
 }
-// 一輪齊射：每一輪重新挑方向（連發那幾輪射的是當下射程內的目標）
+// 一輪齊射：每一輪重新挑方向（連發那幾輪射的是當下射程內最近的怪）
 function shootVolley(p, mv, r, n, ring) {
-    const R2 = SLEEVE.range * SLEEVE.range;
-    let aim = r.targets.find(m => m.isAlive && distanceSq(m.pos, p.pos) <= R2);
-    if (!aim) {
-        let bd = R2;
-        monsterGrid.forEachInRadius(p.pos, SLEEVE.range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, p.pos); if (d < bd) { bd = d; aim = m; } } });
-    }
+    let aim = null, bd = SLEEVE.range * SLEEVE.range;
+    monsterGrid.forEachInRadius(p.pos, SLEEVE.range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, p.pos); if (d < bd) { bd = d; aim = m; } } });
     const a0 = aim ? Math.atan2(aim.pos.y - p.pos.y, aim.pos.x - p.pos.x) : Math.atan2(mv.y, mv.x);
     const total = Math.min(SLEEVE.maxSpread, SLEEVE.spread * (n - 1)) * Math.PI / 180;
     const step = n > 1 ? total / (n - 1) : 0, start = a0 - total / 2;
