@@ -29,6 +29,18 @@ node tools/design-check.mjs r1 n4      # 之後要再看：把幾批紀錄合起
 - 指定打哪幾隻首領：`BOSSES=CerberusBoss,HydraBoss`（代號見 `src/config.js` 的 `BOSS_KINDS`、`BOSS_SKINS`）；`GOD=1` 主角不會死，拿來看首領的外觀與招式
 - `STUCK` 代表某一波打了超過 240 秒，會列出場上剩下的怪，通常是 bug
 
+## 祝福準則對照（設計或改祝福之前跑）
+
+```sh
+node tools/blessing-check.mjs sleeveHeart frostAura   # 這幾張卡：卡面、同派其他的卡、關鍵字掃到要看的地方，最後印全部條目
+node tools/blessing-check.mjs --school wraith         # 那一派全部的卡
+node tools/blessing-check.mjs --all                   # 只列全部卡片裡關鍵字掃到要看的
+```
+
+- 卡面文字從頁面上的祝福表讀（跟玩家看到的一樣），條目原文從 `docs/balance.md` 第七節讀。新卡先在程式裡寫好卡面再跑，逐條寫得出理由才算過
+- 「要看」是照關鍵字掃的提醒，不是結論：沒掃到不代表每一條都過（好不好玩、看不看得到變化、名字有沒有畫出來，工具看不出來）
+- 寫得成規則的幾條在 `src/blessings.js` 的 `checkBlessingText`，違反時開頁面就報錯
+
 ## 介面檢查（改了任何畫面都要跑）
 
 用最嚴的條件截出所有畫面：**可用畫面 360×620**、**系統字型放大 1.8 倍**。這裡過了，比它寬或高的手機都會過，不用再測別的尺寸。
