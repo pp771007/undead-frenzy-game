@@ -158,6 +158,25 @@ export function lateRamp(wave) {
     return 1 + R.mult * Math.min(1, Math.max(0, (designWave(wave) - R.from) / (R.full - R.from)));
 }
 export const BOSS_ATK_PER_TIER = 0.1;
+// 攻擊的後段成長比血量慢。主角被近戰打一下最多掉兩成血（MELEE_HERO_HIT_RATIO），後段怪的攻擊早就超過那個上限，
+// 所以攻擊的指數成長（CONFIG.wave.expGrowth：第 10 → 24 波 ×20）只打在兵身上：野豬第 20 波一下 815，
+// 補兵慢的兵種（精靈的夥伴、德魯伊的狼）一下就倒、補不回來，局外點滿專心帶兵的流派卡在第 18～21 波。
+// 兵每拿一張卡 ×1.12（20 張 ×9.6）的時候跟得上；兵的血量不跟著卡變之後，攻擊每設計波只乘 MONSTER_ATK_EXP：
+// 1 就是不再指數成長，後段的怪變硬、變多，但不變痛（lateRamp 那一段照舊）。1.04 時第 23～24 波的兵還是一下就倒
+export const MONSTER_ATK_EXP = 1;
+// 血量的後段成長照局外的階梯排：局外每多點四分之一，火力約 ×1.58、該多撐 3～4 波（docs/balance.md 第一節），
+// 所以畫面第 15 波之後怪的血量每波只能長約 ×1.14。專心一派的牌第 15 波就拿滿，之後主角幾乎不再變強；
+// 原本每波 ×1.25（第 15 → 25 波 ×9）是照「每張卡都乘傷害」調的，那套拿掉後清一波要 100～200 秒、拖到怨氣沸騰。
+// 設計第 from 波之後，每設計波只乘 exp（首領的血量另外照 BOSS_TIER_HP 排，那張表已經把這裡除掉的乘回去）
+export const MONSTER_HP_LATE = { from: 30, exp: 1.045 };
+export function hpDamp(wave) {
+    const W = CONFIG.wave;
+    return Math.pow(MONSTER_HP_LATE.exp / W.expGrowth, Math.max(0, designWave(wave) - MONSTER_HP_LATE.from));
+}
+export function atkDamp(wave) {
+    const W = CONFIG.wave;
+    return Math.pow(MONSTER_ATK_EXP / W.expGrowth, Math.max(0, designWave(wave) - W.expStartWave));
+}
 // 回傳這一波怪物的倍率（1 = 不加）
 // ramp 的 from、full 是設計波數（見 CONFIG.wave.pace）
 export function monsterRamp(wave, ramp) {
