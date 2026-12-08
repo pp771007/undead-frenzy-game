@@ -318,7 +318,7 @@ export function buildSkillBlessings() {
     }
 }
 // 帶兵的流派每張普通卡多一層兵（招式卡不算）
-function schoolCardStacks(school) {
+export function schoolCardStacks(school) {
     return schoolPoints(school) - (hasSkill(school) ? bl(skillId(school)) : 0);
 }
 // 學會這一派了：有招式的流派看招式卡，沒有的看拿過任何一張
@@ -334,7 +334,11 @@ export function unitGainText(id) {
     if (!classDef().cardGrowth) return '';
     if (BLESSINGS[id].skill) return '';
     const type = unitOfSchool(BLESSINGS[id].school);
-    if (!type) return '';
+    if (!type) {
+        // 不帶兵的流派也可以每張卡多一樣東西（亡靈法師的死靈術：魂彈），職業自己說是什麼
+        const g = classDef().schoolGain && classDef().schoolGain(BLESSINGS[id].school, id);
+        return g ? `${g.name} ${g.now}→${g.next} ${g.measure}` : '';
+    }
     if (!unitStacks(type)) return `學會${UNIT_TYPES[type].name}，最多 ${summonCap(type, 1)} ${unitMeasure(type)}`;
     const n = unitStacks(type), now = summonCap(type, n), next = summonCap(type, n + 1);
     return now !== next ? `${UNIT_TYPES[type].name} ${now}→${next} ${unitMeasure(type)}` : '';

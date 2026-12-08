@@ -18,7 +18,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, BONE_THROW, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
+import { BLESSINGS, BONE_THROW, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
 import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -69,13 +69,16 @@ export function heroHitCap(ratio, max) {
 export const ABSORB_GLOW_PER_ORB = 0.35;
 const ABSORB_GLOW_DECAY = 2.5;
 
+// 一輪射幾顆魂彈：死靈術是不帶兵的流派，它的「兵」就是魂彈 —— 每張死靈術的卡多一顆（跟骷髏流派每張卡多一隻骷髏一樣），
+// 「靈魂連射」那張再多它自己寫的顆數。只有一顆的話，走死靈術的法師火力只有一開始十隻骷髏的六分之一，第一大波就升不了級
+export function mageVolleyCount() { return 1 + schoolCardStacks('mage') + blessVal('soulVolley'); }
 const boltTargets = [];
 // 一輪魂彈：挑 center 附近最近的幾隻，從 tip 射出去；沒有怪就不射（回傳 false）。法師自己和留魂的魂影共用
 export function castSoulVolley(center, tip) {
     const P = CONFIG.player;
     // 一次射幾顆就挑最近的幾隻，各打一隻（靈魂連射）；怪比魂彈少時多的照順序再打一輪 —— 卡上寫多射幾顆就真的多射，
     // 只剩首領一隻時也一樣（只打不同的怪的話，打首領時連射等於沒拿）
-    const n = 1 + blessVal('soulVolley');
+    const n = mageVolleyCount();
     const range = mageBoltRange(), rSq = range * range;
     boltTargets.length = 0;
     monsterGrid.forEachInRadius(center, range, m => {

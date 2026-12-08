@@ -7,9 +7,9 @@ import { camera, view } from './view.js';
 import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
-import { EyeMonster, SkeletonWarrior, Wraith } from './units.js';
+import { EyeMonster, SkeletonWarrior, Wraith, mageVolleyCount } from './units.js';
 import { Projectile, clearNecroEffects, drawLingerAuras, updateNecroEffects, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard } from './necro-skills.js';
-import { bl, pct } from './blessings.js';
+import { BLESSINGS, bl, pct } from './blessings.js';
 import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
@@ -78,6 +78,8 @@ Object.assign(CLASSES, {
         reset: () => clearNecroEffects(),
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed, mightPer: 0.4 },
         attack: (p, dt) => { p.shootBolt(dt); updateBoneWard(p, dt); },
+        // 卡片下面那一行：死靈術每張卡多一顆魂彈（靈魂連射那張連它自己的一顆）
+        schoolGain: (school, id) => school === 'mage' ? { name: '魂彈', measure: '顆', now: mageVolleyCount(), next: mageVolleyCount() + 1 + (id === 'soulVolley' ? BLESSINGS[id].per : 0) } : null,
         blockHeroHit: p => blockWithBoneWard(p),
         drawHeroUnder: (ctx, p) => { drawBoneWardOrbit(ctx, p); drawBoneWard(ctx, p, false); },
         drawHeroOver: (ctx, p) => drawBoneWard(ctx, p, true),
