@@ -564,6 +564,10 @@ export const BOSS_SKINS = {
     CerberusBoss: { base: 'DragonBoss', name: '地獄三頭犬', art: 'boss_cerberus', artScale: 5.4, color: '#FF7043' },
     HydraBoss: { base: 'DragonBoss', name: '多頭骨蛇', art: 'boss_hydra', artScale: 5.4, color: '#4FC3F7' },
     WendigoBoss: { base: 'BaphometBoss', name: '鹿角骸獸', art: 'boss_wendigo', artScale: 5.4, color: '#BCAAA4' },
+    ToadBoss: { base: 'PlagueBoss', name: '沼澤蟾蜍王', art: 'boss_toad', artScale: 5.2, color: '#C0CA33' },
+    RatKingBoss: { base: 'PlagueBoss', name: '瘟疫鼠王', art: 'boss_ratking', artScale: 5.2, color: '#9CCC65' },
+    SpiderBoss: { base: 'HunterBoss', name: '骨蜘蛛女王', art: 'boss_spider', artScale: 5.6, color: '#B388FF' },
+    BehemothBoss: { base: 'ColossusBoss', name: '骨甲巨獸', art: 'boss_behemoth', artScale: 5.2, color: '#B0BEC5' },
 };
 export function progressText(cleared) {
     const { stage, pct } = progressOf(cleared);
