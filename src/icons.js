@@ -535,7 +535,6 @@ export const ICON_BODIES = {
         + `<path d="M18 30 L10 22 M46 30 L54 22" stroke-width="4"/>`
         + [[12, 12, 5], [52, 10, 4], [20, 4, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#d1c4e9" stroke-width="1.8"/>`).join(''),
     // 蝠群
-    batPair: `${[[20, 26, 0.9], [44, 40, 0.9]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z" fill="#4527a0"/><circle cx="-3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/><circle cx="3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/></g>`).join('')}`,
     // 血線：蝙蝠吸到的血沿著一條血流送回一滴血＋回血的加號
     batDrain: `<g transform="translate(20 18) scale(1.05)"><path d="M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z" fill="#4527a0" stroke-width="2.6"/><circle cx="-3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/><circle cx="3" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/><path d="M-2 4 L-1.2 7 L-0.4 4 M0.4 4 L1.2 7 L2 4" fill="#fff" stroke-width="1"/></g>`
         + duoStroke('M20 26 C22 40 30 48 42 48', '#9575cd', 3.5) + `<path d="M50 34 C55 42 58 46 58 51 C58 56 54 59 50 59 C46 59 42 56 42 51 C42 46 45 42 50 34 Z" fill="#7e57c2"/>${shine(47, 47, 1.8, 3, 20)}`
@@ -1450,10 +1449,14 @@ Object.assign(ICON_BODIES, {
         + `<ellipse cx="32" cy="54" rx="22" ry="4" fill="#d1c4e9" stroke="none"/>`
         + ['M24 28 C20 34 28 38 24 46', 'M32 30 C36 36 28 40 32 48', 'M40 28 C44 34 36 38 40 46'].map(d => duoStroke(d, '#b39ddb', 3)).join('')
         + batAt(32, 22, 1.05),
-    // 分裂：一隻大蝙蝠，旁邊一閃金光，分出兩隻小蝙蝠
     // 叼走：蝙蝠用腳爪抓著一隻小怪往右上飛走，身後一道虛線從左下的落點拉過來
     batCarry: duoStroke('M4 60 C14 54 24 44 30 36', '#b39ddb', 2.4)
         + foe(42, 38, 0.48) + `<path d="M38 26 L36 20 M46 26 L48 20" stroke-width="2.6"/>` + batAt(42, 16, 0.95),
+    // 俯衝：蝙蝠斜著往右下衝，兩邊翼尖各往左上拖一道割痕，割痕各劃過一隻小怪
+    batDive: foe(42, 10, 0.4) + foe(10, 42, 0.4)
+        + ['M33.3 1.3 Q46.2 9.8 56.9 20.4 L52.7 24.6 Q43.3 12.6 33.3 1.3 Z', 'M1.3 33.3 Q9.8 46.2 20.4 56.9 L24.6 52.7 Q12.6 43.3 1.3 33.3 Z'].map(d => `<path d="${d}" fill="#ede7f6" stroke-width="2"/>`).join('')
+        + `<g transform="rotate(-45 40 40)">${batAt(40, 40, 0.95)}</g>`,
+    // 分裂：一隻大蝙蝠，旁邊一閃金光，分出兩隻小蝙蝠
     batSplit: batAt(22, 36, 1) + batAt(50, 16, 0.5) + batAt(51, 50, 0.5)
         + `<path d="M36 29 C39 24 41 22 44 21 M36 41 C39 46 41 48 44 49" stroke="#d1c4e9" stroke-width="2.4" stroke-dasharray="2.5 3"/>`
         + `<path d="${starPath(38, 35, 7, 2.5, 4)}" fill="#ffe082" stroke-width="1.8"/>`,
