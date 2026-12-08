@@ -1,0 +1,2 @@
+# shell 腳本給 bash 讀：checkout 成 CRLF 時 bash 會把行尾的 CR 當成指令的一部分
+*.sh text eol=lf
