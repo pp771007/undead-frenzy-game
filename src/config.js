@@ -440,6 +440,12 @@ export const CONFIG = {
         // 清得快的人一路割過去；清得慢的人怪越積越多，被淹沒（docs/core-design.md）
         seaGrace: 10, seaStragglers: 6,
     },
+    // 首領場地（src/arena.js）：平台半徑；首領報完名字後撐 holdTime 秒，再用 collapseTime 秒由外往內塌光（一場最長兩個相加）
+    // warnTime：接下來幾秒會塌的那一圈先亮出來；edgeGrace：踩出邊緣多少才算掉下去；depth：岩台側面畫多厚
+    arena: {
+        radius: 430, holdTime: 12, collapseTime: 78, warnTime: 3, edgeGrace: 6, depth: 46,
+        outroTime: 1.3, flashTime: 0.5, chunkEvery: 0.07, chunkLife: 1.1, chunkFall: 170,
+    },
     visuals: {
         slashEffectDuration: 0.15,
         slashEffectColor: 'rgba(255, 255, 255, 0.8)',

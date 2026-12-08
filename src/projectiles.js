@@ -283,7 +283,8 @@ function mergeIntoNearestOrb(x, y, value) {
     return true;
 }
 export function dropSouls(x, y, amount, pop = null) {
-    if (amount <= 0) return;
+    // 首領戰裡拿到的東西打完都會還原，所以乾脆不掉經驗：不然打到一半跳出升級選卡，選完又被收回去
+    if (amount <= 0 || (gameState.duel && !gameState.duel.final)) return;
     stats().souls += amount;
     devHooks.onSouls?.(amount);
     const n = Math.min(pop ? pop.count : CONFIG.orbs.maxOrbsPerDrop, amount);

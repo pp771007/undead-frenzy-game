@@ -17,7 +17,8 @@ import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
 // 平常的三選一靠升級（gainXp）；打完首領波另外送一次，固定有一張傳說
 export function queueDraftIfDue() {
     const w = gameState.currentWave;
-    if (w <= 0 || w % CONFIG.wave.bossEvery !== 0) return;
+    // 首領的獎勵只給打贏的（src/arena.js）
+    if (w <= 0 || w % CONFIG.wave.bossEvery !== 0 || gameState.duelResult !== 'won') return;
     if (gameState.pendingDraft) gameState.extraBossDrafts++;
     else queueDraft(true);
 }

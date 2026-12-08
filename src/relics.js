@@ -374,7 +374,7 @@ export function updateAltarSlow(deltaTime) {
 }
 
 export function updateRelics(deltaTime) {
-    const fighting = !gameState.betweenWaves;
+    const fighting = !gameState.betweenWaves && !gameState.duel;
     const hadLive = gameState.relics.some(r => !r.done);
     if (fighting && !hadLive && gameState.currentWave >= RELIC_START_WAVE && !isFinalWave(gameState.currentWave)) {
         gameState.relicTimer -= deltaTime;

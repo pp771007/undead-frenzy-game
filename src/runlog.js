@@ -1,7 +1,7 @@
 // 這一局：對局紀錄、結算畫面、存檔與讀檔、開新局、暫停選單、每一格的戰場更新
 import { SaveStore } from './storage.js';
 import { iconHtml } from './icons.js';
-import { CONFIG, progressText } from './config.js';
+import { CONFIG, progressText, stageOf } from './config.js';
 import { CLASSES } from './registry.js';
 import { advanceWorld, gameState, meta, setGameState, setInputState } from './state.js';
 import { formatNumberK, randomInRange } from './util.js';
@@ -15,6 +15,7 @@ import { lbNextTargetHtml, lbRunNow, lbSubmit, openLbCongrats } from './records.
 import { checkWaveEndCondition, countRemainingMonsters } from './waves.js';
 import { BOSS_FIGHT, updateBossMarks, updateOvertimeGrudge } from './bosses.js';
 import { GravePriestMonster, updateBossEntrance, updateEnemyBolts, updateOwnedTombs } from './foes.js';
+import { updateDuel, updateDuelFlash } from './arena.js';
 import { updateHazards } from './hazards.js';
 import { monsterLook, updateDots } from './monsters.js';
 import { OVERTIME_COLOR, OVERTIME_NAME, OVERTIME_SHAKE, Player, STRAGGLER_MAX, overtimeMult, spawnOvertimeEmbers } from './units.js';
@@ -193,22 +194,14 @@ const SAVE_VERSION = 20;
 export const COMPATIBLE_SAVE_VERSIONS = [20];
 
 
-// 只在大波之間存：怪海打到一半離開，回來從這一大波的開頭重打（場上的怪、子彈不進存檔，半途存了讀回來會是一個空的戰場）
-export function saveGameState() {
-    if (!gameState.player || gameState.gameOver || !gameState.betweenWaves) return;
-
-    const stateToSave = {
-        saveVersion: SAVE_VERSION,
+// 一局裡「玩家手上有什麼」：等級、血、兵、祝福、欠著的選卡、重抽、遺跡。
+// 存檔和首領戰的快照（src/arena.js）都存這一份、用同一支還原：兩邊各寫各的話，新加的欄位一定有一邊漏掉
+export function captureLoadout() {
+    return {
         xp: gameState.xp, heroLevel: gameState.heroLevel, autoUnitLevels: gameState.autoUnitLevels,
-        currentWave: gameState.currentWave,
-        timeToNextWave: gameState.timeToNextWave,
-        betweenWaves: gameState.betweenWaves,
         playerCurrentHealth: gameState.player.currentHealth,
         playerMaxHealth: gameState.player.maxHealth,
-        classId: gameState.classId,
         units: gameState.units,
-        totalSummons: gameState.totalSummons,
-        totalKills: gameState.totalKills,
         blessings: gameState.blessings,
         pendingDraft: gameState.pendingDraft,
         extraDrafts: gameState.extraDrafts, extraBossDrafts: gameState.extraBossDrafts,
@@ -219,6 +212,53 @@ export function saveGameState() {
         relics: gameState.relics.filter(r => !r.done),
         relicTimer: gameState.relicTimer,
         tierDrafts: gameState.tierDrafts,
+    };
+}
+// 還原成 s 記的樣子，主角站在 pos。兵要另外呼叫 restoreSummonsFromLoad() 生回來（要等進到戰鬥畫面之後）
+export function applyLoadout(s, pos = { x: 0, y: 0 }) {
+    gameState.xp = s.xp ?? 0;
+    gameState.heroLevel = s.heroLevel ?? 1;
+    gameState.autoUnitLevels = s.autoUnitLevels ?? 0;
+    if (classDef().reset) classDef().reset();
+    gameState.pendingClassExtra = s.classExtra ?? null;
+    gameState.units = emptyUnits();
+    for (const type in s.units) if (gameState.units[type]) Object.assign(gameState.units[type], s.units[type]);
+    // 拿掉或改名的祝福丟掉：舊存檔裡的 id 在新版找不到，留著會在顯示祝福的地方出錯
+    gameState.blessings = Object.fromEntries(Object.entries(s.blessings ?? {}).filter(([id]) => BLESSINGS[id]));
+    refreshRareTiers();
+    gameState.banished = s.banished ?? [];
+    gameState.revivesLeft = s.revivesLeft ?? metaVal('revive');
+    gameState.rerollsLeft = s.rerollsLeft ?? REROLLS_PER_RUN + metaVal('freeReroll');
+    // 等著選的那組也一樣：拿掉的祝福留在選項裡，抽卡畫面一畫就出錯
+    const draft = s.pendingDraft ?? null;
+    if (draft) draft.options = draft.options.filter(id => BLESSINGS[id]);
+    gameState.pendingDraft = draft && draft.options.length ? draft : null;
+    gameState.extraDrafts = s.extraDrafts ?? 0;
+    gameState.extraBossDrafts = s.extraBossDrafts ?? 0;
+    gameState.tierDrafts = s.tierDrafts ?? [];
+    gameState.relics = (s.relics || []).map(r => ({ ...r, life: r.life ?? RELIC_LIFE, pair: r.pair || 0 }));
+    gameState.relicTimer = s.relicTimer ?? randomInRange(RELIC_FIRST_DELAY_MIN, RELIC_FIRST_DELAY_MAX);
+
+    gameState.player = new Player(pos.x, pos.y);
+    gameState.player.maxHealth = s.playerMaxHealth ?? classDef().hero.baseHealth;
+    gameState.player.currentHealth = s.playerCurrentHealth ?? gameState.player.maxHealth;
+    gameState.player.maxHealth = Math.max(1, Math.round(gameState.player.maxHealth));
+    gameState.player.currentHealth = Math.min(gameState.player.maxHealth, Math.max(0, Math.round(gameState.player.currentHealth)));
+}
+
+// 只在大波之間存：怪海打到一半離開，回來從這一大波的開頭重打（場上的怪、子彈不進存檔，半途存了讀回來會是一個空的戰場）
+export function saveGameState() {
+    if (!gameState.player || gameState.gameOver || !gameState.betweenWaves) return;
+
+    const stateToSave = {
+        saveVersion: SAVE_VERSION,
+        ...captureLoadout(),
+        currentWave: gameState.currentWave,
+        timeToNextWave: gameState.timeToNextWave,
+        betweenWaves: gameState.betweenWaves,
+        classId: gameState.classId,
+        totalSummons: gameState.totalSummons,
+        totalKills: gameState.totalKills,
         runLog: gameState.runLog,
         achvCrystals: gameState.achvCrystals,
         run: gameState.run,
@@ -236,6 +276,13 @@ export function saveGameState() {
     }
 }
 
+// 首領一進場就在存檔上記一筆：打到一半關掉重開，這一大波的首領算輸、不能重打（src/arena.js 的 enterDuel）
+export function markBossEntered() {
+    const saved = SaveStore.get(SAVE_KEY);
+    if (!saved) return;
+    SaveStore.set(SAVE_KEY, JSON.stringify({ ...JSON.parse(saved), bossEntered: stageOf(gameState.currentWave) }));
+}
+
 export function loadGameState() {
     const savedString = SaveStore.get(SAVE_KEY);
     if (savedString) {
@@ -251,51 +298,25 @@ export function loadGameState() {
 
         resetGameInternalState(false);
 
-        gameState.xp = loadedState.xp ?? 0;
-        gameState.heroLevel = loadedState.heroLevel ?? 1;
-        gameState.autoUnitLevels = loadedState.autoUnitLevels ?? 0;
         gameState.currentWave = loadedState.currentWave ?? 0;
         gameState.timeToNextWave = loadedState.timeToNextWave ?? CONFIG.wave.betweenTime;
         gameState.betweenWaves = loadedState.betweenWaves ?? true;
         gameState.classId = CLASSES[loadedState.classId] ? loadedState.classId : DEFAULT_CLASS;
-        if (classDef().reset) classDef().reset();
-        gameState.pendingClassExtra = loadedState.classExtra ?? null;
-        gameState.units = emptyUnits();
-        for (const type in loadedState.units) if (gameState.units[type]) Object.assign(gameState.units[type], loadedState.units[type]);
+        applyLoadout(loadedState);
+        snapCamera();
 
         gameState.totalSummons = { ...emptySummonStats(), ...loadedState.totalSummons };
         gameState.totalKills = { ...emptyKillStats(), ...loadedState.totalKills };
-        // 拿掉或改名的祝福丟掉：舊存檔裡的 id 在新版找不到，留著會在顯示祝福的地方出錯
-        gameState.blessings = Object.fromEntries(Object.entries(loadedState.blessings ?? {}).filter(([id]) => BLESSINGS[id]));
-        refreshRareTiers();
-        gameState.banished = loadedState.banished ?? [];
-        gameState.revivesLeft = loadedState.revivesLeft ?? metaVal('revive');
-        gameState.rerollsLeft = loadedState.rerollsLeft ?? REROLLS_PER_RUN + metaVal('freeReroll');
-        // 等著選的那組也一樣：拿掉的祝福留在選項裡，抽卡畫面一畫就出錯
-        const draft = loadedState.pendingDraft ?? null;
-        if (draft) draft.options = draft.options.filter(id => BLESSINGS[id]);
-        gameState.pendingDraft = draft && draft.options.length ? draft : null;
-        gameState.extraDrafts = loadedState.extraDrafts ?? 0;
-        gameState.extraBossDrafts = loadedState.extraBossDrafts ?? 0;
-        gameState.tierDrafts = loadedState.tierDrafts ?? [];
         gameState.runLog = loadedState.runLog ?? emptyRunLog();
-        gameState.relics = (loadedState.relics || []).map(r => ({ ...r, life: r.life ?? RELIC_LIFE, pair: r.pair || 0 }));
-        gameState.relicTimer = loadedState.relicTimer ?? randomInRange(RELIC_FIRST_DELAY_MIN, RELIC_FIRST_DELAY_MAX);
         gameState.achvCrystals = loadedState.achvCrystals ?? 0;
         gameState.achvCount = loadedState.achvCount ?? 0;
         gameState.runTime = loadedState.runTime ?? 0;
         gameState.run = { ...emptyRunStats(), ...(loadedState.run || {}) };
         gameState.curse = loadedState.curse ?? 0;
+        gameState.bossForfeit = loadedState.bossEntered ?? 0;
         invalidateRunMods();
         // 已經過了最終波的舊存檔直接算進無盡模式，不會再跳一次通關
         gameState.endless = loadedState.endless ?? (gameState.currentWave >= CONFIG.wave.finalWave);
-
-        gameState.player = new Player(0, 0);
-        snapCamera();
-        gameState.player.maxHealth = loadedState.playerMaxHealth ?? classDef().hero.baseHealth;
-        gameState.player.currentHealth = loadedState.playerCurrentHealth ?? gameState.player.maxHealth;
-        gameState.player.maxHealth = Math.max(1, Math.round(gameState.player.maxHealth));
-        gameState.player.currentHealth = Math.min(gameState.player.maxHealth, Math.max(0, Math.round(gameState.player.currentHealth)));
 
         return true;
 
@@ -348,7 +369,7 @@ function resetGameInternalState() {
         spawnQueue: [], spawnTimer: 0, banner: null,
         blessings: {}, pendingDraft: null, draftOpen: false, ultCooldown: 0, ultCooldownMax: 0, frenzyTimer: 0, bossIntro: null, ownedTombs: [], wardTimer: 0, altarSlowTimer: 0, altarSlowTick: 0, extraDrafts: 0, extraBossDrafts: 0,
         waveEvent: null, lastEventWave: 0,
-        hazards: [], enemyBolts: [], bossMarks: [], worldFx: [], bonePiles: [], boneBlasts: [], turned: [], pendingBoss: null, bossEntrance: null, overtimeFrom: 0, bossLandFade: 0, bannerQueue: [], delayedHits: [], curse: 0, endless: false, victoryOpen: false,
+        hazards: [], enemyBolts: [], bossMarks: [], worldFx: [], bonePiles: [], boneBlasts: [], turned: [], pendingBoss: null, bossEntrance: null, overtimeFrom: 0, bossLandFade: 0, duel: null, duelResult: null, duelFlash: 0, bossForfeit: 0, bannerQueue: [], delayedHits: [], curse: 0, endless: false, victoryOpen: false,
         rareTiers: {}, banished: [], rerollsLeft: 0,
         relics: [], relicTimer: 0, relicDrafts: 0, tierDrafts: [], wheelOpen: false, runLog: emptyRunLog(),
         bossKills: {}, achvCrystals: 0, achvCount: 0, run: emptyRunStats(), runTime: 0,
@@ -499,6 +520,8 @@ export function updateGame(deltaTime) {
     updateBossMarks(deltaTime);
     updateWorldFx(deltaTime);
     updateBossEntrance(deltaTime);
+    updateDuel(deltaTime);
+    updateDuelFlash(deltaTime);
     updateRelics(deltaTime);
     updateOwnedTombs(deltaTime);
     updateEnemyBolts(deltaTime);
