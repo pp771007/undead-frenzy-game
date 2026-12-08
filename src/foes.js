@@ -8,7 +8,7 @@ import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { appScreen } from './screens.js';
 import { NovaEffect } from './skills.js';
-import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawDangerMark } from './bosses.js';
+import { bossLook, bossTierOf, BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawDangerMark } from './bosses.js';
 import { POISON_LIGHT } from './hazards.js';
 import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, MONSTER_WALK_CAP } from './monsters.js';
 // 排在 bosses、monsters 之後：arena 會一路帶進 relics → classes → monsters，那時 bosses 還沒開始載的話，首領類別會先於 Monster 跑
@@ -95,7 +95,7 @@ export function drawBossEntrance() {
     const left = BOSS_ENTRANCE_TIME - e.t;
     if (left > BOSS_DROP_TIME) return;
     const d = 1 - left / BOSS_DROP_TIME;
-    const cfg = BOSS_CONFIG_OF.get(e.Cls)(), look = monsterLook(cfg), img = images[look.imageName];
+    const cfg = bossLook(BOSS_CONFIG_OF.get(e.Cls)(), bossTierOf(gameState.currentWave)), look = monsterLook(cfg), img = images[look.imageName];
     ctx.fillStyle = BOSS_SHADOW;
     ctx.beginPath(); ctx.ellipse(e.x, e.y + cfg.radius, cfg.radius * 1.8 * d, cfg.radius * 0.7 * d, 0, 0, Math.PI * 2); ctx.fill();
     if (!img) return;
