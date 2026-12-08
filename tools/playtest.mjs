@@ -454,7 +454,8 @@ await page.evaluate(() => {
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; nd = Math.min(nd, distanceSq(m.pos, p.pos)); }
                         nd = Math.sqrt(nd);
                         if (elfMain === 'trapper' && nd < bowRange()) {
-                            const thorn = bl('thornBush') > 0 && e.stopT < THORN.grow && nd > BOT_TRAP_SAFE;
+                            // 打首領時不等荊棘長出來（首領不吃緩速、不會站在叢裡）：停一下佈完就走，佈得快才打得動
+                            const thorn = bl('thornBush') > 0 && e.stopT < THORN.grow && nd > BOT_TRAP_SAFE && !gameState.monsters.some(m => m.isAlive && m instanceof BossMonster);
                             if (e.armed || thorn) hold = true;
                         } else if (elfMain === 'moonlight' && e.moons.length) {
                             const o = e.moons.reduce((a, b) => distanceSq(a, p.pos) < distanceSq(b, p.pos) ? a : b), R = moonR();

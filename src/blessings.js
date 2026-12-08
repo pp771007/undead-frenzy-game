@@ -17,7 +17,7 @@ const CLEAVE_RADIUS_PER = 8, EYE_BLAST_RADIUS_STEP = 0.12;
 export function cleaveRadius() { return CLEAVE_RADIUS + CLEAVE_RADIUS_PER * Math.max(0, bl('cleave') - 1); }
 // 擲骨（骷髏）：每砍幾刀擲一根骨頭（第一層），之後每層少砍一刀；只擲給至少 minDist 外、range 內的怪（貼身那隻刀就砍得到）；
 // 骨頭是骷髏一刀的幾倍、飛幾秒、拋多高
-export const BONE_THROW = { every: 6, range: 240, minDist: 70, mult: 1.5, flight: 0.45, arc: 46 };
+export const BONE_THROW = { every: 6, range: 240, minDist: 70, mult: 3, flight: 0.45, arc: 46 };
 export function boneThrowEvery() { return BONE_THROW.every - Math.max(0, bl('boneThrow') - 1); }
 export function eyeBlastRadiusMult() { return 1 + EYE_BLAST_RADIUS_STEP * Math.max(0, bl('eyeBlast') - 1); }
 // 留魂（死靈術）：法師每走 step 距離，原地留下一個魂影，替法師射魂彈幾秒（第一層），之後每層多幾秒

@@ -48,11 +48,11 @@ const COMPANION_COMMON = {
     wanderRadius: 30, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
 CONFIG.companion = { ...COMPANION_COMMON, type: 'Companion', imageName: 'spirit_fox', color: '#FFCC80', radius: 12, imgScaleMultiplier: 3.6,
-    baseHealth: 160, baseAttack: 24, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
+    baseHealth: 160, baseAttack: 30, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
 };
 // 鷹：從高空俯衝，攻擊距離長、出手慢但很痛
 CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius: 11, imgScaleMultiplier: 3.8,
-    baseHealth: 110, baseAttack: 50, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
+    baseHealth: 110, baseAttack: 64, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
 
 // 傳說「破風箭」：移動中射中的怪被推開的速度；「不歸之箭」：打倒怪時彈幾次
 const PUSH_ARROW_KNOCK = 220, NO_RETURN_CHAINS = 3;
@@ -122,7 +122,7 @@ const SCARECROW = { radius: 110, radiusPer: 30, life: 3, cooldown: 6, pulse: 0.5
 // ---- 月光 ----
 // 月光圈：半徑 radius，每秒漂 drift（方向每秒最多轉 turn 弧度），離主角超過 leash 就往主角那邊漂（快 leashMult 倍）。
 // 主角站在圈裡：每 tick 秒灼燒圈裡的怪 burn；每 spearEvery 秒往圈外最近的怪射 spears 支貫穿的月光矛（傷害 spear）。
-const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick: 0.25, burn: 3, spearEvery: 1, spears: 2, spear: 14, spearSpeed: 520, spearRange: 340 };
+const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick: 0.25, burn: 3, spearEvery: 1, spears: 2, spear: 18, spearSpeed: 520, spearRange: 340 };
 // 回月（卡）：月光矛飛到盡頭折回來（每張多折一次），每一趟重新算打過誰；折返處一彎銀月轉半圈（flash 秒、半徑 size）。
 // 換掉「月輝」（月光傷害 +%）
 const MOON_RETURN = { per: 1, flash: 0.35, size: 13 };
@@ -172,8 +172,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
     tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把圈裡的怪推出去` },
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 5], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
-    starfall: { school: 'moonlight', name: '星落', max: 4, per: 1, desc: () => bl('starfall') ? '每秒多落 1 顆星' : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
-        totalDesc: () => `站在圈裡每秒落 ${bl('starfall')} 顆星` },
+    starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 5], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
+        totalDesc: () => `站在圈裡每秒落 ${blessVal('starfall')} 顆星` },
     // 回月：月光矛來回掃，站在圈裡不動也打得到圈外更多怪
     moonReturn: { school: 'moonlight', name: '回月', max: 4, per: MOON_RETURN.per, desc: b => bl('moonReturn') ? `月光矛多折返 ${b.per} 次` : '月光矛飛到盡頭折回來，回程再打一次',
         totalDesc: () => `月光矛飛到盡頭折返 ${bl('moonReturn')} 次` },
@@ -900,7 +900,7 @@ function updateMoons(dt, p) {
     if ((e.spearT -= dt) <= 0) { e.spearT = MOON.spearEvery; for (const o of inside) fireSpears(o, R); }
     if (bl('tide') && (e.tideT -= dt) <= 0) { e.tideT = TIDE.every; for (const o of inside) tideWave(o, R); }
     if (bl('starfall')) {
-        e.starAcc += dt * bl('starfall');
+        e.starAcc += dt * blessVal('starfall');
         while (e.starAcc >= 1) { e.starAcc--; dropStar(inside[Math.floor(Math.random() * inside.length)], R); }
     }
     // 站在圈裡時，月光從地上往上飄（看得出「站對地方了」）
