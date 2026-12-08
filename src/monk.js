@@ -96,7 +96,7 @@ const DECOY_FX = { time: 0.5, tint: '#DCEDC8', ticks: 10 };
 // 傳說「無影分身」：count 個分身排在主角走過的路上，一個隔 spacing；路線每走 step 記一個點（站著不動時分身也停在原地）
 const CLONES = { count: 3, spacing: 34, step: 4, punchStagger: 0.15 };
 const IMAGE_TINT = '#DCEDC8', CLONE_TINT = '#AED581';
-// 坐忘：殘影散去的那一刻入定，替你回血（跟站著入定一樣吃局外的入定回血）。輕功要一直走、站著入定用不上，
+// 步步生蓮：殘影散去的地方開一朵蓮花，替你回血（跟站著入定一樣吃局外的入定回血）。輕功要一直走、站著入定用不上，
 // 沒有這張整局的血只減不回。heal 是每個殘影回最大生命的幾成；time、lotus 是那朵蓮花開多久、多大
 const IMAGE_ZEN = { heal: 0.001, time: 0.6, lotus: 0.6, rise: 10 };
 
@@ -167,7 +167,7 @@ Object.assign(BLESSINGS, {
     tigerRoar: { school: 'external', name: '虎嘯', max: 3, per: 0.4, desc: b => bl('tigerRoar') ? `暈住的時間多 ${b.per} 秒` : `連擊每滿 ${TIGER_ROAR_EVERY} 下大吼一聲，身邊的怪暈 ${b.per} 秒` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
-    imageZen: { school: 'lightfoot', name: '坐忘', max: 3, per: IMAGE_ZEN.heal, desc: b => `殘影散去時入定，替你回 ${pct(b.per)} 血` },
+    imageZen: { school: 'lightfoot', name: '步步生蓮', max: 3, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，替你回 ${pct(b.per)} 血` },
     imageDash: { school: 'lightfoot', name: '燕子三抄', max: 3, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳' },
     // 旋風腿：殘影不只會出拳，隔幾拳掃一圈（輕功＝一直走，殘影排在怪堆裡）
     imageKick: { school: 'lightfoot', name: '旋風腿', max: 5, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
@@ -776,7 +776,7 @@ class CounterEffect extends TimedEffect {
 }
 // 閃避：武僧往旁邊一側身，原地留下一個淡青色的殘影往後散，旁邊幾道風
 const DODGE_FX = { time: 0.35, slide: 10, tint: '#E0F7FA' };
-// 坐忘：殘影散去的地方開一朵小蓮花（跟入定同一朵），身影在蓮花上淡掉、往上飄
+// 步步生蓮：殘影散去的地方開一朵小蓮花（跟入定同一朵），身影在蓮花上淡掉、往上飄
 class ImageZenEffect extends TimedEffect {
     constructor(im, p) { super(im.pos, IMAGE_ZEN.time); this.face = im.face; this.feet = im.pos.y + p.imageHeight * 0.4; }
     draw(ctx) {
