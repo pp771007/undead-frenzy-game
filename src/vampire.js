@@ -72,8 +72,6 @@ const THRALL_TINT = '#CE93D8', THRALL_TINT_STRENGTH = 0.45;
 
 CONFIG.thrall = { ...THRALL_COMMON, type: 'Thrall', radius: 11, color: '#CE93D8', imageName: 'basic_melee', imgScaleMultiplier: 3,
     baseHealth: 40, baseAttack: 8, attackRange: 22, attackSpeed: 1, moveSpeed: 80 };
-// 蝙蝠是最便宜的兵，又能拿自己的血付錢：價格與每級成長照其他職業的兵定的話，第 20 波就有五六百隻、七十幾級，
-// 整局沒有壓力（機器人量的），所以召喚跟眷屬差不多貴、升級也貴一截，每級長得比較少
 CONFIG.bloodBat = {
     ...THRALL_COMMON, type: 'BloodBat', imageName: 'blood_bat', color: '#9575CD', radius: 9, imgScaleMultiplier: 3.6,
     baseHealth: 140, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
@@ -134,6 +132,13 @@ const NIGHT_HOWL = { radius: 160, time: 0.6, per: 0.3 };
 // 首領、精英太重叼不動。換掉「夜風」（蝙蝠的速度 +%）
 const BAT_CARRY = { every: 8, per: 1, dist: 110, time: 0.45, lift: 12, dust: '#B39DDB' };
 function batCarryEvery() { return BAT_CARRY.every - Math.max(0, bl('batCarry') - 1) * BAT_CARRY.per; }
+// 俯衝（卡）：蝙蝠每咬 every 口（每多一張少 per 口）朝咬的那隻怪直直衝過去、穿過牠再飛到 dist 遠（time 秒），
+// 翅膀（左右各 hitR 寬）掃到的怪各割一次，跟咬一口一樣痛；割的不算一口（不回血、不算進各張卡的口數）。
+// 蝙蝠的數量跟著卡一張一張加、每口傷害不變，後段怪海的血量長得比這快得多：一次割一整排的傷害跟著怪的密度長，這一派清怪海靠它。
+// 打單獨一隻首領時衝過去也割到牠一次。streak、span、fade 是翼尖割痕的長度、離身體多遠、衝完多久淡掉
+// dist、hitR 照後段怪海的間距定：衝 130、寬 30 時一次平均只割到 3 隻
+const BAT_DIVE = { every: 6, per: 1, dist: 200, time: 0.35, hitR: 22, streak: 64, span: 16, fade: 0.18 };
+function batDiveEvery() { return BAT_DIVE.every - Math.max(0, bl('batDive') - 1) * BAT_DIVE.per; }
 // 長夜（卡）：入夜後你親手打倒一隻怪（飛刃、撕咬、月狼爪擊），天亮就晚卡上那幾秒（晝夜的時鐘往回撥，最多撥回剛入夜）。
 // 打得夠快夜晚就一直延下去。換掉「夜獵」（入夜後你的傷害 +%）。主角旁的月亮圖示外圈畫出夜晚還剩多少
 const LONG_NIGHT = { ring: 9, color: '#E1D5FF' };
@@ -166,14 +171,15 @@ Object.assign(BLESSINGS, {
     kinBurst: { school: 'kin', name: '殉主', max: 4, per: KIN_BURST.mult, desc: b => bl('kinBurst') ? `殉主的爆炸再 +${b.per} 倍` : `眷屬倒下時炸開，傷害是牠攻擊的 ${b.per} 倍`,
         totalDesc: () => `眷屬倒下時炸開，傷害是牠攻擊的 ${blessVal('kinBurst')} 倍` },
     vwPack: { school: 'kin', name: '狼伴', max: 4, per: 1, desc: b => `每段怪海開始時多 ${b.per} 隻狼加入眷屬` },
-    batPair: { school: 'bats', name: '成雙', max: 2, per: 1, desc: b => `每次補蝙蝠多來 ${b.per} 隻（不超過上限）` },
+    batDive: { school: 'bats', name: '俯衝', max: 4, per: BAT_DIVE.per, desc: b => bl('batDive') ? `俯衝要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_DIVE.every} 口俯衝一次，翅膀割傷一路上的怪`,
+        totalDesc: () => `蝙蝠每咬 ${batDiveEvery()} 口俯衝一次，翅膀割傷一路上的怪` },
     batDrain: { school: 'bats', name: '血線', max: 4, per: 0.1, desc: b => `蝙蝠咬到的傷害多 ${pct(b.per)} 順著血線回給你` },
     batCarry: { school: 'bats', name: '叼走', max: 4, per: BAT_CARRY.per, desc: b => bl('batCarry') ? `叼走要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_CARRY.every} 口把小怪叼起來，丟到離你遠一點的地方`,
         totalDesc: () => `蝙蝠每咬 ${batCarryEvery()} 口把小怪叼起來，丟到離你遠一點的地方` },
-    batSonic: { school: 'bats', name: '超音波', max: 5, per: BAT_SONIC.per,
+    batSonic: { school: 'bats', name: '超音波', max: 4, per: BAT_SONIC.per,
         desc: b => bl('batSonic') ? `暈的時間多 ${b.per} 秒` : `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，身邊的怪暈 ${BAT_SONIC.time} 秒`,
         totalDesc: () => `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，身邊的怪暈 ${batSonicTime().toFixed(2)} 秒` },
-    batMist: { school: 'bats', name: '血霧', max: 5, per: BAT_MIST.per,
+    batMist: { school: 'bats', name: '血霧', max: 4, per: BAT_MIST.per,
         desc: b => bl('batMist') ? `血霧多留 ${b.per} 秒` : `蝙蝠倒下時化成一團血霧 ${BAT_MIST.time} 秒，霧裡的怪慢 ${pct(BAT_MIST.slow)}`,
         totalDesc: () => `蝙蝠倒下時化成一團血霧 ${batMistTime()} 秒` },
     vwBite: { school: 'night', name: '撕咬', max: 4, per: VW_BITE_MORE, desc: () => bl('vwBite') ? `撕咬多咬 ${VW_BITE_MORE} 隻` : `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${VW_BITE_FIRST} 隻怪，吸回傷害的 ${pct(VW_BITE_LEECH)}`,
@@ -227,7 +233,9 @@ Object.assign(UNIT_TYPES, {
     },
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
     // 蝠群是一大群小兵：一隻很脆、一大波會死掉好幾輪，所以數量給得多（每張 +2）、補得快（同骷髏），被首領掃光也很快補回來
-    BloodBat: { school: 'bats', card: { cap: 3, capPer: 2, every: 0.5 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200],
+    // 蝙蝠不會升級（成長全看卡片），每口傷害一局都一樣：能跟上後段怪海的只有數量，所以跟骷髏一樣越後面的卡多給越多隻（capAccel）。
+    // 數量多了補兵也要跟上（refill）：固定每 0.5 秒一隻時，第 5 大波上限 90 隻、每秒被咬死 2～2.5 隻，場上只剩一半；25 秒補滿時還是只剩七成（每秒倒 2.8 隻）
+    BloodBat: { school: 'bats', card: { cap: 3, capPer: 2, capAccel: 0.2, every: 0.5, refill: 15 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200],
         capMod: c => (bl('batTide') && vampState().night ? c * BAT_TIDE.mult : c) },
 });
 
@@ -1003,7 +1011,7 @@ class Thrall extends SummonUnit {
 
 // ---------- 蝙蝠 ----------
 class BloodBat extends SummonUnit {
-    constructor(x, y, level, p) { super(x, y, CONFIG.bloodBat, level, p); this.bites = 0; }
+    constructor(x, y, level, p) { super(x, y, CONFIG.bloodBat, level, p); this.bites = 0; this.diveBites = 0; }
     update(dt, monsters, summons, player) {
         if (!this.isAlive) return;
         // 分裂出來的小蝙蝠：時間到就散掉
@@ -1015,6 +1023,7 @@ class BloodBat extends SummonUnit {
             return;
         }
         if (this.carry) { this.tickFlash(dt); this.carryOn(dt); return; }
+        if (this.dive) { this.tickFlash(dt); this.diveOn(dt); return; }
         if (vampState().stormT > 0 && this.stormSlot !== undefined) { this.tickFlash(dt); stormBat(this, dt); return; }
         super.update(dt, monsters, summons, player);
     }
@@ -1044,6 +1053,38 @@ class BloodBat extends SummonUnit {
         this.attack *= nightMult();
         if (this.life !== undefined) this.drawScale = BAT_SPLIT.scale;
     }
+    // 俯衝：方向是蝙蝠 → 咬的那隻怪（疊在一起就用主角 → 那隻怪）
+    startDive(t) {
+        const p = gameState.player;
+        let d = normalizeVector({ x: t.pos.x - this.pos.x, y: t.pos.y - this.pos.y });
+        if (!d.x && !d.y) d = normalizeVector({ x: t.pos.x - p.pos.x, y: t.pos.y - p.pos.y });
+        if (!d.x && !d.y) d = { x: this.facingDirection, y: 0 };
+        this.diveBites = 0;
+        this.dive = { t: BAT_DIVE.time, dx: d.x, dy: d.y, x0: this.pos.x, y0: this.pos.y, hit: new Set() };
+        this.facingDirection = d.x < 0 ? -1 : 1;
+        if (inView(this.pos)) gameState.visualEffects.push(new BatDiveEffect(this));
+    }
+    diveOn(dt) {
+        const c = this.dive, D = BAT_DIVE, step = Math.min(dt, c.t) * D.dist / D.time;
+        this.pos.x += c.dx * step; this.pos.y += c.dy * step;
+        monsterGrid.forEachInRadius(this.pos, D.hitR + MONSTER_REACH, m => {
+            if (!m.isAlive || c.hit.has(m) || distanceSq(m.pos, this.pos) > (D.hitR + m.radius) ** 2) return;
+            c.hit.add(m);
+            m.takeDamage(this.attack);
+        });
+        if ((c.t -= dt) <= 0) this.dive = null;
+    }
+    // 俯衝中頭朝衝的方向斜過去（同時最多十來隻，轉一次畫布不貴）
+    draw(ctx) {
+        const c = this.dive;
+        if (!c || !this.image) { super.draw(ctx); return; }
+        const s = this.drawScale || 1, w = this.imageWidth * s, h = this.imageHeight * s, flipped = this.facingDirection < 0;
+        ctx.save();
+        ctx.translate(this.pos.x, this.pos.y);
+        ctx.rotate(flipped ? Math.atan2(-c.dy, -c.dx) : Math.atan2(c.dy, c.dx));
+        ctx.drawImage(this.getCachedSprite(flipped), -w / 2, -h / 2, w, h);
+        ctx.restore();
+    }
     attackTarget() {
         const t = this.target;
         if (!t || !t.isAlive) return;
@@ -1056,6 +1097,8 @@ class BloodBat extends SummonUnit {
         this.bites++;
         if (bl('batSonic') && this.bites % BAT_SONIC.every === 0) batSonic(this);
         if (bl('batCarry') && this.bites % batCarryEvery() === 0 && t.isAlive && !(t instanceof BossMonster) && !t.isElite) this.startCarry(t);
+        // 叼著怪的那一口不衝：口數留著，下一口再衝
+        if (bl('batDive') && ++this.diveBites >= batDiveEvery() && !this.carry) this.startDive(t);
         // 分裂：小蝙蝠自己不再分（不然一隻變一群、一群變滿畫面）
         if (bl('batSplit') && this.life === undefined && this.bites % BAT_SPLIT.every === 0) splitBat(this);
     }
@@ -1105,16 +1148,6 @@ function kinBurst(s) {
     monsterGrid.forEachInRadius(s.pos, KIN_BURST.radius, m => { if (m.isAlive && distanceSq(m.pos, s.pos) <= rSq) m.takeDamage(dmg); });
     if (inView(s.pos)) gameState.visualEffects.push(new KinBurstEffect(s.pos));
 }
-// 成雙：每次補蝙蝠多來幾隻（多出來的不另外等補兵間隔，但不超過卡上的上限）
-UNIT_TYPES.BloodBat.summon = (level) => {
-    const p = gameState.player, cap = summonCap('BloodBat', unitStacks('BloodBat'));
-    for (let i = 0; i < 1 + bl('batPair') && gameState.units.BloodBat.count < cap; i++) {
-        const pos = p.getSummonPosition();
-        gameState.summons.push(new BloodBat(pos.x + randomInRange(-8, 8), pos.y + randomInRange(-8, 8), level, p));
-        gameState.units.BloodBat.count++;
-        spawnParticles(pos.x, pos.y, VAMP_ATTACK_COLOR, 8, 60, 0.4);
-    }
-};
 
 // ---------- 畫面：太陽／月亮貼在血條旁、天色 ----------
 function drawVampHud(ctx, p) {
@@ -1221,6 +1254,34 @@ class HowlEffect extends TimedEffect {
                 ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, -Math.PI * 0.95, -Math.PI * 0.05); ctx.stroke();
                 ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, Math.PI * 0.05, Math.PI * 0.95); ctx.stroke();
             }
+        }
+        ctx.restore();
+    }
+}
+// 俯衝：兩邊翼尖各拖出一道彎彎的割痕（靠蝙蝠那頭寬、尾巴尖、往中間收），中間一道淡紫的殘影；衝完留在原地淡掉
+class BatDiveEffect extends TimedEffect {
+    constructor(bat) { super({ x: bat.pos.x, y: bat.pos.y }, BAT_DIVE.time + BAT_DIVE.fade); this.bat = bat; this.dive = bat.dive; this.head = { x: bat.pos.x, y: bat.pos.y }; }
+    draw(ctx) {
+        const D = BAT_DIVE, c = this.dive, h = this.head, flying = this.bat.dive === c && this.bat.isAlive;
+        if (flying) { h.x = this.bat.pos.x; h.y = this.bat.pos.y; }
+        const len = Math.min(D.streak, Math.hypot(h.x - c.x0, h.y - c.y0));
+        if (len < 2) return;
+        const a = flying ? 1 : Math.min(1, this.life / D.fade), nx = -c.dy, ny = c.dx, tx = h.x - c.dx * len, ty = h.y - c.dy * len;
+        ctx.save();
+        ctx.globalAlpha = a * 0.38;
+        ctx.fillStyle = VAMP_ATTACK_COLOR;
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(h.x + nx * 5, h.y + ny * 5); ctx.lineTo(h.x - nx * 5, h.y - ny * 5); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = '#EDE7F6'; ctx.strokeStyle = VAMP_ATTACK_DARK; ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
+        for (const s of [-1, 1]) {
+            const wx = h.x + nx * D.span * s, wy = h.y + ny * D.span * s, ex = tx + nx * D.span * 0.45 * s, ey = ty + ny * D.span * 0.45 * s;
+            const mx = (wx + ex) / 2 + nx * 5 * s, my = (wy + ey) / 2 + ny * 5 * s;
+            ctx.beginPath();
+            ctx.moveTo(ex, ey);
+            ctx.quadraticCurveTo(mx + nx * 1.6 * s, my + ny * 1.6 * s, wx + nx * 1.8 * s, wy + ny * 1.8 * s);
+            ctx.lineTo(wx - nx * 1.8 * s, wy - ny * 1.8 * s);
+            ctx.quadraticCurveTo(mx - nx * 1.2 * s, my - ny * 1.2 * s, ex, ey);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
         }
         ctx.restore();
     }

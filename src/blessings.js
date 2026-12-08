@@ -281,7 +281,11 @@ export function summonCap(type, n) {
 }
 // 成長全看卡片的職業（cardGrowth）：那種兵流派的卡每張只多召兵（卡下面寫的那行），補兵間隔、兵的攻擊血量都不跟著卡長 ——
 // 卡下面不寫能力值、兵要變強只靠祝福的效果（docs/balance.md 第七節）
-export function summonEvery(type, n) { return summonCardDef(type).every * (classDef().cardGrowth ? 1 : SUMMON_EVERY_STACK ** (n - 1)) * (1 - classMeta('summonRefill')); }
+// refill：從一隻都沒有補到上限要幾秒（上限越多補得越快，卡下面寫的隻數打仗時補得回來）；every 是最慢多久補一隻
+export function summonEvery(type, n) {
+    const d = summonCardDef(type), base = d.refill ? Math.min(d.every, d.refill / Math.max(1, summonCap(type, n))) : d.every;
+    return base * (classDef().cardGrowth ? 1 : SUMMON_EVERY_STACK ** (n - 1)) * (1 - classMeta('summonRefill'));
+}
 // 每個流派的普通卡（傳說、稀有另計）：SCHOOL_KINDS 種、上限合計 SCHOOL_SLOTS 張，全職業一樣（開頁面時 checkSchoolSlots 檢查）。
 // 照 draft.js 的抽法模擬算出來的（一局選約 48 次、局外點滿 4 選 1、重抽 9 次、放逐 3 張）：
 // 專心選四派的職業約第 29 次、五派的約第 35 次拿滿主派（第 16～19 波），九成以上的局拿得滿；
