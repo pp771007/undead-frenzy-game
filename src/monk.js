@@ -91,7 +91,7 @@ const IMAGE_KICK = { every: 3, per: 1, r: 46, time: 0.3 };
 // 迷蹤：每 every 秒，離你最遠的那個殘影停下來，把 radius 內的小怪引過去 time 秒。
 // 不做成「每個殘影一直引怪」：殘影走路就一直生，怪整場都在打殘影、主角永遠安全，
 // 亂選只要拿到一張迷蹤就七成通關（沒拿的不到四成，自動遊玩 72 局量的）。改成一陣一陣的空檔，拿空檔換位、蓄氣
-const DECOY = { radius: 60, radiusPer: 20, time: 1.5, every: 4 };
+const DECOY = { radius: 110, radiusPer: 30, time: 2.5, every: 3 };
 const DECOY_FX = { time: 0.5, tint: '#DCEDC8', ticks: 10 };
 // 傳說「無影分身」：count 個分身排在主角走過的路上，一個隔 spacing；路線每走 step 記一個點（站著不動時分身也停在原地）
 const CLONES = { count: 3, spacing: 34, step: 4, punchStagger: 0.15 };
