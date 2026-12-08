@@ -13,7 +13,7 @@ import { updateUI } from './hud.js';
 import { MONSTER_WEAKEN } from './skills.js';
 import { drawDangerMark } from './bosses.js';
 import { SHAPE_OUTLINE, dropSouls } from './projectiles.js';
-import { HERO_HIT_CAP_MAX, MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHit, heroHitCap, overtimeBeat, overtimeMult, warnHero } from './units.js';
+import { MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHit, overtimeBeat, overtimeMult, warnHero } from './units.js';
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
@@ -335,7 +335,7 @@ export class Monster extends GameObject {
     attackTarget() {
         if (!this.target || !this.target.isAlive) return;
         let dmg = this.attack * (this.weakenTimer > 0 ? 1 - MONSTER_WEAKEN : 1) * overtimeMult();
-        if (this.target === gameState.player) dmg = Math.min(dmg, this.target.maxHealth * heroHitCap(MELEE_HERO_HIT_RATIO, HERO_HIT_CAP_MAX.melee));
+        if (this.target === gameState.player) dmg = Math.min(dmg, heroHit(MELEE_HERO_HIT_RATIO));
         this.target.takeDamage(dmg, this);
 
         if (this.attackRange <= CONFIG.basicMeleeMonster.attackRange * 1.2) {
