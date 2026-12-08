@@ -13,7 +13,7 @@ import { updateUI } from './hud.js';
 import { MONSTER_WEAKEN } from './skills.js';
 import { drawDangerMark } from './bosses.js';
 import { SHAPE_OUTLINE, dropSouls } from './projectiles.js';
-import { MELEE_HERO_HIT_RATIO, OVERTIME_COLOR, OVERTIME_GLOW_ALPHA, OVERTIME_GLOW_SCALE, SkeletonWarrior, heroHit, overtimeBeat, overtimeMult, warnHero } from './units.js';
+import { MELEE_HERO_HIT_RATIO, SkeletonWarrior, heroHit, warnHero } from './units.js';
 import { getWaveEvent, runMods, waveSoulBonus } from './rules.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { blessVal } from './blessings.js';
@@ -96,7 +96,7 @@ const FRENZY_BURST_SPARKS = 24;
 
 // 怪走路的速度上限：固定的數字，不看這一局是哪個職業 —— 怪是獨立的個體，每個職業看到的怪一樣快。
 // 反過來由主角遷就怪：每個職業的基礎走速至少 HERO_MIN_MOVE_SPEED（比怪快一成），靠走位一定甩得掉（開頁面時 checkHeroSpeeds 檢查，太慢就報錯）。
-// 波數、躁動、詛咒、精英暴走、怨氣沸騰讓怪變快的部分，超過上限就不加在走路上；
+// 波數、躁動、詛咒、精英暴走讓怪變快的部分，超過上限就不加在走路上；
 // 會突進的怪（赤鷲、石像鬼）拿去縮短突進的冷卻（speedPressure），威脅變成「有預警、躲得掉的撲擊」，不是「跑不掉」
 export const MONSTER_WALK_CAP = 90, HERO_MIN_MOVE_SPEED = 100;
 export function checkHeroSpeeds() {
@@ -166,14 +166,6 @@ export class Monster extends GameObject {
             ctx.ellipse(this.pos.x, this.pos.y + this.imageHeight * 0.38, this.radius * 1.3, this.radius * 0.5, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
-        }
-        // 怨氣沸騰（一波拖太久）：背後一團紅光跟著心跳脈動，越沸騰越亮
-        const ot = this.isAlive ? overtimeMult() : 1;
-        if (ot > 1) {
-            const g = this.imageWidth * OVERTIME_GLOW_SCALE;
-            ctx.globalAlpha = Math.min(1, OVERTIME_GLOW_ALPHA + (ot - 1) * 0.3) * (0.75 + 0.25 * overtimeBeat());
-            ctx.drawImage(getGlowSprite(OVERTIME_COLOR), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
-            ctx.globalAlpha = 1;
         }
         const fx = this.affix && this.isAlive;
         if (fx) this.drawAffix(ctx, true);
@@ -256,11 +248,11 @@ export class Monster extends GameObject {
                 this.slowTimer = 0;
             }
         }
-        this.moveSpeed = Math.min(this.baseMoveSpeed * overtimeMult(), MONSTER_WALK_CAP) * this.speedMultiplier;
+        this.moveSpeed = Math.min(this.baseMoveSpeed, MONSTER_WALK_CAP) * this.speedMultiplier;
         if (this.attackCooldown > 0) { this.attackCooldown -= deltaTime; }
     }
-    // 想走多快 ÷ 走路上限（至少 1）：突進的怪拿它縮短冷卻，越後期、躁動、暴走、怨氣沸騰時撲得越頻繁
-    speedPressure() { return Math.max(1, this.baseMoveSpeed * overtimeMult() / MONSTER_WALK_CAP); }
+    // 想走多快 ÷ 走路上限（至少 1）：突進的怪拿它縮短冷卻，越後期、躁動、暴走時撲得越頻繁
+    speedPressure() { return Math.max(1, this.baseMoveSpeed / MONSTER_WALK_CAP); }
 
     update(deltaTime, player, summons) {
         if (!this.isAlive) return;
@@ -334,7 +326,7 @@ export class Monster extends GameObject {
 
     attackTarget() {
         if (!this.target || !this.target.isAlive) return;
-        let dmg = this.attack * (this.weakenTimer > 0 ? 1 - MONSTER_WEAKEN : 1) * overtimeMult();
+        let dmg = this.attack * (this.weakenTimer > 0 ? 1 - MONSTER_WEAKEN : 1);
         if (this.target === gameState.player) dmg = Math.min(dmg, heroHit(MELEE_HERO_HIT_RATIO));
         this.target.takeDamage(dmg, this);
 

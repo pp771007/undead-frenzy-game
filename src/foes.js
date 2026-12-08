@@ -65,8 +65,6 @@ export function updateBossEntrance(deltaTime) {
 function landBoss(e) {
     const b = new e.Cls(e.x, e.y, gameState.currentWave);
     gameState.monsters.push(b);
-    // 怨氣沸騰從首領落地才開始算：前面清小怪的時間不算進首領戰
-    gameState.overtimeFrom = worldTime;
     const push = (u) => {
         const dx = u.pos.x - e.x, dy = u.pos.y - e.y, d = Math.hypot(dx, dy) || 1;
         if (d < BOSS_LAND_RADIUS) { u.pos.x = e.x + dx / d * BOSS_LAND_RADIUS; u.pos.y = e.y + dy / d * BOSS_LAND_RADIUS; }

@@ -107,77 +107,14 @@ export function boneShards(x, y, n, speed, life) {
     addWorldFx({ kind: 'shards', x, y, list, life });
 }
 const LEAF_FILL = '#9CCC65', LEAF_EDGE = '#33691E';
-// 怨氣噴發：地上一圈焦黑的咒紋，中間竄出一叢暗紅怨火（外暗紅、內粉、芯白熱，深色描邊），幾縷怨魂（圓頭、兩個黑眼窩、波浪尾巴）邊扭邊往上飄
-const GRUDGE_SCORCH = 'rgba(40, 0, 8, 0.6)', GRUDGE_RUNE = '#B71C1C';
-const GRUDGE_FLAME = ['#B71C1C', '#FF5252', '#FFEBEE'], GRUDGE_EDGE = '#3E0008';
-const GRUDGE_TONGUES = 7, GRUDGE_SOULS = 3, GRUDGE_SOUL = 'rgba(255, 205, 210, 0.9)', GRUDGE_SOUL_EYE = '#3E0008';
-function drawGrudgeTongue(x, y, h, w, lean, col) {
-    // 火舌：底部鼓起、往上收窄、尖端甩向一邊（兩側弧度不對稱），不是對稱的尖錐（那是水晶）
+// 火舌：底部鼓起、往上收窄、尖端甩向一邊（兩側弧度不對稱），不是對稱的尖錐（那是水晶）
+function drawFlameTongue(x, y, h, w, lean, col) {
     ctx.beginPath();
     ctx.moveTo(x - w, y);
     ctx.bezierCurveTo(x - w * 1.7, y - h * 0.35, x - w * 0.1 + lean * 0.5, y - h * 0.6, x + lean, y - h);
     ctx.bezierCurveTo(x + w * 0.7 + lean * 0.4, y - h * 0.62, x + w * 1.7, y - h * 0.3, x + w, y);
     ctx.quadraticCurveTo(x, y + w * 0.6, x - w, y);
     ctx.fillStyle = col; ctx.fill();
-}
-function drawGrudgeSoul(x, y, s, sway) {
-    ctx.beginPath();
-    ctx.arc(x, y, s, Math.PI, 0);
-    ctx.lineTo(x + s, y + s * 0.9);
-    for (let i = 0; i < 3; i++) {
-        const x0 = x + s - (i + 0.5) * (2 * s / 3);
-        ctx.quadraticCurveTo(x0 + sway * s * 0.4, y + s * (i % 2 ? 1.7 : 1.2), x0 - s / 3, y + s * 0.9);
-    }
-    ctx.closePath();
-    ctx.fillStyle = GRUDGE_SOUL; ctx.fill();
-    ctx.strokeStyle = GRUDGE_EDGE; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = GRUDGE_SOUL_EYE;
-    for (const ex of [-0.38, 0.38]) { ctx.beginPath(); ctx.ellipse(x + ex * s, y - s * 0.05, s * 0.2, s * 0.3, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.beginPath(); ctx.ellipse(x, y + s * 0.5, s * 0.16, s * 0.24, 0, 0, Math.PI * 2); ctx.fill();
-}
-function drawGrudge(f, k) {
-    // 地紋：焦黑的地 ＋ 一圈暗紅咒紋（兩圈之間一段段刻痕），噴完慢慢淡掉
-    ctx.globalAlpha = 1 - k * k;
-    ctx.fillStyle = GRUDGE_SCORCH;
-    ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = GRUDGE_RUNE; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * 0.92, f.r * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
-    for (let i = 0; i < 12; i++) {
-        const a = f.seed + i * Math.PI / 6;
-        ctx.beginPath();
-        ctx.moveTo(f.x + Math.cos(a) * f.r * 0.7, f.y + Math.sin(a) * f.r * 0.42);
-        ctx.lineTo(f.x + Math.cos(a + 0.2) * f.r * 0.86, f.y + Math.sin(a + 0.2) * f.r * 0.52);
-        ctx.stroke();
-    }
-    // 怨火：一下子竄高、再縮回地裡；由後往前畫
-    const grow = Math.min(1, k * 6) * (1 - k);
-    if (grow > 0.02) {
-        const tongues = [];
-        for (let i = 0; i < GRUDGE_TONGUES; i++) {
-            const a = f.seed + i * 2.4, rr = f.r * 0.6 * ((i * 0.37 + f.seed) % 1);
-            tongues.push({ x: f.x + Math.cos(a) * rr, y: f.y + Math.sin(a) * rr * 0.6, h: f.r * 1.8 * grow * (0.55 + 0.45 * ((i * 0.53) % 1)), w: f.r * 0.24, lean: Math.sin(worldTime * 14 + i) * f.r * 0.3 });
-        }
-        tongues.sort((a, b) => a.y - b.y);
-        ctx.globalAlpha = 1;
-        for (const t of tongues) {
-            ctx.save();
-            ctx.lineWidth = 2.5; ctx.strokeStyle = GRUDGE_EDGE;
-            drawGrudgeTongue(t.x, t.y, t.h, t.w, t.lean, GRUDGE_FLAME[0]); ctx.stroke();
-            drawGrudgeTongue(t.x, t.y, t.h * 0.7, t.w * 0.6, t.lean * 0.7, GRUDGE_FLAME[1]);
-            drawGrudgeTongue(t.x, t.y, t.h * 0.35, t.w * 0.3, t.lean * 0.4, GRUDGE_FLAME[2]);
-            ctx.restore();
-        }
-    }
-    // 怨魂：噴發之後從地裡飄出來，扭著往上、越飄越淡
-    if (k > 0.15) {
-        const s = (k - 0.15) / 0.85;
-        ctx.globalAlpha = 1 - s;
-        for (let i = 0; i < GRUDGE_SOULS; i++) {
-            const side = (i - (GRUDGE_SOULS - 1) / 2) * f.r * 0.45;
-            const x = f.x + side + Math.sin(worldTime * 6 + i * 2) * f.r * 0.12, y = f.y - f.r * (0.5 + 1.8 * s) - i * f.r * 0.15;
-            drawGrudgeSoul(x, y, f.r * 0.22, Math.sin(worldTime * 9 + i));
-        }
-    }
 }
 // 獄火（巴風特）：地上燒出一顆發亮的五芒星印記，上面竄起橘黃的火（外暗橘、內亮橘、芯淡黃，深褐描邊）。
 // hellfire 是一個圓；hellring 是 r0～r 的一整環（獻祭）
@@ -189,9 +126,9 @@ function drawHellTongues(list, grow) {
         const h = t.h * grow, lean = Math.sin(worldTime * 13 + t.ph) * t.w * 0.9;
         if (h < 2) continue;
         ctx.lineWidth = 2.5; ctx.strokeStyle = HELL_EDGE;
-        drawGrudgeTongue(t.x, t.y, h, t.w, lean, HELL_FLAME[0]); ctx.stroke();
-        drawGrudgeTongue(t.x, t.y, h * 0.68, t.w * 0.6, lean * 0.7, HELL_FLAME[1]);
-        drawGrudgeTongue(t.x, t.y, h * 0.34, t.w * 0.3, lean * 0.4, HELL_FLAME[2]);
+        drawFlameTongue(t.x, t.y, h, t.w, lean, HELL_FLAME[0]); ctx.stroke();
+        drawFlameTongue(t.x, t.y, h * 0.68, t.w * 0.6, lean * 0.7, HELL_FLAME[1]);
+        drawFlameTongue(t.x, t.y, h * 0.34, t.w * 0.3, lean * 0.4, HELL_FLAME[2]);
     }
 }
 function drawHellfire(f, k) {
@@ -318,7 +255,6 @@ export function drawWorldFx() {
                 }
             }
         }
-        if (f.kind === 'grudge') drawGrudge(f, k);
         if (f.kind === 'hellfire') drawHellfire(f, k);
         if (f.kind === 'hellring') drawHellring(f, k);
         if (f.kind === 'frost') drawFrost(f, k);

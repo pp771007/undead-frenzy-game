@@ -13,7 +13,7 @@ import { endDuel } from './arena.js';
 import { POISON_LIGHT } from './hazards.js';
 import { BasicMeleeMonster, BloaterMonster, FastMeleeMonster, Monster } from './monsters.js';
 import { BOLT_STYLES } from './projectiles.js';
-import { OVERTIME_COLOR, heroHit, overtimeMult, warnHero } from './units.js';
+import { heroHit, warnHero } from './units.js';
 import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
 import { showBanner } from './relics.js';
 import { classDef, getVisualEffectFromPool } from './classes.js';
@@ -376,33 +376,7 @@ function addBossMark(m, cast) {
     cast.left++;
     gameState.bossMarks.push({ ...m, cast, total: m.delay });
 }
-// 怨氣噴發：怨氣沸騰（一波拖太久）時，地上定時冒出瞄準主角的噴發，先亮紅圈、再噴。
-// 怪走路追不上主角（MONSTER_WALK_CAP，快怪要躲得過），邊跑邊打的職業不噴發的話一波拖多久都安全：
-// 沒點局外的精靈一波拖到 240 秒還滿血，牌組亂拿的也一樣靠拖過關。
-// 紅圈落在主角「照這樣走下去」會到的地方（lead），一直往同一個方向跑躲不掉，要看到紅圈轉向；
-// 拖越久越密：間隔 every ÷ 怨氣倍率，一次冒 floor(怨氣倍率) 個，第一個瞄準主角、其他散在附近 spread 內封退路。
-// 只冒一個的版本整局只噴中 1～2 下，拖的局照樣拖
-const GRUDGE = { every: 4, r: 44, hp: 0.08, lead: 0.8, spread: 130 };
-const grudge = { t: 0, x: 0, y: 0, vx: 0, vy: 0 };
-export function updateOvertimeGrudge(deltaTime) {
-    const p = gameState.player, ot = overtimeMult();
-    if (!p || !p.isAlive || ot <= 1 || deltaTime <= 0) { grudge.t = GRUDGE.every; grudge.x = p ? p.pos.x : 0; grudge.y = p ? p.pos.y : 0; grudge.vx = grudge.vy = 0; return; }
-    grudge.vx = (p.pos.x - grudge.x) / deltaTime; grudge.vy = (p.pos.y - grudge.y) / deltaTime;
-    grudge.x = p.pos.x; grudge.y = p.pos.y;
-    grudge.t -= deltaTime;
-    if (grudge.t > 0) return;
-    grudge.t = GRUDGE.every / ot;
-    const delay = telegraph(GRUDGE.r), k = delay * GRUDGE.lead, x = p.pos.x + grudge.vx * k, y = p.pos.y + grudge.vy * k;
-    for (let i = 0; i < Math.floor(ot); i++) {
-        const a = Math.random() * Math.PI * 2, d = i ? GRUDGE.spread * Math.sqrt(Math.random()) : 0;
-        addDangerCircle({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: GRUDGE.r, delay, hp: GRUDGE.hp, color: OVERTIME_COLOR, fx: 'grudge', sfx: i ? null : 'nova' });
-    }
-}
-// 單獨一個危險圓圈（不屬於任何首領的招式）：走首領紅圈同一套預警、判定、「閃過！」
-export function addDangerCircle(m) {
-    addBossMark({ shape: 'circle', dmg: 0, source: null, ...m }, { hit: new Set(), wasIn: false, left: 0 });
-}
-// 站在 pos 的我方兵要走到哪裡才出得了首領還沒炸的預警（打兵的才算：怨氣噴發只打主角）；不在任何預警裡回 null
+// 站在 pos 的我方兵要走到哪裡才出得了首領還沒炸的預警（打兵的才算）；不在任何預警裡回 null
 export function dangerExit(pos, margin) {
     for (const m of gameState.bossMarks) {
         if (m.delay <= 0 || !(m.dmg > 0) || !bossMarkHits(m, pos)) continue;
@@ -468,7 +442,6 @@ function fireBossMark(m) {
         spawnParticles(m.x, m.y, color, 12, 130, 0.5, 3);
         if (m.fx === 'ring' || m.fx === 'both') addWorldFx({ kind: 'ring', x: m.x, y: m.y, r0: m.r * 0.6, r1: m.r * 1.6, life: 0.45, color, width: 7 });
         if (m.fx === 'spikes' || m.fx === 'both') addWorldFx({ kind: 'spikes', x: m.x, y: m.y, r: m.r, life: 0.5, seed: Math.random() * 10 });
-        if (m.fx === 'grudge') addWorldFx({ kind: 'grudge', x: m.x, y: m.y, r: m.r, life: 0.9, seed: Math.random() * 10 });
         if (m.fx === 'hellfire') addWorldFx({ kind: 'hellfire', x: m.x, y: m.y, r: m.r, life: 0.8, seed: Math.random() * 10 });
         if (m.fx === 'frost') addWorldFx({ kind: 'frost', x: m.x, y: m.y, r: m.r, life: 0.9, seed: Math.random() * 10 });
     }
