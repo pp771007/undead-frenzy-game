@@ -10,7 +10,7 @@ import { COUNTDOWN_SECONDS } from './render.js';
 import { showGameOver } from './runlog.js';
 import { showConfirm, showScreen } from './screens.js';
 import { tryAutoUltimate, updateDelayedHits } from './skills.js';
-import { countRemainingMonsters, prepareNextWave, updateSpawner, waveLabel } from './waves.js';
+import { countRemainingMonsters, startStage, updateSpawner, waveLabel } from './waves.js';
 import { updateAltarSlow } from './relics.js';
 import { curseCrystalMult } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, runClass } from './classes.js';
@@ -89,7 +89,7 @@ export function updateTimers(deltaTime) {
         const after = Math.ceil(gameState.timeToNextWave);
         if (after !== before && after >= 1 && after <= COUNTDOWN_SECONDS) Sfx.play('tick');
         if (gameState.timeToNextWave <= 0) {
-            prepareNextWave();
+            startStage();
         }
         gameState.timeToNextWave = Math.max(0, gameState.timeToNextWave);
     }
@@ -322,7 +322,7 @@ export function getSurvivedWaves() {
 // 結算明細：結晶是怎麼算出來的（跟 getRunReward 同一套數字）
 export function renderRewardDetail(survived) {
     const bosses = gameState.totalKills.Boss || 0, mult = curseCrystalMult();
-    let html = `<span>${iconHtml('skull')}${survived} 波 ×${CRYSTALS_PER_WAVE}<b>+${survived * CRYSTALS_PER_WAVE}</b></span>`;
+    let html = `<span>${iconHtml('skull')}怪海 ${survived} 段 ×${CRYSTALS_PER_WAVE}<b>+${survived * CRYSTALS_PER_WAVE}</b></span>`;
     if (bosses > 0) html += `<span>${iconHtml('boss')}首領 ${bosses} 隻 ×${CRYSTALS_PER_BOSS}<b>+${bosses * CRYSTALS_PER_BOSS}</b></span>`;
     const thieves = gameState.totalKills.Thief || 0;
     if (thieves > 0) html += `<span>${iconHtml('sack')}竊賊 ${thieves} 隻 ×${CRYSTALS_PER_THIEF}<b>+${thieves * CRYSTALS_PER_THIEF}</b></span>`;

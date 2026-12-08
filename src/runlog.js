@@ -1,7 +1,7 @@
 // 這一局：對局紀錄、結算畫面、存檔與讀檔、開新局、暫停選單、每一格的戰場更新
 import { SaveStore } from './storage.js';
 import { iconHtml } from './icons.js';
-import { CONFIG } from './config.js';
+import { CONFIG, progressText } from './config.js';
 import { CLASSES } from './registry.js';
 import { advanceWorld, gameState, meta, setGameState, setInputState } from './state.js';
 import { formatNumberK, randomInRange } from './util.js';
@@ -160,7 +160,7 @@ export function showGameOver(reason = 'died') {
     uiElements.gameoverTitle.classList.toggle('victory', title === 'victory');
     renderKiller(reason === 'died' ? gameState.killedBy : null);
     const survived = getSurvivedWaves();
-    uiElements.finalWaveText.textContent = survived;
+    uiElements.finalWaveText.textContent = title === 'victory' ? '通關' : progressText(survived);
     const kills = Object.values(gameState.totalKills).reduce((a, b) => a + b, 0);
     const summons = Object.values(gameState.totalSummons).reduce((a, b) => a + b, 0);
     uiElements.finalKills.textContent = formatNumberK(kills);
@@ -189,12 +189,13 @@ export function showGameOver(reason = 'died') {
 export const SAVE_KEY = 'necromancerGameState_v16_stats_audio';
 // 跟存檔分開放：遊戲結束會刪存檔，紀錄要留著
 // v19 起是卡片化（靈魂變經驗、召喚卡自動補兵）：之前的存檔沒學過召喚卡、沒有經驗值，讀進來兵補不回來，只能從頭開
-const SAVE_VERSION = 19;
-export const COMPATIBLE_SAVE_VERSIONS = [19];
+const SAVE_VERSION = 20;
+export const COMPATIBLE_SAVE_VERSIONS = [20];
 
 
+// 只在大波之間存：怪海打到一半離開，回來從這一大波的開頭重打（場上的怪、子彈不進存檔，半途存了讀回來會是一個空的戰場）
 export function saveGameState() {
-    if (!gameState.player || gameState.gameOver) return;
+    if (!gameState.player || gameState.gameOver || !gameState.betweenWaves) return;
 
     const stateToSave = {
         saveVersion: SAVE_VERSION,
