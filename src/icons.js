@@ -759,7 +759,7 @@ export const ICON_BODIES = {
     // 幻影：武僧身後排著一串越來越淡的竹青殘影
     moreImages: [0.45, 0.65, 0.85].map((o, i) => monkTint(11 + i * 10, 38, 1.15, o)).join('') + monkAt(47, 38, 1.25)
         + `<path d="M4 59 L60 59" stroke="#c5e1a5" stroke-width="3" stroke-dasharray="3 5"/>`,
-    // 坐忘：竹青殘影坐在一朵金蓮花上
+    // 步步生蓮：竹青殘影腳下開著一朵金蓮花
     imageZen: monkTint(32, 22, 1.3, 0.95) + shine(28, 9, 2.4, 1.2, -20)
         + `<ellipse cx="32" cy="55" rx="24" ry="5" fill="#c8a24a"/>`
         + [[-66, 22], [66, 22], [-36, 24], [36, 24], [0, 22]].map(([deg, len]) => `<path transform="rotate(${deg} 32 55)" d="M32 55 C23 ${55 - len * 0.45} 26 ${55 - len * 0.85} 32 ${55 - len} C38 ${55 - len * 0.85} 41 ${55 - len * 0.45} 32 55 Z" fill="${deg ? '#ffb300' : '#ffe082'}"/>`).join(''),
