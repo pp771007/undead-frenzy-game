@@ -260,6 +260,7 @@ export const OPTIONAL_ART = {
     boss_hunter: 'boss_hunter.webp',
     boss_deathknight: 'boss_deathknight.webp',
     boss_stitched: 'boss_stitched.webp',
+    boss_baphomet: 'boss_baphomet.webp',
     boss_cerberus: 'boss_cerberus.webp',
     boss_hydra: 'boss_hydra.webp',
     boss_wendigo: 'boss_wendigo.webp',

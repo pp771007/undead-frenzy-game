@@ -355,7 +355,7 @@ export const CONFIG = {
     baphometBoss: {
         type: 'Boss', name: '巴風特', baseHealth: 520, baseAttack: 24, radius: 24,
         // 專屬圖載不到時退回骸骨巨像的圖染暗紅
-        imageName: 'boss_colossus', art: 'boss_baphomet', imgScaleMultiplier: 4.5, artScale: 5, tint: '#BF360C', tintStrength: 0.55,
+        imageName: 'boss_colossus', art: 'boss_baphomet', imgScaleMultiplier: 4.5, artScale: 5.6, tint: '#BF360C', tintStrength: 0.55,
         attackRange: 150, attackSpeed: 0.5, moveSpeed: 36, color: '#BF360C',
         soulDrop: 50, waveSpeedIncreaseFactor: 0.004, slowResist: 0.5,
         moveGap: 0.9,
