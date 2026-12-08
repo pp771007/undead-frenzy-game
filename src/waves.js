@@ -3,7 +3,7 @@ import { getIconImage } from './icons.js';
 import { CONFIG, designWave, isStageEnd, progressOf, stageCount, stageOf } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { randomInRange } from './util.js';
-import { ctx } from './view.js';
+import { ctx, view } from './view.js';
 import { Sfx } from './sfx.js';
 import { hudTop } from './render.js';
 import { saveGameState } from './runlog.js';
@@ -179,8 +179,33 @@ function getSpawnInterval(wave) {
     return Math.max(W.spawnIntervalMin, W.spawnIntervalBase - W.spawnIntervalPerWave * designWave(wave));
 }
 
+// 被甩遠的怪搬回主角周圍。主角走得比怪快（MONSTER_WALK_CAP），一直往同一邊跑的話整群怪都留在背後：
+// 越堆越多卻碰不到人，清不動怪的搭配反而最安全（量過：場上一千多隻、主角 5 級，照樣跑到最後一波）。
+// 倖存者類遊戲的做法是離畫面太遠的怪重新放到畫面外一圈，怪海永遠圍著主角，清不動就真的被淹沒。
+// 不搬：首領、盜寶賊（本來就是要逃的）；首領戰裡不搬（平台有邊界，跑不遠）
+const RECYCLE_EVERY = 0.5;
+const RECYCLE_DIAGONALS = 1.6;   // 離主角超過「畫面中心到角落」的幾倍才搬：剛從畫面外出生的怪不會被算進去
+let recycleTimer = 0;
+function recycleFarMonsters(deltaTime) {
+    const p = gameState.player;
+    if (!p || gameState.duel) return;
+    recycleTimer -= deltaTime;
+    if (recycleTimer > 0) return;
+    recycleTimer = RECYCLE_EVERY;
+    const far = Math.hypot(view.w, view.h) / 2 * RECYCLE_DIAGONALS, farSq = far * far, spread = CONFIG.wave.packSpread;
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || m instanceof BossMonster || m instanceof ThiefMonster) continue;
+        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y;
+        if (dx * dx + dy * dy <= farSq) continue;
+        const o = getRandomPositionOutsideView();
+        m.pos.x = o.x + randomInRange(-spread, spread);
+        m.pos.y = o.y + randomInRange(-spread, spread);
+    }
+}
 export function updateSpawner(deltaTime) {
-    if (gameState.betweenWaves || gameState.spawnQueue.length === 0) return;
+    if (gameState.betweenWaves) return;
+    recycleFarMonsters(deltaTime);
+    if (gameState.spawnQueue.length === 0) return;
     gameState.spawnTimer -= deltaTime;
     if (gameState.spawnTimer > 0) return;
     const W = CONFIG.wave;
