@@ -23,4 +23,5 @@ export function advanceWorld(dt) {
 }
 
 // 開發工具統計用的掛鉤（tools/playtest.mjs 記每種怪掉多少靈魂、哪些字被修掉長小數）；遊戲本身不掛任何東西
-export const devHooks = { onSouls: null, onTidy: null, onDuel: null };
+// bossOrder：指定這一局的首領順序（BOSS_ROTATION 的索引），給自動遊玩錄某一隻首領用
+export const devHooks = { onSouls: null, onTidy: null, onDuel: null, bossOrder: null };

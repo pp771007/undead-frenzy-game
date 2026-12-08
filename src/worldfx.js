@@ -179,6 +179,101 @@ function drawGrudge(f, k) {
         }
     }
 }
+// 獄火（巴風特）：地上燒出一顆發亮的五芒星印記，上面竄起橘黃的火（外暗橘、內亮橘、芯淡黃，深褐描邊）。
+// hellfire 是一個圓；hellring 是 r0～r 的一整環（獻祭）
+const HELL_SCORCH = 'rgba(30, 8, 0, 0.55)', HELL_SIGIL = '#FF8A65';
+const HELL_FLAME = ['#BF360C', '#FF9800', '#FFF3E0'], HELL_EDGE = '#3E1000';
+function drawHellTongues(list, grow) {
+    list.sort((a, b) => a.y - b.y);
+    for (const t of list) {
+        const h = t.h * grow, lean = Math.sin(worldTime * 13 + t.ph) * t.w * 0.9;
+        if (h < 2) continue;
+        ctx.lineWidth = 2.5; ctx.strokeStyle = HELL_EDGE;
+        drawGrudgeTongue(t.x, t.y, h, t.w, lean, HELL_FLAME[0]); ctx.stroke();
+        drawGrudgeTongue(t.x, t.y, h * 0.68, t.w * 0.6, lean * 0.7, HELL_FLAME[1]);
+        drawGrudgeTongue(t.x, t.y, h * 0.34, t.w * 0.3, lean * 0.4, HELL_FLAME[2]);
+    }
+}
+function drawHellfire(f, k) {
+    const grow = Math.min(1, k * 6) * (1 - k);
+    // 印記：圓圈裡一顆五芒星，剛燒起來最亮、慢慢暗掉
+    ctx.globalAlpha = 1 - k;
+    ctx.fillStyle = HELL_SCORCH;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * 0.9, f.r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = HELL_SIGIL; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * 0.78, f.r * 0.52, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i <= 5; i++) {
+        const a = -Math.PI / 2 + i * 2 * Math.PI * 2 / 5, x = f.x + Math.cos(a) * f.r * 0.78, y = f.y + Math.sin(a) * f.r * 0.52;
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+    const tongues = [];
+    for (let i = 0; i < 6; i++) {
+        const a = f.seed + i * 2.4, rr = f.r * 0.55 * ((i * 0.37 + f.seed) % 1);
+        tongues.push({ x: f.x + Math.cos(a) * rr, y: f.y + Math.sin(a) * rr * 0.6, h: f.r * 1.7 * (0.55 + 0.45 * ((i * 0.53) % 1)), w: f.r * 0.22, ph: i });
+    }
+    ctx.globalAlpha = 1;
+    drawHellTongues(tongues, grow);
+}
+function drawHellring(f, k) {
+    const grow = Math.min(1, k * 6) * (1 - k), mid = (f.r0 + f.r) / 2, band = f.r - f.r0;
+    ctx.globalAlpha = (1 - k) * 0.8;
+    ctx.strokeStyle = HELL_SCORCH; ctx.lineWidth = band * 0.6;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, mid, mid, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = HELL_SIGIL; ctx.lineWidth = 2;
+    for (const r of [f.r0, f.r]) { ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.stroke(); }
+    const n = Math.max(8, Math.round(mid / 9)), tongues = [];
+    for (let i = 0; i < n; i++) {
+        const a = f.seed + i * Math.PI * 2 / n, rr = f.r0 + band * (0.2 + 0.6 * ((i * 0.618 + f.seed) % 1));
+        tongues.push({ x: f.x + Math.cos(a) * rr, y: f.y + Math.sin(a) * rr, h: band * 0.9 * (0.6 + 0.4 * ((i * 0.53) % 1)), w: band * 0.13, ph: i });
+    }
+    ctx.globalAlpha = 1;
+    drawHellTongues(tongues, grow);
+}
+// 冰墓（死亡騎士）：地上結一片霜，竄出一叢稜角分明的冰晶（左面亮、右面暗、一道白色反光、深藍描邊），最後碎成小冰片
+const FROST_PATCH = 'rgba(187, 222, 251, 0.45)', FROST_LIGHT = '#E3F2FD', FROST_DARK = '#64B5F6', FROST_EDGE = '#1A237E';
+function drawIceCrystal(x, y, h, w, lean) {
+    const tx = x + lean, ty = y - h, sy = y - h * 0.45;
+    // 左面（亮）
+    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x - w * 1.15 + lean * 0.4, sy); ctx.lineTo(tx, ty); ctx.lineTo(x + w * 0.15, y); ctx.closePath();
+    ctx.fillStyle = FROST_LIGHT; ctx.fill();
+    // 右面（暗）
+    ctx.beginPath(); ctx.moveTo(x + w * 0.15, y); ctx.lineTo(tx, ty); ctx.lineTo(x + w * 1.1 + lean * 0.4, sy); ctx.lineTo(x + w, y); ctx.closePath();
+    ctx.fillStyle = FROST_DARK; ctx.fill();
+    // 外框與中間那道稜
+    ctx.strokeStyle = FROST_EDGE; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x - w * 1.15 + lean * 0.4, sy); ctx.lineTo(tx, ty); ctx.lineTo(x + w * 1.1 + lean * 0.4, sy); ctx.lineTo(x + w, y); ctx.closePath(); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + w * 0.15, y); ctx.lineTo(tx, ty); ctx.stroke();
+    // 反光
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x - w * 0.6 + lean * 0.3, y - h * 0.25); ctx.lineTo(x - w * 0.45 + lean * 0.6, y - h * 0.62); ctx.stroke();
+}
+function drawFrost(f, k) {
+    const grow = Math.min(1, k * 7), melt = k > 0.65 ? (k - 0.65) / 0.35 : 0;
+    ctx.globalAlpha = 1 - melt;
+    ctx.fillStyle = FROST_PATCH;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * 0.95 * grow, f.r * 0.62 * grow, 0, 0, Math.PI * 2); ctx.fill();
+    // 霜面上的裂紋：六道放射線，各分一個小叉
+    ctx.strokeStyle = FROST_LIGHT; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+        const a = f.seed + i * Math.PI / 3, c = Math.cos(a), s = Math.sin(a) * 0.62, L = f.r * 0.85 * grow;
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + c * L, f.y + s * L);
+        ctx.moveTo(f.x + c * L * 0.6, f.y + s * L * 0.6); ctx.lineTo(f.x + Math.cos(a + 0.6) * L * 0.85, f.y + Math.sin(a + 0.6) * 0.62 * L * 0.85);
+        ctx.stroke();
+    }
+    const list = [];
+    for (let i = 0; i < 6; i++) {
+        const a = f.seed + i * 2.4, u = (i * 0.37 + f.seed) % 1, rr = f.r * 0.5 * u;
+        list.push({ x: f.x + Math.cos(a) * rr, y: f.y + Math.sin(a) * rr * 0.6, h: f.r * (i === 0 ? 1.7 : 0.8 + 0.7 * ((i * 0.53) % 1)), w: f.r * (i === 0 ? 0.2 : 0.14), lean: Math.cos(a) * u * f.r * 0.35 });
+    }
+    list.sort((a, b) => a.y - b.y);
+    for (const c of list) {
+        // 融掉時往下沉、同時變淡
+        const h = c.h * grow * (1 - melt * 0.5);
+        if (h >= 3) drawIceCrystal(c.x, c.y, h, c.w, c.lean * grow);
+    }
+}
 export function drawWorldFx() {
     for (const f of gameState.worldFx) {
         if (f.delay > 0) continue;
@@ -224,6 +319,9 @@ export function drawWorldFx() {
             }
         }
         if (f.kind === 'grudge') drawGrudge(f, k);
+        if (f.kind === 'hellfire') drawHellfire(f, k);
+        if (f.kind === 'hellring') drawHellring(f, k);
+        if (f.kind === 'frost') drawFrost(f, k);
         if (f.kind === 'ring') {
             const r = f.r0 + (f.r1 - f.r0) * (1 - Math.pow(1 - k, WORLD_FX_RING_EASE));
             ctx.globalAlpha = 1 - k;
