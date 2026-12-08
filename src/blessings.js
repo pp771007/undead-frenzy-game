@@ -35,7 +35,8 @@ export function soulRotMult() { return SOUL_ROT.base + SOUL_ROT.per * Math.max(0
 export const PARASITE_EYE = { time: 2, every: 0.9, range: 170, share: 0.6 };
 export function parasiteEyeTime() { return PARASITE_EYE.time + Math.max(0, bl('parasiteEye') - 1) * BLESSINGS.parasiteEye.per; }
 // 灼視（眼魔）：被眼魔打中的怪燒幾秒（第一層），之後每層多幾秒；每秒燒眼魔攻擊的幾成（燒傷本身見 monsters.js 的 afflictMonster）
-export const EYE_BURN = { time: 2, dps: 0.35 };
+// 第一張只燒 1 秒、之後每張多 1.5 秒（per）：每發各燒各的之後第一張就很痛，亂選拿一張就等於專心拿滿的一半
+export const EYE_BURN = { time: 1, dps: 0.35 };
 export function eyeBurnTime() { return EYE_BURN.time + Math.max(0, bl('eyeBurn') - 1) * BLESSINGS.eyeBurn.per; }
 // 挑釁（骷髏）：砍中的怪幾秒內只追那隻骷髏（第一層），之後每層多幾秒。遠程怪也一樣：被挑釁的血瞳不再射法師
 export const BONE_TAUNT = { base: 1, per: 0.5 };
@@ -53,9 +54,10 @@ export function frostCap() { return blessVal('frostAura'); }
 // 殘魂（怨靈）：怨靈爆炸後光環在原地多留幾秒（第一層），之後每層多幾秒；照樣每秒緩速、扣光環的傷害
 export const LINGER_AURA = { time: 2, tick: 1 };
 export function lingerAuraTime() { return LINGER_AURA.time + Math.max(0, bl('lingerAura') - 1) * BLESSINGS.lingerAura.per; }
-// 怨嚎（怨靈）：每幾秒尖嘯一次（第一層），之後每層少幾秒；把光環裡的怪往外推（初速，推的距離約初速 ÷ 摩擦 CONFIG.nova.knockbackFriction）。
-// 只往外推：往主角拉近的效果玩家躲不掉（docs/balance.md 第七節）
-export const WRAITH_WAIL = { every: 4, push: 260 };
+// 怨嚎（怨靈）：每幾秒尖嘯一次（第一層），之後每層少幾秒；光環裡每隻怪扣 base ＋ 身上每層霜 perFrost。
+// 跟寒冥光環搭：霜疊滿（16 層）一聲 180，打首領時罩住牠的幾隻怨靈輪流叫。shard 是每幾層霜噴一片冰屑
+// base 壓低：傷害要靠專心疊出來的霜（base 20 時沒拿寒冥光環的亂選也吃得到，亂選亡靈法師 3/12 → 8/12）
+export const WRAITH_WAIL = { every: 4, base: 5, perFrost: 10, shard: 3, shardColor: '#B2EBF2' };
 export function wraithWailEvery() { return WRAITH_WAIL.every - Math.max(0, bl('wraithWail') - 1) * BLESSINGS.wraithWail.per; }
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
 export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
@@ -101,7 +103,7 @@ export const BLESSINGS = {
     // 第一張學會爆炸，之後每張爆炸傷害與範圍一起長（見 eyeBlastRadius）
     eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 5, per: 0.3, desc: b => bl('eyeBlast') ? `眼魔的彈爆炸傷害 +${pct(b.per)}，範圍變大` : `眼魔的彈命中時炸開，波及旁邊的怪（${pct(b.per)} 傷害）` },
     // 灼視：換掉「破綻凝視」（骷髏打眼魔射過的怪更痛：要兩種兵剛好打同一隻，玩家管不了，docs/balance.md 第七節）
-    eyeBurn: { school: 'eye', name: '灼視', max: 4, per: 1, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
+    eyeBurn: { school: 'eye', name: '灼視', max: 4, per: 1.5, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
         totalDesc: () => `眼魔打中的怪燒起來，每發各燒 ${eyeBurnTime()} 秒` },
     // 石化凝視：被石化的怪罩上一層裂開的灰石殼
     stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
@@ -117,8 +119,9 @@ export const BLESSINGS = {
     // 索魂：換掉「冥界加持」（光環裡的骷髏、眼魔更痛：要兵剛好站進光環，玩家管不了，docs/balance.md 第七節）
     soulSeek: { school: 'wraith', name: '索魂', max: 4, per: 1, desc: b => bl('soulSeek') ? `多放 ${b.per} 縷魂` : '怨靈的光環每跳一次，放出一縷魂飛去撞最近的怪',
         totalDesc: () => `光環每跳一次放出 ${bl('soulSeek')} 縷魂` },
-    // 怨嚎：換掉「冥渦」（把怪往怨靈拉：怨靈就在主角身邊，等於把怪拉向主角）
-    wraithWail: { school: 'wraith', name: '怨嚎', max: 3, per: 1, desc: b => bl('wraithWail') ? `尖嘯快 ${b.per} 秒` : `怨靈每 ${WRAITH_WAIL.every} 秒尖嘯一次，把光環裡的怪往外推`,
+    // 怨嚎：換掉「冥渦」（把怪往怨靈拉：怨靈就在主角身邊，等於把怪拉向主角）。
+    // 尖嘯不推怪：推的話首領不吃（打首領是空卡），小怪也被推出光環、霜疊不上去
+    wraithWail: { school: 'wraith', name: '怨嚎', max: 3, per: 1, desc: b => bl('wraithWail') ? `尖嘯快 ${b.per} 秒` : `怨靈每 ${WRAITH_WAIL.every} 秒尖嘯一次，光環裡的怪霜越厚傷越重`,
         totalDesc: () => `怨靈每 ${wraithWailEvery()} 秒尖嘯一次` },
     // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈與新星的傷害固定（不跟著波數長），變強靠效果疊效果
     // 留魂：換掉「靈魂之刃」（魂彈、新星傷害 +X%，docs/balance.md 第七節）。走位越多、魂影越多；魂影射的是同一輪魂彈（連射、魂蝕、魂彈分裂都有）
