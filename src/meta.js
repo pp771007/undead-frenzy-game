@@ -2,7 +2,7 @@
 import { SaveStore } from './storage.js';
 import { iconHtml } from './icons.js';
 import { ACHV_ICON_SVGS, legendAchvIcon } from './achievement-icons.js';
-import { CONFIG, clearedText, stageOf } from './config.js';
+import { BOSS_KINDS, BOSS_SKINS, CONFIG, FINAL_BOSS_ID, clearedText, stageOf } from './config.js';
 import { CLASSES, META_GLOBAL } from './registry.js';
 import { gameState, meta } from './state.js';
 import { Sfx } from './sfx.js';
@@ -214,7 +214,6 @@ const ACHV_ENDLESS = [[28, 'endless55', '無盡伊始', 60], [30, 'endless', '�
 // 詛咒幾級以上通關：沿用舊的 id（curseMid = 4 級、curseMax = 全開），其他級補上
 const ACHV_CURSE_IDS = ['curse1', 'curse2', 'curse3', 'curseMid', 'curse5', 'curse6', 'curse7', 'curseMax'];
 const ACHV_CURSE_NAMES = ['初嚐詛咒', '雙重枷鎖', '三重苦難', '受詛者', '五毒俱全', '六道輪迴', '七宗罪', '萬咒之王'];
-const ACHV_BOSSES = [['ColossusBoss', 'boss'], ['PlagueBoss', 'plagueBoss'], ['HunterBoss', 'hunterBoss'], ['DragonBoss', 'dragonBoss'], ['BaphometBoss', 'baphometBoss'], ['DeathKnightBoss', 'deathKnightBoss'], ['LichBoss', 'lichBoss']];
 // 圖鑑：各種怪累計打倒幾隻。自動遊玩打完一整局（50 波）每種大約打倒：血狼 2600、赤鷲 740、血牙野豬 300、腐屍 400、史萊姆 3150、
 // 蝙蝠 1900、投手 200、石像鬼 250、巫醫 180、盾衛 180、屍蟲 100、祭司 85、竊賊 3。
 // 門檻約是三局的量：一局拿不完、玩幾局會陸續解開
@@ -295,7 +294,11 @@ function buildAchievements() {
     for (const [min, id, name, r] of ACHV_SPEED) add('journey', id, name, `${min} 分鐘內通關`, r, () => gameState.endless && gameState.run.clearTime > 0 && gameState.run.clearTime <= min * 60);
     for (const [w, id, name, r] of ACHV_ENDLESS) add('endless', id, name, `無盡模式${clearedText(w)}`, r, () => gameState.endless && getSurvivedWaves() >= w);
     ACHV_CURSE_IDS.forEach((id, i) => add('curse', id, ACHV_CURSE_NAMES[i], `詛咒 ${i + 1} 以上通關（${CURSES[i].name}）`, 40 + i * 25, () => gameState.endless && gameState.curse >= i + 1));
-    for (const [cls, cfgKey] of ACHV_BOSSES) add('boss', `boss_${cls}`, `討伐${CONFIG[cfgKey].name}`, `打倒${CONFIG[cfgKey].name}`, cls === 'LichBoss' ? 60 : 20, () => !!gameState.bossKills[cls]);
+    const slay = (id, cfg, look) => add('boss', `boss_${id}`, `討伐${cfg.name}`, `打倒${cfg.name}`, id === FINAL_BOSS_ID ? 60 : 20, () => !!gameState.bossKills[id], look);
+    for (const [id, key] of Object.entries(BOSS_KINDS)) if (id !== FINAL_BOSS_ID) slay(id, CONFIG[key]);
+    // 外觀沒有另外畫頭像，用那隻的立繪（跟圖鑑一樣）
+    for (const [id, skin] of Object.entries(BOSS_SKINS)) slay(id, skin, skin);
+    slay(FINAL_BOSS_ID, CONFIG[BOSS_KINDS[FINAL_BOSS_ID]]);
     add('boss', 'bossNoHit', '毫髮無傷', `第 ${stageOf(ACHV_BOSS_CHALLENGE_WAVE)} 波以後，打首領前的那段怪海加上首領戰一下都沒被打中`, 50, () => !!gameState.run.flags.bossNoHit);
     add('boss', 'bossBlitz', '閃電戰', `第 ${stageOf(ACHV_BOSS_CHALLENGE_WAVE)} 波以後的首領，出場 ${ACHV_BLITZ_SECONDS} 秒內打倒`, 50, () => !!gameState.run.flags.bossBlitz);
     add('boss', 'bossTotal', '首領屠夫', `累計打倒 ${ACHV_BOSS_TOTAL} 隻首領`, 60, () => S().bosses >= ACHV_BOSS_TOTAL);

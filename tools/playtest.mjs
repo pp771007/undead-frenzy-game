@@ -132,8 +132,8 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
 console.log('META', JSON.stringify(await page.evaluate(() => ({ ...meta.upgrades, ...meta.classUpgrades[meta.classSel] }))));
 
 // BAN=流派 id 或祝福 id（逗號分隔）：這個流派的卡（含稀有、傳說、牽涉它的雙流派）或這張卡整局都不出。量「亂選能過是不是靠某一派、某一張在撐」
-// BOSSES=4,5,0,1：指定這一局首領的順序（0 巨像 1 母巢 2 獵手 3 骨龍 4 巴風特 5 死亡騎士）
-if (process.env.BOSSES) await page.evaluate((order) => { devHooks.bossOrder = order; }, process.env.BOSSES.split(',').map(Number));
+// BOSSES=BaphometBoss,DeathKnightBoss,ColossusBoss,PlagueBoss：指定這一局首領的順序（src/config.js 的 BOSS_KINDS、BOSS_SKINS 的代號）
+if (process.env.BOSSES) await page.evaluate((order) => { devHooks.bossOrder = order; }, process.env.BOSSES.split(','));
 if (process.env.BAN) await page.evaluate((bans) => {
     for (const ban of bans.split(',')) gameState.banished.push(...Object.keys(BLESSINGS).filter(id => id === ban || BLESSINGS[id].school === ban || (BLESSINGS[id].duo || []).includes(ban)));
 }, process.env.BAN);
