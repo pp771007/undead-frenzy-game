@@ -170,10 +170,11 @@ await page.evaluate(() => {
         const B = window.__bot, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
         // 刺客照主修流派走（真人也是）：劇毒繞著身邊怪群的中心轉 BOT_VENOM_ORBIT 的圈（毒跡圍起來、繞回去疊深）；
         // 刀舞站在旋風邊上（最近的怪落在旋風半徑 × BOT_BLADE_EDGE 那一圈）；袖箭站著裝滿、最近的怪貼到 BOT_SLEEVE_NEAR 內或裝滿了才邁一步（往遠離怪的那側）；
-        // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內
+        // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內。
+        // 勾著時 BOT_CHAIN_ORB 內有經驗就先去撿（真人會順手撿）：只顧繞圈的話經驗全留在地上，第 14 波比其他派少 3～5 級
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
-        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9;
+        const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9, BOT_CHAIN_ORB = 200;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_HARD_TANK = 8, BOT_ARHAT_CENTER = 20;
@@ -470,7 +471,10 @@ await page.evaluate(() => {
                         const hook = rogueMain === 'kusarigama' ? r.hooks.find(h => h.state === 'hooked' && h.m.isAlive) : null;
                         if (hook) {
                             const dx = p.pos.x - hook.m.pos.x, dy = p.pos.y - hook.m.pos.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-                            if (d < chainLength() * BOT_CHAIN_TAUT) { hx = ux; hy = uy; } else { hx = -uy; hy = ux; }
+                            let orb = null, od = BOT_CHAIN_ORB * BOT_CHAIN_ORB;
+                            for (const o of gameState.orbs) { const q = distanceSq(o.pos, p.pos); if (q < od) { od = q; orb = o; } }
+                            if (orb) { hx = orb.pos.x - p.pos.x; hy = orb.pos.y - p.pos.y; }
+                            else if (d < chainLength() * BOT_CHAIN_TAUT) { hx = ux; hy = uy; } else { hx = -uy; hy = ux; }
                         } else if (rogueMain === 'bladedance') {
                             // 貼著怪群的邊繞圈：最近的怪落在旋風圈的外緣，一邊繞一邊讓追上來的怪撞進旋風。
                             // 站著不動的話四面的怪一起圍上來咬（局外不點第 4～5 波就倒）；走到怪群中心更快；
