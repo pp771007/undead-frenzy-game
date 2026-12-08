@@ -56,8 +56,9 @@ export function heroPenaltyScale() {
 // 以前扣的是最大血量的 ratio，局外血量對它們完全沒用：帶兵、放風箏的主角只會被這些打到，局外點滿跟不點只差復活一次，
 // 怪物後段加壓提早、兵綁在主角身邊、追人的怪加三倍，量出來都只壓到局外點滿（2026-12-06）
 export function heroHit(ratio) { return classDef().hero.baseHealth * ratio * runMods().atkMult * heroHitRamp(); }
-// 隨波數變大：第 16 波（設計波數）起每波 +8%，第 25 波約 ×1.7 —— 後段局外點滿的血（×4.9）才不會讓這些招式變成搔癢
-const HERO_HIT_RAMP = { from: 16, per: 0.08 };
+// 隨波數變大：畫面第 16 波起每波 +8%，第 25 波約 ×1.7 —— 後段局外點滿的血（×4.9）才不會讓這些招式變成搔癢。
+// from、per 是設計波數（一畫面波 = CONFIG.wave.pace 個設計波）：照畫面波數填會從第 8 波就加、每波加兩倍（第 25 波 ×3.7）
+const HERO_HIT_RAMP = { from: 32, per: 0.04 };
 function heroHitRamp() { return 1 + HERO_HIT_RAMP.per * Math.max(0, designWave(gameState.currentWave) - HERO_HIT_RAMP.from); }
 export function heroHitCap(ratio, max) {
     return Math.min(max, ratio * heroPenaltyScale());
