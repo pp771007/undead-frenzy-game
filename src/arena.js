@@ -10,7 +10,7 @@ import { updateUI } from './hud.js';
 import { REROLLS_PER_BOSS } from './draft.js';
 import { ArmoredMeleeMonster, BasicMeleeMonster, FastMeleeMonster } from './monsters.js';
 import { introduceOnce, showBanner } from './relics.js';
-import { isFinalWave } from './rules.js';
+import { isFinalWave, runMods } from './rules.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
 
@@ -70,7 +70,7 @@ export function enterDuel() {
 
 function radiusAt(t) {
     const A = CONFIG.arena, T = gameState.duel.final ? A.final : A;
-    return A.radius * Math.max(0, Math.min(1, 1 - (t - T.holdTime) / T.collapseTime));
+    return A.radius * Math.max(0, Math.min(1, 1 - (t - T.holdTime) / (T.collapseTime * runMods().collapseMult)));
 }
 // 最終首領戰的怪海：一批一批從平台邊緣爬上來（考搭配的那一半，跟首領的招一起來）
 const FINAL_SEA_MIX = [BasicMeleeMonster, BasicMeleeMonster, FastMeleeMonster, BasicMeleeMonster, ArmoredMeleeMonster];

@@ -1,6 +1,6 @@
 // 通關與紀錄：通關時間、排行榜、煙火與上榜恭喜
 import { iconHtml } from './icons.js';
-import { CONFIG } from './config.js';
+import { CONFIG, clearedText, progressText } from './config.js';
 import { CLASSES } from './registry.js';
 import { gameState, meta } from './state.js';
 import { scratchCanvas } from './view.js';
@@ -82,31 +82,21 @@ const LB_SIZE = 10;
 const LB_MIN_WAVE = 3;
 // 沒留名字就上榜時的名字：跟著那一局的職業（德魯伊不會叫「無名亡靈」）
 function lbDefaultName(cls) { return `無名${CLASSES[cls].name}`; }
-// 以前不分職業都叫這個：讀存檔時換成該筆職業的預設名字
-const LB_LEGACY_DEFAULT_NAME = '無名亡靈';
-export function migrateLbNames(board) {
-    return board.map(e => e.name === LB_LEGACY_DEFAULT_NAME && !e.rival && CLASSES[e.cls] ? { ...e, name: lbDefaultName(e.cls) } : e);
-}
-// 一局從 50 波改成 25 波之前的紀錄（沒有 pace）：波數與時間換算成現在的尺度，才排得進同一張榜（通關後的無盡波數照比例縮）
-export function migrateLbPace(board) {
-    const P = CONFIG.wave.pace, F = CONFIG.wave.finalWave;
-    return board.map(e => e.pace ? e : { ...e, pace: P, time: Math.round(e.time / P), wave: e.wave > F * P ? F + Math.ceil((e.wave - F * P) / P) : Math.ceil(e.wave / P) });
-}
 export const LB_ALL = 'all';
 const LB_RESULT_NAMES = { died: '陣亡', quit: '中途結束' };
-// 對手：榜上先排好十個亡靈議會的人，從第 4 波排到 11 分鐘通關。只有自己的紀錄的話，
+// 對手：榜上先排好十個亡靈議會的人，從第 1 波打到一半排到 11 分鐘通關（wave 是打完幾段）。只有自己的紀錄的話，
 // 新玩家打開是空的、沒有東西可追；有一排名字擋在前面，每一局都在「爬」，戰鬥中越過誰也喊得出來。
 // 只寫在程式裡、不進存檔；玩家的紀錄多了，他們自然被擠出榜外
 const LB_RIVAL_SEC_PER_WAVE = 36;
 const LB_RIVALS = [
     ['永夜之主 薩洛斯', 'necro', 0, 660, '亡靈王倒下的那晚，我只用了十一分鐘'],
     ['鐵壁 瓦倫', 'warrior', 0, 750, '陣型不散，就沒有過不去的夜'],
-    ['月影 希兒', 'elf', 0, 870, '停下腳步的弓手，活不過第五波'],
-    ['血伯爵 卡蘭', 'vampire', 22, 0, '再一口血，我就能看見第二十五波'],
-    ['古橡 艾薇', 'druid', 19, 0, '我的林地撐過了十九個黎明'],
+    ['月影 希兒', 'elf', 0, 870, '停下腳步的弓手，活不過第一波'],
+    ['血伯爵 卡蘭', 'vampire', 22, 0, '再一口血，我就能看見亡靈王'],
+    ['古橡 艾薇', 'druid', 19, 0, '我的林地差一點就撐到最後一波'],
     ['無聲 夜鴉', 'rogue', 15, 0, '沒有人看見我倒下'],
     ['石拳 玄空', 'monk', 12, 0, '拳到之處，皆是禪'],
-    ['老兵 葛雷', 'warrior', 9, 0, '九波，夠我吹一輩子了'],
+    ['老兵 葛雷', 'warrior', 9, 0, '打到第二波，夠我吹一輩子了'],
     ['見習 米拉', 'necro', 6, 0, '骷髏好可愛，可是怪好多……'],
     ['迷途 小骨', 'necro', 4, 0, '我只是想回家'],
 ].map(([name, cls, wave, time, motto], i) => ({
@@ -141,10 +131,6 @@ function lbPrune() {
     for (const id of Object.keys(CLASSES)) lbBoard(id).forEach(e => keep.add(e));
     meta.leaderboard = meta.leaderboard.filter(e => keep.has(e));
 }
-// 排行榜功能出來之前的玩家：每個職業的最快通關紀錄先放上榜（只知道時間與詛咒）
-export function seedLeaderboard(bestClear) {
-    return Object.entries(bestClear || {}).map(([cls, r], i) => ({ id: i + 1, name: lbDefaultName(cls), cls, won: true, time: r.time, curse: r.curse || 0 }));
-}
 // 這一局上榜就回傳那一筆（passed：這一局第一次超越的對手），沒上榜回 null
 export function lbSubmit(reason) {
     if (appScreen !== 'playing' || getSurvivedWaves() < LB_MIN_WAVE) return null;
@@ -174,7 +160,7 @@ export function lbNextTargetHtml(run) {
     const who = escapeHtml(t.name);
     if (t.won && !run.won) return `${iconHtml('podium')}通關就能超越 ${who}`;
     if (t.won) return `${iconHtml('podium')}再快 ${formatClock(run.time - t.time + 1)} 超越 ${who}`;
-    return `${iconHtml('podium')}再撐 ${t.wave - run.wave + 1} 波超越 ${who}`;
+    return `${iconHtml('podium')}${clearedText(t.wave + 1)}就超越 ${who}`;
 }
 
 function escapeHtml(s) {
@@ -189,9 +175,9 @@ function lbRanksHtml(e) {
 }
 // 成績一行：通關的寫通關時間，沒通關的寫撐到第幾波＋用了多久
 function lbResultHtml(e) {
-    if (e.won) return `<div class="lb-result">${iconHtml('crown')}通關 ${formatClock(e.time)}${e.wave > CONFIG.wave.finalWave ? `<small>無盡模式撐到第 ${e.wave} 波</small>` : ''}</div>`;
+    if (e.won) return `<div class="lb-result">${iconHtml('crown')}通關 ${formatClock(e.time)}${e.wave > CONFIG.wave.finalWave ? `<small>無盡模式${clearedText(e.wave)}</small>` : ''}</div>`;
     const how = e.killer ? `被${e.killer}擊倒` : LB_RESULT_NAMES[e.result] || '';
-    return `<div class="lb-result">${iconHtml('skull')}第 ${e.wave} 波 · ${formatClock(e.time)}${how ? `<small>${how}</small>` : ''}</div>`;
+    return `<div class="lb-result">${iconHtml('skull')}${progressText(e.wave)} · ${formatClock(e.time)}${how ? `<small>${how}</small>` : ''}</div>`;
 }
 
 let lbTab = LB_ALL;
@@ -218,8 +204,8 @@ export function renderLeaderboard() {
         return `<button class="achv-tab achv-subtab${id === lbTab ? ' on' : ''}" data-lb-tab="${id}">${pic}<div>${id === LB_ALL ? '綜合' : CLASSES[id].name}</div></button>`;
     }).join('');
     const board = lbBoard(lbTab);
-    uiElements.lbList.innerHTML = board.length === 0 ? `<span class="empty-note">撐過第 ${LB_MIN_WAVE} 波就能上榜</span>` : board.map((e, i) => {
-        const sub = (e.won ? `<span>${iconHtml('crown')}通關</span>` : `<span>${iconHtml('skull')}第 ${e.wave} 波</span>`) +
+    uiElements.lbList.innerHTML = board.length === 0 ? `<span class="empty-note">${clearedText(LB_MIN_WAVE)}就能上榜</span>` : board.map((e, i) => {
+        const sub = (e.won ? `<span>${iconHtml('crown')}通關</span>` : `<span>${iconHtml('skull')}${progressText(e.wave)}</span>`) +
             (e.curse > 0 ? `<span>${iconHtml('curse')}詛咒 ${e.curse}</span>` : '') +
             (e.rival ? '<span class="lb-tag">對手</span>' : '');
         return `<button class="lb-row${e.id === lbMineId ? ' mine' : ''}${e.rival ? ' rival' : ''}" data-lb="${e.id}"><span class="lb-no">${i + 1}</span>${lbClassImg(e.cls)}` +
@@ -239,7 +225,7 @@ export function openLbDetail(id) {
         `<div class="lb-sub">${C ? (C.title === C.name ? C.name : `${C.name} · ${C.title}`) : ''}${e.date ? `<span>${new Date(e.date).toLocaleDateString('zh-TW')}</span>` : ''}</div></div></div>` +
         `<div class="lb-ranks">${lbRanksHtml(e)}${e.curse > 0 ? `<span>${iconHtml('curse')}詛咒<b>${e.curse}</b></span>` : ''}</div>` +
         lbResultHtml(e) +
-        (e.rival ? `<p class="lb-motto">「${e.motto}」</p><div class="lb-sub lb-beaten">${lbBeaten(e, lbOwnBest()) ? `${iconHtml('podium')}已經超越` : e.won ? `${formatClock(e.time)} 內通關就能超越` : `撐過第 ${e.wave + 1} 波就能超越`}</div>` : '') +
+        (e.rival ? `<p class="lb-motto">「${e.motto}」</p><div class="lb-sub lb-beaten">${lbBeaten(e, lbOwnBest()) ? `${iconHtml('podium')}已經超越` : e.won ? `${formatClock(e.time)} 內通關就能超越` : `${clearedText(e.wave + 1)}就能超越`}</div>` : '') +
         (e.kills == null ? '' : `<div class="result-stats">${stat(formatNumberK(e.kills), '擊殺')}${stat(formatNumberK(e.summons), '召喚')}${stat(e.bosses, '首領')}</div>`) +
         (e.blessings ? `<div class="bless-list">${blessingChipsHtml(e.blessings)}</div>` : '');
     showScreen(uiElements.lbDetail, true);

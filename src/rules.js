@@ -9,7 +9,7 @@ export const CURSES = [
     { icon: 'curseSwift', name: '疾行', desc: '怪物移速 +15%', speedMult: 1.15 },
     { icon: 'curseBarren', name: '貧瘠', desc: '經驗 -20%', soulMult: 0.8 },
     { icon: 'curseElite', name: '精英橫行', desc: '精英怪機率 ×2', eliteMult: 2 },
-    { icon: 'curseTyrant', name: '暴君', desc: '首領血量 +50%', bossHpMult: 1.5 },
+    { icon: 'curseTyrant', name: '暴君', desc: '首領戰的平台塌得快 25%', collapseMult: 0.75 },
     { icon: 'curseFrail', name: '脆弱', desc: '主角血量 -30%', mageHpMult: 0.7 },
     { icon: 'curseBloodDebt', name: '血債', desc: '怪物攻擊 +30%', atkMult: 1.3 },
 ];
