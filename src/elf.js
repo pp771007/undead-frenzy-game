@@ -134,7 +134,7 @@ const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5 };
 // 潮汐：每 every 秒一道浪把圈裡的怪推開（第一張 push，之後每張遠 pushPer）
 const TIDE = { every: 4, push: 240, pushPer: 0.25, time: 0.5 };
 // 星落：站在圈裡時每秒落幾顆星（星落張數），落在圈裡的怪身上（圈裡沒怪就圈外最近的），炸開 r，月光矛的 mult 倍
-const STARFALL = { r: 36, mult: 1.5, reach: 2 };
+const STARFALL = { r: 36, mult: 1.5 };
 // 追月（傳說）：月光圈跟得跟你一樣快，等於一直罩著你
 const MOON_FOLLOW = 1;
 
@@ -174,7 +174,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
     tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把圈裡的怪推出去` },
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 4], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
-    starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 4], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
+    starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 4], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡或最近的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${blessVal('starfall')} 顆星` },
     // 回月：月光矛來回掃，站在圈裡不動也打得到圈外更多怪
     moonReturn: { school: 'moonlight', name: '回月', max: 4, per: MOON_RETURN.per, desc: b => bl('moonReturn') ? `月光矛多折返 ${b.per} 次` : '月光矛飛到盡頭折回來，回程再打一次',
@@ -901,19 +901,20 @@ function updateMoons(dt, p) {
     if (e.moteT <= 0) { e.moteT = MOON_MOTE_EVERY; for (const o of inside) if (inView(o)) spawnParticles(o.x + randomInRange(-R, R) * 0.7, o.y + randomInRange(-R, R) * 0.7, MOON_SILVER, 1, 15, 0.9, 2.5); }
 }
 const MOON_MOTE_CHANCE = 0.15, MOON_MOTE_EVERY = 0.08;
-// 月光矛：從圈心往圈外最近的怪射，貫穿一路上的怪；怪比矛少就繞著散開
+// 月光矛：從圈心往圈外最近的怪射，貫穿一路上的怪；怪比矛少，同一隻的第二、三支從兩側錯開出手、照樣對準牠。
+// 一次打好幾隻的攻擊，單挑時數量不能縮水：扇形散開的話只剩一隻首領時十幾支矛只有正中一兩支打得到
 function fireSpears(o, R) {
     const n = moonSpears(), list = nearestMonsters(o, MOON.spearRange, n);
     if (!list.length) return;
     const dmg = MOON.spear;
     for (let i = 0; i < n; i++) {
         const t = list[i % list.length], lap = Math.floor(i / list.length);
-        const a = Math.atan2(t.pos.y - o.y, t.pos.x - o.x) + (lap ? (lap % 2 ? 1 : -1) * Math.ceil(lap / 2) * SPEAR_FAN : 0);
-        gameState.visualEffects.push(new MoonSpear(o.x + Math.cos(a) * R * 0.3, o.y + Math.sin(a) * R * 0.3, a, dmg));
+        const a0 = Math.atan2(t.pos.y - o.y, t.pos.x - o.x), side = lap ? (lap % 2 ? 1 : -1) * Math.ceil(lap / 2) * SPEAR_SIDE : 0;
+        const sx = o.x + Math.cos(a0) * R * 0.3 - Math.sin(a0) * side, sy = o.y + Math.sin(a0) * R * 0.3 + Math.cos(a0) * side;
+        gameState.visualEffects.push(new MoonSpear(sx, sy, Math.atan2(t.pos.y - sy, t.pos.x - sx), dmg));
     }
 }
-// 0.25 時只剩一隻首領，六支矛只有正中那一兩支打得到（其他從兩旁飛過去）：一次打好幾隻的攻擊，單挑時數量不能縮水
-const SPEAR_FAN = 0.1;
+const SPEAR_SIDE = 9;
 // 往四周射一圈（月下陷阱）
 function moonBurst(pos, n) {
     const dmg = MOON.spear, a0 = Math.random() * Math.PI;
@@ -928,11 +929,12 @@ function tideWave(o, R) {
     });
     gameState.visualEffects.push(new TideEffect(o, R));
 }
-// 星落：落在圈裡的怪身上，圈裡沒有就圈外近的
+// 星落：落在圈裡的怪身上，圈裡沒有就砸月光矛射程裡最近的那隻。
+// 圈外只找兩倍圈半徑的話，單挑首領時首領很少走進主角腳下，四張星落打首領是 0%（實測，第 16 條）
 function dropStar(o, R) {
     const rSq = R * R, pool = [];
     monsterGrid.forEachInRadius(o, R, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, o) <= rSq) pool.push(m); });
-    const t = pool.length ? pool[Math.floor(Math.random() * pool.length)] : nearestMonsters(o, R * STARFALL.reach, 1)[0];
+    const t = pool.length ? pool[Math.floor(Math.random() * pool.length)] : nearestMonsters(o, MOON.spearRange, 1)[0];
     if (!t) return;
     const dmg = MOON.spear * STARFALL.mult;
     gameState.visualEffects.push(new StarfallEffect(t));
