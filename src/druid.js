@@ -138,6 +138,8 @@ const PUP_SCALE = 0.7, PUP_TINT = '#ECEFF1', PUP_TINT_STRENGTH = 0.35;
 const THORN_WOLF_ROOT = 0.6, HUNT_MOON_PUPS = 2;
 // 落橡：每棵橡樹每 every 秒朝樹冠底下（reach 內）的怪掉橡實，從 drop 高的樹冠落下、fall 秒落地，傷害是橡樹的攻擊力
 const OAK_ACORN = { every: 1.2, reach: 160, drop: 70, fall: 0.4 };
+// 橡樹天生就會掉一顆橡實（聖林的清怪火力就是它，不能要抽到「落橡」才有），落橡每張多一顆
+function acornCount() { return 1 + bl('oakAcorn'); }
 // 盤根：打橡樹的怪被樹根纏住（暈）base 秒，每多一張 +per；纏過的怪隔 immune 秒才會再被纏；離樹幹多遠算「在打這棵樹」
 // pad：找怪的時候多找一圈（怪的半徑＋攻擊距離最多這麼遠）
 const OAK_ROOTS = { base: 0.8, per: 0.3, immune: 1.5, reach: 16, scan: 0.2, pad: 60 };
@@ -191,8 +193,8 @@ function wolfTripBites() { return WOLF_TRIP.bites - Math.max(0, bl('wolfTrip') -
 function bearHugTime() { return BEAR_HUG.base + BEAR_HUG.per * Math.max(0, bl('bearHug') - 1); }
 function bearSleepEvery() { return BEAR_SLEEP.every - BEAR_SLEEP.everyPer * Math.max(0, bl('bearSleep') - 1); }
 Object.assign(BLESSINGS, {
-    oakAcorn: { school: 'grove', name: '落橡', max: 4, per: 1, desc: b => bl('oakAcorn') ? `每棵橡樹每次多掉 ${b.per} 顆橡實` : `橡樹每 ${OAK_ACORN.every} 秒朝樹下的怪掉一顆橡實`,
-        totalDesc: () => `橡樹每 ${OAK_ACORN.every} 秒朝樹下的怪掉 ${bl('oakAcorn')} 顆橡實` },
+    oakAcorn: { school: 'grove', name: '落橡', max: 4, per: 1, desc: b => `每棵橡樹每次多掉 ${b.per} 顆橡實`,
+        totalDesc: () => `橡樹每 ${OAK_ACORN.every} 秒朝樹下的怪掉 ${acornCount()} 顆橡實` },
     oakRoots: { school: 'grove', name: '盤根', max: 4, per: OAK_ROOTS.per, desc: b => bl('oakRoots') ? `纏住的時間多 ${b.per} 秒` : `打橡樹的怪被樹根纏住 ${OAK_ROOTS.base} 秒（不能動、不能打）`,
         totalDesc: () => `打橡樹的怪被樹根纏住 ${oakRootTime().toFixed(1)} 秒` },
     // 樹皮：沒有它時林子在第 20 波後被砍光、四百血的德魯伊被打死（點滿專心聖林 2/8）
@@ -1403,7 +1405,7 @@ class SacredOak extends SummonUnit {
         this.acornT = OAK_ACORN.every;
         near.sort((a, b) => a.dd - b.dd);
         // 只剩一隻（首領）時每顆都砸牠
-        for (let i = 0; i < bl('oakAcorn'); i++) gameState.visualEffects.push(new AcornDropEffect(near[i % near.length].m, this.attack, i * ACORN_STAGGER));
+        for (let i = 0, n = acornCount(); i < n; i++) gameState.visualEffects.push(new AcornDropEffect(near[i % near.length].m, this.attack, i * ACORN_STAGGER));
     }
     // 盤根：正在打這棵樹的怪（目標是它、貼在樹幹旁）被樹根纏住
     grabAttackers(dt) {
