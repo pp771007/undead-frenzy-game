@@ -19,7 +19,7 @@ import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp } from './blessings.js';
 import { classMeta, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
@@ -68,7 +68,8 @@ const LAUNCH = { speed: 760, minSpeed: 90, impactShare: 0.6, hitPad: 4, searchPa
 // 被撞到而飛出去的怪（連環撞），速度是撞牠那隻的幾成；方向一半照撞牠那隻飛的方向、一半是被撞的角度
 const CHAIN_SPEED_KEEP = 0.8, CHAIN_DIR_BLEND = 0.5;
 // 崩拳：拳影打中時震開一圈（第一層半徑 radius，之後每層 +radiusPer）、波及的怪吃 share；每層拳影大 scale
-const HEAVY_FIST = { radius: 22, radiusPer: 8, share: 0.5, scale: 0.12 };
+// 震開的那一圈連被打的那隻一起算：只波及旁邊的話，單挑首領時整張卡沒用（外功五張卡有四張打首領是空的，火力只有目標的兩成）
+const HEAVY_FIST = { radius: 22, radiusPer: 8, share: 0.8, scale: 0.12 };
 // 餘勁：主角的拳影打倒一隻怪不散，轉向 reach 內最近的下一隻（每張多傳 per 隻），一樣是那一拳的傷害、一樣打飛。換掉「拳勁」（拳影傷害 +%）
 const FIST_CARRY = { per: 1, reach: 110 };
 // 傳說「龍拳」：每 every 拳放出一條金龍，沿著那一拳的方向衝 length、寬 width，路上的怪吃 mult 倍的拳並被打飛
@@ -151,9 +152,9 @@ const FLOW = { time: 3, bonus: 1, decay: 4 };
 const FLOW_STREAKS = [-0.22, 0.02, 0.26], FLOW_LEN = 56, FLOW_WIDTH = 3.2, FLOW_SAMPLES = 8, FLOW_COLOR = '#F1F8E9', FLOW_EDGE = '#33691E';
 Object.assign(BLESSINGS, {
     // ---- 外功：找角度，把怪往怪堆裡打 ----
-    heavyFist: { school: 'external', name: '崩拳', max: 5, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，波及旁邊的怪（${pct(HEAVY_FIST.share)} 傷害）`,
+    heavyFist: { school: 'external', name: '崩拳', max: 5, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，圈裡的怪再挨一下（${pct(HEAVY_FIST.share)} 傷害）`,
         totalDesc: () => `拳影打中時震開半徑 ${heavyFistRadius()} 的一圈` },
-    flurry: { school: 'external', name: '連珠拳', max: 3, per: 1, desc: b => `每次多打出 ${b.per} 記拳影，先打不同的怪` },
+    flurry: { school: 'external', name: '連珠拳', max: 3, steps: [1, 3, 5], desc: () => `每次多打出 ${stepUp('flurry')} 記拳影，先打不同的怪` },
     // 餘勁：打倒一隻、拳勁接著打下一隻（外功＝把怪打進怪堆，越打越順）
     fistCarry: { school: 'external', name: '餘勁', max: 5, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
         totalDesc: () => `拳影打倒怪後再傳 ${bl('fistCarry')} 隻` },
@@ -415,7 +416,7 @@ function monkPunch(p, dt) {
     k.punchT -= dt;
     if (k.punchT > 0) return;
     // 連珠拳：先打不同的怪；身邊的怪比拳少（單挑首領），多出來的拳輪流打在同幾隻身上
-    const n = 1 + bl('flurry'), near = nearestMonsters(p.pos, fistRange(), n);
+    const n = 1 + blessVal('flurry'), near = nearestMonsters(p.pos, fistRange(), n);
     if (!near.length) return;
     const targets = Array.from({ length: n }, (_, i) => near[i % near.length]);
     k.punchT = MONK.fist.interval;
@@ -476,7 +477,7 @@ function fistHit(f) {
     // 崩拳：震開一圈
     if (f.kind === 'hero' && bl('heavyFist')) {
         const r = heavyFistRadius(), rSq = r * r;
-        monsterGrid.forEachInRadius(m.pos, r, o => { if (o !== m && o.isAlive && distanceSq(o.pos, m.pos) <= rSq) o.takeDamage(f.dmg * HEAVY_FIST.share); });
+        monsterGrid.forEachInRadius(m.pos, r, o => { if (o.isAlive && distanceSq(o.pos, m.pos) <= rSq) o.takeDamage(f.dmg * HEAVY_FIST.share); });
         gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;

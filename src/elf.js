@@ -112,7 +112,7 @@ function caltropCount() { return blessVal('caltrop'); }
 // 爆裂松果：往射程內怪最擠的地方丟（有首領就丟首領），每張多丟一顆；飛 flight 秒落地炸開 radius。好幾顆時在落點附近散開 spread
 const PINECONE = { damage: 70, radius: 55, flight: 0.5, arc: 70, spread: 30, crowd: 50 };
 // 荊棘叢：停下來 grow 秒才長出來（一次停下只長一叢），半徑 radius、撐 life 秒（每張多 lifePer）；叢裡的小怪慢 slow，每 tick 秒扎 damage
-export const THORN = { grow: 1.5, radius: 60, life: 6, lifePer: 3, slow: 0.45, tick: 0.5, damage: 8, rise: 0.5 };
+export const THORN = { grow: 1.5, radius: 60, life: 6, lifePer: 3, slow: 0.45, tick: 0.5, damage: 20, rise: 0.5 };
 // 地穴：停下來時挖在腳下（每 cooldown 秒最多一個）。走進去的小怪掉下去（直接倒），吞 swallow 隻（每張多 swallowPer）就封起來；
 // 精英、首領太大掉不下去（直接走過去，不另外給效果：見 docs/balance.md 第七節）；life 秒沒吞滿也塌掉。會飛的不會掉
 const PIT = { radius: 24, cooldown: 6, swallow: 1, swallowPer: 2, life: 15, seal: 0.5, sink: 0.45 };
@@ -122,7 +122,7 @@ const SCARECROW = { radius: 110, radiusPer: 30, life: 3, cooldown: 6, pulse: 0.5
 // ---- 月光 ----
 // 月光圈：半徑 radius，每秒漂 drift（方向每秒最多轉 turn 弧度），離主角超過 leash 就往主角那邊漂（快 leashMult 倍）。
 // 主角站在圈裡：每 tick 秒灼燒圈裡的怪 burn；每 spearEvery 秒往圈外最近的怪射 spears 支貫穿的月光矛（傷害 spear）。
-const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick: 0.25, burn: 3, spearEvery: 1, spears: 2, spear: 18, spearSpeed: 520, spearRange: 340 };
+const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick: 0.25, burn: 8, spearEvery: 1, spears: 2, spear: 18, spearSpeed: 520, spearRange: 340 };
 // 回月（卡）：月光矛飛到盡頭折回來（每張多折一次），每一趟重新算打過誰；折返處一彎銀月轉半圈（flash 秒、半徑 size）。
 // 換掉「月輝」（月光傷害 +%）
 const MOON_RETURN = { per: 1, flash: 0.35, size: 13 };
