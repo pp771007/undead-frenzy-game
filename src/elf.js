@@ -120,9 +120,10 @@ const PIT = { radius: 24, cooldown: 6, swallow: 1, swallowPer: 2, life: 15, seal
 const SCARECROW = { radius: 110, radiusPer: 30, life: 3, cooldown: 6, pulse: 0.5 };
 
 // ---- 月光 ----
-// 月光圈：半徑 radius，每秒漂 drift（方向每秒最多轉 turn 弧度），離主角超過 leash 就往主角那邊漂（快 leashMult 倍）。
+// 月光圈：半徑 radius，跟在主角後面漂，速度是主角走速的 follow 倍（精靈是邊走邊打的職業：圈釘在地上的話被貼身只能退出圈外，
+// 整段打不出傷害；慢慢跟著就能繞小圈帶著它走）。apart：兩圈（雙月）互相推開的速度。
 // 主角站在圈裡：每 tick 秒灼燒圈裡的怪 burn；每 spearEvery 秒往圈外最近的怪射 spears 支貫穿的月光矛（傷害 spear）。
-const MOON = { radius: 72, drift: 14, turn: 0.6, leash: 260, leashMult: 3, tick: 0.25, burn: 8, spearEvery: 1, spears: 2, spear: 18, spearSpeed: 520, spearRange: 340 };
+const MOON = { radius: 72, follow: 0.5, apart: 14, tick: 0.25, burn: 8, spearEvery: 1, spears: 2, spear: 18, spearSpeed: 520, spearRange: 340 };
 // 回月（卡）：月光矛飛到盡頭折回來（每張多折一次），每一趟重新算打過誰；折返處一彎銀月轉半圈（flash 秒、半徑 size）。
 // 換掉「月輝」（月光傷害 +%）
 const MOON_RETURN = { per: 1, flash: 0.35, size: 13 };
@@ -133,10 +134,8 @@ const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5 };
 const TIDE = { every: 4, push: 240, pushPer: 0.25, time: 0.5 };
 // 星落：站在圈裡時每秒落幾顆星（星落張數），落在圈裡的怪身上（圈裡沒怪就圈外最近的），炸開 r，月光矛的 mult 倍
 const STARFALL = { r: 36, mult: 1.5, reach: 2 };
-// 有首領時，月光轉向首領的速度是平常亂漂的幾倍
-const MOON_BOSS_TURN = 4;
-// 追月（傳說）：月光圈跟著你漂，速度是你走速的 follow 倍
-const MOON_FOLLOW = 0.5;
+// 追月（傳說）：月光圈跟得跟你一樣快，等於一直罩著你
+const MOON_FOLLOW = 1;
 
 Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
@@ -178,7 +177,7 @@ Object.assign(BLESSINGS, {
     moonReturn: { school: 'moonlight', name: '回月', max: 4, per: MOON_RETURN.per, desc: b => bl('moonReturn') ? `月光矛多折返 ${b.per} 次` : '月光矛飛到盡頭折回來，回程再打一次',
         totalDesc: () => `月光矛飛到盡頭折返 ${bl('moonReturn')} 次` },
     moonArrow: { school: 'moonlight', name: '月光箭', legendary: true, max: 1, per: 20, desc: b => `每 ${b.per} 秒，月光圈往怪最多的那個方向射出一道月光` },
-    moonFollow: { school: 'moonlight', name: '追月', legendary: true, max: 1, per: MOON_FOLLOW, desc: () => '月光圈跟著你漂（比你走得慢一半）' },
+    moonFollow: { school: 'moonlight', name: '追月', legendary: true, max: 1, per: MOON_FOLLOW, desc: () => '月光圈緊貼著你走，不再落後' },
     // ---- 森林之友 ----
     compSync: { school: 'wildfriends', name: '同步', max: 4, per: 0.2, desc: b => `你移動時，夥伴攻速 +${pct(b.per)}` },
     compHeal: { school: 'wildfriends', name: '舔傷', max: 4, per: 0.01, desc: b => `夥伴每秒回 ${pct(b.per)} 血` },
@@ -227,7 +226,7 @@ CLASSES.elf = {
     cards: ['Companion'], schools: ['windrunner', 'trapper', 'moonlight', 'wildfriends', 'soul'], ultSchool: 'windrunner',
     schoolLearn: {
         trapper: { name: '捕獸夾', icon: 'trapper', text: `每停下來一次，在腳下放一個捕獸夾：怪踩到就夾住、定住 ${BEAR_TRAP.hold} 秒` },
-        moonlight: { name: '月光', icon: 'moonlight', text: '地上一圈月光慢慢漂：站在圈裡時，圈裡的怪被灼燒、往外射出貫穿的月光矛' },
+        moonlight: { name: '月光', icon: 'moonlight', text: '一圈月光慢慢跟著你漂：站在圈裡時，圈裡的怪被灼燒、往外射出貫穿的月光矛' },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -853,28 +852,14 @@ function updateMoons(dt, p) {
     const R = moonR();
     for (const o of e.moons) {
         const dx = p.pos.x - o.x, dy = p.pos.y - o.y, d = Math.hypot(dx, dy) || 1;
-        if (bl('moonFollow')) {
-            const v = Math.min(d, p.moveSpeed * MOON_FOLLOW * dt);
-            if (d > R * 0.2) { o.x += dx / d * v; o.y += dy / d * v; }
-        } else if (d > MOON.leash) {
-            o.a = Math.atan2(dy, dx);
-            o.x += dx / d * MOON.drift * MOON.leashMult * dt; o.y += dy / d * MOON.drift * MOON.leashMult * dt;
-        } else {
-            // 有首領時月光往首領那邊漂（站著不動的首領，例如疫病母巢，月光矛射不到、圈又不過去的話整場打不到）
-            const boss = nearestBoss(o, Infinity), bd = boss ? Math.hypot(boss.pos.x - o.x, boss.pos.y - o.y) : 0;
-            if (boss && bd > R + boss.radius) {
-                let turn = Math.atan2(boss.pos.y - o.y, boss.pos.x - o.x) - o.a;
-                turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-                o.a += Math.max(-MOON.turn * dt * MOON_BOSS_TURN, Math.min(MOON.turn * dt * MOON_BOSS_TURN, turn));
-            } else o.a += randomInRange(-1, 1) * MOON.turn * dt;
-            o.x += Math.cos(o.a) * MOON.drift * dt; o.y += Math.sin(o.a) * MOON.drift * dt;
-        }
+        const v = Math.min(d, p.moveSpeed * (bl('moonFollow') ? MOON_FOLLOW : MOON.follow) * dt);
+        if (d > R * 0.2) { o.x += dx / d * v; o.y += dy / d * v; }
         o.inside = d <= R;
         o.glow += ((o.inside ? 1 : 0) - o.glow) * Math.min(1, dt * 5);
     }
     if (e.moons.length > 1) {
         const [a, b] = e.moons, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, gap = MOON.radius * MOON_APART - d;
-        if (gap > 0) { const k = Math.min(gap, MOON.drift * dt) / 2; a.x -= dx / d * k; a.y -= dy / d * k; b.x += dx / d * k; b.y += dy / d * k; }
+        if (gap > 0) { const k = Math.min(gap, MOON.apart * dt) / 2; a.x -= dx / d * k; a.y -= dy / d * k; b.x += dx / d * k; b.y += dy / d * k; }
     }
     if (gameState.betweenWaves) return;
     if (bl('fullMoon')) {
