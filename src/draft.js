@@ -85,7 +85,7 @@ function rollDraftOptions(boss, tier) {
     // 全部隨機的話三選一可能連四次都是通用卡（經驗收割、堅甲），手上只有普攻，局外不點第 3～4 波就倒
     if (noSchoolLearned()) return randomPick(draftPool('common').filter(id => isClassSchool(BLESSINGS[id].school)), count);
     // 傳說都拿過了、或手上的流派還開不出那麼多張：剩下的位置用稀有、普通補
-    if (boss) return tierDraftOptions('legend', CONFIG.draft.bossChoices);
+    if (boss) return tierDraftOptions('legend', CONFIG.draft.bossChoices + metaVal('bossChoice'));
     if (tier) return tierDraftOptions(tier, count);
     return randomPick(draftPool('common'), count);
 }

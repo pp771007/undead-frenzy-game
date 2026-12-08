@@ -1127,6 +1127,12 @@ export const ICON_BODIES = {
         <rect x="34" y="16" width="22" height="32" rx="3" fill="#f1ead6" transform="rotate(15 45 32)"/>
         <rect x="21" y="12" width="22" height="32" rx="3" fill="#e9c46a"/>${shine(27, 18, 2.5, 1.5)}` +
         duoStroke('M32 49 L32 61 M26 55 L38 55', '#81c784', 3),
+    // 首領獎勵多一張：一張金色的傳說卡，卡面是長角的首領頭骨，右下角一個加號
+    bossChoice: `<rect x="10" y="5" width="34" height="46" rx="4" fill="#ffd54f"/><rect x="16.5" y="11.5" width="21" height="33" rx="2" fill="#6a1b9a" stroke-width="2"/>
+        <path d="M20 24 C14 21 14 14 18 11 C19 17 22 19 25 20 Z" fill="#d7ccc8" stroke-width="2.5"/><path d="M34 24 C40 21 40 14 36 11 C35 17 32 19 29 20 Z" fill="#d7ccc8" stroke-width="2.5"/>
+        <path d="M19 29 C19 22 22 19 27 19 C32 19 35 22 35 29 C35 33 33 34 32 35 L32 40 L22 40 L22 35 C21 34 19 33 19 29 Z" fill="#f1ead6" stroke-width="2.5"/>
+        <circle cx="23.5" cy="29" r="2.4" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="30.5" cy="29" r="2.4" fill="${ICON_OUTLINE}" stroke="none"/><path d="M27 33 L27 36" stroke-width="2"/>${shine(15, 9, 3, 1.5)}` +
+        duoStroke('M50 42 L50 60 M41 51 L59 51', '#81c784', 4),
 };
 
 // ---- 雙流派傳說：每張都把兩個流派的東西畫在一起 ----

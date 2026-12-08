@@ -20,7 +20,7 @@ import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp } from './blessings.js';
-import { classMeta, stats } from './meta.js';
+import { classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -232,7 +232,7 @@ CLASSES.monk = {
         unlockDiamondBody: { icon: 'diamondBody', name: '不壞金身', unlock: 'diamondBody', max: 1, per: 1, costBase: 150, desc: () => '傳說「不壞金身」加入卡池' },
         unlockThirteenMonks: { icon: 'thirteenMonks', name: '十三棍僧', unlock: 'thirteenMonks', max: 1, per: 1, costBase: 150, desc: () => '傳說「十三棍僧」加入卡池' },
     },
-    hero: { imageName: 'monk', baseHealth: MONK.baseHealth, moveSpeed: MONK.moveSpeed },
+    hero: { imageName: 'monk', baseHealth: MONK.baseHealth, moveSpeed: MONK.moveSpeed, mightPer: 1.4 },
     attack: (p, dt) => monkPunch(p, dt),
     update: (dt) => monkUpdate(dt),
     reset: () => { gameState.monk = newMonkState(); },
@@ -343,7 +343,7 @@ function addCombo(n) {
     if (bl('tigerRoar') && Math.floor(k.combo / TIGER_ROAR_EVERY) > Math.floor(before / TIGER_ROAR_EVERY)) tigerRoar(gameState.player);
 }
 // 各流派的核心數字
-function fistDamage() { return MONK.fist.damage; }
+function fistDamage() { return heroStrike(MONK.fist.damage); }
 function flow() { return monkState().flowT / FLOW.time; }
 function fistRange() { return MONK.fist.range; }
 function fistScale() { return (1 + Math.min(FIST_COMBO_MAX, monkState().combo / FIST_COMBO_STEP * 0.1)) * (1 + HEAVY_FIST.scale * bl('heavyFist')); }
@@ -692,7 +692,7 @@ function updateStomp(p) {
     k.stompDist += Math.hypot(p.pos.x - k.lastX, p.pos.y - k.lastY);
     if (k.stompDist < STOMP.step) return;
     k.stompDist = 0;
-    const r = STOMP.r, dmg = MONK.fist.damage * comboMult() * blessVal('stomp');
+    const r = STOMP.r, dmg = fistDamage() * comboMult() * blessVal('stomp');
     monsterGrid.forEachInRadius(p.pos, r + LAUNCH.searchPad, m => {
         if (!m.isAlive || m.stealthed || Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius > r) return;
         m.takeDamage(dmg);
@@ -725,7 +725,7 @@ function blockWithGoldBell() {
 function counterStrike(m) {
     const p = gameState.player, ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
     // 借力是硬功的卡：吃硬功的成長，不吃外功的
-    const dmg = MONK.fist.damage * comboMult() * counterMult();
+    const dmg = fistDamage() * comboMult() * counterMult();
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(oy, ox), 1.4, 'hero'));
     gameState.visualEffects.push(new CounterEffect(p.pos, m.pos));
     m.takeDamage(dmg);
@@ -2330,7 +2330,7 @@ class QiTurnEffect extends TimedEffect {
 function vajraBlast(combo) {
     const p = gameState.player;
     const r = Math.min(VAJRA_RADIUS_MAX, VAJRA_RADIUS + combo * VAJRA_RADIUS_PER), rSq = r * r;
-    const dmg = MONK.fist.damage * comboMult() * VAJRA_SHARE;
+    const dmg = fistDamage() * comboMult() * VAJRA_SHARE;
     const cx = p.pos.x, cy = p.pos.y;
     // 震波環推到牠那裡才挨打、被震開
     monsterGrid.forEachInRadius(p.pos, r, m => {

@@ -25,7 +25,7 @@ import { addWorldFx } from './worldfx.js';
 import { RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, classDef, getMoveVector, getProjectileFromPool } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, schoolPoints } from './blessings.js';
-import { META_SUMMON_HP, classMeta, stats } from './meta.js';
+import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -352,7 +352,7 @@ function heavyChopMult() { return HEAVY_CHOP.mult + HEAVY_CHOP.multPer * Math.ma
 function warCryTime() { return WAR_CRY.base + BLESSINGS.warCry.per * Math.max(0, bl('warCry') - 1); }
 function braceKnock() { return BRACE.knock + BRACE.knockPer * Math.max(0, bl('spearBrace') - 1); }
 function heavyBoltKnock() { return HEAVY_BOLT.knock + HEAVY_BOLT.knockPer * Math.max(0, bl('bowPower') - 1); }
-function swordDamage() { return WARRIOR.swingDamage; }
+function swordDamage() { return heroStrike(WARRIOR.swingDamage); }
 
 // 戰士專屬成就的門檻
 const WAR_ACHV = { veterans: 10, noLossWave: 10, javelinKills: 50, soloWave: 15 };
@@ -378,7 +378,7 @@ CLASSES.warrior = {
     schoolLearn: {
         berserk: { name: '狂怒', icon: 'rage', text: `受傷、砍怪累積怒氣，滿了狂怒 ${WARRIOR.berserkTime} 秒：大劍整圈砍、受傷 -${pct(1 - WARRIOR.berserkTaken)}，之後虛脫 ${WARRIOR.exhaustTime} 秒` },
     },
-    hero: { imageName: 'warrior', baseHealth: WARRIOR.baseHealth, moveSpeed: WARRIOR.moveSpeed },
+    hero: { imageName: 'warrior', baseHealth: WARRIOR.baseHealth, moveSpeed: WARRIOR.moveSpeed, mightPer: 4 },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         armor: { icon: 'plateArmor', name: '受到的傷害', max: 5, per: 0.04, costBase: 30, desc: m => `你受到的傷害 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },

@@ -25,7 +25,7 @@ import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, getMoveVector, getProjectileFromPool } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned } from './blessings.js';
-import { classMeta, stats } from './meta.js';
+import { classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
@@ -245,7 +245,7 @@ CLASSES.rogue = {
         unlockSplitDarts: { icon: 'splitDarts', name: '連環', unlock: 'splitDarts', max: 1, per: 1, costBase: 150, desc: () => '傳說「連環」加入卡池' },
         unlockMeteorFlail: { icon: 'meteorFlail', name: '流星錘', unlock: 'meteorFlail', max: 1, per: 1, costBase: 150, desc: () => '傳說「流星錘」加入卡池' },
     },
-    hero: { imageName: 'rogue', baseHealth: ROGUE.baseHealth, moveSpeed: ROGUE.moveSpeed },
+    hero: { imageName: 'rogue', baseHealth: ROGUE.baseHealth, moveSpeed: ROGUE.moveSpeed, mightPer: 0.2 },
     attack: (p, dt) => rogueKnives(p, dt),
     update: (dt) => rogueUpdate(dt),
     reset: () => { gameState.rogue = newRogueState(); },
@@ -291,7 +291,7 @@ function newRogueState() {
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
 function isBoss(m) { return m instanceof BossMonster; }
-function knifeDamage() { return ROGUE.knife.damage; }
+function knifeDamage() { return heroStrike(ROGUE.knife.damage); }
 function ambushMult() { return ROGUE.ambushMult; }
 function onTrail(m) { return m.onTrailUntil > worldTime; }
 // 刺客這邊的傷害打在怪身上前乘的：腐蝕（劇毒的稀有）

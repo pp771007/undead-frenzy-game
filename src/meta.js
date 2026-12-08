@@ -20,18 +20,17 @@ import { SPRITE_RES, getSprite } from './sprites.js';
 
 // ---------- 永久強化（跨局保留）：每局結束依撐過的波數與擊敗的首領拿靈魂結晶 ----------
 export const META_KEY = 'undeadFrenzy_meta';
-// 局外成長的目標：沒買任何強化打不過亡靈王（大約打到一半），一局一局買上去會明顯變強，點滿、選得好、會閃才通關。
-// 怪物的基本強度跟這張表是一起調的：局內的卡一局只有約 40 張，局外佔的份量才看得出來。
-// 傷害、血量每級是「乘」上去的（compound，用 metaMult 讀）：每買一級都比原本強同樣的比例，跟局內卡的 ×1.12 一樣。
-// 加法的話第 1 級是強 25%、第 10 級只強 8%（325% → 350%），感覺越後面買的越沒用：
-// 量出來局外花前四分之一的結晶就從第 14 波跳到第 23 波，之後四分之三都卡在最後一隻首領前面。
-// 全滿傷害約 ×6.2、血量約 ×4.9（跟怪物的 MONSTER_HP_PIVOT、MONSTER_ATK_PIVOT 一起調），七個職業都吃得到；再穿插幾個一次買斷、改變玩法的（復活、多一張祝福、開局祝福），
+// 局外管的是「前期快一點、後期多一點容錯」（docs/core-design.md），不是把整局的傷害乘上去：
+//   主角攻擊：主角自己的普攻每級多幾點（各職業的 hero.mightPer，約普攻的一成）。前期靠普攻清怪所以快很多，後期主力是祝福搭配，這幾點就不明顯
+//   主角血量、復活：後期被打到時多撐幾下
+//   其餘是一次買斷、改變怎麼選卡的（多一張祝福、開局祝福、重抽、放逐、首領獎勵多一張）
+// 都用加的（metaVal 讀）：乘上去的話點滿是好幾倍，怪物只能照點滿的人調，沒點的人前幾波就打不動
 // 職業分頁還有「解鎖傳說」，讓卡池越玩越大。
 // 價格：第 n 級是 costBase × n（nextLevelCost、costUpTo），第一級一局就買得起；撐得越遠一局賺越多，越後面的級越貴才不會一下就點滿
 // total(m, lv)：買了 lv 級時合計的效果，強化畫面寫「目前 …」
 export const META_UPGRADES = {
-    might: { icon: 'might', name: '全軍傷害', group: 'power', compound: true, max: 10, per: 0.2, costBase: 40, desc: m => `全軍傷害 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
-    mageHp: { icon: 'heart', name: '主角血量', group: 'power', compound: true, max: 8, per: 0.22, costBase: 30, desc: m => `主角血量 ×${(1 + m.per).toFixed(2)}`, total: (m, lv) => `×${((1 + m.per) ** lv).toFixed(2)}` },
+    might: { icon: 'might', name: '主角攻擊', group: 'power', max: 10, per: 1, costBase: 40, desc: () => `主角自己的攻擊 +${mightPer()}`, total: (m, lv) => `+${+(mightPer() * lv).toFixed(1)}` },
+    mageHp: { icon: 'heart', name: '主角血量', group: 'power', max: 8, per: 0.2, costBase: 30, desc: m => `主角血量 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     // 移速跟其他倖存者遊戲一樣給得很少（寶可夢倖存者全滿 +12%、吸血鬼倖存者 +10%）：閃招是這個遊戲的核心，
     // 給多了首領的預警圈、蝙蝠都追不上，閃避就沒有意思。首領前搖照「最慢的主角、沒有加成」算，這裡加的只是餘裕
     moveSpeed: { icon: 'swift', name: '移動速度', group: 'power', max: 5, per: 0.02, costBase: 35, desc: m => `主角移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
@@ -44,14 +43,16 @@ export const META_UPGRADES = {
     banish: { icon: 'banish', name: '放逐格', group: 'tools', max: 3, per: 1, costBase: 60, desc: m => `多放逐 ${m.per} 張祝福，每局都不出現（到職業分頁選）`, total: (m, lv) => `${lv} 張` },
     // 多一張卡、開局祝福：150、250 時只買這一項就多撐 3 波多（每 100 結晶 2.2、1.3，中位數 0.4），買的順序也排在最前面
     extraChoice: { icon: 'extraChoice', name: '多一張卡', group: 'tools', max: 1, per: 1, costBase: 500, desc: () => '祝福多一張可選' },
+    bossChoice: { icon: 'bossChoice', name: '首領獎勵多一張', group: 'tools', max: 1, per: 1, costBase: 500, desc: () => '打贏首領時，傳說多一張可選' },
     headStart: { icon: 'draft', name: '開局祝福', group: 'tools', max: 1, per: 1, costBase: 400, desc: () => '開局先選一次祝福' },
 };
 // 強化表換過兩次，舊存檔買過、新表沒有的都照當時的價錢退還結晶：
 // v2 數值類改成百分比、加了傷害與復活（整張表重買）；v3「軍團體魄」移到各職業的專精（只退那一項）；
 // v4、v5 拿掉職業專精裡加召喚上限的那幾項（數量只看召喚卡），v6 拿掉亡靈法師的開局骷髏與通用的開局經驗，
 // v7 拿掉亡靈法師的大軍狂暴時間，v8 刺客的處決門檻換成劇毒的毒層上限，v9 拿掉大招冷卻，
-// v11 刺客的暗殺、影、煙霧換成刀舞、袖箭、鎖鐮（見 REMOVED_*_UPGRADES）
-const META_TABLE_VERSION = 11;
+// v11 刺客的暗殺、影、煙霧換成刀舞、袖箭、鎖鐮（見 REMOVED_*_UPGRADES），
+// v12 全軍傷害倍率換成主角攻擊加點數、主角血量從乘的改成加的（效果都變小，買過的退還重買）
+const META_TABLE_VERSION = 12;
 const META_V1_COST_BASE = { startSouls: 30, mageHp: 30, novaMastery: 40, boneMarrow: 50, soulAffinity: 50, freeReroll: 80, banish: 60, extraChoice: 250, headStart: 150 };
 const META_V2_BONE_MARROW_COST = 35;
 // 拿掉的職業專精：從哪一版起沒有、當時的 costBase
@@ -81,6 +82,9 @@ const REMOVED_GLOBAL_UPGRADES = [
     // 經驗加成：多經驗＝一局多拿好幾張卡，等於加張數（balance.md 第三節）。點滿多約 10 張，亂選四派都湊到一半就過關，
     // 拿掉後點滿亂選：精靈 10/12→3/12、武僧 5→1、刺客 2→0、亡靈法師 2→0
     { since: 10, id: 'soulAffinity', costBase: 40 },
+    // 同一個 id 換了效果：退還之後等級歸零，想要再照新的買
+    { since: 12, id: 'might', costBase: 40 },
+    { since: 12, id: 'mageHp', costBase: 30 },
 ];
 // 價格公式只寫在這兩支（強化畫面、舊存檔退款、自動遊玩的買法都用）：第 n 級是 costBase × n
 export function nextLevelCost(costBase, lv) { return costBase * (lv + 1); }
@@ -225,7 +229,10 @@ export function metaMult(id) {
     return (1 + META_UPGRADES[id].per) ** metaLv(id);
 }
 // 主角的血量一律乘局外的「主角血量」與詛咒
-export function heroHpScale() { return metaMult('mageHp') * runMods().mageHpMult; }
+export function heroHpScale() { return (1 + metaVal('mageHp')) * runMods().mageHpMult; }
+// 主角自己的普攻：各職業的基礎傷害都從這裡過，局外的「主角攻擊」每級加 hero.mightPer 點。只加普攻：兵、招式、祝福的傷害都不吃
+function mightPer() { return CLASSES[selectedClass()].hero.mightPer; }
+export function heroStrike(base) { return base + metaVal('might') * classDef().hero.mightPer; }
 export function heroHpGain(points) { return Math.round(points * heroHpScale()); }
 
 // ---------- 職業專精：每個職業自己的永久強化，等級各職業分開記，結晶跟通用強化共用 ----------
