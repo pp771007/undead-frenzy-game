@@ -1469,9 +1469,9 @@ Object.assign(ICON_BODIES, {
         + duoStroke(arcD(32, 32, 25, -60, 230), '#e1bee7', 3.2)
         + `<path d="${arrowHeadAt(32 + 25 * Math.cos(236 * Math.PI / 180), 32 + 25 * Math.sin(236 * Math.PI / 180), 326, 13, 9)}" fill="#e1bee7" stroke-width="2.4"/>`,
     // ---- 精靈（elf.js）的新卡 ----
-    // 腳底抹油：身後一顆中箭的頭骨（跑著射倒的），前面兩道青色的加速箭頭
-    backRush: skullAt(16, 40, 0.34) + arrow(40, 30, 20, 38, '#eceff1', '#80cbc4', 0.8)
-        + duoStroke('M34 14 L48 28 L34 42 M46 14 L60 28 L46 42', '#b2ebf2', 3.5) + duoStroke('M30 52 L44 52 M36 58 L50 58', '#b2ebf2', 2),
+    // 連珠箭：三支青羽箭從左下同一處扇形射向右上，箭尾後拖著跑動的風線
+    multiShot: duoStroke('M2 44 L12 44 M4 54 L14 54 M2 62 L10 62', '#b2ebf2', 3)
+        + arrow(10, 38, 34, 4, '#eceff1', '#80deea', 1.3) + arrow(14, 50, 58, 14, '#eceff1', '#80deea', 1.3) + arrow(16, 60, 62, 44, '#eceff1', '#80deea', 1.3),
 
     // 落羽：左上一隻鷹往右下俯衝，抖出三根褐色羽毛扇形射向右下的兩隻小怪
     hawkFeather: foe(56, 30, 0.32) + foe(46, 54, 0.32)
