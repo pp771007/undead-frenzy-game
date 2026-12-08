@@ -174,6 +174,8 @@ await page.evaluate(() => {
         // 勾著時 BOT_CHAIN_ORB 內有經驗就先去撿（真人會順手撿）：只顧繞圈的話經驗全留在地上，第 14 波比其他派少 3～5 級
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
+        // 飛彈（血彈、首領彈幕）離彈道多近算會被打到、要往旁邊閃
+        const BOT_BOLT_W = 30;
         const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9, BOT_CHAIN_ORB = 200;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
@@ -328,7 +330,17 @@ await page.evaluate(() => {
                         const tx = p.pos.x - mk.x, ty = p.pos.y - mk.y, along = tx * mk.dx + ty * mk.dy, perp = tx * -mk.dy + ty * mk.dx;
                         if (along > -15 && along < mk.len + 15 && Math.abs(perp) < mk.w + 15) { const s = perp >= 0 ? 1 : -1; hx += -mk.dy * s * 3; hy += mk.dx * s * 3; }
                     }
-                    for (const bo of gameState.enemyBolts) { if (!noticed(bo)) continue; const tx = p.pos.x - bo.pos.x, ty = p.pos.y - bo.pos.y, along = tx * bo.dir.x + ty * bo.dir.y; if (along < 0) continue; const perp = tx * -bo.dir.y + ty * bo.dir.x; if (Math.abs(perp) < 30 && along < 200) { const s = perp >= 0 ? 1 : -1; hx += -bo.dir.y * s * 3; hy += bo.dir.x * s * 3; } }
+                    // 首領彈幕前搖畫出來的彈道虛線（act.aim）：站在線上就往旁邊兩條線中間走。
+                    // 只閃飛出來的子彈的話，貼在首領身邊時一圈子彈一出來就打到，來不及閃（錄影：劇毒貼著疫病母巢轉圈被放射彈打死）
+                    for (const m of gameState.monsters) {
+                        const a = m.isAlive && m instanceof BossMonster ? m.act : null;
+                        if (!a || !a.aim || a.t >= a.charge || !noticed(a)) continue;
+                        const tx = p.pos.x - m.pos.x, ty = p.pos.y - m.pos.y, d = Math.hypot(tx, ty) || 1, at = Math.atan2(ty, tx);
+                        let off = Math.PI;
+                        for (const ang of a.aim) { const da = Math.atan2(Math.sin(at - ang), Math.cos(at - ang)); if (Math.abs(da) < Math.abs(off)) off = da; }
+                        if (Math.abs(off) * d < BOT_BOLT_W) { const s = off >= 0 ? 1 : -1; hx += -ty / d * s * 3; hy += tx / d * s * 3; }
+                    }
+                    for (const bo of gameState.enemyBolts) { if (!noticed(bo)) continue; const tx = p.pos.x - bo.pos.x, ty = p.pos.y - bo.pos.y, along = tx * bo.dir.x + ty * bo.dir.y; if (along < 0) continue; const perp = tx * -bo.dir.y + ty * bo.dir.x; if (Math.abs(perp) < BOT_BOLT_W && along < 200) { const s = perp >= 0 ? 1 : -1; hx += -bo.dir.y * s * 3; hy += bo.dir.x * s * 3; } }
                     // 近戰（戰士照流派、武僧外功）：沒有要閃的東西時迎上去打（戰士陣型面向走的方向，逃跑等於把背後讓給怪），走到 BOT_WAR_HOLD 內就站定。
                     // 殘血也不撤：撤退會一路逃、整波拖到卡關，真人也不會這樣打
                     const BOT_WAR_HOLD = 55, BOT_WAR_SEEK = 400;
