@@ -107,7 +107,7 @@ const BEAR_TRAP = { trigger: 20, damage: 100, hold: 2, life: 25, fade: 2, size: 
 // 鐵蒺藜（卡）：捕獸夾夾住時往四周撒 count 顆（每張多 per 顆），落在 spread 範圍裡、飛 fly 秒；
 // 每顆撐 life 秒，第一隻踩到的怪（trigger 內）被扎一下（捕獸夾傷害 × share），扎完就沒了。換掉「機關」（陷阱傷害 +%）。
 // 鐵蒺藜太小，不算「陷阱觸發一次」（月下陷阱不跟著射）
-const CALTROP = { steps: [3, 5, 8, 12], share: 0.4, life: 8, fade: 1, size: 18, trigger: 8, fly: 0.3, arc: 22, spread: [28, 58] };
+const CALTROP = { steps: [3, 6, 9, 12], share: 0.4, life: 8, fade: 1, size: 18, trigger: 8, fly: 0.3, arc: 22, spread: [28, 58] };
 function caltropCount() { return blessVal('caltrop'); }
 // 爆裂松果：往射程內怪最擠的地方丟（有首領就丟首領），每張多丟一顆；飛 flight 秒落地炸開 radius。好幾顆時在落點附近散開 spread
 const PINECONE = { damage: 70, radius: 55, flight: 0.5, arc: 70, spread: 30, crowd: 50 };
@@ -140,9 +140,9 @@ const MOON_FOLLOW = 0.5;
 
 Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
-    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, steps: [2, 4, 8, 13], desc: () => bl('windArrow') ? `疾風箭傷害再 +${pct(stepUp('windArrow'))}` : `移動中每 ${WIND_ARROW.every} 支箭射出一支會炸開的疾風箭（傷害 +${pct(stepUp('windArrow'))}）`,
+    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, steps: [3, 6, 9, 12], desc: () => bl('windArrow') ? `疾風箭傷害再 +${pct(stepUp('windArrow'))}` : `移動中每 ${WIND_ARROW.every} 支箭射出一支會炸開的疾風箭（傷害 +${pct(stepUp('windArrow'))}）`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，傷害 +${pct(blessVal('windArrow'))}` },
-    focusShot: { school: 'windrunner', name: '連中', max: 4, steps: [0.05, 0.1, 0.16, 0.25], desc: () => bl('focusShot') ? `每支插著的箭再 +${pct(stepUp('focusShot'))}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(stepUp('focusShot'))}（最多 ${FOCUS_MAX} 支）` },
+    focusShot: { school: 'windrunner', name: '連中', max: 4, steps: [0.06, 0.12, 0.18, 0.24], desc: () => bl('focusShot') ? `每支插著的箭再 +${pct(stepUp('focusShot'))}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(stepUp('focusShot'))}（最多 ${FOCUS_MAX} 支）` },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
         desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中射的箭帶雷，打中時跳到旁邊 ${THUNDER_ARROW.chains} 隻（${pct(THUNDER_ARROW.share)} 傷害）`,
         totalDesc: () => `雷跳 ${thunderChains()} 隻` },
@@ -154,7 +154,7 @@ Object.assign(BLESSINGS, {
     pushArrow: { school: 'windrunner', name: '破風箭', legendary: true, max: 1, per: PUSH_ARROW_KNOCK, desc: () => '移動中射中的怪被箭推開' },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、引怪的（稻草人） ----
-    pinecone: { school: 'trapper', name: '爆裂松果', max: 4, steps: [1, 2, 4, 7], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果（有首領就丟首領）',
+    pinecone: { school: 'trapper', name: '爆裂松果', max: 4, steps: [2, 4, 6, 8], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果（有首領就丟首領）',
         totalDesc: () => `每次停下來丟 ${blessVal('pinecone')} 顆松果` },
     thornBush: { school: 'trapper', name: '荊棘叢', max: 4, per: THORN.lifePer, desc: b => bl('thornBush') ? `荊棘叢多撐 ${b.per} 秒` : `停下來 ${THORN.grow} 秒，腳下長出一叢荊棘（${THORN.life} 秒）：叢裡的怪變慢、一直被扎`,
         totalDesc: () => `荊棘叢撐 ${thornLife()} 秒` },
@@ -171,8 +171,8 @@ Object.assign(BLESSINGS, {
     fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒，月光圈大一半`,
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
     tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把圈裡的怪推出去` },
-    silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 5], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
-    starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 5], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
+    silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 4], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
+    starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 4], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${blessVal('starfall')} 顆星` },
     // 回月：月光矛來回掃，站在圈裡不動也打得到圈外更多怪
     moonReturn: { school: 'moonlight', name: '回月', max: 4, per: MOON_RETURN.per, desc: b => bl('moonReturn') ? `月光矛多折返 ${b.per} 次` : '月光矛飛到盡頭折回來，回程再打一次',
