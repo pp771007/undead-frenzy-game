@@ -567,6 +567,7 @@ export const BOSS_SKINS = {
     ToadBoss: { base: 'PlagueBoss', name: '沼澤蟾蜍王', art: 'boss_toad', artScale: 5.2, color: '#C0CA33' },
     RatKingBoss: { base: 'PlagueBoss', name: '瘟疫鼠王', art: 'boss_ratking', artScale: 5.2, color: '#9CCC65' },
     SpiderBoss: { base: 'HunterBoss', name: '骨蜘蛛女王', art: 'boss_spider', artScale: 5.6, color: '#B388FF' },
+    BatFiendBoss: { base: 'HunterBoss', name: '巨蝠魔', art: 'boss_batfiend', artScale: 5.2, color: '#FFAB40' },
     BehemothBoss: { base: 'ColossusBoss', name: '骨甲巨獸', art: 'boss_behemoth', artScale: 5.2, color: '#B0BEC5' },
 };
 export function progressText(cleared) {

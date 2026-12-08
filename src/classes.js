@@ -267,6 +267,7 @@ export const OPTIONAL_ART = {
     boss_toad: 'boss_toad.webp',
     boss_ratking: 'boss_ratking.webp',
     boss_spider: 'boss_spider.webp',
+    boss_batfiend: 'boss_batfiend.webp',
     boss_behemoth: 'boss_behemoth.webp',
     bloater: 'bloater.webp',
     thief: 'thief.webp',
