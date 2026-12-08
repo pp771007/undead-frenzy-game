@@ -1,6 +1,6 @@
 // 飛行物（飛刀、弩箭、箭、血刃、種子）的外形、靈魂光球與掉落
 import { getIconImage } from './icons.js';
-import { CONFIG, designWave } from './config.js';
+import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
 import { ctx, scratchCanvas, spriteCache } from './view.js';
@@ -298,15 +298,3 @@ export function dropSouls(x, y, amount, pop = null) {
         gameState.orbs.push(new SoulOrb(x, y, v, pop));
     }
 }
-
-export function getWaveStatMultiplier(wave) {
-    const W = CONFIG.wave, d = designWave(wave);
-    const linear = 1
-        + W.earlyScalePerWave * Math.min(d - 1, W.earlyWaves - 1)
-        + W.scalePerWave * Math.max(0, d - W.earlyWaves)
-        + W.lateScalePerWave * Math.max(0, d - W.lateWave);
-    return linear * Math.pow(W.expGrowth, Math.max(0, d - W.expStartWave))
-        * Math.pow(W.endlessGrowth, Math.max(0, wave - W.finalWave));
-}
-
-

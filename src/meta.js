@@ -2,7 +2,7 @@
 import { SaveStore } from './storage.js';
 import { iconHtml } from './icons.js';
 import { ACHV_ICON_SVGS, legendAchvIcon } from './achievement-icons.js';
-import { CONFIG, clearedText, designWave, stageOf } from './config.js';
+import { CONFIG, clearedText, stageOf } from './config.js';
 import { CLASSES, META_GLOBAL } from './registry.js';
 import { gameState, meta } from './state.js';
 import { Sfx } from './sfx.js';
@@ -116,76 +116,20 @@ function migrateMetaTable(m) {
     }
     return { ...m, crystals, upgrades, classUpgrades, metaTable: META_TABLE_VERSION };
 }
-// 怪物的基本強度（見 META_UPGRADES 的說明）。量過的曲線（機器人、沒強化）：前 30 波幾乎沒有壓力、首領波不比旁邊的波難，
-// 難度全擠在 35 波以後（波數成長 expGrowth 是指數），所以前半局很空、後面一口氣斷崖。
-// 改成從前幾波就慢慢加（MONSTER_ATK_RAMP、MONSTER_HP_RAMP），同時把 expGrowth 調小：前中期有壓力、後期一樣難但不再斷崖。
-// 整局一律加的話前期就被壓垮（死靈法師第 9 波就倒），只加後期的話斷崖更陡，兩種都試過。
-// 詛咒的倍率另外疊在上面
-// 攻擊與血量分開加：攻擊早點加（玩家第三到五分鐘就該第一次掉到半血，才有挑戰），血量晚點加、拉長
-// （血量一口氣加滿的話，加滿那幾波死亡率從 0 跳到四成，是斷崖；而且血量灌太多只會拖棚）。
-// 從第 1 波就加的話，沒有大軍的職業（武僧）傷害一路累積、第 10 波首領就倒
-// 血量 ×2.8 時後期常常卡住打不完（整支軍隊沒了打不動），所以血量少一點、攻擊多一點：危險但不拖棚
-// 加滿的波數決定新手倒在哪：加滿在第 20／30 波時，亂挑祝福、沒強化的機器人多半撐到第 30～40 波，
-// 比其他倖存者遊戲的新手（一局一半左右，約第 22～27 波）晚太多，失敗一局要花十幾分鐘，循環太慢
-// 加滿在第 15／25 波、攻擊 ×2.4 時又太早太硬（會挑祝福的機器人沒強化 0/7 通關、有人第 9 波就倒）；
-// 第 18／28 波、×2.3／×2.1 時亂挑祝福也有 4/14 通關。取兩者中間，再細的差距已經小於機器人一局一局的雜訊
-// 每個職業看到的怪一樣強：怪物的數字一律不看職業。職業之間的強弱差別只調主角那一側（走速、兵、招式、祝福），不准動怪物。
-// 數值照亡靈法師（成長全看卡片）「局外點滿＋專心選＋會閃才剛好過」量的；其他職業照設計原則重做時，去配合這條曲線
-// 攻擊 1.945 → 1.4、血量 1.875 → 1.6：卡片拿掉「每張都乘傷害、兵每張變壯、每張加血」之後，主角隨選卡長的那一截少了，
-// 局外不點平均從第 12～14 波掉到第 7.5～12.8 波（2026-12-07）
-export const MONSTER_ATK_RAMP = { from: 3, full: 16, mult: 1.4 };
-export const MONSTER_HP_RAMP = { from: 5, full: 26, mult: 1.6 };
-// 怪物血量、攻擊整體再乘：每一波都乘，後期也有效（上面那條只管前中期）。
-// 機器人幾乎都是主角被打死（不是兵打不完），只加血量幾乎沒差，攻擊才是真正的難度。
-// 1.8／1.85 → 1.45／1.5：卡片拿掉「兵每張變壯、每張乘傷害」之後，局外不點在第 6～13 波就倒（要 12～14），
-// 上面兩條曲線在這一段幾乎還沒長，動它們局外不點不會變（2026-12-07 量過兩輪）
-export const MONSTER_HP_MULT = 1.45, MONSTER_ATK_MULT = 1.5;
-// 支點加壓：跟局外的傷害、血量（might、mageHp 的 per）一起調，以「局外點滿」為支點：兩邊同比例加大，點滿的人跟怪的差距不變，
-// 點得少的人變弱 —— 曲線變陡。沒有這條、局外每級 ×1.14／×1.16 時，刺客局外點一半就打到最後一隻首領（規範要第 18～21 波）。
-// 從畫面第 5 波（設計第 10 波）之後才加：前五波只有局內的卡在比，局外還拉不開差距，
-// 整局都乘的話不點局外的新手 16 局有 4 局倒在第 5 波（規範要第一局就打得過第一隻首領）。
-// 加的比局外少一點（局外 ×6.2／×4.9 對怪 ×1.52／×1.38，點滿的人淨強約一成）：完全同比例時刺客點滿只有七成通關（規範要八成）
-export const MONSTER_HP_PIVOT = { from: 10, full: 20, mult: 1.52 };
-export const MONSTER_ATK_PIVOT = { from: 10, full: 20, mult: 1.38 };
-// 首領要是每 10 波那一輪的高峰：量過的首領波反而比旁邊的波輕鬆（大軍幾秒就把首領磨掉）。
-// 照第幾隻首領加：第一隻只加一點（第一局要打得過它），越後面加越多
-export const BOSS_HP_PER_TIER = 0.25;
-// 後段加壓：怪物血量與攻擊從設計第 from 波（畫面第 15 波）起慢慢加，到第 full 波多 mult 倍。
-// 局外點一半的人要在後半段跟不上（沒有的話點一半的機器人 3/3 通關，後一半的局外強化可有可無）；
-// 加在前中期的話，沒點局外的新手第一隻首領就倒（三分鐘就輸，贏不到第一場）。
-// 到畫面第 20 波就加滿（最後一隻首領不變）：加到第 25 波時，刺客局外點一半平均就打到第 23 波，難度全壓在最後一隻首領
-// 0.7 → 0.35：同上（卡片的成長拿掉），局外點滿＋專心的局多半倒在第 16～24 波的一般怪
-export const MONSTER_LATE_RAMP = { from: 30, full: 40, mult: 0.35 };
-export function lateRamp(wave) {
-    const R = MONSTER_LATE_RAMP;
-    return 1 + R.mult * Math.min(1, Math.max(0, (designWave(wave) - R.from) / (R.full - R.from)));
+// 怪物的強度：整局只有這一張表（血量、攻擊 × 怪自己的基礎值）。每一格是「第 n 大波開頭那一段」的倍率，
+// 最後一格是打完最後一大波該到的位置；大波裡的五段照直線補。每個職業看到的怪一樣強，職業強弱只調主角那一側。
+// 形狀照 docs/core-design.md：主角一局約 24 級、卡片是加法、每隻首領給一張傳說，所以怪也只能平平地長；
+// 沒拿到首領的傳說、卡又亂選的人，會在後面幾大波的怪海跟不上。無盡模式每段再乘 CONFIG.wave.endlessGrowth
+export const SEA_CURVE = { hp: [1.5, 2.6, 4.5, 7, 10, 14], atk: [1.55, 2.7, 4.2, 5, 5.6, 6.2] };
+export function monsterScale(wave) {
+    const n = CONFIG.wave.bossEvery, last = SEA_CURVE.hp.length - 2;
+    const w = Math.min(wave, CONFIG.wave.finalWave) - 1, s = Math.min(last, Math.floor(w / n)), k = (w - s * n) / n;
+    const endless = Math.pow(CONFIG.wave.endlessGrowth, Math.max(0, wave - CONFIG.wave.finalWave));
+    const at = (row) => (row[s] + (row[s + 1] - row[s]) * k) * endless;
+    return { hp: at(SEA_CURVE.hp), atk: at(SEA_CURVE.atk) };
 }
+// 首領的攻擊（打召喚物的那一截）照第幾隻再加
 export const BOSS_ATK_PER_TIER = 0.1;
-// 攻擊的後段成長比血量慢。主角被近戰打一下最多掉兩成血（MELEE_HERO_HIT_RATIO），後段怪的攻擊早就超過那個上限，
-// 所以攻擊的指數成長（CONFIG.wave.expGrowth：第 10 → 24 波 ×20）只打在兵身上：野豬第 20 波一下 815，
-// 補兵慢的兵種（精靈的夥伴、德魯伊的狼）一下就倒、補不回來，局外點滿專心帶兵的流派卡在第 18～21 波。
-// 兵每拿一張卡 ×1.12（20 張 ×9.6）的時候跟得上；兵的血量不跟著卡變之後，攻擊每設計波只乘 MONSTER_ATK_EXP：
-// 1 就是不再指數成長，後段的怪變硬、變多，但不變痛（lateRamp 那一段照舊）。1.04 時第 23～24 波的兵還是一下就倒
-export const MONSTER_ATK_EXP = 1;
-// 血量的後段成長照局外的階梯排：局外每多點四分之一，火力約 ×1.58、該多撐 3～4 波（docs/balance.md 第一節），
-// 所以畫面第 15 波之後怪的血量每波只能長約 ×1.14。專心一派的牌第 15 波就拿滿，之後主角幾乎不再變強；
-// 原本每波 ×1.25（第 15 → 25 波 ×9）是照「每張卡都乘傷害」調的，那套拿掉後清一波要 100～200 秒、拖到怨氣沸騰。
-// 設計第 from 波之後，每設計波只乘 exp（首領的血量另外照 BOSS_TIER_HP 排，那張表已經把這裡除掉的乘回去）
-export const MONSTER_HP_LATE = { from: 30, exp: 1.045 };
-export function hpDamp(wave) {
-    const W = CONFIG.wave;
-    return Math.pow(MONSTER_HP_LATE.exp / W.expGrowth, Math.max(0, designWave(wave) - MONSTER_HP_LATE.from));
-}
-export function atkDamp(wave) {
-    const W = CONFIG.wave;
-    return Math.pow(MONSTER_ATK_EXP / W.expGrowth, Math.max(0, designWave(wave) - W.expStartWave));
-}
-// 回傳這一波怪物的倍率（1 = 不加）
-// ramp 的 from、full 是設計波數（見 CONFIG.wave.pace）
-export function monsterRamp(wave, ramp) {
-    const t = Math.min(1, Math.max(0, (designWave(wave) - ramp.from) / (ramp.full - ramp.from)));
-    return 1 + (ramp.mult - 1) * t;
-}
 // 倒下復活：復活時血量回幾成、身邊的怪推多遠、之後幾秒不會受傷
 export const REVIVE_HP = 0.5;
 export const REVIVE_PUSH_RADIUS = 160;

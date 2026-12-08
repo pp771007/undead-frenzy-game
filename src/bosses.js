@@ -17,7 +17,7 @@ import { OVERTIME_COLOR, heroHit, overtimeMult, warnHero } from './units.js';
 import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
 import { showBanner } from './relics.js';
 import { classDef, getVisualEffectFromPool, images } from './classes.js';
-import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, stats } from './meta.js';
+import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, stats } from './meta.js';
 import { ExplosionEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
 import { getGlowSprite } from './sprites.js';
@@ -41,16 +41,9 @@ const BOSS_FIRST_MOVE_DELAY = 1.5;
 const BOSS_FIRST_CD = 0.5;
 // 打主角的比例照第幾隻首領打折：第一隻首領要讓第一次碰到的人學得會躲
 const BOSS_TIER_HIT = [0.7, 0.85, 1];
-// 血量也照第幾隻首領打折：第一隻要拿來學怎麼打，不是比耐心。開局卡少的打法（只走死靈術、手上沒有多射的卡）
-// 不打折時第一隻要打兩分多鐘（自動遊玩、局外點滿；走骷髏約 40 秒）。局外不點、第 5 波兵還打不到首領（只剩主角自己的攻擊）的局，
-// 0.18 時常在索命倒數裡被抽乾（首領剩三分之一）
-// 第三隻起是一隻比一隻久的階梯，照局外的火力排：全軍傷害點一半是點滿的三分之一、點四分之三約六成，
-// 所以局外點滿＋專心一派時第三、四、五隻要打約 23／37／56 秒（含登場、換階段的 6 秒），
-// 點一半的人才會過第三隻、倒在第四隻（第 18～21 波），點四分之三的倒在第五隻（docs/balance.md 第一節）。
-// 量法：自動遊玩每波紀錄的 bt（那隻首領打了幾秒）取各派中位數；打的時間扣掉 6 秒後跟血量成正比，照比例調。
-// 第三隻 7.5、第四隻 0.5 時是尖刺接低谷：第三隻 12～140 秒（一半的流派打不完）、第四隻中位數 17 秒。
-// 血量 = 基準玩家的火力 × 該打的秒數，推導在 docs/balance.md 的「關卡的尺」，職業對不上就調職業、不回頭改這張表
-const BOSS_TIER_HP = [0.1, 0.6, 3, 1.85, 0.95];
+// 血量照第幾隻首領排（× 自己的基礎血量 × 那一段怪海的倍率 monsterScale）：一隻比一隻久，但都要在平台塌光之前打得完。
+// 第一隻拿來學怎麼打，不是比耐心
+const BOSS_TIER_HP = [0.42, 2.4, 4.6, 6.4, 6.8];
 // 換階段叫出來的小怪也照第幾隻首領打折：第一隻叫滿的話，局外不點的主角攻擊全打在小怪身上（首領血量砍半也一樣倒在第三階段，
 // 每階段一半以上的時間首領一滴血都沒掉）
 const BOSS_TIER_ADDS = [0.5, 1];
@@ -87,7 +80,7 @@ export class BossMonster extends Monster {
     constructor(x, y, waveNumber, config) {
         super(x, y, bossLook(config, bossTierOf(waveNumber)), waveNumber, false);
         this.tier = bossTierOf(waveNumber);
-        this.maxHealth = this.currentHealth = Math.round(this.maxHealth * (1 + BOSS_HP_PER_TIER * this.tier) * BOSS_TIER_HP[Math.min(this.tier, BOSS_TIER_HP.length) - 1]);
+        this.maxHealth = this.currentHealth = Math.round(this.maxHealth * BOSS_TIER_HP[Math.min(this.tier, BOSS_TIER_HP.length) - 1]);
         this.fightT = 0;
         this.attack *= 1 + BOSS_ATK_PER_TIER * this.tier;
         this.spawnedAt = worldTime;

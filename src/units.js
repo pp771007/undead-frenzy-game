@@ -13,14 +13,14 @@ import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
 import { duelCatchesDeath, duelSettling } from './arena.js';
-import { getOrbGlow, getWaveStatMultiplier } from './projectiles.js';
+import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
 import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
 import { BLESSINGS, BONE_THROW, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
-import { META_UPGRADES, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
+import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake, drawIconLabel } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite } from './sprites.js';
@@ -1046,9 +1046,9 @@ export class TombWolf extends SummonUnit {
     }
     // 數值自己算：牠不是卡片帶的兵，SummonUnit 的算法會去查牠的卡片（查不到）
     computeStats() {
-        const C = CONFIG.tombWolf, k = getWaveStatMultiplier(Math.max(1, this.wave || gameState.currentWave));
-        this.maxHealth = Math.round(C.baseHealth * TOMB_CLAIM.wolfHpMult * k * (1 + classMeta('summonHp')));
-        this.attack = C.baseAttack * TOMB_CLAIM.wolfAtkMult * k;
+        const C = CONFIG.tombWolf, k = monsterScale(Math.max(1, this.wave || gameState.currentWave));
+        this.maxHealth = Math.round(C.baseHealth * TOMB_CLAIM.wolfHpMult * k.hp * (1 + classMeta('summonHp')));
+        this.attack = C.baseAttack * TOMB_CLAIM.wolfAtkMult * k.atk;
         this.attackSpeed = C.attackSpeed;
         this.moveSpeed = C.moveSpeed;
         this.attackRange = C.attackRange;
