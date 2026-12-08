@@ -23,7 +23,7 @@ export function queueDraftIfDue() {
     else queueDraft(true);
 }
 
-// 首領波：三張裡固定一張傳說（還有沒拿過的才給），放在隨機位置；一般升級不出傳說（金色要打贏首領、或寶棺轉到才有，才珍貴）。
+// 傳說只有打贏首領才拿得到（docs/core-design.md）：那一次整組都是傳說，bossChoices 張選一張，重抽照樣能用；一般升級、寶棺都不出傳說。
 // 稀有祝福不進一般三選一，只有寶棺轉到「稀有」才出（要走去開寶棺才拿得到）。
 // 抽得到的卡每張機率一樣，不偏向已經在走的流派：組什麼打法由玩家自己選卡決定
 function randomPick(ids, n) {
@@ -84,11 +84,10 @@ function rollDraftOptions(boss, tier) {
     // 成長全看卡片的職業還沒走上任何一條路：這一次只出職業自己流派的卡（招式卡、帶兵的卡、荒野這類練主角的卡）。
     // 全部隨機的話三選一可能連四次都是通用卡（經驗收割、堅甲），手上只有普攻，局外不點第 3～4 波就倒
     if (noSchoolLearned()) return randomPick(draftPool('common').filter(id => isClassSchool(BLESSINGS[id].school)), count);
+    // 傳說都拿過了、或手上的流派還開不出那麼多張：剩下的位置用稀有、普通補
+    if (boss) return tierDraftOptions('legend', CONFIG.draft.bossChoices);
     if (tier) return tierDraftOptions(tier, count);
-    const legend = boss ? randomPick(draftPool('legend'), 1)[0] : null;
-    const options = randomPick(draftPool('common'), count - (legend ? 1 : 0));
-    if (legend) options.splice(Math.floor(Math.random() * (options.length + 1)), 0, legend);
-    return options;
+    return randomPick(draftPool('common'), count);
 }
 
 export function noUnitLearned() { return classCanSummon() && !classDef().cards.some(t => !UNIT_TYPES[t].upgradeOnly && unitStacks(t) > 0); }
@@ -158,7 +157,9 @@ export function renderDraftCards() {
     });
     uiElements.rerollBtn.innerHTML = `${iconHtml('reroll', 'icon btn-icon')}重抽<span class="price">×${gameState.rerollsLeft}</span>`;
     uiElements.rerollBtn.disabled = !canReroll();
-    uiElements.draftTitle.textContent = gameState.pendingDraft.firstUnit ? '選第一種兵' : '選擇祝福';
+    const boss = !!gameState.pendingDraft.boss;
+    uiElements.draftTitle.textContent = gameState.pendingDraft.firstUnit ? '選第一種兵' : boss ? '首領的傳說' : '選擇祝福';
+    uiElements.draftScreen.classList.toggle('boss-reward', boss);
 }
 function canReroll() {
     return gameState.rerollsLeft > 0 && !gameState.pendingDraft.firstUnit;
@@ -169,7 +170,7 @@ export function openDraft() {
     gameState.draftOpen = true;
     renderDraftCards();
     showScreen(uiElements.draftScreen, true);
-    Sfx.play('draft');
+    Sfx.play(gameState.pendingDraft.boss ? 'comboMilestone' : 'draft');
     updateUI();
 }
 
@@ -235,7 +236,7 @@ function closeDraft() {
     gameState.pendingDraft = null;
     gameState.draftOpen = false;
     showScreen(uiElements.draftScreen, false);
-    // 還有排隊的：首領波那一次（有傳說）先，寶棺開出的整組稀有度再來，升級累積的接著
+    // 還有排隊的：打贏首領那一次（整組傳說）先，寶棺開出的整組稀有度再來，升級累積的接著
     if (gameState.extraBossDrafts > 0) {
         gameState.extraBossDrafts--;
         queueDraft(true);
