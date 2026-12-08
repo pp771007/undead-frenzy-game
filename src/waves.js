@@ -1,6 +1,6 @@
 // 波次：增益狀態圖示、這一局的規則（詛咒加成）、波次事件、出怪佇列與節奏、首領登場鏡頭、波次開始與結束
 import { getIconImage } from './icons.js';
-import { CONFIG, designWave } from './config.js';
+import { CONFIG, designWave, isStageEnd, stageCount, stageOf } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { randomInRange } from './util.js';
 import { ctx } from './view.js';
@@ -169,7 +169,7 @@ function buildWaveQueue(wave) {
     let eliteChance = getEliteChance(wave) * cm.eliteMult;
     if (ev && ev.eliteMult) eliteChance = Math.min(ev.eliteMax, Math.max(CONFIG.elite.chanceBase, eliteChance) * ev.eliteMult);
     // 首領不在佇列裡：小怪清光後才登場（見 updateBossEntrance）；墓碑不當精英：分裂詞綴會裂成三座墓碑
-    return classes.map(Cls => ({ Cls, elite: Cls !== ThiefMonster && Cls !== TombstoneMonster && Math.random() < eliteChance }));
+    return classes.map(Cls => ({ Cls, wave, elite: Cls !== ThiefMonster && Cls !== TombstoneMonster && Math.random() < eliteChance }));
 }
 function bossClassOf(wave) {
     if (isFinalWave(wave)) return LichBoss;
@@ -186,9 +186,10 @@ export function updateSpawner(deltaTime) {
     gameState.spawnTimer -= deltaTime;
     if (gameState.spawnTimer > 0) return;
     const W = CONFIG.wave;
-    const wave = gameState.currentWave;
+    let wave = gameState.currentWave;
     gameState.spawnTimer = getSpawnInterval(wave);
     const head = gameState.spawnQueue[0];
+    wave = head.wave;
     const packMax = W.packMax + Math.floor(designWave(wave) / W.packGrowEvery);
     const packSize = head.Cls.prototype instanceof BossMonster ? 1
         : head.Cls === ThiefMonster ? gameState.spawnQueue.filter(q => q.Cls === ThiefMonster).length
@@ -200,6 +201,7 @@ export function updateSpawner(deltaTime) {
         const y = origin.y + randomInRange(-W.packSpread, W.packSpread);
         gameState.monsters.push(new Cls(x, y, wave, elite));
     }
+    if (gameState.spawnQueue.length === 0) gameState.seaDrainedAt = worldTime;
 }
 
 // 新威脅第一次出現的那一波，開戰前的倒數改成介紹它：一句「看到什麼就做什麼」
@@ -228,13 +230,13 @@ function getNewcomer(wave) {
     return { name: cfg ? cfg.name : hit.name, hint: hit.hint, icon: hit.icon, color: hit.color, look: cfg ? monsterLook(cfg) : null };
 }
 
-// 通關前顯示離終點還有多遠；通關後是無盡模式
+// 通關前顯示離終點還有多遠；通關後是無盡模式。wave 是段，畫面上講的是大波
 export function waveLabel(wave) {
-    return gameState.endless ? `無盡 ${wave}` : `第 ${wave}/${CONFIG.wave.finalWave} 波`;
+    return gameState.endless ? `無盡 ${stageOf(wave)}` : `第 ${stageOf(wave)}/${stageCount()} 波`;
 }
 
-export function prepareNextWave() {
-    gameState.currentWave++;
+// 一大波開始：場上清乾淨，第一段怪海開始出
+export function startStage() {
     gameState.betweenWaves = false;
     gameState.monsters = [];
     gameState.hazards = [];
@@ -249,12 +251,19 @@ export function prepareNextWave() {
     gameState.projectiles = [];
     gameState.visualEffects.forEach(returnVisualEffectToPool);
     gameState.visualEffects = [];
+    gameState.spawnQueue = [];
+    gameState.spawnTimer = CONFIG.wave.firstSpawnDelay;
+    startSegment();
+}
 
-    const waveNum = gameState.currentWave;
+// 下一段怪海接著出：場上的怪、子彈、地上的東西都留著
+function startSegment() {
+    const waveNum = ++gameState.currentWave;
+    const first = waveNum % CONFIG.wave.bossEvery === 1;
     gameState.waveEvent = rollWaveEvent(waveNum);
     if (gameState.waveEvent) gameState.lastEventWave = waveNum;
-    gameState.spawnQueue = buildWaveQueue(waveNum);
-    gameState.spawnTimer = CONFIG.wave.firstSpawnDelay;
+    gameState.spawnQueue.push(...buildWaveQueue(waveNum));
+    gameState.seaDrainedAt = null;
     gameState.run.waveKills = 0;
     if (classDef().onWaveStart) classDef().onWaveStart();
     gameState.run.flags.waveHit = false;
@@ -263,18 +272,21 @@ export function prepareNextWave() {
     gameState.pendingBoss = bossClassOf(waveNum);
     gameState.overtimeShown = false;
     scheduleRelic(waveNum);
-    const isBossWave = waveNum % CONFIG.wave.bossEvery === 0;
     const ev = getWaveEvent();
-    // 首領波：先講「清光小怪首領才會出來」（名字等首領落地的登場演出再報）。新威脅在開戰前的倒數就介紹過了（見 checkWaveEndCondition）
+    // 新威脅：一大波的第一段在開戰前的倒數就介紹過了（見 checkWaveEndCondition）；怪海中途登場的，出場時講
+    const next = first ? null : getNewcomer(waveNum);
+    // 最後一段：先講「清光小怪首領才會出來」（名字等首領落地的登場演出再報）
     if (gameState.pendingBoss) {
-        showBanner({ text: '首領波', sub: `清光小怪，${bossDisplayName(gameState.pendingBoss)}就會登場`, color: '#E1BEE7', life: CONFIG.wave.bannerDuration, icon: 'boss' });
+        showBanner({ text: '首領要來了', sub: `清光小怪，${bossDisplayName(gameState.pendingBoss)}就會登場`, color: '#E1BEE7', life: CONFIG.wave.bannerDuration, icon: 'boss' });
     } else if (ev) {
-        showBanner({ text: ev.name, sub: `第 ${waveNum} 波 · ${ev.desc}`, color: ev.color, life: CONFIG.wave.bannerDuration * 1.3, icon: ev.icon });
-    } else if (!gameState.banner) {
+        showBanner({ text: ev.name, sub: ev.desc, color: ev.color, life: CONFIG.wave.bannerDuration * 1.3, icon: ev.icon });
+    } else if (next) {
+        showBanner({ text: next.name, sub: `新威脅 · ${next.hint}`, color: next.color, life: CONFIG.wave.bannerDuration * 1.6, icon: next.icon, look: next.look });
+    } else if (first && !gameState.banner) {
         // 只是報波數：正在播別的橫幅（排隊等著的）就不搶
-        showBanner({ text: `第 ${waveNum} 波`, sub: '', color: '#FFFFFF', life: CONFIG.wave.bannerDuration });
+        showBanner({ text: `第 ${stageOf(waveNum)} 波`, sub: '', color: '#FFFFFF', life: CONFIG.wave.bannerDuration });
     }
-    Sfx.play(isBossWave || ev ? 'boss' : 'wave');
+    if (first || gameState.pendingBoss || ev) Sfx.play(gameState.pendingBoss || ev ? 'boss' : 'wave');
 
     updateUI();
 }
@@ -287,31 +299,50 @@ export function countRemainingMonsters() {
     return alive + gameState.spawnQueue.length + (gameState.pendingBoss || gameState.bossEntrance ? 1 : 0);
 }
 
+// 這一段的怪都出場了，而且場上剩沒幾隻或等夠久了：下一段接著出（見 CONFIG.wave.seaGrace）
+function seaMovesOn() {
+    if (gameState.spawnQueue.length > 0 || gameState.seaDrainedAt === null) return false;
+    let alive = 0;
+    for (const m of gameState.monsters) if (m.isAlive) alive++;
+    return alive <= CONFIG.wave.seaStragglers || worldTime - gameState.seaDrainedAt >= CONFIG.wave.seaGrace;
+}
+// 一段打完要記的事（成就、各職業的每段結算、遺跡欠的選卡）
+function settleSegment() {
+    const p = gameState.player, run = gameState.run;
+    if (p && p.isAlive && p.currentHealth < p.maxHealth * ACHV_LAST_STAND) run.flags.lastStand = true;
+    if (gameState.currentWave >= ACHV_SPEED_WAVE && worldTime - gameState.waveStartAt <= ACHV_SPEED_SECONDS) run.flags.speedClear = true;
+    if (gameState.currentWave >= ACHV_BOSS_CHALLENGE_WAVE && isStageEnd(gameState.currentWave) && !run.flags.waveHit) run.flags.bossNoHit = true;
+    if (classDef().onWaveEnd) classDef().onWaveEnd();
+    checkAchievements();
+    queueDraftIfDue();
+    settleRelicsAtWaveEnd();
+}
+
 export function checkWaveEndCondition() {
-    if (!gameState.betweenWaves && countRemainingMonsters() === 0) {
+    if (gameState.betweenWaves) return;
+    if (!isStageEnd(gameState.currentWave)) {
+        if (!seaMovesOn()) return;
+        settleSegment();
+        startSegment();
+        if (gameState.pendingDraft && !gameState.draftOpen) openDraft();
+        return;
+    }
+    if (countRemainingMonsters() === 0) {
         gameState.betweenWaves = true;
         gameState.timeToNextWave = CONFIG.wave.betweenTime;
         gameState.waveEvent = null;
-        // 稀有祝福「魂潮」：打完一波，地上的經驗全部飛過來
+        // 稀有祝福「魂潮」：打完一大波，地上的經驗全部飛過來
         if (rareLv('soul') >= 1) for (const o of gameState.orbs) o.attracted = true;
-        // 下一波有新威脅：在開戰前這段倒數介紹，開戰時橫幅剛好收掉。等開戰才講的話，怪已經衝過來了橫幅還擋在畫面中間
+        // 下一大波一開始就有新威脅：在開戰前這段倒數介紹，開戰時橫幅剛好收掉。等開戰才講的話，怪已經衝過來了橫幅還擋在畫面中間
         const next = getNewcomer(gameState.currentWave + 1);
         if (next) showBanner({ text: next.name, sub: `新威脅 · ${next.hint}`, color: next.color, life: CONFIG.wave.betweenTime, icon: next.icon, look: next.look, hold: true });
-        // 經驗不會自動收回：第一次打完一波、地上還留著經驗時講一次（新威脅的橫幅在的話，等之後的波再講）
+        // 經驗不會自動收回：第一次打完一大波、地上還留著經驗時講一次（新威脅的橫幅在的話，等之後再講）
         if (gameState.orbs.length >= ORB_HINT_MIN) introduceOnce('orbPickup', '撿經驗', '經驗留在地上，走過去才撿得到', '#80DEEA', currencyIcon());
-        const p = gameState.player;
-        // 波與波之間誰都不回血：法師被咬掉的一路帶到下一波（回血靠靈泉、不死之軀、吸魂之軀這類祝福），
-        // 選祝福時不給「補滿血」：每波都能補滿的話血量等於每波重置，壓力只剩單一波之內
+        // 大波之間誰都不回血：法師被咬掉的一路帶到下一大波（回血靠靈泉、不死之軀、吸魂之軀這類祝福），
+        // 選祝福時不給「補滿血」：每次都能補滿的話血量等於一直重置，壓力只剩單一大波之內
         // 召喚物的殘血也帶著走（靠嗜魂、升級時多出來的血），打得越吃力的局越要拿資源去補
-        const run = gameState.run;
-        if (p && p.isAlive && p.currentHealth < p.maxHealth * ACHV_LAST_STAND) run.flags.lastStand = true;
-        if (gameState.currentWave >= ACHV_SPEED_WAVE && worldTime - gameState.waveStartAt <= ACHV_SPEED_SECONDS) run.flags.speedClear = true;
-        if (gameState.currentWave >= ACHV_BOSS_CHALLENGE_WAVE && gameState.currentWave % CONFIG.wave.bossEvery === 0 && !run.flags.waveHit) run.flags.bossNoHit = true;
-        if (classDef().onWaveEnd) classDef().onWaveEnd();
-        checkAchievements();
+        settleSegment();
         saveMeta();
-        queueDraftIfDue();
-        settleRelicsAtWaveEnd();
         gameState.projectiles.forEach(returnProjectileToPool);
         gameState.projectiles = [];
         gameState.visualEffects.forEach(returnVisualEffectToPool);

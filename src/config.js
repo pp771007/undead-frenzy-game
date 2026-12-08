@@ -436,6 +436,9 @@ export const CONFIG = {
         // 畫面上同時只有二三十隻、一波拖到一分鐘。成撮湧進來才有大群對撞的場面
         packGrowEvery: 6,
         bannerDuration: 1.8,
+        // 一大波裡的怪海不停頓：這一段的怪都出場之後，場上剩不到 seaStragglers 隻、或過了 seaGrace 秒，下一段就接著出。
+        // 清得快的人一路割過去；清得慢的人怪越積越多，被淹沒（docs/core-design.md）
+        seaGrace: 10, seaStragglers: 6,
     },
     visuals: {
         slashEffectDuration: 0.15,
@@ -485,4 +488,19 @@ export const CONFIG = {
 };
 // 畫面上的第幾波，換成 50 波設計裡的第幾波（見 CONFIG.wave.pace）
 export function designWave(wave) { return wave * CONFIG.wave.pace; }
+// 一局是 stageCount() 大波，每一大波是 bossEvery 段怪海、最後一段清光後打首領（docs/core-design.md）。
+// 程式裡的 wave（gameState.currentWave、怪身上的 wave）數的是「段」：怪的強度、新怪登場、事件都照段排；
+// 畫面、紀錄上講的「第幾波」一律是大波，用下面幾支換算，不要自己除
+export function stageOf(wave) { return Math.max(1, Math.ceil(wave / CONFIG.wave.bossEvery)); }
+export function stageCount() { return CONFIG.wave.finalWave / CONFIG.wave.bossEvery; }
+export function isStageEnd(wave) { return wave > 0 && wave % CONFIG.wave.bossEvery === 0; }
+// 撐過 cleared 段的進度：第幾大波、那一大波走了幾成。整大波打完算在下一大波的 0%（通關時就是「全部打完」，呼叫端另外講）
+export function progressOf(cleared) {
+    const n = CONFIG.wave.bossEvery;
+    return { stage: Math.floor(cleared / n) + 1, pct: Math.round((cleared % n) / n * 100) };
+}
+export function progressText(cleared) {
+    const { stage, pct } = progressOf(cleared);
+    return `第 ${stage} 波 ${pct}%`;
+}
 
