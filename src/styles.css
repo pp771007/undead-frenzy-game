@@ -1820,6 +1820,14 @@ body.world-frozen #hud * {
     padding: 3px;
 }
 
+/* 打贏首領的傳說三選一：金色標題、背後一圈金光，跟平常升級的選卡分得開 */
+#draft-screen.boss-reward .title-text {
+    color: #ffd54f;
+    text-shadow: 0 2px 0 var(--ink), 0 0 22px rgba(255, 213, 79, 0.75);
+}
+#draft-screen.boss-reward {
+    background-image: radial-gradient(ellipse at 50% 38%, rgba(255, 213, 79, 0.22), rgba(255, 213, 79, 0) 62%);
+}
 #draft-screen:has(#draft-cards.four) .title-text {
     margin-bottom: 8px;
 }
@@ -1921,7 +1929,6 @@ body.world-frozen #hud * {
     from { transform: scale(0.3); opacity: 0; }
 }
 
-#wheel-result.prize-legend { color: #ffd54f; text-shadow: 0 2px 0 var(--ink), 0 0 18px rgba(255, 213, 79, 0.8); }
 #wheel-result.prize-rare { color: #90caf9; text-shadow: 0 2px 0 var(--ink), 0 0 16px rgba(100, 181, 246, 0.7); }
 #wheel-result.prize-double { color: #f1ead6; }
 #wheel-result.prize-level { color: #c5e1a5; text-shadow: 0 2px 0 var(--ink), 0 0 16px rgba(156, 204, 101, 0.7); }

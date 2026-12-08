@@ -69,14 +69,14 @@ const ALTAR_SLOW_REAPPLY = 0.5;
 // 每一格都是看得到的變化（選卡、升級）：兵種 +2 級那種只加數值的拿掉了，進化拿掉之後玩家感覺不到
 // 最差的「升級」也是一次三選一再加上兵種跟著升
 const COFFIN_PRIZES = {
-    legend: { label: '傳說', result: '傳說祝福', icon: 'draft', color: '#ffd54f', dark: '#9a6b0c' },
     rare: { label: '稀有', result: '稀有祝福', icon: 'draft', color: '#64b5f6', dark: '#1d4d7e' },
     // 格子的字跟著格子轉：「×2」轉 45 度會看成「+2」，所以用字
     double: { label: '兩次', result: '兩次祝福', icon: 'draft', color: '#f1ead6', dark: '#8d7b5a' },
     level: { label: '升級', result: '升級！', icon: 'levelUp', color: '#9ccc65', dark: '#3d6b1c' },
 };
 // 盤面一圈的格子（順時針，第一格在正上方）：每格一樣大，所以盤面上看到的比例就是真的機率；同一種不相鄰
-const COFFIN_WHEEL = ['legend', 'level', 'rare', 'double', 'level', 'rare', 'double', 'level'];
+// 沒有傳說格：傳說只從首領拿（docs/core-design.md）
+const COFFIN_WHEEL = ['rare', 'level', 'rare', 'double', 'level', 'rare', 'double', 'level'];
 // 遺跡畫出來的樣子：祭壇疊上它那種效果的名字、圖示、顏色
 export function relicLook(r) {
     const T = RELIC_TYPES[r.kind];
@@ -221,9 +221,9 @@ export function finishRelic(r) {
     }
 }
 
-// 抽格子：那個稀有度已經沒有卡可拿（傳說都拿過了）的格子不會停
+// 抽格子：稀有都拿過了的話，稀有那幾格不會停
 function coffinPrizeAvailable(id) {
-    return id === 'legend' || id === 'rare' ? draftPool(id).length > 0 : true;
+    return id === 'rare' ? draftPool(id).length > 0 : true;
 }
 function pickCoffinSlot() {
     const slots = COFFIN_WHEEL.map((id, i) => i).filter(i => coffinPrizeAvailable(COFFIN_WHEEL[i]));
@@ -333,7 +333,7 @@ function landWheel(now) {
     uiElements.coffinWheel.classList.add('landed');
     uiElements.wheelResult.textContent = P.result;
     uiElements.wheelResult.className = `title-text prize-${id}`;
-    Sfx.play(id === 'legend' ? 'comboMilestone' : 'upgrade');
+    Sfx.play('upgrade');
 }
 // 點一下：還在轉就直接停到結果，停好了就收掉
 // 剛跳出來、剛停下來的這一下不理：走位時手指還在點，不要一碰就把轉盤跳過

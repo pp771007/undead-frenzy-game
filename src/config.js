@@ -486,6 +486,8 @@ export const CONFIG = {
     },
     draft: {
         optionCount: 3,
+        // 打贏首領那一次給幾張傳說選
+        bossChoices: 3,
     },
     audio: {
         initialVolume: 0.3,
