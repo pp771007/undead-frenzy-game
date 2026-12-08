@@ -282,6 +282,7 @@ export function summonEvery(type, n) { return summonCardDef(type).every * (class
 // 一派 15 張的話專心跟亂選只差兩三張；25 張的話五派的職業只有六成局拿得滿
 export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
 export function checkSchoolSlots() {
+    for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);
     for (const cls in CLASSES) {
         if (!CLASSES[cls].schools.includes(CLASSES[cls].ultSchool)) throw new Error(`${cls} 的 ultSchool（學會招式的流派）要是它自己的流派之一`);
         for (const s of CLASSES[cls].schools) {
@@ -391,5 +392,8 @@ export const BONE_BURST_RADIUS = 40;
 export function bl(id) { return (gameState.blessings && gameState.blessings[id]) || 0; }
 // compound：每一層乘上去（+35% 疊五層是 ×4.5，不是 +175%）。成長全靠卡片的職業，練滿一條路要跟得上怪物的指數成長
 export function blessVal(id) { return compoundTotal(BLESSINGS[id], bl(id)); }
-export function compoundTotal(B, lv) { return B.compound ? (1 + B.per) ** lv - 1 : B.per * lv; }
+// steps：每一級的累計值直接列出來，越後面加越多。專心一派才拿得滿，最大的那一段只有專心吃得到；
+// 亂選每張各拿一兩級，拿到的是前面小的那幾段（開頁面時 checkSchoolSlots 檢查長度 = max）。卡上「這一張加多少」用 stepUp 寫
+export function compoundTotal(B, lv) { return B.steps ? (lv > 0 ? B.steps[lv - 1] : 0) : B.compound ? (1 + B.per) ** lv - 1 : B.per * lv; }
+export function stepUp(id) { const S = BLESSINGS[id].steps, lv = Math.min(bl(id), S.length - 1); return +(S[lv] - (lv ? S[lv - 1] : 0)).toFixed(4); }
 
