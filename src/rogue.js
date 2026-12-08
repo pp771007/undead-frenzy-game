@@ -84,7 +84,9 @@ function venomPoolTime() { return VENOM_POOL.time + Math.max(0, bl('venomPool') 
 // 門檻固定、不是「疊滿」：毒層上限跟著劇毒的卡長，疊滿的話雜兵死前根本疊不到，毒爆只剩打首領。
 // delay：一隻一隻接著爆（看得出是連鎖，也不會一格裡遞迴爆整片）
 // 毒爆只炸傷害：原本還讓身邊的怪各疊 2 層（會連鎖），一張兩個效果，而且傳毒是「傳染」那張的事
-const TOXIC_BURST = { at: 5, radius: 55, mult: 2, per: 4, cd: 2, delay: 0.12 };
+// mults：第幾張是牠身上毒傷的幾倍。越後面加越多：每張加一樣多的話，拿 3～4 張＋毒深 2 張就有滿配的六成，
+// 亂選只靠這 6 張打第 15 波首領跟專心劇毒一樣快（局外點滿亂選 24 局過 5 局，改後 2 局；專心劇毒不變）
+const TOXIC_BURST = { at: 5, radius: 55, mults: [2, 3, 5, 9, 18], cd: 2, delay: 0.12 };
 // 傳染：毒死的怪把毒傳給身邊幾隻（每張 per 隻）
 const SPREAD = { radius: 70, per: 2 };
 // 腐蝕（稀有）：站在毒跡上的怪受到你的傷害乘這個
@@ -169,7 +171,7 @@ Object.assign(BLESSINGS, {
     // 毒深：毒層上限（同局外那項的概念，用同一張圖示）
     poisonDeep: { school: 'venomschool', name: '毒深', icon: 'poisonStacks', max: 3, per: 5, desc: b => `毒層上限 +${b.per}` },
     poisonSpread: { school: 'venomschool', name: '傳染', max: 4, per: SPREAD.per, desc: b => `毒死的怪把毒傳給身邊 ${b.per} 隻` },
-    toxicBurst: { school: 'venomschool', name: '毒爆', max: 5, per: TOXIC_BURST.per, desc: b => bl('toxicBurst') ? `毒爆多 ${b.per} 倍傷害` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開，炸傷身邊的怪（牠身上毒傷的 ${TOXIC_BURST.mult} 倍）`,
+    toxicBurst: { school: 'venomschool', name: '毒爆', max: TOXIC_BURST.mults.length, per: 1, desc: () => bl('toxicBurst') ? `毒爆 ${toxicBurstMult()} → ${TOXIC_BURST.mults[bl('toxicBurst')]} 倍` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開，炸傷身邊的怪（牠身上毒傷的 ${TOXIC_BURST.mults[0]} 倍）`,
         totalDesc: () => `毒疊到 ${TOXIC_BURST.at} 層的怪炸開（${toxicBurstMult()} 倍）` },
     // ---- 刀舞：鑽進怪群（招式卡是刀舞） ----
     // 刀幕：刀舞的防禦是刀光把攻擊整下格開（看得到「鏘」一聲火花），不是減傷（減傷這種看不到的特性做成卡也一樣看不到）
@@ -218,7 +220,7 @@ Object.assign(BLESSINGS, {
     venomChain: { school: DUO_SCHOOL, duo: ['kusarigama', 'venomschool'], name: '毒鏈', legendary: true, max: 1, per: 1, desc: () => '拉直的鐵鏈滴毒：割到的怪疊一層毒' },
     hookDarts: { school: DUO_SCHOOL, duo: ['sleevebow', 'kusarigama'], name: '鉤箭', legendary: true, max: 1, per: 1, desc: () => '袖箭射中的怪被扯向你勾住的那隻，撞成一團' },
 });
-function toxicBurstMult() { return TOXIC_BURST.mult + Math.max(0, bl('toxicBurst') - 1) * TOXIC_BURST.per; }
+function toxicBurstMult() { return TOXIC_BURST.mults[bl('toxicBurst') - 1] || 0; }
 
 CLASSES.rogue = {
     name: '刺客', title: '阿拉穆特之影', portrait: 'rogue.webp', tagline: '潛進怪堆，刺殺標記的目標',
