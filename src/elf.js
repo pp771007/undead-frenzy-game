@@ -91,7 +91,8 @@ const FOCUS_MAX = 8;
 const WIND_TRAIL = { time: 1.5, per: 0.5, drop: 0.08, hit: 18, tick: 0.5, share: 0.6, color: '#B2EBF2', edge: '#4DD0E1' };
 function windTrailTime() { return WIND_TRAIL.time + Math.max(0, bl('windTrail') - 1) * WIND_TRAIL.per; }
 // 腳底抹油：移動中射的箭打倒怪時移速加成撐幾秒
-const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
+// 連珠箭：多射的箭從主角兩側錯開 spread 出手，同一隻怪連中好幾支時看得出是好幾支
+const MULTI_SHOT = { spread: 7 };
 // 疾風箭：移動中每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，旁邊的怪挨 burstShare 的傷害。
 // 數箭數觸發：被圍住時一圈風刃反而打得最多。不做「一直跑不停才疊」（追風）：一停下來或被圍住就散掉，最需要火力的時候發揮不出來
 const WIND_ARROW = { every: 2, burstR: 60, burstShare: 0.5, color: '#4DD0E1', blades: 3, bladeArc: 2.2, bladeW: 7, life: 0.35, pipR: 2.6, pipGap: 8 };
@@ -148,7 +149,9 @@ Object.assign(BLESSINGS, {
     // 風痕：跑出來的一條傷害帶，跑得越多割到越多（風行＝一直跑）
     windTrail: { school: 'windrunner', name: '風痕', max: 4, per: WIND_TRAIL.per, desc: b => bl('windTrail') ? `風痕多留 ${b.per} 秒` : `你跑過的地上留下一道風痕 ${WIND_TRAIL.time} 秒，碰到的怪被風割傷`,
         totalDesc: () => `你跑過的地上留下一道風痕 ${windTrailTime()} 秒，碰到的怪被風割傷` },
-    backRush: { school: 'windrunner', name: '腳底抹油', max: 4, per: 0.1, desc: b => bl('backRush') ? `腳底抹油的移速再 +${pct(b.per)}` : `移動中射的箭打倒怪時，${BACK_RUSH_TIME} 秒內移速 +${pct(b.per)}` },
+    // 連珠箭：多射的每一支都是「跑著射的箭」，疾風箭、雷箭、穿雲箭照樣算；射程裡只有一隻（首領）就全射牠
+    multiShot: { school: 'windrunner', name: '連珠箭', max: 4, per: 1, desc: b => bl('multiShot') ? `移動中再多射 ${b.per} 支` : `移動中每次多射 ${b.per} 支箭，先射別隻怪`,
+        totalDesc: () => `移動中每次多射 ${blessVal('multiShot')} 支箭` },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
     pushArrow: { school: 'windrunner', name: '破風箭', legendary: true, max: 1, per: PUSH_ARROW_KNOCK, desc: () => '移動中射中的怪被箭推開' },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
@@ -240,12 +243,11 @@ CLASSES.elf = {
     onWaveStart: () => { elfState().waveStill = false; },
     onWaveEnd: () => { const e = elfState(); if (gameState.currentWave >= ELF_ACHV.movingWave && !e.waveStill) gameState.run.flags.elfMoving = true; },
     onBossKill: (b) => { if (b.lastArrowHit && !inView(b.pos)) gameState.run.flags.elfSnipe = true; },
-    heroSpeedMult: () => (1 + classMeta('stride')) * (elfState().galeT > 0 ? GALE_MULT : 1) * (elfState().rushT > 0 ? 1 + blessVal('backRush') : 1),
+    heroSpeedMult: () => (1 + classMeta('stride')) * (elfState().galeT > 0 ? GALE_MULT : 1),
     // 戰鼓祭壇變成「疾風」：一陣子移速、射速 ×1.5
     buffs: () => {
         const e = elfState(), out = [];
         if (e.galeT > 0) out.push({ icon: 'gale', t: e.galeT, color: '#B2EBF2' });
-        if (e.rushT > 0) out.push({ icon: 'backRush', t: e.rushT, color: BACK_RUSH_COLOR });
         return out;
     },
     onRelic: (r) => {
@@ -284,7 +286,7 @@ const GALE_TIME = 8, GALE_MULT = 1.5;
 
 // movingT：還算「在移動」的剩餘秒數；walked：上次佈陷阱後走了多遠；stopT：這次停了多久；armed：再停下來就會佈陷阱
 function newElfState() {
-    return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, lastX: null, lastY: null, mx: 1, my: 0, windN: 0, galeT: 0, rushT: 0, lureCd: 0,
+    return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, lastX: null, lastY: null, mx: 1, my: 0, windN: 0, galeT: 0, lureCd: 0,
         rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, thornPending: false, pitCd: 0, crowCd: 0,
         traps: [], cones: [], thorns: [], pits: [], crows: [], sinks: [], nets: [], caltrops: [],
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, tides: [], starAcc: 0, moonT: 0, beams: [], shines: [],
@@ -309,7 +311,6 @@ function elfUpdate(dt) {
     }
     if (bl('windTrail')) updateWindTrail(e, p, moving, dt);
     e.galeT = Math.max(0, e.galeT - dt);
-    e.rushT = Math.max(0, e.rushT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
     e.pitCd = Math.max(0, e.pitCd - dt);
     e.crowCd = Math.max(0, e.crowCd - dt);
@@ -416,6 +417,14 @@ function elfShoot(p, dt) {
     const run = elfMoving();
     if (bl('focusShot') && run) trackFocus(e, elfTargets[0].m);
     fireArrow(p.pos.x, p.pos.y - 8, elfTargets[0].m, run);
+    const extra = run ? blessVal('multiShot') : 0;
+    if (extra) {
+        const t0 = elfTargets[0].m, dx = t0.pos.x - p.pos.x, dy = t0.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
+        for (let k = 1; k <= extra; k++) {
+            const side = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * MULTI_SHOT.spread;
+            fireArrow(p.pos.x - dy / d * side, p.pos.y - 8 + dx / d * side, elfTargets[k % elfTargets.length].m, run);
+        }
+    }
     Sfx.play('mageBolt');
 }
 // 連中：移動中同一隻怪連續被當成目標，身上插的箭 +1（上限是風行的張數）；換目標或牠死了就重來
@@ -486,7 +495,6 @@ class Arrow extends TimedEffect {
         if (this.run) {
             if (!m.isAlive) {
                 stats().elfBackKills = (stats().elfBackKills || 0) + 1;
-                if (bl('backRush')) elfState().rushT = BACK_RUSH_TIME;
             }
             if (bl('pushArrow') && m.isAlive) m.knockVel = { x: this.dir.x * PUSH_ARROW_KNOCK, y: this.dir.y * PUSH_ARROW_KNOCK };
             if (bl('hawkWind') && m.isAlive) hawkGust(m);
@@ -1584,21 +1592,6 @@ function updateStampede(dt) {
 // ---------- 畫面 ----------
 function drawElfHud(ctx, p) {
     const e = elfState();
-    // 腳底抹油：加速期間身後拖著幾道青色的速度線（往移動的反方向），快沒了就變淡
-    if (e.rushT > 0) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, e.rushT / 0.4) * 0.85;
-        ctx.strokeStyle = BACK_RUSH_COLOR; ctx.lineCap = 'round';
-        const nx = -e.my, ny = e.mx;
-        for (let i = 0; i < 4; i++) {
-            const off = (i - 1.5) * 9, flick = (worldTime * 9 + i * 0.37) % 1;
-            const sx = p.pos.x - e.mx * (14 + flick * 10) + nx * off, sy = p.pos.y - e.my * (14 + flick * 10) + ny * off;
-            const len = 16 + (i % 2) * 10;
-            ctx.lineWidth = 3 - (i % 2);
-            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - e.mx * len, sy - e.my * len); ctx.stroke();
-        }
-        ctx.restore();
-    }
     // 疾風箭：腳下一排小點，射一支亮一顆，亮滿下一支就是疾風箭
     if (bl('windArrow')) {
         const W = WIND_ARROW, n = W.every - 1, lit = e.windN % W.every, y = p.pos.y + p.imageHeight * 0.55;
