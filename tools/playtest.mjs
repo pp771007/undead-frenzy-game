@@ -391,6 +391,10 @@ await page.evaluate(() => {
                         const near = [];
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < KITE_R) near.push({ m, d, w: m instanceof BossMonster ? BOSS_W : 1 }); }
                         [hx, hy] = kiteDir(near);
+                        // 聖林被貼身時不離開林地：樹皮、樹蔭、橡實、樹根全靠站在橡樹旁，一路退出去等於空手站在怪海裡
+                        // （錄影第三大波退到畫面上一棵樹都沒有，4 秒掉四分之三的血）。退到離最老那棵 BOT_GROVE_RETURN 就折回去，變成繞著林地退
+                        const oak = runClass() === 'druid' && schoolLearned('grove') ? eldestOak() : null;
+                        if (oak && distanceSq(oak.pos, p.pos) > BOT_GROVE_RETURN * BOT_GROVE_RETURN) { hx = oak.pos.x - p.pos.x; hy = oak.pos.y - p.pos.y; }
                     }
                     // 近戰（戰士照流派、武僧外功）：沒有要閃的東西時迎上去打（戰士陣型面向走的方向，逃跑等於把背後讓給怪），走到 BOT_WAR_HOLD 內就站定。
                     // 殘血也不撤：撤退會一路逃、整波拖到卡關，真人也不會這樣打
