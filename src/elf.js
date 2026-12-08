@@ -21,7 +21,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp } from './blessings.js';
 import { META_SUMMON_HP, classMeta, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -48,11 +48,11 @@ const COMPANION_COMMON = {
     wanderRadius: 30, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
 CONFIG.companion = { ...COMPANION_COMMON, type: 'Companion', imageName: 'spirit_fox', color: '#FFCC80', radius: 12, imgScaleMultiplier: 3.6,
-    baseHealth: 160, baseAttack: 38, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
+    baseHealth: 160, baseAttack: 24, attackRange: 26, attackSpeed: 1.2, moveSpeed: 140, upgradeBonus: 0.27,
 };
 // 鷹：從高空俯衝，攻擊距離長、出手慢但很痛
 CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius: 11, imgScaleMultiplier: 3.8,
-    baseHealth: 110, baseAttack: 80, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
+    baseHealth: 110, baseAttack: 50, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
 
 // 傳說「破風箭」：移動中射中的怪被推開的速度；「不歸之箭」：打倒怪時彈幾次
 const PUSH_ARROW_KNOCK = 220, NO_RETURN_CHAINS = 3;
@@ -94,7 +94,7 @@ function windTrailTime() { return WIND_TRAIL.time + Math.max(0, bl('windTrail') 
 const BACK_RUSH_TIME = 1.5, BACK_RUSH_COLOR = '#B2EBF2';
 // 疾風箭：移動中每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，旁邊的怪挨 burstShare 的傷害。
 // 數箭數觸發：被圍住時一圈風刃反而打得最多。不做「一直跑不停才疊」（追風）：一停下來或被圍住就散掉，最需要火力的時候發揮不出來
-const WIND_ARROW = { every: 3, burstR: 60, burstShare: 0.5, color: '#4DD0E1', blades: 3, bladeArc: 2.2, bladeW: 7, life: 0.35, pipR: 2.6, pipGap: 8 };
+const WIND_ARROW = { every: 2, burstR: 60, burstShare: 0.5, color: '#4DD0E1', blades: 3, bladeArc: 2.2, bladeW: 7, life: 0.35, pipR: 2.6, pipGap: 8 };
 // 雷箭：移動中射的箭打中時跳到 chainR 內 chains 隻（每張多跳 1 隻），打 share 的傷害。
 // 原本是火、冰、雷輪流的「元素箭」：一張三個效果、升級三個數字一起長（docs/balance.md 第七節），火的傷害風勁已經在做，只留雷
 const THUNDER_ARROW = { chains: 1, chainR: 90, share: 0.5, color: '#FFF176' };
@@ -103,14 +103,14 @@ const THUNDER_ARROW = { chains: 1, chainR: 90, share: 0.5, color: '#FFF176' };
 const TRAP_STOP = { settle: 0.25, rearm: 60 };
 // 捕獸夾（招式卡）：放在腳下，怪踩到（trigger 內）就夾住：挨 damage、定住 hold 秒（首領的緩速抗性照常算）。
 // life 秒沒人踩就收掉（最後 fade 秒變淡）。好幾個一起放時散開（不然疊成一個看不出來）
-const BEAR_TRAP = { trigger: 20, damage: 60, hold: 2, life: 25, fade: 2, size: 34, spread: 22 };
+const BEAR_TRAP = { trigger: 20, damage: 100, hold: 2, life: 25, fade: 2, size: 34, spread: 22 };
 // 鐵蒺藜（卡）：捕獸夾夾住時往四周撒 count 顆（每張多 per 顆），落在 spread 範圍裡、飛 fly 秒；
 // 每顆撐 life 秒，第一隻踩到的怪（trigger 內）被扎一下（捕獸夾傷害 × share），扎完就沒了。換掉「機關」（陷阱傷害 +%）。
 // 鐵蒺藜太小，不算「陷阱觸發一次」（月下陷阱不跟著射）
-const CALTROP = { count: 3, per: 1, share: 0.4, life: 8, fade: 1, size: 18, trigger: 8, fly: 0.3, arc: 22, spread: [28, 58] };
-function caltropCount() { return CALTROP.count + Math.max(0, bl('caltrop') - 1) * CALTROP.per; }
+const CALTROP = { steps: [3, 5, 8, 12], share: 0.4, life: 8, fade: 1, size: 18, trigger: 8, fly: 0.3, arc: 22, spread: [28, 58] };
+function caltropCount() { return blessVal('caltrop'); }
 // 爆裂松果：往射程內怪最擠的地方丟（有首領就丟首領），每張多丟一顆；飛 flight 秒落地炸開 radius。好幾顆時在落點附近散開 spread
-const PINECONE = { damage: 40, radius: 55, flight: 0.5, arc: 70, spread: 30, crowd: 50 };
+const PINECONE = { damage: 70, radius: 55, flight: 0.5, arc: 70, spread: 30, crowd: 50 };
 // 荊棘叢：停下來 grow 秒才長出來（一次停下只長一叢），半徑 radius、撐 life 秒（每張多 lifePer）；叢裡的小怪慢 slow，每 tick 秒扎 damage
 export const THORN = { grow: 1.5, radius: 60, life: 6, lifePer: 3, slow: 0.45, tick: 0.5, damage: 8, rise: 0.5 };
 // 地穴：停下來時挖在腳下（每 cooldown 秒最多一個）。走進去的小怪掉下去（直接倒），吞 swallow 隻（每張多 swallowPer）就封起來；
@@ -140,9 +140,9 @@ const MOON_FOLLOW = 0.5;
 
 Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
-    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, per: 2, desc: b => bl('windArrow') ? `疾風箭傷害再 +${pct(b.per)}` : `移動中每 ${WIND_ARROW.every} 支箭射出一支會炸開的疾風箭（傷害 +${pct(b.per)}）`,
+    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, steps: [2, 4, 8, 13], desc: () => bl('windArrow') ? `疾風箭傷害再 +${pct(stepUp('windArrow'))}` : `移動中每 ${WIND_ARROW.every} 支箭射出一支會炸開的疾風箭（傷害 +${pct(stepUp('windArrow'))}）`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，傷害 +${pct(blessVal('windArrow'))}` },
-    focusShot: { school: 'windrunner', name: '連中', max: 4, per: 0.05, desc: b => bl('focusShot') ? `每支插著的箭再 +${pct(b.per)}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}（最多 ${FOCUS_MAX} 支）` },
+    focusShot: { school: 'windrunner', name: '連中', max: 4, steps: [0.05, 0.1, 0.16, 0.25], desc: () => bl('focusShot') ? `每支插著的箭再 +${pct(stepUp('focusShot'))}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(stepUp('focusShot'))}（最多 ${FOCUS_MAX} 支）` },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
         desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中射的箭帶雷，打中時跳到旁邊 ${THUNDER_ARROW.chains} 隻（${pct(THUNDER_ARROW.share)} 傷害）`,
         totalDesc: () => `雷跳 ${thunderChains()} 隻` },
@@ -154,15 +154,15 @@ Object.assign(BLESSINGS, {
     pushArrow: { school: 'windrunner', name: '破風箭', legendary: true, max: 1, per: PUSH_ARROW_KNOCK, desc: () => '移動中射中的怪被箭推開' },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、引怪的（稻草人） ----
-    pinecone: { school: 'trapper', name: '爆裂松果', max: 4, per: 1, desc: () => bl('pinecone') ? '每次停下來多丟 1 顆松果' : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果（有首領就丟首領）',
-        totalDesc: () => `每次停下來丟 ${bl('pinecone')} 顆松果` },
+    pinecone: { school: 'trapper', name: '爆裂松果', max: 4, steps: [1, 2, 4, 7], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果（有首領就丟首領）',
+        totalDesc: () => `每次停下來丟 ${blessVal('pinecone')} 顆松果` },
     thornBush: { school: 'trapper', name: '荊棘叢', max: 4, per: THORN.lifePer, desc: b => bl('thornBush') ? `荊棘叢多撐 ${b.per} 秒` : `停下來 ${THORN.grow} 秒，腳下長出一叢荊棘（${THORN.life} 秒）：叢裡的怪變慢、一直被扎`,
         totalDesc: () => `荊棘叢撐 ${thornLife()} 秒` },
     trapPit: { school: 'trapper', name: '地穴', max: 4, per: PIT.swallowPer, desc: b => bl('trapPit') ? `地穴多吞 ${b.per} 隻` : `停下來時在腳下挖一個地穴：走進去的小怪掉下去，吞 ${PIT.swallow} 隻就封起來`,
         totalDesc: () => `地穴吞 ${pitSwallow()} 隻` },
     trapLure: { school: 'trapper', name: '誘餌', max: 4, per: SCARECROW.radiusPer, desc: b => bl('trapLure') ? `稻草人引怪的範圍 +${pct(b.per / SCARECROW.radius)}` : `停下來時在腳下插一個稻草人（每 ${SCARECROW.cooldown} 秒最多一個）：身邊的小怪轉去打它 ${SCARECROW.life} 秒` },
     // 鐵蒺藜：一個捕獸夾夾完，附近還埋著幾顆小機關（停下來佈陷阱 → 跑開讓怪踩）
-    caltrop: { school: 'trapper', name: '鐵蒺藜', max: 4, per: CALTROP.per, desc: b => bl('caltrop') ? `多撒 ${b.per} 顆鐵蒺藜` : `捕獸夾夾住時往四周撒 ${CALTROP.count} 顆鐵蒺藜，怪踩到被扎一下`,
+    caltrop: { school: 'trapper', name: '鐵蒺藜', max: 4, steps: CALTROP.steps, desc: () => bl('caltrop') ? `多撒 ${stepUp('caltrop')} 顆鐵蒺藜` : `捕獸夾夾住時往四周撒 ${CALTROP.steps[0]} 顆鐵蒺藜，怪踩到被扎一下`,
         totalDesc: () => `捕獸夾夾住時撒 ${caltropCount()} 顆鐵蒺藜` },
     // 獵人之網：捕獸夾從「夾一隻」變成「攔下一群」
     hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `捕獸夾夾住時張開一張網，網住的怪 ${b.per} 秒動不了` },
@@ -171,7 +171,7 @@ Object.assign(BLESSINGS, {
     fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒，月光圈大一半`,
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
     tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把圈裡的怪推出去` },
-    silverGlow: { school: 'moonlight', name: '銀輝', max: 4, per: 1, desc: b => `月光矛多 ${b.per} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
+    silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 5], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 4, per: 1, desc: () => bl('starfall') ? '每秒多落 1 顆星' : '站在圈裡時，每秒一顆星落在圈裡的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${bl('starfall')} 顆星` },
     // 回月：月光矛來回掃，站在圈裡不動也打得到圈外更多怪
@@ -738,7 +738,7 @@ function throwPinecones(p) {
     const e = elfState(), range = bowRange(), S = PINECONE.spread;
     const target = nearestBoss(p.pos, range) || crowdSpot(p.pos, range);
     if (!target) return;
-    for (let i = 0; i < bl('pinecone'); i++) {
+    for (let i = 0; i < blessVal('pinecone'); i++) {
         const ox = i ? randomInRange(-S, S) : 0, oy = i ? randomInRange(-S, S) : 0;
         e.cones.push({ sx: p.pos.x, sy: p.pos.y - 10, x: target.pos.x + ox, y: target.pos.y + oy, ox, oy, t: 0, target, spin: Math.random() * Math.PI * 2 });
     }
@@ -919,7 +919,8 @@ function fireSpears(o, R) {
         gameState.visualEffects.push(new MoonSpear(o.x + Math.cos(a) * R * 0.3, o.y + Math.sin(a) * R * 0.3, a, dmg));
     }
 }
-const SPEAR_FAN = 0.25;
+// 0.25 時只剩一隻首領，六支矛只有正中那一兩支打得到（其他從兩旁飛過去）：一次打好幾隻的攻擊，單挑時數量不能縮水
+const SPEAR_FAN = 0.1;
 // 往四周射一圈（月下陷阱）
 function moonBurst(pos, n) {
     const dmg = MOON.spear, a0 = Math.random() * Math.PI;
