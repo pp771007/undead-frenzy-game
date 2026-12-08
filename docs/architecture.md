@@ -46,6 +46,8 @@
 
 - **import 遊戲模組時照 `main.js` 的順序由上往下排**（上層的先 import）。互相引用的一群模組裡，最先被碰到的那個最後才跑完；先碰到上層，底層類別就先建好。排錯的症狀是開頁面時 `Cannot access 'X' before initialization`。
 - **載入當下只用下層**：函式外面的程式碼都算「載入當下」，例如 `class X extends Y`、數值表裡直接放類別或呼叫函式。
+- **首領用代號認，不用類別名字**：正式版會把類別名字壓短，拿 `constructor.name` 當鍵的紀錄在正式版全部對不上（eslint 會擋）。
+  代號在 `src/config.js`：`BOSS_KINDS` 是招式組，`BOSS_SKINS` 是用同一套招式的其他怪（只換名字、立繪、代表色）。新增一隻外觀只要加一列 `BOSS_SKINS` 和一張圖
 - **基礎類別不認子類別**：要分辨首領用 `m.isBoss`，不要 `instanceof BossMonster`（在怪物、召喚物、技能模組裡 import 首領會把它們繞進循環）。
 - **改別的模組的變數**：在擁有那個變數的模組寫一個函式來改（`setGameState`、`setLbTab`……）。import 進來的名字是唯讀的。
 - **下層要用上層的東西**：讓上層登記進 `src/registry.js` 的表（各職業登記進 `CLASSES`），或把數值表的欄位包成函式 `() => SomeMonster`（`UNIT_TYPES` 的 `Cls`）。
