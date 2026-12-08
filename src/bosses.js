@@ -9,6 +9,7 @@ import { Sfx } from './sfx.js';
 import { REROLLS_PER_BOSS } from './draft.js';
 import { NovaEffect } from './skills.js';
 import { RaisedSkeletonMonster } from './foes.js';
+import { endDuel } from './arena.js';
 import { POISON_LIGHT } from './hazards.js';
 import { BasicMeleeMonster, BloaterMonster, FastMeleeMonster, Monster } from './monsters.js';
 import { BOLT_STYLES } from './projectiles.js';
@@ -315,12 +316,13 @@ export class BossMonster extends Monster {
         spawnParticles(this.pos.x, this.pos.y, '#E1BEE7', 50, 220, 1.0, 4);
         addWorldFx({ kind: 'ring', x: this.pos.x, y: this.pos.y, r0: this.radius, r1: 220, life: 0.9, color: '#E1BEE7', width: 10 });
         spawnFloatText(this.pos.x, this.pos.y - 30, '首領擊破！', '#E1BEE7', 20, 1.6);
-        gameState.rerollsLeft += REROLLS_PER_BOSS;
+        // 重抽在首領戰收場、還原之後才加（src/arena.js 的 leaveDuel）：這裡加的會被還原蓋掉
         spawnFloatText(this.pos.x, this.pos.y + 14, `+${REROLLS_PER_BOSS}`, '#90CAF9', 17, 1.6, 'reroll');
         // 首領倒下時牠放出去還沒落下的預警一起消失：贏了就不該再被打
         gameState.bossMarks = gameState.bossMarks.filter(m => m.source !== this);
         addShake(14);
         Sfx.play('bossDie');
+        endDuel('won');
     }
 }
 export const BOSS_SHADOW = 'rgba(0, 0, 0, 0.35)';

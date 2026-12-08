@@ -11,6 +11,8 @@ import { NovaEffect } from './skills.js';
 import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawDangerMark } from './bosses.js';
 import { POISON_LIGHT } from './hazards.js';
 import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, MONSTER_WALK_CAP } from './monsters.js';
+// 排在 bosses、monsters 之後：arena 會一路帶進 relics → classes → monsters，那時 bosses 還沒開始載的話，首領類別會先於 Monster 跑
+import { enterDuel } from './arena.js';
 import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls } from './projectiles.js';
 import { TombWolf, heroHit, warnHero } from './units.js';
 import { BOLT_DIRECTIONS, getBoltDirSprite } from './necro-skills.js';
@@ -41,6 +43,7 @@ export function updateBossEntrance(deltaTime) {
         const p = gameState.player;
         if (!gameState.pendingBoss || gameState.spawnQueue.length || !p) return;
         for (const m of gameState.monsters) if (m.isAlive) return;
+        if (!enterDuel()) return;
         const a = Math.random() * Math.PI * 2;
         const Cls = gameState.pendingBoss;
         gameState.pendingBoss = null;

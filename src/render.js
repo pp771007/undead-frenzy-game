@@ -2,16 +2,17 @@
 import { getIconImage } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
-import { distanceSq, randomInRange } from './util.js';
+import { distanceSq } from './util.js';
 import { CULL_MARGIN, camera, ctx, inView, patternOnce, view } from './view.js';
 import { GRID_KEY_STRIDE } from './spatial.js';
-import { SPARK_DRAW_SCALE, SPARK_END_SIZE, getSparkSprite, spawnParticles } from './fx.js';
+import { SPARK_DRAW_SCALE, SPARK_END_SIZE, getSparkSprite } from './fx.js';
 import { drawTitleWisps, isWorldFrozen } from './app.js';
 import { appScreen } from './screens.js';
 import { drawJoystick, drawTutorial, tutorialHolding } from './hud.js';
 import { EVENT_LABEL_Y, drawBuffChips } from './waves.js';
 import { BOSS_FIGHT, BossMonster, drawBossIntro, drawBossMarks, getAliveBoss } from './bosses.js';
 import { ThiefMonster, TombstoneMonster, drawBossEntrance, drawBossEntranceOverlay, drawEnemyBolts, drawOwnedTombs } from './foes.js';
+import { drawArenaGround, drawArenaOverlay, heroFallScale } from './arena.js';
 import { drawHazards, drawLobs } from './hazards.js';
 import { drawDots } from './monsters.js';
 import { drawOvertimeOverlay } from './units.js';
@@ -80,7 +81,7 @@ function drawGroundTile(g) {
         g.beginPath(); g.arc(rnd() * S, rnd() * S, r, 0, Math.PI * 2); g.fill();
     }
 }
-const getGroundPattern = patternOnce(GROUND_TILE_PX, GROUND_TILE_PX, drawGroundTile, p => {
+export const getGroundPattern = patternOnce(GROUND_TILE_PX, GROUND_TILE_PX, drawGroundTile, p => {
     if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / GROUND_TILE_RES));
 });
 function drawGround() {
@@ -137,7 +138,6 @@ function drawBossBar() {
     if (!boss || gameState.bossIntro) return;
     const w = Math.min(view.cssW * 0.72, 380), h = 16;
     const x = (view.cssW - w) / 2, y = hudTop + 30;
-    const t = worldTime;
     ctx.save();
     // 名字＋三顆階段燈（打過的階段暗掉）
     const label = `${boss.config.name}  Lv${boss.tier}`;
@@ -417,6 +417,7 @@ function drawSummonsBatched() {
 // 舉盾的盾畫多大（世界單位，骷髏約 30）
 const BONE_SHIELD_DRAW = 13;
 
+const HERO_FALL_DROP = 60, HERO_FALL_SPIN = 2.5;
 export function drawGame() {
     ctx.save();
     if (gameState.shake > 0 && !isWorldFrozen()) {
@@ -427,7 +428,7 @@ export function drawGame() {
     }
     const z = view.zoom;
     ctx.setTransform(z, 0, 0, z, (-camera.x + drawOffset.x) * z, (-camera.y + drawOffset.y) * z);
-    drawGround();
+    if (!drawArenaGround()) drawGround();
     drawHazards();
     drawBonePiles();
     drawRelicsGround();
@@ -457,7 +458,19 @@ export function drawGame() {
     drawWorldFx();
     drawEnemyBolts();
     // 標題畫面上法師是 HTML 立繪，畫布這邊只留地面
-    if (gameState.player && gameState.player.isAlive && appScreen !== 'title') gameState.player.draw(ctx);
+    if (gameState.player && gameState.player.isAlive && appScreen !== 'title') {
+        // 首領戰踩空：主角縮小、轉著掉下去
+        const fall = heroFallScale(), p = gameState.player;
+        if (fall < 1) {
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y + (1 - fall) * HERO_FALL_DROP);
+            ctx.rotate((1 - fall) * HERO_FALL_SPIN);
+            ctx.scale(fall, fall);
+            ctx.translate(-p.pos.x, -p.pos.y);
+            p.draw(ctx);
+            ctx.restore();
+        } else p.draw(ctx);
+    }
     drawRelicsTop();
 
     for (let i = 0; i < gameState.visualEffects.length; i++) {
@@ -491,6 +504,7 @@ export function drawGame() {
     drawFrenzyOverlay();
     drawOvertimeOverlay();
     drawBossEntranceOverlay();
+    drawArenaOverlay();
     if (drawCls.drawScreen && gameState.player && appScreen !== 'title') drawCls.drawScreen(ctx);
     drawBossBar();
     drawBossIntro();

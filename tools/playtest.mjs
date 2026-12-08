@@ -35,6 +35,8 @@ if (!URL) { console.error('usage: node tools/playtest.mjs <url> [human|still] [t
 const VIDEO = process.env.VIDEO || '';
 const VIDEO_WAVES = (process.env.VIDEO_WAVES || '').split(',').filter(Boolean).map(Number);
 const VIDEO_SECONDS = +(process.env.VIDEO_SECONDS || 30);
+// VIDEO_DUEL=1：那幾波等到首領戰開始才開錄（怪海那段不錄）
+const VIDEO_DUEL = process.env.VIDEO_DUEL === '1';
 const VIEW = { width: 420, height: 860 };
 const browser = await chromium.launch({ headless: true });
 const videoDir = VIDEO ? mkdtempSync(join(tmpdir(), 'playtest-video-')) : null;
@@ -94,6 +96,9 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
     const B = window.__bot;
     const origDie = Monster.prototype.die;
     Monster.prototype.die = function () { window.__dying = this.config.type; try { origDie.call(this); } finally { window.__dying = null; } };
+    // 每場首領戰的輸贏：第幾大波、贏或怎麼輸的、打了幾秒
+    B.duels = [];
+    devHooks.onDuel = (result, how, t) => B.duels.push(`${Math.ceil(gameState.currentWave / CONFIG.wave.bossEvery)}:${result === 'won' ? 'won' : how}@${Math.round(t)}s`);
     devHooks.onSouls = (a) => { const k = window.__dying || 'other'; B.src[k] = (B.src[k] || 0) + a; };
     // 主角每一下掉多少血、誰打的（佔最大生命的比例）：被秒殺時看是一隻怪一下很痛，還是好幾隻同時打中
     // 畫面上的字有沒有漏網的長小數（遊戲顯示前會被 tidyNumbers 修掉，這裡記原文）：看到就回頭補 formatNumberK
@@ -192,6 +197,8 @@ await page.evaluate(() => {
         const BOT_QI_HOLD = 1.6, BOT_QI_STEP = 0.2, BOT_LIGHT_R = 55, BOT_QI_REACH = 180;
         // 走到離祭壇／寶棺／靈泉中心這麼近就站定（圈的半徑 RELIC_RADIUS 是 42）
         const BOT_RELIC_STAND = 24;
+        // 首領場地：離邊緣多近就開始往中央走
+        const BOT_ARENA_MARGIN = 70;
         // 戰士也照主修流派打：盾牆迎到 BOT_WALL_HOLD 就站定（龜甲陣、盾兵擋在前面）、長槍一路推進到 BOT_SPEAR_HOLD、
         // 弩陣跟最近的怪保持 BOT_BOW_NEAR～BOT_BOW_FAR（太近就往後退，陣型面向走的方向，弩手剛好在靠怪那一排）、狂戰衝進怪最密的地方
         const WAR_SCHOOLS = ['shieldwall', 'phalanx', 'crossbow', 'berserk'];
@@ -645,6 +652,16 @@ await page.evaluate(() => {
                         hx = -dy / d + k * dx / d; hy = dx / d + k * dy / d;
                     }
                     else if (!hold && Math.hypot(hx, hy) < 0.1) { let best = null, bd = 1e9; for (const o of gameState.orbs) { const d = distanceSq(o.pos, p.pos); if (d < bd) { bd = d; best = o; } } if (best && (bd < 250 * 250 || gameState.betweenWaves)) { hx = (best.pos.x - p.pos.x) * 0.01; hy = (best.pos.y - p.pos.y) * 0.01; } }
+                    // 首領場地：快到邊緣（含接下來幾秒會塌的那一圈）就往中央走，越靠邊拉得越用力；真人看得到裂開的那一圈
+                    const duel = gameState.duel;
+                    if (duel && !duel.result) {
+                        const ex = p.pos.x - duel.cx, ey = p.pos.y - duel.cy, ed = Math.hypot(ex, ey) || 1;
+                        const safe = Math.max(0, duel.r - BOT_ARENA_MARGIN);
+                        if (ed > safe) {
+                            const m0 = Math.hypot(hx, hy) || 1, pull = Math.min(3, (ed - safe) / BOT_ARENA_MARGIN * 3);
+                            hx = hx / m0 - ex / ed * pull; hy = hy / m0 - ey / ed * pull;
+                        }
+                    }
                     const mag = Math.hypot(hx, hy);
                     inputState.movementVector = mag > 0 ? { x: hx / mag * Math.min(1, mag), y: hy / mag * Math.min(1, mag) } : { x: 0, y: 0 };
                 }
@@ -708,10 +725,10 @@ let r;
 for (;;) {
     r = await page.evaluate(([steps, dt]) => {
         for (let i = 0; i < steps; i++) { const x = window.__botStep(dt); if (x) return x; }
-        return { over: false, wave: gameState.currentWave, between: gameState.betweenWaves };
+        return { over: false, wave: gameState.currentWave, between: gameState.betweenWaves, duel: !!gameState.duel };
     }, [SIM_SECONDS_PER_CALL / SIM_DT, SIM_DT]);
     if (r.over) break;
-    const due = VIDEO ? VIDEO_WAVES.find(w => r.wave >= w && !r.between) : undefined;
+    const due = VIDEO ? VIDEO_WAVES.find(w => r.wave >= w && !r.between && (!VIDEO_DUEL || r.duel)) : undefined;
     if (due === undefined) continue;
     VIDEO_WAVES.splice(VIDEO_WAVES.indexOf(due), 1);
     const s0 = (Date.now() - videoT0) / 1000;
@@ -757,11 +774,13 @@ const out = await page.evaluate(() => ({
     hurt: Object.fromEntries(Object.entries(window.__bot.hits.reduce((o, [, k, f]) => (o[k] = (o[k] || 0) + f, o), {})).map(([k, f]) => [k, +f.toFixed(2)])),
     decimals: Object.keys(window.__bot.decimals).slice(0, 10),
     blocks: window.__bot.blocks,
+    duels: window.__bot.duels,
 }));
 if (process.env.BOSSBY === '1') console.log('BOSSTL', await page.evaluate(() => window.__bossTL.join(' | ')));
 if (process.env.BOSSBY === '1') console.log('BOSSBY', await page.evaluate(() => { const by = window.__bossBy, tot = Object.values(by).reduce((a, b) => a + b, 0) || 1; return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(' | ') + ` | total ${Math.round(tot)}`; }));
 if (out.stuck) console.log('STUCK', JSON.stringify(out.stuck));
 // 最後一波是首領波就印：倒下的局看首領還剩多少血，通關的局看最後一隻打了幾秒（每波那張表沒有最後一波）
+console.log('DUELS', out.duels.join(' '));
 if (out.bossEnd) console.log('BOSSEND', `wave=${out.bossEnd.wave} bt=${out.bossEnd.bt} bhp=${r.won ? 0 : out.bossEnd.bhp}`);
 if (out.decimals.length) console.log('DECIMAL', JSON.stringify(out.decimals));
 console.log(`RESULT ${TAG} policy=${POLICY} pick=${PICK} meta=${META} class=${CLASS} focus=${FOCUS || '-'} wave=${out.wave} t=${(out.t / 60).toFixed(1)}min won=${!!r.won || out.wonEndless} killedBy=${out.killedBy} hidden=${out.hidden}`);

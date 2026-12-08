@@ -12,6 +12,7 @@ import { appScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
+import { duelCatchesDeath, duelSettling } from './arena.js';
 import { getOrbGlow, getWaveStatMultiplier } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
 import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
@@ -154,7 +155,7 @@ export class Player extends GameObject {
     }
     // source：打這一下的怪（毒池則是丟毒的那隻），陣亡畫面要寫是誰殺的
     takeDamage(amount, source = null) {
-        if (!this.isAlive || gameState.reviveShield > 0) return;
+        if (!this.isAlive || gameState.reviveShield > 0 || duelSettling()) return;
         // 單一下傷害封頂：滿血不會被一下秒掉（後期精英腐屍一爆就超過法師血量），死亡要來自看得到的壓力
         const cls = classDef();
         if (cls.blockHeroHit && cls.blockHeroHit(this, source)) return;
@@ -181,7 +182,8 @@ export class Player extends GameObject {
         gameState.hurtFlash = CONFIG.visuals.hurtFlashDuration;
         addShake(4);
         Sfx.play('hurt');
-        if (this.currentHealth <= 0 && !(cls.preventDeath && cls.preventDeath()) && !this.revive()) {
+        // 首領戰裡倒下不是真的死（最終首領除外）：算這場輸，不動用復活
+        if (this.currentHealth <= 0 && !(cls.preventDeath && cls.preventDeath()) && !duelCatchesDeath() && !this.revive()) {
             gameState.killedBy = source;
             this.die();
         }
@@ -878,7 +880,8 @@ export const OVERTIME_GLOW_ALPHA = 0.4;
 const OVERTIME_EMBER_CHANCE = 0.05;   // 每隻畫面內的怪每格冒火星的機率
 export const OVERTIME_SHAKE = 8;
 export function overtimeMult() {
-    if (gameState.betweenWaves) return 1;
+    // 首領戰打多久由場地塌陷管，不另外加壓
+    if (gameState.betweenWaves || gameState.duel) return 1;
     const t = worldTime - gameState.overtimeFrom - OVERTIME_START;
     return t > 0 ? 1 + OVERTIME_GAIN * t / OVERTIME_STEP : 1;
 }

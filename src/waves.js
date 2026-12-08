@@ -247,6 +247,7 @@ export function startStage() {
     gameState.boneBlasts = [];
     gameState.turned = [];
     gameState.bossEntrance = null;
+    gameState.duelResult = null;
     gameState.projectiles.forEach(returnProjectileToPool);
     gameState.projectiles = [];
     gameState.visualEffects.forEach(returnVisualEffectToPool);
@@ -327,7 +328,7 @@ export function checkWaveEndCondition() {
         if (gameState.pendingDraft && !gameState.draftOpen) openDraft();
         return;
     }
-    if (countRemainingMonsters() === 0) {
+    if (countRemainingMonsters() === 0 && !gameState.duel) {
         gameState.betweenWaves = true;
         gameState.timeToNextWave = CONFIG.wave.betweenTime;
         gameState.waveEvent = null;

@@ -23,6 +23,7 @@ import * as skills from './skills.js';
 import * as waves from './waves.js';
 import * as bosses from './bosses.js';
 import * as foes from './foes.js';
+import * as arena from './arena.js';
 import * as hazards from './hazards.js';
 import * as monsters from './monsters.js';
 import * as projectiles from './projectiles.js';
@@ -51,7 +52,7 @@ import * as monk from './monk.js';
 // 模組裡的名字不在 window 上，開發伺服器下把上面每個模組匯出的名字掛上去（getter，讀到的永遠是當下的值）；正式版整段不存在
 if (import.meta.env.DEV) {
     const all = [registry, state, view, util, spatial, sfx, fx, storage, icons, achievementIcons, config,
-        app, render, runlog, screens, hud, draft, records, skills, waves, bosses, foes, hazards, monsters, projectiles, units,
+        app, render, runlog, screens, hud, draft, records, skills, waves, bosses, foes, arena, hazards, monsters, projectiles, units,
         corpse, necroSkills, worldfx, relics, rules, classes, blessings, meta, camera, effects, canvasText, sprites, entity,
         warrior, druid, vampire, elf, rogue, monk];
     for (const mod of all) {

@@ -23,4 +23,4 @@ export function advanceWorld(dt) {
 }
 
 // 開發工具統計用的掛鉤（tools/playtest.mjs 記每種怪掉多少靈魂、哪些字被修掉長小數）；遊戲本身不掛任何東西
-export const devHooks = { onSouls: null, onTidy: null };
+export const devHooks = { onSouls: null, onTidy: null, onDuel: null };
