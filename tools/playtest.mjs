@@ -132,6 +132,8 @@ await page.evaluate(([policy, cls, pick, metaLvl, metaSet, focus, curse, endless
 console.log('META', JSON.stringify(await page.evaluate(() => ({ ...meta.upgrades, ...meta.classUpgrades[meta.classSel] }))));
 
 // BAN=流派 id 或祝福 id（逗號分隔）：這個流派的卡（含稀有、傳說、牽涉它的雙流派）或這張卡整局都不出。量「亂選能過是不是靠某一派、某一張在撐」
+// BOSSES=4,5,0,1：指定這一局首領的順序（0 巨像 1 母巢 2 獵手 3 骨龍 4 巴風特 5 死亡騎士）
+if (process.env.BOSSES) await page.evaluate((order) => { devHooks.bossOrder = order; }, process.env.BOSSES.split(',').map(Number));
 if (process.env.BAN) await page.evaluate((bans) => {
     for (const ban of bans.split(',')) gameState.banished.push(...Object.keys(BLESSINGS).filter(id => id === ban || BLESSINGS[id].school === ban || (BLESSINGS[id].duo || []).includes(ban)));
 }, process.env.BAN);
@@ -336,6 +338,8 @@ await page.evaluate(() => {
                     for (const mk of gameState.bossMarks) {
                         if (!noticed(mk)) continue;
                         if (mk.shape === 'circle') { const dx = p.pos.x - mk.x, dy = p.pos.y - mk.y, d = Math.hypot(dx, dy) || 1; if (d < mk.r + 15) { hx += dx / d * 3; hy += dy / d * 3; } continue; }
+                        // 環（內圈安全）：站在環裡就往近的那一邊出去（往圓心躲進去，或往外走出去）
+                        if (mk.shape === 'donut') { const dx = p.pos.x - mk.x, dy = p.pos.y - mk.y, d = Math.hypot(dx, dy) || 1; if (d > mk.r0 - 12 && d < mk.r + 15) { const s = d - mk.r0 < mk.r - d ? -1 : 1; hx += dx / d * s * 3; hy += dy / d * s * 3; } continue; }
                         if (mk.shape === 'cone') { if (bossMarkHits(mk, p.pos)) { const cx = Math.cos(mk.a), cy = Math.sin(mk.a), tx = p.pos.x - mk.x, ty = p.pos.y - mk.y, s = (tx * -cy + ty * cx) >= 0 ? 1 : -1; hx += -cy * s * 4; hy += cx * s * 4; } continue; }
                         const tx = p.pos.x - mk.x, ty = p.pos.y - mk.y, along = tx * mk.dx + ty * mk.dy, perp = tx * -mk.dy + ty * mk.dx;
                         if (along > -15 && along < mk.len + 15 && Math.abs(perp) < mk.w + 15) { const s = perp >= 0 ? 1 : -1; hx += -mk.dy * s * 3; hy += mk.dx * s * 3; }

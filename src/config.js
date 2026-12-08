@@ -351,6 +351,45 @@ export const CONFIG = {
         attackRange: 22, attackSpeed: 1, moveSpeed: 70, color: '#E53935',
         soulDrop: 1, waveSpeedIncreaseFactor: 0.006,
     },
+    // 巴風特：施法型，站在遠處不普攻。考的是「看懂圖形站對位置」：五芒星站線和線之間、獄火輪站輻條之間、獻祭照拍子往外走
+    baphometBoss: {
+        type: 'Boss', name: '巴風特', baseHealth: 520, baseAttack: 24, radius: 24,
+        // 專屬圖載不到時退回骸骨巨像的圖染暗紅
+        imageName: 'boss_colossus', art: 'boss_baphomet', imgScaleMultiplier: 4.5, artScale: 5, tint: '#BF360C', tintStrength: 0.55,
+        attackRange: 150, attackSpeed: 0.5, moveSpeed: 36, color: '#BF360C',
+        soulDrop: 50, waveSpeedIncreaseFactor: 0.004, slowResist: 0.5,
+        moveGap: 0.9,
+        // 獄火：三顆一排朝主角丟
+        barrage: { kind: 'fan', every: 1.3, count: 3, spread: 0.5, speed: 140, range: 380, hp: 0.016, style: 'hellfire' },
+        moves: {
+            // 五芒星：主角腳下畫一顆五芒星，五道線一道接一道燒起來（站在線和線之間的空格）
+            pentagram: { cd: 7, reach: 420, windup: 1.0, stagger: 0.18, size: 150, width: 14, dmg: 1.4, hp: 0.13, recover: 0.8 },
+            // 獄火輪：以自己為圓心，一道道火線像時鐘一樣掃一整圈（離遠一點、站在兩道之間）；半血後反方向錯開半格再掃一圈
+            wheel: { cd: 9, reach: 320, windup: 0.9, spokes: 12, every: 0.16, length: 300, width: 16, again: 0.5, dmg: 1.5, hp: 0.13, recover: 1.0 },
+            // 獻祭：主角腳下三環由外往內一環一環燒（外環、中環、最後是圓心）：先待在裡面，中環燒完馬上往外走
+            sacrifice: { cd: 11, phase2: true, windup: 1.1, get beat() { return telegraph(this.radii[2] * 0.5); }, radii: [240, 160, 80], dmg: 1.4, hp: 0.13, recover: 1.0 },
+        },
+    },
+    // 死亡騎士：近身型，一刀一刀有拍子。考的是「看刀的方向和距離」：三連斬繞到側面、劍圍要貼上去、衝鋒往旁邊閃
+    deathKnightBoss: {
+        type: 'Boss', name: '死亡騎士', baseHealth: 600, baseAttack: 30, radius: 22,
+        imageName: 'armored_melee', art: 'boss_deathknight', imgScaleMultiplier: 4.5, artScale: 5, tint: '#283593', tintStrength: 0.6,
+        attackRange: 30, attackSpeed: 0.8, moveSpeed: 46, color: '#283593',
+        soulDrop: 50, waveSpeedIncreaseFactor: 0.005, slowResist: 0.5,
+        moveGap: 0.8,
+        // 劍氣：兩道冰藍的劍氣
+        barrage: { kind: 'fan', every: 1.6, count: 2, spread: 0.25, speed: 170, range: 400, hp: 0.016, style: 'frost' },
+        moves: {
+            // 三連斬：面前左一刀、右一刀（扇形），最後一記直劈（一條線），一拍一刀
+            combo: { cd: 5, reach: 150, windup: 0.7, beat: 0.45, range: 130, angle: Math.PI / 2.2, offset: 0.55, length: 260, width: 18, dmg: 1.6, hp: 0.12, recover: 0.8 },
+            // 劍圍：舉劍轉一整圈，外面一大圈都砍得到，只有貼在他身邊才安全
+            whirl: { cd: 8, reach: 260, get windup() { return telegraph(this.radius - this.safe) * 0.7; }, radius: 230, safe: 70, dmg: 1.8, hp: 0.16, recover: 1.0 },
+            // 死亡衝鋒：舉盾沿紅線衝過去，停下時把劍插進地裡，凍出一圈冰
+            charge: { cd: 9, minRange: 140, reach: 420, get windup() { return telegraph(this.width); }, length: 300, width: 30, travel: 0.25, burst: 90, get burstDelay() { return telegraph(this.burst) * 0.6; }, dmg: 1.6, hp: 0.14, recover: 0.9 },
+            // 霜墓：半血後，主角腳下一座接一座冒出冰墓（每一座都落在主角當下站的位置，不能停）
+            graves: { cd: 10, phase2: true, windup: 0.5, count: 5, every: 0.55, radius: 46, get fuse() { return telegraph(this.radius); }, dmg: 1.2, hp: 0.1, recover: 0.6 },
+        },
+    },
     lichBoss: {
         type: 'Boss', name: '墮落亡靈王', baseHealth: 1400, baseAttack: 24, radius: 28,
         imageName: 'armored_melee', art: 'lich_king', imgScaleMultiplier: 4.5, artScale: 4.2, tint: '#B71C1C', tintStrength: 0.6,

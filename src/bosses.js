@@ -1,6 +1,6 @@
 // 首領：登場、護甲與破防、三階段、地面預警、招式特效，以及五隻首領各自的招式
 import { CONFIG, stageOf, telegraph } from './config.js';
-import { gameState, worldTime } from './state.js';
+import { devHooks, gameState, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { ctx, inView, view } from './view.js';
 import { summonGrid } from './spatial.js';
@@ -355,7 +355,8 @@ function angleTo(from, to) { return Math.atan2(to.y - from.y, to.x - from.x); }
 
 // ---------- 首領的地面預警 ----------
 // 紅色越填越滿、邊框越閃越快，滿了那一下打中範圍裡的召喚物與主角。放出去就不歸首領管：首領走開也照樣落下（看得到的預警都要算數）。
-// shape 'circle'：x, y, r；'line'：從 (x, y) 往單位向量 (dx, dy) 延伸 len、半寬 w；'cone'：從 (x, y) 朝角度 a、半徑 range、半角 half。
+// shape 'circle'：x, y, r；'line'：從 (x, y) 往單位向量 (dx, dy) 延伸 len、半寬 w；'cone'：從 (x, y) 朝角度 a、半徑 range、半角 half；
+// 'donut'：以 (x, y) 為圓心、r0 到 r 之間的環（r0 以內安全）。
 // dmg 打召喚物；hp 打主角（主角最大生命的比例）。同一招（cast）的預警，同一個目標最多被打一次：
 // 骨刺一串、火雨一片會重疊，各打各的話擠在一起的大軍會被同一招打好幾下。
 // 落下時：fx 'spikes' 地面竄出骨刺、'ring' 震波、'beam' 光束殘影、'cone' 扇形火焰；fall 'meteor' 最後 fallTime 秒從天上掉下來；
@@ -409,13 +410,16 @@ export function dangerExit(pos, margin) {
             const side = (pos.x - m.x) * -m.dy + (pos.y - m.y) * m.dx >= 0 ? 1 : -1, off = m.w + margin;
             return { x: pos.x - m.dy * side * off, y: pos.y + m.dx * side * off };
         }
-        const r = (m.shape === 'circle' ? m.r : m.range) + margin, dx = pos.x - m.x, dy = pos.y - m.y, d = Math.hypot(dx, dy) || 1;
+        const dx = pos.x - m.x, dy = pos.y - m.y, d = Math.hypot(dx, dy) || 1;
+        // 環：離哪一邊近就往哪一邊出去（往圓心躲進安全圈，或往外走出去）
+        const r = m.shape === 'donut' && d - m.r0 < m.r - d ? Math.max(0, m.r0 - margin) : (m.shape === 'cone' ? m.range : m.r) + margin;
         return { x: m.x + dx / d * r, y: m.y + dy / d * r };
     }
     return null;
 }
 export function bossMarkHits(m, pos) {
     if (m.shape === 'circle') return distanceSq(m, pos) <= m.r * m.r;
+    if (m.shape === 'donut') { const dSq = distanceSq(m, pos); return dSq <= m.r * m.r && dSq >= m.r0 * m.r0; }
     const tx = pos.x - m.x, ty = pos.y - m.y;
     if (m.shape === 'cone') {
         const dSq = tx * tx + ty * ty;
@@ -428,7 +432,7 @@ export function bossMarkHits(m, pos) {
     return Math.abs(tx * -m.dy + ty * m.dx) <= m.w;
 }
 function bossMarkReach(m) {
-    if (m.shape === 'circle') return { c: m, r: m.r };
+    if (m.shape === 'circle' || m.shape === 'donut') return { c: m, r: m.r };
     if (m.shape === 'cone') return { c: m, r: m.range };
     return { c: { x: m.x + m.dx * m.len / 2, y: m.y + m.dy * m.len / 2 }, r: m.len / 2 + m.w };
 }
@@ -449,6 +453,15 @@ function fireBossMark(m) {
             const ang = m.a + (Math.random() * 2 - 1) * m.half, rr = Math.random() * m.range;
             spawnParticles(m.x + Math.cos(ang) * rr, m.y + Math.sin(ang) * rr, color, 1, 50, 0.5, 4);
         }
+        // 刀砍出來的扇形（死亡騎士）：再補一道弧形刀光
+        if (m.fx === 'slash') addWorldFx({ kind: 'slash', x: m.x, y: m.y, r: m.range * 0.8, a: m.a, arc: m.half * 2, life: 0.3, color, width: 14 });
+    } else if (m.shape === 'donut') {
+        const mid = (m.r0 + m.r) / 2;
+        // 劍圍：一整圈刀光；獻祭：整環竄火
+        if (m.fx === 'slash') addWorldFx({ kind: 'slash', x: m.x, y: m.y, r: mid, a: Math.random() * Math.PI * 2, arc: Math.PI * 2, life: 0.45, color, width: m.r - m.r0 });
+        if (m.fx === 'hellfire') addWorldFx({ kind: 'hellring', x: m.x, y: m.y, r0: m.r0, r: m.r, life: 0.7, seed: Math.random() * 10 });
+        addWorldFx({ kind: 'ring', x: m.x, y: m.y, r0: m.r0, r1: m.r, life: 0.4, color, width: 6 });
+        for (let i = 0; i < 28; i++) { const a = Math.random() * Math.PI * 2, rr = m.r0 + Math.random() * (m.r - m.r0); spawnParticles(m.x + Math.cos(a) * rr, m.y + Math.sin(a) * rr, color, 1, 60, 0.5, 3); }
     } else {
         const effect = getVisualEffectFromPool(ExplosionEffect);
         if (effect) { effect.init(m, m.r); gameState.visualEffects.push(effect); }
@@ -456,6 +469,8 @@ function fireBossMark(m) {
         if (m.fx === 'ring' || m.fx === 'both') addWorldFx({ kind: 'ring', x: m.x, y: m.y, r0: m.r * 0.6, r1: m.r * 1.6, life: 0.45, color, width: 7 });
         if (m.fx === 'spikes' || m.fx === 'both') addWorldFx({ kind: 'spikes', x: m.x, y: m.y, r: m.r, life: 0.5, seed: Math.random() * 10 });
         if (m.fx === 'grudge') addWorldFx({ kind: 'grudge', x: m.x, y: m.y, r: m.r, life: 0.9, seed: Math.random() * 10 });
+        if (m.fx === 'hellfire') addWorldFx({ kind: 'hellfire', x: m.x, y: m.y, r: m.r, life: 0.8, seed: Math.random() * 10 });
+        if (m.fx === 'frost') addWorldFx({ kind: 'frost', x: m.x, y: m.y, r: m.r, life: 0.9, seed: Math.random() * 10 });
     }
     addShake(m.shake || 4);
     if (m.sfx) Sfx.play(m.sfx);
@@ -501,6 +516,12 @@ export function drawDangerMark(m, k, left) {
             ctx.globalAlpha = blink;
             ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.stroke();
         }
+    } else if (m.shape === 'donut') {
+        // 環：從內緣往外填滿；內圈（安全的那一塊）留空，內外各一道邊
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r0 + (m.r - m.r0) * k, 0, Math.PI * 2); ctx.arc(m.x, m.y, m.r0, 0, Math.PI * 2, true); ctx.fill();
+        ctx.globalAlpha = blink;
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r0, 0, Math.PI * 2); ctx.stroke();
     } else if (m.shape === 'cone') {
         ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, m.range * k, m.a - m.half, m.a + m.half); ctx.closePath(); ctx.fill();
         ctx.globalAlpha = blink;
@@ -890,16 +911,155 @@ export class DragonBoss extends BossMonster {
     }
 }
 
-// 前四大波的首領：四種打法每局洗一次順序、各出場一次（gameState.bossOrder，跟著存檔走），所以每局碰到的順序不一樣。
-// 無盡模式照同一個順序重複（等級隨波數提高）
-const BOSS_ROTATION = [ColossusBoss, PlagueBoss, HunterBoss, DragonBoss];
+// 巴風特：施法型，站在遠處不普攻。三招都是「地上的圖形」，看懂圖形站對位置
+const BAPHOMET_FIRE = '#FF5722';
+const BAPHOMET_SIGIL = 'rgba(255, 138, 101, 0.85)';
+export class BaphometBoss extends BossMonster {
+    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.baphometBoss); }
+    get auraColor() { return BAPHOMET_FIRE; }
+    buildMoves() {
+        const M = this.config.moves;
+        return {
+            pentagram: { when: p => this.playerWithin(p, M.pentagram.reach), start: p => this.actPentagram(p, M.pentagram) },
+            wheel: { when: p => this.playerWithin(p, M.wheel.reach), start: p => this.actWheel(p, M.wheel) },
+            sacrifice: { when: p => p.isAlive, start: p => this.actSacrifice(p, M.sacrifice) },
+        };
+    }
+    attackTarget() { this.attackCooldown = 1.0 / this.attackSpeed; }
+    // 五芒星：外面先畫一個法陣圓，五道線（每個頂點連到隔一個的頂點）一道接一道燒起來
+    actPentagram(p, M) {
+        const cast = this.newCast(), cx = p.pos.x, cy = p.pos.y, a0 = -Math.PI / 2 + (Math.random() - 0.5) * 0.6;
+        const tip = (i) => ({ x: cx + Math.cos(a0 + i * Math.PI * 2 / 5) * M.size, y: cy + Math.sin(a0 + i * Math.PI * 2 / 5) * M.size });
+        for (let i = 0; i < 5; i++) {
+            const A = tip(i * 2), B = tip(i * 2 + 2), len = Math.hypot(B.x - A.x, B.y - A.y);
+            addBossMark({ shape: 'line', x: A.x, y: A.y, dx: (B.x - A.x) / len, dy: (B.y - A.y) / len, len, w: M.width, delay: M.windup + i * M.stagger, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: BAPHOMET_FIRE, sfx: i === 0 ? 'nova' : null, shake: 4 }, cast);
+        }
+        const total = M.windup + 4 * M.stagger;
+        this.faceTo(p.pos);
+        return {
+            dur: total, charge: M.windup, recover: M.recover,
+            tick: (t) => { this.drawScale = 1 + 0.1 * Math.sin(Math.min(1, t / M.windup) * Math.PI); },
+            // 法陣的外圈與五個頂點的小火：線還沒燒起來之前，先讓人看出這是一顆星
+            drawUnder: (c, t) => {
+                const k = Math.min(1, t / M.windup);
+                c.save();
+                c.strokeStyle = BAPHOMET_SIGIL; c.lineWidth = 3; c.globalAlpha = 0.35 + 0.5 * k;
+                c.setLineDash([10, 7]); c.lineDashOffset = -t * 40;
+                c.beginPath(); c.arc(cx, cy, M.size, 0, Math.PI * 2 * k); c.stroke();
+                c.setLineDash([]);
+                c.fillStyle = BAPHOMET_FIRE;
+                for (let i = 0; i < 5; i++) { const T = tip(i), s = 5 + 3 * Math.sin(t * 12 + i); c.beginPath(); c.moveTo(T.x, T.y - s * 1.8); c.quadraticCurveTo(T.x + s, T.y - s * 0.3, T.x, T.y + s * 0.5); c.quadraticCurveTo(T.x - s, T.y - s * 0.3, T.x, T.y - s * 1.8); c.fill(); }
+                c.restore();
+            },
+        };
+    }
+    // 獄火輪：一道道火線照順序掃一圈；半血後反方向、錯開半格再掃一圈
+    actWheel(p, M) {
+        const base = angleTo(this.pos, p.pos) + Math.PI, step = Math.PI * 2 / M.spokes, dir = Math.random() < 0.5 ? 1 : -1;
+        // 一圈算一招：同一個目標一圈最多被燒一次
+        const sweep = (from, d, t0) => {
+            const cast = this.newCast();
+            for (let i = 0; i < M.spokes; i++) {
+                const a = from + d * i * step, dx = Math.cos(a), dy = Math.sin(a);
+                addBossMark({ shape: 'line', x: this.pos.x + dx * this.radius, y: this.pos.y + dy * this.radius, dx, dy, len: M.length, w: M.width, delay: t0 + i * M.every, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: BAPHOMET_FIRE, sfx: i % 4 === 0 ? 'beam' : null, shake: 2 }, cast);
+            }
+        };
+        const round = M.spokes * M.every;
+        sweep(base, dir, M.windup);
+        if (this.enraged) sweep(base + step / 2, -dir, M.windup + round + M.again);
+        const total = M.windup + round + (this.enraged ? M.again + round : 0);
+        return { dur: total, charge: M.windup, recover: M.recover, tick: (t) => { this.drawScale = 1 + 0.06 * Math.sin(t * 9); } };
+    }
+    // 獻祭：主角腳下三環，由外往內一環一環燒
+    actSacrifice(p, M) {
+        const cx = p.pos.x, cy = p.pos.y, R = M.radii;
+        R.forEach((r, i) => addBossMark({
+            shape: i === R.length - 1 ? 'circle' : 'donut', x: cx, y: cy, r, r0: R[i + 1] || 0, delay: M.windup + i * M.beat,
+            dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: BAPHOMET_FIRE, fx: 'hellfire', sfx: 'nova', shake: 6,
+        }, this.newCast()));
+        const total = M.windup + (R.length - 1) * M.beat;
+        return { dur: total, charge: M.windup, recover: M.recover, tick: (t) => { this.lift = Math.sin(Math.min(1, t / total) * Math.PI) * 14; } };
+    }
+}
+
+// 死亡騎士：近身型，一刀一刀有拍子
+const KNIGHT_FROST = '#82B1FF';
+export class DeathKnightBoss extends BossMonster {
+    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.deathKnightBoss); }
+    get auraColor() { return KNIGHT_FROST; }
+    buildMoves() {
+        const M = this.config.moves;
+        return {
+            combo: { when: () => this.targetWithin(M.combo.reach), start: () => this.actCombo(this.target, M.combo) },
+            whirl: { when: p => this.playerWithin(p, M.whirl.reach), start: () => this.actWhirl(M.whirl) },
+            charge: { when: p => this.playerBeyond(p, M.charge.minRange) && this.playerWithin(p, M.charge.reach), start: p => this.actCharge(p, M.charge) },
+            graves: { when: p => p.isAlive, start: () => this.actGraves(M.graves) },
+        };
+    }
+    // 三連斬：左一刀、右一刀、直劈。三下各算各的（同一個目標可以連中三刀，所以每一刀都要閃）
+    actCombo(target, M) {
+        const a = angleTo(this.pos, target.pos), dx = Math.cos(a), dy = Math.sin(a);
+        const common = { dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: KNIGHT_FROST, fx: 'slash', sfx: 'dash', shake: 5 };
+        this.faceTo(target.pos);
+        [-1, 1].forEach((side, i) => addBossMark({ ...common, shape: 'cone', x: this.pos.x, y: this.pos.y, a: a + side * M.offset, range: M.range, half: M.angle / 2, delay: M.windup + i * M.beat }, this.newCast()));
+        addBossMark({ ...common, shape: 'line', x: this.pos.x + dx * this.radius, y: this.pos.y + dy * this.radius, dx, dy, len: M.length, w: M.width, delay: M.windup + 2 * M.beat, shake: 8 }, this.newCast());
+        const total = M.windup + 2 * M.beat;
+        // 每一刀前身體往那一側扭一下
+        return { dur: total, charge: M.windup, recover: M.recover, tick: (t) => { this.drawScale = 1 + 0.08 * Math.abs(Math.sin(Math.max(0, t - M.windup + M.beat) / M.beat * Math.PI)); } };
+    }
+    // 劍圍：外面一大圈都砍得到，貼在他身邊才安全
+    actWhirl(M) {
+        addBossMark({ shape: 'donut', x: this.pos.x, y: this.pos.y, r: M.radius, r0: M.safe, delay: M.windup, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: KNIGHT_FROST, fx: 'slash', sfx: 'slam', shake: 10 }, this.newCast());
+        return { dur: M.windup, charge: M.windup, recover: M.recover, tick: (t) => { this.lift = Math.sin(Math.min(1, t / M.windup) * Math.PI) * 8; } };
+    }
+    // 死亡衝鋒：沿紅線衝過去，停下時劍插進地裡凍出一圈
+    actCharge(p, M) {
+        const dir = normalizeVector({ x: p.pos.x - this.pos.x, y: p.pos.y - this.pos.y });
+        const from = { x: this.pos.x, y: this.pos.y }, end = { x: from.x + dir.x * M.length, y: from.y + dir.y * M.length };
+        this.updateFacingDirection(dir.x);
+        addBossMark({ shape: 'line', x: from.x, y: from.y, dx: dir.x, dy: dir.y, len: M.length, w: M.width, delay: M.windup, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: KNIGHT_FROST, sfx: 'dash', shake: 7 }, this.newCast());
+        addBossMark({ shape: 'circle', x: end.x, y: end.y, r: M.burst, delay: M.windup + M.travel + M.burstDelay, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: KNIGHT_FROST, fx: 'frost', sfx: 'slam', shake: 8 }, this.newCast());
+        return {
+            dur: M.windup + M.travel + M.burstDelay, charge: M.windup, recover: M.recover,
+            tick: (t) => {
+                if (t < M.windup) return;
+                const k = Math.min(1, (t - M.windup) / M.travel);
+                this.pos.x = from.x + dir.x * M.length * k;
+                this.pos.y = from.y + dir.y * M.length * k;
+                if (k < 1 && gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, KNIGHT_FROST, 3, 40, 0.35, 3);
+            },
+        };
+    }
+    // 霜墓：一座接一座，每一座都落在主角當下站的位置
+    actGraves(M) {
+        const cast = this.newCast();
+        let placed = 0;
+        const total = M.windup + (M.count - 1) * M.every;
+        return {
+            dur: total, charge: M.windup, recover: M.recover,
+            tick: (t) => {
+                const p = gameState.player;
+                this.drawScale = 1 + 0.06 * Math.sin(t * 10);
+                while (placed < M.count && t >= placed * M.every) {
+                    if (p && p.isAlive) addBossMark({ shape: 'circle', x: p.pos.x, y: p.pos.y, r: M.radius, delay: M.fuse, dmg: this.attack * M.dmg, hp: this.playerHit(M.hp), source: this, color: KNIGHT_FROST, fx: 'frost', sfx: placed === 0 ? 'nova' : null, shake: 3 }, cast);
+                    placed++;
+                }
+            },
+        };
+    }
+}
+
+// 前四大波的首領：六種首領每局洗一次順序、前四種各出場一次（gameState.bossOrder，跟著存檔走），所以每局碰到的首領和順序都不一樣。
+// 無盡模式照同一個順序接下去（等級隨波數提高）
+const BOSS_ROTATION = [ColossusBoss, PlagueBoss, HunterBoss, DragonBoss, BaphometBoss, DeathKnightBoss];
 export function getBossClass(wave) {
+    if (!gameState.bossOrder && devHooks.bossOrder) gameState.bossOrder = devHooks.bossOrder;
     if (!gameState.bossOrder) {
         const order = BOSS_ROTATION.map((_, i) => i);
         for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
         gameState.bossOrder = order;
     }
-    return BOSS_ROTATION[gameState.bossOrder[(bossTierOf(wave) - 1) % BOSS_ROTATION.length]];
+    return BOSS_ROTATION[gameState.bossOrder[(bossTierOf(wave) - 1) % gameState.bossOrder.length]];
 }
 // 最終首領：施法型，站在遠處不普攻。前四隻首領的招牌招各借一招（docs/core-design.md）：第二階段多出地裂、毒雨，最終階段再多影襲、流星
 // 借來的招數值照原本那隻（LICH_BORROWED 的 from），函式直接掛到亡靈王身上（見類別後面那段），畫法也一樣：玩家前面學過怎麼躲，這裡一起考
@@ -1002,7 +1162,7 @@ const CURSE_POOL_DAMAGE_MULT = 0.5;
 for (const [Cls, names] of [[ColossusBoss, ['actFissure', 'spikeLine']], [PlagueBoss, ['actRain', 'swell']], [HunterBoss, ['actCross']], [DragonBoss, ['actMeteors']]]) {
     for (const n of names) LichBoss.prototype[n] = Cls.prototype[n];
 }
-export const BOSS_CONFIG_OF = new Map([[ColossusBoss, () => CONFIG.boss], [PlagueBoss, () => CONFIG.plagueBoss], [HunterBoss, () => CONFIG.hunterBoss], [DragonBoss, () => CONFIG.dragonBoss], [LichBoss, () => CONFIG.lichBoss]]);
+export const BOSS_CONFIG_OF = new Map([[ColossusBoss, () => CONFIG.boss], [PlagueBoss, () => CONFIG.plagueBoss], [HunterBoss, () => CONFIG.hunterBoss], [DragonBoss, () => CONFIG.dragonBoss], [BaphometBoss, () => CONFIG.baphometBoss], [DeathKnightBoss, () => CONFIG.deathKnightBoss], [LichBoss, () => CONFIG.lichBoss]]);
 
 export const BOSS_ROAR_COLORS = { fill: '206, 147, 216', stroke: '243, 229, 245' };
 export function startBossIntro(boss) {

@@ -84,6 +84,9 @@ export const BOLT_STYLES = {
     lich: { glowIn: 'rgba(234, 128, 252, 0.95)', glowMid: 'rgba(213, 0, 249, 0.45)', glowOut: 'rgba(213, 0, 249, 0)', body: '#D500F9', core: '#F3E5F5' },
     // 骸骨巨像的碎骨：骨白色、外面一圈紫光（巨像的顏色）
     bone: { glowIn: 'rgba(225, 190, 231, 0.95)', glowMid: 'rgba(171, 71, 188, 0.45)', glowOut: 'rgba(171, 71, 188, 0)', body: '#EFEBE9', core: '#FFFFFF' },
+    // 巴風特的獄火：暗紅帶黑芯；死亡騎士的劍氣：冰藍白
+    hellfire: { glowIn: 'rgba(255, 171, 145, 0.95)', glowMid: 'rgba(191, 54, 12, 0.5)', glowOut: 'rgba(191, 54, 12, 0)', body: '#DD2C00', core: '#3E0B00' },
+    frost: { glowIn: 'rgba(227, 242, 253, 0.95)', glowMid: 'rgba(130, 177, 255, 0.45)', glowOut: 'rgba(130, 177, 255, 0)', body: '#82B1FF', core: '#FFFFFF' },
     // 腐朽骨龍的骨火：橘色的火星（毒綠留給疫病母巢）
     ember: { glowIn: 'rgba(255, 204, 128, 0.95)', glowMid: 'rgba(255, 109, 0, 0.45)', glowOut: 'rgba(255, 109, 0, 0)', body: '#FF6D00', core: '#FFF3E0' },
 };
