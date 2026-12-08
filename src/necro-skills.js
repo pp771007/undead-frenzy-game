@@ -98,7 +98,8 @@ function drawPossessed(ctx, m) {
 }
 // ---------- 灼視（眼魔）：被眼魔打中的怪燒起來，身上竄著金色火苗（眼魔的金黃） ----------
 const EYE_FLAME = { fill: '#FFB300', core: '#FFF3C4' };
-export function igniteEye(m, eyeAttack) { afflictMonster(m, 'burn', eyeAttack * EYE_BURN.dps * DOT_TICK, eyeBurnTime(), EYE_FLAME); }
+// 每發各燒各的（同火矢）：只燒一份的話，一直被打的首領身上「多燒 1 秒」的卡全是空的
+export function igniteEye(m, eyeAttack) { afflictMonster(m, 'burn', eyeAttack * EYE_BURN.dps * DOT_TICK, eyeBurnTime(), EYE_FLAME, true); }
 // ---------- 寄生眼（眼魔）：被眼魔打中的怪身上睜開一隻金眼，替你朝身邊的怪開火 ----------
 // 傷害記在怪身上（打中牠的那隻眼魔的攻擊），計時從亂數起跳：同一群一起被打中的才不會同一格齊射
 export function infestEye(m, eyeAttack) {
