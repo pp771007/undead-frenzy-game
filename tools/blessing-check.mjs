@@ -29,7 +29,7 @@ const SUSPECTS = [
 ];
 
 function criteria() {
-    const doc = readFileSync(join(ROOT, 'docs', 'balance.md'), 'utf-8').split('\n');
+    const doc = readFileSync(join(ROOT, 'docs', 'balance.md'), 'utf-8').split(/\r?\n/);
     const from = doc.findIndex(l => l.startsWith('## 七'));
     const out = [];
     for (const l of doc.slice(from + 1)) { if (l.startsWith('## ')) break; const m = l.match(/^(\d+)\. (.+)$/); if (m) out.push([+m[1], m[2]]); }

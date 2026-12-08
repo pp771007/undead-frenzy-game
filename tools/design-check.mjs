@@ -20,7 +20,8 @@ const HOLDOUT_MARK = '驗收';
 
 // ---- 條目原文：docs/core-design.md 裡「數字. 」開頭的那幾行，0 是「一句話」那一節 ----
 function clauses() {
-    const doc = readFileSync(join(ROOT, 'docs', 'core-design.md'), 'utf-8').split('\n');
+    // 文件在 Windows 上 checkout 出來可能是 CRLF（另開的 worktree 就是）：行尾的 CR 會讓條目對不上
+    const doc = readFileSync(join(ROOT, 'docs', 'core-design.md'), 'utf-8').split(/\r?\n/);
     const out = {};
     for (const line of doc) { const m = line.match(/^(\d+)\. (.+)$/); if (m) out[m[1]] = m[2]; }
     const i = doc.findIndex(l => l.startsWith('## 一句話'));
