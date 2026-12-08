@@ -1665,9 +1665,11 @@ Object.assign(ICON_BODIES, {
     sleeveQuick: placeAt(30, 52, 0, bracerL())
         + dart(4, 10, 22, 32) + dart(14, 6, 30, 30) + dart(26, 4, 38, 28)
         + duoStroke('M48 28 C58 24 60 40 52 46', '#4dd0e1', 2.6) + `<path d="${arrowHeadAt(50, 47, 140, 7, 5)}" fill="#4dd0e1" stroke-width="2"/>`,
-    // 穿心：金色準星框住目標，一支袖箭正中牠的胸口
-    sleeveHeart: foe(36, 34, 0.62, '#9e9e9e') + targetReticle(36, 34, 17)
-        + dart(2, 56, 36, 38) + `<path d="${starPath(36, 38, 7, 2.6, 4)}" fill="#fff8e1" stroke-width="1.8"/>`,
+    // 暗箭：怪一爪抓在護腕上（三道黃色爪痕），袖裡彈出的一支箭在極近的距離正中牠的臉
+    sleeveRetort: placeAt(16, 50, -40, bracerL())
+        + foe(45, 19, 0.74, '#9e9e9e')
+        + duoStroke('M33 49 L43 61 M40 44 L50 56 M47 39 L57 51', '#fff59d', 3)
+        + dart(23, 37, 43, 23) + `<path d="${starPath(44, 23, 6, 2.4, 4)}" fill="#e0f7fa" stroke-width="1.6"/>`,
     // 鎖鐮（招式卡、流派）：鐮刀的柄尾拖著一條鐵鏈，鏈子另一頭是一顆鐵錘
     kusarigama: chainCurve(14, 56, 34, 64, 50, 50, 9)
         + `<circle cx="52" cy="47" r="7.5" fill="#78909c" stroke-width="2.5"/>${shine(49.5, 44.5, 2.4, 1.5)}`
