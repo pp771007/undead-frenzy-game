@@ -130,6 +130,8 @@ const SLEEVE_PUSH = { push: 60, stun: 0.25 };
 // 連發：邁步齊射之後，每隔 gap 秒再射一輪一樣的（每張多 per 輪；暴雨梨花那一圈只跟第一輪）。
 // 這張是袖箭打首領的成長：專心疊滿是 6 輪，亂選拿一兩張是 2～3 輪
 const SLEEVE_RAPID = { gap: 0.15, per: 1 };
+// 暗箭：每張多回射幾支、好幾支時彼此隔幾度
+const SLEEVE_RETORT = { per: 1, spread: 14 };
 // 追魂（傳說）：每秒最多轉 turn 弧度
 const HOMING_TURN = 5;
 // 連環（傳說）：打倒怪時分裂成 split 支，各是原本的 mult 倍
@@ -191,8 +193,9 @@ Object.assign(BLESSINGS, {
     sleevePierce: { school: 'sleevebow', name: '強弩', max: 4, per: 1, desc: b => `袖箭多穿透 ${b.per} 隻` },
     sleevePush: { school: 'sleevebow', name: '撼退', max: 3, per: SLEEVE_PUSH.stun, desc: b => bl('sleevePush') ? `推得更遠、多暈 ${b.per} 秒` : `齊射把前排推得更遠，被推開的怪暈 ${b.per} 秒` },
     sleeveQuick: { school: 'sleevebow', name: '快手', max: 5, per: 0.12, desc: b => `裝箭快 ${pct(b.per)}` },
-    sleeveHeart: { school: 'sleevebow', name: '穿心', max: 3, per: 0.3, desc: b => bl('sleeveHeart') ? `射目標再 +${pct(b.per)}` : `袖箭射中目標傷害 +${pct(b.per)}`,
-        totalDesc: () => `袖箭射中目標傷害 +${pct(blessVal('sleeveHeart'))}` },
+    // 暗箭：這一派唯一的保命卡，把「被打中掉一支」的那一刻變成反擊（回射的箭照樣推開、吃強弩與撼退），被圍得越緊回射越多
+    sleeveRetort: { school: 'sleevebow', name: '暗箭', max: 3, per: SLEEVE_RETORT.per, desc: b => bl('sleeveRetort') ? `多射 ${b.per} 支` : `被打中時，袖裡彈出 ${b.per} 支箭射向打你的怪`,
+        totalDesc: () => `被打中時回射 ${blessVal('sleeveRetort')} 支袖箭` },
     // ---- 鎖鐮：勾住大怪拉開距離（招式卡是鎖鐮） ----
     chainSlow: { school: 'kusarigama', name: '拖行', max: 3, per: 0.15, desc: b => `被勾住的怪變慢 ${pct(b.per)}` },
     // 抖鏈：跑遠把鏈子拉直，鏈子自己會甩（鎖鐮＝勾住大怪、拉開距離）
@@ -254,7 +257,7 @@ CLASSES.rogue = {
     heroSpeedMult: () => slipping() ? 1 + ROGUE.slipSpeed : 1,
     drawHeroUnder: (ctx, p) => drawRogueHeroUnder(ctx, p),
     // 袖箭被打中掉一支（看得到一支袖箭從手腕掉到地上）
-    onHeroHurt: () => dropDart(),
+    onHeroHurt: (lostFrac, source) => { retortDarts(source); dropDart(); },
     onMonsterKill: (m) => { if (rogueState().targets.includes(m)) targetDown(m); },
     onWaveStart: () => { const r = rogueState(); r.markT = 0; r.waveTargets = 0; },
     relicChannelMult: () => slipping() ? RELIC_SLIP_CHANNEL : 1,
@@ -904,8 +907,7 @@ function shootVolley(p, mv, r, n, ring) {
 }
 function dartHit(m, k) {
     const r = rogueState();
-    const heart = r.targets.includes(m) ? 1 + blessVal('sleeveHeart') : 1;
-    m.takeDamage(k.dmg * heart * hitMult(m));
+    m.takeDamage(k.dmg * hitMult(m));
     spawnParticles(m.pos.x, m.pos.y, SLEEVE_COLOR, 3, 60, 0.25, 2);
     if (!m.isAlive) {
         // 連環：打倒的那隻身上分裂出兩支，射向身邊的怪（分出來的不再分）
@@ -928,6 +930,16 @@ function dartHit(m, k) {
     const d = Math.hypot(ux, uy) || 1;
     m.knockVel = { x: ux / d * push, y: uy / d * push };
     if (bl('sleevePush')) m.stun(blessVal('sleevePush'), { stars: false });
+}
+// 暗箭：朝打你的那隻回射（踩到地上的毒這類沒有來源的不射）
+function retortDarts(source) {
+    const n = blessVal('sleeveRetort'), p = gameState.player;
+    if (!n || !p || !source || !source.isAlive) return;
+    const a0 = Math.atan2(source.pos.y - p.pos.y, source.pos.x - p.pos.x), step = SLEEVE_RETORT.spread * Math.PI / 180;
+    const pierce = SLEEVE.pierce + blessVal('sleevePierce'), homing = bl('homingDarts') > 0;
+    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, a0 + (i - (n - 1) / 2) * step, SLEEVE.speed, SLEEVE.range, dartDamage(), pierce, 'sleeveDart', dartHit, { homing });
+    gameState.visualEffects.push(new VolleyFlashEffect({ x: p.pos.x, y: p.pos.y - 6 }, a0, 0.25));
+    Sfx.play('click');
 }
 // 被打中掉一支：一支袖箭從手腕掉到地上
 const DROP_LIFE = 0.6;
