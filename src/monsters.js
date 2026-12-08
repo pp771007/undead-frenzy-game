@@ -560,12 +560,22 @@ export class FastMeleeMonster extends Monster {
 export const DOT_TICK = 0.5;
 const DOT_DRAW = { burn: drawBurn };
 export function registerDot(kind, draw) { DOT_DRAW[kind] = draw; }
-export function afflictMonster(m, kind, tickDmg, time, look) {
+// stack：每一下各燒各的（各自 time 秒後熄），同時燒著幾份就每跳扣幾份；沒寫是同一份重新計時（再多下也只燒一份）
+export function afflictMonster(m, kind, tickDmg, time, look, stack = false) {
     const d = (m.dots ??= {})[kind] ??= { until: 0, t: 0 };
-    if (!(d.until > worldTime)) d.t = DOT_TICK;
-    d.until = worldTime + time;
+    if (!(d.until > worldTime)) { d.t = DOT_TICK; if (d.stacks) d.stacks.length = 0; }
+    d.until = Math.max(d.until, worldTime + time);
     d.dmg = Math.max(1, Math.round(tickDmg));
     d.look = look;
+    if (stack) (d.stacks ??= []).push(worldTime + time);
+}
+// 疊著的份數：先把熄掉的拿掉（每一份燒的秒數一樣，越早點的越早熄，熄掉的都在前面）
+function dotStacks(d) {
+    if (!d.stacks) return 1;
+    let k = 0;
+    while (k < d.stacks.length && d.stacks[k] <= worldTime) k++;
+    if (k) d.stacks.splice(0, k);
+    return d.stacks.length;
 }
 export function updateDots(dt) {
     for (const m of gameState.monsters) {
@@ -574,7 +584,7 @@ export function updateDots(dt) {
             const d = m.dots[k];
             if (!(d.until > worldTime) || (d.t -= dt) > 0) continue;
             d.t += DOT_TICK;
-            m.takeDamage(d.dmg);
+            m.takeDamage(d.dmg * dotStacks(d));
             if (!m.isAlive) break;
         }
     }
@@ -586,9 +596,11 @@ export function drawDots(ctx) {
     }
 }
 // 燒傷：三簇火苗沿著身體下半竄（高低、左右搖各自錯開），look = { fill 外焰, core 內焰 }，深色描邊；快燒完時變小
-const BURN_FLAME = { h: 11, w: 4.5, flicker: 14, spots: [[-0.4, 0.2, 0.8], [0.05, 0.3, 1], [0.38, 0.16, 0.85]] };
+// 疊著燒的（火矢）份數越多火越大：每翻一倍大 grow，最多大到 1 + maxGrow 倍
+const BURN_FLAME = { h: 11, w: 4.5, flicker: 14, spots: [[-0.4, 0.2, 0.8], [0.05, 0.3, 1], [0.38, 0.16, 0.85]], grow: 0.22, maxGrow: 1.3 };
 function drawBurn(ctx, m, d) {
-    const F = BURN_FLAME, L = d.look, fade = Math.min(1, (d.until - worldTime) / 0.4);
+    const F = BURN_FLAME, L = d.look, n = d.stacks ? d.stacks.length : 1;
+    const fade = Math.min(1, (d.until - worldTime) / 0.4) * (1 + Math.min(F.maxGrow, Math.log2(Math.max(1, n)) * F.grow));
     const bodyW = m.radius * 1.6, baseY = m.pos.y - m.imageHeight * 0.05;
     ctx.save();
     ctx.lineWidth = 1.5; ctx.strokeStyle = SHAPE_OUTLINE;
