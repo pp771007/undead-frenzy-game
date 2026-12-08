@@ -101,8 +101,8 @@ export const BLESSINGS = {
     // 第一張學會爆炸，之後每張爆炸傷害與範圍一起長（見 eyeBlastRadius）
     eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 5, per: 0.3, desc: b => bl('eyeBlast') ? `眼魔的彈爆炸傷害 +${pct(b.per)}，範圍變大` : `眼魔的彈命中時炸開，波及旁邊的怪（${pct(b.per)} 傷害）` },
     // 灼視：換掉「破綻凝視」（骷髏打眼魔射過的怪更痛：要兩種兵剛好打同一隻，玩家管不了，docs/balance.md 第七節）
-    eyeBurn: { school: 'eye', name: '灼視', max: 4, per: 1, desc: b => bl('eyeBurn') ? `多燒 ${b.per} 秒` : `被眼魔打中的怪燒起來 ${EYE_BURN.time} 秒`,
-        totalDesc: () => `被眼魔打中的怪燒 ${eyeBurnTime()} 秒` },
+    eyeBurn: { school: 'eye', name: '灼視', max: 4, per: 1, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
+        totalDesc: () => `眼魔打中的怪燒起來，每發各燒 ${eyeBurnTime()} 秒` },
     // 石化凝視：被石化的怪罩上一層裂開的灰石殼
     stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
         totalDesc: () => `被眼魔打中 ${stoneGazeHits()} 發就石化 ${STONE_GAZE.time} 秒` },
