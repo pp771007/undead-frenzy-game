@@ -24,7 +24,7 @@ import { turnMonster } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, getMoveVector, getProjectileFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolCardStacks, schoolLearned } from './blessings.js';
 import { classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { CANVAS_FONT_FAMILY, TEXT_OUTLINE, addShake } from './canvas-text.js';
@@ -247,6 +247,8 @@ CLASSES.rogue = {
     },
     hero: { imageName: 'rogue', baseHealth: ROGUE.baseHealth, moveSpeed: ROGUE.moveSpeed, mightPer: 0.2 },
     attack: (p, dt) => rogueKnives(p, dt),
+    // 卡片下面那一行：袖箭每張卡多裝一支
+    schoolGain: school => school === 'sleevebow' && schoolLearned(school) ? { name: '袖箭', measure: '支', now: sleeveCap(), next: sleeveCap() + 1 } : null,
     update: (dt) => rogueUpdate(dt),
     reset: () => { gameState.rogue = newRogueState(); },
     heroSpeedMult: () => slipping() ? 1 + ROGUE.slipSpeed : 1,
@@ -848,7 +850,8 @@ function stormEye(p, r) {
 }
 
 // ---------- 袖箭：站著裝箭，一邁步扇形齊射 ----------
-export function sleeveCap() { return SLEEVE.cap + classMeta('sleeveStock'); }
+// 袖箭不帶兵，它的「兵」就是箭：每張袖箭的卡多裝一支（跟亡靈法師死靈術每張卡多一顆魂彈一樣）
+export function sleeveCap() { return SLEEVE.cap + classMeta('sleeveStock') + schoolCardStacks('sleevebow'); }
 export function sleeveRange() { return SLEEVE.range; }
 function dartDamage() { return SLEEVE.damage; }
 function updateSleeve(dt, p) {
