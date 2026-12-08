@@ -246,6 +246,13 @@ function bellAt(x, y, s) {
         + `${shine(25, 22, 2.5, 6, 8)}</g>`;
 }
 
+// 冰晶：六角柱加尖頂，左半亮面、右半暗面（x、y 是底邊中點，lean 是尖端往右偏幾格）
+function iceCrystal(x, y, w, h, lean) {
+    const hw = w / 2, ridge = lean * 0.5 - hw * 0.15, f = n => +n.toFixed(1);
+    return `<path d="M${f(x - hw)} ${y} L${f(x - hw)} ${f(y - h * 0.55)} L${f(x + lean)} ${y - h} L${f(x + ridge)} ${y} Z" fill="#e1f5fe" stroke-width="2"/>`
+        + `<path d="M${f(x + ridge)} ${y} L${f(x + lean)} ${y - h} L${f(x + hw)} ${f(y - h * 0.68)} L${f(x + hw)} ${y} Z" fill="#81d4fa" stroke-width="2"/>`
+        + `<path d="M${f(x - hw * 0.55)} ${f(y - h * 0.42)} L${f(x - hw * 0.55)} ${f(y - h * 0.22)}" stroke="#ffffff" stroke-width="1.3"/>`;
+}
 export const ICON_BODIES = {
     heart: `<path d="${HEART_PATH}" fill="#e5484d"/>${shine(21, 22, 5, 3.5)}`,
     soul: `<path d="M32 58 C18 58 12 46 18 36 C22 29 23 21 20 10 C30 16 35 23 35 30 C38 26 40 21 40 15 C50 25 53 38 48 47 C45 54 39 58 32 58 Z" fill="#62dbe2"/>
@@ -1043,8 +1050,11 @@ export const ICON_BODIES = {
     wraithReach: `<circle cx="32" cy="32" r="20" stroke-width="9"/><circle cx="32" cy="32" r="20" stroke="#80cbc4" stroke-width="4.5"/>`
         + [45, 135, 225, 315].map(a => placeAt(32, 32, a, `<path d="M25 -8 L37 0 L25 8 Z" fill="#b2dfdb" stroke-width="3"/>`)).join('')
         + `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(17.6 17) scale(0.45)" stroke-width="6"/><circle cx="29.5" cy="29" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="34.5" cy="29" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/>`,
-    frostAura: duoStroke('M32 6 L32 58 M9.5 19 L54.5 45 M9.5 45 L54.5 19', '#b3e5fc', 5) +
-        duoStroke('M25 10 L32 17 L39 10 M25 54 L32 47 L39 54 M8 28 L17 27 L14 18 M56 36 L47 37 L50 46 M8 36 L17 37 L14 46 M56 28 L47 27 L50 18', '#b3e5fc', 3.5),
+    // 寒冥光環：站在青色光環裡的怪，腳邊長出一簇冰晶往身上爬（下半身已經被冰晶蓋住），右上一片雪花
+    frostAura: `<ellipse cx="32" cy="53" rx="29" ry="9" fill="#4db6ac" fill-opacity="0.7" stroke-width="3"/>`
+        + foe(32, 27, 0.8)
+        + iceCrystal(11, 59, 14, 33, -2.5) + iceCrystal(53, 59, 14, 27, 3) + iceCrystal(25, 62, 12, 21, 2) + iceCrystal(40, 62, 11, 16, -2)
+        + duoStroke('M53 4 L53 20 M46 8 L60 16 M46 16 L60 8', '#e1f5fe', 2.4),
     // 亡者復甦：土堆裡伸出的骷髏手（吸血鬼的不死流派是棺材 coffin）
     raiseDead: duoStroke('M32 50 L32 30', '#f1ead6', 7) + `<path d="M23 31 C23 23 41 23 41 31 L39 35 L25 35 Z" fill="#f1ead6"/>` +
         duoStroke('M26 25 L23 11 M31 23 L30 7 M36 23 L38 8 M40 27 L47 16 M23 31 L15 25', '#f1ead6', 4) +
