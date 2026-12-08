@@ -133,6 +133,18 @@ const ACHV_ICON_BODIES = {
         <path d="M32 14 C18 14 14 24 14 32 L10 50 C16 56 24 52 26 48 L38 48 C40 52 48 56 54 50 L50 32 C50 24 46 14 32 14 Z" fill="${C.bone}"/>
         <ellipse cx="24" cy="30" rx="4.5" ry="5.5" fill="${C.toxic}" stroke-width="2.5"/><ellipse cx="40" cy="30" rx="4.5" ry="5.5" fill="${C.toxic}" stroke-width="2.5"/>
         <path d="M26 54 C28 62 36 62 38 54" fill="#76ff03" stroke-width="3"/>`,
+    // 巴風特：羊頭，兩支往後捲的大角，角中間一把火，額頭一顆五芒星
+    boss_BaphometBoss: `<path d="M20 26 C6 26 2 14 8 6 C10 14 16 16 24 18 Z M44 26 C58 26 62 14 56 6 C54 14 48 16 40 18 Z" fill="${C.boneDark}"/>
+        <path d="M32 2 C27 8 28 12 32 16 C36 12 37 8 32 2 Z" fill="${C.ember}" stroke-width="2.5"/>
+        <path d="M18 22 C18 14 46 14 46 22 L44 40 C42 52 38 60 32 60 C26 60 22 52 20 40 Z" fill="#4e4a55"/>
+        <path d="M18 24 L8 30 L18 32 Z M46 24 L56 30 L46 32 Z" fill="#4e4a55" stroke-width="2.5"/>
+        <path d="${starPath(32, 26, 6, 2.4, 5)}" fill="${C.gold}" stroke-width="1.5"/>
+        <path d="M23 36 L29 38 L23 41 Z M41 36 L35 38 L41 41 Z" fill="${C.orange}" stroke-width="2"/><path d="M29 52 L32 55 L35 52" stroke-width="2.5"/><path d="M30 60 L32 64 L34 60" fill="#4e4a55" stroke-width="2"/>`,
+    // 死亡騎士：帶角的全罩頭盔，面甲一道冰藍的眼縫
+    boss_DeathKnightBoss: `<path d="M14 22 C6 18 4 8 8 2 C12 10 18 12 22 14 Z M50 22 C58 18 60 8 56 2 C52 10 46 12 42 14 Z" fill="${C.steelDark}"/>
+        <path d="M12 30 C12 14 22 8 32 8 C42 8 52 14 52 30 L50 50 L40 60 L24 60 L14 50 Z" fill="#37414f"/>
+        <path d="M32 8 L32 60" stroke-width="2.5"/><path d="M16 30 L48 30 L46 37 L18 37 Z" fill="${C.ice}" stroke-width="2.5"/>
+        <path d="M24 44 L24 54 M28 44 L28 56 M36 44 L36 56 M40 44 L40 54" stroke-width="2"/><path d="M18 16 C22 12 26 11 30 11" stroke="${C.steel}" stroke-width="2.5"/>`,
     boss_LichBoss: `${at(32, 38, 0.95, P.skull('#ffcdd2', C.blood))}<path d="M10 20 L14 4 L22 14 L32 0 L42 14 L50 4 L54 20 Z" fill="${C.gold}"/><path d="M10 20 L54 20" stroke-width="4"/>
         <circle cx="32" cy="12" r="3" fill="${C.red}" stroke-width="2"/><ellipse cx="23.5" cy="36" rx="2.6" ry="3" fill="#ff5252" stroke="none"/><ellipse cx="40.5" cy="36" rx="2.6" ry="3" fill="#ff5252" stroke="none"/>`,
     bossNoHit: `${at(32, 34, 1.05, P.shield('#eceff1', C.steel))}${at(32, 32, 0.42, P.crown())}${sparks([[52, 12, 6], [12, 50, 4]], C.white)}`,
