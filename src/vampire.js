@@ -23,7 +23,7 @@ import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
-import { OPTIONAL_ART, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
+import { OPTIONAL_ART, SWARM_REFILL, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, summonCap, unitStacks } from './blessings.js';
 import { META_SUMMON_HP, classMeta, heroHpScale, heroStrike, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
@@ -234,8 +234,7 @@ Object.assign(UNIT_TYPES, {
     // face：左邊兵種頭像對準頭（張開翅膀，頭在中間偏右）
     // 蝠群是一大群小兵：一隻很脆、一大波會死掉好幾輪，所以數量給得多（每張 +2）、補得快（同骷髏），被首領掃光也很快補回來
     // 蝙蝠不會升級（成長全看卡片），每口傷害一局都一樣：能跟上後段怪海的只有數量，所以跟骷髏一樣越後面的卡多給越多隻（capAccel）。
-    // 數量多了補兵也要跟上（refill）：固定每 0.5 秒一隻時，第 5 大波上限 90 隻、每秒被咬死 2～2.5 隻，場上只剩一半；25 秒補滿時還是只剩七成（每秒倒 2.8 隻）
-    BloodBat: { school: 'bats', card: { cap: 3, capPer: 2, capAccel: 0.2, every: 0.5, refill: 15 }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200],
+    BloodBat: { school: 'bats', card: { cap: 3, capPer: 2, capAccel: 0.2, every: 0.5, refill: SWARM_REFILL }, cfg: () => CONFIG.bloodBat, Cls: () => BloodBat, name: '蝠群', img: 'blood_bat.webp', face: [82, 5, 200],
         capMod: c => (bl('batTide') && vampState().night ? c * BAT_TIDE.mult : c) },
 });
 
