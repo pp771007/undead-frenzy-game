@@ -454,7 +454,7 @@ function rogueKnives(p, dt) {
 const knifeOwner = { healFromDamage() {}, onHit: (m) => knifeHit(m) };
 // 飛刀打中之後：處決、上毒（淬毒）
 function knifeHit(m) {
-    if (m.isAlive && !(m.armor > 0) && m.currentHealth < m.maxHealth * ROGUE.execute) {
+    if (m.isAlive && m.currentHealth < m.maxHealth * ROGUE.execute) {
         if (m.isElite) gameState.run.flags.rogueExecElite = true;
         const x = m.pos.x, y = m.pos.y;
         m.takeDamage(m.currentHealth * 10 + 1);
@@ -1001,7 +1001,7 @@ function updateHooks(dt, p) {
             h.x = m.pos.x + Math.cos(oa) * off; h.y = m.pos.y - (m.imageHeight || 30) * 0.15 + Math.sin(oa) * off;
             if (bl('chainSlow')) m.applySlow(blessVal('chainSlow'), 0.3);
             if (bl('chainWave') && (h.waveT -= dt) <= 0 && chainPull(p, m, L) >= CHAIN_WAVE.taut) { h.waveT = CHAIN_WAVE.every; chainWave(p, h, L); }
-            if (!(m.armor > 0) && bl('chainStrangle') && m.currentHealth < m.maxHealth * blessVal('chainStrangle')) strangle(m);
+            if (bl('chainStrangle') && m.currentHealth < m.maxHealth * blessVal('chainStrangle')) strangle(m);
         } else {
             // 收回：飛回手上，收鐮的話路上碰到的怪各挨一刀
             if (bl('chainReturn')) {

@@ -760,7 +760,7 @@ export class SummonUnit extends GameObject {
             if (bl('boneTaunt') && mainTarget.isAlive && !(mainTarget.tauntT > 0)) mainTarget.taunt(this, boneTauntTime());
             // 稀有祝福「斬首」：砍完還剩一點血的直接倒下（直接倒，不經過受傷減免：骨盾衛兵的盾陣也擋不住）。
             // 首領也砍得倒（只有最後一階段的血會低到門檻），但護甲還在時砍不穿
-            if (rareLv('skel') >= 1 && mainTarget.isAlive && !(mainTarget.armor > 0) && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
+            if (rareLv('skel') >= 1 && mainTarget.isAlive && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
                 gameState.visualEffects.push(new ExecuteEffect(mainTarget.pos, mainTarget.pos.x >= this.pos.x ? 1 : -1));
                 spawnParticles(mainTarget.pos.x, mainTarget.pos.y, EXECUTE_COLORS.shard, EXECUTE_SHARDS, 120, 0.45, 3);
                 mainTarget.currentHealth = 0;
