@@ -134,8 +134,10 @@ const SLEEVE_PUSH = { push: 60, stun: 0.25 };
 const SLEEVE_RAPID = { gap: 0.15, per: 1 };
 // 暗箭：每張多回射幾支、好幾支時彼此隔幾度
 const SLEEVE_RETORT = { per: 1, spread: 14 };
-// 追魂（傳說）：每秒最多轉 turn 弧度
-const HOMING_TURN = 5;
+// 追魂（傳說）：每支箭各追一隻怪，每秒最多轉 HOMING_TURN 弧度。已經有足夠打倒牠的箭在追的怪讓給別支（去追下一隻），
+// 飛不到的（比剩下的射程遠）不追。全部擠去追最近那一隻的話，牠一倒剩下的箭來不及轉彎全部落空：
+// 量過拿了追魂的局十支有七支什麼都沒打到，清怪火力跟沒拿一樣
+const HOMING_TURN = 12;
 // 連環（傳說）：打倒怪時分裂成 split 支，各是原本的 mult 倍
 const SPLIT_DART = { split: 2, mult: 0.7, range: 160 };
 
@@ -222,7 +224,7 @@ Object.assign(BLESSINGS, {
     cage: { school: 'venomschool', name: '畫地為牢', legendary: true, max: 1, per: CAGE.root, desc: () => '毒跡繞成一圈時，圈裡的怪毒疊滿、定住' },
     thousandBlades: { school: 'bladedance', name: '千刃', legendary: true, max: 1, per: 1, desc: () => `刀痕疊滿的怪每 ${THOUSAND.again} 秒炸出一圈飛刀，每層一把` },
     stormEye: { school: 'bladedance', name: '風暴眼', legendary: true, max: 1, per: STORM_EYE.mult, desc: b => `每 ${STORM_EYE.every} 秒旋風往外炸開一次：推開身邊的怪、割一刀 ${b.per} 倍` },
-    homingDarts: { school: 'sleevebow', name: '追魂', legendary: true, max: 1, per: 1, desc: () => '袖箭飛出去會轉彎，追向最近的怪' },
+    homingDarts: { school: 'sleevebow', name: '追魂', legendary: true, max: 1, per: 1, desc: () => '袖箭飛出去會轉彎，每支各追一隻怪' },
     splitDarts: { school: 'sleevebow', name: '連環', legendary: true, max: 1, per: SPLIT_DART.split, desc: b => `袖箭打倒怪時分裂成 ${b.per} 支，射向身邊的怪` },
     reaperSpin: { school: 'kusarigama', name: '奪命鐮', legendary: true, max: 1, per: REAPER.mult, desc: b => `甩出鐮刀時先繞你轉一整圈，圈裡的怪各挨一刀 ${b.per} 倍` },
     meteorFlail: { school: 'kusarigama', name: '流星錘', legendary: true, max: 1, per: FLAIL.mult, desc: () => '勾住的小怪被你甩起來繞著轉，撞到的怪一起挨打' },
@@ -484,11 +486,10 @@ function knifeHit(m) {
 // ---------- 直線飛的刀與袖箭：飛旋、千刃、收鐮甩出的刀，袖箭齊射。貫穿，同一把每隻只打一次 ----------
 const FLY_HIT_R = 12;
 function updateFlyBlades(dt) {
-    const r = rogueState();
+    const r = rogueState(), claimed = new Map();
     for (let i = r.flyBlades.length - 1; i >= 0; i--) {
         const k = r.flyBlades[i];
-        // 追魂：朝最近的怪轉彎（每秒最多轉 HOMING_TURN 弧度）
-        if (k.homing) steerDart(k, dt);
+        if (k.homing) steerDart(k, dt, claimed);
         const step = Math.hypot(k.vx, k.vy) * dt;
         k.x += k.vx * dt; k.y += k.vy * dt;
         k.left -= step;
@@ -505,10 +506,19 @@ function updateFlyBlades(dt) {
         if (done) r.flyBlades.splice(i, 1);
     }
 }
-function steerDart(k, dt) {
-    let best = null, bd = SLEEVE.range * SLEEVE.range;
-    monsterGrid.forEachInRadius(k, SLEEVE.range, m => { if (m.isAlive && !m.stealthed && !k.hit.has(m)) { const d = distanceSq(m.pos, k); if (d < bd) { bd = d; best = m; } } });
+// claimed：這一格裡每隻怪已經被幾點傷害的箭追著（每格重算，不用跟著箭的生滅記帳）
+function steerDart(k, dt, claimed) {
+    let best = null, bd = Infinity, spare = null, sd = Infinity;
+    monsterGrid.forEachInRadius(k, k.left + FLY_HIT_R, m => {
+        if (!m.isAlive || m.stealthed || k.hit.has(m)) return;
+        const d = distanceSq(m.pos, k);
+        if (d > (k.left + FLY_HIT_R + m.radius) ** 2) return;
+        if ((claimed.get(m) || 0) < m.currentHealth) { if (d < bd) { bd = d; best = m; } }
+        else if (d < sd) { sd = d; spare = m; }
+    });
+    best = best || spare;
     if (!best) return;
+    claimed.set(best, (claimed.get(best) || 0) + k.dmg * hitMult(best));
     const sp = Math.hypot(k.vx, k.vy), a = Math.atan2(k.vy, k.vx), want = Math.atan2(best.pos.y - k.y, best.pos.x - k.x);
     let diff = want - a;
     while (diff > Math.PI) diff -= Math.PI * 2;
