@@ -556,7 +556,13 @@ await page.evaluate(() => {
                             const away = () => { hx = (p.pos.x - nm.pos.x) / (nd || 1); hy = (p.pos.y - nm.pos.y) / (nd || 1); };
                             if (nm && nd < BOT_SLEEVE_NEAR) { if (r.loaded >= BOT_SLEEVE_MIN) away(); else hold = true; }
                             else if (goal && gd > sleeveRange() * BOT_SLEEVE_CLOSE && r.loaded === 0) { hx = (goal.pos.x - p.pos.x) / gd; hy = (goal.pos.y - p.pos.y) / gd; }
-                            else if (nm && r.loaded >= sleeveCap()) away();
+                            // 裝滿了要邁一步才射：怪還沒貼上來就往最近的結晶走（真人會順路撿）。一律往後退的話結晶全留在原地，
+                            // 錄影看到滿地藍色結晶、第二大波才 6 級，看起來像袖箭清不動怪，其實是沒撿經驗
+                            else if (nm && r.loaded >= sleeveCap()) {
+                                let orb = null, od = BOT_PILE_SEEK * BOT_PILE_SEEK;
+                                for (const o of gameState.orbs) { const q = distanceSq(o.pos, p.pos); if (q < od) { od = q; orb = o; } }
+                                if (orb && od > 1) { const d = Math.sqrt(od); hx = (orb.pos.x - p.pos.x) / d; hy = (orb.pos.y - p.pos.y) / d; } else away();
+                            }
                             else hold = true;
                         } else if (rogueMain === 'venomschool') {
                             let n = 0, cx = 0, cy = 0;
