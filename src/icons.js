@@ -1412,9 +1412,9 @@ Object.assign(ICON_BODIES, {
         + `<path d="M30 36 L34 36 L34 50 L30 50 Z" fill="#ffca28"/><path d="M20 56 C20 50 44 50 44 56 Z" fill="#ffca28"/>`
         + `<path d="M48 14 C52 18 52 22 50 24 C48 26 46 24 47 21 C47 19 49 18 48 14 Z" fill="#7c4dff" stroke-width="1.8"/>${shine(22, 18, 3, 1.6)}`,
     // ---- 吸血鬼（vampire.js）的流派卡 ----
-    // 血刃：三把夜紫的月牙飛刃並排往右飛，後面拖著速度線
-    bmBlade: [[42, 15], [50, 32], [42, 49]].map(([x, y]) => duoStroke(`M${x - 24} ${y} L${x - 10} ${y}`, '#b39ddb', 2) + placeAt(x, y, 0, `<g transform="scale(0.9)">${nightBladeL()}</g>`)).join('')
-        + `<path d="M10 26 C13 31 15 34 15 37 C15 40 13 42 10 42 C7 42 5 40 5 37 C5 34 7 31 10 26 Z" fill="#7e57c2" stroke-width="2.5"/>`,
+    // 血債：左下一大滴夜紫的血，一條血色鏈子拉到右上鎖住一隻怪
+    bmDebt: foe(50, 24, 0.56, '#cfd8dc') + chainCurve(21, 34, 24, 10, 42, 22, 8, '#b388ff')
+        + `<path d="M17 26 C23 35 27 41 27 48 C27 55 22 60 17 60 C12 60 7 55 7 48 C7 41 11 35 17 26 Z" fill="#7c4dff" stroke-width="2.8"/>${shine(13, 46, 2.8, 1.8)}`,
     // 血沼：一滴血落進地上一灘深紫的血，濺起兩點、表面一圈漣漪、冒著氣泡
     bmPool: `<path d="M8 48 C6 40 18 37 26 39 C32 35 44 36 48 40 C58 39 61 48 55 52 C52 58 40 59 32 57 C24 60 10 58 10 53 C6 52 6 50 8 48 Z" fill="#4527a0"/>`
         + `<ellipse cx="32" cy="48" rx="19" ry="6.5" fill="#7e57c2" stroke="none"/><ellipse cx="32" cy="48" rx="11" ry="3.6" stroke="#d1c4e9" stroke-width="1.8"/>`
@@ -1511,7 +1511,7 @@ function deerHead() {
     + `<circle cx="27" cy="33" r="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="37" cy="33" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`
     + `<circle cx="26" cy="38" r="1.3" fill="#fff3e0" stroke="none"/><circle cx="38" cy="38" r="1.3" fill="#fff3e0" stroke="none"/>${shine(28, 26, 2.5, 1.5)}`;
 }
-// 吸血鬼的飛刃（月牙形，凸的那邊朝 +x），血刃卡用
+// 吸血鬼的飛刃（月牙形，凸的那邊朝 +x）
 function nightBladeL() { return '<path d="M-4 -13 C9 -9 13 5 3 13 C5 4 1 -6 -4 -13 Z" fill="#7c4dff" stroke-width="2.4"/><path d="M1 -9 C7 -5 9 2 6 8" stroke="#ede7f6" stroke-width="1.5"/>'; }
 function batAt(x, y, s, fill = '#4527a0') {
     return `<g transform="translate(${x} ${y}) scale(${s})"><path d="${BAT_SHAPE}" fill="${fill}" stroke-width="${(2.8 / s).toFixed(1)}"/>`
