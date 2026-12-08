@@ -321,13 +321,36 @@ await page.evaluate(() => {
                     const monkTank = monkMain === 'hardstyle' && schoolPoints('hardstyle') >= BOT_HARD_TANK;
                     const qiHold = monkMain === 'qigong' && bl('qiGuard') > 0;
                     const melee = (BOT_MELEE[runClass()] && (runClass() !== 'monk' || monkTank || qiHold)) || rogueMain === 'bladedance';
+                    // 邊退邊繞：挑一個方向，離近戰怪遠、順路有經驗球（ORB_R 內的球把方向往那邊拉，最近的怪越遠越敢去撿，SAFE_NEAR～SAFE_FAR 之間線性），
+                    // 再偏好沿著上一次的方向，才會繞成弧線而不是左右抖。首領的危險度算 BOSS_W 倍。near 是 KITE_R 內的近戰怪 { m, d, w }
+                    const KITE_R = 150, KITE_DIRS = 16, KITE_KEEP_DIR = 0.25, RANGED_FOE = 100, ORB_R = 160, ORB_W = 0.25, ORB_CAP = 3, BOSS_W = 2;
+                    const SAFE_NEAR = 45, SAFE_FAR = 120, ORB_SAFE_MAX = 2.5, ORB_SEEK_R = 450, ORB_CLUSTER = 80, RANGED_NEAR = 230;
+                    const kiteDir = (near) => {
+                        const nearest = Math.min(...near.map(x => x.d));
+                        const safety = Math.min(ORB_SAFE_MAX, Math.max(0.2, (nearest - SAFE_NEAR) / (SAFE_FAR - SAFE_NEAR)));
+                        let best = null, bs = Infinity;
+                        for (let k = 0; k < KITE_DIRS; k++) {
+                            const a = k * Math.PI * 2 / KITE_DIRS, ux = Math.cos(a), uy = Math.sin(a);
+                            let s = 0;
+                            for (const { m, d, w } of near) { const c = (ux * (m.pos.x - p.pos.x) + uy * (m.pos.y - p.pos.y)) / (d || 1); if (c > -0.3) s += w * (c + 0.3) * (KITE_R - d) / KITE_R; }
+                            let orb = 0;
+                            for (const o of gameState.orbs) { const ox = o.pos.x - p.pos.x, oy = o.pos.y - p.pos.y, d = Math.hypot(ox, oy); if (d < ORB_R && d > 1) { const c = (ux * ox + uy * oy) / d; if (c > 0) orb += c * (1 - d / ORB_R); } }
+                            s -= Math.min(ORB_CAP, ORB_W * safety * orb) + KITE_KEEP_DIR * (ux * (B.kdx || 0) + uy * (B.kdy || 0));
+                            if (s < bs) { bs = s; best = [ux, uy]; }
+                        }
+                        B.kdx = best[0]; B.kdy = best[1];
+                        return best;
+                    };
+                    let crowded = false;
                     for (const m of gameState.monsters) {
                         if (!m.isAlive) continue;
                         const dx = p.pos.x - m.pos.x, dy = p.pos.y - m.pos.y, d = Math.hypot(dx, dy) || 1;
                         // 被貼身就退開（戰士不退：他要站在怪堆前砍；亡靈法師在下面整體算往哪繞，這裡先推一下會把那段蓋掉）
                         // 袖箭不走這條：它要站著裝箭，怪貼近時怎麼辦由下面袖箭那段決定（手上有箭就邁步齊射推開）。
                         // 走這條的話怪一進 70 就退、一退就裝不了箭，整局只有一成時間在裝箭齊射，第二大波每秒打 34（別派 150～200）
-                        if (d < 70 && !melee && runClass() !== 'necro' && rogueMain !== 'sleevebow') { hx += dx / d; hy += dy / d; }
+                        // 往哪退在閃避都算完之後決定（下面的 crowded）：直直往反方向退的話經驗球全留在身後，
+                        // 風行第四大波一整波沒升級（拿到 1029、地上留 6492），真人會邊退邊繞回去撿
+                        if (d < 70 && !melee && runClass() !== 'necro' && rogueMain !== 'sleevebow' && !m.stealthed) crowded = true;
                         // 怪自己的預警：赤鷲突進的紅線往垂直方向閃；刺客、屍蟲、石像鬼俯衝的紅圈往外走
                         if (m.mark && noticed(m.mark)) {
                             const mk = m.mark;
@@ -364,6 +387,11 @@ await page.evaluate(() => {
                         if (Math.abs(off) * d < BOT_BOLT_W) { const s = off >= 0 ? 1 : -1; hx += -ty / d * s * 3; hy += tx / d * s * 3; }
                     }
                     for (const bo of gameState.enemyBolts) { if (!noticed(bo)) continue; const tx = p.pos.x - bo.pos.x, ty = p.pos.y - bo.pos.y, along = tx * bo.dir.x + ty * bo.dir.y; if (along < 0) continue; const perp = tx * -bo.dir.y + ty * bo.dir.x; if (Math.abs(perp) < BOT_BOLT_W && along < 200) { const s = perp >= 0 ? 1 : -1; hx += -bo.dir.y * s * 3; hy += bo.dir.x * s * 3; } }
+                    if (crowded && Math.hypot(hx, hy) < 0.1) {
+                        const near = [];
+                        for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < KITE_R) near.push({ m, d, w: m instanceof BossMonster ? BOSS_W : 1 }); }
+                        [hx, hy] = kiteDir(near);
+                    }
                     // 近戰（戰士照流派、武僧外功）：沒有要閃的東西時迎上去打（戰士陣型面向走的方向，逃跑等於把背後讓給怪），走到 BOT_WAR_HOLD 內就站定。
                     // 殘血也不撤：撤退會一路逃、整波拖到卡關，真人也不會這樣打
                     const BOT_WAR_HOLD = 55, BOT_WAR_SEEK = 400;
@@ -601,11 +629,8 @@ await page.evaluate(() => {
                     // 沒有大軍的打法（只走法師、新星）會被牠們一直射到死
                     let necroBusy = false;
                     if (runClass() === 'necro' && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
-                        // ORB_R 內的經驗球會把方向往那邊拉（邊繞邊撿，真人不會讓經驗留在地上）：最近的近戰怪越遠越敢去撿（SAFE_NEAR～SAFE_FAR 之間線性），
-                        // 貼身時以閃為主。身邊沒有近戰怪時，先去撿 ORB_SEEK_R 內最划算的一堆（附近 ORB_CLUSTER 內的總經驗 ÷ 距離），
-                        // 再去追遠程怪；遠程怪就在 RANGED_NEAR 內的話先打牠。首領的危險度算 BOSS_W 倍
-                        const KITE_R = 150, KITE_DIRS = 16, KITE_KEEP_DIR = 0.25, RANGED_FOE = 100, ORB_R = 160, ORB_W = 0.25, ORB_CAP = 3, BOSS_W = 2;
-                        const SAFE_NEAR = 45, SAFE_FAR = 120, ORB_SAFE_MAX = 2.5, ORB_SEEK_R = 450, ORB_CLUSTER = 80, RANGED_NEAR = 230;
+                        // 有近戰怪就邊退邊繞（kiteDir）。身邊沒有近戰怪時，先去撿 ORB_SEEK_R 內最划算的一堆（附近 ORB_CLUSTER 內的總經驗 ÷ 距離），
+                        // 再去追遠程怪；遠程怪就在 RANGED_NEAR 內的話先打牠
                         const melee = [];
                         let ranged = null, rd = Infinity;
                         for (const m of gameState.monsters) {
@@ -617,18 +642,7 @@ await page.evaluate(() => {
                         if (melee.length) {
                             // 每個方向的危險度：朝著哪隻近戰怪走、離牠多近；再偏好沿著上一次的方向，才會繞成弧線而不是左右抖
                             const nearest = Math.min(...melee.map(x => x.d));
-                            const safety = Math.min(ORB_SAFE_MAX, Math.max(0.2, (nearest - SAFE_NEAR) / (SAFE_FAR - SAFE_NEAR)));
-                            let best = null, bs = Infinity;
-                            for (let k = 0; k < KITE_DIRS; k++) {
-                                const a = k * Math.PI * 2 / KITE_DIRS, ux = Math.cos(a), uy = Math.sin(a);
-                                let s = 0;
-                                for (const { m, d, w } of melee) { const c = (ux * (m.pos.x - p.pos.x) + uy * (m.pos.y - p.pos.y)) / (d || 1); if (c > -0.3) s += w * (c + 0.3) * (KITE_R - d) / KITE_R; }
-                                let orb = 0;
-                                for (const o of gameState.orbs) { const ox = o.pos.x - p.pos.x, oy = o.pos.y - p.pos.y, d = Math.hypot(ox, oy); if (d < ORB_R && d > 1) { const c = (ux * ox + uy * oy) / d; if (c > 0) orb += c * (1 - d / ORB_R); } }
-                                s -= Math.min(ORB_CAP, ORB_W * safety * orb) + KITE_KEEP_DIR * (ux * (B.kdx || 0) + uy * (B.kdy || 0));
-                                if (s < bs) { bs = s; best = [ux, uy]; }
-                            }
-                            hx = best[0]; hy = best[1]; B.kdx = hx; B.kdy = hy; necroBusy = true;
+                            [hx, hy] = kiteDir(melee); necroBusy = true;
                             // 附近有一大堆經驗（值 PILE_WORTH 級以上）、那堆旁邊 PILE_CLEAR 內沒有近戰怪、自己沒被貼身：衝過去撿（真人會這樣判斷）
                             const PILE_R = 200, PILE_WORTH = 0.6, PILE_CLEAR = 60;
                             if (nearest > SAFE_NEAR + 15) {
