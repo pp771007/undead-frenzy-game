@@ -545,7 +545,8 @@ await page.evaluate(() => {
                             // 打首領時不等荊棘長出來（首領不吃緩速、不會站在叢裡）：停一下佈完就走，佈得快才打得動
                             const thorn = bl('thornBush') > 0 && e.stopT < THORN.grow && nd > BOT_TRAP_SAFE && !gameState.monsters.some(m => m.isAlive && m instanceof BossMonster);
                             if (e.armed || thorn) hold = true;
-                        } else if (elfMain === 'moonlight' && e.moons.length) {
+                        } else if (elfMain === 'moonlight' && e.moons.length && !bl('moonFollow')) {
+                            // 有追月時月光圈貼著主角走，照一般精靈邊退邊射就一直在圈裡；還繞小圈等於站著讓怪圍上來（後段每被碰一下一成血，實測）
                             const o = e.moons.reduce((a, b) => distanceSq(a, p.pos) < distanceSq(b, p.pos) ? a : b), R = moonR();
                             const dx = o.x - p.pos.x, dy = o.y - p.pos.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
                             if (d > R * BOT_MOON_IN) { hx = ux; hy = uy; }
