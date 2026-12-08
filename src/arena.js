@@ -8,6 +8,7 @@ import { getGroundPattern } from './render.js';
 import { applyLoadout, captureLoadout, markBossEntered, restoreSummonsFromLoad } from './runlog.js';
 import { updateUI } from './hud.js';
 import { REROLLS_PER_BOSS } from './draft.js';
+import { ArmoredMeleeMonster, BasicMeleeMonster, FastMeleeMonster } from './monsters.js';
 import { introduceOnce, showBanner } from './relics.js';
 import { isFinalWave } from './rules.js';
 import { addShake } from './canvas-text.js';
@@ -52,7 +53,7 @@ export function enterDuel() {
         return false;
     }
     gameState.duel = {
-        cx: p.pos.x, cy: p.pos.y, r: A.radius, t: 0, final, result: null, how: null, outroT: 0, flash: A.flashTime, chunks: [], chunkT: 0,
+        cx: p.pos.x, cy: p.pos.y, r: A.radius, t: 0, final, seaT: A.final.seaEvery, result: null, how: null, outroT: 0, flash: A.flashTime, chunks: [], chunkT: 0,
         snap: final ? null : JSON.parse(JSON.stringify(captureLoadout())),
         orbs: final ? null : gameState.orbs,
     };
@@ -68,8 +69,18 @@ export function enterDuel() {
 }
 
 function radiusAt(t) {
-    const A = CONFIG.arena;
-    return A.radius * Math.max(0, Math.min(1, 1 - (t - A.holdTime) / A.collapseTime));
+    const A = CONFIG.arena, T = gameState.duel.final ? A.final : A;
+    return A.radius * Math.max(0, Math.min(1, 1 - (t - T.holdTime) / T.collapseTime));
+}
+// 最終首領戰的怪海：一批一批從平台邊緣爬上來（考搭配的那一半，跟首領的招一起來）
+const FINAL_SEA_MIX = [BasicMeleeMonster, BasicMeleeMonster, FastMeleeMonster, BasicMeleeMonster, ArmoredMeleeMonster];
+function spawnFinalSea(d) {
+    const F = CONFIG.arena.final, n = F.seaCount + Math.floor(d.t / F.seaGrowEvery), a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * 1.2, x = d.cx + Math.cos(a) * d.r, y = d.cy + Math.sin(a) * d.r;
+        gameState.monsters.push(new FINAL_SEA_MIX[i % FINAL_SEA_MIX.length](x, y, gameState.currentWave, false));
+        spawnParticles(x, y, ROCK_EDGE, 5, 60, 0.4, 2.5);
+    }
 }
 export function updateDuel(deltaTime) {
     const d = gameState.duel;
@@ -86,6 +97,7 @@ export function updateDuel(deltaTime) {
     // 首領落地、報完名字才開始算
     const fighting = !gameState.pendingBoss && !gameState.bossEntrance && !gameState.bossIntro;
     if (fighting) d.t += deltaTime;
+    if (fighting && d.final && d.r > 0 && (d.seaT -= deltaTime) <= 0) { d.seaT = A.final.seaEvery; spawnFinalSea(d); }
     const r0 = d.r;
     d.r = radiusAt(d.t);
     if (d.r < r0) {

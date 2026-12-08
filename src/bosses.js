@@ -70,6 +70,8 @@ const BOSS_PHASE_PACE = [1, 1.2, 1.4];
 // 外觀：第 2 階起換成 <art>_t<階> 那張圖（同一隻、多了盔甲和角），畫面上也大一點
 const BOSS_TIER_PACE = [0.85, 0.95, 1.05, 1.15];
 const BOSS_ART_TIERS = 4, BOSS_TIER_GROW = 0.07;
+// 這一招第幾階段才會用：config 寫 phase: n，或舊寫法 phase2: true
+function moveMinPhase(M) { return M.phase || (M.phase2 ? 2 : 1); }
 export function bossTierOf(wave) { return Math.max(1, Math.floor(wave / CONFIG.wave.bossEvery)); }
 export function bossLook(config, tier) {
     const t = Math.min(tier, BOSS_ART_TIERS), art = `${config.art}_t${t}`;
@@ -174,7 +176,7 @@ export class BossMonster extends Monster {
         this.cancelAct();
         // 換完階段馬上出招：新招在這一階才解鎖，讓玩家一進新階段就看到
         this.gap = 0;
-        for (const id in this.cd) if (this.config.moves[id].phase2) this.cd[id] = 0;
+        for (const id in this.cd) if (moveMinPhase(this.config.moves[id]) === this.phase) this.cd[id] = 0;
         this.attack *= BOSS_FIGHT.phaseBuff;
         this.baseMoveSpeed *= BOSS_FIGHT.phaseBuff;
         this.moveSpeed = this.baseMoveSpeed;
@@ -307,7 +309,7 @@ export class BossMonster extends Monster {
         const ready = [];
         for (const id in this.moves) {
             const M = this.config.moves[id];
-            if (this.cd[id] > 0 || (M.phase2 && !this.enraged) || !this.moves[id].when(player)) continue;
+            if (this.cd[id] > 0 || this.phase < moveMinPhase(M) || !this.moves[id].when(player)) continue;
             ready.push(id);
         }
         const pool = ready.length > 1 ? ready.filter(id => id !== this.lastMove) : ready;
@@ -914,14 +916,32 @@ export function getBossClass(wave) {
     }
     return BOSS_ROTATION[gameState.bossOrder[(bossTierOf(wave) - 1) % BOSS_ROTATION.length]];
 }
-// 最終首領：施法型，站在遠處不普攻
+// 最終首領：施法型，站在遠處不普攻。前四隻首領的招牌招各借一招（docs/core-design.md）：第二階段多出地裂、毒雨，最終階段再多影襲、流星
+// 借來的招數值照原本那隻（LICH_BORROWED 的 from），函式直接掛到亡靈王身上（見類別後面那段），畫法也一樣：玩家前面學過怎麼躲，這裡一起考
 const LICH_GLOW = '#E040FB';
+const LICH_BORROWED = {
+    fissure: { from: () => CONFIG.boss.moves.fissure, phase: 2 },
+    rain: { from: () => CONFIG.plagueBoss.moves.rain, phase: 2 },
+    cross: { from: () => CONFIG.hunterBoss.moves.cross, phase: 3 },
+    meteors: { from: () => CONFIG.dragonBoss.moves.meteors, phase: 3 },
+};
+let lichConfigMemo = null;
+function lichConfig() {
+    if (lichConfigMemo) return lichConfigMemo;
+    const moves = { ...CONFIG.lichBoss.moves };
+    for (const id in LICH_BORROWED) moves[id] = { ...LICH_BORROWED[id].from(), phase2: false, phase: LICH_BORROWED[id].phase };
+    return (lichConfigMemo = { ...CONFIG.lichBoss, moves });
+}
 export class LichBoss extends BossMonster {
-    constructor(x, y, waveNumber) { super(x, y, waveNumber, CONFIG.lichBoss); }
+    constructor(x, y, waveNumber) { super(x, y, waveNumber, lichConfig()); }
     get auraColor() { return LICH_GLOW; }
     buildMoves() {
         const M = this.config.moves;
         return {
+            fissure: { when: p => this.playerWithin(p, M.fissure.reach), start: p => this.actFissure(p, M.fissure) },
+            rain: { when: p => p.isAlive, start: () => this.actRain(M.rain) },
+            cross: { when: p => this.playerWithin(p, M.cross.reach), start: p => this.actCross(p, M.cross) },
+            meteors: { when: p => p.isAlive, start: p => this.actMeteors(p, M.meteors) },
             raise: { when: () => true, start: () => this.actRaise(M.raise) },
             nova: { when: p => this.playerWithin(p, M.nova.reach) || this.targetWithin(M.nova.radius), start: () => this.actNova(M.nova) },
             curse: { when: p => p.isAlive, start: () => this.actCurse(M.curse) },
@@ -994,6 +1014,9 @@ export class LichBoss extends BossMonster {
 const CURSE_POOL_RADIUS = 46;
 const CURSE_POOL_LIFE = 4;
 const CURSE_POOL_DAMAGE_MULT = 0.5;
+for (const [Cls, names] of [[ColossusBoss, ['actFissure', 'spikeLine']], [PlagueBoss, ['actRain', 'swell']], [HunterBoss, ['actCross']], [DragonBoss, ['actMeteors']]]) {
+    for (const n of names) LichBoss.prototype[n] = Cls.prototype[n];
+}
 export const BOSS_CONFIG_OF = new Map([[ColossusBoss, () => CONFIG.boss], [PlagueBoss, () => CONFIG.plagueBoss], [HunterBoss, () => CONFIG.hunterBoss], [DragonBoss, () => CONFIG.dragonBoss], [LichBoss, () => CONFIG.lichBoss]]);
 
 export const BOSS_ROAR_COLORS = { fill: '206, 147, 216', stroke: '243, 229, 245' };
