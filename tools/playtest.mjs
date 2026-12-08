@@ -170,13 +170,14 @@ await page.evaluate(() => {
         const B = window.__bot, REACT = 0.4, DECIDE = 0.15, STUCK_SECONDS = 240, MAX_SECONDS = 3600;
         // 刺客照主修流派走（真人也是）：劇毒繞著身邊怪群的中心轉 BOT_VENOM_ORBIT 的圈（毒跡圍起來、繞回去疊深）；
         // 刀舞站在旋風邊上（最近的怪落在旋風半徑 × BOT_BLADE_EDGE 那一圈）；袖箭站著裝滿、裝滿了或最近的怪貼到 BOT_SLEEVE_NEAR 內（手上至少 BOT_SLEEVE_MIN 支）才邁一步（往遠離怪的那側）；
-        // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內。
+        // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉，勾著小怪而身邊 BOT_CHAIN_KITE 內有怪就改成邊退邊繞；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內。
         // 勾著時 BOT_CHAIN_ORB 內有經驗就先去撿（真人會順手撿）：只顧繞圈的話經驗全留在地上，第 14 波比其他派少 3～5 級
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
         const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
         // 飛彈（血彈、首領彈幕）離彈道多近算會被打到、要往旁邊閃
         const BOT_BOLT_W = 30;
         const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_CHAIN_TAUT = 0.9, BOT_CHAIN_ORB = 200;
+        const BOT_CHAIN_KITE = 150, BOT_CHAIN_DIRS = 16, BOT_CHAIN_KEEP = 0.25, BOT_CHAIN_ORB_W = 0.3;
         // 近戰職業：被貼身不退（要站在怪堆前打）；武僧血低於 BOT_MONK_REST、BOT_MONK_SAFE 內沒怪時入定
         const BOT_MELEE = { warrior: true, monk: true, vampire: true };
         const BOT_HARD_TANK = 8, BOT_ARHAT_CENTER = 20;
@@ -485,7 +486,28 @@ await page.evaluate(() => {
                             const dx = p.pos.x - hook.m.pos.x, dy = p.pos.y - hook.m.pos.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
                             let orb = null, od = BOT_CHAIN_ORB * BOT_CHAIN_ORB;
                             for (const o of gameState.orbs) { const q = distanceSq(o.pos, p.pos); if (q < od) { od = q; orb = o; } }
-                            if (orb) { hx = orb.pos.x - p.pos.x; hy = orb.pos.y - p.pos.y; }
+                            // 勾著小怪而身邊 BOT_CHAIN_KITE 內有怪：往怪最少的方向邊退邊繞（偏好沿著上一格的方向，繞成弧線），順路撿經驗。
+                            // 只繞著被勾的那隻轉的話不看身邊的怪，場上 30～70 隻時直接繞進怪堆：局外點滿專心鎖鐮 6 局有 3 局在第 15～20 波
+                            // 被近戰怪圍死（真人會拉著跑）。鏈子掃到的怪數沒有變多，少的是挨咬
+                            const crowd = [];
+                            if (!(hook.m instanceof BossMonster)) for (const m of gameState.monsters) {
+                                if (!m.isAlive || m.stealthed || m === hook.m) continue;
+                                const q = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
+                                if (q < BOT_CHAIN_KITE) crowd.push({ m, q });
+                            }
+                            if (crowd.length) {
+                                let bs = Infinity;
+                                for (let k = 0; k < BOT_CHAIN_DIRS; k++) {
+                                    const a = k * Math.PI * 2 / BOT_CHAIN_DIRS, kx = Math.cos(a), ky = Math.sin(a);
+                                    let s = 0;
+                                    for (const { m, q } of crowd) { const c = (kx * (m.pos.x - p.pos.x) + ky * (m.pos.y - p.pos.y)) / (q || 1); if (c > -0.3) s += (c + 0.3) * (BOT_CHAIN_KITE - q) / BOT_CHAIN_KITE; }
+                                    if (orb) s -= BOT_CHAIN_ORB_W * (kx * (orb.pos.x - p.pos.x) + ky * (orb.pos.y - p.pos.y)) / (Math.sqrt(od) || 1);
+                                    s -= BOT_CHAIN_KEEP * (kx * (B.chainX || 0) + ky * (B.chainY || 0));
+                                    if (s < bs) { bs = s; hx = kx; hy = ky; }
+                                }
+                                B.chainX = hx; B.chainY = hy;
+                            }
+                            else if (orb) { hx = orb.pos.x - p.pos.x; hy = orb.pos.y - p.pos.y; }
                             else if (d < chainLength() * BOT_CHAIN_TAUT) { hx = ux; hy = uy; } else { hx = -uy; hy = ux; }
                         } else if (rogueMain === 'bladedance') {
                             // 貼著怪群的邊繞圈：最近的怪落在旋風圈的外緣，一邊繞一邊讓追上來的怪撞進旋風。
