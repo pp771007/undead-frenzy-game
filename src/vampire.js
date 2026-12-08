@@ -76,11 +76,24 @@ CONFIG.bloodBat = {
     ...THRALL_COMMON, type: 'BloodBat', imageName: 'blood_bat', color: '#9575CD', radius: 9, imgScaleMultiplier: 3.6,
     baseHealth: 140, baseAttack: 12, attackRange: 20, attackSpeed: 1.4, moveSpeed: 150, upgradeBonus: 0.14,
 };
-// 血爆（血魔法的招式卡）：每 interval 秒花自己 hpCost 的血炸開身邊；少掉的血越多越痛（missingBonus）。不跟著波數長：靠血魔法各張卡的效果疊起來
-const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, missingBonus: 2.5 };
+// 血爆（血魔法的招式卡）：每 interval 秒花自己 hpCost 的血炸開身邊。上一發之後掉的血（挨打＋血爆自己花的，佔最大血量幾成、最多 1 成整）
+// 每 1 成整多 lostBonus 倍傷害，炸完歸零。算的是「掉了多少」不是「剩多少」：吸血鬼補血很快（飛刃吸血、血珠、回流），
+// 照剩多少算的話主角一直是滿血（實測第 3～5 大波平均 97～100%），越殘越痛從來不會發生；照掉多少算，補回來也不抵銷，站進怪堆就是蓄力。
+// 不跟著波數長：靠血魔法各張卡的效果疊起來
+const BLOOD_BURST = { interval: 3.5, radius: 80, damage: 65, hpCost: 0.04, lostBonus: 2.5, lostCap: 1 };
+// 蓄力血環：主角腳下一圈橢圓，掉的血蓄到多少就填多長；蓄得越滿越粗、繞著它轉的血滴越多。
+// 比身體寬、從左邊往上填：後半圈被身體擋住，先填看得到的那段
+const CHARGE_RING = { rx: 30, ry: 11, width: 2, widthFull: 6, drops: 6, spin: 2.2, start: Math.PI * 0.8, track: 'rgba(124, 77, 255, 0.3)', drop: '#D1C4E9' };
 // 血印（卡）：血爆打中的怪留下血印 time 秒（記下那一下血爆傷害的卡上幾成），被飛刃（或月狼的爪擊）打中時炸開扣掉、血印消失。
 // 換掉「沸血」（血爆傷害 +%）：血爆和飛刃各打各的，有了血印才接在一起
 const BLOOD_MARK = { time: 4 };
+// 血債（卡）：血爆打中的怪背上血債 time 秒；你每掉最大血量的 1%（挨打、血爆花的血都算），背債的怪平分扣 per（每張多 per）。
+// 換掉「血刃」（飛刃多射：打單獨一隻首領等於主攻擊傷害翻倍，又不是血魔法自己的東西）。
+// 平分：打單獨一隻首領時全扣在牠身上，被怪海圍住時攤開（怪海靠血爆、血沼）。
+// 付債時從主角拉一道血線到背債的怪，同一隻 beamGap 秒內只拉一次（被一群蝙蝠一直咬時不會整片都是線）
+// 無償血祭（傳說）：血爆花的血幾秒後補回來。不是「不花血」：掉血就是血魔法的力量來源（蓄力、血債），不花血等於拿了變弱
+const FREE_BLOOD_BACK = 1;
+const BLOOD_DEBT = { time: 4, per: 100, beamGap: 0.3, beamW: 2.4, color: '#9575CD', ring: 0.45, links: 10, alpha: 0.85 };
 // 血疫（卡）：眷屬打倒的怪（沒轉成正式眷屬的那些）站起來當臨時眷屬 time 秒（每多一張多 per 秒），不佔上限、時間到散成一團紫霧；
 // 臨時眷屬打倒的怪也會站起來（疫病一路傳下去，靠時間收掉）。換掉「血契」（眷屬的傷害 +%、變大）
 const KIN_PLAGUE = { time: 4, per: 2, color: '#9575CD', mist: '#D1C4E9', mistChance: 0.08 };
@@ -159,7 +172,9 @@ Object.assign(BLESSINGS, {
     bmMark: { school: 'bloodmagic', name: '血印', max: 4, per: 0.5, desc: b => bl('bmMark') ? `血印炸開的傷害再多血爆的 ${pct(b.per)}` : `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(b.per)} 的傷害）`,
         totalDesc: () => `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(blessVal('bmMark'))} 的傷害）` },
     bmLeech: { school: 'bloodmagic', name: '回流', max: 4, per: 0.05, desc: b => `血爆傷害的 ${pct(b.per)} 回到你身上` },
-    bmBlade: { school: 'bloodmagic', name: '血刃', max: 4, per: 1, desc: b => `飛刃每次多射 ${b.per} 把（先射不同的怪）` },
+    bmDebt: { school: 'bloodmagic', name: '血債', max: 4, per: BLOOD_DEBT.per,
+        desc: b => bl('bmDebt') ? `每掉 1% 血多扣 ${b.per}` : `血爆打中的怪背上血債，你每掉 1% 血，牠們平分扣 ${b.per}`,
+        totalDesc: () => `你每掉 1% 血，背血債的怪平分扣 ${blessVal('bmDebt')}` },
     bmPool: { school: 'bloodmagic', name: '血沼', max: 4, per: BLOOD_POOL.per,
         desc: b => bl('bmPool') ? `血沼多留 ${b.per} 秒` : `血爆在腳下留一灘血沼 ${BLOOD_POOL.time} 秒，踩在上面的怪每秒受血爆 ${pct(BLOOD_POOL.share / BLOOD_POOL.tick)} 的傷害`,
         totalDesc: () => `血爆在腳下留一灘血沼 ${bloodPoolTime()} 秒` },
@@ -195,7 +210,7 @@ Object.assign(BLESSINGS, {
     dracula: { school: 'kin', name: '德古拉', legendary: true, max: 1, per: 0.5, desc: () => '打倒的首領會站起來成為你的眷屬' },
     undyingThrall: { school: 'kin', name: '不滅眷屬', legendary: true, max: 1, per: UNDYING_THRALL_CHANCE, desc: b => `眷屬倒下時，${pct(b.per)} 機率再站起來一次` },
     countess: { school: 'bloodmagic', name: '血伯爵夫人', legendary: true, max: 1, per: 0.2, desc: b => `補到滿血以上的部分，${pct(b.per)} 變成最大血量` },
-    freeBlood: { school: 'bloodmagic', name: '無償血祭', legendary: true, max: 1, per: 1, desc: () => '血爆不再花你自己的血' },
+    freeBlood: { school: 'bloodmagic', name: '無償血祭', legendary: true, max: 1, per: 1, desc: () => `血爆花的血 ${FREE_BLOOD_BACK} 秒後全部補回來` },
     garlic: { school: 'night', name: '蒜也不怕', legendary: true, max: 1, per: 1, desc: () => '白天不再曬傷，眷屬白天也不變弱' },
     // 蝠群風暴：入夜那一刻是衝進怪堆的訊號
     batStorm: { school: 'bats', name: '蝠群風暴', legendary: true, max: 1, per: STORM_TIME, desc: b => `入夜那一刻，所有蝙蝠圍著你轉 ${b.per} 秒，碰到的怪都被吸血` },
@@ -248,7 +263,7 @@ CLASSES.vampire = {
     // 血月是月夜派的招式卡；血爆是血魔法的招式卡（見 buildSkillBlessings）
     cards: ['Thrall', 'BloodBat'], schools: ['bloodmagic', 'kin', 'bats', 'night', 'soul'], ultSchool: 'night',
     schoolLearn: {
-        bloodmagic: { name: '血爆', icon: 'bloodBurst', text: `每 ${BLOOD_BURST.interval} 秒花 ${pct(BLOOD_BURST.hpCost)} 的血炸開身邊，血越少越痛` },
+        bloodmagic: { name: '血爆', icon: 'bloodBurst', text: `每 ${BLOOD_BURST.interval} 秒花 ${pct(BLOOD_BURST.hpCost)} 的血炸開身邊，中間掉的血越多越痛` },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
@@ -279,10 +294,13 @@ CLASSES.vampire = {
     heroDamageTakenMult: () => {
         return vampState().night ? 1 - blessVal('nightGuard') : 1;
     },
-    // 血湧：挨一下就有機率立刻血爆（不花血）
-    onHeroHurt: () => {
+    // 掉的血蓄進下一發血爆；血湧：挨一下就有機率立刻血爆（不花血）
+    onHeroHurt: (lostFrac) => {
         const v = vampState();
-        if (!bl('bmSurge') || !schoolLearned('bloodmagic') || v.surgeCd > 0 || Math.random() >= blessVal('bmSurge')) return;
+        if (!schoolLearned('bloodmagic')) return;
+        v.bloodLost += lostFrac;
+        payBloodDebt(lostFrac);
+        if (!bl('bmSurge') || v.surgeCd > 0 || Math.random() >= blessVal('bmSurge')) return;
         v.surgeCd = BLOOD_SURGE_CD;
         heroBurst(gameState.player, burstRadius());
     },
@@ -329,7 +347,7 @@ CLASSES.vampire = {
         return true;
     },
     drawHero: (ctx, p) => drawVampHud(ctx, p),
-    drawHeroUnder: (ctx, p) => drawMoonWolfAura(ctx, p),
+    drawHeroUnder: (ctx, p) => { drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
     drawWorld: (ctx) => { drawBloodMarks(ctx); drawBatStorm(ctx); },
     drawGround: (ctx) => drawVampGround(ctx),
     drawScreen: (ctx) => drawVampSky(ctx),
@@ -366,7 +384,7 @@ const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageNa
 // cycle：晝夜走到哪（0～dayTime+nightTime()）；moonT：血月或棺木強制入夜的剩餘秒數；night：這一格是不是黑夜；
 // pools：地上的血沼；mists：蝙蝠倒下化成的血霧；surgeCd：血湧還要等幾秒
 function newVampState() {
-    return { cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], mists: [], fallen: [] };
+    return { cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, bloodLost: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], debtors: [], mists: [], fallen: [] };
 }
 function vampState() { return gameState.vamp || (gameState.vamp = newVampState()); }
 function thrallCap() { return summonCap('Thrall', unitStacks('Thrall')); }
@@ -488,7 +506,6 @@ SHAPE_SPRITES.nightCrescent = {
 // preHit 在傷害之前呼叫：怪在 takeDamage 裡就會死、觸發 onMonsterKill，事後才標記就來不及（狼群初擁要認「是你親手打倒的」）
 const vampBladeOwner = { healFromDamage: (dealt) => healHero(dealt * bladeLeech()), preHit: (m) => { m.heroBlowAt = worldTime; }, onHit: (m) => popBloodMark(m) };
 const vampTargets = [];
-const VAMP_BLADE_SPREAD = 8;
 function vampAttack(p, dt) {
     const v = vampState(), B = VAMPIRE.blade;
     if (moonWolfActive()) { moonClaw(p, dt); return; }
@@ -500,14 +517,9 @@ function vampAttack(p, dt) {
     if (!vampTargets.length) return;
     vampTargets.sort((a, b) => a.d - b.d);
     v.bladeT = B.interval;
-    // 血刃多幾把：先射不同的怪，身邊只有一隻（單挑首領）時每把都射牠
-    const n = 1 + bl('bmBlade'), len = vampTargets.length;
-    const dmg = bladeDamage(), cfg = VAMP_BLADE;
-    for (let i = 0; i < n; i++) {
-        const pr = getProjectileFromPool();
-        pr.init(p.pos.x, p.pos.y - 6 + (i >= len ? VAMP_BLADE_SPREAD : 0), vampTargets[i % len].m, cfg, dmg, vampBladeOwner, 0, false);
-        gameState.projectiles.push(pr);
-    }
+    const pr = getProjectileFromPool();
+    pr.init(p.pos.x, p.pos.y - 6, vampTargets[0].m, VAMP_BLADE, bladeDamage(), vampBladeOwner, 0, false);
+    gameState.projectiles.push(pr);
     Sfx.play('mageBolt');
 }
 
@@ -640,11 +652,31 @@ function drawBatStorm(ctx) {
     ctx.restore();
 }
 
-// ---------- 血魔法：花一點自己的血，炸開身邊；越殘越痛 ----------
+// ---------- 血魔法：花一點自己的血，炸開身邊；中間掉的血越多越痛 ----------
 function burstRadius() { return BLOOD_BURST.radius; }
-function burstDamage() {
-    const p = gameState.player, missing = 1 - p.currentHealth / p.maxHealth;
-    return BLOOD_BURST.damage * (1 + missing * BLOOD_BURST.missingBonus);
+function burstCharge() { return Math.min(BLOOD_BURST.lostCap, vampState().bloodLost); }
+function burstDamage() { return BLOOD_BURST.damage * (1 + burstCharge() * BLOOD_BURST.lostBonus); }
+// 主角腳下的蓄力血環（見 CHARGE_RING）
+function drawBurstCharge(ctx, p) {
+    if (!schoolLearned('bloodmagic')) return;
+    const C = CHARGE_RING, k = burstCharge() / BLOOD_BURST.lostCap, x = p.pos.x, y = p.pos.y + p.imageHeight * 0.42;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.ellipse(x, y, C.rx, C.ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = C.track; ctx.lineWidth = C.width; ctx.stroke();
+    if (k > 0) {
+        const w = C.width + (C.widthFull - C.width) * k, a0 = C.start;
+        ctx.beginPath(); ctx.ellipse(x, y, C.rx, C.ry, 0, a0, a0 + Math.PI * 2 * k);
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = w + 2; ctx.stroke();
+        ctx.strokeStyle = VAMP_ATTACK_COLOR; ctx.lineWidth = w; ctx.stroke();
+        const n = Math.ceil(k * C.drops);
+        ctx.fillStyle = C.drop; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+        for (let i = 0; i < n; i++) {
+            const a = worldTime * C.spin + i * Math.PI * 2 / C.drops, dx = x + Math.cos(a) * C.rx, dy = y + Math.sin(a) * C.ry;
+            ctx.beginPath(); ctx.moveTo(dx, dy - 4); ctx.quadraticCurveTo(dx + 3, dy + 0.5, dx, dy + 2.6); ctx.quadraticCurveTo(dx - 3, dy + 0.5, dx, dy - 4); ctx.fill(); ctx.stroke();
+        }
+    }
+    ctx.restore();
 }
 function bloodBurst(p, dt) {
     const v = vampState();
@@ -654,12 +686,19 @@ function bloodBurst(p, dt) {
     const radius = burstRadius();
     if (!monsterGrid.anyWithin(p.pos, radius)) return;
     v.burstT = BLOOD_BURST.interval;
-    if (!bl('freeBlood')) p.currentHealth = Math.max(1, p.currentHealth - p.currentHealth * BLOOD_BURST.hpCost);
+    const hp0 = p.currentHealth;
+    p.currentHealth = Math.max(1, hp0 - hp0 * BLOOD_BURST.hpCost);
+    const lost = (hp0 - p.currentHealth) / p.maxHealth;
+    v.bloodLost += lost;
+    payBloodDebt(lost);
+    // 無償血祭：花掉的血過一下全部補回來（掉的那一下照樣蓄力、付血債）
+    if (bl('freeBlood')) { const back = hp0 - p.currentHealth; afterDelay(FREE_BLOOD_BACK, () => healHero(back)); }
     heroBurst(p, radius);
 }
-// 主角腳下炸一次（定時的血爆、血湧）：血環、血祭、血沼
+// 主角腳下炸一次（定時的血爆、血湧）：血環、血祭、血沼。蓄的血這一發用掉
 function heroBurst(p, radius) {
     const dmg = burstDamage();
+    vampState().bloodLost = 0;
     burstAt(p.pos, radius, dmg);
     // 雙流派「血祭」：每隻眷屬花一點自己的血，在身邊跟著炸（扣不死）
     if (bl('bloodRite')) for (const s of gameState.summons) {
@@ -684,10 +723,49 @@ function burstAt(center, radius, dmg) {
             m.takeDamage(dmg);
             if (leech) healHero(dmg * leech);
             if (m.isAlive && bl('bmMark')) { m.bloodMarkUntil = worldTime + BLOOD_MARK.time; m.bloodMarkDmg = dmg * blessVal('bmMark'); }
+            if (m.isAlive && bl('bmDebt')) { if (!(m.bloodDebtUntil > worldTime)) vampState().debtors.push(m); m.bloodDebtUntil = worldTime + BLOOD_DEBT.time; }
             if (!m.isAlive && rareLv('bloodmagic') >= 1) burstAt(m.pos, burstRadius() * BURST_CHAIN.radius, dmg * BURST_CHAIN.mult);
         });
     });
     gameState.visualEffects.push(new BloodBurstEffect(c, radius));
+}
+// 血債：主角掉了 lostFrac 的血，背債的怪平分扣（見 BLOOD_DEBT）
+function payBloodDebt(lostFrac) {
+    if (!bl('bmDebt') || lostFrac <= 0) return;
+    const ds = vampState().debtors;
+    for (let i = ds.length - 1; i >= 0; i--) if (!ds[i].isAlive || !(ds[i].bloodDebtUntil > worldTime)) ds.splice(i, 1);
+    if (!ds.length) return;
+    const p = gameState.player, each = lostFrac * 100 * blessVal('bmDebt') / ds.length;
+    for (const m of ds.slice()) {
+        if (!m.isAlive) continue;
+        m.takeDamage(each);
+        if (!inView(m.pos) || m.bloodDebtBeam > worldTime) continue;
+        m.bloodDebtBeam = worldTime + BLOOD_DEBT.beamGap;
+        const y = m.pos.y - m.imageHeight * 0.25, dx = m.pos.x - p.pos.x, dy = y - p.pos.y, len = Math.hypot(dx, dy) || 1;
+        addWorldFx({ kind: 'beam', x: p.pos.x, y: p.pos.y, dx: dx / len, dy: dy / len, len, w: BLOOD_DEBT.beamW, life: 0.25, color: BLOOD_DEBT.color });
+        spawnParticles(m.pos.x, y, '#B388FF', 4, 70, 0.3, 2.2);
+    }
+}
+// 背血債的怪：腳下地上一圈細細的紫色血鏈（平放的鏈環與側立的短槓輪流），畫在地上、被怪的身體擋住後半圈；快到期時淡掉。
+// 畫在怪上面的話，怪海擠在主角身邊時一圈圈疊成一團、把主角蓋住（實測截圖）
+function drawBloodDebts(ctx) {
+    if (!bl('bmDebt')) return;
+    const D = BLOOD_DEBT;
+    ctx.save();
+    for (const m of vampState().debtors) {
+        if (!m.isAlive || !(m.bloodDebtUntil > worldTime) || !inView(m.pos)) continue;
+        const rx = m.radius + 3, ry = rx * D.ring, cx = m.pos.x, cy = m.pos.y + m.imageHeight * 0.4;
+        ctx.globalAlpha = D.alpha * Math.min(1, (m.bloodDebtUntil - worldTime) / 0.5);
+        for (let i = 0; i < D.links; i++) {
+            const a = i / D.links * Math.PI * 2 + worldTime * 0.8, x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(Math.cos(a) * ry, -Math.sin(a) * rx));
+            ctx.beginPath();
+            if (i % 2) { ctx.moveTo(-2, 0); ctx.lineTo(2, 0); ctx.lineCap = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = D.color; ctx.lineWidth = 1.3; ctx.stroke(); }
+            else { ctx.ellipse(0, 0, 2.6, 1.6, 0, 0, Math.PI * 2); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2.6; ctx.stroke(); ctx.strokeStyle = D.color; ctx.lineWidth = 1.2; ctx.stroke(); }
+            ctx.restore();
+        }
+    }
+    ctx.restore();
 }
 // 血印炸開：扣掉記下的傷害（算你親手打的，回流照算），濺一圈紫血
 function popBloodMark(m) {
@@ -1172,6 +1250,7 @@ const MIST_PUFFS = 6, MIST_COLOR = 'rgba(179, 157, 219, 0.42)', MIST_EDGE = 'rgb
 function drawVampGround(ctx) {
     const v = vampState();
     for (const o of v.pools) if (inView(o)) drawBloodPool(ctx, o);
+    drawBloodDebts(ctx);
     for (const o of v.mists) if (inView(o)) drawBloodMist(ctx, o);
 }
 function drawBloodPool(ctx, o) {
