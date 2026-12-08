@@ -17,7 +17,7 @@ import { OVERTIME_COLOR, heroHit, overtimeMult, warnHero } from './units.js';
 import { BONE_EDGE, BONE_FILL, BOSS_MARK_HOT, addWorldFx } from './worldfx.js';
 import { showBanner } from './relics.js';
 import { runMods } from './rules.js';
-import { classDef, getVisualEffectFromPool } from './classes.js';
+import { classDef, getVisualEffectFromPool, images } from './classes.js';
 import { ACHV_BLITZ_SECONDS, ACHV_BOSS_CHALLENGE_WAVE, BOSS_ATK_PER_TIER, BOSS_HP_PER_TIER, stats } from './meta.js';
 import { ExplosionEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
@@ -56,11 +56,26 @@ const BOSS_TIER_HP = [0.1, 0.6, 3, 1.85, 0.95];
 // 每階段一半以上的時間首領一滴血都沒掉）
 const BOSS_TIER_ADDS = [0.5, 1];
 const BOSS_AIM_LEN = 150;            // 彈幕前搖時畫出來的彈道線多長
+// 首領打主角的每一下都要先看得到（docs/core-design.md：專心的人可以無傷）：
+//   普攻：不是走到身邊就扣血，而是在目標腳下畫一個預警圈、照 telegraph() 的時間落下。貼身打的職業看到圈就退一步
+//   彈幕：發射前 BARRAGE_TELL 秒先把彈道畫出來、方向鎖定。貼著首領時子彈一出手就到，沒有這段的話反應不來
+const BOSS_SWIPE = { radius: 44, hp: 0.08 };
+const BARRAGE_TELL = 0.55;
 const BOSS_FINAL_PHASE = 3;
 // 第 1、2、3 階段的節奏倍率：招式冷卻、兩招之間的空檔、彈幕間隔都除以它
 // 量過：1.3、1.6 加上彈幕，第 30 波首領打掉主角六成血（原本不到三成），波與波之間又不回血，之後幾波就被刺客收掉。
 // 彈幕要的是「一直有東西要閃」，所以單發扣得少、數量多（config.barrage 的 hp）
 const BOSS_PHASE_PACE = [1, 1.2, 1.4];
+// 同一種首領每局可能排在第 1～4 大波的任何一波（見 getBossClass）：排得越後面出招越快、長得越兇。
+// 外觀：第 2 階起換成 <art>_t<階> 那張圖（同一隻、多了盔甲和角），畫面上也大一點
+const BOSS_TIER_PACE = [0.85, 0.95, 1.05, 1.15];
+const BOSS_ART_TIERS = 4, BOSS_TIER_GROW = 0.07;
+export function bossTierOf(wave) { return Math.max(1, Math.floor(wave / CONFIG.wave.bossEvery)); }
+export function bossLook(config, tier) {
+    const t = Math.min(tier, BOSS_ART_TIERS), art = `${config.art}_t${t}`;
+    if (t < 2 || !images[art]) return config;
+    return { ...config, art, artScale: (config.artScale || config.imgScaleMultiplier) * (1 + BOSS_TIER_GROW * (t - 1)) };
+}
 // 彈幕每多一階段，彈速再快這麼多
 const BARRAGE_SPEED_PER_PHASE = 0.12;
 // 首領不吃控制：暈（含定身、石化、熊抱）、擊退都沒用，頭上跳「免疫」（同一隻每 IMMUNE_FX_GAP 秒最多跳一次，不然一群兵每一下都跳）。
@@ -69,8 +84,8 @@ const IMMUNE_FX_GAP = 1.5, IMMUNE_COLOR = '#CFD8DC';
 export class BossMonster extends Monster {
     get isBoss() { return true; }
     constructor(x, y, waveNumber, config) {
-        super(x, y, config, waveNumber, false);
-        this.tier = Math.max(1, Math.floor(waveNumber / CONFIG.wave.bossEvery));
+        super(x, y, bossLook(config, bossTierOf(waveNumber)), waveNumber, false);
+        this.tier = bossTierOf(waveNumber);
         this.maxHealth = this.currentHealth = Math.round(this.maxHealth * runMods().bossHpMult * (1 + BOSS_HP_PER_TIER * this.tier) * BOSS_TIER_HP[Math.min(this.tier, BOSS_TIER_HP.length) - 1]);
         this.fightT = 0;
         this.attack *= 1 + BOSS_ATK_PER_TIER * this.tier;
@@ -101,7 +116,7 @@ export class BossMonster extends Monster {
     }
     // 第二階段起多出新招；每一階段節奏都更快（換階段本身另外加攻擊與移速，見 nextPhase）
     get enraged() { return this.phase >= 2; }
-    get pace() { return BOSS_PHASE_PACE[Math.min(this.phase, BOSS_PHASE_PACE.length) - 1]; }
+    get pace() { return BOSS_PHASE_PACE[Math.min(this.phase, BOSS_PHASE_PACE.length) - 1] * BOSS_TIER_PACE[Math.min(this.tier, BOSS_TIER_PACE.length) - 1]; }
     playerHit(ratio) { return ratio * BOSS_TIER_HIT[Math.min(this.tier, BOSS_TIER_HIT.length) - 1]; }
     playerWithin(p, r) { return p.isAlive && distanceSq(this.pos, p.pos) <= r * r; }
     playerBeyond(p, r) { return p.isAlive && distanceSq(this.pos, p.pos) >= r * r; }
@@ -198,6 +213,8 @@ export class BossMonster extends Monster {
         for (const id in this.cd) this.cd[id] -= deltaTime * sp;
         if (!this.act && player.isAlive) this.tickBarrage(deltaTime, player);
         if (this.act) {
+            // 出招時還沒射的那幾輪彈幕作廢：彈道線留在那裡等招式打完才射，看的人不知道它還算不算數
+            if (this.barrageTells) this.barrageTells.length = 0;
             this.tickFlash(deltaTime);
             const a = this.act;
             a.t += deltaTime;
@@ -227,10 +244,31 @@ export class BossMonster extends Monster {
         }
         super.update(deltaTime, player, summons);
     }
+    // 普攻（Monster.update 走到攻擊距離內時呼叫）：畫預警圈，不直接扣血
+    attackTarget() {
+        const t = this.target;
+        if (!t || !t.isAlive) return;
+        const dx = t.pos.x - this.pos.x, dy = t.pos.y - this.pos.y, d = Math.hypot(dx, dy) || 1, R = BOSS_SWIPE.radius;
+        const reach = Math.min(d, this.radius + R * 0.6), delay = telegraph(R);
+        addBossMark({
+            shape: 'circle', x: this.pos.x + dx / d * reach, y: this.pos.y + dy / d * reach, r: R, delay,
+            dmg: this.attack, hp: this.playerHit(BOSS_SWIPE.hp), source: this, color: this.auraColor, fx: 'ring', sfx: 'slam', shake: 4,
+        }, this.newCast());
+        this.lastMove = 'melee';
+        this.attackCooldown = 1 / this.attackSpeed + delay;
+    }
     // 兩招之間的彈幕（見 BOSS_FIGHT 上面的說明、config.barrage）
     tickBarrage(dt, player) {
         const B = this.config.barrage;
         if (!B) return;
+        // 已經亮出彈道的那幾輪：時間到才真的射
+        const tells = this.barrageTells ||= [];
+        for (const v of tells) v.t -= dt;
+        while (tells.length && tells[0].t <= 0) {
+            const v = tells.shift();
+            fireBossBolts(this, v.angles, v.shot);
+            if (gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, BOLT_STYLES[B.style].body, 4, 60, 0.25, 2);
+        }
         this.barrageT = (this.barrageT ?? B.every) - dt * this.pace;
         if (this.barrageT > 0) return;
         this.barrageT = B.every;
@@ -247,8 +285,22 @@ export class BossMonster extends Monster {
             const toP = Math.atan2(player.pos.y - this.pos.y, player.pos.x - this.pos.x), n = B.count + extra;
             angles = bossBoltAngles(n, toP, B.spread * (n > 1 ? 1 : 0) * (1 + 0.2 * extra));
         }
-        fireBossBolts(this, angles, { speed: B.speed * (1 + BARRAGE_SPEED_PER_PHASE * extra), range: B.range, hp: B.hp, style: B.style });
-        if (gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, BOLT_STYLES[B.style].body, 4, 60, 0.25, 2);
+        tells.push({ angles, t: BARRAGE_TELL, shot: { speed: B.speed * (1 + BARRAGE_SPEED_PER_PHASE * extra), range: B.range, hp: B.hp, style: B.style } });
+    }
+    drawAimLines(angles, k) {
+        ctx.save();
+        ctx.setLineDash([8, 7]);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = BOSS_MARK_EDGE;
+        ctx.globalAlpha = 0.25 + 0.6 * k;
+        ctx.beginPath();
+        for (const ang of angles) {
+            ctx.moveTo(this.pos.x + Math.cos(ang) * this.radius, this.pos.y + Math.sin(ang) * this.radius);
+            ctx.lineTo(this.pos.x + Math.cos(ang) * BOSS_AIM_LEN, this.pos.y + Math.sin(ang) * BOSS_AIM_LEN);
+        }
+        ctx.stroke();
+        ctx.restore();
     }
     // 冷卻好了、條件也符合的招裡隨機挑一招；能換就不連出同一招
     pickMove(player) {
@@ -279,22 +331,8 @@ export class BossMonster extends Monster {
             ctx.globalAlpha = 1;
         }
         // 彈幕前搖：先把彈道畫出來，看得到空隙在哪
-        if (a && a.aim && a.t < a.charge) {
-            const k = a.t / a.charge;
-            ctx.save();
-            ctx.setLineDash([8, 7]);
-            ctx.lineCap = 'round';
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = BOSS_MARK_EDGE;
-            ctx.globalAlpha = 0.25 + 0.6 * k;
-            ctx.beginPath();
-            for (const ang of a.aim) {
-                ctx.moveTo(this.pos.x + Math.cos(ang) * this.radius, this.pos.y + Math.sin(ang) * this.radius);
-                ctx.lineTo(this.pos.x + Math.cos(ang) * BOSS_AIM_LEN, this.pos.y + Math.sin(ang) * BOSS_AIM_LEN);
-            }
-            ctx.stroke();
-            ctx.restore();
-        }
+        if (a && a.aim && a.t < a.charge) this.drawAimLines(a.aim, a.t / a.charge);
+        if (this.barrageTells) for (const v of this.barrageTells) this.drawAimLines(v.angles, 1 - v.t / BARRAGE_TELL);
         if (a && a.drawUnder) a.drawUnder(ctx, a.t);
         if (this.lift > 0) {
             const s = Math.max(0.4, 1 - this.lift / 260);
@@ -865,11 +903,16 @@ export class DragonBoss extends BossMonster {
     }
 }
 
-// 首領輪替：第 10 / 20 / 30 / 40 波依序出場，無盡模式之後重複（等級隨波數提高）
+// 前四大波的首領：四種打法每局洗一次順序、各出場一次（gameState.bossOrder，跟著存檔走），所以每局碰到的順序不一樣。
+// 無盡模式照同一個順序重複（等級隨波數提高）
 const BOSS_ROTATION = [ColossusBoss, PlagueBoss, HunterBoss, DragonBoss];
 export function getBossClass(wave) {
-    const tier = Math.max(1, Math.floor(wave / CONFIG.wave.bossEvery));
-    return BOSS_ROTATION[(tier - 1) % BOSS_ROTATION.length];
+    if (!gameState.bossOrder) {
+        const order = BOSS_ROTATION.map((_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+        gameState.bossOrder = order;
+    }
+    return BOSS_ROTATION[gameState.bossOrder[(bossTierOf(wave) - 1) % BOSS_ROTATION.length]];
 }
 // 最終首領：施法型，站在遠處不普攻
 const LICH_GLOW = '#E040FB';
