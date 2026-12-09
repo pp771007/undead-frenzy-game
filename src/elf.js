@@ -101,9 +101,11 @@ function windTrailTime() { return WIND_TRAIL.time + Math.max(0, bl('windTrail') 
 // 腳底抹油：移動中射的箭打倒怪時移速加成撐幾秒
 // 連珠箭：多射的箭從主角兩側錯開 spread 出手，同一隻怪連中好幾支時看得出是好幾支
 const MULTI_SHOT = { spread: 7 };
-// 疾風箭：移動中每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，旁邊的怪挨 burstShare 的傷害。
+// 疾風箭：移動中每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，圈裡（連那一隻）每隻挨這支箭 burstShare 倍的傷害；
+// 圈半徑 burstR，每多一張 +burstPer。比例固定、升級只加範圍（balance.md 第 4 條：炸開連目標一起打的卡不隨張數加傷害）。
 // 數箭數觸發：被圍住時一圈風刃反而打得最多。不做「一直跑不停才疊」（追風）：一停下來或被圍住就散掉，最需要火力的時候發揮不出來
-const WIND_ARROW = { every: 2, burstR: 60, burstShare: 0.5, color: '#4DD0E1', blades: 3, bladeArc: 2.2, bladeW: 7, life: 0.35, pipR: 2.6, pipGap: 8 };
+const WIND_ARROW = { every: 2, burstR: 60, burstPer: 15, burstShare: 1.5, color: '#4DD0E1', blades: 3, bladeArc: 2.2, bladeW: 7, life: 0.35, pipR: 2.6, pipGap: 8 };
+function windBurstR() { return WIND_ARROW.burstR + WIND_ARROW.burstPer * Math.max(0, bl('windArrow') - 1); }
 // 雷箭：移動中射的箭打中時跳到 chainR 內 chains 隻（每張多跳 1 隻），打 share 的傷害。
 // 原本是火、冰、雷輪流的「元素箭」：一張三個效果、升級三個數字一起長（docs/balance.md 第七節），火的傷害風勁已經在做，只留雷
 const THUNDER_ARROW = { chains: 1, chainR: 90, share: 0.5, color: '#FFF176' };
@@ -153,8 +155,8 @@ const MOON_FOLLOW = 1;
 
 Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
-    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, steps: [3, 6, 9, 12], desc: () => bl('windArrow') ? `疾風箭傷害再 +${pct(stepUp('windArrow'))}` : `移動中每 ${WIND_ARROW.every} 支箭射出一支會炸開的疾風箭（傷害 +${pct(stepUp('windArrow'))}）`,
-        totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，傷害 +${pct(blessVal('windArrow'))}` },
+    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, per: WIND_ARROW.burstPer, desc: b => bl('windArrow') ? `疾風箭炸開範圍 +${b.per}` : `移動中每 ${WIND_ARROW.every} 支箭射出疾風箭，打中炸開一圈風刃`,
+        totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，炸開半徑 ${windBurstR()}、圈裡每隻挨 ${WIND_ARROW.burstShare} 倍` },
     focusShot: { school: 'windrunner', name: '連中', max: 4, steps: [0.06, 0.12, 0.18, 0.24], desc: () => bl('focusShot') ? `每支插著的箭再 +${pct(stepUp('focusShot'))}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(stepUp('focusShot'))}（最多 ${FOCUS_MAX} 支）`,
         totalDesc: b => `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}（最多 ${FOCUS_MAX} 支）` },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
@@ -455,18 +457,18 @@ function fireArrow(x, y, target, run) {
     const e = elfState();
     const wind = run && bl('windArrow') > 0 && ++e.windN % WIND_ARROW.every === 0;
     const pierce = run && rareLv('windrunner') >= 1 ? Infinity : 0;
-    const dmg = heroStrike(ELF.bow.damage) * (wind ? 1 + blessVal('windArrow') : 1);
+    const dmg = heroStrike(ELF.bow.damage);
     const a = new Arrow(x, y, dir, target, dmg, pierce, run, run && bl('thunderArrow') > 0, bl('windBow') && run, run && bl('noReturn') ? BLESSINGS.noReturn.per : 0);
     a.wind = wind;
     gameState.visualEffects.push(a);
 }
-// 疾風箭炸開：幾道青色風刃繞著中心掃一圈，外面一圈風環；旁邊的怪挨一部分傷害
+// 疾風箭炸開：幾道青色風刃繞著中心掃一圈，外面一圈風環；圈裡的怪（連被射中的那隻）各挨一次
 function windBurst(m, dmg) {
-    const W = WIND_ARROW, x = m.pos.x, y = m.pos.y, rSq = W.burstR * W.burstR;
-    monsterGrid.forEachInRadius(m.pos, W.burstR, o => { if (o !== m && o.isAlive && distanceSq(o.pos, m.pos) <= rSq) o.takeDamage(dmg * W.burstShare); });
+    const W = WIND_ARROW, R = windBurstR(), x = m.pos.x, y = m.pos.y, rSq = R * R;
+    monsterGrid.forEachInRadius(m.pos, R, o => { if (o.isAlive && distanceSq(o.pos, m.pos) <= rSq) o.takeDamage(dmg * W.burstShare); });
     const a0 = Math.random() * Math.PI * 2;
-    for (let i = 0; i < W.blades; i++) addWorldFx({ kind: 'slash', x, y, r: W.burstR * 0.7, a: a0 + i * Math.PI * 2 / W.blades, arc: W.bladeArc, width: W.bladeW, color: W.color, life: W.life });
-    addWorldFx({ kind: 'ring', x, y, r0: W.burstR * 0.2, r1: W.burstR, width: 5, color: W.color, life: W.life });
+    for (let i = 0; i < W.blades; i++) addWorldFx({ kind: 'slash', x, y, r: R * 0.7, a: a0 + i * Math.PI * 2 / W.blades, arc: W.bladeArc, width: W.bladeW, color: W.color, life: W.life });
+    addWorldFx({ kind: 'ring', x, y, r0: R * 0.2, r1: R, width: 5, color: W.color, life: W.life });
 }
 
 // 箭：直線飛、碰到怪就打（可以穿透）；不用 Projectile 是因為要穿透、要記「是不是移動中射的」
