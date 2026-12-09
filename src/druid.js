@@ -1507,7 +1507,7 @@ class Beast extends SummonUnit {
             return;
         }
         if (this.config.type === 'Bear' && bl('bearCharge') && this.charge(dt)) return;
-        // 狼的本能：看到首領的預警就先跳出圈外，炸完再撲回去（同長槍兵）。動作看得到，不用寫在卡上（docs/balance.md 第七節第 11 條）。
+        // 狼的本能：看到首領的預警、地上的毒池與詛咒地面就先跳出圈外，炸完再撲回去（同長槍兵）。動作看得到，不用寫在卡上（docs/balance.md 第七節第 11 條）。
         // 不躲的話最後兩波首領的範圍招一下炸光整群狼，補一隻死一隻，點滿專心狼群打最終首領時場上一隻狼都沒有
         if (this.config.type === 'Wolf' && this.lick(dt)) return;
         if (this.config.type === 'Wolf') {
