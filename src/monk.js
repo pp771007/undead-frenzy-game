@@ -317,8 +317,9 @@ CLASSES.monk = {
     drawHeroOver: (ctx, p) => drawMonkOver(ctx, p),
     drawHero: (ctx, p) => drawMonkHud(ctx, p),
     drawWorld: (ctx) => drawMonkWorld(ctx),
-    saveExtra: () => ({ combo: monkState().combo }),
-    loadExtra: (data) => { monkState().combo = data.combo || 0; },
+    // 金鐘也要記：首領戰打完還原成進場前（core-design 第 10 條），reset() 會把金鐘清空
+    saveExtra: () => { const k = monkState(); return { combo: k.combo, bells: k.bells, bellMax: k.bellMax, bellGrow: k.bellGrow }; },
+    loadExtra: (data) => { const k = monkState(); k.combo = data.combo || 0; k.bells = data.bells || 0; k.bellMax = data.bellMax || 0; k.bellGrow = data.bellGrow || []; },
     achv: {
         win: '少林方丈', speed: ['腳踏實地', '健步如飛', '一日千里'],
         feats: [
@@ -339,7 +340,7 @@ CLASSES.monk = {
 // combo：目前連擊；stillT：站著不動、沒被打多久；zenT：入定了多久；charge：蓄了幾秒的氣（氣功）；bells：手上幾口金鐘；bellGrow：每口正在長回來的金鐘長了幾秒
 // fists：飛行中的拳影；flying：被打飛、還在飛的怪；images：殘影；dashes：衝回來的殘影；trail：主角走過的路（分身照著走）
 function newMonkState() {
-    return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellGrow: [], bellQiT: 0,
+    return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellMax: 0, bellGrow: [], bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
         fists: [], flying: [], points: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
@@ -749,10 +750,11 @@ function crushStack(m) {
     });
     introduceOnce('crushDrop', '千斤墜', '衝撞與羅漢陣打中的怪頭上疊秤砣，疊滿就砸下來', SCHOOLS.hardstyle.color, 'crushDrop');
 }
-// 金鐘罩：手上的金鐘擋下一次傷害；每口碎掉的各自計時，GOLD_BELL_REGROW 秒後長回來（照卡面「碎了 10 秒長回來」，不排隊）。新拿到的那口也從頭長
+// 金鐘罩：手上的金鐘擋下一次傷害；每口碎掉的各自計時，GOLD_BELL_REGROW 秒後長回來（照卡面，不排隊）
 function updateGoldBells(dt) {
     const k = monkState(), max = bl('goldBell');
-    while (k.bells + k.bellGrow.length < max) k.bellGrow.push(0);
+    // 剛選到這張（上限變多）：當場多一口，選了就看得到（卡面「身邊多 1 口」）
+    if (max > k.bellMax) { k.bells += max - k.bellMax; k.bellMax = max; }
     for (let i = 0; i < k.bellGrow.length; i++) k.bellGrow[i] += dt;
     const grown = k.bellGrow.filter(t => t >= GOLD_BELL_REGROW).length;
     if (grown) { k.bells += grown; k.bellGrow = k.bellGrow.filter(t => t < GOLD_BELL_REGROW); }

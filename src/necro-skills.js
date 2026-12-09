@@ -708,12 +708,15 @@ function boneWardSpot(p, i, n) {
         y: p.pos.y - p.imageHeight * BONE_WARD.lift + Math.sin(a) * BONE_WARD.orbit * BONE_WARD.squash,
     };
 }
+// 骨盾記在主角身上：首領戰打完會換一個新的主角，要照進場前的樣子還回去（core-design 第 10 條），不然碎掉的會當場補滿
+export function saveBoneWard() { const p = gameState.player; return { ward: p.ward || 0, wardMax: p.wardMax || 0, wardGrow: p.wardGrow || [] }; }
+export function loadBoneWard(data) { const p = gameState.player; p.ward = data.ward || 0; p.wardMax = data.wardMax || 0; p.wardGrow = data.wardGrow || []; }
 export function updateBoneWard(p, dt) {
     const max = bl('boneWard');
     if (!max) return;
     // 剛選到這張（上限變多）：當場多一團，選了就看得到
     if (max > (p.wardMax || 0)) { p.ward = (p.ward || 0) + max - (p.wardMax || 0); p.wardMax = max; }
-    // 每面碎掉的各自計時，BONE_WARD_REGROW 秒後長回來（照卡面「碎了 5 秒長回來」，不排隊）
+    // 每面碎掉的各自計時，BONE_WARD_REGROW 秒後長回來（照卡面，不排隊）
     const grow = p.wardGrow || (p.wardGrow = []);
     for (let i = 0; i < grow.length; i++) grow[i] += dt;
     while (grow.length && grow[0] >= BONE_WARD_REGROW) {
