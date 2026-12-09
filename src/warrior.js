@@ -233,8 +233,11 @@ const AQUILA = { radius: 140, hp: 0.3 };
 const REFLECT = { mult: 5, speed: 520, range: 380, width: 12 };
 
 // ---------- 長槍方陣：推進 ----------
-// 拒馬：刺中的怪被頂退的速度（第一層，之後每層 +knockPer）
-const BRACE = { knock: 220, knockPer: 70 };
+// 拒馬：長槍兵每刺中 every 下，在刺中的地方插一座拒馬（一根橫木、上面交叉釘著削尖的木樁），橫擋在刺的方向上，留 life 秒。
+// 碰到的怪（飛的不算）每 tick 秒挨一下，每秒是插下它的那個長槍兵攻擊的 dps 倍（每張多 dpsPer）。首領撞上照樣挨（第 16 條）
+// len：橫木多長；half：碰到要多近（離橫木的距離）；pop：插下去的那一下多快；fade：最後淡掉的那段
+const BRACE = { every: 5, life: 5, dps: 0.8, dpsPer: 0.4, tick: 0.25, len: 38, half: 8, pop: 0.15, fade: 0.5 };
+function braceDps() { return BRACE.dps + BRACE.dpsPer * Math.max(0, bl('spearBrace') - 1); }
 // 投槍：第一層每 every 秒、之後每層 ×(1 - everyStep)，朝刺不到、range 內最近的怪擲一根短槍（攻擊 × mult）
 // 長槍兵、弩手看到首領的預警就退到圈外多 DODGE_MARGIN 的地方
 const DODGE_MARGIN = 12;
@@ -303,8 +306,8 @@ Object.assign(BLESSINGS, {
     // 並肩的條件「身邊有幾個長槍兵」玩家自己掌控（docs/balance.md 第七節第 8 條）：長槍兵照陣型排在戰士前方幾十格內、不會自己跑遠，
     // 所以數的是「還活著幾個」；把兵帶進會被掃到的地方、或自己衝出陣型，減傷才會掉
     phalanxCover: { school: 'phalanx', name: '並肩', max: 4, per: 0.035, desc: b => bl('phalanxCover') ? `身邊每個長槍兵再讓受傷少 ${pct(b.per)}` : `你身邊每有 1 個長槍兵，你和身邊的長槍兵受傷少 ${pct(b.per)}` },
-    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.knockPer, desc: () => bl('spearBrace') ? '刺中的怪被頂得更遠' : '長槍兵刺中的怪被頂退',
-        totalDesc: () => '長槍兵刺中的怪被頂退' },
+    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.dpsPer, desc: b => bl('spearBrace') ? `拒馬多扎 ${pct(b.per)}` : `長槍每刺中 ${BRACE.every} 下插一座拒馬，碰到的怪受傷`,
+        totalDesc: () => `長槍每刺中 ${BRACE.every} 下插一座拒馬，每秒扎長槍兵攻擊的 ${pct(braceDps())}` },
     spearSweep: { school: 'phalanx', name: '掃槍', max: 4, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
     // 挺進：推進的節奏 —— 往前走時長槍出得快，停下來就回到原本的速度。長槍方陣的核心傷害（兵拿卡不會變壯）
     spearAdvance: { school: 'phalanx', name: '挺進', compound: true, max: 4, per: 0.35, desc: b => `你走動時，長槍兵出槍快 ${pct(b.per)}` },
@@ -363,7 +366,6 @@ function blockEvery() { return BLOCK.base - BLOCK.per * Math.max(0, bl('ironWall
 function throwEvery() { return THROW.every * (1 - THROW.everyStep) ** Math.max(0, bl('spearThrow') - 1); }
 function heavyChopMult() { return HEAVY_CHOP.mult + HEAVY_CHOP.multPer * Math.max(0, bl('heavyChop') - 1); }
 function warCryTime() { return WAR_CRY.base + BLESSINGS.warCry.per * Math.max(0, bl('warCry') - 1); }
-function braceKnock() { return BRACE.knock + BRACE.knockPer * Math.max(0, bl('spearBrace') - 1); }
 function swordDamage() { return heroStrike(WARRIOR.swingDamage); }
 
 // 戰士專屬成就的門檻
@@ -445,7 +447,7 @@ CLASSES.warrior = {
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
     drawHeroOver: (ctx, p) => drawIronHideFlash(ctx, p),
     drawWorld: (ctx) => drawWarriorWorld(ctx),
-    drawGround: (ctx) => drawTars(ctx),
+    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); },
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
@@ -489,7 +491,7 @@ CLASSES.warrior = {
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], feared: [], tars: [], tarN: 0 };
+        shots: [], feared: [], tars: [], tarN: 0, braces: [], braceN: 0 };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -626,6 +628,7 @@ function warriorUpdate(dt) {
     if (bl('ballista')) { w.ballistaT -= dt; if (w.ballistaT <= 0 && fireBallista(p, w)) w.ballistaT = BALLISTA.every; }
     updateShots(dt);
     updateTars(dt);
+    updateBraces(dt);
     updateFeared();
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
@@ -989,7 +992,7 @@ class Soldier extends SummonUnit {
             let reachEnd = t.pos;
             if (c.type === 'Shieldman' && bl('shieldEdge')) this.edgeSweep(t, this.attack * SHIELD_EDGE.share);
             if (c.type === 'Spearman') {
-                if (bl('spearBrace')) shove(t, t.pos.x - this.pos.x, t.pos.y - this.pos.y, braceKnock());
+                if (bl('spearBrace') && ++warState().braceN % BRACE.every === 0) plantBrace(t.pos, Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x) + Math.PI / 2, this.attack * braceDps());
                 const pierce = bl('spearSweep');
                 if (pierce > 0) {
                     // 掃槍：順著刺的方向再串起後面的怪
@@ -1600,6 +1603,66 @@ class HeavyChopEffect extends TimedEffect {
     }
 }
 // 爆裂箭：在 pos 炸開，圈裡的怪各挨 dmg
+// 拒馬：插一座（a 是橫木的方向）、每 tick 扎碰到的怪
+function plantBrace(pos, a, dps) {
+    warState().braces.push({ x: pos.x, y: pos.y, a, dps, life: BRACE.life, tickT: BRACE.tick });
+    if (inView(pos)) spawnParticles(pos.x, pos.y + 4, BRACE_DUST, 6, 50, 0.3, 2.5);
+    introduceOnce('spearBrace', '拒馬', '長槍兵刺著刺著插下拒馬：撞上來的怪被木樁扎傷', BRACE_TIP, 'spearBrace');
+}
+function updateBraces(dt) {
+    const w = warState(), L = BRACE.len / 2;
+    for (let i = w.braces.length - 1; i >= 0; i--) {
+        const b = w.braces[i];
+        b.life -= dt;
+        if (b.life <= 0) { w.braces.splice(i, 1); continue; }
+        b.tickT -= dt;
+        if (b.tickT > 0) continue;
+        b.tickT = BRACE.tick;
+        const ux = Math.cos(b.a), uy = Math.sin(b.a), dmg = b.dps * BRACE.tick;
+        monsterGrid.forEachInRadius(b, L + BRACE.half + BRACE_SEARCH_PAD, m => {
+            if (!m.isAlive || m.flying || m.config?.flying) return;
+            const dx = m.pos.x - b.x, dy = m.pos.y - b.y, along = Math.max(-L, Math.min(L, dx * ux + dy * uy));
+            const ex = dx - ux * along, ey = dy - uy * along, reach = BRACE.half + m.radius;
+            if (ex * ex + ey * ey > reach * reach) return;
+            m.takeDamage(dmg);
+            if (inView(m.pos) && Math.random() < BRACE_SPLINTER_CHANCE) spawnParticles(m.pos.x, m.pos.y, BRACE_TIP, 2, 40, 0.25, 2);
+        });
+    }
+}
+// 拒馬：一根粗橫木（深色描邊、上緣一道亮面），三組削尖的木樁交叉釘在上面，尖端是削開露出的淺色木頭；插下去時從大變回原本大小、揚一點土，最後一段淡掉
+// BRACE_SEARCH_PAD：格子多搜多遠（夠涵蓋最胖的怪）
+const BRACE_WOOD = '#8a7556', BRACE_LOG = '#5f4b35', BRACE_SHINE = '#b39b74', BRACE_TIP = '#f3e6c8', BRACE_DUST = '#a1937c', BRACE_SPLINTER_CHANCE = 0.3, BRACE_SEARCH_PAD = 30;
+function drawBraces(ctx) {
+    const w = warState();
+    if (!w.braces.length) return;
+    const L = BRACE.len / 2;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const b of w.braces) {
+        if (!inView(b)) continue;
+        const age = BRACE.life - b.life, s = 1 + 0.4 * Math.max(0, 1 - age / BRACE.pop);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, b.life / BRACE.fade);
+        ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.scale(s, s);
+        // 木樁：每組兩根交叉成 X，往上斜（俯視時看得到兩端的尖）
+        for (const x of [-L * 0.62, 0, L * 0.62]) {
+            for (const d of [-1, 1]) {
+                const x0 = x - d * 5, y0 = 7, x1 = x + d * 6, y1 = -11;
+                ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+                ctx.strokeStyle = BRACE_WOOD; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+                // 削尖的那一截
+                const tx = x0 + (x1 - x0) * 0.75, ty = y0 + (y1 - y0) * 0.75;
+                ctx.strokeStyle = BRACE_TIP; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x1, y1); ctx.stroke();
+            }
+        }
+        // 橫木
+        ctx.fillStyle = BRACE_LOG; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-L, -3.5, L * 2, 7, 3.5); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = BRACE_SHINE; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-L + 3, -1.5); ctx.lineTo(L - 3, -1.5); ctx.stroke();
+        ctx.restore();
+    }
+    ctx.restore();
+}
 // 瀝青箭：灑一灘、每 tick 把踩在裡面的怪拖慢
 function dropTar(pos) {
     const w = warState();
