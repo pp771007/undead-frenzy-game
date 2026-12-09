@@ -113,7 +113,7 @@ const BOOMER_TRAIL_FX = { alpha: 0.85, edge0: 3, edge1: 8, core0: 1.2, core1: 4.
 function boomerOut() { return BOOMER.out + BOOMER.outPer * Math.max(0, bl('boomerArrow') - 1); }
 // 風痕（卡）：你移動時每 drop 秒在腳下留一個風點，風點撐 time 秒（每多一張多 per 秒）；
 // 每 tick 秒，碰到風痕（任一風點 hit 內）的怪被割一下（弓的基本傷害 × share，一隻一次）。換掉「風勁」（移動中射的箭傷害 +%）
-const WIND_TRAIL = { time: 1.5, per: 0.5, drop: 0.08, hit: 18, tick: 0.5, share: 0.6, color: '#B2EBF2', edge: '#4DD0E1' };
+const WIND_TRAIL = { time: 1.5, per: 0.5, drop: 0.08, hit: 24, tick: 0.5, share: 0.6, color: '#B2EBF2', edge: '#4DD0E1' };
 function windTrailTime() { return WIND_TRAIL.time + Math.max(0, bl('windTrail') - 1) * WIND_TRAIL.per; }
 // 腳底抹油：移動中射的箭打倒怪時移速加成撐幾秒
 // 連珠箭：多射的箭從主角兩側錯開 spread 出手，同一隻怪連中好幾支時看得出是好幾支
@@ -268,7 +268,8 @@ function fullMoonTime() { return FULL_MOON.time + FULL_MOON.timePer * Math.max(0
 function moonSpears() { return MOON.spears + blessVal('silverGlow'); }
 function hawkDiveTime() { return HAWK_DIVE.time + HAWK_DIVE.per * Math.max(0, bl('hawkDive') - 1); }
 function deerCount() { return DEER_CALL.deer + DEER_CALL.per * Math.max(0, bl('deerCall') - 1); }
-const MOONBEAM_WIDTH = 40, MOONBEAM_LENGTH = 900, MOONBEAM_DAMAGE = 90;
+// 月光箭：光帶半寬 MOONBEAM_HALF（畫的光暈就是這麼寬，怪的中心在光帶裡才挨），長 MOONBEAM_LENGTH
+const MOONBEAM_HALF = 40, MOONBEAM_LENGTH = 900, MOONBEAM_DAMAGE = 90, MOONBEAM_CORE = 0.25;
 const STAMPEDE_WIDTH = 70, STAMPEDE_SPEED = 420, STAMPEDE_DAMAGE = 40;
 const ELF_ACHV = { backKills: 10000, movingWave: 5, rainKills: 100 };
 
@@ -427,8 +428,8 @@ function updateWindTrail(e, p, moving, dt) {
     if ((e.trailTick -= dt) > 0 || !tr.length) return;
     e.trailTick = W.tick;
     const hit = new Set(), dmg = heroStrike(ELF.bow.damage) * W.share;
-    for (const o of tr) monsterGrid.forEachTouching(o, W.hit, m => {
-        if (hit.has(m) || !m.isAlive || isFlying(m) || distanceSq(m.pos, o) > (W.hit + m.radius) ** 2) return;
+    for (const o of tr) monsterGrid.forEachInRadius(o, W.hit, m => {
+        if (hit.has(m) || !m.isAlive || isFlying(m)) return;
         hit.add(m);
         m.takeDamage(dmg);
         if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, W.color, 2, 50, 0.25, 1.5);
@@ -443,8 +444,8 @@ function drawWindTrail(ctx, e) {
     for (let i = 1; i < tr.length; i++) {
         const a = tr[i - 1], b = tr[i], k = Math.min(1, b.t / b.life);
         if (!inView(b)) continue;
-        // 風帶寬度就是割得到的範圍（hit 的兩倍），越舊越窄
-        const w = W.hit * 2 * (0.35 + 0.65 * k);
+        // 風帶寬度就是割得到的範圍（hit 的兩倍，怪的中心在帶子裡才割到），越舊越淡；不變窄 —— 舊的那段照樣割得到
+        const w = W.hit * 2;
         ctx.globalAlpha = 0.45 * k;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
         ctx.strokeStyle = W.edge; ctx.lineWidth = w; ctx.stroke();
@@ -1638,7 +1639,7 @@ function moonBeam(o) {
         for (const m of gameState.monsters) {
             if (!m.isAlive) continue;
             const dx = m.pos.x - o.x, dy = m.pos.y - o.y, along = dx * ux + dy * uy;
-            if (along > 0 && along < MOONBEAM_LENGTH && Math.abs(dx * -uy + dy * ux) < MOONBEAM_WIDTH) n++;
+            if (along > 0 && along < MOONBEAM_LENGTH && Math.abs(dx * -uy + dy * ux) < MOONBEAM_HALF) n++;
         }
         if (n > bestN) { bestN = n; best = { ux, uy }; }
     }
@@ -1647,7 +1648,7 @@ function moonBeam(o) {
     for (const m of gameState.monsters) {
         if (!m.isAlive) continue;
         const dx = m.pos.x - o.x, dy = m.pos.y - o.y, along = dx * best.ux + dy * best.uy;
-        if (along > 0 && along < MOONBEAM_LENGTH && Math.abs(dx * -best.uy + dy * best.ux) < MOONBEAM_WIDTH + m.radius) m.takeDamage(dmg);
+        if (along > 0 && along < MOONBEAM_LENGTH && Math.abs(dx * -best.uy + dy * best.ux) < MOONBEAM_HALF) m.takeDamage(dmg);
     }
     e.beams.push({ x: o.x, y: o.y, ux: best.ux, uy: best.uy, life: 0.5 });
     addShake(3);
@@ -1957,9 +1958,9 @@ function drawElfWorld(ctx) {
         const k = b.life / MOONBEAM_LIFE, x1 = b.x + b.ux * MOONBEAM_LENGTH, y1 = b.y + b.uy * MOONBEAM_LENGTH;
         ctx.save();
         ctx.lineCap = 'round';
-        ctx.globalAlpha = k * 0.6; ctx.strokeStyle = MOON_RIM; ctx.lineWidth = MOONBEAM_WIDTH * (0.6 + 0.4 * k);
+        ctx.globalAlpha = k * 0.6; ctx.strokeStyle = MOON_RIM; ctx.lineWidth = MOONBEAM_HALF * 2;
         ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.globalAlpha = k; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = MOONBEAM_WIDTH * 0.25;
+        ctx.globalAlpha = k; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = MOONBEAM_HALF * 2 * MOONBEAM_CORE;
         ctx.stroke();
         ctx.restore();
     }
