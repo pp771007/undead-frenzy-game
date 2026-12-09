@@ -155,8 +155,11 @@ const SPLIT_DART = { split: 2, mult: 0.7, range: 160 };
 // 鏈子幾乎永遠是鬆的（量過：三張抖鏈整個第 2 大波一次都沒抖），「越長越痛」變成玩家管不到的條件
 // 拉得比鏈長遠：小怪被拖著走（主角的位置只有玩家能動，動的是怪）；首領釘不住也拖不動，超過鏈長 snap 倍就拉斷收回
 // damage 的份量：拉直的鏈子掃過去，第 1 大波的小怪兩下倒；之後靠多幾條鏈、抖鏈、收鐮跟上怪的血量
-// width：鏈子的半寬（鏈環 LINK.rx 加描邊；拉直時的光也畫這麼寬），碰到鏈子的怪挨掃
-const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 10, hookMult: 1.5, width: 6, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
+// 鐵鏈：一節節橢圓環，平放的和側立的輪流（側立的畫成一條短粗線），沿著一條往下垂的弧線排；sag 是垂多深。
+// 鏈環沿著鏈子轉，垂直鏈子那一邊的半寬 = ry＋描邊 outline 的一半；側立的那節線寬 side
+const LINK = { gap: 9, rx: 5, ry: 2.8, outline: 3.6, side: 4.5 };
+// width：鏈子的半寬，從鏈環算（拉直時的光也畫這麼寬），碰到鏈子的怪挨掃
+const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 10, hookMult: 1.5, width: LINK.ry + LINK.outline / 2, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
 // 奪命鐮（傳說）：甩出鐮刀時先繞刺客轉一整圈（time 秒），圈裡的怪各挨一刀 mult 倍
 const REAPER = { time: 0.35, mult: 3 };
 // 抖鏈：鐵鏈拉到 taut 成以上時每 every 秒抖一下，一道波從手上沿著鏈子衝到鐮刀（speed），碰到鏈子的怪挨 per 倍（每張多 per 倍，
@@ -1893,8 +1896,6 @@ function drawCut(ctx, c) {
     }
     ctx.restore();
 }
-// 鐵鏈：一節節橢圓環，平放的和側立的輪流（側立的畫成一條短粗線），沿著一條往下垂的弧線排；sag 是垂多深
-const LINK = { gap: 9, rx: 5, ry: 2.8 };
 // 鐵鏈的形狀：手到鐮刀一條往下垂 sag 的二次曲線（畫法和掃鏈的判定共用）
 function chainCurve(x0, y0, x1, y1, sag) {
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + sag;
@@ -1921,12 +1922,12 @@ function drawChain(ctx, x0, y0, x1, y1, sag, glow = 0) {
         ctx.save();
         ctx.translate(q.x, q.y); ctx.rotate(a);
         if (i % 2) {
-            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = LINK.side; ctx.lineCap = 'round';
             ctx.beginPath(); ctx.moveTo(-LINK.rx, 0); ctx.lineTo(LINK.rx, 0); ctx.stroke();
             ctx.strokeStyle = '#90A4AE'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(-LINK.rx + 1, 0); ctx.lineTo(LINK.rx - 1, 0); ctx.stroke();
         } else {
-            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.6;
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = LINK.outline;
             ctx.beginPath(); ctx.ellipse(0, 0, LINK.rx, LINK.ry, 0, 0, Math.PI * 2); ctx.stroke();
             ctx.strokeStyle = glow > 0.5 ? '#ECEFF1' : '#B0BEC5'; ctx.lineWidth = 1.6;
             ctx.stroke();
