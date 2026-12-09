@@ -345,11 +345,10 @@ export const ICON_BODIES = {
         + placeAt(32, 2, 90, greatswordL(52))
         + duoStroke('M14 22 L20 30 M50 22 L44 30 M10 36 L18 40 M54 36 L46 40', '#ffe0b2', 2.5)
         + `${[[12, 46, 3.4], [54, 45, 3], [20, 42, 2.2], [46, 41, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`,
-    // 劍痕：一隻怪身上刻著一道發亮的橘金斜十字刀口，四道光刃從刀口往外射（快炸開了），左下一截大劍劍尖剛劃過去
-    rageScar: foe(36, 36, 0.85)
-        + [0, 90, 180, 270].map(d => { const a = (d + 45) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return `<path d="M${(34 - s * 4.5).toFixed(1)} ${(32 + c * 4.5).toFixed(1)} L${(34 + c * 30).toFixed(1)} ${(32 + s * 30).toFixed(1)} L${(34 + s * 4.5).toFixed(1)} ${(32 - c * 4.5).toFixed(1)} Z" fill="#ffd600" stroke-width="2"/>`; }).join('')
-        + `<circle cx="34" cy="32" r="13" fill="#ffe0b2" stroke="none" opacity="0.8"/>`
-        + [0, 90].map(d => `<path d="M16 32 L34 27 L52 32 L34 37 Z" transform="rotate(${45 + d} 34 32)" fill="#ffab40" stroke-width="2.2"/><path d="M21 32 L47 32" transform="rotate(${45 + d} 34 32)" stroke="#ffd600" stroke-width="1.6"/>`).join('')
+    // 劍痕：一隻怪身上被大劍砍出兩道交叉的彎刀口（X），刀口裡透出白亮的光、迸出幾點火星（快炸開了），左下一截大劍劍尖剛劃過去
+    rageScar: foe(36, 38, 0.85)
+        + [[14, 14, 58, 52], [56, 16, 18, 56]].map(([x1, y1, x2, y2]) => gashIcon(x1, y1, x2, y2)).join('')
+        + `${[[12, 22, 2.4], [60, 44, 2.2], [52, 10, 2], [22, 60, 1.8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffd600" stroke-width="1.4"/>`).join('')}`
         + placeAt(2, 62, -20, greatswordL(24)),
     // 傳說
     // 鷹旗：羅馬軍團的金鷹旗 —— 展翅金鷹、月桂環、藍色銘牌
@@ -1548,6 +1547,13 @@ function arrowHeadAt(x, y, deg, len = 9, half = 6) {
     return `M${x.toFixed(1)} ${y.toFixed(1)} L${p(len, -half)} L${p(len, half)} Z`;
 }
 // 爪痕：一道兩頭尖、中間寬、微微彎的白色刮痕
+// 劍痕的彎刀口：中間寬兩頭尖的彎月形（橘色、深色描邊），中間沿弧一道白亮的芯（跟遊戲裡 warrior.js 的 drawGash 同一個長相）
+function gashIcon(x1, y1, x2, y2, w = 4.2, bend = 3.6) {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
+    const c = (k) => `${(mx + nx * k).toFixed(1)} ${(my + ny * k).toFixed(1)}`, at = (t) => `${(x1 + dx * t).toFixed(1)} ${(y1 + dy * t).toFixed(1)}`;
+    return `<path d="M${x1} ${y1} Q${c(2 * (bend + w))} ${x2} ${y2} Q${c(2 * (bend - w))} ${x1} ${y1} Z" fill="#ffab40" stroke-width="2.2"/>`
+        + `<path d="M${at(0.12)} Q${c(2 * bend)} ${at(0.88)}" stroke="#fff3c4" stroke-width="2.4"/>`;
+}
 function clawSlash(x1, y1, x2, y2, w = 3.2) {
     const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
     const c = (k) => `${(mx + nx * k).toFixed(1)} ${(my + ny * k).toFixed(1)}`;

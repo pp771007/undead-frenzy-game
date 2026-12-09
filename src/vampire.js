@@ -213,8 +213,8 @@ Object.assign(BLESSINGS, {
     longNight: { school: 'night', name: '長夜', max: 4, per: 0.15, desc: b => bl('longNight') ? `每打倒一隻怪天亮再晚 ${b.per} 秒` : `入夜後你每親手打倒一隻怪，天亮晚 ${b.per} 秒`,
         totalDesc: () => `入夜後你每親手打倒一隻怪，天亮晚 ${blessVal('longNight').toFixed(2)} 秒` },
     nightHowl: { school: 'night', name: '狼嚎', max: 4, per: NIGHT_HOWL.everyStep,
-        desc: b => bl('nightHowl') ? `狼嚎快 ${b.per} 秒` : `入夜後每 ${NIGHT_HOWL.every} 秒嚎一聲，在怪之間連跳 ${NIGHT_HOWL.jumps} 隻`,
-        totalDesc: () => `入夜後每 ${nightHowlEvery()} 秒嚎一聲，連跳 ${NIGHT_HOWL.jumps} 隻，夜裡各挨 ${Math.round(NIGHT_HOWL.damage * VAMPIRE.nightMult)}` },
+        desc: b => bl('nightHowl') ? `狼嚎快 ${b.per} 秒` : `入夜後每 ${NIGHT_HOWL.every} 秒嚎一聲，在怪之間連跳 ${NIGHT_HOWL.jumps} 下`,
+        totalDesc: () => `入夜後每 ${nightHowlEvery()} 秒嚎一聲，連跳 ${NIGHT_HOWL.jumps} 下，夜裡每下 ${Math.round(NIGHT_HOWL.damage * VAMPIRE.nightMult)}` },
     moonCall: { school: 'night', name: '月引', max: 4, per: 0.1, desc: b => `血月冷卻 -${pct(b.per)}` },
     dracula: { school: 'kin', name: '德古拉', legendary: true, max: 1, per: 0.5, desc: () => '打倒的首領會站起來成為你的眷屬' },
     undyingThrall: { school: 'kin', name: '不滅眷屬', legendary: true, max: 1, per: UNDYING_THRALL_CHANCE, desc: b => `眷屬倒下時，${pct(b.per)} 機率再站起來一次` },
@@ -487,7 +487,7 @@ function vampBite(p, dt) {
         if (fx) { fx.init(p.pos, m.pos); gameState.visualEffects.push(fx); }
     }
 }
-// 狼嚎：嚎聲先打最近的怪（照樣打最近的），再一隻跳一隻；單挑首領時就打首領那一下。附近沒有怪就等到有再嚎
+// 狼嚎：嚎聲先打最近的怪（照樣打最近的），再一隻跳一隻，一共 jumps 下（跳的規則見 updateHowlChains）。附近沒有怪就等到有再嚎
 function nightHowl(p) {
     const t = monsterGrid.nearestShared(p.pos, NIGHT_HOWL.reach);
     if (!t || !t.isAlive) return false;

@@ -113,12 +113,11 @@ const BULLDOZE = { reach: 10, reachPer: 6, push: 260, damage: 55, every: 0.25, m
 // 金鐘罩：碎掉的金鐘幾秒長回一口（數字只看卡自己，見 docs/balance.md 第七節）。6 秒時亂選拿一張就有一口一直在的鐘（亂選有金鐘的 12 局贏 7 局）
 const GOLD_BELL_REGROW = 10;
 // 千斤墜：衝撞或羅漢陣每打中一隻，那隻頭上疊一塊秤砣；疊滿 stacks 塊（之後每張少疊 1 塊）整疊砸下，那一隻挨主角一拳的 mult 倍，重新疊。
-// 不用暈（舊的千斤墜）：只有控制，單挑首領是空卡（第 16 條）。不用「停下腳步往下一墜」：硬功是一路走進怪群，
-// 機器人專心硬功三局，一局怪海 630 秒只停 25～30 次（_scratch/probe_stopdrop.txt），停下不是這一派會做的事。
+// 不用暈（舊的千斤墜）：只有控制，單挑首領是空卡（第 16 條）。不用「停下腳步往下一墜」：硬功的走法是走進怪群
+// （docs/characters.md「硬功（走進怪群）」），停下不是這一派會做的事。
 // 不做打中後震開一圈（崩拳是拳影打中震開一圈）、主角身邊一圈（震腳）：第 5 條。單挑首領時首領頭上照樣疊（第 16 條）
 // 外觀：頭上每一塊是一個小石秤砣（w×h，一塊比一塊往上疊 gap）；砸下時一個大秤砣（big 倍）從 drop 高處落下（fall 秒）、落地塵土和裂痕（time 秒）
-const CRUSH = { stacks: 5, mult: 8, w: 9, h: 6, gap: 5, lift: 8, big: 2.6, drop: 90, fall: 0.12, time: 0.5, cracks: 6, crack: 18 };
-const CRUSH_MIN_STACKS = 2;
+const CRUSH = { stacks: 5, mult: 8, w: 14, h: 9, gap: 8, lift: 6, big: 2.4, drop: 90, fall: 0.12, time: 0.5, cracks: 6, crack: 22 };
 // 借力：近身打中主角的怪被震飛（knock），挨 base 倍的拳（之後每層 +1 倍）
 const COUNTER = { base: 2, knock: 320, reach: 60 };
 // 傳說「不壞金身」：倒下時化成金身幾秒無敵，站起來回幾成血；金身的顏色
@@ -343,7 +342,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
-        fists: [], flying: [], points: [], crushed: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
+        fists: [], flying: [], points: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
@@ -372,7 +371,7 @@ function imageInterval() { return IMAGE.interval; }
 function chaseEvery() { return CHASE.every - CHASE.everyStep * Math.max(0, bl('shadowChase') - 1); }
 function dashWidth() { return IMAGE_DASH.width + IMAGE_DASH.widthPer * Math.max(0, bl('imageDash') - 1); }
 function bulldozeReach() { return BULLDOZE.reach + BULLDOZE.reachPer * Math.max(0, bl('bulldoze') - 1); }
-function crushStacks() { return Math.max(CRUSH_MIN_STACKS, CRUSH.stacks - Math.max(0, bl('crushDrop') - 1)); }
+function crushStacks() { return CRUSH.stacks - Math.max(0, bl('crushDrop') - 1); }
 function counterMult() { return COUNTER.base + Math.max(0, bl('counter') - 1); }
 function chargeMax() { return CHARGE.max + blessVal('zenCharge'); }
 function qiDamage() { return QI.damage; }
@@ -406,6 +405,9 @@ function monkUpdate(dt) {
     updateClones(dt, p);
     updateBulldoze(p, moving);
     updateStomp(p);
+    // 頭上掛東西的清單在這裡收（不在畫面函式裡收：自動遊玩快轉時不畫畫面，死掉的怪會一直留在清單裡）
+    if (k.points.length) k.points = k.points.filter(m => m.isAlive && m.pointedUntil > worldTime);
+    for (const m of k.crushed) if (!m.isAlive || !m.crushN) k.crushed.delete(m);
     updateQiWaves(dt);
     updateQiWisps(dt, p);
     k.lastX = p.pos.x; k.lastY = p.pos.y;
@@ -734,8 +736,7 @@ function updateStomp(p) {
 // 千斤墜：疊一塊；疊滿就砸（大秤砣落地那一刻才打）
 function crushStack(m) {
     if (!bl('crushDrop')) return;
-    const k = monkState();
-    if (!m.crushN) k.crushed.push(m);
+    monkState().crushed.add(m);
     m.crushN = (m.crushN || 0) + 1;
     if (m.crushN < crushStacks()) return;
     m.crushN = 0;
@@ -1133,22 +1134,25 @@ class StompEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 一塊石秤砣（上窄下寬的梯形、中間一道箍、左邊一道亮面、頂上提把），底邊中點在 (x, y)，寬 w 高 h
+// 一塊石秤砣（上窄下寬的梯形、中間一道箍、左邊一道亮面、頂上提把），底邊中點在 (x, y)，寬 w 高 h。
+// WEIGHT 的數字都是寬或高的比例：top 頂邊半寬、handle 提把半寬、handleH 提把高、band 箍的半寬與高度、shine 亮面的上下兩點、line* 線寬
 const CRUSH_STONE = '#78909C', CRUSH_BAND = '#546E7A', CRUSH_LIGHT = '#CFD8DC';
+const WEIGHT = { top: 0.34, handle: 0.22, handleH: 1.5, band: 0.42, bandY: 0.5, shine: [[0.24, 0.82], [0.33, 0.2]], lineOut: 0.09, lineBand: 0.08, lineShine: 0.06, minOut: 1.2, minBand: 1, minShine: 0.8 };
 function drawWeight(ctx, x, y, w, h) {
-    ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = Math.max(1.2, w * 0.09);
-    ctx.beginPath(); ctx.moveTo(x - w * 0.22, y - h); ctx.bezierCurveTo(x - w * 0.22, y - h * 1.5, x + w * 0.22, y - h * 1.5, x + w * 0.22, y - h); ctx.stroke();
+    const S = WEIGHT;
+    ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = Math.max(S.minOut, w * S.lineOut);
+    ctx.beginPath(); ctx.moveTo(x - w * S.handle, y - h); ctx.bezierCurveTo(x - w * S.handle, y - h * S.handleH, x + w * S.handle, y - h * S.handleH, x + w * S.handle, y - h); ctx.stroke();
     ctx.fillStyle = CRUSH_STONE;
-    ctx.beginPath(); ctx.moveTo(x - w * 0.34, y - h); ctx.lineTo(x + w * 0.34, y - h); ctx.lineTo(x + w * 0.5, y); ctx.lineTo(x - w * 0.5, y); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = CRUSH_BAND; ctx.lineWidth = Math.max(1, w * 0.08);
-    ctx.beginPath(); ctx.moveTo(x - w * 0.42, y - h * 0.5); ctx.lineTo(x + w * 0.42, y - h * 0.5); ctx.stroke();
-    ctx.strokeStyle = CRUSH_LIGHT; ctx.lineWidth = Math.max(0.8, w * 0.06);
-    ctx.beginPath(); ctx.moveTo(x - w * 0.24, y - h * 0.82); ctx.lineTo(x - w * 0.33, y - h * 0.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - w * S.top, y - h); ctx.lineTo(x + w * S.top, y - h); ctx.lineTo(x + w * 0.5, y); ctx.lineTo(x - w * 0.5, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = CRUSH_BAND; ctx.lineWidth = Math.max(S.minBand, w * S.lineBand);
+    ctx.beginPath(); ctx.moveTo(x - w * S.band, y - h * S.bandY); ctx.lineTo(x + w * S.band, y - h * S.bandY); ctx.stroke();
+    ctx.strokeStyle = CRUSH_LIGHT; ctx.lineWidth = Math.max(S.minShine, w * S.lineShine);
+    const [[ax, ay], [bx, by]] = S.shine;
+    ctx.beginPath(); ctx.moveTo(x - w * ax, y - h * ay); ctx.lineTo(x - w * bx, y - h * by); ctx.stroke();
 }
 // 頭上疊著的秤砣：一塊一塊往上疊，看得出還差幾塊
 function drawCrushStacks(ctx, k) {
-    if (!k.crushed.length) return;
-    k.crushed = k.crushed.filter(m => m.isAlive && m.crushN > 0);
+    if (!k.crushed.size) return;
     ctx.save();
     for (const m of k.crushed) {
         if (!inView(m.pos)) continue;
@@ -1157,15 +1161,20 @@ function drawCrushStacks(ctx, k) {
     }
     ctx.restore();
 }
-// 千斤墜砸下：一個大秤砣從頭頂高處直直落到那隻怪身上（落下時拖三道速度線），落地噴塵土、地面裂開，秤砣留著淡掉
+// 千斤墜砸下：一個大秤砣從頭頂高處直直落到那隻怪身上（落下時拖三道速度線），落地噴塵土、地面裂開，秤砣留著淡掉。
+// CRUSH_FX：裂痕從大秤砣寬的 crackFrom 處往外裂、crackGrow 倍速長滿、在一半處折 crackBendX/Y；
+// 塵土兩團從寬的 dustFrom 往外噴 dustSpread、往上 dustRise、半徑是高的 dustR→+dustGrow；速度線在 ±streakX 寬、從高的 streakTop 往上拖 drop 的 streakLen
+const CRUSH_FX = { crackFrom: 0.4, crackGrow: 5, crackBendX: 3, crackBendY: 1.5, crackLine: 3.4, crackInner: 1.5, crackLenMin: 0.6, crackLenRand: 0.6, crackJitter: 0.6,
+    dustFrom: 0.5, dustSpread: 0.6, dustRise: 6, dustY: 0.2, dustR: 0.35, dustGrow: 0.4, dustAlpha: 0.8, streakX: 0.3, streakTop: 1.6, streakLen: 0.35, streakLine: 2 };
 class CrushDropEffect extends TimedEffect {
     constructor(m) {
         super({ x: m.pos.x, y: m.pos.y }, CRUSH.time);
         this.m = m;
-        this.cracks = Array.from({ length: CRUSH.cracks }, (_, i) => ({ a: (i + Math.random() * 0.6) * Math.PI * 2 / CRUSH.cracks, len: CRUSH.crack * (0.6 + Math.random() * 0.6) }));
+        const F = CRUSH_FX;
+        this.cracks = Array.from({ length: CRUSH.cracks }, (_, i) => ({ a: (i + Math.random() * F.crackJitter) * Math.PI * 2 / CRUSH.cracks, len: CRUSH.crack * (F.crackLenMin + Math.random() * F.crackLenRand) }));
     }
     draw(ctx) {
-        const C = CRUSH, el = this.duration - this.life, fallK = Math.min(1, el / C.fall), landed = el >= C.fall;
+        const C = CRUSH, F = CRUSH_FX, el = this.duration - this.life, fallK = Math.min(1, el / C.fall), landed = el >= C.fall;
         const t = landed ? (el - C.fall) / (this.duration - C.fall) : 0;
         if (this.m.isAlive && !landed) { this.pos.x = this.m.pos.x; this.pos.y = this.m.pos.y; }
         const { x, y } = this.pos, w = C.w * C.big, h = C.h * C.big;
@@ -1174,23 +1183,23 @@ class CrushDropEffect extends TimedEffect {
         if (landed) {
             // 裂痕：從落點往外裂，折一下
             ctx.globalAlpha = Math.min(1, (1 - t) * 2);
-            for (const [c, lw] of [[SHAPE_OUTLINE, 3.4], [STOMP_DUST, 1.5]]) {
+            for (const [c, lw] of [[SHAPE_OUTLINE, F.crackLine], [STOMP_DUST, F.crackInner]]) {
                 ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath();
                 for (const k of this.cracks) {
-                    const l = k.len * Math.min(1, t * 5), cx = Math.cos(k.a), cy = Math.sin(k.a) * STOMP_FLAT;
-                    ctx.moveTo(x + cx * w * 0.4, y + cy * w * 0.4); ctx.lineTo(x + cx * (w * 0.4 + l * 0.5) + cy * 3, y + cy * (w * 0.4 + l * 0.5) - cx * 1.5); ctx.lineTo(x + cx * (w * 0.4 + l), y + cy * (w * 0.4 + l));
+                    const l = k.len * Math.min(1, t * F.crackGrow), cx = Math.cos(k.a), cy = Math.sin(k.a) * STOMP_FLAT, r0 = w * F.crackFrom;
+                    ctx.moveTo(x + cx * r0, y + cy * r0); ctx.lineTo(x + cx * (r0 + l * 0.5) + cy * F.crackBendX, y + cy * (r0 + l * 0.5) - cx * F.crackBendY); ctx.lineTo(x + cx * (r0 + l), y + cy * (r0 + l));
                 }
                 ctx.stroke();
             }
             // 塵土：兩團往左右噴
-            ctx.globalAlpha = 0.8 * (1 - t); ctx.fillStyle = STOMP_DUST;
-            for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(x + s * w * (0.5 + t * 0.6), y - h * 0.2 - t * 6, h * (0.35 + 0.4 * t), 0, Math.PI * 2); ctx.fill(); }
+            ctx.globalAlpha = F.dustAlpha * (1 - t); ctx.fillStyle = STOMP_DUST;
+            for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(x + s * w * (F.dustFrom + t * F.dustSpread), y - h * F.dustY - t * F.dustRise, h * (F.dustR + F.dustGrow * t), 0, Math.PI * 2); ctx.fill(); }
         }
         const sy = y - C.drop * (1 - fallK * fallK);
         ctx.globalAlpha = landed ? 1 - t : 1;
         if (!landed) {
-            ctx.strokeStyle = CRUSH_LIGHT; ctx.lineWidth = 2;
-            ctx.beginPath(); for (const dx of [-w * 0.3, 0, w * 0.3]) { ctx.moveTo(x + dx, sy - h * 1.6); ctx.lineTo(x + dx, sy - h * 1.6 - C.drop * 0.35); } ctx.stroke();
+            ctx.strokeStyle = CRUSH_LIGHT; ctx.lineWidth = F.streakLine;
+            ctx.beginPath(); for (const dx of [-w * F.streakX, 0, w * F.streakX]) { ctx.moveTo(x + dx, sy - h * F.streakTop); ctx.lineTo(x + dx, sy - h * F.streakTop - C.drop * F.streakLen); } ctx.stroke();
         }
         drawWeight(ctx, x, sy, w, h);
         ctx.restore();
@@ -2040,7 +2049,6 @@ const POINT_GOLD = '#FFD54F', POINT_CORE = '#FFF8E1', POINT_LINE = 'rgba(255, 21
 const POINT_SPOTS = [-0.45, -0.05, 0.35], POINT_R = 0.3, POINT_MIN_R = 3.5;
 function drawPressurePoints(ctx, k) {
     if (!k.points.length) return;
-    k.points = k.points.filter(m => m.isAlive && m.pointedUntil > worldTime);
     ctx.save();
     ctx.lineCap = 'round';
     for (const m of k.points) {

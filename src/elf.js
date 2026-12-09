@@ -133,12 +133,11 @@ const MOON = { radius: 72, follow: 0.5, apart: 14, tick: 0.25, burn: 8, spearEve
 const MOON_RETURN = { per: 1, flash: 0.35, size: 13 };
 // 滿月：每 every 秒滿月 time 秒（每張多 timePer），圈大 scale 倍、灼燒 ×mult
 const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5 };
-// 潮汐：站在圈裡每 every 秒湧出一道浪，圈裡每一隻挨 damage、往外推（初速 push，之後每張 +pushStep；摩擦停下，推開的距離約初速 ÷ 摩擦）。
+// 潮汐：站在圈裡每 every 秒湧出一道浪，圈裡每一隻挨 damage、往外推（初速 push，之後每張 +pushPer）。
 // 只推不打的話單挑首領是空卡（首領不吃擊退，第 16 條「只有控制的卡要另有作用」）；傷害跟月光矛一樣是月光自己的固定數字。
-// 升級加推遠的距離，不加頻率：推得遠是月光站著打的保命手段，升級改成加頻率（推開固定約 30）時專心月光同種子 4/8 → 2/8，倒在第 5 段怪海的多了兩局
-const TIDE = { every: 4, push: 420, pushStep: 240, damage: 60, time: 0.5 };
-function tidePush() { return TIDE.push + TIDE.pushStep * Math.max(0, bl('tide') - 1); }
-function tideDistance(v) { return Math.round(v / CONFIG.nova.knockbackFriction); }
+// 卡面不寫推開幾格：怪被推的同時還在往主角走，實際退多遠看怪的走速，寫一個距離就是程式沒發生的數字（第 11 條）
+const TIDE = { every: 4, push: 240, pushPer: 0.25, damage: 60, time: 0.5 };
+function tidePush() { return TIDE.push * (1 + TIDE.pushPer * Math.max(0, bl('tide') - 1)); }
 // 星落：站在圈裡時每秒落幾顆星（星落張數），落在圈裡的怪身上（圈裡沒怪就圈外最近的），炸開 r，月光矛的 mult 倍
 const STARFALL = { r: 36, mult: 1.5 };
 // 追月（傳說）：月光圈跟得跟你一樣快，等於一直罩著你
@@ -180,8 +179,8 @@ Object.assign(BLESSINGS, {
     // ---- 月光 ----
     fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒，月光圈大一半`,
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
-    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushStep, totalDesc: () => `站在圈裡時，每 ${TIDE.every} 秒湧浪，圈裡的怪各挨 ${TIDE.damage}、推開約 ${tideDistance(tidePush())}`,
-        desc: b => bl('tide') ? `浪推遠 +${tideDistance(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧浪，圈裡的怪挨打、被推開` },
+    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, totalDesc: () => `站在圈裡時，每 ${TIDE.every} 秒湧浪，圈裡的怪各挨 ${TIDE.damage}、被推開（推力 +${pct(tidePush() / TIDE.push - 1)}）`,
+        desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧浪，圈裡的怪挨打、被推開` },
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 4], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 4], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡或最近的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${blessVal('starfall')} 顆星` },
