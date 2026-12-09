@@ -860,7 +860,6 @@ class Soldier extends SummonUnit {
     computeStats() {
         super.computeStats();
         // SummonUnit 的建構子會先算一次數值，那時還沒設 vet
-        const type = this.config.type;
         const v = (1 + (this.vet || 0) * WARRIOR.vetBonus) * (bl('spartans') ? BLESSINGS.spartans.per : 1);
         this.maxHealth = Math.round(this.maxHealth * v);
         this.attack *= v;

@@ -7,7 +7,7 @@
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { inView, spriteCache, spriteOnce } from './view.js';
-import { distanceSq, normalizeVector } from './util.js';
+import { distanceSq, formatNumberK, normalizeVector } from './util.js';
 import { monsterGrid } from './spatial.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
@@ -354,7 +354,7 @@ function comboMult() {
 // fist：這幾下是外功的拳打中（拳、打飛的怪撞到的、龍拳）。易筋經只數這種：卡面寫「拳每打中」，
 // 硬功震腳、輕功殘影、氣功波、祭壇送的連擊都不算（docs/balance.md 第七節第 11、20 條）
 function addCombo(n, fist = false) {
-    const k = monkState(), before = k.combo;
+    const k = monkState();
     k.combo += n;
     k.bestCombo = Math.max(k.bestCombo, k.combo);
     if (bl('sutra') && fist) { k.sutraHits += n; if (k.sutraHits >= SUTRA.every) { k.sutraHits -= SUTRA.every; runSutra(gameState.player); } }
