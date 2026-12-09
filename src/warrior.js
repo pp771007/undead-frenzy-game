@@ -212,6 +212,8 @@ const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 
 const BLOCK = { base: 4, per: 1 };
 // 擲盾：沒有怪在手邊（搆不到目標）的盾兵每 every 秒把盾擲向 range（每張多 rangePer）內最近的怪，飛到那裡再飛回盾兵手上；
 // 去程、回程碰到的怪各挨一次 盾兵攻擊 × share（比例固定、升級只加多遠，balance.md 第 4 條）。hit：轉著的盾（drawScutum × scale）的半徑，畫的就是打的
+// 盾從盾兵手上的高度擲出、飛回同一個高度（腳底往上 SHIELD_HAND_LIFT）
+const SHIELD_HAND_LIFT = 4;
 const SHIELD_THROW = { every: 3, range: 150, rangePer: 40, share: 1.2, speed: 460, scale: 1.1, hit: 12, spin: 14, trail: 6, trailAlpha: 0.3 };
 function shieldThrowRange() { return SHIELD_THROW.range + SHIELD_THROW.rangePer * Math.max(0, bl('shieldThrow') - 1); }
 // 盾刃：盾兵每一下之後順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪，含打中的那隻（各吃那一下的 share）
@@ -1001,7 +1003,7 @@ class Soldier extends SummonUnit {
         if (!m || !m.isAlive || m.stealthed) return;
         this.shieldThrowT = SHIELD_THROW.every;
         this.shieldOut = true;
-        warState().flyShields.push({ x: this.pos.x, y: this.pos.y - 4, tx: m.pos.x, ty: m.pos.y, back: false, hit: new Set(), owner: this,
+        warState().flyShields.push({ x: this.pos.x, y: this.pos.y - SHIELD_HAND_LIFT, tx: m.pos.x, ty: m.pos.y, back: false, hit: new Set(), owner: this,
             dmg: this.attack * SHIELD_THROW.share, spin: 0, trail: [] });
     }
     // 方陣突擊：往陣型面向衝一段，撞到的怪挨打、被撞飛（每隻只撞一次）
@@ -1206,7 +1208,7 @@ function drawShots() {
 function updateFlyShields(dt) {
     const w = warState(), S = SHIELD_THROW;
     for (const f of w.flyShields) {
-        const o = f.owner, gx = f.back ? (o.isAlive ? o.pos.x : f.tx) : f.tx, gy = f.back ? (o.isAlive ? o.pos.y - 4 : f.ty) : f.ty;
+        const o = f.owner, gx = f.back ? (o.isAlive ? o.pos.x : f.tx) : f.tx, gy = f.back ? (o.isAlive ? o.pos.y - SHIELD_HAND_LIFT : f.ty) : f.ty;
         const dx = gx - f.x, dy = gy - f.y, d = Math.hypot(dx, dy) || 1, step = Math.min(d, S.speed * dt), ux = dx / d, uy = dy / d, x0 = f.x, y0 = f.y;
         f.x += ux * step; f.y += uy * step; f.spin += S.spin * dt;
         f.trail.push({ x: f.x, y: f.y }); if (f.trail.length > S.trail) f.trail.shift();
@@ -1514,7 +1516,6 @@ function drawTestudoRoof(ctx) {
     }
     ctx.restore();
 }
-// 尖刺盾：盾兵身前的盾面上長出一圈鐵刺（朝陣型面向）
 // 方陣突擊中的長槍兵：長槍放平朝前，槍尖拖一道白光
 function drawDashingSpears(ctx) {
     for (const s of gameState.summons) {

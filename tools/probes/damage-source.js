@@ -19,7 +19,7 @@
         const S = P[st] || (P[st] = { t0: worldTime, t1: worldTime, by: {}, kills: 0 });
         S.t1 = worldTime;
         // 第 0 行是 Error、第 1 行是這個包裝；往下跳過怪自己覆寫的 takeDamage（小偷、鑽地蟲在 foes.js 先經過自己的再呼叫 super），
-        // 才是真正打它的那一段。兵的 takeDamage（尖刺盾在裡面把傷害反彈回去）不跳，記成反彈
+        // 才是真正打它的那一段。兵的 takeDamage（有反彈傷害的兵在裡面把傷害打回去）不跳，記成反彈
         const lines = new Error().stack.split('\n');
         let at = 2;
         while (/\.takeDamage\b.*src\/(foes|monsters|bosses)\.js/.test(lines[at] || '')) at++;
