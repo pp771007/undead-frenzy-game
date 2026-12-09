@@ -142,6 +142,20 @@ function acorn(x, y, s, rot = 0) {
         + `<path d="M-7.5 -0.5 C-7.5 -7.5 7.5 -7.5 7.5 -0.5 Z" fill="#5d4037" stroke-width="2.2"/><path d="M-4.5 -3 L4.5 -3" stroke="#8d6e63" stroke-width="1.2"/>`
         + `<path d="M0 -6 C0 -9 2 -11 4 -11" stroke-width="2.4"/><path d="M2 -9 Q8 -13 10 -7 Q6 -6 2 -9 Z" fill="#7cb342" stroke-width="1.8"/></g>`;
 }
+// 飛葉（聖林）的橡葉：邊緣 4 個圓圓的裂片、下半邊暗一階、中脈與側脈、葉柄（同戰鬥中 druid.js 的 getBladeLeafSprite）
+function bladeLeaf(x, y, len, rot) {
+    const half = len * 0.28, N = 40, x0 = -len / 2, edge = t => half * Math.pow(Math.sin(Math.PI * t), 0.75) * (0.72 + 0.28 * Math.abs(Math.cos(4 * Math.PI * t)));
+    const top = Array.from({ length: N + 1 }, (_, i) => `${(x0 + len * i / N).toFixed(1)} ${(-edge(i / N)).toFixed(1)}`);
+    const bot = Array.from({ length: N + 1 }, (_, i) => `${(x0 + len * (N - i) / N).toFixed(1)} ${edge((N - i) / N).toFixed(1)}`);
+    const d = `M${top.join(' L')} L${bot.join(' L')} Z`;
+    const veins = [0.125, 0.375, 0.625, 0.875].map(t => { const vx = x0 + len * t * 0.92, e = edge(t) * 0.7; return `M${vx.toFixed(1)} 0 L${(vx + e * 0.8).toFixed(1)} ${(-e).toFixed(1)} M${vx.toFixed(1)} 0 L${(vx + e * 0.8).toFixed(1)} ${e.toFixed(1)}`; }).join(' ');
+    return `<g transform="translate(${x} ${y}) rotate(${rot})">`
+        + `<path d="M${(x0 - 5).toFixed(1)} 1 L${x0 + 1} 0" stroke-width="4"/><path d="M${(x0 - 5).toFixed(1)} 1 L${x0 + 1} 0" stroke="#6d4c41" stroke-width="1.8"/>`
+        + `<path d="${d}" fill="#7cb342" stroke-width="2.4"/>`
+        + `<clipPath id="bladeLeafLow"><rect x="${x0}" y="0" width="${len}" height="${half}"/></clipPath><path d="${d}" fill="#558b2f" stroke="none" clip-path="url(#bladeLeafLow)"/><path d="${d}" fill="none" stroke-width="2.4"/>`
+        + `<path d="M${x0 + 1} 0 L${(len / 2 - 2).toFixed(1)} 0 ${veins}" stroke="#dcedc8" stroke-width="1.3"/>`
+        + `<ellipse cx="${(x0 + len * 0.4).toFixed(1)}" cy="${(-half * 0.45).toFixed(1)}" rx="${(len * 0.11).toFixed(1)}" ry="${(half * 0.16).toFixed(1)}" fill="#fff" opacity="0.5" stroke="none"/></g>`;
+}
 // 荊棘種子（德魯伊的普攻）：一顆帶米白彎刺的橄欖綠種球。橡樹掉的是橡實（acorn），兩個不要混用
 function burrAt(x, y, s) {
     const spikes = Array.from({ length: 10 }, (_, i) => {
@@ -459,10 +473,11 @@ export const ICON_BODIES = {
         + `<path d="M4 8 Q14 8 18 36 Q28 6 40 36" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/>`
         + `<path d="${starPath(18, 36, 7, 3, 6)}" fill="#dcedc8" stroke-width="1.8"/>` + `<path d="${starPath(40, 36, 7, 3, 6)}" fill="#dcedc8" stroke-width="1.8"/>`
         + `<path d="M40 36 Q48 14 56 22" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/>` + burrAt(54, 20, 0.75),
-    // 祭司（聖林）：捧著火與麥穗主持節氣的祭司
-    festPower: `<path d="M20 60 L24 26 L40 26 L44 60 Z" fill="#eceff1"/><path d="M24 26 C24 16 40 16 40 26" fill="#eceff1"/><circle cx="32" cy="14" r="8" fill="#ffe0b2"/>
-        <path d="M12 8 L20 20 M52 8 L44 20" stroke="#ffd54f" stroke-width="3"/><path d="M16 40 L8 30" stroke-width="4"/><path d="M8 30 C4 24 10 20 12 24" fill="#9ccc65" stroke-width="2.5"/>
-        <path d="M44 38 L56 34" stroke-width="4"/><path d="M56 30 C60 30 60 38 56 38" stroke="#ffd54f" stroke-width="3"/>`,
+    // 飛葉（聖林）：左上角的橡樹冠甩出一片轉著的橡葉（葉脈、鋸齒邊），斜斜割穿兩隻怪，身後拖兩片淡掉的殘影
+    leafBlade: `<path d="M2 4 L40 33 L33 40 Z" fill="#e6ee9c" stroke="none" opacity="0.8"/><path d="M2 4 L38 35 L35 38 Z" fill="#fff" stroke="none"/>`
+        + foe(17, 22, 0.5) + `<path d="${starPath(21, 18, 7, 2.8, 6)}" fill="#fff3c4" stroke-width="1.6"/>`
+        + foe(55, 57, 0.34)
+        + bladeLeaf(41, 41, 36, 45),
     // 傳說
     goldenSickle: `<path d="M44 14 C26 8 10 22 14 40 C20 28 32 22 46 24 Z" fill="#ffd54f"/><path d="M44 14 C26 8 10 22 14 40" stroke-width="3"/><path d="M46 24 L54 52" stroke-width="5"/><path d="M46 24 L54 52" stroke="#8d6e63" stroke-width="2.5"/>
         ${[[28, 46], [34, 52], [24, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#f1f8e9" stroke-width="2"/>`).join('')}<path d="M20 50 C24 44 30 42 36 44" stroke="#7cb342" stroke-width="3"/>${shine(26, 18, 4, 2)}`,
