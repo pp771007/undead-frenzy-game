@@ -1498,6 +1498,36 @@ Object.assign(ICON_BODIES, {
         + `<path d="M30 36 L34 36 L34 50 L30 50 Z" fill="#ffca28"/><path d="M20 56 C20 50 44 50 44 56 Z" fill="#ffca28"/>`
         + `<path d="M48 14 C52 18 52 22 50 24 C48 26 46 24 47 21 C47 19 49 18 48 14 Z" fill="#7c4dff" stroke-width="1.8"/>${shine(22, 18, 3, 1.6)}`,
     // ---- 吸血鬼（vampire.js）的流派卡 ----
+    // 血影：左邊一個半透明、虛線描邊的吸血鬼剪影站在一圈血爆裡，頭上三顆血滴（還剩幾炸）；本人在右邊往外走，中間兩道速度線
+    bmEcho: `<ellipse cx="22" cy="56" rx="20" ry="7" fill="#311b92" fill-opacity="0.5" stroke="none"/>`
+        + `<ellipse cx="22" cy="56" rx="20" ry="7" stroke-width="6.5"/><ellipse cx="22" cy="56" rx="20" ry="7" stroke="#7c4dff" stroke-width="3.2"/>`
+        + vampCapeAt(22, 36, 1.1, '#b388ff', true)
+        + [[13, 9], [22, 6], [31, 9]].map(([x, y]) => `<path d="M${x} ${y - 5} Q${x + 3.6} ${y} ${x} ${y + 3.2} Q${x - 3.6} ${y} ${x} ${y - 5} Z" fill="#d1c4e9" stroke-width="1.8"/>`).join('')
+        + duoStroke('M38 30 L44 30 M37 41 L43 41', '#d1c4e9', 2)
+        + vampCapeAt(53, 38, 0.72, '#4527a0'),
+    // 撲殺：淡紫的眷屬（跟饗宴、嗜血同一隻）從左下沿著一道虛線弧跳到半空，右下的小怪身上三道爪痕、腳下一圈塵土
+    kinPounce: `<ellipse cx="46" cy="58" rx="16" ry="4.5" stroke="#ce93d8" stroke-width="2.4"/>`
+        + foe(46, 46, 0.52)
+        + clawSlash(50, 34, 60, 46, 2.4) + clawSlash(47, 38, 57, 50, 2.4) + clawSlash(44, 42, 54, 54, 2.4)
+        + `<path d="M3 62 Q5 34 14 28" stroke="#ce93d8" stroke-width="2.6" stroke-dasharray="3 3.5"/>`
+        + `<g transform="rotate(22 22 20)">${ghostAt(22, 20, 0.56, '#ce93d8')}</g>`
+        + duoStroke('M31 30 L36 34 M28 35 L32 39', '#f3e5f5', 2),
+    // 放血：一隻蝙蝠從右上咬住大小怪，咬痕兩個小洞，紫色的血順著往下流、在下面滴成三滴（越下面越大）
+    batBleed: foe(30, 30, 0.76, '#cfd8dc')
+        + `<circle cx="37" cy="24" r="2.2" fill="${ICON_OUTLINE}" stroke="#7c4dff" stroke-width="1.4"/><circle cx="43" cy="27" r="2.2" fill="${ICON_OUTLINE}" stroke="#7c4dff" stroke-width="1.4"/>`
+        + duoStroke('M37 27 C37 32 38 36 37 41 M43 30 C43 34 44 37 43 40', '#9575cd', 2.2)
+        + [[20, 50, 0.7, '#d1c4e9'], [33, 56, 1, '#9575cd'], [45, 49, 0.8, '#7c4dff']].map(([x, y, s, c]) => `<path d="M${x} ${y - 6 * s} Q${x + 4.4 * s} ${y + 1} ${x} ${y + 4 * s} Q${x - 4.4 * s} ${y + 1} ${x} ${y - 6 * s} Z" fill="${c}" stroke-width="2"/>`).join('')
+        + shine(32, 56, 1.2, 2.2, 20)
+        + `<g transform="rotate(-25 51 15)">${batAt(51, 15, 0.72)}</g>`,
+    // 影噬：左上一彎淺月，左下吸血鬼本人，腳下的影子沿地面拉長到右邊，前端化成一副張開的狼顎咬住小怪
+    nightShade: `<path d="M15 3 C8 3 3 8 3 15 C3 22 8 27 15 27 C11 24 9 20 9 15 C9 10 11 6 15 3 Z" fill="#fff3c4" stroke-width="2.4"/>`
+        + `<path d="M8 61 C20 63 33 58 42 51 L44 45 C35 50 22 55 9 56 Z" fill="#311b92" stroke-width="2.4"/>`
+        + `<path d="M15 58 C24 58 32 55 38 51" stroke="#b39ddb" stroke-width="1.6" stroke-dasharray="2.5 3"/>`
+        + foe(52, 40, 0.44)
+        + `<path d="M38 47 Q45 30 62 27 L57 36 Q49 38 44 49 Z" fill="#1a0f3d" stroke-width="2.4"/>`
+        + `<path d="M38 51 Q48 62 63 59 L57 53 Q50 52 44 49 Z" fill="#1a0f3d" stroke-width="2.4"/>`
+        + `<path d="M48 37.5 L50.5 44 L52.5 36.5 Z M55 35 L56.5 40.5 L58.5 34.5 Z M48 54 L50.5 48.5 L52.5 55 Z M55 56 L56.5 51 L58.5 56.5 Z" fill="#ede7f6" stroke-width="1.2"/>`
+        + vampCapeAt(15, 40, 0.62, '#4527a0'),
     // 血債：左下一大滴夜紫的血，一條血色鏈子拉到右上鎖住一隻怪
     bmDebt: foe(50, 24, 0.56, '#cfd8dc') + chainCurve(21, 34, 24, 10, 42, 22, 8, '#b388ff')
         + `<path d="M17 26 C23 35 27 41 27 48 C27 55 22 60 17 60 C12 60 7 55 7 48 C7 41 11 35 17 26 Z" fill="#7c4dff" stroke-width="2.8"/>${shine(13, 46, 2.8, 1.8)}`,
@@ -1606,6 +1636,16 @@ function deerHead() {
 }
 // 吸血鬼的飛刃（月牙形，凸的那邊朝 +x）
 function nightBladeL() { return '<path d="M-4 -13 C9 -9 13 5 3 13 C5 4 1 -6 -4 -13 Z" fill="#7c4dff" stroke-width="2.4"/><path d="M1 -9 C7 -5 9 2 6 8" stroke="#ede7f6" stroke-width="1.5"/>'; }
+// 吸血鬼本人：高領披風＋白臉、美人尖、金眼，(x, y) 是身體中間（腳在 y + 22s）。ghost 是血影：半透明、虛線描邊
+function vampCapeAt(x, y, s, fill, ghost = false) {
+    const dash = ghost ? ' stroke-dasharray="4 3"' : '', op = ghost ? ' fill-opacity="0.65"' : '', w = (3 / s).toFixed(1);
+    return `<g transform="translate(${x} ${y}) scale(${s})">`
+        + `<path d="M0 -6 C-7 -6 -10 -2 -11 6 L-15 22 L-7 18 L0 22 L7 18 L15 22 L11 6 C10 -2 7 -6 0 -6 Z" fill="${fill}" stroke-width="${w}"${dash}${op}/>`
+        + `<path d="M-5 -7 L-13 -18 L-9 -2 Z M5 -7 L13 -18 L9 -2 Z" fill="${fill}" stroke-width="${(2.4 / s).toFixed(1)}"${dash}${op}/>`
+        + `<circle cx="0" cy="-12" r="6.5" fill="${ghost ? fill : '#ede7f6'}" stroke-width="${w}"${dash}${op}/>`
+        + `<path d="M-6.2 -14 C-4 -19.5 4 -19.5 6.2 -14 L0 -11.5 Z" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<circle cx="-2.5" cy="-10.5" r="1.4" fill="#ffd54f" stroke="none"/><circle cx="2.5" cy="-10.5" r="1.4" fill="#ffd54f" stroke="none"/></g>`;
+}
 function batAt(x, y, s, fill = '#4527a0') {
     return `<g transform="translate(${x} ${y}) scale(${s})"><path d="${BAT_SHAPE}" fill="${fill}" stroke-width="${(2.8 / s).toFixed(1)}"/>`
         + `<circle cx="-3" cy="-2" r="1.7" fill="#ffd54f" stroke="none"/><circle cx="3" cy="-2" r="1.7" fill="#ffd54f" stroke="none"/></g>`;

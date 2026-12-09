@@ -28,7 +28,7 @@ import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearne
 import { META_SUMMON_HP, classMeta, heroHpScale, heroStrike, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
-import { getGlowSprite } from './sprites.js';
+import { getGlowSprite, getSprite } from './sprites.js';
 
 const VAMPIRE = {
     baseHealth: 90,
@@ -119,10 +119,19 @@ const MOONWOLF_RANGE = 62, MOONWOLF_ARC = Math.PI * 0.75, MOONWOLF_EVERY = 0.55,
 const BURST_CHAIN = { radius: 0.5, mult: 0.5 };
 // 血沼：血爆在腳下留一灘，time 秒（每張多 per 秒）、範圍是血爆的 radius 倍；踩在上面的怪每 tick 秒受血爆 share 倍的傷害
 const BLOOD_POOL = { time: 1.5, per: 0.5, radius: 0.6, share: 0.25, tick: 0.5 };
+// 血影（卡）：血爆之後原地留下一個血影（你的紫色剪影），每 gap 秒在那裡再炸一次真的血爆（burstAt：血印、血債、回流、血崩照樣吃），
+// 一共炸卡上那幾次（每張多一次），傷害是那一發血爆的 share 倍。血影不跟你走：衝過怪群時身後一路炸，站著不動就是同一群挨好幾次。
+// 外觀：剪影 alpha 透明、越接近下一炸越亮（pulse），腳下一圈 ring 寬的橢圓照下一炸的倒數填滿，頭上幾顆小血滴是還剩幾炸；最後一炸完 fade 秒淡掉
+const BLOOD_ECHO = { gap: 0.8, share: 0.35, tint: '#7C4DFF', tintStrength: 0.75, alpha: 0.4, pulse: 0.35, fade: 0.3, ring: 15, ringY: 0.42, dot: 2.6, dotGap: 7 };
 // 血湧：被打到時有機率立刻血爆一次（不花血）；兩次之間至少隔 cd 秒，被一群怪圍著咬才不會每格都炸
 const BLOOD_SURGE_CD = 0.6;
 // 眷屬：饗宴（打倒怪你回幾成血）、嗜血（打倒怪自己回幾成血）、殉主（倒下時炸開，傷害是攻擊的幾倍、範圍）
 const KIN_FEAST = 0.004, KIN_THIRST = 0.25, KIN_BURST = { mult: 1.5, radius: 55 };
+// 撲殺（卡）：每隻眷屬每 every 秒（每張快 everyStep 秒）撲向 reach 內最近的怪：time 秒拋一道高 hop 的弧跳過去，
+// 落地撕開身邊 radius 一圈，每隻挨牠攻擊的 mult 倍（算牠打的：饗宴、嗜血、血疫照樣認）。眷屬的近戰一次只打一隻，撲殺是牠們自己清一小群的手段；
+// 遠程、巫醫變的也會撲（撲完照原本的打法）。附近沒怪就隔 retry 秒再找
+const KIN_POUNCE = { every: 5, everyStep: 0.6, reach: 150, time: 0.32, hop: 26, radius: 42, mult: 2, retry: 0.3, claw: '#F3E5F5', dust: '#CE93D8' };
+function kinPounceEvery() { return KIN_POUNCE.every - KIN_POUNCE.everyStep * Math.max(0, bl('kinPounce') - 1); }
 const THIRST_COLOR = '#A5D6A7';
 // 蝙蝠：超音波（每咬 every 口尖叫一聲，每張少咬 per 口（4 張是 3 口）；radius 內每一隻挨那隻蝙蝠一口的 mult 倍，咬的那隻也算 —— 單挑首領時才不是空卡）、血霧（倒下時化成的霧多大、慢多少、留幾秒、每張多幾秒）、
 // 分裂（傳說：每咬幾口分出一隻、小蝙蝠活幾秒）、血線（咬一口畫一道線回到你身上的機率：四五十隻一起畫會糊成一片）
@@ -130,6 +139,11 @@ const BAT_SONIC = { every: 6, per: 1, radius: 45, mult: 1, spark: '#EDE7F6' };
 // 超音波的外觀：三圈音波從 r0 長到 radius（打到的範圍：碰到圈的怪），第 i 圈晚 lag、速度 speed 倍（1 是整個特效的時間長滿）
 const SONIC_FX = { time: 0.4, r0: 8, speed: 1.6, lag: 0.18, alpha: 0.95 };
 const BAT_MIST = { radius: 38, slow: 0.35, time: 1, per: 0.75, tick: 0.1, hold: 0.25 };
+// 放血（卡）：蝙蝠每咬一口，那隻怪多一層流血（time 秒，每張多 per 秒）；每一層每秒扣那一口的 share 倍，每 tick 秒結算一次。
+// 被一群蝙蝠圍著咬的怪層數疊得很快；單挑首領時整群蝙蝠都咬牠，層數最多。
+// 外觀：怪身上往下滴夜紫的血，層數越多滴得越密（畫最多 drops 滴：只是畫面，流血本身不設上限），每滴 fall 秒落到腳下
+const BAT_BLEED = { time: 2, per: 1, share: 0.25, tick: 0.25, drops: 6, fall: 0.7, size: 3.2, color: '#9575CD', light: '#D1C4E9' };
+function batBleedTime() { return BAT_BLEED.time + BAT_BLEED.per * Math.max(0, bl('batBleed') - 1); }
 const BAT_SPLIT = { every: 8, life: 8, scale: 0.72 };
 const BAT_THREAD_CHANCE = 0.2;
 // 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜後每 every 秒嚎一聲（每張快 everyStep 秒），嚎聲先打 reach 內最近的怪，
@@ -141,6 +155,10 @@ const NIGHT_HOWL = { every: 4, everyStep: 0.5, reach: 200, hop: 130, jumps: 5, d
     head: 0.5, face: 30, cueRise: 14, cueTime: 0.7, echo: 0.4, waves: 3, amp: 5, ringPad: 10, samples: 16,
     ringFrom: 0.6, ringGrow: 0.6, outline: 5, line: 2.2 };
 let howlChains = [];
+// 影噬（卡）：入夜後每 every 秒，你的影子沿著地面撲向 reach 內最近的幾隻怪（卡上的張數，一張一隻），time 秒伸過去、咬下去的那一刻扣 damage
+// （吃夜裡和血月的倍率，算你親手打的：長夜認）。撕咬要貼身、狼嚎在怪之間跳；影噬是夜裡你的影子變長，咬得到撕咬碰不到的那一圈。
+// 外觀：腳下一道深紫的影子往那隻怪拉長（根部寬 w、越往前越細），前端張開一副狼顎（jaw 大），伸到之後合上
+const NIGHT_SHADE = { every: 1, reach: 160, damage: 150, time: 0.3, hold: 0.12, w: 10, jaw: 16, body: 'rgba(49, 27, 146, 0.82)', edge: '#B39DDB', fang: '#EDE7F6' };
 // 倒下的眷屬記幾隻（喚回時從最近倒下的開始）
 const FALLEN_KEEP = 60;
 // 撕咬吸血寫在撕咬卡上（VW_BITE_LEECH，加在飛刃吸血上面）：月夜要貼著怪打，後期史萊姆堆裡每秒掉的血比飛刃吸回來的多
@@ -168,7 +186,7 @@ const RES_REBORN_HP = 0.5;
 // 伯爵夫人：溢出轉最大血量的上限（基礎血量的幾倍）
 const COUNTESS_MAX = 2;
 
-// ---------- 四個流派：各 5 種 20 張（blessings.js 的 schoolShape），一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：各 6 種 30 張（blessings.js 的 schoolShape），一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 // 血魔法＝站在怪堆裡掉血換傷害；眷屬＝這局遇到什麼怪就帶什麼兵；蝠群＝一大群吸血的小兵；月夜＝等天黑、天黑就是你的
 Object.assign(SCHOOLS, {
     bloodmagic: { name: '血魔法', icon: 'bloodmagic', color: '#B388FF', rareFx: [{ name: '血崩', desc: '血爆炸死的怪原地再炸開一圈，一圈接一圈' }] },
@@ -177,45 +195,57 @@ Object.assign(SCHOOLS, {
     night: { name: '月夜', icon: 'moon', color: '#B39DDB', rareFx: [{ name: '永生', desc: '每局可以從棺木復活一次' }] },
 });
 Object.assign(BLESSINGS, {
-    bmMark: { school: 'bloodmagic', name: '血印', max: 4, per: 0.5, desc: b => bl('bmMark') ? `血印炸開的傷害再多血爆的 ${pct(b.per)}` : `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(b.per)} 的傷害）`,
+    bmMark: { school: 'bloodmagic', name: '血印', max: 5, per: 0.5, desc: b => bl('bmMark') ? `血印炸開的傷害再多血爆的 ${pct(b.per)}` : `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(b.per)} 的傷害）`,
         totalDesc: () => `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(blessVal('bmMark'))} 的傷害）` },
-    bmLeech: { school: 'bloodmagic', name: '回流', max: 4, per: 0.05, desc: b => `血爆傷害的 ${pct(b.per)} 回到你身上` },
-    bmDebt: { school: 'bloodmagic', name: '血債', max: 4, per: BLOOD_DEBT.per,
+    bmLeech: { school: 'bloodmagic', name: '回流', max: 5, per: 0.05, desc: b => `血爆傷害的 ${pct(b.per)} 回到你身上` },
+    bmDebt: { school: 'bloodmagic', name: '血債', max: 5, per: BLOOD_DEBT.per,
         desc: b => bl('bmDebt') ? `每掉 1% 血多扣 ${b.per}` : `血爆打中的怪背上血債，你每掉 1% 血，牠們平分扣 ${b.per}`,
         totalDesc: () => `你每掉 1% 血，背血債的怪平分扣 ${blessVal('bmDebt')}` },
-    bmPool: { school: 'bloodmagic', name: '血沼', max: 4, per: BLOOD_POOL.per,
+    bmPool: { school: 'bloodmagic', name: '血沼', max: 5, per: BLOOD_POOL.per,
         desc: b => bl('bmPool') ? `血沼多留 ${b.per} 秒` : `血爆在腳下留一灘血沼 ${BLOOD_POOL.time} 秒，踩在上面的怪每秒受血爆 ${pct(BLOOD_POOL.share / BLOOD_POOL.tick)} 的傷害`,
         totalDesc: () => `血爆在腳下留一灘血沼 ${bloodPoolTime()} 秒` },
-    bmSurge: { school: 'bloodmagic', name: '血湧', max: 4, per: 0.1, desc: b => `被打到時 ${pct(b.per)} 機率立刻血爆一次（不花血）` },
-    kinPlague: { school: 'kin', name: '血疫', max: 4, per: KIN_PLAGUE.per, desc: b => bl('kinPlague') ? `血疫站起來的怪多撐 ${b.per} 秒` : `眷屬打倒的怪站起來幫你打 ${KIN_PLAGUE.time} 秒（不佔上限）`,
+    bmSurge: { school: 'bloodmagic', name: '血湧', max: 5, per: 0.1, desc: b => `被打到時 ${pct(b.per)} 機率立刻血爆一次（不花血）` },
+    bmEcho: { school: 'bloodmagic', name: '血影', max: 5, per: 1, desc: b => bl('bmEcho') ? `血影多炸 ${b.per} 次` : `血爆後原地留下血影，再炸 ${b.per} 次（${pct(BLOOD_ECHO.share)} 傷害）`,
+        totalDesc: () => `血爆後原地留下血影，再炸 ${bl('bmEcho')} 次（${pct(BLOOD_ECHO.share)} 傷害）` },
+    kinPlague: { school: 'kin', name: '血疫', max: 5, per: KIN_PLAGUE.per, desc: b => bl('kinPlague') ? `血疫站起來的怪多撐 ${b.per} 秒` : `眷屬打倒的怪站起來幫你打 ${KIN_PLAGUE.time} 秒（不佔上限）`,
         totalDesc: () => `眷屬打倒的怪站起來幫你打 ${kinPlagueTime()} 秒（不佔上限）` },
-    kinFeast: { school: 'kin', name: '饗宴', max: 4, per: KIN_FEAST, desc: b => `眷屬每打倒一隻怪，你回 ${(b.per * 100).toFixed(1)}% 血` },
-    kinThirst: { school: 'kin', name: '嗜血', max: 4, per: KIN_THIRST, desc: b => `眷屬打倒怪時自己回 ${pct(b.per)} 血` },
-    kinBurst: { school: 'kin', name: '殉主', max: 4, per: KIN_BURST.mult, desc: b => bl('kinBurst') ? `殉主的爆炸再 +${b.per} 倍` : `眷屬倒下時炸開，傷害是牠攻擊的 ${b.per} 倍`,
+    kinFeast: { school: 'kin', name: '饗宴', max: 5, per: KIN_FEAST, desc: b => `眷屬每打倒一隻怪，你回 ${(b.per * 100).toFixed(1)}% 血` },
+    kinThirst: { school: 'kin', name: '嗜血', max: 5, per: KIN_THIRST, desc: b => `眷屬打倒怪時自己回 ${pct(b.per)} 血` },
+    kinBurst: { school: 'kin', name: '殉主', max: 5, per: KIN_BURST.mult, desc: b => bl('kinBurst') ? `殉主的爆炸再 +${b.per} 倍` : `眷屬倒下時炸開，傷害是牠攻擊的 ${b.per} 倍`,
         totalDesc: () => `眷屬倒下時炸開，傷害是牠攻擊的 ${blessVal('kinBurst')} 倍` },
-    vwPack: { school: 'kin', name: '狼伴', max: 4, per: 1, desc: b => `每段怪海開始時多 ${b.per} 隻狼加入眷屬` },
-    batDive: { school: 'bats', name: '俯衝', max: 4, per: BAT_DIVE.per, desc: b => bl('batDive') ? `俯衝要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_DIVE.every} 口俯衝一次，翅膀割傷一路上的怪`,
+    vwPack: { school: 'kin', name: '狼伴', max: 5, per: 1, desc: b => `每段怪海開始時多 ${b.per} 隻狼加入眷屬` },
+    kinPounce: { school: 'kin', name: '撲殺', max: 5, per: KIN_POUNCE.everyStep,
+        desc: b => bl('kinPounce') ? `撲殺快 ${b.per} 秒` : `眷屬每 ${KIN_POUNCE.every} 秒撲向附近的怪，落地撕開一圈`,
+        totalDesc: () => `眷屬每 ${kinPounceEvery().toFixed(1)} 秒撲向附近的怪，落地撕開一圈` },
+    batDive: { school: 'bats', name: '俯衝', max: 5, per: BAT_DIVE.per, desc: b => bl('batDive') ? `俯衝要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_DIVE.every} 口俯衝一次，翅膀割傷一路上的怪`,
         totalDesc: () => `蝙蝠每咬 ${batDiveEvery()} 口俯衝一次，翅膀割傷一路上的怪` },
-    batDrain: { school: 'bats', name: '血線', max: 4, per: 0.1, desc: b => `蝙蝠咬到的傷害多 ${pct(b.per)} 順著血線回給你` },
-    batCarry: { school: 'bats', name: '叼走', max: 4, per: BAT_CARRY.per, desc: b => bl('batCarry') ? `叼走要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_CARRY.every} 口把小怪叼起來，丟到離你遠一點的地方`,
+    batDrain: { school: 'bats', name: '血線', max: 5, per: 0.1, desc: b => `蝙蝠咬到的傷害多 ${pct(b.per)} 順著血線回給你` },
+    batCarry: { school: 'bats', name: '叼走', max: 5, per: BAT_CARRY.per, desc: b => bl('batCarry') ? `叼走要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_CARRY.every} 口把小怪叼起來，丟到離你遠一點的地方`,
         totalDesc: () => `蝙蝠每咬 ${batCarryEvery()} 口把小怪叼起來，丟到離你遠一點的地方` },
-    batSonic: { school: 'bats', name: '超音波', max: 4, per: BAT_SONIC.per,
+    batSonic: { school: 'bats', name: '超音波', max: 5, per: BAT_SONIC.per,
         desc: b => bl('batSonic') ? `尖叫要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，震傷身邊的怪`,
         totalDesc: () => `蝙蝠每咬 ${batSonicEvery()} 口尖叫一聲，身邊的怪各挨一口` },
-    batMist: { school: 'bats', name: '血霧', max: 4, per: BAT_MIST.per,
+    batMist: { school: 'bats', name: '血霧', max: 5, per: BAT_MIST.per,
         desc: b => bl('batMist') ? `血霧多留 ${b.per} 秒` : `蝙蝠倒下時化成一團血霧 ${BAT_MIST.time} 秒，霧裡的怪慢 ${pct(BAT_MIST.slow)}`,
         totalDesc: () => `蝙蝠倒下時化成一團血霧 ${batMistTime()} 秒` },
-    vwBite: { school: 'night', name: '撕咬', max: 4, per: VW_BITE_MORE, desc: () => bl('vwBite') ? `撕咬多咬 ${VW_BITE_MORE} 隻` : `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${VW_BITE_FIRST} 隻怪，吸回傷害的 ${pct(VW_BITE_LEECH)}`,
+    batBleed: { school: 'bats', name: '放血', max: 5, per: BAT_BLEED.per,
+        desc: b => bl('batBleed') ? `流血多留 ${b.per} 秒` : `蝙蝠咬過的怪流血 ${BAT_BLEED.time} 秒，咬幾口疊幾層`,
+        totalDesc: () => `蝙蝠咬過的怪流血 ${batBleedTime()} 秒，咬幾口疊幾層` },
+    vwBite: { school: 'night', name: '撕咬', max: 5, per: VW_BITE_MORE, desc: () => bl('vwBite') ? `撕咬多咬 ${VW_BITE_MORE} 隻` : `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${VW_BITE_FIRST} 隻怪，吸回傷害的 ${pct(VW_BITE_LEECH)}`,
         totalDesc: () => `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${biteCount()} 隻怪` },
-    // 夜之軀：沒有它時點滿專心月夜 2/8，後期一波掉好幾條血條、補不回來（4 張 ×8% 左右時 6/8）
-    nightGuard: { school: 'night', name: '夜之軀', max: 4, per: 0.13, desc: b => bl('nightGuard') ? `入夜後受傷再 -${pct(b.per)}` : `入夜後你受的傷 -${pct(b.per)}`,
+    // 夜之軀：沒有它時點滿專心月夜 2/8，後期一波掉好幾條血條、補不回來（4 張 ×8% 左右時 6/8）。拿滿 5 張 50%（5 種 20 張時是 4 張 ×13%）
+    nightGuard: { school: 'night', name: '夜之軀', max: 5, per: 0.1, desc: b => bl('nightGuard') ? `入夜後受傷再 -${pct(b.per)}` : `入夜後你受的傷 -${pct(b.per)}`,
         totalDesc: () => `入夜後你受的傷 -${pct(blessVal('nightGuard'))}` },
-    longNight: { school: 'night', name: '長夜', max: 4, per: 0.15, desc: b => bl('longNight') ? `每打倒一隻怪天亮再晚 ${b.per} 秒` : `入夜後你每親手打倒一隻怪，天亮晚 ${b.per} 秒`,
+    longNight: { school: 'night', name: '長夜', max: 5, per: 0.15, desc: b => bl('longNight') ? `每打倒一隻怪天亮再晚 ${b.per} 秒` : `入夜後你每親手打倒一隻怪，天亮晚 ${b.per} 秒`,
         totalDesc: () => `入夜後你每親手打倒一隻怪，天亮晚 ${blessVal('longNight').toFixed(2)} 秒` },
-    nightHowl: { school: 'night', name: '狼嚎', max: 4, per: NIGHT_HOWL.everyStep,
+    nightHowl: { school: 'night', name: '狼嚎', max: 5, per: NIGHT_HOWL.everyStep,
         desc: b => bl('nightHowl') ? `狼嚎快 ${b.per} 秒` : `入夜後每 ${NIGHT_HOWL.every} 秒嚎一聲，在怪之間連跳 ${NIGHT_HOWL.jumps} 下`,
         totalDesc: () => `入夜後每 ${nightHowlEvery()} 秒嚎一聲，連跳 ${NIGHT_HOWL.jumps} 下，夜裡每下 ${Math.round(NIGHT_HOWL.damage * VAMPIRE.nightMult)}` },
-    moonCall: { school: 'night', name: '月引', max: 4, per: 0.1, desc: b => `血月冷卻 -${pct(b.per)}` },
+    // 月引：拿滿 5 張冷卻 -40%（20 → 12 秒，血月 10 秒）；每張 10% 的話 5 張是 10 秒、血月永遠不停
+    moonCall: { school: 'night', name: '月引', max: 5, per: 0.08, desc: b => `血月冷卻 -${pct(b.per)}` },
+    nightShade: { school: 'night', name: '影噬', max: 5, per: 1,
+        desc: b => bl('nightShade') ? `影子多咬 ${b.per} 隻` : `入夜後每 ${NIGHT_SHADE.every} 秒，你的影子撲咬附近 ${b.per} 隻怪`,
+        totalDesc: () => `入夜後每 ${NIGHT_SHADE.every} 秒，你的影子撲咬附近 ${bl('nightShade')} 隻怪` },
     dracula: { school: 'kin', name: '德古拉', legendary: true, max: 1, per: 0.5, desc: () => '打倒的首領會站起來成為你的眷屬' },
     undyingThrall: { school: 'kin', name: '不滅眷屬', legendary: true, max: 1, per: UNDYING_THRALL_CHANCE, desc: b => `眷屬倒下時，${pct(b.per)} 機率再站起來一次` },
     countess: { school: 'bloodmagic', name: '血伯爵夫人', legendary: true, max: 1, per: 0.2, desc: b => `補到滿血以上的部分，${pct(b.per)} 變成最大血量` },
@@ -357,7 +387,7 @@ CLASSES.vampire = {
     },
     drawHero: (ctx, p) => drawVampHud(ctx, p),
     drawHeroUnder: (ctx, p) => { drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
-    drawWorld: (ctx) => { drawBloodMarks(ctx); drawBatStorm(ctx); },
+    drawWorld: (ctx) => { drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); },
     drawGround: (ctx) => drawVampGround(ctx),
     drawScreen: (ctx) => drawVampSky(ctx),
     saveExtra: () => {
@@ -393,7 +423,8 @@ const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageNa
 // cycle：晝夜走到哪（0～dayTime+nightTime()）；moonT：血月或棺木強制入夜的剩餘秒數；night：這一格是不是黑夜；
 // pools：地上的血沼；mists：蝙蝠倒下化成的血霧；surgeCd：血湧還要等幾秒
 function newVampState() {
-    return { cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, bloodLost: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], debtors: [], mists: [], fallen: [] };
+    return { cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, bloodLost: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], debtors: [], mists: [], fallen: [],
+        echoes: [], bleeders: [], shadeT: 0, shades: [] };
 }
 function vampState() { return gameState.vamp || (gameState.vamp = newVampState()); }
 function thrallCap() { return summonCap('Thrall', unitStacks('Thrall')); }
@@ -458,9 +489,162 @@ function vampUpdate(dt) {
     }
     // 血魔法：定時花一點自己的血炸開身邊
     bloodBurst(p, dt);
+    updateEchoes(dt);
     updatePools(dt);
     updateMists(dt);
+    updateBleeds(dt);
+    updateShades(dt);
     if (bl('vwBite')) vampBite(p, dt);
+    if (fighting && v.night && bl('nightShade')) nightShade(p, dt);
+}
+// 影噬：每 every 秒撲咬最近的幾隻（附近沒怪就等到有）
+const shadeTargets = [];
+function nightShade(p, dt) {
+    const v = vampState(), S = NIGHT_SHADE;
+    if ((v.shadeT -= dt) > 0) return;
+    shadeTargets.length = 0;
+    monsterGrid.forEachTouching(p.pos, S.reach, m => { if (m.isAlive && !m.stealthed) shadeTargets.push({ m, d: distanceSq(m.pos, p.pos) }); });
+    if (!shadeTargets.length) return;
+    v.shadeT = S.every;
+    shadeTargets.sort((a, b) => a.d - b.d);
+    const dmg = S.damage * heroNightMult();
+    for (let i = 0; i < Math.min(bl('nightShade'), shadeTargets.length); i++) {
+        const m = shadeTargets[i].m;
+        v.shades.push(new ShadeBiteEffect(p, m));
+        afterDelay(S.time, () => {
+            if (!m.isAlive) return;
+            m.heroBlowAt = worldTime;
+            m.takeDamage(dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, S.edge, 4, 50, 0.3, 2.2);
+        });
+    }
+}
+// 影噬的樣子：從主角腳下沿地面伸過去的一道影子（根部寬、越往前越細，兩側波浪起伏），前端一副上下顎張開、伸到牠身上時合上；咬完影子縮回去。
+// 影子貼在地上：放在 v.shades、畫在地面那一層（drawVampGround），不蓋過主角和怪
+function updateShades(dt) {
+    const list = vampState().shades;
+    for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (!list[i].isAlive) list.splice(i, 1); }
+}
+class ShadeBiteEffect extends TimedEffect {
+    constructor(p, m) { super(p.pos, NIGHT_SHADE.time + NIGHT_SHADE.hold); this.p = p; this.m = m; this.to = { x: m.pos.x, y: m.pos.y }; }
+    draw(ctx) {
+        const S = NIGHT_SHADE, age = this.duration - this.life, p = this.p;
+        if (this.m.isAlive) { this.to.x = this.m.pos.x; this.to.y = this.m.pos.y; }
+        const fx = p.pos.x, fy = p.pos.y + p.imageHeight * 0.38, tx = this.to.x, ty = this.to.y + this.m.radius * 0.4;
+        const grow = Math.min(1, age / S.time), back = age > S.time ? (age - S.time) / S.hold : 0, reach = grow * (1 - back);
+        const dx = tx - fx, dy = ty - fy, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux, L = len * reach;
+        if (L < 2) return;
+        ctx.save();
+        ctx.globalAlpha = 1 - back * 0.6;
+        // 影子身體：兩側各一條往前收細的波浪邊
+        const N = 10, wave = age * 18;
+        ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+            const t = i / N, w = S.w * (1 - t * 0.65) * (1 + 0.18 * Math.sin(wave + t * 9));
+            const x = fx + ux * L * t + nx * w, y = fy + uy * L * t + ny * w;
+            if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        for (let i = N; i >= 0; i--) {
+            const t = i / N, w = S.w * (1 - t * 0.65) * (1 + 0.18 * Math.sin(wave + 2 + t * 9));
+            ctx.lineTo(fx + ux * L * t - nx * w, fy + uy * L * t - ny * w);
+        }
+        ctx.closePath();
+        ctx.fillStyle = S.body; ctx.fill();
+        ctx.strokeStyle = S.edge; ctx.lineWidth = 1.4; ctx.stroke();
+        // 前端的狼顎：伸到之前張開，到了合上
+        const hx = fx + ux * L, hy = fy + uy * L, open = (1 - grow) * 0.9 + 0.12, J = S.jaw;
+        for (const side of [1, -1]) {
+            const a = Math.atan2(uy, ux) + side * open;
+            const bx = hx - ux * 4, by = hy - uy * 4, ex = bx + Math.cos(a) * J, ey = by + Math.sin(a) * J;
+            const cx = bx + Math.cos(a + side * 0.5) * J * 0.6, cy = by + Math.sin(a + side * 0.5) * J * 0.6;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(cx, cy, ex, ey); ctx.lineTo(bx + Math.cos(a) * J * 0.35 - side * nx * 2, by + Math.sin(a) * J * 0.35 - side * ny * 2); ctx.closePath();
+            ctx.fillStyle = '#1A0F3D'; ctx.strokeStyle = S.edge; ctx.lineWidth = 1.6; ctx.fill(); ctx.stroke();
+            // 兩顆獠牙
+            ctx.fillStyle = S.fang; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+            for (const f of [0.55, 0.85]) {
+                const gx = bx + Math.cos(a) * J * f, gy = by + Math.sin(a) * J * f, ia = a - side * Math.PI / 2;
+                ctx.beginPath(); ctx.moveTo(gx - Math.cos(a) * 1.6, gy - Math.sin(a) * 1.6); ctx.lineTo(gx + Math.cos(ia) * 4, gy + Math.sin(ia) * 4); ctx.lineTo(gx + Math.cos(a) * 1.6, gy + Math.sin(a) * 1.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 血影：每 gap 秒在原地炸一次，炸完卡上的次數就淡掉
+function updateEchoes(dt) {
+    const list = vampState().echoes;
+    for (let i = list.length - 1; i >= 0; i--) {
+        const e = list[i];
+        if (e.left <= 0) { if ((e.fade -= dt) <= 0) list.splice(i, 1); continue; }
+        if ((e.t -= dt) > 0) continue;
+        burstAt(e, e.r, e.dmg);
+        e.left--; e.t = BLOOD_ECHO.gap;
+    }
+}
+function drawBloodEchoes(ctx) {
+    const p = gameState.player, E = BLOOD_ECHO;
+    if (!p || !p.image) return;
+    for (const e of vampState().echoes) {
+        if (!inView(e)) continue;
+        const w = p.imageWidth, h = p.imageHeight, k = e.left > 0 ? 1 - e.t / E.gap : 0, fade = e.left > 0 ? 1 : e.fade / E.fade;
+        ctx.save();
+        ctx.globalAlpha = (E.alpha + E.pulse * k * k) * fade;
+        ctx.drawImage(getSprite(p.image, w, h, E.tint, E.tintStrength, e.face < 0), e.x - w / 2, e.y - h / 2, w, h);
+        if (e.left > 0) {
+            // 腳下倒數圈：填滿就炸
+            const fy = e.y + h * E.ringY;
+            ctx.globalAlpha = 0.9;
+            for (const [c, lw, end] of [[SHAPE_OUTLINE, 4, Math.PI * 2], [VAMP_ATTACK_COLOR, 2.2, Math.PI * 2 * k]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.ellipse(e.x, fy, E.ring, E.ring * 0.38, 0, -Math.PI / 2, -Math.PI / 2 + end); ctx.stroke();
+            }
+            // 頭上：還剩幾炸
+            const top = e.y - h * 0.55, x0 = e.x - (e.left - 1) * E.dotGap / 2;
+            ctx.fillStyle = '#D1C4E9'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+            for (let j = 0; j < e.left; j++) {
+                const x = x0 + j * E.dotGap, d = E.dot;
+                ctx.beginPath(); ctx.moveTo(x, top - d * 1.8); ctx.quadraticCurveTo(x + d * 1.2, top, x, top + d); ctx.quadraticCurveTo(x - d * 1.2, top, x, top - d * 1.8); ctx.fill(); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 放血：蝙蝠咬一口疊一層（同一張卡的層一樣長，先疊的先到期：從前面拿掉就好）
+function addBleed(m, dps) {
+    if (!m.isAlive) return;
+    if (!m.bleed || !m.bleed.length) { m.bleed = []; m.bleedDps = 0; m.bleedAcc = 0; m.bleedT = BAT_BLEED.tick; vampState().bleeders.push(m); }
+    m.bleed.push({ until: worldTime + batBleedTime(), dps });
+    m.bleedDps += dps;
+}
+function updateBleeds(dt) {
+    const list = vampState().bleeders;
+    for (let i = list.length - 1; i >= 0; i--) {
+        const m = list[i];
+        while (m.bleed.length && m.bleed[0].until <= worldTime) m.bleedDps -= m.bleed.shift().dps;
+        if (!m.isAlive || !m.bleed.length) { m.bleed = null; list.splice(i, 1); continue; }
+        m.bleedAcc += m.bleedDps * dt;
+        if ((m.bleedT -= dt) > 0) continue;
+        m.bleedT = BAT_BLEED.tick;
+        m.takeDamage(m.bleedAcc);
+        m.bleedAcc = 0;
+    }
+}
+// 放血的樣子：一滴一滴夜紫的血從怪身上往下滴，每滴各自錯開時間、位置；落到腳下淡掉
+function drawBleeds(ctx) {
+    const B = BAT_BLEED;
+    ctx.save();
+    ctx.lineWidth = 1.3; ctx.strokeStyle = SHAPE_OUTLINE;
+    for (const m of vampState().bleeders) {
+        if (!m.isAlive || !m.bleed || !inView(m.pos)) continue;
+        const n = Math.min(B.drops, m.bleed.length), top = m.pos.y - m.imageHeight * 0.15, foot = m.pos.y + m.imageHeight * 0.4, half = m.radius * 0.8;
+        for (let j = 0; j < n; j++) {
+            const seed = (j * 0.618 + (m.radius % 1)) % 1, t = (worldTime / B.fall + seed) % 1;
+            const x = m.pos.x + (seed * 2 - 1) * half, y = top + (foot - top) * t * t, s = B.size * (0.8 + 0.4 * seed);
+            ctx.globalAlpha = Math.min(1, (1 - t) * 3);
+            ctx.fillStyle = j % 2 ? B.light : B.color;
+            ctx.beginPath(); ctx.moveTo(x, y - s * 1.9); ctx.quadraticCurveTo(x + s * 1.2, y, x, y + s); ctx.quadraticCurveTo(x - s * 1.2, y, x, y - s * 1.9); ctx.fill(); ctx.stroke();
+        }
+    }
+    ctx.restore();
 }
 // 撕咬：咬貼身最近的幾隻（卡的張數），咬到的血吸回來
 const biteTargets = [];
@@ -733,6 +917,7 @@ function heroBurst(p, radius) {
     const dmg = burstDamage();
     vampState().bloodLost = 0;
     burstAt(p.pos, radius, dmg);
+    if (bl('bmEcho')) vampState().echoes.push({ x: p.pos.x, y: p.pos.y, face: p.facingDirection || 1, left: bl('bmEcho'), t: BLOOD_ECHO.gap, dmg: dmg * BLOOD_ECHO.share, r: radius, fade: BLOOD_ECHO.fade });
     // 雙流派「血祭」：每隻眷屬花一點自己的血，在身邊跟著炸（扣不死）
     if (bl('bloodRite')) for (const s of gameState.summons) {
         if (!s.isAlive || !(s instanceof Thrall)) continue;
@@ -901,6 +1086,48 @@ class BloodBurstEffect extends TimedEffect {
     }
 }
 
+// 撲殺起跳：從起跳點到落點一道拋物線的虛線殘影（三個越來越淡的眷屬輪廓位置用小圈代替），淡紫
+class PounceTrailEffect extends TimedEffect {
+    constructor(s) { super({ x: s.pos.x, y: s.pos.y }, KIN_POUNCE.time + 0.15); this.L = { ...s.leap }; this.lift = s.imageHeight * 0.1; }
+    draw(ctx) {
+        const L = this.L, P = KIN_POUNCE, age = this.duration - this.life, head = Math.min(1, age / P.time), tail = Math.max(0, (age - 0.12) / P.time);
+        if (head <= tail) return;
+        const at = k => ({ x: L.x0 + (L.x1 - L.x0) * k, y: L.y0 + (L.y1 - L.y0) * k - Math.sin(Math.PI * k) * P.hop - this.lift });
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (const [c, lw] of [[SHAPE_OUTLINE, 5], [P.dust, 2.6]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath();
+            for (let i = 0; i <= 8; i++) { const q = at(tail + (head - tail) * i / 8); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 撲殺落地：三道淡紫白的爪痕交叉劃過落點，腳下一圈紫色塵土往外散
+const POUNCE_LAND_TIME = 0.32;
+class PounceLandEffect extends TimedEffect {
+    constructor(pos) { super({ x: pos.x, y: pos.y }, POUNCE_LAND_TIME); this.rot = Math.random() * Math.PI; }
+    draw(ctx) {
+        const P = KIN_POUNCE, k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        // 塵土圈
+        ctx.strokeStyle = P.dust; ctx.lineWidth = 3 * (1 - k) + 1;
+        ctx.beginPath(); ctx.ellipse(x, y + 6, P.radius * (0.4 + 0.6 * k), P.radius * (0.4 + 0.6 * k) * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+        // 三道爪痕：一道一道劃出來
+        const len = P.radius * 0.9;
+        for (let i = 0; i < 3; i++) {
+            const g = Math.min(1, Math.max(0, k * 4 - i * 0.5));
+            if (g <= 0) continue;
+            const a = this.rot + 0.9, off = (i - 1) * 7, cx = x + Math.cos(a + Math.PI / 2) * off, cy = y - 8 + Math.sin(a + Math.PI / 2) * off * 0.6;
+            const sx = cx - Math.cos(a) * len / 2, sy = cy - Math.sin(a) * len / 2 * 0.7, ex = sx + Math.cos(a) * len * g, ey = sy + Math.sin(a) * len * g * 0.7;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 5], [P.claw, 2.6]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+
 // ---------- 大招：血月降臨 ----------
 function useBloodMoon() {
     const v = vampState(), p = gameState.player, M = VAMPIRE.bloodMoon;
@@ -1014,7 +1241,48 @@ class Thrall extends SummonUnit {
             }
             if (inView(this.pos) && Math.random() < KIN_PLAGUE.mistChance) spawnParticles(this.pos.x, this.pos.y - this.imageHeight * 0.3, KIN_PLAGUE.mist, 1, 20, 0.6, 2.5);
         }
+        if (this.leap) { this.tickFlash(dt); this.leapOn(dt); return; }
+        if (bl('kinPounce')) {
+            if (this.pounceT === undefined) this.pounceT = Math.random() * kinPounceEvery();
+            if ((this.pounceT -= dt) <= 0) this.pounceT = this.startPounce() ? kinPounceEvery() : KIN_POUNCE.retry;
+        }
         super.update(dt, monsters, summons, player);
+    }
+    // 撲殺：跳向最近的怪，落在牠身上
+    startPounce() {
+        const t = monsterGrid.nearest(this.pos, KIN_POUNCE.reach);
+        if (!t || !t.isAlive) return false;
+        this.leap = { t: 0, x0: this.pos.x, y0: this.pos.y, x1: t.pos.x, y1: t.pos.y, h: 0 };
+        this.facingDirection = t.pos.x < this.pos.x ? -1 : 1;
+        if (inView(this.pos)) gameState.visualEffects.push(new PounceTrailEffect(this));
+        return true;
+    }
+    leapOn(dt) {
+        const L = this.leap, P = KIN_POUNCE, k = Math.min(1, (L.t += dt) / P.time);
+        this.pos.x = L.x0 + (L.x1 - L.x0) * k; this.pos.y = L.y0 + (L.y1 - L.y0) * k;
+        L.h = Math.sin(Math.PI * k) * P.hop;
+        if (k < 1) return;
+        this.leap = null;
+        const dmg = this.attack * P.mult;
+        monsterGrid.forEachTouching(this.pos, P.radius, m => {
+            if (!m.isAlive) return;
+            m.lastThrall = this;
+            m.takeDamage(dmg);
+        });
+        if (inView(this.pos)) gameState.visualEffects.push(new PounceLandEffect(this.pos));
+    }
+    draw(ctx) {
+        const L = this.leap;
+        if (!L) { super.draw(ctx); return; }
+        // 跳在半空：地上留影子，身體往上提
+        const y = this.pos.y, s = this.drawScale || 1;
+        ctx.save();
+        ctx.globalAlpha = 0.35; ctx.fillStyle = '#1A0F3D';
+        ctx.beginPath(); ctx.ellipse(this.pos.x, y + this.imageHeight * 0.38 * s, this.radius * (1.1 - L.h / KIN_POUNCE.hop * 0.4), this.radius * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        this.pos.y = y - L.h;
+        super.draw(ctx);
+        this.pos.y = y;
     }
     setSource(srcType, elite, boss) {
         this.src = srcType;
@@ -1203,6 +1471,7 @@ class BloodBat extends SummonUnit {
         this.attackCooldown = 1 / this.attackSpeed;
         if (Math.random() < 0.25) spawnParticles(t.pos.x, t.pos.y, VAMP_ATTACK_COLOR, 2, 40, 0.3, 2);
         this.bites++;
+        if (bl('batBleed')) addBleed(t, this.attack * BAT_BLEED.share);
         if (bl('batSonic') && this.bites % batSonicEvery() === 0) batSonic(this);
         if (bl('batCarry') && this.bites % batCarryEvery() === 0 && t.isAlive && !(t instanceof BossMonster) && !t.isElite) this.startCarry(t);
         // 叼著怪的那一口不衝：口數留著，下一口再衝
@@ -1293,6 +1562,7 @@ function drawVampGround(ctx) {
     for (const o of v.pools) if (inView(o)) drawBloodPool(ctx, o);
     drawBloodDebts(ctx);
     for (const o of v.mists) if (inView(o)) drawBloodMist(ctx, o);
+    for (const s of v.shades) s.draw(ctx);
 }
 function drawBloodPool(ctx, o) {
     const age = o.life - o.t, fade = Math.min(1, o.t / BLOOD_POOL_FADE), r = bloodPoolRadius(o), edge = bloodPoolEdge(o);
