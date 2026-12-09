@@ -67,7 +67,8 @@ for (const d of dirs) {
         runs.push({ pick: r[1], meta: metaKind(r[2]), cls: r[3], focus: r[4] === '-' ? null : r[4], wave: +r[5], min: +r[6], won: r[7] === 'true', killedBy: r[8],
             duels, final: end && +end[1] >= FINAL_SEGMENT ? { sec: +end[2], left: +end[3] } : null,
             thrown: (s.match(/^RESULT .* throw=([\d,]+)/m)?.[1] || '').split(',').filter(Boolean).map(Number),
-            levels: +(s.match(/^LEVELS n=(\d+)/m)?.[1] || 0), error: s.includes('PAGEERROR') });
+            levels: +(s.match(/^LEVELS n=(\d+)/m)?.[1] || 0), error: s.includes('PAGEERROR'),
+            fill: (m => m ? { slots: +m[1], by: JSON.parse(m[2]) } : null)(s.match(/^FILL slots=(\d+) (\{.*\})$/m)) });
         n++;
     }
     sources.push(`${d.replace(/\\/g, '/').split('/').pop()}（${n} 局，種子：${seed}）`);
@@ -147,6 +148,17 @@ P('\n【一局的樣子】一局在動的時間約十五分鐘');
 P(wins.length ? `  通關的 ${wins.length} 局：${median(wins.map(r => r.min))} 分鐘（中位；${Math.min(...wins.map(r => r.min))}～${Math.max(...wins.map(r => r.min))}）` : '  沒有通關的局');
 P(`\n${quote(17)}`);
 if (wins.length) P(`  通關的局升級 ${median(wins.map(r => r.levels))} 次（中位；${Math.min(...wins.map(r => r.levels))}～${Math.max(...wins.map(r => r.levels))}）`);
+// 專心的局：那一派的普通卡拿了幾張（滿是 slots）；亂選的局：拿最多的那一派幾張
+{
+    const filled = runs.filter(r => r.fill && r.meta === 'full');
+    const groups = {};
+    for (const r of filled) {
+        const key = r.focus ? `${r.cls} ${r.focus}` : `${r.cls} 亂選（拿最多的那派）`;
+        const n = r.focus ? (r.fill.by[r.focus] || 0) : Math.max(0, ...Object.values(r.fill.by));
+        (groups[key] ||= { slots: r.fill.slots, ns: [] }).ns.push(n);
+    }
+    for (const [k, g] of Object.entries(groups)) P(`  ${k}：一局拿 ${median(g.ns)} 張（中位；${Math.min(...g.ns)}～${Math.max(...g.ns)}），拿滿 ${g.slots} 張的 ${g.ns.filter(n => n >= g.slots).length}/${g.ns.length} 局`);
+}
 
 P('\n這份表沒有驗、機器人也量不到的條目（要錄影逐招看或真人玩）：');
 for (const n of NEEDS_EYES) P(`  ${quote(n)}`);
