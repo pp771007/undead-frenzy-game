@@ -66,7 +66,7 @@ const FIST_COLORS = { hero: ['#FFB74D', '#E0912E', '#FFE0B2'], image: ['#C5E1A5'
 // searchPad：找撞到誰時，格子多搜多遠（夠涵蓋最胖的怪）
 const LAUNCH = { speed: 760, minSpeed: 90, impactShare: 0.6, hitPad: 4, searchPad: 30 };
 // 點穴：主角的拳打中的怪變慢 slow（每張多 slowPer），time 秒，每一拳重新算；首領照 bosses.js 的 slowResist 減半（第 15 條），
-// 單挑首領照樣把牠拖慢（第 16 條）。殘影的拳不點（卡面寫「拳」，跟易筋經同一套）
+// 單挑首領照樣把牠拖慢（第 16 條）。點穴的是主角的拳和龍拳；殘影的拳、打飛撞到的不點（卡面寫「拳點中」，沒挨到拳就沒點到）
 const PRESSURE_POINT = { slow: 0.25, slowPer: 0.08, time: 1.2 };
 function pressureSlow() { return PRESSURE_POINT.slow + PRESSURE_POINT.slowPer * Math.max(0, bl('pressurePoint') - 1); }
 // 崩拳：拳影打中時震開一圈（第一層半徑 radius，之後每層 +radiusPer）、波及的怪吃 share；每層拳影大 scale
@@ -553,6 +553,7 @@ function updateDragons(dt) {
                 d.hit.add(m);
                 m.takeDamage(d.dmg);
                 addCombo(1, true);
+                if (m.isAlive && bl('pressurePoint')) pressPoint(m);
                 if (m.isAlive) launchMonster(m, d.ux, d.uy, LAUNCH.speed * 1.2, d.dmg * LAUNCH.impactShare);
             });
         } else {
