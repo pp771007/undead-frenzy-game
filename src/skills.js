@@ -114,10 +114,11 @@ export function fireDeathRay(owner, target, dmg) {
     if (!d.x && !d.y) return;
     const to = { x: from.x + d.x * EYE_RAY_LENGTH, y: from.y + d.y * EYE_RAY_LENGTH };
     const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-    monsterGrid.forEachTouching(mid, EYE_RAY_LENGTH / 2 + EYE_RAY_HALF_WIDTH, m => {
+    // 光身半寬就是打得到的範圍（外面那層淡光暈只是光）：怪的中心在光身裡才算
+    monsterGrid.forEachInRadius(mid, EYE_RAY_LENGTH / 2 + EYE_RAY_HALF_WIDTH, m => {
         if (!m.isAlive) return false;
         const tx = m.pos.x - from.x, ty = m.pos.y - from.y, along = tx * d.x + ty * d.y;
-        if (along < 0 || along > EYE_RAY_LENGTH || Math.abs(tx * -d.y + ty * d.x) > EYE_RAY_HALF_WIDTH + m.radius) return false;
+        if (along < 0 || along > EYE_RAY_LENGTH || Math.abs(tx * -d.y + ty * d.x) > EYE_RAY_HALF_WIDTH) return false;
         m.takeDamage(dmg);
         owner.healFromDamage(dmg);
         if (owner.onHit) owner.onHit(m);
