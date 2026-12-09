@@ -1017,19 +1017,18 @@ class BearSwipeEffect extends TimedEffect {
 }
 // 傳說「震地」：熊腳下一圈土黃色的震波往外推，地面裂出幾道縫，碎石往外噴
 const QUAKE_DUST = '#A1887F', QUAKE_LIGHT = '#D7CCC8', QUAKE_CRACKS = 7;
-// 震波環貼著地面畫成扁的（上下只有左右的 QUAKE_FLAT 倍）
-const QUAKE_TIME = 0.55, QUAKE_EASE = 2, QUAKE_FLAT = 0.6;
-// 扁環擴到這隻怪那裡要幾秒：上下方向的怪要等環長得更大才碰到
+// 震波環是以熊為圓心的正圓（跟判定同一個圓；壓扁畫、照圓打的話上下的怪環還沒到就挨打）
+const QUAKE_TIME = 0.55, QUAKE_EASE = 2;
+// 環擴到碰到這隻怪的身體要幾秒
 function quakeReach(m, c, R) {
-    const dx = m.pos.x - c.x, dy = (m.pos.y - c.y) / QUAKE_FLAT;
-    return ringReach(Math.max(0, Math.hypot(dx, dy) - m.radius), R, QUAKE_TIME, QUAKE_EASE);
+    return ringReach(Math.max(0, Math.hypot(m.pos.x - c.x, m.pos.y - c.y) - m.radius), R, QUAKE_TIME, QUAKE_EASE);
 }
 class BearQuakeEffect extends TimedEffect {
     constructor(pos, radius) {
-        super({ x: pos.x, y: pos.y + 6 }, QUAKE_TIME);
+        super({ x: pos.x, y: pos.y }, QUAKE_TIME);
         this.radius = radius;
         this.cracks = Array.from({ length: QUAKE_CRACKS }, (_, i) => ({ a: i / QUAKE_CRACKS * Math.PI * 2 + Math.random() * 0.4, len: 0.6 + Math.random() * 0.35, bend: (Math.random() - 0.5) * 0.5 }));
-        spawnParticles(pos.x, pos.y + 6, QUAKE_DUST, 14, 120, 0.5, 3);
+        spawnParticles(pos.x, pos.y, QUAKE_DUST, 14, 120, 0.5, 3);
     }
     draw(ctx) {
         const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.radius, fade = 1 - k;
@@ -1038,16 +1037,16 @@ class BearQuakeEffect extends TimedEffect {
         ctx.lineCap = 'round';
         const reach = Math.min(1, k * 3);
         for (const c of this.cracks) {
-            const r = R * c.len * reach, mx = Math.cos(c.a + c.bend) * r * 0.5, my = Math.sin(c.a + c.bend) * r * 0.5 * 0.6;
+            const r = R * c.len * reach, mx = Math.cos(c.a + c.bend) * r * 0.5, my = Math.sin(c.a + c.bend) * r * 0.5;
             ctx.globalAlpha = fade;
-            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + mx, y + my); ctx.lineTo(x + Math.cos(c.a) * r, y + Math.sin(c.a) * r * 0.6);
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + mx, y + my); ctx.lineTo(x + Math.cos(c.a) * r, y + Math.sin(c.a) * r);
             ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.5; ctx.stroke();
             ctx.strokeStyle = '#5D4037'; ctx.lineWidth = 1.6; ctx.stroke();
         }
-        // 震波：扁的土黃色環（貼著地面）
+        // 震波：土黃色的環
         const r = R * (1 - Math.pow(1 - k, QUAKE_EASE));
         ctx.globalAlpha = 0.85 * fade;
-        ctx.beginPath(); ctx.ellipse(x, y, r, r * QUAKE_FLAT, 0, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.strokeStyle = QUAKE_DUST; ctx.lineWidth = 10 * fade + 2; ctx.stroke();
         ctx.strokeStyle = QUAKE_LIGHT; ctx.lineWidth = 2.5; ctx.stroke();
         ctx.restore();
