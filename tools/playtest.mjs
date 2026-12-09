@@ -856,7 +856,7 @@ const out = await page.evaluate(() => ({
     bossEnd: window.__bot.cur && window.__bot.cur.bossT ? { wave: window.__bot.cur.wave, bt: +window.__bot.cur.bossT.toFixed(1), bhp: +window.__bot.cur.bossHp.toFixed(2), barmor: +(window.__bot.cur.bossArmor || 0).toFixed(2) } : null,
     levels: window.__bot.levels || [], souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, bossDecks: window.__bot.bossDecks || {}, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
     // 每一派這局拿了幾張普通卡（招式卡、稀有、傳說不算）：docs/core-design.md 第 17 條「一派的卡一局拿不滿」看專心那派拿了幾張
-    fill: Object.entries(gameState.blessings).reduce((o, [id, n]) => { const B = BLESSINGS[id]; if (B && !B.skill && blessingTier(id) === 'common') o[B.school] = (o[B.school] || 0) + n; return o; }, {}), slots: SCHOOL_SLOTS,
+    fill: Object.entries(gameState.blessings).reduce((o, [id, n]) => { const B = BLESSINGS[id]; if (B && !B.skill && blessingTier(id) === 'common') o[B.school] = (o[B.school] || 0) + n; return o; }, {}), slots: schoolShape(runClass()).slots,
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
     units: Object.fromEntries(Object.entries(gameState.units).filter(([, u]) => u.count || u.level).map(([t, u]) => [t, `${u.count}@L${u.level}`])),
     hero: Math.round(gameState.player.maxHealth),
