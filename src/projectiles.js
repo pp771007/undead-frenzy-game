@@ -268,24 +268,26 @@ export function getOrbGlow() {
 }
 
 // 地上的經驗球最多這麼多顆：波與波之間不會自動收回，邊跑邊打的職業（精靈）不回頭撿的話一局會堆到幾千顆、畫面越來越卡。
-// 滿了之後把離主角最遠、還沒被吸的那顆收掉，它的經驗併進這次掉的這顆（掉在打倒的怪那裡），經驗一點都不會少、地上的球永遠跟著主角。
-// 不能併進「離掉落點最近的那顆」：主角走遠之後 300 顆全留在舊戰場，最近的那顆也在幾千格外，新打倒的怪掉的經驗全被送回去，
-// 主角連著好幾波一點經驗都拿不到（專心月光 t98 第 8 局：第 14～17 波 300 顆最近的離主角 1000～3000、經驗卡在 11 級）
+// 滿了之後騰一個位子：離主角最遠、還沒被吸的那顆併進它旁邊最近的一顆（經驗留在原地，一點都不少），新掉的照常掉在打倒的怪那裡。
+// 不能把新掉的併進「離掉落點最近的那顆」：主角走遠之後 300 顆全留在舊戰場，最近的那顆也在幾千格外，新打倒的怪掉的經驗全被送回去，
+// 主角連著好幾波一點經驗都拿不到（專心月光 t98 第 8 局：第 14～17 波 300 顆最近的離主角 1000～3000、經驗卡在 11 級）。
+// 也不把遠處的舊經驗搬到新掉的這顆上：那等於經驗自己跟著主角走，沒回頭撿的經驗就該留在原地
 const ORB_FIELD_CAP = 300;
 // 一波打完地上還有這麼多顆經驗球，才跳「撿經驗」的提示：剩一兩顆不值得打斷
 export const ORB_HINT_MIN = 5;
-function takeFarthestOrb(from) {
-    let best = -1, bestSq = -1;
-    gameState.orbs.forEach((o, i) => {
-        if (!o.isAlive || o.attracted) return;
-        const d = distanceSq(o.pos, from);
-        if (d > bestSq) { bestSq = d; best = i; }
-    });
-    if (best < 0) return 0;
+function mergeFarthestOrb(from) {
+    const free = gameState.orbs.filter(o => o.isAlive && !o.attracted);
+    if (free.length < 2) return;
+    let far = free[0];
+    for (const o of free) if (distanceSq(o.pos, from) > distanceSq(far.pos, from)) far = o;
+    let into = null, bestSq = Infinity;
+    for (const o of free) { if (o === far) continue; const d = distanceSq(o.pos, far.pos); if (d < bestSq) { bestSq = d; into = o; } }
+    into.value += far.value;
+    into.size = orbSize(into.value);
+    // 吞魂者吐出來、標成不能再吃的經驗，併進別顆之後那顆也不能吃（不然吐出來的經驗會被洗白、再吃再放大吐，見 foes.js 吞魂者）
+    if (far.inedible) into.inedible = true;
     // 不從陣列拿掉：撿經驗觸發的魂震也會打倒怪、走到這裡，那時正在逐顆更新地上的球；標成不在了，這一格結束時一起清
-    const o = gameState.orbs[best];
-    o.isAlive = false;
-    return o.value;
+    far.isAlive = false;
 }
 export function dropSouls(x, y, amount, pop = null) {
     // 首領戰裡拿到的東西打完都會還原，所以乾脆不掉經驗：不然打到一半跳出升級選卡，選完又被收回去
@@ -299,7 +301,7 @@ export function dropSouls(x, y, amount, pop = null) {
         const v = base + (rest > 0 ? 1 : 0);
         if (rest > 0) rest--;
         // 大噴發不併進別顆：噴得滿地都是才是重點，超過上限一下子沒關係（很快就被吸走）
-        const extra = !pop && gameState.orbs.length >= ORB_FIELD_CAP ? takeFarthestOrb(gameState.player ? gameState.player.pos : { x, y }) : 0;
-        gameState.orbs.push(new SoulOrb(x, y, v + extra, pop));
+        if (!pop && gameState.orbs.length >= ORB_FIELD_CAP) mergeFarthestOrb(gameState.player ? gameState.player.pos : { x, y });
+        gameState.orbs.push(new SoulOrb(x, y, v, pop));
     }
 }
