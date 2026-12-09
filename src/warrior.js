@@ -285,7 +285,6 @@ const HEAVY_CHOP = { every: 3, mult: 3, multPer: 4.5, knock: 280 };
 // hotAt：倒數過了這個比例，亮芯從橘轉白
 const RAGE_SCAR = { delay: 1, radius: 50, radiusPer: 10, share: 0.35, size: 10, body: 0.9, swell: 0.5, blast: 0.35, flashLen: 0.95,
     gashWidth: 0.16, gashBend: 0.18, core: 1.2, gashLine: 1.6, coreLen: 0.8, hotAt: 0.5, shards: 8, outline: 4.5, line: 2.2, ringFrom: 0.4, glow: '#FFE0B2' };
-const SCAR_SEARCH_PAD = 20;
 function rageScarRadius() { return RAGE_SCAR.radius + RAGE_SCAR.radiusPer * Math.max(0, bl('rageScar') - 1); }
 const CHAIN_CUT_DELAY = 0.1;
 // 巨人之血（傳說）：狂怒時身體大幾倍、大劍範圍幾倍
@@ -748,7 +747,7 @@ function updateScars(dt, w) {
 }
 function scarBlast(s) {
     const R = rageScarRadius(), dmg = swordDamage() * RAGE_SCAR.share;
-    monsterGrid.forEachInRadius(s, R + SCAR_SEARCH_PAD, o => {
+    monsterGrid.forEachInRadius(s, R, o => {
         if (!o.isAlive || distanceSq(o.pos, s) > (R + o.radius) ** 2) return;
         o.takeDamage(dmg);
     });
@@ -1665,7 +1664,7 @@ function updateBraces(dt) {
         if (b.tickT > 0) continue;
         b.tickT = BRACE.tick;
         const ux = Math.cos(b.a), uy = Math.sin(b.a), dmg = b.dps * BRACE.tick;
-        monsterGrid.forEachInRadius(b, L + BRACE.half + BRACE_SEARCH_PAD, m => {
+        monsterGrid.forEachInRadius(b, L + BRACE.half, m => {
             if (!m.isAlive) return;
             const dx = m.pos.x - b.x, dy = m.pos.y - b.y, along = Math.max(-L, Math.min(L, dx * ux + dy * uy));
             const ex = dx - ux * along, ey = dy - uy * along, reach = BRACE.half + m.radius;
@@ -1676,8 +1675,7 @@ function updateBraces(dt) {
     }
 }
 // 拒馬：一根粗橫木（深色描邊、上緣一道亮面），三組削尖的木樁交叉釘在上面，尖端是削開露出的淺色木頭；插下去時從大變回原本大小、揚一點土，最後一段淡掉
-// BRACE_SEARCH_PAD：格子多搜多遠（夠涵蓋最胖的怪）
-const BRACE_WOOD = '#8a7556', BRACE_LOG = '#5f4b35', BRACE_SHINE = '#b39b74', BRACE_TIP = '#f3e6c8', BRACE_DUST = '#a1937c', BRACE_SPLINTER_CHANCE = 0.3, BRACE_SEARCH_PAD = 30;
+const BRACE_WOOD = '#8a7556', BRACE_LOG = '#5f4b35', BRACE_SHINE = '#b39b74', BRACE_TIP = '#f3e6c8', BRACE_DUST = '#a1937c', BRACE_SPLINTER_CHANCE = 0.3;
 function drawBraces(ctx) {
     const w = warState();
     if (!w.braces.length) return;
