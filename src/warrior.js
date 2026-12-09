@@ -15,7 +15,7 @@ import { inView } from './view.js';
 import { distanceSq, formatNumberK, leadPoint, randomInRange } from './util.js';
 import { CONFIG, clearedText, stageOf } from './config.js';
 import { getSurvivedWaves } from './hud.js';
-import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
+import { FALL_SHOT, FallingShotEffect, afterDelay, ringReach } from './skills.js';
 import { BossMonster, dangerExit } from './bosses.js';
 import { DOT_TICK, afflictMonster } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, traceBlob } from './projectiles.js';
@@ -1806,11 +1806,14 @@ function drawTars(ctx) {
 // 爆裂箭：在 pos 炸開，圈裡的怪各挨 dmg
 function blastAt(pos, dmg) {
     const r = blastRadius(), c = { x: pos.x, y: pos.y };
-    monsterGrid.forEachTouching(c, r, o => { if (o.isAlive) o.takeDamage(dmg); });
+    // 火焰尖角在 BLAST_TIME × BLAST_OPEN 秒內從 BLAST_FROM 倍炸到 r（BoltBlastEffect 同一條），碰到身體才挨
+    monsterGrid.forEachTouching(c, r, o => {
+        if (o.isAlive) afterDelay(ringReach(c, o, r, BLAST_TIME * BLAST_OPEN, 1, BLAST_FROM), () => { if (o.isAlive) o.takeDamage(dmg); });
+    });
     if (inView(c) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new BoltBlastEffect(c, r));
 }
 // 爆裂箭的爆炸：一閃白黃的芯，外面一圈橘黃的火焰尖角往外炸開（深色描邊），幾片木屑往外飛、幾團灰煙留一下才散
-const BLAST_TIME = 0.35, BLAST_SPIKES = 9, BLAST_CORE = '#FFF8E1', BLAST_FLAME = '#FFB74D', BLAST_FLAME_IN = '#FFE082', BLAST_SMOKE = 'rgba(96, 88, 80, 0.55)', BLAST_CHIP = '#8D6E63';
+const BLAST_TIME = 0.35, BLAST_OPEN = 0.45, BLAST_FROM = 0.45, BLAST_SPIKES = 9, BLAST_CORE = '#FFF8E1', BLAST_FLAME = '#FFB74D', BLAST_FLAME_IN = '#FFE082', BLAST_SMOKE = 'rgba(96, 88, 80, 0.55)', BLAST_CHIP = '#8D6E63';
 class BoltBlastEffect extends TimedEffect {
     constructor(pos, r) {
         super(pos, BLAST_TIME);
@@ -1824,16 +1827,16 @@ class BoltBlastEffect extends TimedEffect {
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         // 煙：一直變大、慢慢淡掉
         ctx.fillStyle = BLAST_SMOKE; ctx.globalAlpha = (1 - k) * 0.8;
-        for (const p of this.puffs) { const d = r * p.d * (0.6 + k), pr = r * (0.25 + 0.3 * k); ctx.beginPath(); ctx.arc(x + Math.cos(p.a) * d, y + Math.sin(p.a) * d * 0.7, pr, 0, Math.PI * 2); ctx.fill(); }
+        for (const p of this.puffs) { const d = r * p.d * (0.6 + k), pr = r * (0.25 + 0.3 * k); ctx.beginPath(); ctx.arc(x + Math.cos(p.a) * d, y + Math.sin(p.a) * d, pr, 0, Math.PI * 2); ctx.fill(); }
         // 火焰尖角：前半段炸到全開，後半段縮回去
-        const open = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55, R = r * (0.45 + 0.55 * Math.min(1, k / 0.45));
+        const open = k < BLAST_OPEN ? k / BLAST_OPEN : 1 - (k - BLAST_OPEN) / (1 - BLAST_OPEN), R = r * (BLAST_FROM + (1 - BLAST_FROM) * Math.min(1, k / BLAST_OPEN));
         if (open > 0.02) {
             ctx.globalAlpha = 1;
             for (const [col, lw, sc] of [[SHAPE_OUTLINE, 2.4, 1], [BLAST_FLAME, 0, 1], [BLAST_FLAME_IN, 0, 0.58]]) {
                 ctx.beginPath();
                 for (let i = 0; i < BLAST_SPIKES * 2; i++) {
                     const a = this.rot + i / (BLAST_SPIKES * 2) * Math.PI * 2, rr = R * sc * (i % 2 ? 0.5 : 1) * (0.55 + 0.45 * open);
-                    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8);
+                    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
                 }
                 ctx.closePath();
                 if (lw) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); } else { ctx.fillStyle = col; ctx.fill(); }
@@ -1844,7 +1847,7 @@ class BoltBlastEffect extends TimedEffect {
         // 木屑：箭桿炸碎往外飛
         ctx.globalAlpha = 1 - k; ctx.strokeStyle = SHAPE_OUTLINE; ctx.fillStyle = BLAST_CHIP; ctx.lineWidth = 1;
         for (const c of this.chips) {
-            const d = r * c.s * (0.3 + k), cx = x + Math.cos(c.a) * d, cy = y + Math.sin(c.a) * d * 0.8;
+            const d = r * c.s * (0.3 + k), cx = x + Math.cos(c.a) * d, cy = y + Math.sin(c.a) * d;
             ctx.save(); ctx.translate(cx, cy); ctx.rotate(c.a + c.spin * k);
             ctx.beginPath(); ctx.rect(-3.5, -1.1, 7, 2.2); ctx.fill(); ctx.stroke(); ctx.restore();
         }
