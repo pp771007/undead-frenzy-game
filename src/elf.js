@@ -114,6 +114,8 @@ function windBurstR() { return WIND_ARROW.burstR + WIND_ARROW.burstPer * Math.ma
 // 雷箭：移動中射的箭打中時跳到 chainR 內 chains 隻（每張多跳 1 隻），打 share 的傷害。
 // 原本是火、冰、雷輪流的「元素箭」：一張三個效果、升級三個數字一起長（docs/balance.md 第七節），火的傷害風勁已經在做，只留雷
 const THUNDER_ARROW = { chains: 1, chainR: 90, share: 0.5, color: '#FFF176' };
+// 旁邊沒有別隻時劈回目標身上的那道雷：從目標頭上 up 格、往旁偏 dx 格的地方劈下來
+const THUNDER_DROP = { up: 70, dx: 14 };
 
 // ---- 陷阱：每「停下來一次」佈一次。站著不動不會一直佈：走了 rearm 以上、再停 settle 秒才算停下來一次 ----
 const TRAP_STOP = { settle: 0.25, rearm: 60 };
@@ -515,12 +517,17 @@ class Arrow extends TimedEffect {
         }
         if (this.thunder) {
             let left = thunderChains();
-            const R = THUNDER_ARROW.chainR, rSq = R * R;
+            const R = THUNDER_ARROW.chainR;
             monsterGrid.forEachInRadius(m.pos, R, o => {
-                if (left <= 0 || o === m || !o.isAlive || distanceSq(o.pos, m.pos) > rSq) return;
+                if (left <= 0 || o === m || !o.isAlive) return;
                 o.takeDamage(dmg * THUNDER_ARROW.share); left--;
                 gameState.visualEffects.push(new ZapEffect(m.pos, o.pos));
             });
+            // 旁邊沒有別隻（單挑首領）：雷從上面劈回牠身上一次。只劈一次、不看張數：多跳幾隻是給怪群的，單隻不能變成張數越多越痛（balance.md 第 4、16 條的取捨）
+            if (left === thunderChains() && m.isAlive) {
+                m.takeDamage(dmg * THUNDER_ARROW.share);
+                gameState.visualEffects.push(new ZapEffect({ x: m.pos.x + THUNDER_DROP.dx, y: m.pos.y - THUNDER_DROP.up }, m.pos));
+            }
             spawnParticles(m.pos.x, m.pos.y, THUNDER_ARROW.color, 4, 50, 0.3, 2);
         }
         // 不歸之箭：打倒就彈向下一隻
