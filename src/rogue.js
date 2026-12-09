@@ -506,7 +506,7 @@ function updateFlyBlades(dt) {
         }
         if (k.left <= 0) { r.flyBlades.splice(i, 1); continue; }
         let done = false;
-        monsterGrid.forEachInRadius(k, FLY_HIT_R + 30, m => {
+        monsterGrid.forEachTouching(k, FLY_HIT_R, m => {
             if (done || !m.isAlive || m.stealthed || k.hit.has(m)) return;
             const rr = FLY_HIT_R + m.radius;
             if (distanceSq(m.pos, k) > rr * rr) return;
@@ -520,7 +520,7 @@ function updateFlyBlades(dt) {
 // claimed：這一格裡每隻怪已經被幾點傷害的箭追著（每格重算，不用跟著箭的生滅記帳）
 function steerDart(k, dt, claimed) {
     let best = null, bd = Infinity, spare = null, sd = Infinity;
-    monsterGrid.forEachInRadius(k, k.left + FLY_HIT_R, m => {
+    monsterGrid.forEachTouching(k, k.left + FLY_HIT_R, m => {
         if (!m.isAlive || m.stealthed || k.hit.has(m)) return;
         const d = distanceSq(m.pos, k);
         if (d > (k.left + FLY_HIT_R + m.radius) ** 2) return;
@@ -636,13 +636,13 @@ function trailPoisonTick() {
     if (!r.trail.length && !r.pools.length) return;
     const W = TRAIL.width, P = VENOM_POOL.r;
     trailHits.clear();
-    for (const o of r.pools) monsterGrid.forEachInRadius(o, P + 20, m => {
+    for (const o of r.pools) monsterGrid.forEachTouching(o, P, m => {
         if (!m.isAlive || distanceSq(m.pos, o) > (P + m.radius * 0.5) ** 2) return;
         if (!trailHits.get(m)) trailHits.set(m, 1);
     });
     for (let i = 0; i < r.trail.length; i += 2) {
         const pt = r.trail[i];
-        monsterGrid.forEachInRadius(pt, W + 20, m => {
+        monsterGrid.forEachTouching(pt, W, m => {
             if (!m.isAlive) return;
             const rr = W + m.radius;
             if (distanceSq(m.pos, pt) > rr * rr) return;
@@ -762,7 +762,7 @@ function updateBlade(dt, p) {
 function bladeCut(p, r) {
     const R = r.bladeR, base = bladeDamage() * (bladeStorm() ? BLADE_STORM.mult : 1), cap = scarCap(), per = scarPer();
     let hits = 0;
-    monsterGrid.forEachInRadius(p.pos, R + 30, m => {
+    monsterGrid.forEachTouching(p.pos, R, m => {
         if (!m.isAlive || m.stealthed) return;
         const rr = R + m.radius * 0.5;
         if (distanceSq(m.pos, p.pos) > rr * rr) return;
@@ -801,7 +801,7 @@ function driftEcho(o, dt) {
 function echoCut(r) {
     if (!r.echoes.length) return;
     const dmg = bladeDamage() * BLADE_ECHO.share, per = scarPer();
-    for (const o of r.echoes) monsterGrid.forEachInRadius(o, o.R + 30, m => {
+    for (const o of r.echoes) monsterGrid.forEachTouching(o, o.R, m => {
         if (!m.isAlive || m.stealthed) return;
         const rr = o.R + m.radius * 0.5;
         if (distanceSq(m.pos, o) > rr * rr) return;
@@ -868,7 +868,7 @@ function thousandBlades(m) {
 // 風暴眼：旋風往外炸開，推開身邊的怪、割一刀
 function stormEye(p, r) {
     const R = Math.max(r.bladeR, BLADE.r0) * STORM_EYE.reach, dmg = bladeDamage() * STORM_EYE.mult, per = scarPer();
-    monsterGrid.forEachInRadius(p.pos, R, m => {
+    monsterGrid.forEachTouching(p.pos, R, m => {
         if (!m.isAlive || m.stealthed) return;
         const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
         if (d > R + m.radius) return;
@@ -963,7 +963,7 @@ function dartHit(m, k) {
 // 火藥箭炸開：被射中那隻的身上，radius 內每一隻（含牠）挨一下
 function powderBlast(at, dmg) {
     const R = powderRadius();
-    monsterGrid.forEachInRadius(at, R, o => {
+    monsterGrid.forEachTouching(at, R, o => {
         if (!o.isAlive || distanceSq(o.pos, at) > (R + o.radius) ** 2) return;
         o.takeDamage(dmg * hitMult(o));
     });
@@ -1157,11 +1157,13 @@ function updateHooks(dt, p) {
 }
 // 收鐮：被勾的怪倒下之後鐮刀飛的那一趟（收回手上，或迴旋鐮直接甩向下一隻），路上碰到的怪各挨一刀。
 // 兩種飛法都算：只算收回的話，拿了稀有「迴旋鐮」鐮刀就不收回，收鐮五張卡等於白拿
+// 收鐮飛回來的鐮刀碰到怪的距離（鐮刀身的半徑）
+const SICKLE_HIT_R = 14;
 function sickleSlash(h) {
     if (!bl('chainReturn')) return;
     const dmg = chainDamage() * blessVal('chainReturn');
-    monsterGrid.forEachInRadius(h, 30, o => {
-        if (!o.isAlive || h.hit.has(o) || distanceSq(o.pos, h) > (14 + o.radius) ** 2) return;
+    monsterGrid.forEachTouching(h, SICKLE_HIT_R, o => {
+        if (!o.isAlive || h.hit.has(o) || distanceSq(o.pos, h) > (SICKLE_HIT_R + o.radius) ** 2) return;
         h.hit.add(o);
         o.takeDamage(dmg * hitMult(o));
         addWorldFx({ kind: 'slash', x: o.pos.x, y: o.pos.y, a: Math.random() * Math.PI, arc: Math.PI * 0.8, r: 14, width: 5, life: 0.25, color: '#ECEFF1' });
@@ -1188,7 +1190,7 @@ function chainCut(p, h, L) {
 function chainSweep(p, h, L) {
     const m = h.m, dmg = chainDamage() * chainPull(p, m, L), trip = blessVal('chainTrip');
     const x0 = p.pos.x, y0 = p.pos.y - 6, dx = m.pos.x - x0, dy = m.pos.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, W = KUSARI.width;
-    monsterGrid.forEachInRadius({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + W + 20, o => {
+    monsterGrid.forEachTouching({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + W, o => {
         if (!o.isAlive || o === m || o.stealthed) return;
         const rx = o.pos.x - x0, ry = o.pos.y - y0, along = rx * ux + ry * uy;
         if (along < 0 || along > d || Math.abs(rx * uy - ry * ux) > W + o.radius) return;
@@ -1212,7 +1214,7 @@ function tripFoe(o, amount) {
 function chainWave(p, h, L) {
     const m = h.m, W = CHAIN_WAVE, dmg = chainDamage() * chainPull(p, m, L) * blessVal('chainWave');
     const x0 = p.pos.x, y0 = p.pos.y - 6, dx = m.pos.x - x0, dy = m.pos.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, R = KUSARI.width;
-    monsterGrid.forEachInRadius({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + R + 20, o => {
+    monsterGrid.forEachTouching({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + R, o => {
         if (!o.isAlive || o === m || o.stealthed) return;
         const rx = o.pos.x - x0, ry = o.pos.y - y0, along = rx * ux + ry * uy, side = rx * uy - ry * ux;
         if (along < 0 || along > d || Math.abs(side) > R + o.radius) return;
@@ -1251,7 +1253,7 @@ function strangle(m) {
 // 奪命鐮：鐮刀先繞刺客轉一整圈，轉到哪割到哪
 function reaperSpin(p) {
     const R = chainLength(), dmg = chainDamage() * REAPER.mult, a0 = Math.random() * Math.PI * 2;
-    monsterGrid.forEachInRadius(p.pos, R, m => {
+    monsterGrid.forEachTouching(p.pos, R, m => {
         if (!m.isAlive || m.stealthed) return;
         const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y;
         if (dx * dx + dy * dy > (R + m.radius) ** 2) return;
@@ -1267,7 +1269,7 @@ function swingFlail(h, p, L, dt) {
     m.pos.x = p.pos.x + Math.cos(h.ang) * R; m.pos.y = p.pos.y + Math.sin(h.ang) * R;
     m.knockVel = null;
     const dmg = chainDamage() * FLAIL.mult;
-    monsterGrid.forEachInRadius(m.pos, FLAIL.hit + 30, o => {
+    monsterGrid.forEachTouching(m.pos, FLAIL.hit, o => {
         if (!o.isAlive || o === m || o.stealthed || o.flailT > worldTime || distanceSq(o.pos, m.pos) > (FLAIL.hit + o.radius) ** 2) return;
         o.flailT = worldTime + FLAIL.cd;
         o.takeDamage(dmg * hitMult(o));
