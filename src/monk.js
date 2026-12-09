@@ -2482,7 +2482,7 @@ const DHARMA_SPOKES = 8, DHARMA_SPIN = 0.4;
 function drawDharmaWheel(ctx, c, r, alpha) {
     const spin = worldTime * DHARMA_SPIN;
     ctx.save();
-    ctx.translate(c.x, c.y); ctx.scale(1, 0.85);
+    ctx.translate(c.x, c.y);
     ctx.globalAlpha = alpha * 0.18;
     ctx.fillStyle = '#FFE082';
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
