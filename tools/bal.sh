@@ -30,6 +30,8 @@ OUT=$ROOT/.scratch/bal/$TAG
 mkdir -p "$OUT"
 printf '%s\n%s\n' "$CLAUSE_TEXT" "$WHY" > "$OUT/why.txt"
 echo "${SEED_KIND}（SEEDOFF=${SEEDOFF:-0}）" > "$OUT/seed.txt"
+# 跑的是哪一版程式：commit 加上還沒 commit 的改動。實驗改動還原了沒、這批量的是不是 commit 訊息說的那一版，事後才查得到
+{ echo "版本 $(git -C "$ROOT" rev-parse --short HEAD)"; git -C "$ROOT" diff --stat HEAD -- src tools; } >> "$OUT/seed.txt"
 jobs=()
 for c in "$@"; do for i in $(seq 1 "$RUNS"); do jobs+=("$c#$i"); done; done
 runone() {
