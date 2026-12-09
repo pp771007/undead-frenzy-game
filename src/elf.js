@@ -102,7 +102,8 @@ Object.assign(SCHOOLS, {
 // 用跑的距離觸發不用射幾箭：疾風箭已經是數箭數；跑多遠是風行本來就在做的事
 // 畫法：飛一趟翻 spin 圈、後面拖 trail 格長的風帶
 const BOOMER = { stride: 150, out: 170, outPer: 40, bend: 0.45, time: 1.3, share: 1.2, hitR: 16, spin: 3, trail: 16 };
-const BOOMER_SHAFT = '#8D6E63', BOOMER_FEATHER = '#AED581', BOOMER_TRAIL = '#DCEDC8', BOOMER_TRAIL_EDGE = '#558B2F', BOOMER_SCALE = 2.1, BOOMER_GLOW = 56;
+// 箭身外面那團羽毛色的光：直徑 BOOMER_GLOW、不透明度 BOOMER_GLOW_ALPHA
+const BOOMER_SHAFT = '#8D6E63', BOOMER_FEATHER = '#AED581', BOOMER_TRAIL = '#DCEDC8', BOOMER_TRAIL_EDGE = '#558B2F', BOOMER_SCALE = 2.1, BOOMER_GLOW = 56, BOOMER_GLOW_ALPHA = 0.7;
 // 風帶：越靠近箭越不透明（最多 alpha）、越粗（描邊 edge0→edge0+edge1、裡面 core0→core0+core1）
 const BOOMER_TRAIL_FX = { alpha: 0.85, edge0: 3, edge1: 8, core0: 1.2, core1: 4.5 };
 function boomerOut() { return BOOMER.out + BOOMER.outPer * Math.max(0, bl('boomerArrow') - 1); }
@@ -1669,7 +1670,7 @@ function drawBoomer(ctx, b) {
         ctx.strokeStyle = BOOMER_TRAIL; ctx.lineWidth = TF.core0 + TF.core1 * k;
         ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
     }
-    ctx.globalAlpha = 0.7;
+    ctx.globalAlpha = BOOMER_GLOW_ALPHA;
     ctx.drawImage(getGlowSprite(BOOMER_FEATHER), b.x - BOOMER_GLOW / 2, b.y - BOOMER_GLOW / 2, BOOMER_GLOW, BOOMER_GLOW);
     ctx.globalAlpha = 1;
     ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.uy, b.ux) + b.u * B.spin * Math.PI * 2);
