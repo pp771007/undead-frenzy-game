@@ -127,8 +127,13 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 // 起步支數多、每支輕：袖箭是「支數 × 每支」，支數每張 +1、每支每張 ×1.18，兩個一起長太陡 ——
 // 起步 4 支時局外不點三成倒在第 5 波以前、運氣好的又一路通關。起步 10 支：前期強一截、後期（二十幾支）每支輕所以不會更強
 const SLEEVE = { still: 0.12, fill: 1.1, cap: 10, damage: 13, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
-// 撼退：推得更遠（每張 +push），被推開的怪暈 stun 秒（每張 +stun）
-const SLEEVE_PUSH = { push: 60, stun: 0.25 };
+// 火藥箭：每一輪齊射正中間那支綁著火藥，打中（打倒的那一下也算）在那隻身上炸開，radius（之後每張 +radiusPer）內每一隻挨袖箭傷害的 share。
+// 不用撼退（推開＋暈）：只有控制，單挑首領是空卡（第 16 條）；也不用「裝滿再多站一下」當條件：機器人三局 1900 輪齊射只有 26 輪裝滿過、
+// 沒有一輪裝滿後多站 1 秒（_scratch/scripts/probe_overstand.js），袖箭的節奏是停一下就走。
+// 外觀：炸開時一團金白的火光（flash 秒）、一圈煙塵環（長到 radius：打得到的範圍）、debris 道碎片往外噴、smoke 團灰煙
+const SLEEVE_POWDER = { radius: 40, radiusPer: 10, share: 1.5, time: 0.4, flash: 0.15, debris: 6, smoke: 4,
+    fire: '#FFD54F', core: '#FFFDE7', soot: '#78909C' };
+function powderRadius() { return SLEEVE_POWDER.radius + SLEEVE_POWDER.radiusPer * Math.max(0, bl('sleevePowder') - 1); }
 // 連發：邁步齊射之後，每隔 gap 秒再射一輪一樣的（每張多 per 輪；暴雨梨花那一圈只跟第一輪）。
 // 這張是袖箭打首領的成長：專心疊滿是 6 輪，亂選拿一兩張是 2～3 輪
 const SLEEVE_RAPID = { gap: 0.15, per: 1 };
@@ -201,9 +206,10 @@ Object.assign(BLESSINGS, {
     sleeveRapid: { school: 'sleevebow', name: '連發', max: 5, per: SLEEVE_RAPID.per, desc: b => bl('sleeveRapid') ? `多射 ${b.per} 輪` : `邁步齊射之後，緊接著再射 ${b.per} 輪`,
         totalDesc: () => `齊射之後再射 ${blessVal('sleeveRapid')} 輪` },
     sleevePierce: { school: 'sleevebow', name: '強弩', max: 4, per: 1, desc: b => `袖箭多穿透 ${b.per} 隻` },
-    sleevePush: { school: 'sleevebow', name: '撼退', max: 3, per: SLEEVE_PUSH.stun, desc: b => bl('sleevePush') ? `推得更遠、多暈 ${b.per} 秒` : `齊射把前排推得更遠，被推開的怪暈 ${b.per} 秒` },
+    sleevePowder: { school: 'sleevebow', name: '火藥箭', max: 3, per: SLEEVE_POWDER.radiusPer, desc: b => bl('sleevePowder') ? `火藥箭炸開範圍 +${b.per}` : '每輪齊射正中間那支是火藥箭，打中炸開',
+        totalDesc: () => `每輪齊射正中間那支是火藥箭，打中炸開（範圍 ${powderRadius()}、${pct(SLEEVE_POWDER.share)} 袖箭傷害）` },
     sleeveQuick: { school: 'sleevebow', name: '快手', max: 5, per: 0.12, desc: b => `裝箭快 ${pct(b.per)}` },
-    // 暗箭：這一派唯一的保命卡，把「被打中掉一支」的那一刻變成反擊（回射的箭照樣推開、吃強弩與撼退），被圍得越緊回射越多
+    // 暗箭：這一派唯一的保命卡，把「被打中掉一支」的那一刻變成反擊（回射的箭照樣推開、吃強弩），被圍得越緊回射越多
     sleeveRetort: { school: 'sleevebow', name: '暗箭', max: 3, per: SLEEVE_RETORT.per, desc: b => bl('sleeveRetort') ? `多射 ${b.per} 支` : `被打中時，袖裡彈出 ${b.per} 支箭射向打你的怪`,
         totalDesc: () => `被打中時回射 ${blessVal('sleeveRetort')} 支袖箭` },
     // ---- 鎖鐮：勾住大怪拉開距離（招式卡是鎖鐮） ----
@@ -915,7 +921,8 @@ function shootVolley(p, mv, r, n, ring) {
     const total = Math.min(SLEEVE.maxSpread, SLEEVE.spread * (n - 1)) * Math.PI / 180;
     const step = n > 1 ? total / (n - 1) : 0, start = a0 - total / 2;
     const dmg = dartDamage(), pierce = SLEEVE.pierce + blessVal('sleevePierce'), homing = bl('homingDarts') > 0;
-    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
+    const mid = bl('sleevePowder') ? Math.floor((n - 1) / 2) : -1;
+    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, i === mid ? 'powderDart' : 'sleeveDart', dartHit, { homing, powder: i === mid });
     const nRing = ring ? Math.ceil(n * RAIN_RING_SHARE) : 0;
     for (let i = 0; i < nRing; i++) flyBlade(p.pos.x, p.pos.y - 6, a0 + (i + 0.5) * Math.PI * 2 / nRing, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
     gameState.visualEffects.push(new VolleyFlashEffect({ x: p.pos.x, y: p.pos.y - 6 }, a0, ring ? Math.PI : Math.max(total / 2, 0.2)));
@@ -926,6 +933,8 @@ function dartHit(m, k) {
     const r = rogueState();
     m.takeDamage(k.dmg * hitMult(m));
     spawnParticles(m.pos.x, m.pos.y, SLEEVE_COLOR, 3, 60, 0.25, 2);
+    // 火藥箭只炸一次：穿透過去打到的第二隻不再炸
+    if (k.powder) { k.powder = false; powderBlast(m.pos, k.dmg * SLEEVE_POWDER.share); }
     if (!m.isAlive) {
         // 連環：打倒的那隻身上分裂出兩支，射向身邊的怪（分出來的不再分）
         if (bl('splitDarts') && !k.child) {
@@ -941,12 +950,58 @@ function dartHit(m, k) {
     }
     // 推開：往箭飛的方向推；鉤箭：改成扯向勾住的那隻（首領不吃控制，跳「免疫」）
     const hook = bl('hookDarts') ? r.hooks.find(h => h.state === 'hooked' && h.m.isAlive && h.m !== m) : null;
-    const push = SLEEVE.push + SLEEVE_PUSH.push * bl('sleevePush');
     let ux = k.vx, uy = k.vy;
     if (hook) { ux = hook.m.pos.x - m.pos.x; uy = hook.m.pos.y - m.pos.y; }
     const d = Math.hypot(ux, uy) || 1;
-    m.knockVel = { x: ux / d * push, y: uy / d * push };
-    if (bl('sleevePush')) m.stun(blessVal('sleevePush'), { stars: false });
+    m.knockVel = { x: ux / d * SLEEVE.push, y: uy / d * SLEEVE.push };
+}
+// 火藥箭炸開：被射中那隻的身上，radius 內每一隻（含牠）挨一下
+const POWDER_SEARCH_PAD = 30;
+function powderBlast(at, dmg) {
+    const R = powderRadius();
+    monsterGrid.forEachInRadius(at, R + POWDER_SEARCH_PAD, o => {
+        if (!o.isAlive || distanceSq(o.pos, at) > (R + o.radius) ** 2) return;
+        o.takeDamage(dmg * hitMult(o));
+    });
+    if (inView(at)) gameState.visualEffects.push(new PowderBlastEffect(at, R));
+    introduceOnce('sleevePowder', '火藥箭', '每輪齊射正中間那支綁著火藥，打中就炸開', SLEEVE_POWDER.fire, 'sleevePowder');
+}
+// 火藥箭的爆炸：先一團金白的火光，外面一圈灰色煙塵環長到打得到的範圍，幾道碎片往外噴、幾團灰煙往上飄
+class PowderBlastEffect extends TimedEffect {
+    constructor(at, r) {
+        super(at, SLEEVE_POWDER.time); this.r = r; this.rot = Math.random() * Math.PI * 2;
+    }
+    draw(ctx) {
+        const S = SLEEVE_POWDER, k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.r, fk = Math.min(1, k * S.time / S.flash);
+        ctx.save();
+        // 煙塵環：打得到的範圍
+        ctx.globalAlpha = 1 - k;
+        for (const [col, lw] of [[SHAPE_OUTLINE, 5], [S.soot, 3]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R * (0.5 + 0.5 * fk), 0, Math.PI * 2); ctx.stroke(); }
+        // 灰煙往上飄
+        ctx.fillStyle = S.soot;
+        for (let i = 0; i < S.smoke; i++) {
+            const a = this.rot + i * Math.PI * 2 / S.smoke, rr = R * 0.45 * (0.6 + 0.4 * k);
+            ctx.globalAlpha = 0.55 * (1 - k);
+            ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.6 - k * R * 0.4, R * 0.22 * (0.7 + 0.6 * k), 0, Math.PI * 2); ctx.fill();
+        }
+        // 碎片：短線往外噴
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 1 - k;
+        for (let i = 0; i < S.debris; i++) {
+            const a = this.rot + (i + 0.5) * Math.PI * 2 / S.debris, r0 = R * (0.3 + 0.7 * k), r1 = r0 + R * 0.25;
+            for (const [col, lw] of [[SHAPE_OUTLINE, 3.5], [S.fire, 1.8]]) {
+                ctx.strokeStyle = col; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke();
+            }
+        }
+        // 火光：剛炸開最亮，很快縮小淡掉
+        if (fk < 1) {
+            ctx.globalAlpha = 1 - fk;
+            ctx.fillStyle = S.fire; ctx.beginPath(); ctx.arc(x, y, R * (0.4 + 0.5 * fk), 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = S.core; ctx.beginPath(); ctx.arc(x, y, R * (0.2 + 0.25 * fk), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+    }
 }
 // 暗箭：朝打你的那隻回射（踩到地上的毒這類沒有來源的不射）
 function retortDarts(source) {
@@ -1204,6 +1259,22 @@ SHAPE_SPRITES.sleeveDart = {
         g.beginPath(); g.moveTo(4, -2.4); g.lineTo(11, 0); g.lineTo(4, 2.4); g.lineTo(5.2, 0); g.closePath(); g.fill(); g.stroke();
         g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.8;
         g.beginPath(); g.moveTo(5.5, -1); g.lineTo(9.5, -0.2); g.stroke();
+    },
+};
+// 火藥箭：袖箭的針身上綁一管深褐紙包的火藥、兩道金色紮線，尾端一根冒火星的引信
+SHAPE_SPRITES.powderDart = {
+    len: 22, wid: 10, spin: 0, streak: 14, streakColor: SLEEVE_POWDER.fire,
+    draw(g) {
+        SHAPE_SPRITES.sleeveDart.draw(g);
+        g.lineWidth = 1.5; g.strokeStyle = SHAPE_OUTLINE; g.lineJoin = 'round';
+        g.fillStyle = '#6D4C41';
+        g.beginPath(); g.rect(-4, -3.2, 7, 6.4); g.fill(); g.stroke();
+        g.strokeStyle = SLEEVE_POWDER.fire; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-1.5, -3.2); g.lineTo(-1.5, 3.2); g.moveTo(1, -3.2); g.lineTo(1, 3.2); g.stroke();
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(-4, -2); g.quadraticCurveTo(-7, -5, -9, -4.5); g.stroke();
+        g.fillStyle = SLEEVE_POWDER.core;
+        g.beginPath(); g.arc(-9, -4.5, 1.6, 0, Math.PI * 2); g.fill();
     },
 };
 // 鐮刀：木柄、銅箍，柄頭橫著一片彎刃（刃背厚、刃口一道亮線），柄尾一個鐵環連鐵鏈
