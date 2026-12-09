@@ -450,7 +450,8 @@ await page.evaluate(() => {
                     } else if (monkMain && !monkRest && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (monkMain === 'qigong' || monkMain === 'lightfoot' || monkTank)) {
                         let { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
                         // 輕功：有血瞳在射你就繞著血瞳跑（殘影留在牠身邊才打得到牠）。只繞近戰怪的話血瞳站在遠處一直射，
-                        // 專心輕功每局挨血瞳 3.5 條血（其他怪加起來不到 3 條）；真人會跑過去把殘影留在牠身上
+                        // 是專心輕功挨最多的一種怪；真人會跑過去把殘影留在牠身上。
+                        // 跟「優先衝過去清血瞳」不同（那個試過、血瞳傷害沒降）：繞圈是一邊閃一邊把殘影留在牠周圍
                         if (monkMain === 'lightfoot') {
                             for (const m of gameState.monsters) {
                                 if (!m.isAlive || m.stealthed || !(m instanceof BloodEyeMonster) || m.target !== p) continue;
