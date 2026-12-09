@@ -1356,8 +1356,16 @@ Object.assign(ICON_BODIES, {
         + `<circle cx="24" cy="40" r="15" fill="#8d6e63"/><ellipse cx="24" cy="47" rx="7" ry="5" fill="#d7ccc8"/><ellipse cx="24" cy="45" rx="2.6" ry="2" fill="${ICON_OUTLINE}" stroke="none"/>`
         + `<path d="M15 38 Q18 41 21 38 M27 38 Q30 41 33 38" stroke-width="2.2"/>${shine(18, 32, 4, 2.2)}`
         + duoStroke('M40 22 L48 22 L40 30 L48 30', '#e8eaf6', 2.4) + duoStroke('M50 8 L58 8 L50 16 L58 16', '#e8eaf6', 2.4),
-    // 破風箭：一支箭帶著三道旋風往右，把小怪往後推
-    pushArrow: duoStroke('M4 22 C10 16 16 28 22 22 M2 34 C10 28 16 40 24 34 M4 46 C10 40 16 52 22 46', '#b2ebf2', 2.6) + arrow(14, 34, 44, 34, STEEL, '#80cbc4', 0.95) + foe(54, 30, 0.34),
+    // 龍捲箭：一道青色龍捲由下往上張開成漏斗、一圈圈風帶，中心插著一支箭頭朝下的箭（龍捲的芯），底下一圈揚起的塵土、旁邊兩塊捲起的碎石
+    tornadoArrow: `<ellipse cx="32" cy="56" rx="17" ry="5" fill="#a1887f" stroke-width="2.4"/>`
+        + `<path d="M30 56 C27 50 31 45 26 39 C19 31 11 23 5 12 L59 12 C54 22 47 30 42 37 C37 44 39 50 34 56 Z" fill="#b2ebf2" stroke-width="2.8"/>`
+        + `<ellipse cx="32" cy="12" rx="27" ry="5.5" fill="#80deea" stroke-width="2.6"/>`
+        + `<path d="M9 19 C20 26 40 27 52 20 M16 29 C24 34 38 34 46 29 M23 38 C28 42 36 42 41 38 M27 47 C30 49 34 49 37 47" stroke="#26a69a" stroke-width="2.8" fill="none"/>`
+        + `<path d="M14 24 C24 29 34 29 40 27 M21 33 C27 37 33 37 37 35" stroke="#e0f7fa" stroke-width="2" fill="none"/>`
+        + arrow(32, 4, 32, 57, STEEL, '#80deea', 0.9)
+        + duoStroke('M60 30 C56 34 52 34 50 31 M3 34 C7 38 11 38 13 35', '#b2ebf2', 2.4)
+        + `<rect x="8" y="34" width="6" height="4.5" fill="#6d4c41" stroke-width="1.8" transform="rotate(25 11 36)"/><rect x="50" y="24" width="6" height="4.5" fill="#6d4c41" stroke-width="1.8" transform="rotate(-20 53 26)"/>`
+        + shine(17, 15, 6, 2.2, -10),
 
     // 連環爆破：兩個捕獸夾一前一後炸開，中間一道火花把它們連起來
     chainTrap: smallTrap(16, 46, 0.8) + smallTrap(48, 22, 0.8)
