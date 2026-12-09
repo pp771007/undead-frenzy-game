@@ -667,6 +667,20 @@ export const ICON_BODIES = {
         + duoStroke('M10 60 C22 54 32 58 44 52 C50 49 52 43 47 42 C43 41 42 46 45 47', '#b2ebf2', 3)
         + duoStroke('M4 34 C10 31 14 33 20 30', '#80deea', 2.6),
 
+    // 旋風步：一隻精靈的綠靴子往前跨，身邊繞著三道青色風刃（刃頭尖、往後拖細尾、中間一道白風紋），右上一隻小怪被風刃割到
+    windStep: foe(54, 12, 0.34) + duoStroke('M46 8 L58 20', '#ffffff', 2)
+        + `<path d="M22 22 L32 22 L32 38 C38 39 43 41 45 44 C47 47 45 50 41 50 L22 50 C21 50 20 49 20 48 Z" fill="#81c784" stroke-width="2.6"/>`
+        + `<path d="M21 28 L33 28" stroke-width="4.4"/><path d="M21 28 L33 28" stroke="#c5e1a5" stroke-width="2"/><path d="M20 46 L45 46" stroke-width="2.4"/>${shine(25, 34, 1.8, 4, 0)}`
+        + [0, 1, 2].map(i => {
+            const cx = 32, cy = 36, r = 24, arc = 1.35, w = 8, a = -0.5 + i * Math.PI * 2 / 3, outer = [], inner = [];
+            for (let k = 0; k <= 10; k++) {
+                const t = k / 10, ang = a - arc * t, th = w * Math.sin(Math.PI * Math.sqrt(t)) / 2;
+                outer.push(`${(cx + Math.cos(ang) * (r + th)).toFixed(1)} ${(cy + Math.sin(ang) * (r + th)).toFixed(1)}`);
+                inner.unshift(`${(cx + Math.cos(ang) * (r - th)).toFixed(1)} ${(cy + Math.sin(ang) * (r - th)).toFixed(1)}`);
+            }
+            const core = [0.12, 0.7].map(t => `${(cx + Math.cos(a - arc * t) * r).toFixed(1)} ${(cy + Math.sin(a - arc * t) * r).toFixed(1)}`);
+            return `<path d="M${outer.join(' L')} L${inner.join(' L')} Z" fill="#80deea" stroke-width="2.2"/><path d="M${core[0]} A${r} ${r} 0 0 0 ${core[1]}" stroke="#ffffff" stroke-width="1.5"/>`;
+        }).join(''),
     // 回旋箭：淡綠風帶從左下飛出去、在右上繞一個彎折回來，一支綠箭羽的大箭箭頭朝回程（左下）飛，旁邊兩道弧線表示箭在翻轉
     boomerArrow: duoStroke('M6 58 C8 34 24 10 44 8 C60 6 63 22 55 30', '#c5e1a5', 5)
         + arrow(57, 27, 24, 47, STEEL, '#aed581', 1.05)
@@ -675,12 +689,46 @@ export const ICON_BODIES = {
     // 陷阱
     // 多備幾個：一疊捕獸夾＋加號
     trapCount: smallTrap(18, 44, 0.85) + smallTrap(42, 48, 0.85) + smallTrap(28, 26, 0.85) + duoStroke('M54 6 L54 18 M48 12 L60 12', '#81c784', 3),
+    // 絆索：左右兩根削尖的木樁釘在地上，中間拉一條麻繩（深褐描邊、麻花紋），一隻小怪被絆得往前栽倒、頭上冒暈星
+    tripWire: `<ellipse cx="32" cy="54" rx="28" ry="5" fill="rgba(0,0,0,0.25)" stroke="none"/>`
+        + [[9, 52], [55, 54]].map(([x, y]) => `<path d="M${x - 4} ${y - 24} L${x + 4} ${y - 24} L${x + 3} ${y - 2} L${x} ${y + 4} L${x - 3} ${y - 2} Z" fill="#8d6e63" stroke-width="2.4"/>`
+            + `<ellipse cx="${x}" cy="${y - 24}" rx="4" ry="1.8" fill="#bcaaa4" stroke-width="1.8"/>${shine(x - 1.5, y - 16, 1, 4, 0)}`).join('')
+        + duoStroke('M9 40 Q32 46 55 42', '#d7ccc8', 4) + `<path d="M9 40 Q32 46 55 42" stroke="#6d4c41" stroke-width="1.2" stroke-dasharray="1.5 3.5"/>`
+        + [[9, 40], [55, 42]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#d7ccc8" stroke-width="1.6"/>`).join('')
+        + `<g transform="rotate(48 30 30)">${foe(30, 30, 0.5)}</g>` + dazeStars([[20, 12, 4.5], [36, 8, 3.6]]),
     // 鐵蒺藜：左下角一個小捕獸夾，三顆大鐵蒺藜往右上撒出去（每顆後面一小段飛行線）
     caltrop: smallTrap(13, 52, 0.7)
         + duoStroke('M14 38 L20 28 M26 46 L34 42 M24 56 L30 58', '#d7ccc8', 2)
         + caltropAt(28, 18, 1.8, 10) + caltropAt(48, 32, 2.1, -15) + caltropAt(44, 56, 1.6, 35),
 
     // 森林之友
+    // 掃尾：左下一顆靈狐的頭，身後一條蓬鬆的白色狐尾往右上甩成一道彎（尾根細、中段鼓、毛邊一撮一撮、青色尾尖；同遊戲裡的靈狐），
+    // 後面一片淡橘的扇形殘影，尾巴掃過的兩隻小怪被甩飛
+    foxTail: `<path d="M8 22 A32 32 0 0 1 40 4" stroke="#80deea" stroke-width="2.4" stroke-dasharray="3 3"/>`
+        + `<path d="M4 30 A34 34 0 0 1 14 12" stroke="#b2ebf2" stroke-width="2" stroke-dasharray="2 3"/>`
+        + (() => {
+            // 尾巴沿一條二次曲線（尾根 → 尾尖）長出來：寬度先鼓後收，外緣加一點起伏當毛撮；t ≥ TIP 的那段是白色尾尖
+            const P = (t) => { const u = 1 - t; return [u * u * 20 + 2 * u * t * 30 + t * t * 58, u * u * 48 + 2 * u * t * 10 + t * t * 22]; };
+            const W = t => (4 + 20 * Math.sin(Math.PI * Math.pow(t, 0.7))) * (1 + 0.1 * Math.sin(t * 34));
+            const side = (t0, t1) => {
+                const L = [], R = [];
+                for (let k = 0; k <= 16; k++) {
+                    const t = t0 + (t1 - t0) * k / 16, [x, y] = P(t), [x2, y2] = P(Math.min(1, t + 0.01)), [x1, y1] = P(Math.max(0, t - 0.01));
+                    const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, w = W(t) / 2;
+                    L.push(`${(x + nx * w).toFixed(1)} ${(y + ny * w).toFixed(1)}`); R.unshift(`${(x - nx * w).toFixed(1)} ${(y - ny * w).toFixed(1)}`);
+                }
+                return `M${L.join(' L')} L${R.join(' L')} Z`;
+            };
+            const TIP = 0.74;
+            return `<path d="${side(0, 1)}" fill="#f1fbff" stroke-width="2.6"/><path d="${side(TIP, 1)}" fill="#4dd0e1" stroke-width="2.2"/>`
+                + [0.3, 0.45, 0.6].map(t => { const [x, y] = P(t); return `<path d="M${(x - 4).toFixed(1)} ${(y + 3).toFixed(1)} Q${x.toFixed(1)} ${y.toFixed(1)} ${(x + 5).toFixed(1)} ${(y + 1).toFixed(1)}" stroke="#b2ebf2" stroke-width="1.6"/>`; }).join('');
+        })()
+        + `<g transform="translate(4 40) scale(0.36)"><path d="M10 22 L14 4 L26 16 L38 16 L50 4 L54 22 C56 34 46 46 32 50 C18 46 8 34 10 22 Z" fill="#f1fbff" stroke-width="6"/>`
+        + `<path d="M14 8 L16 16 L22 15 Z M50 8 L48 16 L42 15 Z" fill="#4dd0e1" stroke="none"/>`
+        + `<path d="M12 26 C18 36 26 40 32 48 C38 40 46 36 52 26 C46 30 40 32 32 32 C24 32 18 30 12 26 Z" fill="#b2ebf2" stroke-width="5"/>`
+        + `<path d="M20 22 C22 20 26 20 28 23 M36 23 C38 20 42 20 44 22" stroke-width="5"/><circle cx="32" cy="38" r="4" fill="${ICON_OUTLINE}" stroke="none"/></g>`
+        + foe(56, 50, 0.34) + `<path d="M46 42 L50 46 M44 48 L49 50" stroke="#b2ebf2" stroke-width="1.6"/>`
+        + foe(54, 8, 0.28),
     compSync: `<circle cx="22" cy="34" r="14" fill="#a5d6a7"/><circle cx="42" cy="34" r="14" fill="#ffcc80" opacity="0.9"/><path d="M14 54 C24 60 40 60 50 54" stroke="#80cbc4" stroke-width="3"/>
         <path d="M24 28 L28 34 L22 40 M40 28 L36 34 L42 40" stroke-width="2.5"/>`,
     compHeal: `<ellipse cx="28" cy="40" rx="18" ry="12" fill="#ffcc80"/><path d="M14 34 L12 20 L22 30 M40 32 L42 18 L34 28" fill="#ffcc80"/>
@@ -2067,6 +2115,20 @@ Object.assign(ICON_BODIES, {
         + `<path d="M36 12 C66 8 66 56 36 52" stroke="${MOON_BLUE}" stroke-width="2.6" stroke-dasharray="4 3"/>`
         + placeAt(2, 12, 0, moonSpearL(36))
         + placeAt(36, 52, 180, moonSpearL(34)),
+    // 月刃：一圈月光（淡藍的光、銀色虛線），圈邊三把兩頭尖、中間寬的銀色新月刃順著圈轉（刃口一道白線），右上一隻小怪碰到圈邊被割
+    moonBlade: `<circle cx="28" cy="36" r="21" fill="${MOON_GLOW}" stroke-width="3"/><circle cx="28" cy="36" r="21" stroke="${MOON_BLUE}" stroke-width="1.6"/>`
+        + `<circle cx="28" cy="36" r="15" stroke="${MOON_SILVER}" stroke-width="1.4" stroke-dasharray="3 4"/>`
+        + foe(52, 13, 0.4) + duoStroke('M44 8 L58 20', '#ffffff', 2.2)
+        + [-0.3, 1.8, 3.9].map(a => {
+            const cx = 28, cy = 36, r = 21, arc = 1.05, w = 9, outer = [], inner = [];
+            for (let k = 0; k <= 12; k++) {
+                const t = k / 12, ang = a - arc * t, th = w * Math.sin(Math.PI * t) / 2;
+                outer.push(`${(cx + Math.cos(ang) * (r + th)).toFixed(1)} ${(cy + Math.sin(ang) * (r + th)).toFixed(1)}`);
+                inner.unshift(`${(cx + Math.cos(ang) * (r - th)).toFixed(1)} ${(cy + Math.sin(ang) * (r - th)).toFixed(1)}`);
+            }
+            const edge = [0.2, 0.8].map(t => `${(cx + Math.cos(a - arc * t) * (r + 2)).toFixed(1)} ${(cy + Math.sin(a - arc * t) * (r + 2)).toFixed(1)}`);
+            return `<path d="M${outer.join(' L')} L${inner.join(' L')} Z" fill="${MOON_SILVER}" stroke-width="2.2"/><path d="M${edge[0]} A${r + 2} ${r + 2} 0 0 0 ${edge[1]}" stroke="#ffffff" stroke-width="1.4"/>`;
+        }).join(''),
     // 追月：靴印往右走，月光圈拖著一道虛線跟在後面漂
     moonFollow: moonRing(18, 44, 15, 6) + crescentAt(18, 22, 8, -20)
         + `<path d="M34 44 C40 42 44 40 48 38" stroke="${MOON_BLUE}" stroke-width="2.4" stroke-dasharray="3 3"/>`
