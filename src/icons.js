@@ -301,12 +301,14 @@ export const ICON_BODIES = {
         + `<path d="M30 6 A30 30 0 0 1 30 60 A22 26 0 0 0 30 6 Z" fill="#b0bec5" stroke-width="2.6"/>`
         + `<path d="M31 9 A27 27 0 0 1 31 57" fill="none" stroke="#eceff1" stroke-width="2.4"/>`
         + duoStroke('M24 14 A22 22 0 0 1 24 52', '#eceff1', 1.4),
-    // 擲盾：一圈迴旋的軌跡是主體 —— 小盾從左下擲出、沿上半圈飛去砸中右邊的小怪（火星），沿下半圈飛回來（淡的那面），兩個箭頭標方向
-    shieldThrow: duoStroke('M6 56 C10 20 40 4 56 16 C66 24 60 44 44 48 C30 52 16 54 6 56', '#eceff1', 3.4)
-        + `<path d="M6 56 C10 20 40 4 56 16 C66 24 60 44 44 48 C30 52 16 54 6 56" stroke="#90a4ae" stroke-width="1.2" stroke-dasharray="3 3"/>`
-        + `<path d="M22 14 L31 9 L29 18 Z" fill="#eceff1" stroke-width="1.8"/><path d="M26 56 L17 54 L24 48 Z" fill="#eceff1" stroke-width="1.8"/>`
-        + foe(55, 31, 0.36) + `<path d="${starPath(48, 22, 7, 2.6, 6)}" fill="#fff59d" stroke-width="1.8"/>`
-        + scutumAt(41, 12, 0.5, 50) + `<g opacity="0.5">${scutumAt(34, 47, 0.42, -60)}</g>`,
+    // 擲盾：一面轉著的小圓盾（鋼邊、藍面、金盾心）直直飛去砸中右上的小怪（火星）；兩道平行的直線箭頭，一道去、一道回
+    shieldThrow: foe(54, 12, 0.4) + `<path d="${starPath(47, 18, 7, 2.6, 6)}" fill="#fff59d" stroke-width="1.8"/>`
+        + duoStroke('M4 43.8 L22 28 M14 28.9 L22 28 L20.1 35.8', '#eceff1', 3.2)
+        + duoStroke('M43.3 43.1 L22 58 M30 58 L22 58 L24.7 50.5', '#cfd8dc', 3.2)
+        + `<circle cx="36" cy="30" r="13" fill="#eceff1" stroke-width="3"/><circle cx="36" cy="30" r="9.5" fill="#1e88e5" stroke-width="2"/>`
+        + [45, 135, 225, 315].map(a => `<circle cx="${(36 + 11.3 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(30 + 11.3 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="1.3" fill="#ffd54f" stroke="none"/>`).join('')
+        + `<circle cx="36" cy="30" r="4.2" fill="#ffd54f" stroke-width="2"/>${shine(31.5, 25.5, 1.6, 3.2, 45)}`
+        + duoStroke('M20 22 A18 18 0 0 1 30 15', '#cfd8dc', 1.6) + duoStroke('M52 38 A18 18 0 0 1 44 45', '#cfd8dc', 1.6),
     // 長槍方陣
     // 護主：一面方盾從右下劃過來，擋在金冠戰士面前，撲過來的小怪撞在盾上迸出火星
     wallGuard: duoStroke('M62 60 C56 58 50 54 46 48', '#cfd8dc', 3) + duoStroke('M60 50 C56 48 52 46 50 42', '#cfd8dc', 2.5)
