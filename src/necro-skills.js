@@ -843,6 +843,8 @@ export class Projectile {
 
     update(deltaTime) {
         if (!this.isAlive) return;
+        this.age += deltaTime;
+        if (this.age > PROJECTILE_MAX_AGE) { this.isAlive = false; return; }
         if (this.homing) this.steer(deltaTime);
 
         this.pos.x += this.direction.x * this.speed * deltaTime;
@@ -880,13 +882,10 @@ export class Projectile {
                 this.isAlive = false;
             }
         }
-
-        if (this.age > PROJECTILE_MAX_AGE) this.isAlive = false;
     }
 
     // 魂火骷髏：轉向目標（每秒最多轉 SOUL_BOLT_TURN 弧度）、加速、沿路留鬼火殘影
     steer(deltaTime) {
-        this.age += deltaTime;
         this.speed = Math.min(SOUL_BOLT_MAX_SPEED, this.speed + SOUL_BOLT_ACCEL * deltaTime);
         if (this.target && this.target.isAlive) {
             const want = Math.atan2(this.target.pos.y - this.pos.y, this.target.pos.x - this.pos.x);
@@ -923,6 +922,8 @@ export class Projectile {
             if (d < best) { best = d; next = m; }
         });
         this.bounces--;
+        // 每彈一段重新計時：PROJECTILE_MAX_AGE 管的是「一段飛太久沒打中」，跳彈 8 段加起來本來就會超過
+        this.age = 0;
         // 身邊沒有別隻（單挑首領）：往隨機方向彈出去一段再飛回來撞同一隻，彈幾次就打幾下（第 16 條）
         if (!next) {
             if (!hit.isAlive) return false;
