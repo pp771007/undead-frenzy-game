@@ -142,17 +142,25 @@ function acorn(x, y, s, rot = 0) {
         + `<path d="M-7.5 -0.5 C-7.5 -7.5 7.5 -7.5 7.5 -0.5 Z" fill="#5d4037" stroke-width="2.2"/><path d="M-4.5 -3 L4.5 -3" stroke="#8d6e63" stroke-width="1.2"/>`
         + `<path d="M0 -6 C0 -9 2 -11 4 -11" stroke-width="2.4"/><path d="M2 -9 Q8 -13 10 -7 Q6 -6 2 -9 Z" fill="#7cb342" stroke-width="1.8"/></g>`;
 }
-// 飛葉（聖林）的橡葉：邊緣 4 個圓圓的裂片、下半邊暗一階、中脈與側脈、葉柄（同戰鬥中 druid.js 的 getBladeLeafSprite）
+// 橡葉的形狀（圖示 bladeLeaf 和戰鬥中 druid.js 的飛葉貼圖共用）：oakLeafEdge(t) 是葉柄 t=0 到葉尖 t=1 那裡的半寬佔最寬處幾成 ——
+// 兩頭收尖（taper）、邊緣 lobes 個圓圓的裂片（凹進 lobeDepth）。側脈在每個裂片中間、從中脈 veinSpread 倍處斜出去，長到半寬的 veinIn 倍、往葉尖斜 veinLean
+export const OAK_LEAF = { lobes: 4, lobeDepth: 0.28, taper: 0.75, veinSpread: 0.92, veinIn: 0.7, veinLean: 0.8 };
+export function oakLeafEdge(t) {
+    const L = OAK_LEAF;
+    return Math.pow(Math.sin(Math.PI * t), L.taper) * (1 - L.lobeDepth + L.lobeDepth * Math.abs(Math.cos(L.lobes * Math.PI * t)));
+}
+// 飛葉（聖林）的橡葉：下半邊暗一階、中脈與側脈、葉柄；寬是長的 BLADE_LEAF_W 倍
+const BLADE_LEAF_W = 0.28, BLADE_LEAF_N = 40;
 function bladeLeaf(x, y, len, rot) {
-    const half = len * 0.28, N = 40, x0 = -len / 2, edge = t => half * Math.pow(Math.sin(Math.PI * t), 0.75) * (0.72 + 0.28 * Math.abs(Math.cos(4 * Math.PI * t)));
+    const half = len * BLADE_LEAF_W, N = BLADE_LEAF_N, x0 = -len / 2, edge = t => half * oakLeafEdge(t);
     const top = Array.from({ length: N + 1 }, (_, i) => `${(x0 + len * i / N).toFixed(1)} ${(-edge(i / N)).toFixed(1)}`);
     const bot = Array.from({ length: N + 1 }, (_, i) => `${(x0 + len * (N - i) / N).toFixed(1)} ${edge((N - i) / N).toFixed(1)}`);
-    const d = `M${top.join(' L')} L${bot.join(' L')} Z`;
-    const veins = [0.125, 0.375, 0.625, 0.875].map(t => { const vx = x0 + len * t * 0.92, e = edge(t) * 0.7; return `M${vx.toFixed(1)} 0 L${(vx + e * 0.8).toFixed(1)} ${(-e).toFixed(1)} M${vx.toFixed(1)} 0 L${(vx + e * 0.8).toFixed(1)} ${e.toFixed(1)}`; }).join(' ');
+    const d = `M${top.join(' L')} L${bot.join(' L')} Z`, low = `M${x0} 0 L${x0 + len} 0 L${bot.join(' L')} Z`;
+    const veins = Array.from({ length: OAK_LEAF.lobes }, (_, i) => (i + 0.5) / OAK_LEAF.lobes).map(t => { const vx = x0 + len * t * OAK_LEAF.veinSpread, e = edge(t) * OAK_LEAF.veinIn; return `M${vx.toFixed(1)} 0 L${(vx + e * OAK_LEAF.veinLean).toFixed(1)} ${(-e).toFixed(1)} M${vx.toFixed(1)} 0 L${(vx + e * OAK_LEAF.veinLean).toFixed(1)} ${e.toFixed(1)}`; }).join(' ');
     return `<g transform="translate(${x} ${y}) rotate(${rot})">`
         + `<path d="M${(x0 - 5).toFixed(1)} 1 L${x0 + 1} 0" stroke-width="4"/><path d="M${(x0 - 5).toFixed(1)} 1 L${x0 + 1} 0" stroke="#6d4c41" stroke-width="1.8"/>`
         + `<path d="${d}" fill="#7cb342" stroke-width="2.4"/>`
-        + `<clipPath id="bladeLeafLow"><rect x="${x0}" y="0" width="${len}" height="${half}"/></clipPath><path d="${d}" fill="#558b2f" stroke="none" clip-path="url(#bladeLeafLow)"/><path d="${d}" fill="none" stroke-width="2.4"/>`
+        + `<path d="${low}" fill="#558b2f" stroke="none"/><path d="${d}" fill="none" stroke-width="2.4"/>`
         + `<path d="M${x0 + 1} 0 L${(len / 2 - 2).toFixed(1)} 0 ${veins}" stroke="#dcedc8" stroke-width="1.3"/>`
         + `<ellipse cx="${(x0 + len * 0.4).toFixed(1)}" cy="${(-half * 0.45).toFixed(1)}" rx="${(len * 0.11).toFixed(1)}" ry="${(half * 0.16).toFixed(1)}" fill="#fff" opacity="0.5" stroke="none"/></g>`;
 }
@@ -477,7 +485,7 @@ export const ICON_BODIES = {
     leafBlade: `<path d="M2 4 L40 33 L33 40 Z" fill="#e6ee9c" stroke="none" opacity="0.8"/><path d="M2 4 L38 35 L35 38 Z" fill="#fff" stroke="none"/>`
         + foe(17, 22, 0.5) + `<path d="${starPath(21, 18, 7, 2.8, 6)}" fill="#fff3c4" stroke-width="1.6"/>`
         + foe(55, 57, 0.34)
-        + bladeLeaf(41, 41, 36, 45),
+        + bladeLeaf(38, 38, 50, 45),
     // 傳說
     goldenSickle: `<path d="M44 14 C26 8 10 22 14 40 C20 28 32 22 46 24 Z" fill="#ffd54f"/><path d="M44 14 C26 8 10 22 14 40" stroke-width="3"/><path d="M46 24 L54 52" stroke-width="5"/><path d="M46 24 L54 52" stroke="#8d6e63" stroke-width="2.5"/>
         ${[[28, 46], [34, 52], [24, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#f1f8e9" stroke-width="2"/>`).join('')}<path d="M20 50 C24 44 30 42 36 44" stroke="#7cb342" stroke-width="3"/>${shine(26, 18, 4, 2)}`,

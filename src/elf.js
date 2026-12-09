@@ -70,9 +70,11 @@ const TORNADO_FX = { waist: 6, wobble: 0.14, flat: 0.28, puffs: 5, puff: 7, stra
     puffSpin: 0.5, puffRx: 0.75, puffRy: 0.45, coreMinW: 0.35, strandR: 0.92, flareSpin: 0.7 };
 // 塵煙繞圈的快慢 puffSpin、繞的橢圓是 r 的 puffRx × puffRy 倍；芯的箭翻到側面時最窄 coreMinW 倍；風絲貼在漏斗半徑的 strandR 倍；頂端風縷繞的快慢 flareSpin
 // 各層的不透明度（A）與線寬（W）：地上塵土 dust、虛線圈 ring、塵煙 puff；漏斗填色 funnel、兩側描邊 edge、頂端開口 mouth；
-// 風絲轉到前面 front／後面 back；頂端風縷 flare；碎屑繞的快慢 bitSpin、離漏斗邊 bitOut 倍
+// 風絲轉到前面 front／後面 back；頂端風縷 flare；碎屑繞的快慢 bitSpin、離漏斗邊 bitOut 倍、大小 bitW×bitH、描邊 bitLine；
+// 芯那支箭：箭桿描邊 shaftOutline、箭桿 shaftW、箭頭描邊 headLine
 const TORNADO_LOOK = { dustA: 0.22, ringA: 0.75, ringW: 2, puffA: 0.4, funnelA: 0.4, edgeA: 0.9, edgeW: 2.5, mouthA: 0.55, mouthW: 2.2,
-    frontA: 0.95, frontW: 2.6, backA: 0.35, backW: 1.8, flareA: 0.8, flareW: 2.2, bitSpin: 0.8, bitOut: 1.08 };
+    frontA: 0.95, frontW: 2.6, backA: 0.35, backW: 1.8, flareA: 0.8, flareW: 2.2, bitSpin: 0.8, bitOut: 1.08, bitW: 5, bitH: 3.6, bitLine: 1.2,
+    shaftOutline: 5, shaftW: 2.5, headLine: 1.8 };
 // 獵人之網：網住幾秒、網多大；連環爆破：彈到多遠的怪
 const NET_TIME = 2, NET_RADIUS = 70, CHAIN_TRAP_RADIUS = 110;
 // 狐火：傷害是靈狐攻擊的幾成、飛多快、找多遠的怪、爆炸範圍、飛多久沒碰到就散掉；場上最多幾團
@@ -133,8 +135,10 @@ const THUNDER_DROP = { up: 60, dx: 14, segs: 7, jag: 9, forks: 2, forkLen: 0.35,
     spark: 18, sparks: 6, sparkIn: 0.4, sparkFrom: 0.8, sparkGrow: 0.6, sparkW: 2.5, glow: 56, outline: 9, body: 5, core: 2 };
 const THUNDER_EDGE = '#3E2723', THUNDER_CORE = '#FFFDE7';
 // 跳雷（從打中的那隻跳到旁邊那隻）：同劈回的畫法縮小一號 —— 折成 segs 段（中間的折點往兩旁偏 jag 以內）、一條 forkLen 長的短岔，
-// 兩頭各一團 glow 大的黃光，被跳到的那隻身上炸 sparks 道電光；留 time 秒
-const THUNDER_ZAP = { segs: 5, jag: 7, forkLen: 0.3, forkBend: 0.5, forkW: 0.6, time: 0.2, glow: 30, outline: 6, body: 3.2, core: 1.3, spark: 11, sparks: 4, sparkIn: 0.35, sparkW: 2 };
+// 短岔先往旁邊折（折點在 forkBend 處），岔尖往前 forkAhead、往旁 1 倍；
+// 兩頭各一團 glow 大的黃光，被跳到的那隻身上炸 sparks 道電光（外緣從 spark × sparkFrom 長到 spark × (sparkFrom + sparkGrow)）；留 time 秒
+const THUNDER_ZAP = { segs: 5, jag: 7, forkLen: 0.3, forkBend: 0.5, forkAhead: 0.5, forkW: 0.6, time: 0.2, glow: 30, outline: 6, body: 3.2, core: 1.3,
+    spark: 11, sparks: 4, sparkIn: 0.35, sparkFrom: 1, sparkGrow: 0.5, sparkW: 2 };
 // 一道雷：深色描邊、黃色電身、白芯，岔的線寬是主幹的 forkW 倍（劈回、跳雷共用）
 function strokeBolt(ctx, pts, forks, D) {
     const line = q => { ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i].x, q[i].y); ctx.stroke(); };
@@ -625,7 +629,7 @@ class ZapEffect extends TimedEffect {
         }
         const at = this.pts[1 + Math.floor(Math.random() * (D.segs - 1))], side = Math.random() < 0.5 ? -1 : 1, len = d * D.forkLen;
         const ux = dx / d, uy = dy / d;
-        this.forks = [[at, { x: at.x + (ux + side * nx) * len * D.forkBend, y: at.y + (uy + side * ny) * len * D.forkBend }, { x: at.x + (ux * 0.5 + side * nx) * len, y: at.y + (uy * 0.5 + side * ny) * len }]];
+        this.forks = [[at, { x: at.x + (ux + side * nx) * len * D.forkBend, y: at.y + (uy + side * ny) * len * D.forkBend }, { x: at.x + (ux * D.forkAhead + side * nx) * len, y: at.y + (uy * D.forkAhead + side * ny) * len }]];
         this.sparkPhase = Math.random() * Math.PI * 2;
     }
     draw(ctx) {
@@ -634,7 +638,7 @@ class ZapEffect extends TimedEffect {
         ctx.globalAlpha = a;
         for (const p of [this.pts[0], end]) ctx.drawImage(getGlowSprite(THUNDER_ARROW.color), p.x - D.glow / 2, p.y - D.glow / 2, D.glow, D.glow);
         strokeBolt(ctx, this.pts, this.forks, D);
-        strokeSparks(ctx, end, D.spark * (1 + (1 - a) * 0.5), D, this.sparkPhase);
+        strokeSparks(ctx, end, D.spark * (D.sparkFrom + D.sparkGrow * (1 - a)), D, this.sparkPhase);
         ctx.restore();
     }
 }
@@ -1783,9 +1787,9 @@ function drawTornado(ctx, w) {
     const spinX = Math.cos(t * F.coreSpin), top = w.y - T.height * F.coreTop;
     ctx.globalAlpha = fade;
     ctx.save(); ctx.translate(w.x, 0); ctx.scale(F.coreMinW + (1 - F.coreMinW) * Math.abs(spinX), 1);
-    ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
-    ctx.strokeStyle = TORNADO_SHAFT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
-    ctx.fillStyle = TORNADO_HEAD; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 1.8;
+    ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = L0.shaftOutline; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
+    ctx.strokeStyle = TORNADO_SHAFT; ctx.lineWidth = L0.shaftW; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
+    ctx.fillStyle = TORNADO_HEAD; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = L0.headLine;
     ctx.beginPath(); ctx.moveTo(0, w.y); ctx.lineTo(-5, w.y - 11); ctx.lineTo(0, w.y - 8); ctx.lineTo(5, w.y - 11); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = TORNADO_MID;
     ctx.beginPath(); ctx.moveTo(0, top + 9); ctx.lineTo(-6, top + 2); ctx.lineTo(-6, top - 5); ctx.lineTo(0, top + 1); ctx.lineTo(6, top - 5); ctx.lineTo(6, top + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -1834,12 +1838,12 @@ function drawTornado(ctx, w) {
         ctx.quadraticCurveTo(ox + Math.cos(a) * F.flare, oy - F.flare * 0.5, ox + Math.cos(a + 0.6) * F.flare * 1.4, oy - F.flare * 0.2); ctx.stroke();
     }
     // 碎屑：繞著漏斗轉的小石塊
-    ctx.globalAlpha = fade; ctx.fillStyle = TORNADO_BIT; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 1.2;
+    ctx.globalAlpha = fade; ctx.fillStyle = TORNADO_BIT; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = L0.bitLine;
     for (let b = 0; b < T.bits; b++) {
         const L = lv[1 + (b * 3) % (lv.length - 1)], a = t * L0.bitSpin + b * Math.PI * 2 / T.bits;
         const x = L.x + Math.cos(a) * L.h * L0.bitOut, y = L.y + Math.sin(a) * L.h * F.flat;
         ctx.save(); ctx.translate(x, y); ctx.rotate(a * 2);
-        ctx.fillRect(-2.5, -1.8, 5, 3.6); ctx.strokeRect(-2.5, -1.8, 5, 3.6);
+        ctx.fillRect(-L0.bitW / 2, -L0.bitH / 2, L0.bitW, L0.bitH); ctx.strokeRect(-L0.bitW / 2, -L0.bitH / 2, L0.bitW, L0.bitH);
         ctx.restore();
     }
     ctx.restore();

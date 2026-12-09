@@ -4,7 +4,7 @@
 // 每一波輪一個凱爾特節氣（Samhain、Imbolc、Beltane、Lughnasadh），給全軍不同效果。
 // 典故：老普林尼《博物志》記載高盧德魯伊崇拜橡樹與槲寄生，以金鐮割下槲寄生。
 
-import { ICON_OUTLINE, getIconImage } from './icons.js';
+import { ICON_OUTLINE, OAK_LEAF, getIconImage, oakLeafEdge } from './icons.js';
 import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
@@ -1249,14 +1249,17 @@ class AcornDropEffect extends TimedEffect {
 const ACORN_CHIP = '#A1887F', OAK_ACORN_SIZE = 18, OAK_ACORN_RES = 4;
 // 飛葉的畫法：從樹冠 launch 倍圖高的地方甩出；橡葉（getBladeLeafSprite，w×h，畫在 drawW 寬）每秒轉 spin 圈；
 // 身後拖一道割過去的光痕（trail 長、根部 trailW 粗、越後面越細越淡）；外面一層 glow 大的淡綠光；打中的怪噴 chips 片碎葉
-const LEAF_FX = { launch: 0.55, w: 24, h: 14, res: 4, drawW: 26, spin: 2.5, trail: 46, trailW: 5, trailCore: 0.45, trailAlpha: 0.75, glow: 34, glowAlpha: 0.45, chips: 4, fade: 0.12, lobes: 4, lobeDepth: 0.28 };
+const LEAF_FX = { launch: 0.55, w: 24, h: 14, res: 4, drawW: 26, spin: 2.5, trail: 46, trailW: 5, trailCore: 0.45, trailAlpha: 0.75, glow: 34, glowAlpha: 0.45, chips: 4, fade: 0.12 };
 const BLADE_LEAF_DARK = '#558B2F', BLADE_LEAF_VEIN = '#DCEDC8', BLADE_LEAF_STEM = '#6D4C41', BLADE_TRAIL = '#E6EE9C';
-// 橡葉：邊緣 lobes 個圓圓的裂片、下半邊暗一階、中脈和側脈、葉柄、一點亮部
+// 橡葉：形狀照 icons.js 的 oakLeafEdge（圖示同一份），下半邊暗一階、中脈和側脈、葉柄、一點亮部
+// 貼圖座標（w×h）裡的畫法：葉柄長 stem、葉尖留 tip、上下留 pad，邊緣切 N 段；各線寬；亮部在葉長 shineAt、往上半寬 shineUp 處
+const LEAF_SPRITE = { stem: 4, tip: 1.5, pad: 1.2, N: 48, stemOutline: 2.2, stemW: 1, outlineW: 1.1, midribW: 0.8, veinW: 0.55,
+    shineAt: 0.4, shineUp: 0.45, shineRx: 2.6, shineRy: 0.9, shineTilt: -0.1 };
 const getBladeLeafSprite = spriteOnce(LEAF_FX.w * LEAF_FX.res, LEAF_FX.h * LEAF_FX.res, g => {
-    const { w, h, lobes, lobeDepth } = LEAF_FX, cy = h / 2, x0 = 4, x1 = w - 1.5, half = h / 2 - 1.2, N = 48;
+    const S = LEAF_SPRITE, { w, h } = LEAF_FX, cy = h / 2, x0 = S.stem, x1 = w - S.tip, half = h / 2 - S.pad, N = S.N;
     g.scale(LEAF_FX.res, LEAF_FX.res);
     g.lineJoin = 'round'; g.lineCap = 'round';
-    const edge = t => half * Math.pow(Math.sin(Math.PI * t), 0.75) * (1 - lobeDepth + lobeDepth * Math.abs(Math.cos(lobes * Math.PI * t)));
+    const edge = t => half * oakLeafEdge(t);
     const outline = () => {
         g.beginPath(); g.moveTo(x0, cy);
         for (let i = 1; i <= N; i++) { const t = i / N; g.lineTo(x0 + (x1 - x0) * t, cy - edge(t)); }
@@ -1264,21 +1267,21 @@ const getBladeLeafSprite = spriteOnce(LEAF_FX.w * LEAF_FX.res, LEAF_FX.h * LEAF_
         g.closePath();
     };
     // 葉柄
-    g.strokeStyle = ICON_OUTLINE; g.lineWidth = 2.2; g.beginPath(); g.moveTo(0.8, cy + 0.6); g.lineTo(x0 + 1, cy); g.stroke();
-    g.strokeStyle = BLADE_LEAF_STEM; g.lineWidth = 1; g.beginPath(); g.moveTo(0.8, cy + 0.6); g.lineTo(x0 + 1, cy); g.stroke();
+    g.strokeStyle = ICON_OUTLINE; g.lineWidth = S.stemOutline; g.beginPath(); g.moveTo(0.8, cy + 0.6); g.lineTo(x0 + 1, cy); g.stroke();
+    g.strokeStyle = BLADE_LEAF_STEM; g.lineWidth = S.stemW; g.beginPath(); g.moveTo(0.8, cy + 0.6); g.lineTo(x0 + 1, cy); g.stroke();
     outline(); g.fillStyle = LEAF_GREEN; g.fill();
     g.save(); outline(); g.clip(); g.fillStyle = BLADE_LEAF_DARK; g.fillRect(0, cy, w, h); g.restore();
-    outline(); g.strokeStyle = ICON_OUTLINE; g.lineWidth = 1.1; g.stroke();
+    outline(); g.strokeStyle = ICON_OUTLINE; g.lineWidth = S.outlineW; g.stroke();
     // 中脈、側脈（朝葉尖斜出去）
-    g.strokeStyle = BLADE_LEAF_VEIN; g.lineWidth = 0.8;
+    g.strokeStyle = BLADE_LEAF_VEIN; g.lineWidth = S.midribW;
     g.beginPath(); g.moveTo(x0 + 0.5, cy); g.lineTo(x1 - 1.5, cy); g.stroke();
-    g.lineWidth = 0.55;
-    for (let i = 1; i <= lobes; i++) {
-        const t = (i - 0.5) / lobes, x = x0 + (x1 - x0) * t * 0.92, e = edge(t) * 0.7;
-        g.beginPath(); g.moveTo(x, cy); g.lineTo(x + e * 0.8, cy - e); g.moveTo(x, cy); g.lineTo(x + e * 0.8, cy + e); g.stroke();
+    g.lineWidth = S.veinW;
+    for (let i = 1; i <= OAK_LEAF.lobes; i++) {
+        const t = (i - 0.5) / OAK_LEAF.lobes, x = x0 + (x1 - x0) * t * OAK_LEAF.veinSpread, e = edge(t) * OAK_LEAF.veinIn;
+        g.beginPath(); g.moveTo(x, cy); g.lineTo(x + e * OAK_LEAF.veinLean, cy - e); g.moveTo(x, cy); g.lineTo(x + e * OAK_LEAF.veinLean, cy + e); g.stroke();
     }
     g.fillStyle = 'rgba(255,255,255,0.5)';
-    g.beginPath(); g.ellipse(x0 + (x1 - x0) * 0.4, cy - half * 0.45, 2.6, 0.9, -0.1, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(x0 + (x1 - x0) * S.shineAt, cy - half * S.shineUp, S.shineRx, S.shineRy, S.shineTilt, 0, Math.PI * 2); g.fill();
 });
 class LeafBladeEffect extends TimedEffect {
     constructor(from, dir, len, dmg) {
