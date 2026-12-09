@@ -1783,18 +1783,6 @@ function pineconeAt(x, y, s, rot = 0) {
         }).join('')).join('')
         + `<ellipse cx="-3.6" cy="-4" rx="1.8" ry="5" transform="rotate(15 -3.6 -4)" fill="${ICON_SHINE}" stroke="none"/></g>`;
 }
-// 稻草人（同遊戲裡 drawScarecrow）：木樁、綠布衫、兩手冒稻草、麻布頭縫叉叉眼、草帽；腳在 (x, y)
-function scarecrowAt(x, y, s) {
-    const straw = '#ffe082';
-    return `<g transform="translate(${x} ${y}) scale(${s})">`
-        + `<rect x="-2" y="-40" width="4" height="40" fill="#8d6e63" stroke-width="2"/><rect x="-19" y="-30" width="38" height="4" fill="#8d6e63" stroke-width="2"/>`
-        + [-1, 1].map(d => [0, 1, 2].map(k => `<path d="M${d * 17} -28 L${d * (23 + (k % 2) * 2)} ${-33 + k * 4}" stroke="${straw}" stroke-width="2"/>`).join('')).join('')
-        + `<path d="M-13 -31 L13 -31 L10 -12 L4.5 -14 L0 -11 L-4.5 -14 L-10 -12 Z" fill="#689f38" stroke-width="2"/><rect x="2" y="-26" width="5.5" height="5.5" fill="#c8a55a" stroke-width="1.6"/>`
-        + `<circle cx="0" cy="-39" r="7.5" fill="#d7b98e" stroke-width="2"/>`
-        + [-1, 1].map(d => `<path d="M${d * 3.2 - 1.6} -41.6 L${d * 3.2 + 1.6} -38.4 M${d * 3.2 + 1.6} -41.6 L${d * 3.2 - 1.6} -38.4" stroke-width="1.5"/>`).join('')
-        + `<path d="M-3 -35.5 L3 -35.5" stroke-width="1.5"/>`
-        + `<ellipse cx="0" cy="-45" rx="13" ry="3.5" fill="#a1887f" stroke-width="2"/><path d="M-6.5 -45.5 L-5 -54 L5 -54 L6.5 -45.5 Z" fill="#a1887f" stroke-width="2"/><rect x="-6" y="-49" width="12" height="2.4" fill="#5d4037" stroke="none"/></g>`;
-}
 Object.assign(ICON_BODIES, {
     // 流派「風行」：青色的弓邊跑邊射，箭往前飛，腳下捲起兩道風
     windrunner: duoStroke('M4 50 C14 42 22 56 34 48 C40 44 46 46 48 50', WIND, 2.6) + duoStroke('M12 59 C22 54 30 62 42 58', '#80deea', 2.2)
@@ -1829,10 +1817,11 @@ Object.assign(ICON_BODIES, {
         + `<path d="M8 40 A24 9 0 0 0 56 40" stroke-width="3"/><path d="M11 43 A21 7 0 0 0 53 43" stroke="#8d6e63" stroke-width="1.6"/>`
         + [[10, 52], [24, 58], [44, 56], [54, 50]].map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="${3 + i % 2}" ry="2.2" fill="#9e9e9e" stroke-width="1.6"/>`).join('')
         + duoStroke('M14 22 L14 30 M50 22 L50 30', '#d7ccc8', 1.8) + `<path d="M11 27 L14 31 L17 27 M47 27 L50 31 L53 27" stroke="#d7ccc8" stroke-width="1.6"/>`,
-    // 誘餌：插一個稻草人，兩邊的怪轉頭朝它走過去
-    trapLure: `<ellipse cx="32" cy="60" rx="12" ry="3" fill="rgba(0,0,0,0.3)" stroke="none"/>` + scarecrowAt(32, 60, 1)
-        + foe(9, 50, 0.32) + foe(55, 50, 0.32)
-        + `<path d="${arrowHeadAt(20, 46, -15, 6, 4)}" fill="#ffe082" stroke-width="1.6"/><path d="${arrowHeadAt(44, 46, 195, 6, 4)}" fill="#ffe082" stroke-width="1.6"/>`,
+    // 窩弓：三根木棍綁成的腳架，頂上一把上好橘羽短矢的弩朝右上（同遊戲裡 drawNestBow）
+    nestBow: `<ellipse cx="30" cy="60" rx="17" ry="3.5" fill="rgba(0,0,0,0.3)" stroke="none"/>`
+        + duoStroke('M30 38 L13 60 M30 38 L47 60 M30 38 L32 55', '#8d6e63', 4.4)
+        + `<ellipse cx="30" cy="39" rx="5.5" ry="3.4" fill="#d7b98e" stroke-width="2"/>`
+        + crossbow(30, 30, -32, 1.15, '#ffcc80'),
     // 流派「月光」：一彎銀月，月光斜斜灑下來，在地上照出一個發光的圈
     moonlight: `<path d="M34 16 L50 16 L60 52 L4 52 Z" fill="${MOON_GLOW}" stroke="none"/>` + moonRing(32, 52, 27, 8) + crescentAt(42, 16, 13, -20)
         + [[16, 30, 2.4], [56, 34, 2], [24, 44, 1.6]].map(([x, y, r]) => `<path d="${starPath(x, y, r * 2, r * 0.8, 4)}" fill="#ffffff" stroke-width="1.2"/>`).join(''),

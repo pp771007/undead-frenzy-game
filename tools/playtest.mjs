@@ -234,9 +234,9 @@ await page.evaluate(() => {
         };
         // 精靈：怪近到這麼近就往反方向退
         const BOT_ELF_KITE = 170, BOT_ELF_OUT = 0.4, BOT_ELF_CLOSE = 0.95;
-        // 精靈陷阱：捕獸夾裝好了、射程內有怪就停下來放（放完再走，走一段又裝好）；有荊棘叢時停到長出來，除非怪貼到 BOT_TRAP_SAFE 內。
+        // 精靈陷阱：捕獸夾裝好了、射程內有怪就停下來放（放完再走，走一段又裝好）。
         // 精靈月光：離圈心超過月光半徑 × BOT_MOON_IN 就走回去；圈裡繞著圈心、半徑 × BOT_MOON_ORBIT 的小圈走（照樣是移動中的射速）
-        const BOT_TRAP_SAFE = 60, BOT_MOON_IN = 0.6, BOT_MOON_ORBIT = 0.35;
+        const BOT_MOON_IN = 0.6, BOT_MOON_ORBIT = 0.35;
         // 收尾時走到離最後幾隻怪這麼近
         const BOT_FINISH_DIST = 110;
         // 德魯伊：沒有要閃的東西時，離林地（最近一棵橡樹）超過這麼遠就走回去
@@ -542,9 +542,7 @@ await page.evaluate(() => {
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; nd = Math.min(nd, distanceSq(m.pos, p.pos)); }
                         nd = Math.sqrt(nd);
                         if (elfMain === 'trapper' && nd < bowRange()) {
-                            // 打首領時不等荊棘長出來（首領不吃緩速、不會站在叢裡）：停一下佈完就走，佈得快才打得動
-                            const thorn = bl('thornBush') > 0 && e.stopT < THORN.grow && nd > BOT_TRAP_SAFE && !gameState.monsters.some(m => m.isAlive && m instanceof BossMonster);
-                            if (e.armed || thorn) hold = true;
+                            if (e.armed) hold = true;
                         } else if (elfMain === 'moonlight' && e.moons.length && !bl('moonFollow')) {
                             // 有追月時月光圈貼著主角走，照一般精靈邊退邊射就一直在圈裡；還繞小圈等於站著讓怪圍上來（後段每被碰一下一成血，實測）
                             const o = e.moons.reduce((a, b) => distanceSq(a, p.pos) < distanceSq(b, p.pos) ? a : b), R = moonR();
