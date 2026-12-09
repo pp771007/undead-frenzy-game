@@ -92,8 +92,13 @@ Object.assign(SCHOOLS, {
 });
 
 // ---- 風行 ----
-// 連中：一隻怪身上最多插幾支（同 FOCUS_DRAWN，畫得出來的支數）
-const FOCUS_MAX = 8;
+// 回旋箭：移動中每跑 stride 格，朝最近的怪射出一支回旋箭：沿一個淚滴形的圈飛出去 out 格（每多一張 +outPer）、側偏 bend 倍、time 秒後回到主角手上，
+// 去程、回程各打一次碰到的怪（hitR 是箭身半徑，碰到怪的身體就算），每次挨基本箭傷 × share。比例固定、升級只加飛多遠（balance.md 第 4 條）。
+// 用跑的距離觸發不用射幾箭：疾風箭已經是數箭數；跑多遠是風行本來就在做的事
+// 畫法：飛一趟翻 spin 圈、後面拖 trail 格長的風帶
+const BOOMER = { stride: 150, out: 170, outPer: 40, bend: 0.45, time: 1.3, share: 1.2, hitR: 16, spin: 3, trail: 16 };
+const BOOMER_SHAFT = '#8D6E63', BOOMER_FEATHER = '#AED581', BOOMER_TRAIL = '#DCEDC8', BOOMER_TRAIL_EDGE = '#558B2F', BOOMER_SCALE = 2.1, BOOMER_GLOW = 56;
+function boomerOut() { return BOOMER.out + BOOMER.outPer * Math.max(0, bl('boomerArrow') - 1); }
 // 風痕（卡）：你移動時每 drop 秒在腳下留一個風點，風點撐 time 秒（每多一張多 per 秒）；
 // 每 tick 秒，碰到風痕（任一風點 hit 內）的怪被割一下（弓的基本傷害 × share，一隻一次）。換掉「風勁」（移動中射的箭傷害 +%）
 const WIND_TRAIL = { time: 1.5, per: 0.5, drop: 0.08, hit: 18, tick: 0.5, share: 0.6, color: '#B2EBF2', edge: '#4DD0E1' };
@@ -157,8 +162,8 @@ Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
     windArrow: { school: 'windrunner', name: '疾風箭', max: 4, per: WIND_ARROW.burstPer, desc: b => bl('windArrow') ? `疾風箭炸開範圍 +${b.per}` : `移動中每 ${WIND_ARROW.every} 支箭射出疾風箭，打中炸開一圈風刃`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，炸開半徑 ${windBurstR()}、圈裡每隻挨 ${WIND_ARROW.burstShare} 倍` },
-    focusShot: { school: 'windrunner', name: '連中', max: 4, steps: [0.06, 0.12, 0.18, 0.24], desc: () => bl('focusShot') ? `每支插著的箭再 +${pct(stepUp('focusShot'))}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(stepUp('focusShot'))}（最多 ${FOCUS_MAX} 支）`,
-        totalDesc: b => `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}（最多 ${FOCUS_MAX} 支）` },
+    boomerArrow: { school: 'windrunner', name: '回旋箭', max: 4, per: BOOMER.outPer, desc: b => bl('boomerArrow') ? `回旋箭飛遠 ${b.per} 格` : `每跑 ${BOOMER.stride} 格射出回旋箭，去回都打`,
+        totalDesc: () => `每跑 ${BOOMER.stride} 格射出回旋箭，飛出去 ${boomerOut()} 格再飛回來，來回各打 ${BOOMER.share} 倍` },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
         desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中射的箭帶雷，打中時跳到旁邊 ${THUNDER_ARROW.chains} 隻（${pct(THUNDER_ARROW.share)} 傷害）`,
         totalDesc: () => `雷跳 ${thunderChains()} 隻` },
@@ -307,7 +312,7 @@ function newElfState() {
         rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, pitCd: 0, nestCd: 0,
         traps: [], cones: [], thorns: [], pits: [], nestBows: [], sinks: [], nets: [], caltrops: [],
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, starAcc: 0, moonT: 0, beams: [], shines: [],
-        tornados: [], tornadoT: 0, stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
+        tornados: [], tornadoT: 0, boomers: [], boomerRun: 0, stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -328,6 +333,8 @@ function elfUpdate(dt) {
     }
     if (bl('windTrail')) updateWindTrail(e, p, moving, dt);
     if (bl('tornadoArrow') || e.tornados.length) updateTornados(e, p, dt);
+    if (bl('boomerArrow') && moving && e.lastX !== null) e.boomerRun += Math.hypot(p.pos.x - e.lastX, p.pos.y - e.lastY);
+    if (bl('boomerArrow') || e.boomers.length) updateBoomers(e, p, dt);
     e.galeT = Math.max(0, e.galeT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
     e.pitCd = Math.max(0, e.pitCd - dt);
@@ -430,7 +437,6 @@ function elfShoot(p, dt) {
     elfTargets.sort((a, b) => a.d - b.d);
     e.bowT = ELF.bow.interval;
     const run = elfMoving();
-    if (bl('focusShot') && run) trackFocus(e, elfTargets[0].m);
     fireArrow(p.pos.x, p.pos.y - 8, elfTargets[0].m, run);
     const extra = run ? blessVal('multiShot') : 0;
     if (extra) {
@@ -442,14 +448,6 @@ function elfShoot(p, dt) {
     }
     Sfx.play('mageBolt');
 }
-// 連中：移動中同一隻怪連續被當成目標，身上插的箭 +1（上限是風行的張數）；換目標或牠死了就重來
-function trackFocus(e, m) {
-    if (e.focusM === m && m.isAlive) e.focusN = Math.min(FOCUS_MAX, e.focusN + 1);
-    else { e.focusM = m; e.focusN = 0; }
-    if (e.focusN >= FOCUS_INTRO_AT) introduceOnce('focusShot', '連中', '跑著一直射同一隻，插在牠身上的箭越多越痛', FOCUS_FEATHER, 'focusShot');
-}
-const FOCUS_INTRO_AT = 3;
-function focusMult(m) { const e = elfState(); return e.focusM === m ? 1 + blessVal('focusShot') * e.focusN : 1; }
 function fireArrow(x, y, target, run) {
     const aim = leadPoint(x, y, target, ELF.bow.speed);
     const dx = aim.x - x, dy = aim.y - y, d = Math.hypot(dx, dy) || 1;
@@ -501,8 +499,7 @@ class Arrow extends TimedEffect {
         });
     }
     strike(m) {
-        let dmg = this.dmg;
-        if (this.run) dmg *= focusMult(m);
+        const dmg = this.dmg;
         m.takeDamage(dmg);
         m.lastArrowHit = true;
         if (this.wind) { this.wind = false; windBurst(m, dmg); }
@@ -1375,40 +1372,6 @@ class StarBurstEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 連中：箭從精靈射來的那一側插在目標身上（箭頭沒入、箭尾朝精靈），一支比一支多、往兩邊散開；
-// 最多畫 FOCUS_DRAWN 支，再多就在頭上寫數字。箭羽用亮綠、比平射的箭大一號：跟滿天的箭雨分得出來
-// 插的位置：在身體朝精靈那一面，沿著跟精靈連線垂直的方向一支一支排開（FOCUS_SLOTS 是相對身體寬度的位置與上下錯開），
-// 每支稍微歪一點；箭頭藏進身體（只畫箭尾那 FOCUS_SHOW 長），不要從同一點放射出去（那樣像一把扇子）
-const FOCUS_DRAWN = 8, FOCUS_FEATHER = '#CCFF90', FOCUS_SHAFT = '#BCAAA4', FOCUS_SCALE = 1.35, FOCUS_SHOW = 19, FOCUS_SINK = 5, FOCUS_WOUND = 'rgba(40,20,30,0.75)';
-const FOCUS_SLOTS = [[0, 0, 0.1], [-0.5, -0.35, -0.4], [0.5, 0.25, 0.35], [-0.2, 0.6, -0.15], [0.3, -0.65, 0.25], [-0.8, 0.2, -0.55], [0.8, -0.15, 0.5], [0.05, -1, -0.2]];
-function drawFocusArrows(ctx) {
-    const e = elfState(), m = e.focusM, p = gameState.player;
-    if (!bl('focusShot') || !m || !m.isAlive || !e.focusN || !inView(m.pos)) return;
-    const shown = Math.min(e.focusN, FOCUS_DRAWN), w = Math.min(m.radius, m.imageHeight * 0.3), cy = m.pos.y;
-    const a = Math.atan2(p.pos.y - cy, p.pos.x - m.pos.x), ux = Math.cos(a), uy = Math.sin(a);
-    for (let i = 0; i < shown; i++) {
-        const [across, along, tilt] = FOCUS_SLOTS[i];
-        ctx.save();
-        // 身體中心往精靈那一面推一點，再沿垂直方向排開
-        ctx.translate(m.pos.x + ux * w * 0.3 - uy * across * w + ux * along * w * 0.6, cy + uy * w * 0.3 + ux * across * w + uy * along * w * 0.6);
-        ctx.rotate(a + Math.PI + tilt);
-        ctx.scale(FOCUS_SCALE, FOCUS_SCALE);
-        // 入口一個小暗點（箭扎進去的洞），箭頭那一截藏進身體
-        ctx.fillStyle = FOCUS_WOUND; ctx.beginPath(); ctx.ellipse(0, 0, 1.6, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.rect(-FOCUS_SHOW - 1, -5, FOCUS_SHOW, 10); ctx.clip();
-        ctx.translate(-FOCUS_SINK, 0);
-        drawArrowShape(ctx, FOCUS_SHAFT, FOCUS_FEATHER);
-        ctx.restore();
-    }
-    if (e.focusN > FOCUS_DRAWN) spawnFloatTextOnce(m, e.focusN);
-}
-// 超過畫得下的支數時，頭上寫目前幾支（每多一支換一次字）
-function spawnFloatTextOnce(m, n) {
-    const e = elfState();
-    if (e.focusShown === n) return;
-    e.focusShown = n;
-    spawnFloatText(m.pos.x, m.pos.y - m.imageHeight * 0.6, `×${n}`, FOCUS_FEATHER, 13, 0.5);
-}
 // ---------- 雙流派「鷹隨風」：跑著射中的怪，最近一隻歇夠了的鷹衝過去抓一下 ----------
 function hawkGust(m) {
     let best = null, bd = Infinity;
@@ -1608,6 +1571,59 @@ function moonBeam(o) {
     }
     e.beams.push({ x: o.x, y: o.y, ux: best.ux, uy: best.uy, life: 0.5 });
     addShake(3);
+}
+
+// ---------- 回旋箭 ----------
+// 跑滿一段就射（身邊沒怪就先存著，有怪馬上射，存的不超過一段）；箭在淚滴形的圈上走：往前 sin(πu)、往旁邊 (1-cos 2πu)/2，
+// 再把「主角這段時間走了多遠」按 u 加上去，最後落回主角現在的位置
+function updateBoomers(e, p, dt) {
+    const B = BOOMER;
+    if (bl('boomerArrow') && !gameState.betweenWaves && e.boomerRun >= B.stride) {
+        const t = monsterGrid.nearest(p.pos, bowRange());
+        if (t) {
+            e.boomerRun -= B.stride;
+            const a = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
+            e.boomers.push({ sx: p.pos.x, sy: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), side: Math.random() < 0.5 ? 1 : -1, D: boomerOut(), u: 0, x: p.pos.x, y: p.pos.y, dmg: heroStrike(ELF.bow.damage) * B.share, hitOut: new Set(), hitBack: new Set(), trail: [] });
+            introduceOnce('boomerArrow', '回旋箭', '跑一段就射出一支會飛回來的箭，去回都打', BOOMER_FEATHER, 'boomerArrow');
+        } else e.boomerRun = Math.min(e.boomerRun, B.stride);
+    }
+    for (let i = e.boomers.length - 1; i >= 0; i--) {
+        const b = e.boomers[i];
+        b.u += dt / B.time;
+        if (b.u >= 1) { e.boomers.splice(i, 1); continue; }
+        const f = Math.sin(Math.PI * b.u) * b.D, s = (1 - Math.cos(2 * Math.PI * b.u)) / 2 * b.D * B.bend * b.side;
+        const px = b.sx + b.ux * f - b.uy * s + (p.pos.x - b.sx) * b.u, py = b.sy + b.uy * f + b.ux * s + (p.pos.y - b.sy) * b.u;
+        b.trail.push({ x: b.x, y: b.y }); if (b.trail.length > B.trail) b.trail.shift();
+        b.x = px; b.y = py;
+        const hit = b.u < 0.5 ? b.hitOut : b.hitBack;
+        monsterGrid.forEachTouching(b, B.hitR, m => {
+            if (!m.isAlive || hit.has(m) || distanceSq(m.pos, b) > (B.hitR + m.radius) ** 2) return;
+            hit.add(m);
+            m.takeDamage(b.dmg);
+            spawnParticles(m.pos.x, m.pos.y, BOOMER_TRAIL, 3, 40, 0.25, 2);
+        });
+    }
+}
+// 回旋箭：一支大一號的箭（綠箭羽）在空中翻轉著飛，身後一團淡綠光，後面拖一條由粗到細的淡綠風帶
+function drawBoomer(ctx, b) {
+    if (!inView(b)) return;
+    const B = BOOMER, pts = [...b.trail, { x: b.x, y: b.y }];
+    ctx.save();
+    for (let i = 1; i < pts.length; i++) {
+        const k = i / pts.length;
+        ctx.globalAlpha = 0.85 * k;
+        ctx.strokeStyle = BOOMER_TRAIL_EDGE; ctx.lineWidth = 3 + 8 * k;
+        ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+        ctx.strokeStyle = BOOMER_TRAIL; ctx.lineWidth = 1.2 + 4.5 * k;
+        ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.7;
+    ctx.drawImage(getGlowSprite(BOOMER_FEATHER), b.x - BOOMER_GLOW / 2, b.y - BOOMER_GLOW / 2, BOOMER_GLOW, BOOMER_GLOW);
+    ctx.globalAlpha = 1;
+    ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.uy, b.ux) + b.u * B.spin * Math.PI * 2);
+    ctx.scale(BOOMER_SCALE, BOOMER_SCALE);
+    drawArrowShape(ctx, BOOMER_SHAFT, BOOMER_FEATHER);
+    ctx.restore();
 }
 
 // ---------- 龍捲箭 ----------
@@ -1867,7 +1883,7 @@ function drawElfWorld(ctx) {
         ctx.restore();
     }
     for (const n of e.nets) if (inView(n)) drawNet(ctx, n);
-    drawFocusArrows(ctx);
+    for (const b of e.boomers) drawBoomer(ctx, b);
     for (const f of e.foxfires) if (inView(f)) drawFoxfire(ctx, f);
     const deer = images.deer;
     if (deer) for (const d of e.deer) {
