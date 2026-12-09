@@ -1254,8 +1254,10 @@ function kinKill(m) {
 // 殉主：眷屬倒下時炸開
 function kinBurst(s) {
     const dmg = s.attack * blessVal('kinBurst');
-    monsterGrid.forEachTouching(s.pos, KIN_BURST.radius, m => { if (m.isAlive) m.takeDamage(dmg); });
-    if (inView(s.pos)) gameState.visualEffects.push(new KinBurstEffect(s.pos));
+    // 血刺在 KIN_BURST_FX.time × open 秒內從 from 倍噴到半徑（KinBurstEffect 同一條），碰到身體才挨
+    const c = { x: s.pos.x, y: s.pos.y }, R = KIN_BURST.radius, F = KIN_BURST_FX;
+    monsterGrid.forEachTouching(c, R, m => { if (m.isAlive) afterDelay(ringReach(c, m, R, F.time * F.open, 1, F.from), () => { if (m.isAlive) m.takeDamage(dmg); }); });
+    if (inView(c)) gameState.visualEffects.push(new KinBurstEffect(c));
 }
 
 // ---------- 畫面：太陽／月亮貼在血條旁、天色 ----------
@@ -1422,9 +1424,9 @@ class SonicEffect extends TimedEffect {
     }
 }
 // 殉主：眷屬倒下的地方炸出一圈夜紫的血花，幾道血刺往外噴
-const KIN_BURST_SPIKES = 8;
+const KIN_BURST_SPIKES = 8, KIN_BURST_FX = { time: 0.4, open: 0.5, from: 0.3 };
 class KinBurstEffect extends TimedEffect {
-    constructor(pos) { super({ x: pos.x, y: pos.y }, 0.4); this.rot = Math.random() * Math.PI; }
+    constructor(pos) { super({ x: pos.x, y: pos.y }, KIN_BURST_FX.time); this.rot = Math.random() * Math.PI; }
     draw(ctx) {
         const k = 1 - this.life / this.duration, { x, y } = this.pos, R = KIN_BURST.radius;
         ctx.save();
@@ -1433,7 +1435,7 @@ class KinBurstEffect extends TimedEffect {
         ctx.globalAlpha = 1 - k;
         ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
         for (let i = 0; i < KIN_BURST_SPIKES; i++) {
-            const a = this.rot + i / KIN_BURST_SPIKES * Math.PI * 2, r0 = R * 0.25 * k, r1 = R * (0.3 + 0.7 * Math.min(1, k * 2)), w = 4 * (1 - k) + 1.5;
+            const a = this.rot + i / KIN_BURST_SPIKES * Math.PI * 2, r0 = R * 0.25 * k, r1 = R * (KIN_BURST_FX.from + (1 - KIN_BURST_FX.from) * Math.min(1, k / KIN_BURST_FX.open)), w = 4 * (1 - k) + 1.5;
             const cx = Math.cos(a), cy = Math.sin(a);
             ctx.fillStyle = i % 2 ? VAMP_ATTACK_COLOR : '#B388FF';
             ctx.beginPath();

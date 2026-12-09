@@ -18,7 +18,7 @@ import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
-import { addWorldFx } from './worldfx.js';
+import { WORLD_FX_RING_EASE, addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp } from './blessings.js';
@@ -123,7 +123,7 @@ const MULTI_SHOT = { spread: 7 };
 // 疾風箭：移動中每射 every 支箭，下一支是疾風箭（大支青箭），打中第一隻時炸開一圈風刃，圈裡（連那一隻）每隻挨這支箭 burstShare 倍的傷害；
 // 圈半徑 burstR，每多一張 +burstPer。比例固定、升級只加範圍（balance.md 第 4 條：炸開連目標一起打的卡不隨張數加傷害）。
 // 數箭數觸發：被圍住時一圈風刃反而打得最多。不做「一直跑不停才疊」（追風）：一停下來或被圍住就散掉，最需要火力的時候發揮不出來
-const WIND_ARROW = { every: 2, burstR: 60, burstPer: 15, burstShare: 1.5, color: '#4DD0E1', blades: 3, bladeArc: 2.2, bladeW: 7, life: 0.35, pipR: 2.6, pipGap: 8 };
+const WIND_ARROW = { every: 2, burstR: 60, burstPer: 15, burstShare: 1.5, color: '#4DD0E1', blades: 3, bladeArc: 2.2, bladeW: 7, life: 0.35, ringFrom: 0.2, pipR: 2.6, pipGap: 8 };
 function windBurstR() { return WIND_ARROW.burstR + WIND_ARROW.burstPer * Math.max(0, bl('windArrow') - 1); }
 // 雷箭：移動中射的箭打中時跳到 chainR 內 chains 隻（每張多跳 1 隻），打 share 的傷害。
 // 原本是火、冰、雷輪流的「元素箭」：一張三個效果、升級三個數字一起長（docs/balance.md 第七節），火的傷害風勁已經在做，只留雷
@@ -193,7 +193,7 @@ const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5 };
 // 潮汐：站在圈裡每 every 秒湧出一道浪（每多一張間隔少 everyPer 秒），圈裡每一隻挨 damage、被推到圈外 out 格。
 // 推的距離要算到圈外：擊退是疊在怪走路上的（monsters.js 的 knockVel），只推幾十格的話怪邊被推邊往主角走、淨退接近 0，看不出推開。
 // 只推不打的話單挑首領是空卡（首領不吃擊退，第 16 條「只有控制的卡要另有作用」）；傷害跟月光矛一樣是月光自己的固定數字
-const TIDE = { every: 4, everyPer: 0.5, out: 60, damage: 60, time: 0.5 };
+const TIDE = { every: 4, everyPer: 0.5, out: 60, damage: 60, time: 0.5, from: 0.45 };
 function tideEvery() { return TIDE.every - TIDE.everyPer * Math.max(0, bl('tide') - 1); }
 // 星落：站在圈裡時每秒落幾顆星（星落張數），落在圈裡的怪身上（圈裡沒怪就圈外最近的），炸開 r，月光矛的 mult 倍
 const STARFALL = { r: 36, mult: 1.5 };
@@ -504,13 +504,15 @@ function fireArrow(x, y, target, run) {
     a.wind = wind;
     gameState.visualEffects.push(a);
 }
-// 疾風箭炸開：幾道青色風刃繞著中心掃一圈，外面一圈風環；圈裡的怪（連被射中的那隻）各挨一次
+// 疾風箭炸開：幾道青色風刃繞著中心掃一圈，外面一圈風環（ringFrom 倍擴到 R）；風環推到碰到身體才挨（連被射中的那隻）
 function windBurst(m, dmg) {
-    const W = WIND_ARROW, R = windBurstR(), x = m.pos.x, y = m.pos.y;
-    monsterGrid.forEachTouching(m.pos, R, o => { if (o.isAlive) o.takeDamage(dmg * W.burstShare); });
+    const W = WIND_ARROW, R = windBurstR(), x = m.pos.x, y = m.pos.y, c = { x, y };
+    monsterGrid.forEachTouching(c, R, o => {
+        if (o.isAlive) afterDelay(ringReach(c, o, R, W.life, WORLD_FX_RING_EASE, W.ringFrom), () => { if (o.isAlive) o.takeDamage(dmg * W.burstShare); });
+    });
     const a0 = Math.random() * Math.PI * 2;
     for (let i = 0; i < W.blades; i++) addWorldFx({ kind: 'slash', x, y, r: R * 0.7, a: a0 + i * Math.PI * 2 / W.blades, arc: W.bladeArc, width: W.bladeW, color: W.color, life: W.life });
-    addWorldFx({ kind: 'ring', x, y, r0: R * 0.2, r1: R, width: 5, color: W.color, life: W.life });
+    addWorldFx({ kind: 'ring', x, y, r0: R * W.ringFrom, r1: R, width: 5, color: W.color, life: W.life });
 }
 
 // 箭：直線飛、碰到怪就打（可以穿透）；不用 Projectile 是因為要穿透、要記「是不是移動中射的」
@@ -854,9 +856,12 @@ function updateCones(dt) {
         if (c.target.isAlive) { c.x = c.target.pos.x + c.ox; c.y = c.target.pos.y + c.oy; }
         if (c.t < PINECONE.flight) continue;
         e.cones.splice(i, 1);
-        const r = PINECONE.radius, dmg = PINECONE.damage;
-        monsterGrid.forEachTouching(c, r, m => { if (m.isAlive) m.takeDamage(dmg); });
-        gameState.visualEffects.push(new ConeBurstEffect(c, r));
+        const r = PINECONE.radius, dmg = PINECONE.damage, at = { x: c.x, y: c.y };
+        // 亮環從 CONE_BURST.from 倍推到 r（ConeBurstEffect 同一條），推到碰到身體才挨
+        monsterGrid.forEachTouching(at, r, m => {
+            if (m.isAlive) afterDelay(ringReach(at, m, r, CONE_BURST.time, 1, CONE_BURST.from), () => { if (m.isAlive) m.takeDamage(dmg); });
+        });
+        gameState.visualEffects.push(new ConeBurstEffect(at, r));
         addShake(2);
         trapFired(c);
     }
@@ -1018,17 +1023,21 @@ function moonBurst(pos, n) {
     const dmg = MOON.spear, a0 = Math.random() * Math.PI;
     for (let i = 0; i < n; i++) gameState.visualEffects.push(new MoonSpear(pos.x, pos.y, a0 + i * Math.PI * 2 / n, dmg));
 }
+// 浪從 TIDE.from 倍推到 R（TideEffect 同一條），浪頭碰到牠的身體才打、才推
 function tideWave(o, R) {
-    const f = CONFIG.nova.knockbackFriction;
-    monsterGrid.forEachTouching(o, R, m => {
+    const f = CONFIG.nova.knockbackFriction, c = { x: o.x, y: o.y };
+    monsterGrid.forEachTouching(c, R, m => {
         if (!m.isAlive) return;
-        m.takeDamage(TIDE.damage);
-        if (!m.isAlive) return;
-        // 擊退初速 v 每秒乘 (1 - f·dt) 衰減，總共推開 v / f 格：要推到圈外 out 格，初速就是距離 × f
-        const dx = m.pos.x - o.x, dy = m.pos.y - o.y, d = Math.hypot(dx, dy) || 1, v = (R - d + TIDE.out) * f;
-        m.knockVel = { x: dx / d * v, y: dy / d * v };
+        afterDelay(ringReach(c, m, R, TIDE.time, 1, TIDE.from), () => {
+            if (!m.isAlive) return;
+            m.takeDamage(TIDE.damage);
+            if (!m.isAlive) return;
+            // 擊退初速 v 每秒乘 (1 - f·dt) 衰減，總共推開 v / f 格：要推到圈外 out 格，初速就是距離 × f
+            const dx = m.pos.x - c.x, dy = m.pos.y - c.y, d = Math.hypot(dx, dy) || 1, v = Math.max(0, R - d + TIDE.out) * f;
+            m.knockVel = { x: dx / d * v, y: dy / d * v };
+        });
     });
-    gameState.visualEffects.push(new TideEffect(o, R));
+    gameState.visualEffects.push(new TideEffect(c, R));
 }
 // 星落：落在圈裡的怪身上，圈裡沒有就砸月光矛射程裡最近的那隻。
 // 圈外只找兩倍圈半徑的話，單挑首領時首領很少走進主角腳下，四張星落打首領是 0%（實測，第 16 條）
@@ -1041,8 +1050,12 @@ function dropStar(o, R) {
     gameState.visualEffects.push(new StarfallEffect(t));
     afterDelay(STAR_FALL.time, () => {
         const c = t.isAlive ? { x: t.pos.x, y: t.pos.y } : t.pos;
-        monsterGrid.forEachTouching(c, STARFALL.r, m => { if (m.isAlive) m.takeDamage(dmg); });
-        gameState.visualEffects.push(new StarBurstEffect(c));
+        // 星光從 STAR_BURST.from 倍炸到 STARFALL.r（StarBurstEffect 同一條），碰到身體才挨
+        const at = { x: c.x, y: c.y };
+        monsterGrid.forEachTouching(at, STARFALL.r, m => {
+            if (m.isAlive) afterDelay(ringReach(at, m, STARFALL.r, STAR_BURST.time, 1, STAR_BURST.from), () => { if (m.isAlive) m.takeDamage(dmg); });
+        });
+        gameState.visualEffects.push(new StarBurstEffect(at));
     });
 }
 
@@ -1328,7 +1341,7 @@ class BearSnapEffect extends TimedEffect {
     }
 }
 // 松果炸開：金橘的光、一圈亮環，八片鱗片往外飛邊飛邊轉
-const CONE_BURST = { time: 0.45, chips: 8 };
+const CONE_BURST = { time: 0.45, chips: 8, from: 0.3 };
 class ConeBurstEffect extends TimedEffect {
     constructor(pos, r) {
         super({ x: pos.x, y: pos.y }, CONE_BURST.time); this.r = r; this.a0 = Math.random() * Math.PI;
@@ -1343,7 +1356,7 @@ class ConeBurstEffect extends TimedEffect {
         const g = r * 2.2 * (0.4 + 0.6 * k);
         ctx.drawImage(getGlowSprite('#FFB300'), x - g / 2, y - g / 2, g, g);
         ctx.strokeStyle = '#FFE082'; ctx.lineWidth = 5 * (1 - k) + 1;
-        ctx.beginPath(); ctx.arc(x, y, r * (0.3 + 0.75 * k), 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, r * (CONE_BURST.from + (1 - CONE_BURST.from) * k), 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1 - k; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
         for (let i = 0; i < CONE_BURST.chips; i++) {
             const a = this.a0 + i * Math.PI * 2 / CONE_BURST.chips, d = r * (0.2 + 0.9 * k);
@@ -1420,7 +1433,7 @@ class TideEffect extends TimedEffect {
     constructor(o, R) { super({ x: o.x, y: o.y }, TIDE.time); this.R = R; }
     draw(ctx) {
         if (!inView(this.pos)) return;
-        const k = 1 - this.life / this.duration, r = this.R * (0.45 + 0.8 * k);
+        const k = 1 - this.life / this.duration, r = this.R * (TIDE.from + (1 - TIDE.from) * k);
         ctx.save();
         ctx.globalAlpha = 1 - k;
         ctx.strokeStyle = '#B2EBF2'; ctx.lineWidth = 12 * (1 - k) + 2;
@@ -1454,14 +1467,16 @@ class StarfallEffect extends TimedEffect {
         ctx.restore();
     }
 }
+// 星落炸開：四角星光的尖從 from 倍長到 STARFALL.r（炸到的範圍）
+const STAR_BURST = { time: 0.35, from: 0.5 };
 class StarBurstEffect extends TimedEffect {
     constructor(pos) {
-        super({ x: pos.x, y: pos.y }, 0.35);
+        super({ x: pos.x, y: pos.y }, STAR_BURST.time);
         if (inView(pos)) spawnParticles(pos.x, pos.y, STAR_GOLD, 10, 120, 0.4, 2.5);
     }
     draw(ctx) {
         if (!inView(this.pos)) return;
-        const k = 1 - this.life / this.duration, x = this.pos.x, y = this.pos.y, r = STARFALL.r * (0.5 + 0.8 * k);
+        const k = 1 - this.life / this.duration, x = this.pos.x, y = this.pos.y, r = STARFALL.r * (STAR_BURST.from + (1 - STAR_BURST.from) * k);
         ctx.save();
         ctx.globalAlpha = 1 - k;
         ctx.drawImage(getGlowSprite(STAR_GOLD), x - r * 1.5, y - r * 1.5, r * 3, r * 3);

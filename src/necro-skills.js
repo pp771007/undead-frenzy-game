@@ -7,7 +7,7 @@ import { ctx, inView, spriteCache, spriteOnce } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
+import { BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, eyeBlastReach, novaRingReach } from './skills.js';
 import { DOT_TICK, afflictMonster } from './monsters.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
 import { SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers } from './units.js';
@@ -906,11 +906,12 @@ export class Projectile {
     }
 
     explodeAt(hit) {
-        const R = eyeBlastRadius();
+        const R = eyeBlastRadius(), c = { x: hit.pos.x, y: hit.pos.y };
         const dmg = Math.round(this.damage * EYE_BLAST.share);
-        monsterGrid.forEachTouching(hit.pos, R, m => { if (m.isAlive) m.takeDamage(dmg); });
-        spawnParticles(hit.pos.x, hit.pos.y, this.color, 4, 70, 0.3, 2);
-        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(hit.pos, R));
+        // 震波擴到碰到身體才挨
+        monsterGrid.forEachTouching(c, R, m => { if (m.isAlive) afterDelay(eyeBlastReach(c, m, R), () => { if (m.isAlive) m.takeDamage(dmg); }); });
+        spawnParticles(c.x, c.y, this.color, 4, 70, 0.3, 2);
+        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(c, R));
     }
 
     bounceFrom(hit) {

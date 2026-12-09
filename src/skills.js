@@ -155,6 +155,8 @@ class DeathRayEffect extends TimedEffect {
         ctx.restore();
     }
 }
+// 眼爆的震波擴到碰到 m 要幾秒（EyeBlastEffect 同一條曲線）
+export function eyeBlastReach(c, m, R) { return ringReach(c, m, R, EYE_BLAST_TIME, EYE_BLAST_EASE); }
 export class EyeBlastEffect extends TimedEffect {
     constructor(pos, radius) { super(pos, EYE_BLAST_TIME); this.radius = radius; }
     draw(ctx) {
