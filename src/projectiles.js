@@ -326,8 +326,9 @@ export function dropSouls(x, y, amount, pop = null, inedible = false) {
     const n = Math.min(pop ? pop.count : CONFIG.orbs.maxOrbsPerDrop, amount);
     const base = Math.floor(amount / n);
     let rest = amount - base * n;
-    // 活著的球數一次掉落只數一次（死掉的球要到這一格結束才清，陣列可能比活的長很多；逐顆數的話一格打倒上百隻要好幾毫秒）
-    let alive = !pop && gameState.orbs.length >= ORB_FIELD_CAP ? gameState.orbs.filter(o => o.isAlive).length : 0;
+    // 活著的球數一次掉落只數一次（死掉的球要到這一格結束才清，陣列可能比活的長很多；逐顆數的話一格打倒上百隻要好幾毫秒）。
+    // 陣列加上這次的也到不了上限就不用數：活著的不會比陣列長，從陣列長度起算就好
+    let alive = pop ? 0 : gameState.orbs.length + n > ORB_FIELD_CAP ? gameState.orbs.filter(o => o.isAlive).length : gameState.orbs.length;
     for (let i = 0; i < n; i++) {
         const v = base + (rest > 0 ? 1 : 0);
         if (rest > 0) rest--;

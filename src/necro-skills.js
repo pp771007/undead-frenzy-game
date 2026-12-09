@@ -34,13 +34,12 @@ function turnProxy(m) {
         takeDamage(d) { if (this.victim) this.victim.takeDamage(d * TURN_DMG_MULT); },
     });
 }
-// kind：誰讓牠倒戈的（各職業照 kind 畫自己的樣子）。首領不吃控制
-export function turnMonster(m, time, kind) {
+// 附身讓怪倒戈。首領不吃控制
+function turnMonster(m, time) {
     if (m.isBoss) { m.showImmune(); return; }
     if (!(m.turnT > 0)) gameState.turned.push(m);
     m.turnT = Math.max(m.turnT || 0, time);
     m.turnMax = m.turnT;
-    m.turnKind = kind;
     turnRetarget(m);
 }
 function turnRetarget(m) {
@@ -74,7 +73,7 @@ export function possessNear(pos, reach) {
         if (!best || m.maxHealth > best.maxHealth) best = m;
     });
     if (!best) return;
-    turnMonster(best, POSSESS_TIME, 'possess');
+    turnMonster(best, POSSESS_TIME);
     addWorldFx({ kind: 'beam', x: pos.x, y: pos.y, ...beamTo(pos, best.pos), w: 6, life: 0.35, color: POSSESS_COLOR });
     spawnParticles(best.pos.x, best.pos.y, POSSESS_COLOR, 14, 70, 0.6, 3);
     if (inView(best.pos)) spawnFloatText(best.pos.x, best.pos.y - (best.imageHeight || 30) * 0.5 - 8, '附身', POSSESS_COLOR, 13, 1.0, 'possession');
@@ -608,7 +607,7 @@ export function drawNecroWorld(ctx) {
     if (bl('boneTaunt')) drawBoneTaunts(ctx);
     if (bl('parasiteEye')) for (const m of gameState.monsters) if (m.isAlive && m.parasiteUntil > worldTime && inView(m.pos)) drawParasiteEye(ctx, m);
     if (bl('soulRot')) for (const m of gameState.monsters) if (m.isAlive && m.rot > 0 && inView(m.pos)) drawSoulRot(ctx, m);
-    for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'possess' && inView(m.pos)) drawPossessed(ctx, m);
+    for (const m of gameState.turned) if (m.isAlive && inView(m.pos)) drawPossessed(ctx, m);
 }
 
 // ---------- 魂蝕（死靈術）：魂彈打中同一隻怪疊層，疊滿炸開 ----------
