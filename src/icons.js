@@ -376,6 +376,23 @@ export const ICON_BODIES = {
         + duoStroke('M14 22 L20 30 M50 22 L44 30 M10 36 L18 40 M54 36 L46 40', '#ffe0b2', 2.5)
         + `${[[12, 46, 3.4], [54, 45, 3], [20, 42, 2.2], [46, 41, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`,
     // 劍痕：一隻怪身上被大劍砍出兩道交叉的彎刀口（X），刀口裡透出白亮的光、迸出幾點火星（快炸開了），左下一截大劍劍尖剛劃過去
+    // 盾震（盾牆）：方盾往前一頂，盾後一圈藍色震波，兩隻小怪被震得往外飛（盾擊是一隻被撞暈、護主是盾衝到主角面前）
+    shieldQuake: `<ellipse cx="30" cy="50" rx="27" ry="10" fill="#1e88e5" fill-opacity="0.25" stroke="#1e88e5" stroke-width="3"/>`
+        + duoStroke('M12 26 Q6 34 12 42 M48 26 Q54 34 48 42', '#90caf9', 2.6)
+        + scutumAt(30, 32, 0.78)
+        + flungFoe(8, 12, 0.3, -0.7, -0.7) + flungFoe(56, 14, 0.3, 0.7, -0.7),
+    // 捅飛（長槍方陣）：一根長槍刺出，槍尖前的小怪被捅得往後飛（身後速度線），撞上後面那隻，撞擊處一顆金色星
+    spearRam: spear(2, 58, 34, 30, 15) + flungFoe(40, 24, 0.4, 0.75, -0.6)
+        + foe(54, 12, 0.36) + `<path d="${starPath(49, 17, 7, 3, 8)}" fill="#ffd54f" stroke-width="1.8"/>`,
+    // 鐵蒺藜（弩陣，走動時撒）：一排腳印往右走，腳印後面一路撒著鐵蒺藜，追上來的小怪踩到被扎（精靈那張是捕獸夾夾住時往外撒）
+    caltrops: [[50, 16], [58, 26]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="3.2" ry="4.6" fill="#8d6e63" stroke-width="2"/>`).join('')
+        + caltropAt(38, 34, 1.15, 10) + caltropAt(24, 44, 1.3, -20) + caltropAt(44, 52, 1.2, 40) + caltropAt(12, 56, 1.1, 5)
+        + foe(17, 22, 0.55) + `<path d="${starPath(20, 36, 6, 2.5, 6)}" fill="#ffe0b2" stroke-width="1.6"/>`,
+    // 劍氣（狂戰）：大劍斜斜揮過，劍尖前飛出一道金黃的月牙劍氣，穿過一隻小怪
+    swordWave: placeAt(4, 60, -42, greatswordL(36))
+        + `<path d="M30 8 C46 12 56 22 58 38 C50 28 40 20 26 18 Z" fill="#ffd600" stroke-width="3"/>`
+        + `<path d="M34 11 C46 15 53 23 55 33" stroke="#fffde7" stroke-width="2"/>`
+        + foe(50, 46, 0.45) + duoStroke('M42 40 L58 52', '#fffde7', 2.2),
     rageScar: foe(36, 38, 0.85)
         + [[14, 14, 58, 52], [56, 16, 18, 56]].map(([x1, y1, x2, y2]) => gashIcon(x1, y1, x2, y2)).join('')
         + `${[[12, 22, 2.4], [60, 44, 2.2], [52, 10, 2], [22, 60, 1.8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffd600" stroke-width="1.4"/>`).join('')}`

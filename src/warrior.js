@@ -29,10 +29,12 @@ import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
+import { drawCaltrop } from './elf.js';
 
 // 鐵甲（狂戰的卡）：每張受傷 -per；被打中時身體泛 flash 秒鋼色（tint、strength）、迸 sparks 顆火星。
 // 換掉的嗜血是砍殺回血，0.12（三張 -36%，跟以前天生的一樣）時狂戰局外點滿專心 3/10、全倒在最後一隻首領；0.16 → 8/10
-const IRON_HIDE = { per: 0.16, flash: 0.25, tint: '#90A4AE', strength: 0.75, spark: '#FFE082', sparks: 5 };
+// per 0.12：4 張 -48%，跟原本 3 張 × 16% 一樣；照 16% 算 4 張就是 -64%，狂怒再 ×0.4 幾乎打不痛
+const IRON_HIDE = { per: 0.12, flash: 0.25, tint: '#90A4AE', strength: 0.75, spark: '#FFE082', sparks: 5 };
 const WARRIOR = {
     // 站最前線、波與波之間不回血：血要比躲在大軍後面的法師（50）厚得多
     baseHealth: 120,
@@ -209,7 +211,8 @@ const SPEAR_PIERCE_RADIUS = 28;
 // 盾擊：每 every 秒（之後每層 ×(1 - everyStep)）盾兵用盾撞面前的怪，傷害 = 攻擊 × mult、撞退、暈 stun 秒（首領不吃控制）
 const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 0.6 };
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
-const BLOCK = { base: 4, per: 1 };
+// per 0.75：4 張時每 1.75 秒格擋一次，跟原本 3 張 × 1 秒（每 2 秒）差不多；照 1 秒算 4 張就是每秒擋一次
+const BLOCK = { base: 4, per: 0.75 };
 // 擲盾：主角站定時，每個盾兵每 every 秒把腰間的小圓盾直直擲向 range（每張多 rangePer）內最近的怪，飛到那裡再直直飛回盾兵手上；
 // 走動時不擲（間隔照算，一停下來整排一起擲）：盾牆的走法是站定（docs/balance.md 第七節第 20 條）。擲的是小圓盾，手上的大方盾照樣舉著格擋。
 // 去程、回程碰到的怪各挨一次 盾兵攻擊 × share（比例固定、升級只加多遠，balance.md 第 4 條）。hit：轉著的小圓盾（drawBuckler）的半徑，畫的就是打的
@@ -225,7 +228,8 @@ function shieldEdgeArc() { return SHIELD_EDGE.arc + SHIELD_EDGE.arcPer * Math.ma
 function berserkDuration() { return WARRIOR.berserkTime; }
 // 護主：戰士身邊 reach 內的盾兵替他擋下一擊，每個盾兵每 every 秒一次（每多一張少 everyPer 秒）。
 // 盾牆原本只護盾兵自己：局外點滿專心盾牆 10 局 4 局在第 19～24 波被繞過盾牆的史萊姆、腐屍連打幾下打死（一下一到四成血）。換掉「挑釁」（嘲諷範圍，純加數字）
-const GUARD = { reach: 90, every: 7, everyPer: 1.5 };
+// everyPer 1.1：5 張時每 2.6 秒，跟原本 4 張 × 1.5（每 2.5 秒）差不多；照 1.5 算 5 張就是每個盾兵每秒擋一下，主角一直安全（第 14 條）
+const GUARD = { reach: 90, every: 7, everyPer: 1.1 };
 function guardEvery() { return GUARD.every - GUARD.everyPer * Math.max(0, bl('wallGuard') - 1); }
 // 盾飛到主角面前多遠、特效幾秒
 const GUARD_FX = { off: 20, time: 0.42, streak: 0.4 };
@@ -298,6 +302,21 @@ const CHAIN_CUT_DELAY = 0.1;
 // 巨人之血（傳說）：狂怒時身體大幾倍、大劍範圍幾倍
 const GIANT = { scale: 1.45, range: 1.6 };
 const UNBREAKABLE_TEXT_EVERY = 0.6;
+// 盾震（盾牆）：盾兵挨打時（被格擋下來的那一下也算）用盾往外一震，半徑內的怪挨盾兵攻擊的 mult 倍、被震開；每個盾兵每 every 秒最多一次（卡上寫著）。
+// 升級只加範圍：首領打盾兵時一下的傷害固定，不跟著張數長（第 4 條）；首領不吃擊退（跳免疫），照樣挨那一下（第 15、16 條）
+const SHIELD_QUAKE = { every: 2, radius: 34, radiusPer: 8, mult: 2, knock: 240 };
+function shieldQuakeRadius() { return SHIELD_QUAKE.radius + SHIELD_QUAKE.radiusPer * Math.max(0, bl('shieldQuake') - 1); }
+// 捅飛（長槍方陣）：每個長槍兵每刺中 every 下，把那隻怪往刺的方向捅飛（knock），delay 秒後在牠落下的地方撞傷一圈（長槍兵攻擊的 mult 倍）。
+// 首領捅不動（跳免疫），撞在牠身上那一圈照樣有；升級只加範圍
+const SPEAR_RAM = { every: 5, knock: 420, delay: 0.32, radius: 30, radiusPer: 8, mult: 2 };
+function spearRamRadius() { return SPEAR_RAM.radius + SPEAR_RAM.radiusPer * Math.max(0, bl('spearRam') - 1); }
+// 鐵蒺藜（弩陣）：你走動時，每 every 秒在腳下撒一片鐵蒺藜（要有弩手活著），留 life 秒；每 tick 秒扎一下踩在上面的怪（弩手一箭的 share）。
+// 邊退邊射：追在背後的怪正好踩上去，瀝青黏住的怪站在上面扎更久。會飛的不會踩到（同瀝青）。升級只加範圍
+const CALTROPS = { every: 1.2, life: 6, radius: 22, radiusPer: 6, tick: 0.5, share: 0.5, pieces: 7, fade: 0.6 };
+function caltropRadius() { return CALTROPS.radius + CALTROPS.radiusPer * Math.max(0, bl('caltrops') - 1); }
+// 劍氣（狂戰）：狂怒中大劍每一刀往面向斬出一道劍氣，貫穿一路（大劍一刀的 share）；升級只加飛多遠。一刀一道、傷害比例固定（第 4 條）
+const SWORD_WAVE = { range: 140, rangePer: 30, width: 14, speed: 520, share: 0.6, arcR: 26, arcHalf: 1.15, thick: 15, core: '#FFFDE7' };
+function swordWaveRange() { return SWORD_WAVE.range + SWORD_WAVE.rangePer * Math.max(0, bl('swordWave') - 1); }
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -308,52 +327,66 @@ Object.assign(SCHOOLS, {
 });
 Object.assign(BLESSINGS, {
     // ---- 盾牆：站定，盾兵擋在前面 ----
-    wallGuard: { school: 'shieldwall', name: '護主', max: 4, per: GUARD.everyPer, desc: b => bl('wallGuard') ? `每個盾兵擋的間隔少 ${b.per} 秒`
+    wallGuard: { school: 'shieldwall', name: '護主', max: 5, per: GUARD.everyPer, desc: b => bl('wallGuard') ? `每個盾兵擋的間隔少 ${b.per} 秒`
         : `身邊的盾兵每 ${GUARD.every} 秒衝到你面前擋下一擊`,
         totalDesc: () => `你身邊的盾兵替你擋下一擊，每個盾兵每 ${guardEvery()} 秒一次` },
     // 龜甲陣圍一圈時怪只從一邊來，另一邊整排盾兵閒著（probe_unit：活 22～23 隻、閒 11～14 隻）：擲盾讓每個盾兵都定時出手，閒著的那排也打得到
-    shieldThrow: { school: 'shieldwall', name: '擲盾', max: 4, per: SHIELD_THROW.rangePer, desc: b => bl('shieldThrow') ? `擲得更遠（+${b.per}）`
+    shieldThrow: { school: 'shieldwall', name: '擲盾', max: 5, per: SHIELD_THROW.rangePer, desc: b => bl('shieldThrow') ? `擲得更遠（+${b.per}）`
         : `站定時盾兵每 ${SHIELD_THROW.every} 秒擲盾，來回砸穿一路（${pct(SHIELD_THROW.share)}）`,
         totalDesc: () => `站定時盾兵每 ${SHIELD_THROW.every} 秒擲盾，飛 ${shieldThrowRange()} 遠再飛回來` },
-    shieldBash: { school: 'shieldwall', name: '盾擊', max: 5, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞暈面前的怪`,
+    shieldBash: { school: 'shieldwall', name: '盾擊', max: 6, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞暈面前的怪`,
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
-    ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
+    ironWall: { school: 'shieldwall', name: '格擋', max: 4, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
         totalDesc: () => `盾兵每 ${blockEvery()} 秒格擋一次攻擊` },
-    shieldEdge: { school: 'shieldwall', name: '盾刃', max: 4, per: SHIELD_EDGE.arcPer, desc: b => bl('shieldEdge') ? `橫掃更寬（+${Math.round(b.per * 180 / Math.PI)}°）` : `盾兵每下都橫掃面前一片（${pct(SHIELD_EDGE.share)} 傷害）`,
+    shieldEdge: { school: 'shieldwall', name: '盾刃', max: 5, per: SHIELD_EDGE.arcPer, desc: b => bl('shieldEdge') ? `橫掃更寬（+${Math.round(b.per * 180 / Math.PI)}°）` : `盾兵每下都橫掃面前一片（${pct(SHIELD_EDGE.share)} 傷害）`,
         totalDesc: () => `盾刃橫掃 ${Math.round(shieldEdgeArc() * 180 / Math.PI)}°` },
+    // 盾震：盾兵從「擋」多了「擋完還手」—— 站定讓怪撞上盾牆，撞得越多震得越多；格擋、護主擋下的那一下也震
+    shieldQuake: { school: 'shieldwall', name: '盾震', max: 5, per: SHIELD_QUAKE.radiusPer, desc: b => bl('shieldQuake') ? `震開的範圍 +${b.per}` : `盾兵挨打時把身邊的怪震開（每個盾兵每 ${SHIELD_QUAKE.every} 秒一次）`,
+        totalDesc: () => `盾兵挨打時震開半徑 ${shieldQuakeRadius()} 的怪（每個盾兵每 ${SHIELD_QUAKE.every} 秒一次）` },
     // ---- 長槍方陣：迎上去推進 ----
     // 並肩的條件「身邊有幾個長槍兵」玩家自己掌控（docs/balance.md 第七節第 8 條）：長槍兵照陣型排在戰士前方幾十格內、不會自己跑遠，
     // 所以數的是「還活著幾個」；把兵帶進會被掃到的地方、或自己衝出陣型，減傷才會掉
-    phalanxCover: { school: 'phalanx', name: '並肩', max: 4, per: 0.035, desc: b => bl('phalanxCover') ? `身邊每個長槍兵再讓受傷少 ${pct(b.per)}` : `你身邊每有 1 個長槍兵，你和身邊的長槍兵受傷少 ${pct(b.per)}`,
+    // 每張 2.8%：5 張 14%，跟原本 4 張 × 3.5% 一樣（每個長槍兵相乘一次，拿滿時再加一級會整排減傷疊太深）
+    phalanxCover: { school: 'phalanx', name: '並肩', max: 5, per: 0.028, desc: b => bl('phalanxCover') ? `身邊每個長槍兵再讓受傷少 ${pct(b.per)}` : `你身邊每有 1 個長槍兵，你和身邊的長槍兵受傷少 ${pct(b.per)}`,
         totalDesc: () => `身邊每個長槍兵讓受傷少 ${pct(blessVal('phalanxCover'))}` },
-    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.dpsPer, desc: b => bl('spearBrace') ? `拒馬每秒多扎槍兵攻擊的 ${pct(b.per)}` : `長槍每刺中 ${BRACE.every} 下插一座拒馬，扎走過的怪`,
+    spearBrace: { school: 'phalanx', name: '拒馬', max: 5, per: BRACE.dpsPer, desc: b => bl('spearBrace') ? `拒馬每秒多扎槍兵攻擊的 ${pct(b.per)}` : `長槍每刺中 ${BRACE.every} 下插一座拒馬，扎走過的怪`,
         totalDesc: () => `長槍每刺中 ${BRACE.every} 下插一座拒馬，每秒扎長槍兵攻擊的 ${pct(braceDps())}` },
-    spearSweep: { school: 'phalanx', name: '掃槍', max: 4, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
+    spearSweep: { school: 'phalanx', name: '掃槍', max: 5, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
     // 挺進：推進的節奏 —— 往前走時長槍出得快，停下來就回到原本的速度。長槍方陣的核心傷害（兵拿卡不會變壯）
-    spearAdvance: { school: 'phalanx', name: '挺進', compound: true, max: 4, per: 0.35, desc: b => `你走動時，長槍兵出槍快 ${pct(b.per)}` },
-    spearThrow: { school: 'phalanx', name: '投槍', max: 4, per: THROW.everyStep, desc: b => bl('spearThrow') ? `投槍更頻繁（間隔 -${pct(b.per)}）` : `長槍兵每 ${THROW.every} 秒朝刺不到的怪擲一根短槍（${THROW.mult} 倍傷害）`,
+    // 每張 27%、相乘：5 張約 3.3 倍，跟原本 4 張 × 35% 一樣
+    spearAdvance: { school: 'phalanx', name: '挺進', compound: true, max: 5, per: 0.27, desc: b => `你走動時，長槍兵出槍快 ${pct(b.per)}` },
+    spearThrow: { school: 'phalanx', name: '投槍', max: 5, per: THROW.everyStep, desc: b => bl('spearThrow') ? `投槍更頻繁（間隔 -${pct(b.per)}）` : `長槍兵每 ${THROW.every} 秒朝刺不到的怪擲一根短槍（${THROW.mult} 倍傷害）`,
         totalDesc: () => `長槍兵每 ${roundTo1(throwEvery())} 秒朝刺不到的怪擲一根短槍` },
+    // 捅飛：推進時槍尖把擋路的怪捅回去，砸進後面那群；掃槍串得越多、挺進出槍越快，捅飛得越頻繁
+    spearRam: { school: 'phalanx', name: '捅飛', max: 5, per: SPEAR_RAM.radiusPer, desc: b => bl('spearRam') ? `撞開的範圍 +${b.per}` : `長槍每刺中 ${SPEAR_RAM.every} 下把怪捅飛，撞傷落地那一圈`,
+        totalDesc: () => `長槍每刺中 ${SPEAR_RAM.every} 下把怪捅飛，撞傷半徑 ${spearRamRadius()} 的一圈` },
     // ---- 弩陣：邊退邊射（陣型面向你走的方向，往後退時弩手就在最靠近怪的那一排） ----
-    bowVolley: { school: 'crossbow', name: '連弩', max: 2, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
+    bowVolley: { school: 'crossbow', name: '連弩', max: 3, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
     // 火矢：換掉「快速裝填」（弩手攻速 +X%，docs/balance.md 第七節）。連弩多射幾支就點燃幾隻，陷在瀝青裡的怪走得慢，還沒走到兵面前就燒完了
-    fireArrow: { school: 'crossbow', name: '火矢', max: 6, per: 1, desc: b => bl('fireArrow') ? `每支多燒 ${b.per} 秒` : `弩箭點燃打中的怪，每支各燒 ${FIRE_ARROW.time} 秒`,
+    fireArrow: { school: 'crossbow', name: '火矢', max: 7, per: 1, desc: b => bl('fireArrow') ? `每支多燒 ${b.per} 秒` : `弩箭點燃打中的怪，每支各燒 ${FIRE_ARROW.time} 秒`,
         totalDesc: () => `弩箭點燃打中的怪，每支各燒 ${fireArrowTime()} 秒` },
-    blastBolt: { school: 'crossbow', name: '爆裂箭', max: 4, per: BLAST_BOLT.radiusPer, desc: b => bl('blastBolt') ? `炸開的範圍 +${b.per}` : `弩箭打中時炸開，炸傷一圈的怪（${pct(BLAST_BOLT.share)} 傷害）`,
+    blastBolt: { school: 'crossbow', name: '爆裂箭', max: 5, per: BLAST_BOLT.radiusPer, desc: b => bl('blastBolt') ? `炸開的範圍 +${b.per}` : `弩箭打中時炸開，炸傷一圈的怪（${pct(BLAST_BOLT.share)} 傷害）`,
         totalDesc: () => `弩箭炸開半徑 ${blastRadius()}` },
-    tarBolt: { school: 'crossbow', name: '瀝青箭', max: 4, per: TAR_BOLT.radiusPer, desc: b => bl('tarBolt') ? `瀝青範圍 +${b.per}` : `每 ${TAR_BOLT.every} 支弩箭灑一灘瀝青，踩到的怪變慢`,
+    tarBolt: { school: 'crossbow', name: '瀝青箭', max: 5, per: TAR_BOLT.radiusPer, desc: b => bl('tarBolt') ? `瀝青範圍 +${b.per}` : `每 ${TAR_BOLT.every} 支弩箭灑一灘瀝青，踩到的怪變慢`,
         totalDesc: () => `每 ${TAR_BOLT.every} 支弩箭灑一灘瀝青（半徑 ${tarRadius()}）` },
-    skirmish: { school: 'crossbow', name: '游擊', max: 4, per: SKIRMISH.healPer, desc: b => bl('skirmish') ? `每次多回 ${pct(b.per)} 血` : `你走動時，弩箭每射中 ${SKIRMISH.every} 支回 ${pct(SKIRMISH.heal)} 血`,
+    skirmish: { school: 'crossbow', name: '游擊', max: 5, per: SKIRMISH.healPer, desc: b => bl('skirmish') ? `每次多回 ${pct(b.per)} 血` : `你走動時，弩箭每射中 ${SKIRMISH.every} 支回 ${pct(SKIRMISH.heal)} 血`,
         totalDesc: () => `你走動時，弩箭每射中 ${SKIRMISH.every} 支回 ${pct(skirmishHeal())} 血` },
+    // 鐵蒺藜：邊退邊射的路上留下一路鐵刺 —— 追在背後的怪自己踩上去；瀝青箭黏住的怪站在上面扎得更久
+    caltrops: { school: 'crossbow', name: '鐵蒺藜', max: 5, per: CALTROPS.radiusPer, desc: b => bl('caltrops') ? `鐵蒺藜撒得更開（+${b.per}）` : `你走動時，弩手每 ${CALTROPS.every} 秒在你腳下撒一片鐵蒺藜`,
+        totalDesc: () => `你走動時每 ${CALTROPS.every} 秒撒一片鐵蒺藜（半徑 ${caltropRadius()}），扎踩到的怪` },
     // ---- 狂戰：衝進怪堆（招式卡是狂怒） ----
-    rageGain: { school: 'berserk', name: '戰意', max: 4, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}` },
-    rageCleave: { school: 'berserk', name: '巨劍', max: 5, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
+    rageGain: { school: 'berserk', name: '戰意', max: 5, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}` },
+    rageCleave: { school: 'berserk', name: '巨劍', max: 6, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
     // 鐵甲以前是天生的（常駐受傷 ×0.65、看不到）：特性要做成卡（平衡規範第六節第 7 條），換掉只加一點砍殺回血的「嗜血」
-    ironHide: { school: 'berserk', name: '鐵甲', icon: 'plateArmor', max: 3, per: IRON_HIDE.per, desc: b => `穿上板甲：受到的傷害 -${pct(b.per)}`,
+    ironHide: { school: 'berserk', name: '鐵甲', icon: 'plateArmor', max: 4, per: IRON_HIDE.per, desc: b => `穿上板甲：受到的傷害 -${pct(b.per)}`,
         totalDesc: () => `受到的傷害 -${pct(blessVal('ironHide'))}` },
-    heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈，${HEAVY_CHOP.mult} 倍傷害`,
+    heavyChop: { school: 'berserk', name: '重劈', max: 6, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈，${HEAVY_CHOP.mult} 倍傷害`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
-    rageScar: { school: 'berserk', name: '劍痕', max: 3, per: RAGE_SCAR.radiusPer, desc: b => bl('rageScar') ? `劍痕炸開範圍 +${b.per}` : `狂怒中砍中的怪留下劍痕，${RAGE_SCAR.delay} 秒後炸開`,
+    rageScar: { school: 'berserk', name: '劍痕', max: 4, per: RAGE_SCAR.radiusPer, desc: b => bl('rageScar') ? `劍痕炸開範圍 +${b.per}` : `狂怒中砍中的怪留下劍痕，${RAGE_SCAR.delay} 秒後炸開`,
         totalDesc: () => `狂怒中砍中的怪留下劍痕，${RAGE_SCAR.delay} 秒後炸開（範圍 ${rageScarRadius()}、${pct(RAGE_SCAR.share)} 劍傷）` },
+    // 劍氣：狂怒時大劍搆得到外面那圈 —— 怒氣攢得越快（戰意）、狂怒裡砍得越多，斬出去的劍氣越多
+    swordWave: { school: 'berserk', name: '劍氣', max: 5, per: SWORD_WAVE.rangePer, desc: b => bl('swordWave') ? `劍氣飛得更遠（+${b.per}）` : '狂怒中大劍每一刀往前斬出一道劍氣',
+        totalDesc: () => `狂怒中大劍每一刀斬出劍氣，飛 ${swordWaveRange()} 遠` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
     aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每段怪海），留 ${pct(b.per)} 血` },
@@ -466,7 +499,7 @@ CLASSES.warrior = {
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
     drawHeroOver: (ctx, p) => drawIronHideFlash(ctx, p),
     drawWorld: (ctx) => drawWarriorWorld(ctx),
-    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); },
+    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); },
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
@@ -510,7 +543,7 @@ CLASSES.warrior = {
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], flyShields: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [] };
+        shots: [], flyShields: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [], caltrops: [], caltropT: 0 };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -649,6 +682,7 @@ function warriorUpdate(dt) {
     updateTars(dt);
     updateBraces(dt);
     updateScars(dt, w);
+    updateCaltrops(dt, w, p);
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -731,6 +765,7 @@ function warriorSwing(p, dt) {
     addRage(hits.length * WARRIOR.ragePerHit);
     const a = Math.atan2(w.fy, w.fx);
     gameState.visualEffects.push(new GreatswordSweepEffect(p, a, halfArc, range, rage, w.swings % 2 === 0));
+    if (rage && bl('swordWave')) swordWave(p, w);
     if (chop) {
         const cx = p.pos.x + w.fx * range * 0.6, cy = p.pos.y + w.fy * range * 0.6;
         gameState.visualEffects.push(new HeavyChopEffect({ x: cx, y: cy }, a, range));
@@ -1070,6 +1105,7 @@ class Soldier extends SummonUnit {
             if (c.type === 'Shieldman' && bl('shieldEdge')) this.edgeSweep(t, this.attack * SHIELD_EDGE.share);
             if (c.type === 'Spearman') {
                 if (bl('spearBrace') && ++warState().braceN % BRACE.every === 0) plantBrace(t.pos, Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x) + Math.PI / 2, this.attack * braceDps());
+                if (bl('spearRam') && (this.ramN = (this.ramN || 0) + 1) % SPEAR_RAM.every === 0) spearRam(this, t);
                 const pierce = bl('spearSweep');
                 if (pierce > 0) {
                     // 掃槍：順著刺的方向再串起後面的怪
@@ -1123,6 +1159,8 @@ class Soldier extends SummonUnit {
     takeDamage(amount, source = null) {
         if (!this.isAlive) return;
         const shield = this.config.type === 'Shieldman';
+        // 盾震：挨打（含被格擋下來的那一下）就震，每個盾兵每 every 秒一次
+        if (shield && bl('shieldQuake') && !this.resting && (this.quakeAt || 0) <= worldTime) { this.quakeAt = worldTime + SHIELD_QUAKE.every; shieldQuake(this); }
         // 格擋：盾兵每幾秒擋一次
         if (shield && bl('ironWall') && this.blockT <= 0 && !this.resting) {
             this.blockT = blockEvery();
@@ -1200,8 +1238,188 @@ function updateShots(dt) {
     }
     w.shots = w.shots.filter(s => s.travel < s.range);
 }
-function drawShots() {
-    for (const s of warState().shots) if (inView(s)) drawShaped(s.sprite, s.x, s.y, Math.atan2(s.dy, s.dx), 0);
+function drawShots(ctx) {
+    for (const s of warState().shots) {
+        if (!inView(s)) continue;
+        if (s.wave) drawSwordWave(ctx, s);
+        else drawShaped(s.sprite, s.x, s.y, Math.atan2(s.dy, s.dx), 0);
+    }
+}
+
+// ---------- 四派的第六種卡：盾震（盾牆）、捅飛（長槍方陣）、鐵蒺藜（弩陣）、劍氣（狂戰） ----------
+// 盾震：半徑內的怪挨一下、往外震開（首領跳免疫）
+function shieldQuake(s) {
+    const Q = SHIELD_QUAKE, R = shieldQuakeRadius(), c = { x: s.pos.x, y: s.pos.y }, dmg = s.attack * Q.mult;
+    monsterGrid.forEachTouching(c, R, m => {
+        if (!m.isAlive || m.stealthed) return;
+        m.takeDamage(dmg);
+        s.onHit(m);
+        if (m.isAlive) shove(m, m.pos.x - c.x, m.pos.y - c.y, Q.knock);
+    });
+    if (inView(c) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ShieldQuakeEffect(c, R, s.facingDirection || 1));
+    addShake(1.5);
+}
+// 盾猛地往前一頂（方盾放大），腳下一圈藍色震波往外擴、外緣金色，地上幾道塵土往外噴
+const QUAKE_FX = { time: 0.38, dust: '#CFD8DC', streaks: 8 };
+class ShieldQuakeEffect extends TimedEffect {
+    constructor(pos, r, face) {
+        super(pos, QUAKE_FX.time);
+        this.r = r; this.face = face;
+        this.rot = Math.random() * Math.PI;
+        if (inView(pos)) spawnParticles(pos.x, pos.y + 4, QUAKE_FX.dust, 8, 120, 0.35, 2.5);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, rr = this.r * (0.3 + 0.7 * Math.min(1, k * 2.2));
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = 'rgba(30, 136, 229, 0.18)';
+        ctx.beginPath(); ctx.ellipse(x, y + 4, rr, rr * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+        for (const [col, lw] of [[SHAPE_OUTLINE, 6 * (1 - k) + 2.5], [LEGION_BLUE, 4 * (1 - k) + 1.5], [LEGION_GOLD, 1.6]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.ellipse(x, y + 4, rr, rr * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        // 塵土往外噴的短線
+        ctx.lineCap = 'round'; ctx.strokeStyle = QUAKE_FX.dust; ctx.lineWidth = 2;
+        for (let i = 0; i < QUAKE_FX.streaks; i++) {
+            const a = this.rot + i * Math.PI * 2 / QUAKE_FX.streaks, r0 = rr * 0.75, r1 = rr * 1.05;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + 4 + Math.sin(a) * r0 * 0.5); ctx.lineTo(x + Math.cos(a) * r1, y + 4 + Math.sin(a) * r1 * 0.5); ctx.stroke();
+        }
+        // 盾往前一頂：先放大再收回
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+        ctx.translate(x + this.face * 9, y - 5);
+        drawScutum(ctx, 1 + 0.6 * Math.sin(Math.min(1, k * 2.5) * Math.PI));
+        ctx.restore();
+    }
+}
+
+// 捅飛：活著就往刺的方向捅出去，落下的地方撞一圈；首領捅不動，直接撞在牠身上
+function spearRam(s, t) {
+    const R = SPEAR_RAM, ux = t.pos.x - s.pos.x, uy = t.pos.y - s.pos.y;
+    const fly = t.isAlive && !isBoss(t);
+    if (t.isAlive) shove(t, ux, uy, R.knock);
+    if (fly && inView(t.pos)) gameState.visualEffects.push(new RamStreakEffect(t, ux, uy));
+    afterDelay(fly ? R.delay : 0, () => {
+        const c = { x: t.pos.x, y: t.pos.y }, rad = spearRamRadius(), dmg = s.attack * R.mult;
+        monsterGrid.forEachTouching(c, rad, m => { if (m.isAlive && !m.stealthed) m.takeDamage(dmg); });
+        if (inView(c) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RamCrashEffect(c, rad));
+    });
+}
+// 被捅飛的那隻身後拖三道速度線，跟著牠飛
+class RamStreakEffect extends TimedEffect {
+    constructor(m, ux, uy) {
+        super(m.pos, SPEAR_RAM.delay);
+        this.m = m;
+        const d = Math.hypot(ux, uy) || 1;
+        this.ux = ux / d; this.uy = uy / d;
+    }
+    draw(ctx) {
+        const m = this.m, k = 1 - this.life / this.duration;
+        if (!m.isAlive) return;
+        const px = -this.uy, py = this.ux, R = (m.radius || 10) + 4, L = 18 * (1 - k * 0.5);
+        ctx.save();
+        ctx.globalAlpha = 1 - k * 0.6; ctx.lineCap = 'round';
+        for (const [col, lw] of [[SHAPE_OUTLINE, 4.5], [STEEL_LIGHT, 2.2]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            for (const o of [-0.6, 0, 0.6]) {
+                const sx = m.pos.x - this.ux * R + px * o * R, sy = m.pos.y - 6 - this.uy * R + py * o * R;
+                ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - this.ux * L, sy - this.uy * L); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 撞下去那一下：一圈塵土往外擴、幾道鋼色的撞擊線往外迸，中間一顆金色的撞擊星
+const RAM_FX = { time: 0.4, dust: '#BCAAA4', lines: 7 };
+class RamCrashEffect extends TimedEffect {
+    constructor(pos, r) { super(pos, RAM_FX.time); this.r = r; this.rot = Math.random() * Math.PI; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, rr = this.r * (0.35 + 0.65 * Math.min(1, k * 2));
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = 'rgba(188, 170, 164, 0.35)';
+        ctx.beginPath(); ctx.ellipse(x, y + 3, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = RAM_FX.dust; ctx.lineWidth = 3 * (1 - k) + 1;
+        ctx.beginPath(); ctx.ellipse(x, y + 3, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < RAM_FX.lines; i++) {
+            const a = this.rot + i * Math.PI * 2 / RAM_FX.lines, r0 = 6 + rr * 0.3 * k, r1 = r0 + 10 * (1 - k) + 4;
+            for (const [col, lw] of [[SHAPE_OUTLINE, 4], [STEEL_LIGHT, 2]]) {
+                ctx.strokeStyle = col; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y - 6 + Math.sin(a) * r0 * 0.7); ctx.lineTo(x + Math.cos(a) * r1, y - 6 + Math.sin(a) * r1 * 0.7); ctx.stroke();
+            }
+        }
+        if (k < 0.5) {
+            const s = 7 * (1 - k * 1.6) + 3, pts = 8;
+            ctx.fillStyle = LEGION_GOLD; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let i = 0; i < pts * 2; i++) { const rr2 = i % 2 ? s * 0.45 : s, a = i * Math.PI / pts; ctx.lineTo(x + Math.cos(a) * rr2, y - 6 + Math.sin(a) * rr2); }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// 鐵蒺藜：走動時每 every 秒在腳下撒一片（要有弩手活著，用那名弩手的攻擊算），踩在上面的怪每 tick 秒被扎一下
+function updateCaltrops(dt, w, p) {
+    if (bl('caltrops') && !w.still && (w.caltropT -= dt) <= 0) {
+        const xb = gameState.summons.find(s => s.isAlive && s instanceof Crossbowman);
+        if (xb) { w.caltropT = CALTROPS.every; dropCaltrops(p.pos, xb.attack * CALTROPS.share); }
+    }
+    for (let i = w.caltrops.length - 1; i >= 0; i--) {
+        const c = w.caltrops[i];
+        c.life -= dt;
+        if (c.life <= 0) { w.caltrops.splice(i, 1); continue; }
+        if ((c.tickT -= dt) > 0) continue;
+        c.tickT = CALTROPS.tick;
+        monsterGrid.forEachTouching(c, c.r, m => {
+            if (!m.isAlive || m.stealthed || m.flying || m.config?.flying) return;
+            m.takeDamage(c.dmg);
+            if (inView(m.pos) && Math.random() < 0.35) spawnParticles(m.pos.x, m.pos.y + m.radius * 0.6, STEEL_LIGHT, 2, 50, 0.25, 1.8);
+        });
+    }
+}
+function dropCaltrops(pos, dmg) {
+    const r = caltropRadius();
+    const pieces = Array.from({ length: CALTROPS.pieces }, () => { const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r * 0.85; return { dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.55, rot: Math.random() * Math.PI }; });
+    warState().caltrops.push({ x: pos.x, y: pos.y + 6, r, dmg, life: CALTROPS.life, tickT: 0, pieces });
+    introduceOnce('caltrops', '鐵蒺藜', '邊走邊撒鐵蒺藜：追在後面的怪踩上去就被扎', STEEL_LIGHT, 'caltrops');
+}
+// 一顆一顆的鐵蒺藜跟精靈捕獸夾撒出來的是同一種東西，用同一個畫法（elf.js 的 drawCaltrop）
+function drawCaltrops(ctx) {
+    const w = warState();
+    if (!w.caltrops.length) return;
+    for (const c of w.caltrops) {
+        if (!inView(c)) continue;
+        for (const pc of c.pieces) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, c.life / CALTROPS.fade);
+            ctx.translate(c.x + pc.dx, c.y + pc.dy); ctx.rotate(pc.rot);
+            drawCaltrop(ctx);
+            ctx.restore();
+        }
+    }
+}
+
+// 劍氣：從戰士身上往面向斬出去的一道金色月牙，貫穿一路（打中的處理同其他貫穿的飛行物，見 updateShots）
+function swordWave(p, w) {
+    const S = SWORD_WAVE;
+    addShot({ x: p.pos.x, y: p.pos.y - 6, dx: w.fx, dy: w.fy, speed: S.speed, range: swordWaveRange(), width: S.width, dmg: swordDamage() * S.share, wave: true });
+}
+// 月牙：外弧是半徑 arcR 的圓、內弧往後縮 thick，中間最厚、兩端尖；金黃底、深色描邊、外緣一道亮白；飛越遠越淡
+function drawSwordWave(ctx, s) {
+    const S = SWORD_WAVE, k = s.travel / s.range, R = S.arcR, h = S.arcHalf;
+    ctx.save();
+    ctx.globalAlpha = 1 - k * 0.6;
+    ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.dy, s.dx));
+    ctx.beginPath();
+    ctx.arc(-R, 0, R, -h, h);
+    ctx.arc(-R - S.thick, 0, R + S.thick * 0.35, h * 0.92, -h * 0.92, true);
+    ctx.closePath();
+    ctx.fillStyle = BERSERK_COLOR; ctx.fill();
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.strokeStyle = S.core; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(-R, 0, R - 2.5, -h * 0.75, h * 0.75); ctx.stroke();
+    ctx.restore();
 }
 // 擲出去的盾：飛到擲的那一點掉頭飛回盾兵（盾兵倒了就飛回擲出的地方消失），這一格飛過的那一段碰到身體的怪挨一次；
 // 去程、回程各記一份打過的（同一程同一隻只挨一次）
@@ -1486,7 +1704,7 @@ function drawWarriorWorld(ctx) {
     if (rareLv('shieldwall') >= 1 && w.still) drawTestudoRoof(ctx);
     drawDashingSpears(ctx);
     if (p && bl('ballista')) drawBallista(ctx, p, w);
-    drawShots();
+    drawShots(ctx);
     drawFlyShields(ctx);
     drawScars(ctx, w);
 }
