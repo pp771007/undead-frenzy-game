@@ -57,13 +57,16 @@ CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius
 // 傳說「破風箭」：移動中射中的怪被推開的速度；「不歸之箭」：打倒怪時彈幾次
 const NO_RETURN_CHAINS = 3;
 // 龍捲箭（風行傳說）：移動中每 every 秒朝最近的怪射出一道龍捲，活 life 秒。龍捲追著目標走（轉向每秒 turn 弧度；目標倒了換龍捲 retarget 內最近的），
-// 地上那一圈 r 就是打得到的範圍：碰到的怪每 tick 秒挨基本箭傷 × share；小怪被捲到離中心 orbit 倍 r 的那圈（每秒拉近差距的 pull 倍）、
+// 地上那一圈 r 就是打得到的範圍（怪的中心在圈裡才算，跟其他畫出來的圈同一個判準）：圈裡的怪每 tick 秒挨基本箭傷 × share；小怪被捲到離中心 orbit 倍 r 的那圈（每秒拉近差距的 pull 倍）、
 // 繞著中心轉（每秒 whirl 格）、跟著龍捲走，首領不吃捲、照樣挨割。捲到一圈上而不是中心一點：疊成一點的話看起來像只捲了一隻
 // 其餘是畫法：漏斗高 height、分 rings 層、頂端寬 top 倍 r、左右擺 sway、轉速 spin；碎屑 bits 塊
 const TORNADO = { every: 3, life: 2.5, speed: 150, turn: 4, r: 34, tick: 0.25, share: 1, pull: 6, orbit: 0.7, whirl: 160, retarget: 200, height: 78, rings: 8, top: 1.15, sway: 5, spin: 9, bits: 6, fadeIn: 0.2, fadeOut: 0.3 };
 const TORNADO_LIGHT = '#E0F7FA', TORNADO_MID = '#80DEEA', TORNADO_DEEP = '#26A69A', TORNADO_EDGE = '#00525B', TORNADO_DUST = '#8D7B68', TORNADO_BIT = '#6D4C41', TORNADO_SHAFT = '#A1887F', TORNADO_HEAD = '#CFD8DC';
 // 畫法：底部腰寬 waist、每層寬窄起伏 wobble、橢圓扁度 flat；地上塵煙 puffs 團（半徑 puff）；螺旋風絲 strands 條、繞 twist 弧度、分 strandSteps 段；頂端甩出 flares 縷、長 flare
-const TORNADO_FX = { waist: 6, wobble: 0.14, flat: 0.28, puffs: 5, puff: 7, strands: 3, twist: 9, strandSteps: 28, flares: 3, flare: 14 };
+// 漏斗：每層寬窄起伏的快慢 wobRate、層與層差 wobPhase；整條左右扭的快慢 swayRate、沿高度的波數 swayWave、底部也扭的比例 swayBase；由窄到寬的曲線 taper；
+// 地上虛線圈：線段 dash、空隙 gap、轉速 dashSpeed；芯的箭翻轉快慢 coreSpin、箭尾在龍捲高度的幾成 coreTop
+const TORNADO_FX = { waist: 6, wobble: 0.14, flat: 0.28, puffs: 5, puff: 7, strands: 3, twist: 9, strandSteps: 28, flares: 3, flare: 14,
+    wobRate: 0.45, wobPhase: 1.7, swayRate: 0.35, swayWave: 3, swayBase: 0.3, taper: 0.85, dash: 7, gap: 6, dashSpeed: 4, coreSpin: 0.6, coreTop: 0.72 };
 // 獵人之網：網住幾秒、網多大；連環爆破：彈到多遠的怪
 const NET_TIME = 2, NET_RADIUS = 70, CHAIN_TRAP_RADIUS = 110;
 // 狐火：傷害是靈狐攻擊的幾成、飛多快、找多遠的怪、爆炸範圍、飛多久沒碰到就散掉；場上最多幾團
@@ -98,6 +101,8 @@ Object.assign(SCHOOLS, {
 // 畫法：飛一趟翻 spin 圈、後面拖 trail 格長的風帶
 const BOOMER = { stride: 150, out: 170, outPer: 40, bend: 0.45, time: 1.3, share: 1.2, hitR: 16, spin: 3, trail: 16 };
 const BOOMER_SHAFT = '#8D6E63', BOOMER_FEATHER = '#AED581', BOOMER_TRAIL = '#DCEDC8', BOOMER_TRAIL_EDGE = '#558B2F', BOOMER_SCALE = 2.1, BOOMER_GLOW = 56;
+// 風帶：越靠近箭越不透明（最多 alpha）、越粗（描邊 edge0→edge0+edge1、裡面 core0→core0+core1）
+const BOOMER_TRAIL_FX = { alpha: 0.85, edge0: 3, edge1: 8, core0: 1.2, core1: 4.5 };
 function boomerOut() { return BOOMER.out + BOOMER.outPer * Math.max(0, bl('boomerArrow') - 1); }
 // 風痕（卡）：你移動時每 drop 秒在腳下留一個風點，風點撐 time 秒（每多一張多 per 秒）；
 // 每 tick 秒，碰到風痕（任一風點 hit 內）的怪被割一下（弓的基本傷害 × share，一隻一次）。換掉「風勁」（移動中射的箭傷害 +%）
@@ -114,8 +119,10 @@ function windBurstR() { return WIND_ARROW.burstR + WIND_ARROW.burstPer * Math.ma
 // 雷箭：移動中射的箭打中時跳到 chainR 內 chains 隻（每張多跳 1 隻），打 share 的傷害。
 // 原本是火、冰、雷輪流的「元素箭」：一張三個效果、升級三個數字一起長（docs/balance.md 第七節），火的傷害風勁已經在做，只留雷
 const THUNDER_ARROW = { chains: 1, chainR: 90, share: 0.5, color: '#FFF176' };
-// 旁邊沒有別隻時劈回目標身上的那道雷：從目標頭上 up 格、往旁偏 dx 格的地方劈下來
-const THUNDER_DROP = { up: 70, dx: 14 };
+// 旁邊沒有別隻時劈回目標身上的那道雷：從目標圖的頭頂再往上 up 格、往旁偏 dx 格的地方劈下來，折 segs 段、每段左右亂偏 jag 格，
+// 分出 forks 條短岔；留 time 秒，打中的地方炸一圈 spark 半徑的電光
+const THUNDER_DROP = { up: 60, dx: 14, segs: 7, jag: 9, forks: 2, forkLen: 0.35, time: 0.28, spark: 18, glow: 56, outline: 9, body: 5, core: 2 };
+const THUNDER_EDGE = '#3E2723', THUNDER_CORE = '#FFFDE7';
 
 // ---- 陷阱：每「停下來一次」佈一次。站著不動不會一直佈：走了 rearm 以上、再停 settle 秒才算停下來一次 ----
 const TRAP_STOP = { settle: 0.25, rearm: 60 };
@@ -162,13 +169,13 @@ const MOON_FOLLOW = 1;
 
 Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
-    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, per: WIND_ARROW.burstPer, desc: b => bl('windArrow') ? `疾風箭炸開範圍 +${b.per}` : `移動中每 ${WIND_ARROW.every} 支箭射出疾風箭，打中炸開一圈風刃`,
+    windArrow: { school: 'windrunner', name: '疾風箭', max: 4, per: WIND_ARROW.burstPer, desc: b => bl('windArrow') ? `疾風箭炸開範圍 +${b.per}` : `移動中每 ${WIND_ARROW.every} 支箭射出疾風箭，炸開風刃（${WIND_ARROW.burstShare} 倍）`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，炸開半徑 ${windBurstR()}、圈裡每隻挨 ${WIND_ARROW.burstShare} 倍` },
-    boomerArrow: { school: 'windrunner', name: '回旋箭', max: 4, per: BOOMER.outPer, desc: b => bl('boomerArrow') ? `回旋箭飛遠 ${b.per} 格` : `每跑 ${BOOMER.stride} 格射出回旋箭，去回都打`,
+    boomerArrow: { school: 'windrunner', name: '回旋箭', max: 4, per: BOOMER.outPer, desc: b => bl('boomerArrow') ? `回旋箭飛遠 ${b.per} 格` : `每跑 ${BOOMER.stride} 格射出回旋箭，去回各打 ${BOOMER.share} 倍`,
         totalDesc: () => `每跑 ${BOOMER.stride} 格射出回旋箭，飛出去 ${boomerOut()} 格再飛回來，來回各打 ${BOOMER.share} 倍` },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
-        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中射的箭帶雷，打中時跳到旁邊 ${THUNDER_ARROW.chains} 隻（${pct(THUNDER_ARROW.share)} 傷害）`,
-        totalDesc: () => `雷跳 ${thunderChains()} 隻` },
+        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中的箭帶雷，跳到旁邊 ${THUNDER_ARROW.chains} 隻、沒有就劈回牠（${pct(THUNDER_ARROW.share)}）`,
+        totalDesc: () => `雷跳 ${thunderChains()} 隻（${pct(THUNDER_ARROW.share)} 傷害），旁邊沒有別隻就劈回目標一次` },
     // 風痕：跑出來的一條傷害帶，跑得越多割到越多（風行＝一直跑）
     windTrail: { school: 'windrunner', name: '風痕', max: 4, per: WIND_TRAIL.per, desc: b => bl('windTrail') ? `風痕多留 ${b.per} 秒` : `你跑過的地上留下一道風痕 ${WIND_TRAIL.time} 秒，碰到的怪被風割傷`,
         totalDesc: () => `你跑過的地上留下一道風痕 ${windTrailTime()} 秒，碰到的怪被風割傷` },
@@ -176,7 +183,7 @@ Object.assign(BLESSINGS, {
     multiShot: { school: 'windrunner', name: '連珠箭', max: 4, per: 1, desc: b => bl('multiShot') ? `移動中再多射 ${b.per} 支` : `移動中每次多射 ${b.per} 支箭，先射別隻怪`,
         totalDesc: () => `移動中每次多射 ${blessVal('multiShot')} 支箭` },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
-    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射出龍捲，捲著小怪走、一路割`,
+    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射出龍捲，捲著小怪走，圈裡每 ${TORNADO.tick} 秒挨一箭`,
         totalDesc: () => `移動中每 ${TORNADO.every} 秒射出龍捲（${TORNADO.life} 秒），圈裡的怪每 ${TORNADO.tick} 秒挨 ${TORNADO.share} 倍箭傷` },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、自己會射的（窩弓） ----
@@ -526,7 +533,7 @@ class Arrow extends TimedEffect {
             // 旁邊沒有別隻（單挑首領）：雷從上面劈回牠身上一次。只劈一次、不看張數：多跳幾隻是給怪群的，單隻不能變成張數越多越痛（balance.md 第 4、16 條的取捨）
             if (left === thunderChains() && m.isAlive) {
                 m.takeDamage(dmg * THUNDER_ARROW.share);
-                gameState.visualEffects.push(new ZapEffect({ x: m.pos.x + THUNDER_DROP.dx, y: m.pos.y - THUNDER_DROP.up }, m.pos));
+                gameState.visualEffects.push(new ThunderDropEffect(m));
             }
             spawnParticles(m.pos.x, m.pos.y, THUNDER_ARROW.color, 4, 50, 0.3, 2);
         }
@@ -584,6 +591,46 @@ class ZapEffect extends TimedEffect {
         ctx.beginPath(); ctx.moveTo(this.pos.x, this.pos.y);
         const mx = (this.pos.x + this.b.x) / 2 + randomInRange(-8, 8), my = (this.pos.y + this.b.y) / 2 + randomInRange(-8, 8);
         ctx.lineTo(mx, my); ctx.lineTo(this.b.x, this.b.y); ctx.stroke();
+        ctx.restore();
+    }
+}
+
+// 劈回的雷：一道從天上折下來的閃電（深色描邊、黃色電身、白芯、外面一層黃光），帶兩條短岔，打中的地方炸開一圈電光；
+// 折點建立時就定好（不每格亂跳，看得出是同一道雷），慢慢淡掉
+class ThunderDropEffect extends TimedEffect {
+    constructor(m) {
+        const D = THUNDER_DROP, top = m.pos.y - (m.imageHeight || m.radius * 2) - D.up;
+        super({ x: m.pos.x, y: m.pos.y }, D.time);
+        const sx = m.pos.x + D.dx * (Math.random() < 0.5 ? -1 : 1);
+        this.pts = [];
+        for (let i = 0; i <= D.segs; i++) {
+            const k = i / D.segs, j = i === 0 || i === D.segs ? 0 : randomInRange(-D.jag, D.jag);
+            this.pts.push({ x: sx + (m.pos.x - sx) * k + j, y: top + (m.pos.y - top) * k });
+        }
+        this.forks = [];
+        for (let f = 0; f < D.forks; f++) {
+            const at = this.pts[1 + Math.floor(Math.random() * (D.segs - 2))], side = f % 2 ? 1 : -1, len = (m.pos.y - top) * D.forkLen;
+            this.forks.push([at, { x: at.x + side * len * 0.6, y: at.y + len * 0.5 }, { x: at.x + side * len, y: at.y + len }]);
+        }
+    }
+    draw(ctx) {
+        const D = THUNDER_DROP, a = this.life / this.duration, end = this.pts[this.pts.length - 1];
+        const line = pts => { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke(); };
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.globalAlpha = a;
+        for (const p of [this.pts[Math.floor(this.pts.length / 2)], end]) ctx.drawImage(getGlowSprite(THUNDER_ARROW.color), p.x - D.glow / 2, p.y - D.glow / 2, D.glow, D.glow);
+        for (const [col, w] of [[THUNDER_EDGE, D.outline], [THUNDER_ARROW.color, D.body], [THUNDER_CORE, D.core]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = w; line(this.pts);
+            ctx.lineWidth = w * 0.6; for (const f of this.forks) line(f);
+        }
+        // 打中的地方：一圈往外散的電光
+        const r = D.spark * (1.4 - a * 0.6);
+        ctx.strokeStyle = THUNDER_ARROW.color; ctx.lineWidth = 2.5;
+        for (let i = 0; i < 6; i++) {
+            const ang = i * Math.PI / 3 + this.pts[1].x;
+            ctx.beginPath(); ctx.moveTo(end.x + Math.cos(ang) * r * 0.4, end.y + Math.sin(ang) * r * 0.4); ctx.lineTo(end.x + Math.cos(ang) * r, end.y + Math.sin(ang) * r); ctx.stroke();
+        }
         ctx.restore();
     }
 }
@@ -1586,8 +1633,8 @@ function moonBeam(o) {
 // 再把「主角這段時間走了多遠」按 u 加上去，最後落回主角現在的位置
 function updateBoomers(e, p, dt) {
     const B = BOOMER;
-    if (bl('boomerArrow') && !gameState.betweenWaves && e.boomerRun >= B.stride) {
-        const t = monsterGrid.nearest(p.pos, bowRange());
+    if (bl('boomerArrow') && e.boomerRun >= B.stride) {
+        const t = !gameState.betweenWaves && monsterGrid.nearest(p.pos, bowRange());
         if (t) {
             e.boomerRun -= B.stride;
             const a = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
@@ -1619,10 +1666,11 @@ function drawBoomer(ctx, b) {
     ctx.save();
     for (let i = 1; i < pts.length; i++) {
         const k = i / pts.length;
-        ctx.globalAlpha = 0.85 * k;
-        ctx.strokeStyle = BOOMER_TRAIL_EDGE; ctx.lineWidth = 3 + 8 * k;
+        const TF = BOOMER_TRAIL_FX;
+        ctx.globalAlpha = TF.alpha * k;
+        ctx.strokeStyle = BOOMER_TRAIL_EDGE; ctx.lineWidth = TF.edge0 + TF.edge1 * k;
         ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
-        ctx.strokeStyle = BOOMER_TRAIL; ctx.lineWidth = 1.2 + 4.5 * k;
+        ctx.strokeStyle = BOOMER_TRAIL; ctx.lineWidth = TF.core0 + TF.core1 * k;
         ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
     }
     ctx.globalAlpha = 0.7;
@@ -1669,8 +1717,8 @@ function updateTornados(e, p, dt) {
         w.tick -= dt;
         const cut = w.tick <= 0;
         if (cut) w.tick += T.tick;
-        monsterGrid.forEachTouching(w, T.r, m => {
-            if (!m.isAlive || distanceSq(m.pos, w) > (T.r + m.radius) ** 2) return;
+        monsterGrid.forEachInRadius(w, T.r, m => {
+            if (!m.isAlive) return;
             if (cut) m.takeDamage(w.dmg);
             if (!m.isAlive) return;
             if (m instanceof BossMonster) { if (!w.immune) { w.immune = true; m.showImmune(); } return; }
@@ -1687,8 +1735,8 @@ function drawTornado(ctx, w) {
     const fade = Math.max(0, Math.min(1, w.life / T.fadeOut, (T.life - w.life) / T.fadeIn)), t = worldTime * T.spin + w.phase;
     const lv = [];
     for (let i = 0; i <= T.rings; i++) {
-        const k = i / T.rings, wob = 1 + F.wobble * Math.sin(t * 0.45 + i * 1.7);
-        lv.push({ x: w.x + Math.sin(t * 0.35 + k * 3) * T.sway * (0.3 + k), y: w.y - k * T.height, h: (F.waist + (R * T.top - F.waist) * Math.pow(k, 0.85)) * wob });
+        const k = i / T.rings, wob = 1 + F.wobble * Math.sin(t * F.wobRate + i * F.wobPhase);
+        lv.push({ x: w.x + Math.sin(t * F.swayRate + k * F.swayWave) * T.sway * (F.swayBase + k), y: w.y - k * T.height, h: (F.waist + (R * T.top - F.waist) * Math.pow(k, F.taper)) * wob });
     }
     const topL = lv[lv.length - 1];
     ctx.save();
@@ -1697,7 +1745,7 @@ function drawTornado(ctx, w) {
     ctx.fillStyle = TORNADO_DUST;
     ctx.beginPath(); ctx.arc(w.x, w.y, R, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 0.75 * fade;
-    ctx.strokeStyle = TORNADO_MID; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 4;
+    ctx.strokeStyle = TORNADO_MID; ctx.lineWidth = 2; ctx.setLineDash([F.dash, F.gap]); ctx.lineDashOffset = -t * F.dashSpeed;
     ctx.beginPath(); ctx.arc(w.x, w.y, R, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = TORNADO_DUST;
@@ -1707,7 +1755,7 @@ function drawTornado(ctx, w) {
         ctx.beginPath(); ctx.arc(w.x + Math.cos(a) * R * 0.75, w.y + Math.sin(a) * R * 0.45, pr, 0, Math.PI * 2); ctx.fill();
     }
     // 芯：一支直立的箭，箭頭朝下插在地上那一點，左右翻轉＝在轉
-    const spinX = Math.cos(t * 0.6), top = w.y - T.height * 0.72;
+    const spinX = Math.cos(t * F.coreSpin), top = w.y - T.height * F.coreTop;
     ctx.globalAlpha = fade;
     ctx.save(); ctx.translate(w.x, 0); ctx.scale(0.35 + 0.65 * Math.abs(spinX), 1);
     ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
