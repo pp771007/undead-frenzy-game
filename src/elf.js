@@ -1597,13 +1597,15 @@ function moonBeam(o) {
     for (const m of gameState.monsters) {
         if (!m.isAlive) continue;
         const dx = m.pos.x - o.x, dy = m.pos.y - o.y, along = dx * best.ux + dy * best.uy;
-        if (along > 0 && along < MOONBEAM_LENGTH && Math.abs(dx * -best.uy + dy * best.ux) < MOONBEAM_WIDTH) m.takeDamage(dmg);
+        if (along > 0 && along < MOONBEAM_LENGTH && Math.abs(dx * -best.uy + dy * best.ux) < MOONBEAM_WIDTH + m.radius) m.takeDamage(dmg);
     }
     e.beams.push({ x: o.x, y: o.y, ux: best.ux, uy: best.uy, life: 0.5 });
     addShake(3);
 }
 
 // ---------- 鹿鳴：一群鹿從畫面一端衝到另一端（跟夥伴一樣，森林之友的卡每張乘上去） ----------
+// 鹿身體的半徑（碰到怪的身體就算撞到）；撞到的怪往鹿跑的方向彈開 knock、上下亂偏最多 jitter
+const DEER_HIT_R = 22, DEER_KNOCK = 160, DEER_KNOCK_JITTER = 60;
 function startStampede(p) {
     const e = elfState(), left = Math.random() < 0.5;
     const y0 = p.pos.y + randomInRange(-60, 60), x0 = p.pos.x + (left ? -1 : 1) * (view.cssW / view.zoom / 2 + 60);
@@ -1615,7 +1617,7 @@ function updateStampede(dt) {
     for (let i = e.deer.length - 1; i >= 0; i--) {
         const d = e.deer[i];
         d.x += d.vx * dt; d.dist += Math.abs(d.vx * dt);
-        monsterGrid.forEachInRadius(d, 22, m => { if (m.isAlive && !d.hit.has(m) && distanceSq(m.pos, d) < 22 * 22) { d.hit.add(m); m.takeDamage(d.dmg); if (m.isAlive) m.knockVel = { x: Math.sign(d.vx) * 160, y: randomInRange(-60, 60) }; } });
+        monsterGrid.forEachTouching(d, DEER_HIT_R, m => { if (m.isAlive && !d.hit.has(m) && distanceSq(m.pos, d) < (DEER_HIT_R + m.radius) ** 2) { d.hit.add(m); m.takeDamage(d.dmg); if (m.isAlive) m.knockVel = { x: Math.sign(d.vx) * DEER_KNOCK, y: randomInRange(-DEER_KNOCK_JITTER, DEER_KNOCK_JITTER) }; } });
         if (d.dist > maxDist) e.deer.splice(i, 1);
     }
 }

@@ -140,9 +140,9 @@ const THORN_WOLF_ROOT = 0.6, HUNT_MOON_PUPS = 2;
 const OAK_ACORN = { every: 1.2, reach: 160, drop: 70, fall: 0.4 };
 // 橡樹天生就會掉一顆橡實（聖林的清怪火力就是它，不能要抽到「落橡」才有），落橡每張多一顆
 function acornCount() { return 1 + bl('oakAcorn'); }
-// 盤根：打橡樹的怪被樹根纏住（暈）base 秒，每多一張 +per；纏過的怪隔 immune 秒才會再被纏；離樹幹多遠算「在打這棵樹」
-// pad：找怪的時候多找一圈（怪的半徑＋攻擊距離最多這麼遠）
-const OAK_ROOTS = { base: 0.8, per: 0.3, immune: 1.5, reach: 16, scan: 0.2, pad: 60 };
+// 盤根：打橡樹的怪被樹根纏住（暈）base 秒，每多一張 +per；纏過的怪隔 immune 秒才會再被纏。
+// 「在打這棵樹」＝目標是它、而且在自己的攻擊距離內（遠程怪站遠遠射也算，跟卡面「打橡樹的怪」一致）；reach：樹幹邊再往外多少也算搆得到
+const OAK_ROOTS = { base: 0.8, per: 0.3, immune: 1.5, reach: 16, scan: 0.2 };
 // 撲咬：狼離還沒咬過的新目標 reach 內就撲過去（移速 ×speed），撲到的第一口加傷
 const WOLF_POUNCE = { reach: 110, speed: 3 };
 // 撲倒：每咬 bites 口（每多一張少一口）把小怪撲倒、暈 time 秒
@@ -1407,19 +1407,19 @@ class SacredOak extends SummonUnit {
         // 只剩一隻（首領）時每顆都砸牠
         for (let i = 0, n = acornCount(); i < n; i++) gameState.visualEffects.push(new AcornDropEffect(near[i % near.length].m, this.attack, i * ACORN_STAGGER));
     }
-    // 盤根：正在打這棵樹的怪（目標是它、貼在樹幹旁）被樹根纏住
+    // 盤根：正在打這棵樹的怪被樹根纏住。直接看「目標是不是這棵樹」逐隻找，不用格子：遠程怪的攻擊距離到 190，搜尋半徑要夠大才找得到
     grabAttackers(dt) {
         this.rootT -= dt;
         if (this.rootT > 0) return;
         this.rootT = OAK_ROOTS.scan;
         const t = oakRootTime(), reach = this.radius + OAK_ROOTS.reach;
-        monsterGrid.forEachTouching(this.pos, reach + OAK_ROOTS.pad, m => {
-            if (!m.isAlive || m.target !== this || m instanceof BossMonster || m.oakRootFree > worldTime) return;
-            if (distanceSq(m.pos, this.pos) > (reach + m.radius + Math.sqrt(m.attackRangeSq)) ** 2) return;
+        for (const m of gameState.monsters) {
+            if (!m.isAlive || m.target !== this || m instanceof BossMonster || m.oakRootFree > worldTime) continue;
+            if (distanceSq(m.pos, this.pos) > (reach + m.radius + Math.sqrt(m.attackRangeSq)) ** 2) continue;
             m.stun(t, { stars: false });
             m.oakRootFree = worldTime + t + OAK_ROOTS.immune;
             showVines(m, t);
-        });
+        }
     }
     takeDamage(amount) {
         if (!this.isAlive) return;
