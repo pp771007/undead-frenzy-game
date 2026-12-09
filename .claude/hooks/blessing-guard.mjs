@@ -4,10 +4,16 @@
 //   1. 改到、新增、拿掉一張卡（src/*.js 裡「    代號: { school: …」那一段）之前，這場對話要先跑過 blessing-check，
 //      參數裡有那張卡、同派的某張卡，或 --school <那一派>
 //   2. 新增或拿掉一張卡（換卡）之前，還要先跑過 tools/damage-source.mjs <職業> <那一派>：先量火力從哪來，才決定換哪張、換成什麼
-//   3. git commit 時，有改動的卡要在最後一次改那個檔之後再跑一次 blessing-check（對的是定稿的卡面），commit 訊息要寫 blessing-check 的結論
+//   3. git commit 時，有改動的卡要在最後一次改那個檔之後再跑一次 blessing-check（對的是定稿的卡面），commit 訊息要寫到每一張改動的卡的代號（結論）
+// 「跑過」= 這場對話裡有一次 node …/tools/blessing-check.mjs（或 damage-source.mjs）的指令，而且那次沒有失敗。
 // 改檔的三種路都看：Edit、Write、cut-block（讀它的修改檔，照它的規則模擬套用）。
-// 擋不住的路：git apply / git checkout 別的版本、自己寫腳本改檔；這支只看「有沒有跑過」，看不出跑完有沒有逐條對。
-import { readFileSync, existsSync, openSync, readSync, closeSync } from 'node:fs';
+// 擋不住的：
+//   - 只看卡片宣告那一段（卡面、張數、數字）。卡的效果寫在常數（SUTRA、BLAST_BOLT…）和效果函式裡，改那些不會被擋
+//   - 稀有（rareFx）和招式卡（buildSkillBlessings 產生的）不是這種宣告，不在範圍
+//   - git apply / git checkout 別的版本、自己寫腳本改檔
+//   - 看的是「有沒有跑過、訊息有沒有寫到卡名」，看不出跑完有沒有逐條對、結論寫得對不對
+//   - 專案層的 hook：只在這個專案開的 session 有效
+import { readFileSync, existsSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,16 +21,33 @@ import { homedir } from 'node:os';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HOOK = 'blessing-guard';
-// 卡片宣告的開頭一行；同一張卡往下縮排 8 格的行是它的續行
-const CARD_HEAD = /^    (\w+): \{ school: ([^,]+),/;
+// 卡片宣告的開頭一行（有 max: 才是卡；classes.js 的兵種設定也是「代號: { school:」開頭但沒有 max）；同一張卡往下縮排 8 格的行是它的續行
+const CARD_HEAD = /^    (\w+): \{ school: ([^,]+),.*\bmax: /;
 const CARD_CONT = /^ {8}/;
-// 共用卡放的檔，不屬於任何一個職業，不要求量傷害來源
-const SHARED_FILES = new Set(['blessings', 'classes']);
 const APPROVED = '#user-approved';
+// 認得出是真的在跑那支工具的指令（不是 cat、grep 到它的名字）
+const RUN_CHECK = /\bnode\s+(?:\S*\/)?tools\/blessing-check\.mjs([^;&|>\n]*)/g;
+const RUN_DAMAGE = /\bnode\s+(?:\S*\/)?tools\/damage-source\.mjs([^;&|>\n]*)/g;
 
 const norm = p => String(p || '').replace(/\\/g, '/').replace(/^\/([a-z])\//i, '$1:/').toLowerCase();
 const SRC_DIR = norm(join(ROOT, 'src')) + '/';
 const isSrc = p => { const n = norm(p); return n.startsWith(SRC_DIR) && /^[\w-]+\.js$/.test(n.slice(SRC_DIR.length)); };
+
+// 流派 → 職業：照各職業定義裡的 schools: [...]。職業代號是那個檔名，classes.js 裡的（亡靈法師）往上找「    代號: {」
+function schoolClasses() {
+    const map = {};
+    for (const f of readdirSync(join(ROOT, 'src')).filter(x => x.endsWith('.js'))) {
+        const L = readFileSync(join(ROOT, 'src', f), 'utf-8').split(/\r?\n/);
+        L.forEach((l, i) => {
+            const m = /\bcards: \[.*\bschools: \[([^\]]*)\]/.exec(l);
+            if (!m) return;
+            let cls = basename(f, '.js');
+            for (let k = i; k >= 0; k--) { const h = /^    (\w+): \{$/.exec(L[k]); if (h) { cls = h[1]; break; } if (/^(export )?const /.test(L[k])) break; }
+            for (const s of m[1].match(/'(\w+)'/g) || []) map[s.slice(1, -1)] ??= cls;
+        });
+    }
+    return map;
+}
 
 function cards(text) {
     const out = new Map();
@@ -91,7 +114,8 @@ function simulateCutBlock(modPath) {
 // 只解析含這幾個字的行：其他行不可能是要找的工具呼叫或 cut-block 的結果
 const WANTED = ['blessing-check.mjs', 'damage-source.mjs', '"name":"Edit"', '"name":"Write"', 'cut-block.mjs', '✓'].map(s => Buffer.from(s));
 const CHUNK = 1 << 24;
-function* wantedLines(path) {
+// keep(line) 決定要不要這一行（line 是 Buffer，還沒轉成字串）
+function* linesOf(path, keep) {
     const fd = openSync(path, 'r');
     const buf = Buffer.alloc(CHUNK);
     let rest = Buffer.alloc(0), n;
@@ -100,38 +124,41 @@ function* wantedLines(path) {
             let data = Buffer.concat([rest, buf.subarray(0, n)]), at = 0, nl;
             while ((nl = data.indexOf(10, at)) >= 0) {
                 const line = data.subarray(at, nl);
-                if (WANTED.some(w => line.includes(w))) yield line.toString('utf-8');
+                if (keep(line)) yield line.toString('utf-8');
                 at = nl + 1;
             }
             rest = Buffer.from(data.subarray(at));
         }
-        if (rest.length && WANTED.some(w => rest.includes(w))) yield rest.toString('utf-8');
+        if (rest.length && keep(rest)) yield rest.toString('utf-8');
     } finally { closeSync(fd); }
 }
+// 工具結果那一行不一定含上面那幾個字（blessing-check 的輸出就沒有），所以另外看它回覆的是不是要找的那幾次呼叫：
+// 呼叫一定寫在結果前面，讀到結果時那次呼叫已經記下了
+const RESULT_KEY = Buffer.from('"tool_use_id":"');
+function resultFor(line, ids) {
+    const i = line.indexOf(RESULT_KEY);
+    if (i < 0) return false;
+    const s = i + RESULT_KEY.length, e = line.indexOf(34, s);
+    return e > s && ids.has(line.toString('utf-8', s, e));
+}
 function transcriptCalls(path) {
-    const calls = [], results = new Map();
+    const calls = [], results = new Map(), ids = new Set();
     if (!path || !existsSync(path)) return { calls, results };
-    for (const line of wantedLines(path)) {
+    for (const line of linesOf(path, l => WANTED.some(w => l.includes(w)) || resultFor(l, ids))) {
         let e; try { e = JSON.parse(line); } catch { continue; }
         const content = e.message?.content;
         if (!Array.isArray(content)) continue;
         for (const c of content) {
-            if (c.type === 'tool_use') calls.push({ id: c.id, name: c.name, input: c.input || {} });
-            if (c.type === 'tool_result') results.set(c.tool_use_id, typeof c.content === 'string' ? c.content : JSON.stringify(c.content));
+            if (c.type === 'tool_use') { calls.push({ id: c.id, name: c.name, input: c.input || {} }); ids.add(c.id); }
+            if (c.type === 'tool_result') results.set(c.tool_use_id, { text: typeof c.content === 'string' ? c.content : JSON.stringify(c.content), error: !!c.is_error });
         }
     }
     return { calls, results };
 }
 
 const cmdOf = c => (c.name === 'Bash' || c.name === 'PowerShell') ? String(c.input.command || '') : '';
-// 指令裡某支工具後面的參數（到下一個 shell 分隔符為止）
-function argsAfter(cmd, tool) {
-    const out = [];
-    const re = new RegExp(tool.replace('.', '\\.') + '([^;&|>\\n]*)', 'g');
-    let m;
-    while ((m = re.exec(cmd))) out.push(m[1].trim().split(/\s+/).filter(Boolean));
-    return out;
-}
+// 指令裡那支工具後面的參數（到下一個 shell 分隔符為止）
+const argsOf = (cmd, re) => [...cmd.matchAll(re)].map(m => m[1].trim().split(/\s+/).filter(Boolean));
 function checkedBy(args, card, siblings) {
     const i = args.indexOf('--school');
     if (i >= 0 && args[i + 1] === card.school) return true;
@@ -170,26 +197,30 @@ if (tool === 'Edit' && isSrc(ti.file_path) && existsSync(ti.file_path)) {
     if (m) edits = simulateCutBlock(m[1].replace(/^["']|["']$/g, ''));
 }
 
-const isCommit = /\bgit\b[^;&|\n]*\bcommit\b/.test(cmd);
+// 認指令時先挖掉引號裡的字（commit 訊息、echo 的字串裡出現「git commit」不算），heredoc 內文也挖掉
+const bare = cmd.replace(/<<-?\s*'?(\w+)'?[\s\S]*?\n\1\b/g, ' ').replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, ' ');
+const isCommit = /(^|[;&|(]|\bthen|\bdo)\s*git\s+(-C\s+\S+\s+)?commit\b/m.test(bare);
 const diffs = edits.map(e => ({ ...e, d: cardDiff(e.before, e.after) })).filter(e => e.d.added.length || e.d.removed.length || e.d.changed.length);
 if (!diffs.length && !isCommit) process.exit(0);
 relevant = true;
 
 const { calls, results } = transcriptCalls(transcript_path);
-const checkRuns = calls.map((c, k) => ({ k, list: argsAfter(cmdOf(c), 'blessing-check.mjs') })).filter(r => r.list.length);
-const damageRuns = calls.flatMap(c => argsAfter(cmdOf(c), 'damage-source.mjs'));
+const ok = c => results.has(c.id) && !results.get(c.id).error;
+const checkRuns = calls.map((c, k) => ({ k, ok: ok(c), list: argsOf(cmdOf(c), RUN_CHECK) })).filter(r => r.ok && r.list.length);
+const damageRuns = calls.filter(ok).flatMap(c => argsOf(cmdOf(c), RUN_DAMAGE));
+const classOf = diffs.some(e => e.d.added.length || e.d.removed.length) ? schoolClasses() : {};
 
 // ---- 1、2：動手改卡之前 ----
 for (const { file, d } of diffs) {
     const touched = [...d.added, ...d.removed, ...d.changed];
-    const cls = basename(file, '.js');
     for (const c of touched) {
         const sib = d.sameSchool(c.school);
         if (!checkRuns.some(r => r.list.some(a => checkedBy(a, c, sib))))
             await block(`這次要改到祝福卡「${c.id}」（${c.school}），但這場對話還沒跑過準則對照。先跑：\n  node tools/blessing-check.mjs ${d.removed.concat(d.changed)[0]?.id || '--school ' + c.school}\n逐條對過 docs/balance.md 第七節、寫得出每條的結論再改（專案 CLAUDE.md「新增或改一張祝福之前」）。`, `card ${c.id} without blessing-check`);
     }
-    if ((d.added.length || d.removed.length) && !SHARED_FILES.has(cls)) {
-        for (const c of [...d.added, ...d.removed].filter(x => x.literal)) {
+    {
+        for (const c of [...d.added, ...d.removed].filter(x => x.literal && classOf[x.school])) {
+            const cls = classOf[c.school];
             if (!damageRuns.some(a => a[0] === cls && a[1] === c.school))
                 await block(`這次要換掉／新增「${c.school}」的卡（${c.id}），但這場對話還沒量過這一派的傷害從哪來。先跑：\n  SEEDOFF=<這個職業的種子> node tools/damage-source.mjs ${cls} ${c.school}\n看火力是哪幾段程式打的、哪張卡沒有貢獻，再決定換哪張、新卡的觸發條件在怪海裡實際發生幾成。`, `swap ${c.id} without damage-source`);
         }
@@ -198,30 +229,41 @@ for (const { file, d } of diffs) {
 
 // ---- 3：commit 之前 ----
 if (isCommit) {
-    let files = [];
-    try { files = execFileSync('git', ['-C', ROOT, 'diff', 'HEAD', '--name-only', '--', 'src'], { encoding: 'utf-8' }).split('\n').filter(f => /^src\/[\w-]+\.js$/.test(f)); } catch { process.exit(0); }
+    // 這次 commit 會收的檔：已經 add 的照暫存區的版本；同一條指令裡 git add 的照工作目錄的版本（add 還沒執行）
+    const git = (...a) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf-8', maxBuffer: 1 << 26 });
+    const srcOnly = s => s.split('\n').map(x => x.trim()).filter(f => /^src\/[\w-]+\.js$/.test(f));
+    const content = new Map();
+    for (const f of srcOnly(git('diff', '--cached', '--name-only', '--', 'src'))) content.set(f, () => git('show', `:${f}`));
+    const add = /\bgit\s+(?:-C\s+\S+\s+)?add\b([^;&|\n]*)/.exec(bare);
+    if (add || /\bgit\s+(?:-C\s+\S+\s+)?commit\b[^;&|\n]*\s-(a|am)\b/.test(bare)) {
+        const all = !add || /\s(-A|--all|\.|-u)(\s|$)/.test(add[1] + ' ');
+        for (const f of srcOnly(git('diff', 'HEAD', '--name-only', '--', 'src')))
+            if (all || add[1].split(/\s+/).some(a => a && norm(join(ROOT, a)) === norm(join(ROOT, f)))) content.set(f, () => readFileSync(join(ROOT, f), 'utf-8'));
+    }
+    const files = [...content.keys()];
     const lastEdit = file => {
         const n = norm(join(ROOT, file));
         let k = -1;
         calls.forEach((c, i) => {
             if ((c.name === 'Edit' || c.name === 'Write') && norm(c.input.file_path) === n) k = i;
-            if (cmdOf(c).includes('cut-block.mjs') && (results.get(c.id) || '').split('\n').some(l => l.startsWith('✓ ') && norm(l.slice(2).trim()) === n)) k = i;
+            if (cmdOf(c).includes('cut-block.mjs') && (results.get(c.id)?.text || '').split('\n').some(l => l.startsWith('✓ ') && norm(l.slice(2).trim()) === n)) k = i;
         });
         return k;
     };
-    let anyCard = false;
+    const touchedIds = [];
     for (const f of files) {
         let head = '';
-        try { head = execFileSync('git', ['-C', ROOT, 'show', `HEAD:${f}`], { encoding: 'utf-8', maxBuffer: 1 << 26 }); } catch { /* 新檔 */ }
-        const d = cardDiff(head, readFileSync(join(ROOT, f), 'utf-8'));
-        if (d.added.length || d.removed.length || d.changed.length) anyCard = true;
+        try { head = git('show', `HEAD:${f}`); } catch { /* 新檔 */ }
+        const d = cardDiff(head, content.get(f)());
+        touchedIds.push(...[...d.added, ...d.removed, ...d.changed].map(c => c.id));
         const since = lastEdit(f);
         for (const c of [...d.added, ...d.changed]) {
             if (!checkRuns.some(r => r.k > since && r.list.some(a => checkedBy(a, c, []))))
                 await block(`要 commit 的「${c.id}」（${f}）在最後一次改檔之後沒有再跑準則對照，對的不是定稿的卡面。先跑：\n  node tools/blessing-check.mjs ${c.id}`, `commit ${c.id} without final blessing-check`);
         }
     }
-    if (anyCard && !cmd.includes('blessing-check'))
-        await block('這次 commit 改到祝福卡，commit 訊息要寫 blessing-check 的結論（換掉的卡為什麼不合哪幾條、新卡逐條怎麼過），照專案 CLAUDE.md。', 'commit cards without verdict');
+    const missing = touchedIds.filter(id => !new RegExp(`\\b${id}\\b`).test(cmd));
+    if (missing.length)
+        await block(`這次 commit 改到祝福卡 ${missing.join('、')}，commit 訊息要寫每一張的 blessing-check 結論（寫出卡的代號：換掉的為什麼不合哪幾條、新的逐條怎麼過），照專案 CLAUDE.md。`, 'commit cards without verdict');
 }
 process.exit(0);
