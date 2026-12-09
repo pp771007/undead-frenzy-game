@@ -304,7 +304,9 @@ const GIANT = { scale: 1.45, range: 1.6 };
 const UNBREAKABLE_TEXT_EVERY = 0.6;
 // 盾震（盾牆）：盾兵挨打時（被格擋下來的那一下也算）用盾往外一震，半徑內的怪挨盾兵攻擊的 mult 倍、被震開；每個盾兵每 every 秒最多一次（卡上寫著）。
 // 升級只加範圍：首領打盾兵時一下的傷害固定，不跟著張數長（第 4 條）；首領不吃擊退（跳免疫），照樣挨那一下（第 15、16 條）
-const SHIELD_QUAKE = { every: 2, radius: 34, radiusPer: 8, mult: 2, knock: 240 };
+// mult 10：盾牆一派拿不滿，沒有餘下的升級去拿弩陣補火力，打首領、清怪海的火力要從這張來。
+// 2 倍時拿不拿都一樣（同種子盾牆 7/16、禁掉也 7/16），10 倍時 15/16（轉成 30 張前 13/16，那時是拿滿 20 張再去拿弩陣）
+const SHIELD_QUAKE = { every: 2, radius: 34, radiusPer: 8, mult: 10, knock: 240 };
 function shieldQuakeRadius() { return SHIELD_QUAKE.radius + SHIELD_QUAKE.radiusPer * Math.max(0, bl('shieldQuake') - 1); }
 // 捅飛（長槍方陣）：每個長槍兵每刺中 every 下，把那隻怪往刺的方向捅飛（knock），delay 秒後在牠落下的地方撞傷一圈（長槍兵攻擊的 mult 倍）。
 // 首領捅不動（跳免疫），撞在牠身上那一圈照樣有；升級只加範圍
@@ -312,7 +314,9 @@ const SPEAR_RAM = { every: 5, knock: 420, delay: 0.32, radius: 30, radiusPer: 8,
 function spearRamRadius() { return SPEAR_RAM.radius + SPEAR_RAM.radiusPer * Math.max(0, bl('spearRam') - 1); }
 // 鐵蒺藜（弩陣）：你走動時，每 every 秒在腳下撒一片鐵蒺藜（要有弩手活著），留 life 秒；每 tick 秒扎一下踩在上面的怪（弩手一箭的 share）。
 // 邊退邊射：追在背後的怪正好踩上去，瀝青黏住的怪站在上面扎更久。會飛的不會踩到（同瀝青）。升級只加範圍
-const CALTROPS = { every: 1.2, life: 6, radius: 22, radiusPer: 6, tick: 0.5, share: 0.5, pieces: 7, fade: 0.6 };
+// share 2.5：弩陣沒有盾兵擋在前面，追上來的怪要在鐵刺上死掉主角才撐得過最終首領那波的怪海。
+// 0.5 時這張佔掉 5 次升級卻救不了命（同種子弩陣 8/16；禁掉它、那 5 次改拿盾牆的卡 14/16），2.5 時本派自己 14/16
+const CALTROPS = { every: 1.2, life: 6, radius: 22, radiusPer: 6, tick: 0.5, share: 2.5, pieces: 7, fade: 0.6 };
 function caltropRadius() { return CALTROPS.radius + CALTROPS.radiusPer * Math.max(0, bl('caltrops') - 1); }
 // 劍氣（狂戰）：狂怒中大劍每一刀往面向斬出一道劍氣，貫穿一路（大劍一刀的 share）；升級只加飛多遠。一刀一道、傷害比例固定（第 4 條）
 const SWORD_WAVE = { range: 140, rangePer: 30, width: 14, speed: 520, share: 0.6, arcR: 26, arcHalf: 1.15, thick: 15, core: '#FFFDE7' };
