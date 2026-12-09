@@ -379,7 +379,8 @@ function addBossMark(m, cast) {
     cast.left++;
     gameState.bossMarks.push({ ...m, cast, total: m.delay });
 }
-// 站在 pos 的我方兵要走到哪裡才出得了首領還沒炸的預警（打兵的才算）；不在任何預警裡回 null
+// 站在 pos 的我方兵要走到哪裡才出得了危險：首領還沒炸的預警（打兵的才算）、地上的毒池與詛咒地面；都不在裡面回 null。
+// 毒池也要躲：只躲預警的話，亡靈王丟在主角腳下的詛咒地面一局燒死弩手 16～27 隻（圍在主角身邊的陣型一直站在裡面）
 export function dangerExit(pos, margin) {
     for (const m of gameState.bossMarks) {
         if (m.delay <= 0 || !(m.dmg > 0) || !bossMarkHits(m, pos)) continue;
@@ -391,6 +392,13 @@ export function dangerExit(pos, margin) {
         // 環：離哪一邊近就往哪一邊出去（往圓心躲進安全圈，或往外走出去）
         const r = m.shape === 'donut' && d - m.r0 < m.r - d ? Math.max(0, m.r0 - margin) : (m.shape === 'cone' ? m.range : m.r) + margin;
         return { x: m.x + dx / d * r, y: m.y + dy / d * r };
+    }
+    // 地上的毒池、詛咒地面（還在飛的看落點預警）：從圓心往外走出去
+    for (const h of gameState.hazards) {
+        const dx = pos.x - h.x, dy = pos.y - h.y, dSq = dx * dx + dy * dy;
+        if (dSq > h.r * h.r) continue;
+        const d = Math.sqrt(dSq) || 1, r = h.r + margin;
+        return { x: h.x + dx / d * r, y: h.y + dy / d * r };
     }
     return null;
 }
