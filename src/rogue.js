@@ -607,9 +607,13 @@ function spawnVenomPool(pos) {
 // 毒爆：疊到門檻的那隻鼓起來炸開
 function toxicBurst(m) {
     if (!m.isAlive) return;
-    const R = TOXIC_BURST.radius, dmg = poisonDps() * m.poisonStacks * toxicBurstMult();
-    monsterGrid.forEachTouching(m.pos, R, o => { if (o.isAlive) o.takeDamage(dmg * hitMult(o)); });
-    if (inView(m.pos)) gameState.visualEffects.push(new ToxicBurstEffect(m.pos, R));
+    const R = TOXIC_BURST.radius, dmg = poisonDps() * m.poisonStacks * toxicBurstMult(), c = { x: m.pos.x, y: m.pos.y };
+    // 先鼓起來 TOXIC_FX.swell 秒，炸開的圈推到碰到身體才挨（ToxicBurstEffect 同一條曲線）
+    monsterGrid.forEachTouching(c, R, o => {
+        if (!o.isAlive) return;
+        afterDelay(TOXIC_FX.time * TOXIC_FX.swell + ringReach(c, o, R, TOXIC_FX.time * (1 - TOXIC_FX.swell), TOXIC_FX.ease), () => { if (o.isAlive) o.takeDamage(dmg * hitMult(o)); });
+    });
+    if (inView(c)) gameState.visualEffects.push(new ToxicBurstEffect(c, R));
 }
 
 // 毒跡：每走 gap 留一點；站在上面的怪每 tick 疊「那一段的層數」層（同一 tick 一隻只算碰到最深的那段）
@@ -1561,28 +1565,30 @@ class VenomArcEffect extends TimedEffect {
 }
 // 毒爆：那隻身上的毒鼓成一顆綠泡泡，破掉時毒液往外噴成一圈水滴、地上留一圈毒漬
 const TOXIC_DROPS = 9;
+// 毒爆的樣子：先鼓起來（前 swell 比例的時間），再炸成一圈正圓往外推到半徑（ease 次方的減速曲線）；判定照同一條曲線延後
+const TOXIC_FX = { time: 0.5, swell: 0.3, ease: 2 };
 class ToxicBurstEffect extends TimedEffect {
-    constructor(pos, R) { super(pos, 0.5); this.R = R; this.spin = Math.random() * 6; }
+    constructor(pos, R) { super(pos, TOXIC_FX.time); this.R = R; this.spin = Math.random() * 6; }
     draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.R;
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.R, S = TOXIC_FX.swell;
         ctx.save();
-        if (k < 0.3) {
-            const s = 8 + 14 * (k / 0.3);
+        if (k < S) {
+            const s = 8 + 14 * (k / S);
             ctx.fillStyle = PLAGUE_MID; ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 3;
             ctx.beginPath(); ctx.arc(x, y - 6, s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             ctx.fillStyle = 'rgba(255,255,255,0.6)';
             ctx.beginPath(); ctx.ellipse(x - s * 0.35, y - 6 - s * 0.4, s * 0.3, s * 0.16, -0.5, 0, Math.PI * 2); ctx.fill();
         } else {
-            const t = (k - 0.3) / 0.7, r = R * (1 - (1 - t) * (1 - t));
+            const t = (k - S) / (1 - S), r = R * (1 - Math.pow(1 - t, TOXIC_FX.ease));
             ctx.globalAlpha = 1 - t;
             ctx.fillStyle = 'rgba(85, 139, 47, 0.35)';
-            ctx.beginPath(); ctx.ellipse(x, y + 4, r, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = POISON_GREEN; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.ellipse(x, y + 4, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
             ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 1.5;
             for (let i = 0; i < TOXIC_DROPS; i++) {
                 const a = this.spin + i / TOXIC_DROPS * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
-                const px = x + dx * r, py = y - 6 + dy * r * 0.7 - Math.sin(t * Math.PI) * 14;
+                const px = x + dx * r, py = y + dy * r - Math.sin(t * Math.PI) * 14;
                 // 水滴：圓圓的頭朝外飛，尖尾巴拖在後面
                 const hr = 4, a0 = Math.atan2(dy, dx);
                 ctx.fillStyle = i % 2 ? POISON_GREEN : POISON_BUBBLE;
