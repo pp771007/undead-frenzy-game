@@ -1049,7 +1049,7 @@ export class Wraith extends SummonUnit {
         // 爆炸圈等速擴開（ExplosionEffect），擴到碰到牠的身體才挨打
         monsterGrid.forEachTouching(this.pos, radius, monster => {
             if (monster.isAlive) {
-                afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(this.pos, monster.pos)) - monster.radius), radius, CONFIG.visuals.explosionEffectDuration), () => { if (monster.isAlive) monster.takeDamage(explosionDamage); });
+                afterDelay(ringReach(this.pos, monster, radius, CONFIG.visuals.explosionEffectDuration), () => { if (monster.isAlive) monster.takeDamage(explosionDamage); });
             }
         });
 

@@ -1023,7 +1023,7 @@ const QUAKE_DUST = '#A1887F', QUAKE_LIGHT = '#D7CCC8', QUAKE_CRACKS = 7;
 const QUAKE_TIME = 0.55, QUAKE_EASE = 2;
 // 環擴到碰到這隻怪的身體要幾秒
 function quakeReach(m, c, R) {
-    return ringReach(Math.max(0, Math.hypot(m.pos.x - c.x, m.pos.y - c.y) - m.radius), R, QUAKE_TIME, QUAKE_EASE);
+    return ringReach(c, m, R, QUAKE_TIME, QUAKE_EASE);
 }
 class BearQuakeEffect extends TimedEffect {
     constructor(pos, radius) {
@@ -1647,7 +1647,7 @@ class Beast extends SummonUnit {
         const c = this.charging, step = Math.min(c.left, C.speed * dt), r = this.radius + C.hit, dmg = this.attack * C.mult * groveMult(this.pos);
         this.pos.x += c.dir.x * step; this.pos.y += c.dir.y * step; c.left -= step;
         monsterGrid.forEachTouching(this.pos, r, m => {
-            if (!m.isAlive || c.hit.has(m) || distanceSq(m.pos, this.pos) > (r + m.radius) ** 2) return;
+            if (!m.isAlive || c.hit.has(m)) return;
             c.hit.add(m);
             m.takeDamage(dmg);
             this.healFromDamage(dmg);

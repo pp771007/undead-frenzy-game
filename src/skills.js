@@ -1,7 +1,7 @@
 // 技能特效與大招：斬首、靈魂衝擊、死光、眼魔爆擊、彈射、冥火、新星、黑洞、落雷；延遲命中
 import { CONFIG } from './config.js';
 import { gameState } from './state.js';
-import { distanceSq, normalizeVector } from './util.js';
+import { normalizeVector } from './util.js';
 import { inView } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { spawnParticles } from './fx.js';
@@ -228,8 +228,8 @@ export const PULSE_EFFECT_COLORS = { fill: '77, 182, 172', stroke: '178, 223, 21
 export const REVIVE_EFFECT_COLORS = { fill: '255, 213, 79', stroke: '255, 236, 179' };
 
 const NOVA_EFFECT_EASE = 3;
-// 圈擴到距離 d 要幾秒（範圍傷害配這個圈時用）
-export function novaRingReach(d, R) { return ringReach(d, R, CONFIG.nova.effectDuration, NOVA_EFFECT_EASE); }
+// 以 c 為圓心的新星圈擴到碰到 m 要幾秒（範圍傷害配這個圈時用）
+export function novaRingReach(c, m, R) { return ringReach(c, m, R, CONFIG.nova.effectDuration, NOVA_EFFECT_EASE); }
 export class NovaEffect extends TimedEffect {
     constructor(pos, radius, colors = NOVA_EFFECT_COLORS) {
         super(pos, CONFIG.nova.effectDuration);
@@ -338,7 +338,7 @@ function novaBlast() {
     // 圈擴到碰到牠的身體才挨打（見 ringReach）
     monsterGrid.forEachTouching(p.pos, radius, m => {
         if (!m.isAlive) return;
-        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius), radius, NOVA_BLAST_TIME, NOVA_BLAST_EASE), () => {
+        afterDelay(ringReach(p.pos, m, radius, NOVA_BLAST_TIME, NOVA_BLAST_EASE), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (m.isAlive) return;
@@ -359,8 +359,9 @@ function novaBlast() {
 // 放招當下就扣的話，怪會在箭落下之前就死掉淡出，看起來像自己消失，箭再插到空地上
 export function afterDelay(sec, fn) { gameState.delayedHits.push({ t: sec, fn }); }
 // 從中心往外擴的震波：圈的半徑 = R ×（start +（end − start）×（1 −（1 − k）^ease）），k 是特效 0→1 的進度。
-// 回傳圈擴到距離 d 要幾秒：範圍傷害排在那一刻扣，邊緣的怪才不會比圈先倒
-export function ringReach(d, R, duration, ease = 1, start = 0, end = 1) {
+// 回傳以 c 為圓心的圈擴到碰到怪 m 的身體要幾秒：範圍傷害排在那一刻扣，邊緣的怪才不會比圈先倒（碰到身體的規則見 spatial.js 開頭）
+export function ringReach(c, m, R, duration, ease = 1, start = 0, end = 1) {
+    const d = Math.hypot(m.pos.x - c.x, m.pos.y - c.y) - m.radius;
     const u = (Math.min(1, d / R) - start) / (end - start);
     if (u <= 0) return 0;
     if (u >= 1) return duration;

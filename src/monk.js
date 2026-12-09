@@ -733,7 +733,7 @@ function updateStomp(p) {
     // 塵土環從 STOMP_RING_FROM 倍推到 r（StompEffect 同一條曲線），推到碰到身體才挨
     monsterGrid.forEachTouching(feet, r, m => {
         if (!m.isAlive || m.stealthed) return;
-        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, feet)) - m.radius), r, STOMP.time, STOMP_RING_EASE, STOMP_RING_FROM), () => {
+        afterDelay(ringReach(feet, m, r, STOMP.time, STOMP_RING_EASE, STOMP_RING_FROM), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             addCombo(1);
@@ -2364,7 +2364,7 @@ function updateQiWaves(dt) {
             if (bl('qiBurst')) {
                 const burstDmg = q.dmg * QI_BURST_SHARE;
                 monsterGrid.forEachTouching(q, QI_BURST_RADIUS, m => {
-                    if (m.isAlive) afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, q)) - m.radius), QI_BURST_RADIUS, QI_BURST_TIME, QI_BURST_EASE), () => { if (m.isAlive) m.takeDamage(burstDmg); });
+                    if (m.isAlive) afterDelay(ringReach(q, m, QI_BURST_RADIUS, QI_BURST_TIME, QI_BURST_EASE), () => { if (m.isAlive) m.takeDamage(burstDmg); });
                 });
                 gameState.visualEffects.push(new QiBurstEffect({ x: q.x, y: q.y }, QI_BURST_RADIUS, Math.atan2(q.uy, q.ux)));
             }
@@ -2432,7 +2432,7 @@ function vajraBlast(combo) {
     // 震波環推到碰到牠的身體才挨打、被震開
     monsterGrid.forEachTouching(p.pos, r, m => {
         if (!m.isAlive) return;
-        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius), r, VAJRA_BLAST_TIME, VAJRA_BLAST_EASE), () => {
+        afterDelay(ringReach(p.pos, m, r, VAJRA_BLAST_TIME, VAJRA_BLAST_EASE), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (m.isAlive) { const d = normalizeVector({ x: m.pos.x - cx, y: m.pos.y - cy }); m.knockVel = { x: d.x * VAJRA_KNOCK, y: d.y * VAJRA_KNOCK }; }

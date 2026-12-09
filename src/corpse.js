@@ -82,7 +82,7 @@ function explodeBonePile(e) {
     // 圈擴到碰到牠的身體才挨打（worldFx 的 ring：r0 → r1、二次方減速）
     monsterGrid.forEachTouching(e, R, m => {
         if (!m.isAlive) return;
-        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, e)) - m.radius), R, BONE_BLAST_RING_LIFE, WORLD_FX_RING_EASE, BONE_BLAST_RING_R0 / R, BONE_BLAST_RING_GROW), () => {
+        afterDelay(ringReach(e, m, R, BONE_BLAST_RING_LIFE, WORLD_FX_RING_EASE, BONE_BLAST_RING_R0 / R, BONE_BLAST_RING_GROW), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
         });

@@ -433,7 +433,7 @@ function updateWindTrail(e, p, moving, dt) {
     e.trailTick = W.tick;
     const hit = new Set(), dmg = heroStrike(ELF.bow.damage) * W.share;
     for (const o of tr) monsterGrid.forEachTouching(o, W.hit, m => {
-        if (hit.has(m) || !m.isAlive || isFlying(m) || distanceSq(m.pos, o) > (W.hit + m.radius) ** 2) return;
+        if (hit.has(m) || !m.isAlive || isFlying(m)) return;
         hit.add(m);
         m.takeDamage(dmg);
         if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, W.color, 2, 50, 0.25, 1.5);
@@ -536,7 +536,7 @@ class Arrow extends TimedEffect {
         const step = ELF.bow.speed * dt;
         this.pos.x += this.dir.x * step; this.pos.y += this.dir.y * step;
         monsterGrid.forEachTouching(this.pos, ARROW_HIT_R, m => {
-            if (!this.isAlive || !m.isAlive || this.hit.has(m) || distanceSq(m.pos, this.pos) > (ARROW_HIT_R + m.radius) ** 2) return;
+            if (!this.isAlive || !m.isAlive || this.hit.has(m)) return;
             this.hit.add(m);
             this.strike(m);
             if (this.pierce-- <= 0) this.isAlive = false;
@@ -1680,7 +1680,7 @@ function updateBoomers(e, p, dt) {
         b.x = px; b.y = py;
         const hit = b.u < 0.5 ? b.hitOut : b.hitBack;
         monsterGrid.forEachTouching(b, B.hitR, m => {
-            if (!m.isAlive || hit.has(m) || distanceSq(m.pos, b) > (B.hitR + m.radius) ** 2) return;
+            if (!m.isAlive || hit.has(m)) return;
             hit.add(m);
             m.takeDamage(b.dmg);
             spawnParticles(m.pos.x, m.pos.y, BOOMER_TRAIL, 3, 40, 0.25, 2);
@@ -1862,7 +1862,7 @@ function updateStampede(dt) {
     for (let i = e.deer.length - 1; i >= 0; i--) {
         const d = e.deer[i];
         d.x += d.vx * dt; d.dist += Math.abs(d.vx * dt);
-        monsterGrid.forEachTouching(d, DEER_HIT_R, m => { if (m.isAlive && !d.hit.has(m) && distanceSq(m.pos, d) < (DEER_HIT_R + m.radius) ** 2) { d.hit.add(m); m.takeDamage(d.dmg); if (m.isAlive) m.knockVel = { x: Math.sign(d.vx) * DEER_KNOCK, y: randomInRange(-DEER_KNOCK_JITTER, DEER_KNOCK_JITTER) }; } });
+        monsterGrid.forEachTouching(d, DEER_HIT_R, m => { if (m.isAlive && !d.hit.has(m)) { d.hit.add(m); m.takeDamage(d.dmg); if (m.isAlive) m.knockVel = { x: Math.sign(d.vx) * DEER_KNOCK, y: randomInRange(-DEER_KNOCK_JITTER, DEER_KNOCK_JITTER) }; } });
         if (d.dist > maxDist) e.deer.splice(i, 1);
     }
 }
