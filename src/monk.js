@@ -900,7 +900,7 @@ function updateArhats(dt) {
             if (!m.isAlive) { k.arhatKills++; continue; }
             crushStack(m);
         }
-        if (inArray.length && inView(c)) spawnFloatText(c.x, c.y - A.radius * 0.85 - 10, `×${crowd.toFixed(1)}`, '#FFE082', 13 + Math.min(9, crowd * 2), 0.45, 'arhats');
+        if (inArray.length && inView(c)) spawnFloatText(c.x, c.y - A.radius - 10, `×${crowd.toFixed(1)}`, '#FFE082', 13 + Math.min(9, crowd * 2), 0.45, 'arhats');
     }
     if (k.arhatT <= 0) gameState.run.novaBest = Math.max(gameState.run.novaBest, k.arhatKills);
 }
@@ -2113,7 +2113,7 @@ function drawMonkWorld(ctx) {
         ctx.globalAlpha = Math.min(1, k.arhatT * 2);
         for (let i = 0; i < A.count; i++) {
             const a = i / A.count * Math.PI * 2 + worldTime * 0.3;
-            const x = k.arhatPos.x + Math.cos(a) * (A.radius - punch), y = k.arhatPos.y + Math.sin(a) * (A.radius - punch) * 0.85;
+            const x = k.arhatPos.x + Math.cos(a) * (A.radius - punch), y = k.arhatPos.y + Math.sin(a) * (A.radius - punch);
             ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
         }
         ctx.restore();
