@@ -678,13 +678,16 @@ export const ICON_BODIES = {
     poisonSlow: `<ellipse cx="32" cy="36" rx="18" ry="14" fill="#aed581"/><path d="M24 34 L28 34 M36 34 L40 34" stroke-width="2.5"/><path d="M26 42 C30 40 34 44 38 42" stroke-width="2.5"/>
         ${[[12, 18], [52, 18], [32, 10]].map(([x, y]) => `<path d="M${x - 5} ${y} L${x + 5} ${y} M${x} ${y - 5} L${x} ${y + 5}" stroke="#4fc3f7" stroke-width="2.5"/>`).join('')}`,
     // 傳說
-    // 迷魂毒：中毒發綠的小怪，眼睛轉成漩渦、咧嘴傻笑，頭上一圈毒綠漩渦和兩顆星
-    madVenom: `<g transform="translate(0 10)"><path d="${GHOST_PATH}" fill="#9ccc65"/>
-            <path d="M25 27 m-1 0 a1 1 0 1 1 2 0 a3 3 0 1 1 -5 -1 a5 5 0 1 1 8 3 M40 27 m-1 0 a1 1 0 1 1 2 0 a3 3 0 1 1 -5 -1 a5 5 0 1 1 8 3" stroke-width="2.4"/>
-            <path d="M23 38 L27 41 L31 38 L35 41 L39 38" stroke-width="2.6"/><path d="M20 15 C24 12 28 12 30 15" stroke="#dcedc8" stroke-width="2.4"/></g>
-        <path d="M53 44 C53 48 55 50 55 52 C55 55 51 55 51 52 C51 50 53 48 53 44 Z" fill="#76ff03" stroke-width="1.8"/>`
-        + duoStroke('M32 12 C35 12 36 9 33.5 7.5 C30 6 26 9 27.5 13 C29 17 37 17 39 11 C40.5 6 35 2 29 3.5', '#b2ff59', 2.4)
-        + `${[[14, 8], [50, 9]].map(([x, y]) => `<path d="${starPath(x, y, 5, 2, 4)}" fill="#fff59d" stroke-width="1.6"/>`).join('')}`,
+    // 蛇窟：毒綠的地洞裡竄出一條深青灰的毒蛇，身子彎成 S、背上一排毒綠斑，三角頭張嘴露出白毒牙撲向右上，牙尖滴一滴毒（跟遊戲裡的蛇同色）
+    snakeNest: `<ellipse cx="22" cy="55" rx="17" ry="6" fill="#33691e" stroke-width="3"/><ellipse cx="22" cy="55" rx="10" ry="3" fill="#1b2a10" stroke="none"/>`
+        + duoStroke('M22 55 C20 46 9 43 12 33 C15 23 30 27 35 20', '#37474f', 7)
+        + `<path d="M21 51 C18 45 12 42 14 34 C16 27 26 29 31 23" stroke="#f0f4c3" stroke-width="1.6"/>`
+        + `${[[15, 44], [12, 36], [17, 28], [26, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#c6ff00" stroke="none"/>`).join('')}`
+        + `<g transform="translate(31 23) scale(1.35) translate(-31 -23)"><path d="M31 23 C31 15 39 10 51 9 L41 17 Z" fill="#37474f" stroke-width="2.6"/><path d="M31 23 L42 20 L52 26 C44 29 36 28 31 23 Z" fill="#1c262b" stroke-width="2.6"/>`
+        + `<path d="M48 11 L46 16 L44 12.5 Z M48 24.5 L46 21 L44 23.5 Z" fill="#ffffff" stroke-width="1.2"/>`
+        + `<circle cx="37" cy="15" r="2.6" fill="#ffeb3b" stroke-width="1.4"/><path d="M37 13 L37 17" stroke-width="1.2"/>`
+        + shine(36, 13, 3, 1.4) + `</g>`
+        + `<path d="M55 36 C55 40 57 42 57 44 C57 47 53 47 53 44 C53 42 55 40 55 36 Z" fill="#76ff03" stroke-width="1.8"/>`,
     // ---- 武僧（monk.js）----
     // 大招「十八羅漢陣」：一圈金色小人
     arhats: `<circle cx="32" cy="32" r="22" stroke="#ffd54f" stroke-width="3" stroke-dasharray="3 4"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, x = 32 + Math.cos(a) * 22, y = 32 + Math.sin(a) * 22; return `<circle cx="${x.toFixed(1)}" cy="${(y - 3).toFixed(1)}" r="3.5" fill="#ffcc80" stroke-width="2"/><path d="M${(x - 4).toFixed(1)} ${(y + 5).toFixed(1)} L${(x + 4).toFixed(1)} ${(y + 5).toFixed(1)} L${x.toFixed(1)} ${(y - 1).toFixed(1)} Z" fill="#ffa726" stroke-width="2"/>`; }).join('')}

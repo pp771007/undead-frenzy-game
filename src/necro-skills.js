@@ -20,7 +20,7 @@ import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
 import { TimedEffect } from './effects.js';
 import { introduceOnce } from './relics.js';
 
-// ---------- 倒戈的怪：一段時間內改打身邊的怪（刺客的迷魂毒、亡靈法師的怨靈附身共用） ----------
+// ---------- 倒戈的怪：一段時間內改打身邊的怪（亡靈法師的怨靈附身） ----------
 // 怪的攻擊流程只認 target 的 isAlive／pos／maxHealth／takeDamage：給牠一個代理目標，打下去的傷害放大後轉給真正的同伴
 // （怪的攻擊是照著打主角調的，打同樣血厚的怪要放大才有感）
 const TURN_RADIUS = 130, TURN_DMG_MULT = 4;

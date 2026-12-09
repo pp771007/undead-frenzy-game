@@ -20,7 +20,6 @@ import { distanceSq, randomInRange } from './util.js';
 import { afterDelay } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
-import { turnMonster } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, getMoveVector, getProjectileFromPool } from './classes.js';
@@ -93,8 +92,10 @@ const SPREAD = { radius: 70, per: 2 };
 const CORRODE_TAKEN = 1.3;
 // 畫地為牢（傳說）：毒跡繞回 close 以內、圈起來的面積夠大，圈裡的怪毒疊滿、定住 root 秒
 const CAGE = { close: 26, minPoints: 14, minArea: 6000, root: 1.2, cd: 1.2 };
-// 迷魂毒（傳說）：疊到 MAD_STACKS 層發瘋幾秒、同一隻多久才能再瘋（倒戈的機制在 src/necro-skills.js 的 turnMonster）
-const MAD_TIME = 3, MAD_COOLDOWN = 2, MAD_STACKS = 4;
+// 蛇窟（傳說）：毒跡裡每 every 秒鑽出一條毒蛇，咬一隻站在毒跡上的怪，一口吸出牠身上 poison 秒的毒傷（毒層越多咬越痛）。
+// 取代迷魂毒：發瘋是控制、首領不吃，單挑首領是空卡（第 16 條）；毒蛇咬首領照樣吸毒。
+// time：蛇從鑽出到縮回的秒數；biteAt：第幾成時咬下去；同一隻 again 秒內不再被挑（前一條還沒縮回去，下一條先咬別隻）
+const SNAKE = { every: 0.25, poison: 3, time: 0.6, biteAt: 0.4, again: 0.5 };
 
 // ---------- 刀舞（鑽進怪群） ----------
 // 旋風：每 tick 秒割一下半徑內的怪。半徑 r0 + grow × √(身邊 sense 內的怪數)：怪越多圈越大。用開根號、不設上限（上限玩家看不到）
@@ -224,8 +225,8 @@ Object.assign(BLESSINGS, {
     chainStrangle: { school: 'kusarigama', name: '絞殺', max: 3, per: 0.05, desc: b => bl('chainStrangle') ? `絞殺門檻 +${pct(b.per)}` : `被勾住的怪血量低於 ${pct(b.per)} 時，鐵鏈收緊絞死牠`,
         totalDesc: () => `被勾住的怪血量低於 ${pct(blessVal('chainStrangle'))} 時絞死` },
     // ---- 傳說 ----
-    // 迷魂毒：疊層要時間，所以要挑一隻大的一直射；換來的是牠在怪堆裡替你打
-    madVenom: { school: 'venomschool', name: '迷魂毒', legendary: true, max: 1, per: MAD_TIME, desc: b => `毒疊到 ${MAD_STACKS} 層的怪發瘋 ${b.per} 秒，改打身邊的怪` },
+    // 蛇窟：毒跡從「踩到才疊毒」變成會咬人的地，毒疊得越深咬得越痛（毒深、毒爆、淬毒都在幫牠疊）
+    snakeNest: { school: 'venomschool', name: '蛇窟', legendary: true, max: 1, per: SNAKE.poison, desc: b => `毒跡上每秒 ${1 / SNAKE.every} 條蛇咬怪，一口吸出 ${b.per} 秒毒傷` },
     // 畫地為牢：繞圈的走法推到底 —— 毒跡把怪群圈起來，圈裡整片毒滿、定住
     cage: { school: 'venomschool', name: '畫地為牢', legendary: true, max: 1, per: CAGE.root, desc: () => '毒跡繞成一圈時，圈裡的怪毒疊滿、定住' },
     thousandBlades: { school: 'bladedance', name: '千刃', legendary: true, max: 1, per: 1, desc: () => `刀痕疊滿的怪每 ${THOUSAND.again} 秒炸出一圈飛刀，每層一把` },
@@ -308,7 +309,7 @@ function newRogueState() {
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [],
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
-        hooks: [], hookTick: 0, sickles: [], tripped: [] };
+        hooks: [], hookTick: 0, sickles: [], tripped: [], snakeT: 0, snakes: [] };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
 function isBoss(m) { return m instanceof BossMonster; }
@@ -365,6 +366,8 @@ function rogueUpdate(dt) {
     }
     r.poisonT -= dt;
     if (r.poisonT <= 0) { r.poisonT = POISON.tick; r.trailTick++; trailPoisonTick(); tickPoison(); }
+    if (bl('snakeNest')) { r.snakeT -= dt; while (r.snakeT <= 0) { r.snakeT += SNAKE.every; snakeStrike(r); } }
+    if (r.snakes.length) { for (const s of r.snakes) s.update(dt); r.snakes = r.snakes.filter(s => s.isAlive); }
     if (r.pools.length) { for (const o of r.pools) o.t -= dt; r.pools = r.pools.filter(o => o.t > 0); }
     if (schoolLearned('venomschool')) updateTrail(p);
     else r.trail.length = 0;
@@ -556,9 +559,6 @@ function addPoison(m, stacks) {
     if (!m.poisonStacks) { m.poisonStacks = 0; r.poisoned.push(m); }
     m.poisonStacks = Math.min(poisonCap(), m.poisonStacks + stacks);
     m.poisonTime = POISON.time;
-    if (bl('madVenom') && m.poisonStacks >= MAD_STACKS && !(m.turnT > 0) && !(m.madCd > worldTime)) {
-        goMad(m);
-    }
     if (bl('toxicBurst') && m.poisonStacks >= TOXIC_BURST.at && !(m.burstCd > worldTime)) {
         m.burstCd = worldTime + TOXIC_BURST.cd;
         afterDelay(TOXIC_BURST.delay, () => toxicBurst(m));
@@ -692,39 +692,92 @@ function insidePoly(pt, poly) {
     return inside;
 }
 
-// ---------- 傳說「迷魂毒」：毒疊滿的怪發瘋，改打身邊的怪（倒戈的機制在 src/necro-skills.js 的 turnMonster） ----------
-function goMad(m) {
-    m.madCd = worldTime + MAD_TIME + MAD_COOLDOWN;
-    turnMonster(m, MAD_TIME, 'mad');
-    if (inView(m.pos)) {
-        spawnFloatText(m.pos.x, m.pos.y - (m.imageHeight || 30) * 0.5 - 8, '發瘋', MAD_GREEN, 13, 0.9, 'madVenom');
-        spawnParticles(m.pos.x, m.pos.y - 10, MAD_GREEN, 8, 60, 0.4, 3);
-    }
+// ---------- 傳說「蛇窟」：毒跡裡鑽出毒蛇，咬站在毒跡上的怪，一口吸出牠身上幾秒的毒傷 ----------
+// 挑哪一隻：毒跡上、這陣子沒被咬過的怪隨便一隻（中毒名單裡找，毒跡上的怪一定在裡面）；毒跡上沒怪就不鑽
+function snakeStrike(r) {
+    const on = r.poisoned.filter(m => m.isAlive && onTrail(m) && !(m.snakeAt > worldTime));
+    if (!on.length) return;
+    const m = on[Math.floor(Math.random() * on.length)];
+    m.snakeAt = worldTime + SNAKE.again;
+    if (inView(m.pos)) r.snakes.push(new SnakeBiteEffect(m));
+    afterDelay(SNAKE.time * SNAKE.biteAt, () => snakeBite(m));
+    introduceOnce('snakeNest', '蛇窟', '毒跡裡鑽出毒蛇咬怪，怪身上的毒越多咬得越痛', '#AED581', 'snakeNest');
 }
-// 頭上一圈轉動的毒綠漩渦，兩顆小星星繞著轉：一眼看得出「這隻瘋了、現在是幫你打的」
-const MAD_GREEN = '#B2FF59', MAD_SPIN = 7;
-function drawMadness(ctx, m) {
-    const x = m.pos.x, y = m.pos.y - m.imageHeight * 0.5 - 12, a0 = worldTime * MAD_SPIN;
-    ctx.save();
-    ctx.lineCap = 'round';
-    for (const [col, lw] of [[SHAPE_OUTLINE, 4.5], [MAD_GREEN, 2]]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw;
-        ctx.beginPath();
-        for (let i = 0; i <= 24; i++) {
-            const t = i / 24, a = a0 + t * Math.PI * 3, rr = 1.5 + t * 8;
-            const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.6;
-            i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+function snakeBite(m) {
+    if (!m.isAlive || !(m.poisonStacks > 0)) return;
+    m.takeDamage(m.poisonStacks * poisonDps() * SNAKE.poison * hitMult(m));
+    if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - 6, POISON_GREEN, 5, 60, 0.35, 2.5);
+}
+// 毒蛇：從怪腳邊的地洞鑽出來（先往上直起身）、彎身撲向怪咬住、再縮回洞裡。
+// 身體是一條由粗到細的彎曲長條（深色描邊、深青灰色、淺黃腹線、背上一排毒綠斑紋），頭是三角形、張嘴露出兩根白毒牙、黃眼豎瞳。
+// 身體用深色不用綠：毒跡、中毒的怪全是亮綠，綠蛇在上面看不見
+// 分段（占 time 的幾成）：rise 前直起身、biteAt 前撲過去（嘴張開）、hold 前咬住（嘴閉上、抖一下）、之後縮回洞
+const SNAKE_FX = { rise: 0.25, hold: 0.55, up: 34, gap: 16, seg: 14, w0: 10, w1: 6, head: 11, jaw: 0.6, fang: 3.5, eye: 2.4, spot: 2, holeW: 12, holeH: 4.5, shake: 1.8 };
+const SNAKE_BODY = '#37474F', SNAKE_DARK = '#1C262B', SNAKE_BELLY = '#F0F4C3', SNAKE_SPOT = '#C6FF00', SNAKE_EYE = '#FFEB3B', SNAKE_HOLE = '#10180A', SNAKE_RIM = '#33691E';
+class SnakeBiteEffect extends TimedEffect {
+    constructor(m) {
+        // 洞開在怪的下半邊（地上），左右隨機一側
+        const side = Math.random() < 0.5 ? -1 : 1, a = Math.PI / 2 + side * (0.6 + Math.random() * 0.6), d = m.radius + SNAKE_FX.gap;
+        super({ x: m.pos.x + Math.cos(a) * d, y: m.pos.y + Math.sin(a) * d }, SNAKE.time);
+        this.m = m; this.side = side;
+    }
+    draw(ctx) {
+        const F = SNAKE_FX, k = 1 - this.life / this.duration, b = this.pos, m = this.m;
+        const up = { x: b.x, y: b.y - F.up };
+        const to = { x: m.pos.x - (m.pos.x - b.x) * 0.25, y: m.pos.y - (m.imageHeight || 30) * 0.15 };
+        const lerp = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+        let h, open = 0, grow = 1;
+        if (k < F.rise) { const t = k / F.rise; h = lerp(b, up, 1 - (1 - t) * (1 - t)); grow = t; }
+        else if (k < SNAKE.biteAt) { const t = (k - F.rise) / (SNAKE.biteAt - F.rise); h = lerp(up, to, t * t); open = t; }
+        else if (k < F.hold) { h = { x: to.x + Math.sin(k * 90) * F.shake, y: to.y }; }
+        else { const t = (k - F.hold) / (1 - F.hold); h = lerp(to, b, t * t); grow = 1 - t; }
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        // 地洞：一圈深色的洞、外圈毒綠的土
+        ctx.globalAlpha = Math.min(1, (1 - k) * 4);
+        ctx.fillStyle = SNAKE_RIM; ctx.beginPath(); ctx.ellipse(b.x, b.y, F.holeW + 3, F.holeH + 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = SNAKE_HOLE; ctx.beginPath(); ctx.ellipse(b.x, b.y, F.holeW, F.holeH, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        if (grow > 0.02) {
+            // 身體：從洞口彎上去接到頭，控制點往外側拱
+            const c = { x: b.x + (h.x - b.x) * 0.15 - this.side * 12, y: Math.min(b.y, h.y) - 8 };
+            const pts = [];
+            for (let i = 0; i <= F.seg; i++) {
+                const t = i / F.seg, u = 1 - t;
+                pts.push({ x: u * u * b.x + 2 * u * t * c.x + t * t * h.x, y: u * u * b.y + 2 * u * t * c.y + t * t * h.y, w: F.w0 + (F.w1 - F.w0) * t });
+            }
+            for (const [col, add] of [[SHAPE_OUTLINE, 3], [SNAKE_BODY, 0]]) {
+                ctx.strokeStyle = col;
+                for (let i = 0; i < F.seg; i++) { ctx.lineWidth = pts[i].w + add; ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[i + 1].x, pts[i + 1].y); ctx.stroke(); }
+            }
+            // 腹線（靠洞那側一道淺色）與背上的暗斑
+            ctx.strokeStyle = SNAKE_BELLY; ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            for (let i = 1; i < F.seg; i++) { const p = pts[i], o = p.w * 0.28 * this.side; i > 1 ? ctx.lineTo(p.x + o, p.y + o * 0.3) : ctx.moveTo(p.x + o, p.y + o * 0.3); }
+            ctx.stroke();
+            ctx.fillStyle = SNAKE_SPOT;
+            for (let i = 2; i < F.seg; i += 2) { const p = pts[i]; ctx.beginPath(); ctx.arc(p.x - this.side * p.w * 0.15, p.y, F.spot, 0, Math.PI * 2); ctx.fill(); }
+            // 頭：朝身體最後一段的方向，張嘴時上下顎分開
+            const q = pts[F.seg - 1], a = Math.atan2(h.y - q.y, h.x - q.x), L = F.head, jaw = open * F.jaw;
+            ctx.translate(h.x, h.y); ctx.rotate(a);
+            for (const s of [-1, 1]) {
+                ctx.save(); ctx.rotate(s * jaw / 2);
+                ctx.beginPath(); ctx.moveTo(-L * 0.5, 0); ctx.quadraticCurveTo(-L * 0.3, s * L * 0.75, L * 0.35, s * L * 0.5); ctx.lineTo(L, s * L * 0.08); ctx.lineTo(-L * 0.5, 0); ctx.closePath();
+                ctx.fillStyle = s < 0 ? SNAKE_BODY : SNAKE_DARK; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6; ctx.stroke();
+                if (jaw > 0.05) {
+                    // 毒牙：顎尖往內一根白色小尖牙
+                    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(L * 0.8, s * L * 0.12); ctx.lineTo(L * 0.62, -s * F.fang * 0.2); ctx.lineTo(L * 0.6, s * L * 0.2); ctx.closePath(); ctx.fill();
+                }
+                ctx.restore();
+            }
+            // 眼：上顎靠後一顆黃眼、黑色豎瞳
+            ctx.rotate(-jaw / 2);
+            ctx.fillStyle = SNAKE_EYE; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(0, -L * 0.32, F.eye, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = SHAPE_OUTLINE; ctx.fillRect(-0.35, -L * 0.32 - F.eye * 0.8, 0.7, F.eye * 1.6);
         }
-        ctx.stroke();
+        ctx.restore();
     }
-    ctx.fillStyle = '#FFF59D'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
-    for (let i = 0; i < 2; i++) {
-        const a = -a0 * 0.8 + i * Math.PI, sx = x + Math.cos(a) * 13, sy = y + Math.sin(a) * 5;
-        ctx.beginPath();
-        for (let j = 0; j < 8; j++) { const b = j * Math.PI / 4, rr = j % 2 ? 1.3 : 3.2; ctx.lineTo(sx + Math.cos(b) * rr, sy + Math.sin(b) * rr); }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
 }
 
 // ---------- 刀舞：身邊一圈刀光旋風，身邊的怪越多轉得越大；一直割同一隻，刀痕越疊越深 ----------
@@ -1933,6 +1986,8 @@ function drawRogueWorld(ctx) {
         if (corrode && onTrail(m)) drawCorrode(ctx, m);
     }
     ctx.globalAlpha = 1;
+    // 毒蛇畫在中毒的綠光上面：牠是咬中毒的怪，畫在下面會被那團綠光蓋掉
+    for (const s of r.snakes) s.draw(ctx);
     // 刀痕、旋風割到的刀光
     if (r.scarred.length) {
         const cap = scarCap();
@@ -1942,7 +1997,6 @@ function drawRogueWorld(ctx) {
     for (const c of r.cuts) if (c.m.isAlive) drawCut(ctx, c);
     for (const a of r.afterimages) if (inView(a.pos)) drawAfterimage(ctx, a);
     for (const l of r.lost) if (inView(l.m.pos)) drawLostMark(ctx, l.m);
-    for (const m of gameState.turned) if (m.isAlive && m.turnKind === 'mad' && inView(m.pos)) drawMadness(ctx, m);
     if (p) {
         if (r.hooks.length) drawHooks(ctx, p, r);
         if (r.bladeR > 0) drawWhirl(ctx, p, r);
