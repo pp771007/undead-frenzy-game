@@ -268,22 +268,24 @@ export function getOrbGlow() {
 }
 
 // 地上的經驗球最多這麼多顆：波與波之間不會自動收回，邊跑邊打的職業（精靈）不回頭撿的話一局會堆到幾千顆、畫面越來越卡。
-// 滿了之後新掉的經驗併進離掉落點最近、還沒被吸的那顆（球跟著變大），經驗一點都不會少。
-// 併進最近的、不併進最舊的：最舊的多半在主角早就離開的地方，經驗會越堆越遠、撿不回來
+// 滿了之後把離主角最遠、還沒被吸的那顆收掉，它的經驗併進這次掉的這顆（掉在打倒的怪那裡），經驗一點都不會少、地上的球永遠跟著主角。
+// 不能併進「離掉落點最近的那顆」：主角走遠之後 300 顆全留在舊戰場，最近的那顆也在幾千格外，新打倒的怪掉的經驗全被送回去，
+// 主角連著好幾波一點經驗都拿不到（專心月光 t98 第 8 局：第 14～17 波 300 顆最近的離主角 1000～3000、經驗卡在 11 級）
 const ORB_FIELD_CAP = 300;
 // 一波打完地上還有這麼多顆經驗球，才跳「撿經驗」的提示：剩一兩顆不值得打斷
 export const ORB_HINT_MIN = 5;
-function mergeIntoNearestOrb(x, y, value) {
-    let best = null, bestSq = Infinity;
-    for (const o of gameState.orbs) {
-        if (!o.isAlive || o.attracted) continue;
-        const d = distanceSq(o.pos, { x, y });
-        if (d < bestSq) { bestSq = d; best = o; }
-    }
-    if (!best) return false;
-    best.value += value;
-    best.size = orbSize(best.value);
-    return true;
+function takeFarthestOrb(from) {
+    let best = -1, bestSq = -1;
+    gameState.orbs.forEach((o, i) => {
+        if (!o.isAlive || o.attracted) return;
+        const d = distanceSq(o.pos, from);
+        if (d > bestSq) { bestSq = d; best = i; }
+    });
+    if (best < 0) return 0;
+    // 不從陣列拿掉：撿經驗觸發的魂震也會打倒怪、走到這裡，那時正在逐顆更新地上的球；標成不在了，這一格結束時一起清
+    const o = gameState.orbs[best];
+    o.isAlive = false;
+    return o.value;
 }
 export function dropSouls(x, y, amount, pop = null) {
     // 首領戰裡拿到的東西打完都會還原，所以乾脆不掉經驗：不然打到一半跳出升級選卡，選完又被收回去
@@ -297,7 +299,7 @@ export function dropSouls(x, y, amount, pop = null) {
         const v = base + (rest > 0 ? 1 : 0);
         if (rest > 0) rest--;
         // 大噴發不併進別顆：噴得滿地都是才是重點，超過上限一下子沒關係（很快就被吸走）
-        if (!pop && gameState.orbs.length >= ORB_FIELD_CAP && mergeIntoNearestOrb(x, y, v)) continue;
-        gameState.orbs.push(new SoulOrb(x, y, v, pop));
+        const extra = !pop && gameState.orbs.length >= ORB_FIELD_CAP ? takeFarthestOrb(gameState.player ? gameState.player.pos : { x, y }) : 0;
+        gameState.orbs.push(new SoulOrb(x, y, v + extra, pop));
     }
 }
