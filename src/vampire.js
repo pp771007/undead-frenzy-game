@@ -9,7 +9,7 @@ import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
-import { monsterGrid, summonGrid } from './spatial.js';
+import { monsterGrid, summonGrid, touchesSector } from './spatial.js';
 import { inView, view } from './view.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
@@ -581,13 +581,11 @@ function moonClaw(p, dt) {
     const t = monsterGrid.nearestShared(p.pos, MOONWOLF_RANGE);
     if (!t || !t.isAlive || t.stealthed) return;
     v.clawT = MOONWOLF_EVERY;
-    const ang = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x), cosHalf = Math.cos(MOONWOLF_ARC / 2);
+    const ang = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
     const dmg = bladeDamage() * MOONWOLF_MULT;
     let total = 0;
     monsterGrid.forEachTouching(p.pos, MOONWOLF_RANGE, m => {
-        if (!m.isAlive || m.stealthed) return;
-        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
-        if ((dx * Math.cos(ang) + dy * Math.sin(ang)) / d < cosHalf && d > m.radius) return;
+        if (!m.isAlive || m.stealthed || !touchesSector(p.pos, Math.cos(ang), Math.sin(ang), MOONWOLF_ARC / 2, m)) return;
         m.heroBlowAt = worldTime;
         m.takeDamage(dmg); total += dmg;
         popBloodMark(m);

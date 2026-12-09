@@ -10,7 +10,7 @@ import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
-import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
+import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid, touchesSector } from './spatial.js';
 import { inView } from './view.js';
 import { distanceSq, formatNumberK, leadPoint, randomInRange } from './util.js';
 import { CONFIG, clearedText, stageOf } from './config.js';
@@ -689,15 +689,9 @@ function warriorSwing(p, dt) {
     if (w.swingT > 0) return;
     const range = WARRIOR.swingRange * (rage ? WARRIOR.berserkRange : 1) * (1 + blessVal('rageCleave')) * (rage && bl('giantBlood') ? GIANT.range : 1);
     // 狂怒時整圈都砍；平常只砍面向前方
-    const halfArc = rage ? Math.PI : WARRIOR.swingArc / 2, cosHalf = Math.cos(halfArc);
+    const halfArc = rage ? Math.PI : WARRIOR.swingArc / 2;
     const hits = [];
-    monsterGrid.forEachTouching(p.pos, range, m => {
-        if (!m.isAlive || m.stealthed) return;
-        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, dSq = dx * dx + dy * dy, reach = range + m.radius;
-        if (dSq > reach * reach) return;
-        const d = Math.sqrt(dSq) || 1;
-        if (rage || (dx * w.fx + dy * w.fy) / d >= cosHalf) hits.push(m);
-    });
+    monsterGrid.forEachTouching(p.pos, range, m => { if (m.isAlive && !m.stealthed && touchesSector(p.pos, w.fx, w.fy, halfArc, m)) hits.push(m); });
     if (!hits.length) { w.chain = 0; return; }
     w.swingT = WARRIOR.swingInterval;
     w.swings++;
@@ -1077,11 +1071,7 @@ class Soldier extends SummonUnit {
         const c = { x: this.pos.x, y: this.pos.y - SHIELD_EDGE.lift }, half = shieldEdgeArc() / 2, R = SHIELD_EDGE.reach;
         const a = Math.atan2(t.pos.y - c.y, t.pos.x - c.x);
         monsterGrid.forEachTouching(c, R, m => {
-            if (!m.isAlive || m.stealthed) return;
-            const dx = m.pos.x - c.x, dy = m.pos.y - c.y;
-            if (Math.hypot(dx, dy) > R + m.radius) return;
-            let da = Math.abs(Math.atan2(dy, dx) - a); if (da > Math.PI) da = Math.PI * 2 - da;
-            if (da > half) return;
+            if (!m.isAlive || m.stealthed || !touchesSector(c, Math.cos(a), Math.sin(a), half, m)) return;
             m.takeDamage(dmg); this.onHit(m);
         });
         if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ShieldEdgeEffect(this, a, half * 2, R));

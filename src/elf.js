@@ -57,7 +57,7 @@ CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius
 // 傳說「破風箭」：移動中射中的怪被推開的速度；「不歸之箭」：打倒怪時彈幾次
 const NO_RETURN_CHAINS = 3;
 // 龍捲箭（風行傳說）：移動中每 every 秒朝最近的怪射出一道龍捲，活 life 秒。龍捲追著目標走（轉向每秒 turn 弧度；目標倒了換龍捲 retarget 內最近的），
-// 地上那一圈 r 就是打得到的範圍（怪的中心在圈裡才算，跟其他畫出來的圈同一個判準）：圈裡的怪每 tick 秒挨基本箭傷 × share；小怪被捲到離中心 orbit 倍 r 的那圈（每秒拉近差距的 pull 倍）、
+// 地上那一圈 r 就是打得到的範圍（身體碰到圈就算，跟其他畫出來的圈同一個判準）：圈裡的怪每 tick 秒挨基本箭傷 × share；小怪被捲到離中心 orbit 倍 r 的那圈（每秒拉近差距的 pull 倍）、
 // 繞著中心轉（每秒 whirl 格）、跟著龍捲走，首領不吃捲、照樣挨割。捲到一圈上而不是中心一點：疊成一點的話看起來像只捲了一隻
 // 其餘是畫法：漏斗高 height、分 rings 層、頂端寬 top 倍 r、左右擺 sway、轉速 spin；碎屑 bits 塊
 const TORNADO = { every: 3, life: 2.5, speed: 150, turn: 4, r: 34, tick: 0.25, share: 1, pull: 6, orbit: 0.7, whirl: 160, retarget: 200, height: 78, rings: 8, top: 1.15, sway: 5, spin: 9, bits: 6, fadeIn: 0.2, fadeOut: 0.3 };

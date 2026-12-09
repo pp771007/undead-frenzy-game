@@ -8,7 +8,7 @@ import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { inView, spriteCache, spriteOnce } from './view.js';
 import { distanceSq, formatNumberK, normalizeVector } from './util.js';
-import { monsterGrid } from './spatial.js';
+import { monsterGrid, touchesSector } from './spatial.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { CONFIG, stageOf } from './config.js';
@@ -108,8 +108,8 @@ const IMAGE_ZEN = { heal: 0.001, time: 0.6, lotus: 0.6, rise: 10 };
 // ---- 硬功：走進怪群時把擋路的怪撞開（鐵牛）；招式卡是十八羅漢陣 ----
 // reach：主角邊緣再多多遠算撞到（第一層，之後每層 +reachPer）；push：撞開的速度；同一隻怪每 every 秒最多被撞一次；
 // 撞開的方向一半是離主角的方向、一半是主角走的方向（看起來是被推著走）。
-// 撞得到的是走的方向前面那半圈（±arc 弧度，中心在裡面才算），畫的氣牆就是那條弧：卡面寫「擋路的怪」，正後方追來的不算。
-// 半圈而不是更窄：±63° 時繞著走、斜著退的時候側面貼上來的怪撞不到（同種子 14/16 → 8/16，±90° 回到 14/16）
+// 撞得到的是走的方向前面那半圈（±arc 弧度，身體碰到就算），畫的氣牆就是那條弧：卡面寫「擋路的怪」，正後方追來的不算。
+// 半圈而不是更窄：±63° 時同種子 14/16 → 8/16、±90° 回到 14/16（機制沒量，只知道窄弧變差）
 const BULLDOZE = { reach: 22, reachPer: 6, push: 260, damage: 55, every: 0.25, moveBlend: 0.6, arc: Math.PI / 2 };
 // 金鐘罩：碎掉的金鐘幾秒長回一口（數字只看卡自己，見 docs/balance.md 第七節）。6 秒時亂選拿一張就有一口一直在的鐘（亂選有金鐘的 12 局贏 7 局）
 const GOLD_BELL_REGROW = 10;
@@ -127,7 +127,8 @@ const DIAMOND = { time: 3, heal: 0.5, gold: '#FFD54F' };
 const BELL_QI = { width: 0.6, power: 0.6, every: 0.6 };
 // 震腳：每走 step 重重踏一腳，身邊 r 內每一隻挨主角一拳的 per 倍（每張多 per 倍）。換掉「硬功」（衝撞、借力、羅漢陣傷害 +%）
 // r：塵土環推到的半徑（腳下為圓心的正圓），環碰到的怪都挨。
-// 環畫成正圓不壓扁：壓成 ×0.45 的橢圓、照橢圓打時同種子硬功 10/16 → 4/16（上下兩側貼著的怪都踩不到，前期清不掉史萊姆）
+// 同種子（9719）量過：照壓扁橢圓打 4/16、照正圓但只算中心 5/16、正圓碰到身體 13/16（t124／t126／t130）。
+// 差在「中心判定」不在形狀，為什麼差這麼多沒量出來（輸的局多半死在怪海，不是首領）
 const STOMP = { step: 70, per: 2, r: 55, time: 0.5 };
 
 // ---- 氣功：站著不動 delay 秒後開始蓄氣（最多 max 秒），一走動就轟出去；蓄不到 min 秒不放 ----
@@ -699,11 +700,10 @@ function updateClones(dt, p) {
 function updateBulldoze(p, moving) {
     const k = monkState();
     if (!bl('bulldoze') || !moving) return;
-    const reach = p.radius + bulldozeReach(), front = Math.cos(BULLDOZE.arc);
+    const reach = p.radius + bulldozeReach();
     monsterGrid.forEachTouching(p.pos, reach, m => {
-        if (!m.isAlive || distanceSq(m.pos, p.pos) > (reach + m.radius) ** 2 || (k.bullHit.get(m) || 0) > worldTime) return;
+        if (!m.isAlive || (k.bullHit.get(m) || 0) > worldTime || !touchesSector(p.pos, k.moveDir.x, k.moveDir.y, BULLDOZE.arc, m)) return;
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
-        if ((ox * k.moveDir.x + oy * k.moveDir.y) / od < front) return;
         k.bullHit.set(m, worldTime + BULLDOZE.every);
         const ax = ox / od + k.moveDir.x * BULLDOZE.moveBlend, ay = oy / od + k.moveDir.y * BULLDOZE.moveBlend, ad = Math.hypot(ax, ay) || 1;
         const ux = ax / ad, uy = ay / ad, dmg = BULLDOZE.damage * comboMult();
@@ -730,10 +730,14 @@ function updateStomp(p) {
     k.stompDist = 0;
     const r = STOMP.r, dmg = fistDamage() * comboMult() * blessVal('stomp');
     const feet = { x: p.pos.x, y: p.pos.y + STOMP_FEET };
+    // 塵土環從 STOMP_RING_FROM 倍推到 r（StompEffect 同一條曲線），推到碰到身體才挨
     monsterGrid.forEachTouching(feet, r, m => {
-        if (!m.isAlive || m.stealthed || Math.sqrt(distanceSq(m.pos, feet)) - m.radius > r) return;
-        m.takeDamage(dmg);
-        addCombo(1);
+        if (!m.isAlive || m.stealthed) return;
+        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, feet)) - m.radius), r, STOMP.time, STOMP_RING_EASE, STOMP_RING_FROM), () => {
+            if (!m.isAlive) return;
+            m.takeDamage(dmg);
+            addCombo(1);
+        });
     });
     if (inView(p.pos)) gameState.visualEffects.push(new StompEffect(feet, r, Math.atan2(k.moveDir.y, k.moveDir.x)));
 }
@@ -1094,8 +1098,9 @@ class ImageKickEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 震腳：腳下一圈壓扁的塵土環往外推到震的範圍，地上蓋一個布鞋印、幾道短裂痕，碎石往外彈；鞋印最後才淡掉
+// 震腳：腳下一圈塵土環往外推到震的範圍（環上一團團揚起的土），地上蓋一個布鞋印、幾道短裂痕，碎石往外彈；鞋印最後才淡掉
 const STOMP_FEET = 10, STOMP_DUST = '#D7CCC8', STOMP_PRINT = 'rgba(215, 204, 200, 0.75)', STOMP_FLAT = 0.45;
+const STOMP_RING_FROM = 0.3, STOMP_RING_EASE = 2, STOMP_PUFFS = 10, STOMP_PUFF_R = 7, STOMP_PUFF_ALPHA = 0.55;
 class StompEffect extends TimedEffect {
     constructor(pos, r, a) {
         super(pos, STOMP.time);
@@ -1104,7 +1109,7 @@ class StompEffect extends TimedEffect {
         this.rocks = Array.from({ length: 5 }, () => ({ a: Math.random() * Math.PI * 2, s: 0.6 + Math.random() * 0.5 }));
     }
     draw(ctx) {
-        const t = 1 - this.life / this.duration, ease = 1 - (1 - t) * (1 - t), { x, y } = this.pos, R = this.r * (0.3 + 0.7 * ease);
+        const t = 1 - this.life / this.duration, ease = 1 - Math.pow(1 - t, STOMP_RING_EASE), { x, y } = this.pos, R = this.r * (STOMP_RING_FROM + (1 - STOMP_RING_FROM) * ease);
         ctx.save();
         ctx.lineCap = 'round';
         // 裂痕與鞋印（貼在地上，比環留得久）
@@ -1113,13 +1118,13 @@ class StompEffect extends TimedEffect {
             ctx.strokeStyle = c; ctx.lineWidth = lw;
             ctx.beginPath();
             for (const k of this.cracks) {
-                const l = k.len * Math.min(1, t * 4), cx = Math.cos(k.a), cy = Math.sin(k.a) * STOMP_FLAT;
+                const l = k.len * Math.min(1, t * 4), cx = Math.cos(k.a), cy = Math.sin(k.a);
                 ctx.moveTo(x + cx * 8, y + cy * 8); ctx.lineTo(x + cx * (8 + l * 0.5) + cy * 3, y + cy * (8 + l * 0.5) - cx * 1.5); ctx.lineTo(x + cx * (8 + l), y + cy * (8 + l));
             }
             ctx.stroke();
         }
         ctx.save();
-        ctx.translate(x, y); ctx.scale(1, STOMP_FLAT * 1.6); ctx.rotate(this.a);
+        ctx.translate(x, y); ctx.rotate(this.a);
         ctx.fillStyle = STOMP_PRINT; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(-7, -3.5); ctx.lineTo(3, -4); ctx.bezierCurveTo(9, -4, 10, -1, 10, 0.5); ctx.bezierCurveTo(10, 2.5, 8, 4, 3, 4); ctx.lineTo(-7, 3.5); ctx.bezierCurveTo(-10, 3, -10, -3, -7, -3.5); ctx.fill(); ctx.stroke();
         ctx.restore();
@@ -1130,6 +1135,13 @@ class StompEffect extends TimedEffect {
         for (const [c, lw] of [[SHAPE_OUTLINE, 9 * (1 - t) + 3], [STOMP_DUST, 6 * (1 - t) + 1.5]]) {
             ctx.strokeStyle = c; ctx.lineWidth = lw;
             ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+        }
+        // 環上揚起的土：一團團跟著環往外推、往上飄、變大變淡
+        ctx.globalAlpha = (1 - t) * STOMP_PUFF_ALPHA;
+        ctx.fillStyle = STOMP_DUST;
+        for (let i = 0; i < STOMP_PUFFS; i++) {
+            const a = this.a + i * Math.PI * 2 / STOMP_PUFFS, s = STOMP_PUFF_R * (0.6 + t);
+            ctx.beginPath(); ctx.arc(Math.cos(a) * R, Math.sin(a) * R - t * s, s, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
         // 碎石：往外彈、拋起又落下

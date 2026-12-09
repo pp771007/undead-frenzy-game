@@ -141,8 +141,8 @@ const OAK_ACORN = { every: 1.2, reach: 160, drop: 70, fall: 0.4 };
 // 橡樹天生就會掉一顆橡實（聖林的清怪火力就是它，不能要抽到「落橡」才有），落橡每張多一顆
 function acornCount() { return 1 + bl('oakAcorn'); }
 // 飛葉：每棵橡樹每 every 秒朝樹冠底下（OAK_ACORN.reach 內）最近的怪甩出一片飛葉，直直飛 len（每多一張 +lenPer）、速度 speed，
-// 路上中心離飛行線 halfW 以內的怪各挨一次 橡樹攻擊 × mult（比例固定、升級只加多遠，balance.md 第 4 條）。只剩一隻（首領）時照樣朝牠甩
-const LEAF_BLADE = { every: 2, len: 170, lenPer: 40, halfW: 12, mult: 0.6, speed: 380 };
+// 轉著的葉子掃過的寬度（LEAF_FX.drawW）碰到身體的怪各挨一次 橡樹攻擊 × mult（比例固定、升級只加多遠，balance.md 第 4 條）。只剩一隻（首領）時照樣朝牠甩
+const LEAF_BLADE = { every: 2, len: 170, lenPer: 40, mult: 0.6, speed: 380 };
 function leafBladeLen() { return LEAF_BLADE.len + LEAF_BLADE.lenPer * Math.max(0, bl('leafBlade') - 1); }
 // 盤根：打橡樹的怪被樹根纏住（暈）base 秒，每多一張 +per；纏過的怪隔 immune 秒才會再被纏。
 // 「在打這棵樹」＝目標是它、而且在自己的攻擊距離內（遠程怪站遠遠射也算，跟卡面「打橡樹的怪」一致）；reach：樹幹邊再往外多少也算搆得到
@@ -1290,8 +1290,8 @@ class LeafBladeEffect extends TimedEffect {
         super.update(dt);
         const step = LEAF_BLADE.speed * dt;
         this.pos.x += this.dir.x * step; this.pos.y += this.dir.y * step;
-        // 這一格飛過的那一段：中心離線段 halfW 以內的怪各挨一次
-        const cx = (x0 + this.pos.x) / 2, cy = (y0 + this.pos.y) / 2, w = LEAF_BLADE.halfW;
+        // 這一格飛過的那一段：轉著的葉子（半徑 drawW / 2）碰到身體的怪各挨一次
+        const cx = (x0 + this.pos.x) / 2, cy = (y0 + this.pos.y) / 2, w = LEAF_FX.drawW / 2;
         monsterGrid.forEachTouching({ x: cx, y: cy }, step / 2 + w, m => {
             if (!m.isAlive || m.stealthed || this.hit.has(m)) return;
             const ax = m.pos.x - x0, ay = m.pos.y - y0, along = Math.max(0, Math.min(step, ax * this.dir.x + ay * this.dir.y));

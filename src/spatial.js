@@ -11,10 +11,17 @@ const MAX_NEAREST_RINGS = 40;
 // 格子只記單位的中心點，查詢分兩種（格子是方的，兩種都會照距離篩，範圍不會變成方的）：
 // forEachTouching(pos, r)：身體碰到半徑 r 的圈的（中心離 pos ≤ r＋牠的半徑）。**招式打到誰一律用這個**：
 //   畫出來的形狀（圈、弧、帶子）碰到怪的身體就算，跟引擎的「範圍和碰撞體重疊」同一套；畫法和判定讀同一組數（圓心、半徑、寬度）。
-//   不用「中心在形狀裡」：大隻的怪和首領身體明明蓋在圈上卻打不到（震腳照中心判定，同種子硬功 10/16 → 5/16）。
-//   不是圓的（扇形、帶子），搜尋半徑給包得住形狀的圓，呼叫端再照形狀判斷、記得加上牠的半徑。
+//   不用「中心在形狀裡」：怪的身體明明蓋在畫出來的圈上卻沒挨打，看起來就是畫的≠打的。
+//   不是圓的：扇形用 touchesSector；帶子、線段的搜尋半徑給包得住形狀的圓，呼叫端再照形狀判斷、記得加上牠的半徑。
 // forEachInRadius(pos, r)：中心離 pos ≤ r 的 —— 只給不畫範圍的規則（找目標、嘲諷、傳染、數附近有幾隻）。
 // 怪打我方（預警圈、毒池）照主角和兵的中心算：玩家看自己腳下躲，受擊範圍比身體小一點，跟一般動作遊戲一樣。
+// 扇形（圓心 c、朝向單位向量 (ux, uy)、半角 half）的角度那一關：牠的中心偏離朝向 ≤ half＋身體在那個距離張開的角度。
+// 距離那一關由 forEachTouching 篩（≤ 半徑＋牠的半徑）
+export function touchesSector(c, ux, uy, half, m) {
+    const dx = m.pos.x - c.x, dy = m.pos.y - c.y, d = Math.hypot(dx, dy);
+    if (half >= Math.PI || d <= m.radius) return true;
+    return Math.acos(Math.max(-1, Math.min(1, (dx * ux + dy * uy) / d))) <= half + Math.asin(m.radius / d);
+}
 class SpatialGrid {
     constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); this.maxRadius = 0; }
     key(cx, cy) { return (cx + GRID_KEY_OFFSET) * GRID_KEY_STRIDE + (cy + GRID_KEY_OFFSET); }
