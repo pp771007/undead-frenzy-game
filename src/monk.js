@@ -90,12 +90,13 @@ const IMAGE_DASH = { speed: 520, width: 14, widthPer: 8, share: 1.2, maxTravel: 
 // 旋風腿：每個殘影（分身也算）每出 every 拳，那一下改成一記旋風腿，踢中身邊 r 內每一隻（殘影一拳的 per 倍，每張多 per 倍）；
 // 身邊沒有怪就照常出拳。換掉「殘影」（殘影傷害 +%）
 const IMAGE_KICK = { every: 3, per: 1, r: 46, time: 0.3 };
-// 迷蹤：殘影每 every 秒引開 radius 內的怪（第一層，之後每層 +radiusPer），怪 time 秒內先打殘影
-// 迷蹤：每 every 秒，離你最遠的那個殘影停下來，把 radius 內的小怪引過去 time 秒。
-// 不做成「每個殘影一直引怪」：殘影走路就一直生，怪整場都在打殘影、主角永遠安全，
-// 亂選只要拿到一張迷蹤就七成通關（沒拿的不到四成，自動遊玩 72 局量的）。改成一陣一陣的空檔，拿空檔換位、蓄氣
-const DECOY = { radius: 110, radiusPer: 30, time: 2.5, every: 3 };
-const DECOY_FX = { time: 0.5, tint: '#DCEDC8', ticks: 10 };
+// 追影：每 every 秒（每張快 everyStep 秒），reach 內「目標是你」的怪裡離你最遠的那隻（血瞳、投手、站在遠處施法的首領），
+// 身邊冒出一個殘影、馬上出拳。殘影要靠走才留得下，站在遠處射你的怪輕功本來碰不到（專心輕功每局挨血瞳 3.5 條血）。
+// 怪就在殘影打得到的距離（IMAGE.reach）內不追，那種走過去自然會留殘影。單挑首領時首領一直盯著你，照樣每幾秒追一個（第 16 條）
+// 不用「引怪」（迷蹤）：首領不吃引怪，單挑時是空卡；只讓怪先打殘影的話主角整場安全（第 14 條）
+const CHASE = { every: 3, everyStep: 0.5, reach: 400, gap: 12 };
+// 追影的身影：從你身上一閃一閃落到那隻怪身邊（steps 個越來越濃的身影，time 秒）
+const CHASE_FX = { time: 0.35, steps: 4 };
 // 傳說「無影分身」：count 個分身排在主角走過的路上，一個隔 spacing；路線每走 step 記一個點（站著不動時分身也停在原地）
 const CLONES = { count: 3, spacing: 34, step: 4, punchStagger: 0.15 };
 const IMAGE_TINT = '#DCEDC8', CLONE_TINT = '#AED581';
@@ -174,7 +175,7 @@ Object.assign(BLESSINGS, {
     // 旋風腿：殘影不只會出拳，隔幾拳掃一圈（輕功＝一直走，殘影排在怪堆裡）
     imageKick: { school: 'lightfoot', name: '旋風腿', max: 5, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
         totalDesc: () => `殘影每 ${IMAGE_KICK.every} 拳一記旋風腿，${blessVal('imageKick')} 倍` },
-    decoy: { school: 'lightfoot', name: '迷蹤', max: 4, per: DECOY.radiusPer, desc: b => bl('decoy') ? `殘影引開的範圍 +${b.per}` : `每 ${DECOY.every} 秒，最遠的殘影停下來，把身邊的怪引過去 ${DECOY.time} 秒` },
+    shadowChase: { school: 'lightfoot', name: '追影', max: 4, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快 ${b.per} 秒` : `每 ${CHASE.every} 秒，在最遠的追兵身邊冒出殘影` },
     // ---- 硬功：不用閃，直接走進怪群 ----
     bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷' },
     goldBell: { school: 'hardstyle', name: '金鐘罩', max: 3, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
@@ -333,7 +334,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
-        fists: [], flying: [], points: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0, flowT: 0,
+        fists: [], flying: [], points: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
@@ -359,7 +360,7 @@ function imageDamage() { return IMAGE.damage * (1 + FLOW.bonus * flow()); }
 function imageLife() { return IMAGE.life; }
 function imageGap() { return Math.max(IMAGE.minGap, IMAGE.gap * (1 - blessVal('moreImages'))); }
 function imageInterval() { return IMAGE.interval; }
-function decoyRadius() { return DECOY.radius + DECOY.radiusPer * Math.max(0, bl('decoy') - 1); }
+function chaseEvery() { return CHASE.every - CHASE.everyStep * Math.max(0, bl('shadowChase') - 1); }
 function dashWidth() { return IMAGE_DASH.width + IMAGE_DASH.widthPer * Math.max(0, bl('imageDash') - 1); }
 function bulldozeReach() { return BULLDOZE.reach + BULLDOZE.reachPer * Math.max(0, bl('bulldoze') - 1); }
 function crushStunTime() { return CRUSH_STUN.base + CRUSH_STUN.per * Math.max(0, bl('crushStun') - 1); }
@@ -574,17 +575,8 @@ function updateImages(dt, p) {
         const gap = imageGap();
         while (k.imageDist >= gap) { k.imageDist -= gap; spawnImage(p); }
     }
-    k.decoyT -= dt;
-    if (bl('decoy') && k.decoyT <= 0 && k.images.length) {
-        // 挑離你最遠的殘影（才把怪拉離你身邊），讓它多留到引怪結束
-        let im = k.images[0], far = -1;
-        for (const c of k.images) { const d = distanceSq(c.pos, p.pos); if (d > far) { far = d; im = c; } }
-        const r = decoyRadius(), rSq = r * r;
-        k.decoyT = DECOY.every;
-        im.life = Math.max(im.life, DECOY.time); im.maxLife = Math.max(im.maxLife, im.life);
-        monsterGrid.forEachInRadius(im.pos, r, m => { if (m.isAlive && distanceSq(m.pos, im.pos) <= rSq) m.taunt(im, DECOY.time); });
-        if (inView(im.pos)) gameState.visualEffects.push(new DecoyEffect(im, r));
-    }
+    k.chaseT -= dt;
+    if (bl('shadowChase') && k.chaseT <= 0 && chaseImage(p)) k.chaseT = chaseEvery();
     for (let i = k.images.length - 1; i >= 0; i--) {
         const im = k.images[i];
         im.life -= dt; im.punchT -= dt; im.flash = Math.max(0, im.flash - dt);
@@ -602,11 +594,27 @@ function updateImages(dt, p) {
     }
     updateImageDashes(dt, p);
 }
-// 殘影：怪可以去打它（迷蹤），打了沒事
-function spawnImage(p) {
+// 殘影：怪打它沒事。at：放在哪裡（沒給就是主角腳下）、punchT：多久後出第一拳
+function spawnImage(p, at = p.pos, face = p.facingDirection, punchT = imageInterval() * 0.5) {
     const life = imageLife();
-    monkState().images.push({ pos: { x: p.pos.x, y: p.pos.y }, face: p.facingDirection, life, maxLife: life, punchT: imageInterval() * 0.5, flash: 0,
+    monkState().images.push({ pos: { x: at.x, y: at.y }, face, life, maxLife: life, punchT, flash: 0,
         isAlive: true, radius: p.radius, maxHealth: 1, takeDamage() {} });
+}
+// 追影：挑 reach 內目標是你、離你最遠的怪（在殘影打得到的距離內的不算），在牠靠你這一側冒出殘影；沒有這種怪回 false（下一格再找）
+function chaseImage(p) {
+    let best = null, bd = IMAGE.reach;
+    monsterGrid.forEachInRadius(p.pos, CHASE.reach, m => {
+        if (!m.isAlive || m.stealthed || m.target !== p) return;
+        const d = Math.sqrt(distanceSq(m.pos, p.pos));
+        if (d > bd && d <= CHASE.reach) { bd = d; best = m; }
+    });
+    if (!best) return false;
+    const ux = (p.pos.x - best.pos.x) / bd, uy = (p.pos.y - best.pos.y) / bd, off = best.radius + CHASE.gap;
+    const at = { x: best.pos.x + ux * off, y: best.pos.y + uy * off };
+    spawnImage(p, at, best.pos.x >= at.x ? 1 : -1, 0);
+    if (inView(at) || inView(p.pos)) gameState.visualEffects.push(new ChaseEffect(p.pos, at, best.pos.x >= at.x ? 1 : -1));
+    introduceOnce('shadowChase', '追影', '盯著你的怪離得再遠，身邊也會冒出殘影揍牠', IMAGE_TINT, 'shadowChase');
+    return true;
 }
 function imagePunch(im) {
     if (bl('imageKick') && (im.kickN = (im.kickN || 0) + 1) % IMAGE_KICK.every === 0 && imageKick(im)) return;
@@ -796,25 +804,24 @@ class ImageZenEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 迷蹤發動：那個殘影亮起來、身影往外擴一圈，一圈短線往外推到引怪的範圍
-class DecoyEffect extends TimedEffect {
-    constructor(im, r) { super(im.pos, DECOY_FX.time); this.face = im.face; this.r = r; }
+// 追影發動：從你身上到那隻怪身邊，一路一閃一閃冒出幾個身影（越靠近怪越濃、越晚出現），像一步一步瞬身過去；落地揚起一圈竹青的風
+class ChaseEffect extends TimedEffect {
+    constructor(from, to, face) { super(to, CHASE_FX.time); this.from = { x: from.x, y: from.y }; this.face = face; }
     draw(ctx) {
         const p = gameState.player, k = 1 - this.life / this.duration, { x, y } = this.pos;
         if (!p) return;
         ctx.save();
-        drawFigure(ctx, p, { pos: this.pos, face: this.face, flash: 0 }, DECOY_FX.tint, 0.85 * (1 - k));
+        for (let i = 1; i <= CHASE_FX.steps; i++) {
+            const f = i / CHASE_FX.steps, show = k * (CHASE_FX.steps + 1) - i;
+            if (show <= 0) continue;
+            const pos = { x: this.from.x + (x - this.from.x) * f, y: this.from.y + (y - this.from.y) * f };
+            drawFigure(ctx, p, { pos, face: this.face, flash: i === CHASE_FX.steps ? 1 : 0 }, IMAGE_TINT, (0.15 + 0.5 * f) * Math.min(1, show) * (1 - k * 0.6));
+        }
         ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
-        const rr = this.r * (0.35 + 0.65 * k);
-        for (const [c, lw] of [[SHAPE_OUTLINE, 4], [DECOY_FX.tint, 2]]) {
+        const rr = 10 + 16 * k;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4], [IMAGE_TINT, 2]]) {
             ctx.strokeStyle = c; ctx.lineWidth = lw;
-            ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.beginPath();
-            for (let i = 0; i < DECOY_FX.ticks; i++) {
-                const a = i / DECOY_FX.ticks * Math.PI * 2, c0 = Math.cos(a), s0 = Math.sin(a) * 0.6;
-                ctx.moveTo(x + c0 * (rr + 4), y + s0 * (rr + 4)); ctx.lineTo(x + c0 * (rr + 11), y + s0 * (rr + 11));
-            }
-            ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(x, y + 10, rr, rr * 0.4, 0, Math.PI * 0.1, Math.PI * 0.9, true); ctx.stroke();
         }
         ctx.restore();
     }
