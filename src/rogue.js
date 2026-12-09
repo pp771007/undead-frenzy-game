@@ -199,7 +199,8 @@ Object.assign(BLESSINGS, {
     // 刀幕：刀舞的防禦是刀光把攻擊整下格開（看得到「鏘」一聲火花），不是減傷（減傷這種看不到的特性做成卡也一樣看不到）
     bladeScreen: { school: 'bladedance', name: '刀幕', max: 3, per: BLADE_SCREEN_PER, desc: b => bl('bladeScreen') ? `每秒多擋 ${b.per} 次` : `旋風每秒擋下 ${b.per} 次攻擊：子彈、貼身咬過來的怪都格得開`,
         totalDesc: () => `旋風每秒擋下 ${blessVal('bladeScreen')} 次攻擊` },
-    bladeDrink: { school: 'bladedance', name: '飲刃', max: 3, per: 0.004, desc: b => bl('bladeDrink') ? `再多回 ${pct(b.per)} 血` : `旋風每割倒一隻怪，回 ${pct(b.per)} 血` },
+    bladeDrink: { school: 'bladedance', name: '飲刃', max: 3, per: 0.004, desc: b => bl('bladeDrink') ? `再多回 ${pct(b.per)} 血` : `旋風每割倒一隻怪，回 ${pct(b.per)} 血`,
+        totalDesc: () => `旋風每割倒一隻怪回 ${pct(blessVal('bladeDrink'))} 血` },
     bladeReach: { school: 'bladedance', name: '迴旋', max: 4, per: 0.1, desc: b => `旋風範圍 +${pct(b.per)}` },
     // 餘刃：鑽過怪群的路上留下一串還在轉的刀光（刀舞＝鑽進怪群，穿過去再回頭）
     bladeEcho: { school: 'bladedance', name: '餘刃', max: 5, per: BLADE_ECHO.per, desc: b => bl('bladeEcho') ? `殘影多撐 ${b.per} 秒` : `你移動時，旋風在走過的地方留下殘影刀光（${BLADE_ECHO.time} 秒），飄向最近的怪繼續割`,
@@ -218,7 +219,8 @@ Object.assign(BLESSINGS, {
     sleeveRetort: { school: 'sleevebow', name: '暗箭', max: 3, per: SLEEVE_RETORT.per, desc: b => bl('sleeveRetort') ? `多射 ${b.per} 支` : `被打中時，袖裡彈出 ${b.per} 支箭射向打你的怪`,
         totalDesc: () => `被打中時回射 ${blessVal('sleeveRetort')} 支袖箭` },
     // ---- 鎖鐮：勾住大怪拉開距離（招式卡是鎖鐮） ----
-    chainTrip: { school: 'kusarigama', name: '絆鏈', max: 3, per: CHAIN_TRIP.per, desc: b => bl('chainTrip') ? `絆住的怪再慢 ${pct(b.per)}` : `碰到鐵鏈的怪被絆住，變慢 ${pct(b.per)}` },
+    chainTrip: { school: 'kusarigama', name: '絆鏈', max: 3, per: CHAIN_TRIP.per, desc: b => bl('chainTrip') ? `絆住的怪再慢 ${pct(b.per)}` : `碰到鐵鏈的怪被絆住，變慢 ${pct(b.per)}`,
+        totalDesc: () => `碰到鐵鏈的怪變慢 ${pct(blessVal('chainTrip'))}` },
     // 抖鏈：跑遠把鏈子拉直，鏈子自己會甩（鎖鐮＝勾住大怪、拉開距離）
     chainWave: { school: 'kusarigama', name: '抖鏈', max: 5, per: CHAIN_WAVE.per, desc: b => bl('chainWave') ? `抖鏈多 ${b.per} 倍` : `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，波沿著鏈子衝出去，碰到的怪挨 ${b.per} 倍、被彈開`,
         totalDesc: () => `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，${blessVal('chainWave')} 倍` },

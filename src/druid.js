@@ -202,7 +202,8 @@ Object.assign(BLESSINGS, {
     oakRoots: { school: 'grove', name: '盤根', max: 4, per: OAK_ROOTS.per, desc: b => bl('oakRoots') ? `纏住的時間多 ${b.per} 秒` : `打橡樹的怪被樹根纏住 ${OAK_ROOTS.base} 秒（不能動、不能打）`,
         totalDesc: () => `打橡樹的怪被樹根纏住 ${oakRootTime().toFixed(1)} 秒` },
     // 樹皮：沒有它時林子在第 20 波後被砍光、四百血的德魯伊被打死（點滿專心聖林 2/8）
-    barkGuard: { school: 'grove', name: '樹皮', max: 4, per: 0.09, desc: b => bl('barkGuard') ? `站在橡樹旁受傷再 -${pct(b.per)}` : `站在橡樹旁時樹皮護住你，受傷 -${pct(b.per)}` },
+    barkGuard: { school: 'grove', name: '樹皮', max: 4, per: 0.09, desc: b => bl('barkGuard') ? `站在橡樹旁受傷再 -${pct(b.per)}` : `站在橡樹旁時樹皮護住你，受傷 -${pct(b.per)}`,
+        totalDesc: () => `站在橡樹旁受傷 -${pct(blessVal('barkGuard'))}` },
     oakHeal: { school: 'grove', name: '樹蔭', max: 4, per: 0.01, desc: b => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(b.per)} 血` },
     leafBlade: { school: 'grove', name: '飛葉', max: 4, per: LEAF_BLADE.lenPer, desc: b => bl('leafBlade') ? `飛葉飛得更遠（+${b.per}）` : `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，割穿一整排怪`,
         totalDesc: () => `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，飛 ${leafBladeLen()} 格，每隻挨橡實的 ${pct(LEAF_BLADE.mult)}` },

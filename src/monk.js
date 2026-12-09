@@ -175,7 +175,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `拳影打倒怪後再傳 ${bl('fistCarry')} 隻` },
     pressurePoint: { school: 'external', name: '點穴', max: 4, per: PRESSURE_POINT.slowPer, desc: b => bl('pressurePoint') ? `被點的怪再慢 ${pct(b.per)}` : `拳點中穴道，被打的怪變慢 ${pct(PRESSURE_POINT.slow)}`,
         totalDesc: () => `拳點中的怪變慢 ${pct(pressureSlow())}` },
-    sutra: { school: 'external', name: '易筋經', max: 3, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血` },
+    sutra: { school: 'external', name: '易筋經', max: 3, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血`,
+        totalDesc: () => `拳每打中 ${SUTRA.every} 下回 ${pct(blessVal('sutra'))} 血` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
     imageZen: { school: 'lightfoot', name: '步步生蓮', max: 3, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，替你回 ${pct(b.per)} 血` },
