@@ -29,6 +29,15 @@ node tools/design-check.mjs r1 n4      # 之後要再看：把幾批紀錄合起
 - 指定打哪幾隻首領：`BOSSES=CerberusBoss,HydraBoss`（代號見 `src/config.js` 的 `BOSS_KINDS`、`BOSS_SKINS`）；`GOD=1` 主角不會死，拿來看首領的外觀與招式
 - `STUCK` 代表某一波打了超過 240 秒，會列出場上剩下的怪，通常是 bug
 
+## 怪海傷害來源（換卡之前跑）
+
+```sh
+SEEDOFF=8191 node tools/damage-source.mjs monk qigong 3   # 局外點滿、專心走那一派跑 3 局
+```
+
+- 每局印每一大波「幾秒、每秒打多少血、每秒打倒幾隻」和這些血是哪幾個函式打的（前 8 名），首領與首領戰不算。紀錄在 `.scratch/damage/`
+- 計數器在 `tools/probes/damage-source.js`，經 playtest 的 `PROBE=` 掛進頁面
+
 ## 祝福準則對照（設計或改祝福之前跑）
 
 ```sh
