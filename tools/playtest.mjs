@@ -248,7 +248,8 @@ await page.evaluate(() => {
         // 不撿的話第 24 波只有 25～30 級（戰士、武僧 35 級以上）、地上留三千到七千經驗，吞魂者吃到五倍血（德魯伊狼群卡在第 23 波）
         // 刺客也要：袖箭整場站著裝箭、鎖鐮拉著鏈子繞，最後那行「沒事做就撿最近的經驗」輪不到，
         // 局外不點專心袖箭第 4 波地上躺著一百多點經驗沒撿、到第 5 波才 5 級
-        const BOT_PILE_CLASS = { elf: true, druid: true, vampire: true, rogue: true }, BOT_PILE_SAFE = 130, BOT_PILE_SEEK = 400, BOT_PILE_CLUSTER = 80, BOT_PILE_CLEAR = 90, BOT_PILE_WORTH = 0.3;
+        // 武僧也撿：氣功站著蓄氣，錄影（_scratch/screenshots/qigong_death.mp4）第 12、13 波滿地沒撿的結晶，真人會趁空檔去撿
+        const BOT_PILE_CLASS = { elf: true, druid: true, vampire: true, rogue: true, monk: true }, BOT_PILE_SAFE = 130, BOT_PILE_SEEK = 400, BOT_PILE_CLUSTER = 80, BOT_PILE_CLEAR = 90, BOT_PILE_WORTH = 0.3;
         // 躲在大軍裡的職業：打仗時沒事做就在原地附近繞小圈（真人是 Z 字走位），一直在動但不走遠。
         // 刺客標的是出手前那一刻主角站的位置，站著不動就一定被刺中；繞圈的話出手時早就走開了，大軍也跟得上
         const BOT_ORBIT = { necro: true, vampire: true };
