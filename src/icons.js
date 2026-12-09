@@ -1478,10 +1478,16 @@ Object.assign(ICON_BODIES, {
     batSplit: batAt(22, 36, 1) + batAt(50, 16, 0.5) + batAt(51, 50, 0.5)
         + `<path d="M36 29 C39 24 41 22 44 21 M36 41 C39 46 41 48 44 49" stroke="#d1c4e9" stroke-width="2.4" stroke-dasharray="2.5 3"/>`
         + `<path d="${starPath(38, 35, 7, 2.5, 4)}" fill="#ffe082" stroke-width="1.8"/>`,
-    // 狼嚎：狼頭張嘴一吼，兩圈聲波往外推，左右兩隻小怪被震得頭上轉星星
-    nightHowl: [21, 28].map(r => duoStroke(arcD(32, 42, r, 145, 215), '#e1d5ff', 2.6) + duoStroke(arcD(32, 42, r, -35, 35), '#e1d5ff', 2.6)).join('')
-        + foe(9, 17, 0.34) + foe(55, 17, 0.34) + dazeStars([[3, 6, 3.6], [11, 3, 3.2], [53, 3, 3.2], [61, 6, 3.6]])
-        + wolfHeadAt(32, 40, 1.35, '#9e94bc', '#ffd54f') + `<ellipse cx="32" cy="51" rx="3.2" ry="2.6" fill="${ICON_OUTLINE}" stroke="none"/>`,
+    // 狼嚎：一頭紫黑的影狼往右撲躍（前腳往前伸、後腳蹬地、尾巴拖在後面），後面三道疾風線，前面一隻小怪
+    nightHowl: duoStroke('M3 44 L13 44 M1 52 L9 52 M30 54 L38 54', '#e1d5ff', 2.4)
+        + `<path d="M18 29 C12 23 5 23 1 26 C5 29 8 32 15 35 Z" fill="#4a3b70"/>`
+        + `<path d="M16 28 C22 24 30 22 38 22 C41 21 43 17 45 13 L47 3 L51 10 C54 10 57 12 59 15 L63 19 L56 22 L61 26 L54 27 C51 29 49 31 47 33 L59 39 L57 43 L44 39 C40 40 36 40 32 39 L22 41 L11 51 L7 48 L16 37 C14 35 14 31 16 28 Z" fill="#5e4b8b"/>`
+        + `<path d="M62 20.5 L56.5 22 L60 25.5 Z" fill="#1b1424" stroke="none"/>`
+        + `<path d="M57.5 21.6 L58 23.2 M59.6 21 L60.1 22.6" stroke="#eceff1" stroke-width="1.1"/>`
+        + `<path d="M26 37 C31 39 38 39 44 36 C40 33 33 32 28 33 Z" fill="#9e94bc" stroke="none"/>`
+        + `<path d="M48 6 L50 10" stroke="#9e94bc" stroke-width="1.6"/>`
+        + `<circle cx="53.5" cy="14.5" r="1.9" fill="#ffd54f" stroke="none"/>`
+        + shine(30, 26, 5, 1.5, -12),
     // 月引：一輪血月，外面一圈箭頭繞著轉（血月回來得更快）
     moonCall: `<circle cx="32" cy="32" r="16" fill="#5e35b1"/><circle cx="26" cy="27" r="3.5" fill="#311b92" stroke="none"/><circle cx="37" cy="36" r="4.2" fill="#311b92" stroke="none"/><circle cx="29" cy="40" r="2" fill="#311b92" stroke="none"/>${shine(26, 22, 4, 2.4)}`
         + duoStroke(arcD(32, 32, 25, -60, 230), '#e1bee7', 3.2)

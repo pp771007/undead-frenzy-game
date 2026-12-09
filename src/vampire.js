@@ -129,7 +129,9 @@ const BAT_SONIC = { every: 6, per: 1, radius: 45, mult: 1, spark: '#EDE7F6' };
 const BAT_MIST = { radius: 38, slow: 0.35, time: 1, per: 0.75, tick: 0.1, hold: 0.25 };
 const BAT_SPLIT = { every: 8, life: 8, scale: 0.72 };
 const BAT_THREAD_CHANCE = 0.2;
-// 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜時暈多遠、幾秒、每張多幾秒）
+// 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜後每 every 秒嚎一聲（每張快 everyStep 秒），一頭影狼從你身上撲向 reach 內最近的怪、
+// 穿過去一路撲滿 reach，路上（半寬 width）每一隻挨 mult 倍飛刃傷害（飛刃本來就吃夜裡的倍率）；不用「震傷身邊的怪」：那是超音波）。
+// 影狼畫成圖示那頭撲躍的狼（size 大，本體墊一團 glow 倍大的銀紫光：夜裡紫黑的狼才看得見），後面拖 trail 個殘影、間隔 trailGap；嚎的時候頭上冒 cue 大的兩道聲波（cueTime 秒）
 // 倒下的眷屬記幾隻（喚回時從最近倒下的開始）
 const FALLEN_KEEP = 60;
 // 撕咬吸血寫在撕咬卡上（VW_BITE_LEECH，加在飛刃吸血上面）：月夜要貼著怪打，後期史萊姆堆裡每秒掉的血比飛刃吸回來的多
@@ -140,7 +142,8 @@ const VW_BITE_FIRST = 3, VW_BITE_MORE = 2;
 function biteCount() { return bl('vwBite') ? VW_BITE_FIRST + (bl('vwBite') - 1) * VW_BITE_MORE : 0; }
 // 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
 const MONSTER_REACH = 30;
-const NIGHT_HOWL = { radius: 160, time: 0.6, per: 0.3 };
+const NIGHT_HOWL = { every: 4, everyStep: 0.5, reach: 280, speed: 760, width: 24, mult: 6, spark: '#E1D5FF', size: 60, glow: 1.5, trail: 3, trailGap: 18, cue: 26, cueTime: 0.5 };
+let shadowWolves = [];
 // 叼走（卡）：蝙蝠每咬 every 口（每多一張少 per 口）把咬的那隻小怪叼起來，往遠離你的方向飛 time 秒、丟在 dist 外（被叼著的怪不能動）。
 // 首領、精英太重叼不動。換掉「夜風」（蝙蝠的速度 +%）
 const BAT_CARRY = { every: 8, per: 1, dist: 110, time: 0.45, lift: 12, dust: '#B39DDB' };
@@ -203,9 +206,9 @@ Object.assign(BLESSINGS, {
     nightGuard: { school: 'night', name: '夜之軀', max: 4, per: 0.13, desc: b => bl('nightGuard') ? `入夜後受傷再 -${pct(b.per)}` : `入夜後你受的傷 -${pct(b.per)}` },
     longNight: { school: 'night', name: '長夜', max: 4, per: 0.15, desc: b => bl('longNight') ? `每打倒一隻怪天亮再晚 ${b.per} 秒` : `入夜後你每親手打倒一隻怪，天亮晚 ${b.per} 秒`,
         totalDesc: () => `入夜後你每親手打倒一隻怪，天亮晚 ${blessVal('longNight').toFixed(2)} 秒` },
-    nightHowl: { school: 'night', name: '狼嚎', max: 4, per: NIGHT_HOWL.per,
-        desc: b => bl('nightHowl') ? `暈的時間多 ${b.per} 秒` : `入夜那一刻嚎一聲，身邊的怪暈 ${NIGHT_HOWL.time} 秒`,
-        totalDesc: () => `入夜那一刻嚎一聲，身邊的怪暈 ${nightHowlTime().toFixed(1)} 秒` },
+    nightHowl: { school: 'night', name: '狼嚎', max: 4, per: NIGHT_HOWL.everyStep,
+        desc: b => bl('nightHowl') ? `狼嚎快 ${b.per} 秒` : `入夜後每 ${NIGHT_HOWL.every} 秒嚎一聲，影狼撲穿最近的怪`,
+        totalDesc: () => `入夜後每 ${nightHowlEvery()} 秒嚎一聲，影狼撲穿路上的怪（各 ${NIGHT_HOWL.mult} 倍飛刃傷害）` },
     moonCall: { school: 'night', name: '月引', max: 4, per: 0.1, desc: b => `血月冷卻 -${pct(b.per)}` },
     dracula: { school: 'kin', name: '德古拉', legendary: true, max: 1, per: 0.5, desc: () => '打倒的首領會站起來成為你的眷屬' },
     undyingThrall: { school: 'kin', name: '不滅眷屬', legendary: true, max: 1, per: UNDYING_THRALL_CHANCE, desc: b => `眷屬倒下時，${pct(b.per)} 機率再站起來一次` },
@@ -226,7 +229,7 @@ Object.assign(BLESSINGS, {
 function bloodPoolTime() { return BLOOD_POOL.time + BLOOD_POOL.per * Math.max(0, bl('bmPool') - 1); }
 function batSonicEvery() { return BAT_SONIC.every - BAT_SONIC.per * Math.max(0, bl('batSonic') - 1); }
 function batMistTime() { return BAT_MIST.time + BAT_MIST.per * Math.max(0, bl('batMist') - 1); }
-function nightHowlTime() { return NIGHT_HOWL.time + NIGHT_HOWL.per * Math.max(0, bl('nightHowl') - 1); }
+function nightHowlEvery() { return NIGHT_HOWL.every - NIGHT_HOWL.everyStep * Math.max(0, bl('nightHowl') - 1); }
 const VAMP_ACHV = { horde: 80, kinds: 8 };
 
 Object.assign(UNIT_TYPES, {
@@ -274,7 +277,7 @@ CLASSES.vampire = {
     currency: { icon: 'blood', glow: [124, 77, 255] },
     attack: (p, dt) => vampAttack(p, dt),
     update: (dt) => vampUpdate(dt),
-    reset: () => { gameState.vamp = newVampState(); },
+    reset: () => { gameState.vamp = newVampState(); shadowWolves = []; },
     onOrbCollect: (value) => bloodPickup(value),
     onMonsterKill: (m) => {
         kinKill(m);
@@ -348,7 +351,7 @@ CLASSES.vampire = {
     },
     drawHero: (ctx, p) => drawVampHud(ctx, p),
     drawHeroUnder: (ctx, p) => { drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
-    drawWorld: (ctx) => { drawBloodMarks(ctx); drawBatStorm(ctx); },
+    drawWorld: (ctx) => { drawBloodMarks(ctx); drawBatStorm(ctx); drawShadowWolves(ctx); },
     drawGround: (ctx) => drawVampGround(ctx),
     drawScreen: (ctx) => drawVampSky(ctx),
     saveExtra: () => {
@@ -433,12 +436,15 @@ function vampUpdate(dt) {
     if (!wasNight && v.night && fighting) {
         if (bl('batStorm')) startBatStorm();
         if (bl('moonWolf')) { spawnFloatText(p.pos.x, p.pos.y - 60, '月狼', MOONWOLF_SILVER, 15, 1.2, 'moonWolf'); spawnParticles(p.pos.x, p.pos.y, MOONWOLF_SILVER, 20, 120, 0.6, 3); }
-        if (bl('nightHowl')) nightHowl(p);
+        v.howlT = 0;
         if (bl('nightGuard')) introduceOnce('nightGuard', '夜之軀', '入夜後你受的傷變少', '#B39DDB', 'night');
     }
     v.stormT = Math.max(0, v.stormT - dt);
     if (wasNight !== v.night) for (const s of gameState.summons) if (s.isAlive && (s instanceof Thrall || s instanceof BloodBat)) s.refreshStats();
     if (wasNight && !v.night && bl('batTide')) batTideDawn();
+    // 狼嚎：入夜那一刻先嚎一聲，之後整夜每幾秒一聲
+    if (fighting && v.night && bl('nightHowl') && (v.howlT = (v.howlT || 0) - dt) <= 0 && nightHowl(p)) v.howlT = nightHowlEvery();
+    updateShadowWolves(dt);
     v.surgeCd = Math.max(0, v.surgeCd - dt);
     // 白天曬傷（不會曬到 sunFloor 以下）
     if (fighting && !v.night && !bl('garlic') && p.currentHealth > p.maxHealth * VAMPIRE.sunFloor) {
@@ -475,13 +481,48 @@ function vampBite(p, dt) {
         if (fx) { fx.init(p.pos, m.pos); gameState.visualEffects.push(fx); }
     }
 }
-// 狼嚎：入夜那一刻，身邊的小怪暈住（首領、精英不吃）
+// 狼嚎：影狼撲向最近的怪（照樣打最近的），穿過去撲滿整段；單挑首領時撲穿首領。附近沒有怪就等到有再嚎
 function nightHowl(p) {
-    const rSq = NIGHT_HOWL.radius * NIGHT_HOWL.radius, t = nightHowlTime();
-    monsterGrid.forEachInRadius(p.pos, NIGHT_HOWL.radius, m => { if (m.isAlive && distanceSq(m.pos, p.pos) <= rSq) m.stun(t); });
-    gameState.visualEffects.push(new HowlEffect(p.pos));
-    spawnFloatText(p.pos.x, p.pos.y - 76, '狼嚎', '#E1D5FF', 15, 1.1, 'nightHowl');
-    addShake(4);
+    const t = monsterGrid.nearestShared(p.pos, NIGHT_HOWL.reach);
+    if (!t || !t.isAlive || t.stealthed) return false;
+    const dx = t.pos.x - p.pos.x, dy = t.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
+    shadowWolves.push({ x: p.pos.x, y: p.pos.y, dx: dx / d, dy: dy / d, travel: 0, dmg: bladeDamage() * NIGHT_HOWL.mult, hit: new Set() });
+    gameState.visualEffects.push(new HowlEffect(p));
+    introduceOnce('nightHowl', '狼嚎', '入夜後每幾秒仰天一嚎，一頭影狼撲穿最近的怪', NIGHT_HOWL.spark, 'nightHowl');
+    return true;
+}
+function updateShadowWolves(dt) {
+    const W = NIGHT_HOWL;
+    for (let i = shadowWolves.length - 1; i >= 0; i--) {
+        const w = shadowWolves[i], step = W.speed * dt;
+        w.x += w.dx * step; w.y += w.dy * step; w.travel += step;
+        monsterGrid.forEachInRadius(w, W.width + MONSTER_REACH, m => {
+            if (!m.isAlive || w.hit.has(m) || distanceSq(m.pos, w) > (W.width + m.radius) ** 2) return;
+            w.hit.add(m);
+            m.takeDamage(w.dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, W.spark, 4, 80, 0.3, 2);
+        });
+        if (w.travel >= W.reach) shadowWolves.splice(i, 1);
+    }
+}
+// 影狼：圖示那頭撲躍的狼（朝左撲就左右翻），後面拖幾個越來越淡的殘影
+function drawShadowWolves(ctx) {
+    const W = NIGHT_HOWL, icon = getIconImage('nightHowl');
+    if (!icon) return;
+    for (const w of shadowWolves) {
+        if (!inView(w)) continue;
+        const flip = w.dx < 0 ? -1 : 1, tilt = Math.atan2(w.dy, Math.abs(w.dx)) * flip, fade = Math.min(1, (W.reach - w.travel) / (W.reach * 0.25));
+        for (let k = W.trail; k >= 0; k--) {
+            const back = Math.min(w.travel, k * W.trailGap);
+            ctx.save();
+            ctx.globalAlpha = fade * (k ? 0.35 * (1 - k / (W.trail + 1)) : 1);
+            ctx.translate(w.x - w.dx * back, w.y - w.dy * back);
+            ctx.scale(flip, 1); ctx.rotate(tilt * flip);
+            if (!k) { const g = W.size * W.glow; ctx.drawImage(getGlowSprite(MOONWOLF_SILVER), -g / 2, -g / 2, g, g); }
+            ctx.drawImage(icon, -W.size / 2, -W.size / 2, W.size, W.size);
+            ctx.restore();
+        }
+    }
 }
 function bladeLeech() {
     return VAMPIRE.blade.leech * (vampState().moonT > 0 ? VAMPIRE.bloodMoon.leechMult : 1);
@@ -1319,22 +1360,20 @@ function drawBloodMist(ctx, o) {
     }
     ctx.restore();
 }
-// 狼嚎：三圈銀紫的聲波從主角往外推，前面一張狼頭仰天的剪影一閃
+// 嚎聲：主角頭上左右兩道往外擴的銀紫聲波（只是「嚎了一聲」的提示，傷害在影狼）
 class HowlEffect extends TimedEffect {
-    constructor(pos) { super({ x: pos.x, y: pos.y }, 0.7); }
+    constructor(p) { super({ x: p.pos.x, y: p.pos.y - p.imageHeight * 0.5 }, NIGHT_HOWL.cueTime); }
     draw(ctx) {
         const k = 1 - this.life / this.duration, { x, y } = this.pos;
         ctx.save();
         ctx.lineCap = 'round';
-        for (let i = 0; i < 3; i++) {
-            const kk = Math.min(1, Math.max(0, (k - i * 0.12) / 0.7));
-            if (kk <= 0) continue;
-            const r = NIGHT_HOWL.radius * kk;
-            ctx.globalAlpha = (1 - kk) * 0.9;
-            for (const [col, lw] of [[VAMP_ATTACK_DARK, 7], [MOONWOLF_SILVER, 3]]) {
+        ctx.globalAlpha = 1 - k;
+        for (let i = 0; i < 2; i++) {
+            const r = NIGHT_HOWL.cue * (0.5 + 0.5 * k) * (1 + i * 0.5);
+            for (const [col, lw] of [[VAMP_ATTACK_DARK, 5], [MOONWOLF_SILVER, 2.2]]) {
                 ctx.strokeStyle = col; ctx.lineWidth = lw;
-                ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, -Math.PI * 0.95, -Math.PI * 0.05); ctx.stroke();
-                ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, Math.PI * 0.05, Math.PI * 0.95); ctx.stroke();
+                ctx.beginPath(); ctx.arc(x, y, r, -Math.PI * 0.8, -Math.PI * 0.55); ctx.stroke();
+                ctx.beginPath(); ctx.arc(x, y, r, -Math.PI * 0.45, -Math.PI * 0.2); ctx.stroke();
             }
         }
         ctx.restore();
