@@ -187,7 +187,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `移動中每 ${TORNADO.every} 秒射出龍捲（${TORNADO.life} 秒），圈裡的怪每 ${TORNADO.tick} 秒挨 ${TORNADO.share} 倍箭傷` },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、自己會射的（窩弓） ----
-    pinecone: { school: 'trapper', name: '爆裂松果', max: 4, steps: [2, 4, 6, 8], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果（有首領就丟首領）',
+    pinecone: { school: 'trapper', name: '爆裂松果', max: 4, steps: [2, 4, 6, 8], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果',
         totalDesc: () => `每次停下來丟 ${blessVal('pinecone')} 顆松果` },
     thornBush: { school: 'trapper', name: '荊棘叢', max: 4, per: THORN.radiusPer, desc: b => bl('thornBush') ? `荊棘叢大一圈（半徑 +${b.per}）` : `每次停下來，腳下長出一叢荊棘（${THORN.life} 秒）：叢裡的怪變慢、一直被扎`,
         totalDesc: () => `荊棘叢半徑 ${thornRadius()}` },
@@ -643,15 +643,6 @@ function nearestMonsters(pos, range, n) {
     monsterGrid.forEachInRadius(pos, range, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, pos) <= rSq) out.push(m); });
     return out.sort((a, b) => distanceSq(a.pos, pos) - distanceSq(b.pos, pos)).slice(0, n);
 }
-function nearestBoss(pos, range) {
-    let best = null, bd = range * range;
-    for (const m of gameState.monsters) {
-        if (!m.isAlive || m.stealthed || !(m instanceof BossMonster)) continue;
-        const d = distanceSq(m.pos, pos);
-        if (d < bd) { bd = d; best = m; }
-    }
-    return best;
-}
 const TRAP_GLOW = '#FFCC80';
 function layTraps(p) {
     const e = elfState(), S = BEAR_TRAP.spread;
@@ -809,7 +800,7 @@ function crowdSpot(pos, range) {
 }
 function throwPinecones(p) {
     const e = elfState(), range = bowRange(), S = PINECONE.spread;
-    const target = nearestBoss(p.pos, range) || crowdSpot(p.pos, range);
+    const target = crowdSpot(p.pos, range);
     if (!target) return;
     for (let i = 0; i < blessVal('pinecone'); i++) {
         const ox = i ? randomInRange(-S, S) : 0, oy = i ? randomInRange(-S, S) : 0;
