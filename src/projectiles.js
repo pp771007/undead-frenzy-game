@@ -272,23 +272,40 @@ export function getOrbGlow() {
 // 新掉的照常掉在打倒的怪那裡。判準是「挑哪兩顆併」不能跟主角在哪有關：
 // 把新掉的併進離掉落點最近的那顆 → 主角走遠後新經驗全被送回舊戰場（專心月光 t98 第 8 局：300 顆離主角 1000～3000、卡在 11 級）；
 // 挑離主角最遠那顆併進它的鄰居 → 舊戰場一顆顆併到剩最後一顆時，它最近的鄰居已在主角身邊，整片舊經驗一次跳過去（等於經驗跟著主角走）
-const ORB_FIELD_CAP = 300, ORB_MERGE_BATCH = 20;
+// ORB_MERGE_REACH：兩顆離這麼遠就不併（地上幾乎全被吸走、只剩舊戰場一顆跟主角旁邊一顆時，併了就是把經驗搬過去）；
+// 找不到夠近的對就讓地上暫時超過上限，被吸走的很快就會消失
+const ORB_FIELD_CAP = 300, ORB_MERGE_BATCH = 60, ORB_MERGE_REACH = 240;
 // 一波打完地上還有這麼多顆經驗球，才跳「撿經驗」的提示：剩一兩顆不值得打斷
 export const ORB_HINT_MIN = 5;
-// 一次併一批（每顆找最近的鄰居、照距離由近到遠併不重疊的對）：逐顆找要 n² 次比對，一批 20 對攤下來每顆掉落只多幾百次
+// 一次併一批：每顆找 ORB_MERGE_REACH 內最近的鄰居，照距離由近到遠併，一顆一批只參與一對。
+// 找鄰居先把球分進邊長 ORB_MERGE_REACH 的格子、只看周圍 9 格（兩兩比要 9 萬次，一格打倒上百隻、跑十幾批時一格要十幾毫秒）。
+// 格子鍵＝格 x × 這個數＋格 y：地圖再大也到不了這麼多格
+const ORB_CELL_KEY_STRIDE = 1e6;
 function mergeClosestOrbs() {
     const free = gameState.orbs.filter(o => o.isAlive && !o.attracted);
+    const C = ORB_MERGE_REACH, cells = new Map(), key = (cx, cy) => cx * ORB_CELL_KEY_STRIDE + cy;
+    for (const o of free) {
+        const k = key(Math.floor(o.pos.x / C), Math.floor(o.pos.y / C));
+        const arr = cells.get(k);
+        if (arr) arr.push(o); else cells.set(k, [o]);
+    }
     const pairs = [];
-    for (let i = 0; i < free.length; i++) {
-        let best = -1, bestSq = Infinity;
-        for (let j = 0; j < free.length; j++) { if (j === i) continue; const d = distanceSq(free[i].pos, free[j].pos); if (d < bestSq) { bestSq = d; best = j; } }
-        if (best >= 0) pairs.push([bestSq, free[i], free[best]]);
+    for (const o of free) {
+        const cx = Math.floor(o.pos.x / C), cy = Math.floor(o.pos.y / C);
+        let best = null, bestSq = C * C;
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const arr = cells.get(key(cx + dx, cy + dy));
+            if (arr) for (const q of arr) { if (q === o) continue; const d = distanceSq(o.pos, q.pos); if (d < bestSq) { bestSq = d; best = q; } }
+        }
+        if (best) pairs.push([bestSq, o, best]);
     }
     pairs.sort((a, b) => a[0] - b[0]);
     let left = ORB_MERGE_BATCH;
+    const used = new Set();
     for (const [, a, b] of pairs) {
         if (left <= 0) break;
-        if (!a.isAlive || !b.isAlive) continue;
+        if (used.has(a) || used.has(b)) continue;
+        used.add(a); used.add(b);
         const [into, gone] = a.value >= b.value ? [a, b] : [b, a];
         into.value += gone.value;
         into.size = orbSize(into.value);
@@ -298,6 +315,7 @@ function mergeClosestOrbs() {
         gone.isAlive = false;
         left--;
     }
+    return ORB_MERGE_BATCH - left;
 }
 // inedible：吞魂者吐出來的，掉下去的當下就標成不能再吃（事後補標的話，同一次掉的前幾顆可能已經被併進能吃的球）
 export function dropSouls(x, y, amount, pop = null, inedible = false) {
@@ -308,13 +326,16 @@ export function dropSouls(x, y, amount, pop = null, inedible = false) {
     const n = Math.min(pop ? pop.count : CONFIG.orbs.maxOrbsPerDrop, amount);
     const base = Math.floor(amount / n);
     let rest = amount - base * n;
+    // 活著的球數一次掉落只數一次（死掉的球要到這一格結束才清，陣列可能比活的長很多；逐顆數的話一格打倒上百隻要好幾毫秒）
+    let alive = !pop && gameState.orbs.length >= ORB_FIELD_CAP ? gameState.orbs.filter(o => o.isAlive).length : 0;
     for (let i = 0; i < n; i++) {
         const v = base + (rest > 0 ? 1 : 0);
         if (rest > 0) rest--;
         // 大噴發不併進別顆：噴得滿地都是才是重點，超過上限一下子沒關係（很快就被吸走）
-        if (!pop && gameState.orbs.length >= ORB_FIELD_CAP && gameState.orbs.filter(o => o.isAlive).length >= ORB_FIELD_CAP) mergeClosestOrbs();
+        if (!pop && alive >= ORB_FIELD_CAP) alive -= mergeClosestOrbs();
         const orb = new SoulOrb(x, y, v, pop);
         if (inedible) orb.inedible = true;
         gameState.orbs.push(orb);
+        alive++;
     }
 }
