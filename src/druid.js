@@ -598,30 +598,32 @@ class SeedEffect extends TimedEffect {
         this.landed = true;
         const S = DRUID.seed, rootTime = S.rootTime + blessVal('seedRoot'), prey = bl('wolfMark') > 0;
         if (this.green) druidState().greenLive--;
+        // hit：這一下砸到的（碰到身體就算），彈跳挑「沒砸到的」、刺花跳過「砸到的」都讀這一份
         let first = null;
+        const hit = new Set();
         monsterGrid.forEachTouching(this.to, this.radius, m => {
             if (!m.isAlive) return;
+            hit.add(m);
             m.takeDamage(this.dmg);
             if (!m.isAlive) return;
             first = first || m;
             if (prey) m.preyUntil = worldTime + WOLF_MARK.time;
             if (!(m instanceof BossMonster)) { m.applySlow(S.root, rootTime); m.rootedUntil = worldTime + rootTime; }
         });
-        if (this.bounces > 0) this.bounce(first);
-        if (bl('thornBloom')) gameState.visualEffects.push(new ThornBloomEffect(this.to, this.dmg * THORN_BLOOM.share, this.radius));
+        if (this.bounces > 0) this.bounce(first, hit);
+        if (bl('thornBloom')) gameState.visualEffects.push(new ThornBloomEffect(this.to, this.dmg * THORN_BLOOM.share, hit));
         if (rareLv('wild') >= 1) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
         spawnParticles(this.to.x, this.to.y, '#9CCC65', 6, 50, 0.4, 2);
     }
     // 彈向落點旁邊最近、這一下沒砸到的怪；旁邊沒別隻（單挑首領）就再砸一次剛砸到的那隻
-    bounce(hit) {
-        const outSq = this.radius * this.radius, reachSq = SEED_BOUNCE_REACH * SEED_BOUNCE_REACH;
+    bounce(first, hit) {
         let best = null, bd = Infinity;
         monsterGrid.forEachInRadius(this.to, SEED_BOUNCE_REACH, m => {
-            if (!m.isAlive || m.stealthed) return;
+            if (!m.isAlive || m.stealthed || hit.has(m)) return;
             const dd = distanceSq(m.pos, this.to);
-            if (dd > outSq && dd <= reachSq && dd < bd) { bd = dd; best = m; }
+            if (dd < bd) { bd = dd; best = m; }
         });
-        const t = best || hit;
+        const t = best || first;
         if (!t) return;
         gameState.visualEffects.push(new SeedEffect(this.to, { x: t.pos.x, y: t.pos.y }, this.dmg, this.radius, this.bounces - 1, true));
     }
@@ -633,12 +635,12 @@ class SeedEffect extends TimedEffect {
             ctx.save();
             ctx.globalAlpha = 0.25 + 0.35 * k;
             ctx.strokeStyle = '#9CCC65'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.ellipse(this.to.x, this.to.y, this.radius * k, this.radius * 0.6 * k, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(this.to.x, this.to.y, this.radius * k, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
             drawShaped('thornSeed', x, y, 0, this.from.x);
             return;
         }
-        // 落地：藤蔓從地面竄出來再縮回去
+        // 落地：藤蔓從地面竄出來再縮回去（竄到 radius 的正圓，就是砸得到的範圍）
         const g = 1 - (this.life / SEED_LAND_TIME);
         ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - g);
@@ -647,7 +649,7 @@ class SeedEffect extends TimedEffect {
             const a = i / 6 * Math.PI * 2, r = this.radius * (0.4 + 0.6 * Math.min(1, g * 2));
             ctx.beginPath();
             ctx.moveTo(this.to.x, this.to.y);
-            ctx.quadraticCurveTo(this.to.x + Math.cos(a + 0.6) * r * 0.6, this.to.y + Math.sin(a + 0.6) * r * 0.6 - 6, this.to.x + Math.cos(a) * r, this.to.y + Math.sin(a) * r * 0.6);
+            ctx.quadraticCurveTo(this.to.x + Math.cos(a + 0.6) * r * 0.6, this.to.y + Math.sin(a + 0.6) * r * 0.6 - 6, this.to.x + Math.cos(a) * r, this.to.y + Math.sin(a) * r);
             ctx.stroke();
         }
         ctx.restore();
@@ -667,13 +669,13 @@ SHAPE_SPRITES.bloomThorn = {
 };
 const BLOOM_PETAL = '#C5E1A5', BLOOM_PETAL_EDGE = '#8BC34A', BLOOM_PETALS = 5, BLOOM_SIZE = 16;
 class ThornBloomEffect extends TimedEffect {
-    constructor(pos, dmg, seedRadius) {
+    // skip：種子這一下已經砸到的那幾隻，彎刺不再扎
+    constructor(pos, dmg, skip) {
         const T = THORN_BLOOM;
         super(pos, Math.max(T.bloom, T.range / T.speed));
         const n = thornBloomCount(), spin = Math.random() * Math.PI * 2;
         this.dmg = dmg; this.spin = spin;
-        this.skip = new Set();
-        monsterGrid.forEachInRadius(pos, seedRadius, m => { if (distanceSq(m.pos, pos) <= seedRadius * seedRadius) this.skip.add(m); });
+        this.skip = skip;
         this.thorns = Array.from({ length: n }, (_, i) => { const a = spin + i / n * Math.PI * 2; return { x: pos.x, y: pos.y, dx: Math.cos(a), dy: Math.sin(a), a, live: true }; });
     }
     update(dt) {
@@ -684,7 +686,7 @@ class ThornBloomEffect extends TimedEffect {
             t.x += t.dx * step; t.y += t.dy * step;
             if (flown > T.range) { t.live = false; continue; }
             let hit = null;
-            monsterGrid.forEachTouching(t, T.hit, m => { if (!hit && m.isAlive && !m.stealthed && !this.skip.has(m) && distanceSq(m.pos, t) <= (m.radius + T.hit) ** 2) hit = m; });
+            monsterGrid.forEachTouching(t, T.hit, m => { if (!hit && m.isAlive && !m.stealthed && !this.skip.has(m)) hit = m; });
             if (!hit) continue;
             hit.takeDamage(this.dmg);
             t.live = false;
