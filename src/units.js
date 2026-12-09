@@ -14,11 +14,11 @@ import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
 import { duelCatchesDeath, duelSettling } from './arena.js';
 import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, STONE_GAZE, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv, stoneGazeHits } from './blessings.js';
+import { BLESSINGS, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, EYE_TEARS, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv } from './blessings.js';
 import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -929,8 +929,6 @@ function grudgeBonesRadius() { return CONFIG.wraith.slowRadiusBase * (1 + blessV
 // 橫掃的刀光半徑是波及範圍的幾成（整個範圍畫滿的話，大軍一刀一個大圈，畫面全是白線）；舉盾擋下時迸出的骨屑
 const CLEAVE_ARC_SHARE = 0.6;
 const BONE_SHIELD_SPARK = '#F1EAD6';
-// 石化那一下迸出的石屑
-const STONE_DUST = '#B0BEC5';
 
 export class EyeMonster extends SummonUnit {
     constructor(x, y, level, playerTransform) {
@@ -941,13 +939,7 @@ export class EyeMonster extends SummonUnit {
         if (!m.isAlive) return;
         if (bl('eyeBurn')) igniteEye(m, this.attack);
         if (bl('parasiteEye')) infestEye(m, this.attack);
-        if (bl('stoneGaze') && !(m.stoneImmuneUntil > worldTime) && (m.stoneHits = (m.stoneHits || 0) + 1) >= stoneGazeHits()) {
-            m.stoneHits = 0;
-            spawnParticles(m.pos.x, m.pos.y - m.imageHeight * 0.3, STONE_DUST, 8, 60, 0.4, 2.5);
-            if (!m.stun(STONE_GAZE.time, { stars: false })) return;
-            m.stoneUntil = worldTime + STONE_GAZE.time;
-            m.stoneImmuneUntil = m.stoneUntil + STONE_GAZE.immune;
-        }
+        if (bl('eyeTears') && (this.tearN = (this.tearN || 0) + 1) % EYE_TEARS.every === 0) dropEyeTear(m, this);
     }
 }
 

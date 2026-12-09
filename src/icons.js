@@ -1179,13 +1179,16 @@ Object.assign(ICON_BODIES, {
         + `<path d="M52 8 L51 21" stroke-width="6"/><path d="M52 8 L51 21" stroke="#ffd54f" stroke-width="3"/><circle cx="50.8" cy="26.5" r="2.4" fill="#ffd54f" stroke-width="1.8"/>`
         + `<path d="M48 36 L51 38 M58 36 L55 38" stroke-width="1.8"/>`
         + `<path d="M14 52 L24 52" stroke-width="2.5"/>` + shine(11, 22, 3.5, 2),
-    // 石化凝視（眼魔）：上面一隻眼魔的眼睛往下瞪，兩道金光打到下面那隻小怪，小怪變成裂開的灰石頭
-    stoneGaze: `<path d="M8 17 C17 5 47 5 56 17 C47 29 17 29 8 17 Z" fill="#f1ead6"/><circle cx="32" cy="17" r="7.5" fill="#26a69a"/><circle cx="32" cy="18.5" r="3" fill="${ICON_OUTLINE}" stroke="none"/>`
-        + duoStroke('M24 27 L22 35 M40 27 L42 35', '#ffd54f', 3)
-        + foe(32, 47, 0.62, '#90a4ae')
-        + `<path d="M29 33 L34 41 L27 48 L31 56 M34 41 L42 45 M27 48 L22 50" stroke="#263238" stroke-width="2"/>`
-        + `<path d="M16 58 L48 58" stroke="#78909c" stroke-width="3"/>`
-        + shine(24, 13, 3, 1.6) + shine(24, 40, 3, 1.8),
+    // 邪淚（眼魔）：上面一隻眼魔的眼睛流下一顆大金淚，下面那隻小怪站在冒泡的金色淚灘裡
+    eyeTears: `<path d="M8 14 C17 3 47 3 56 14 C47 25 17 25 8 14 Z" fill="#f1ead6"/><circle cx="32" cy="14" r="7" fill="#26a69a"/><circle cx="32" cy="15.5" r="2.8" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<path d="M44 21 C47 26 50 30 50 34 C50 38 47 40 44 40 C41 40 38 38 38 34 C38 30 41 26 44 21 Z" fill="#ffd54f"/>`
+        + `<path d="M5 55 C4 50 11 49 15 48 C19 46 25 48 31 47 C38 46 42 48 48 47 C54 47 60 50 59 55 C61 59 54 62 47 62 C42 63 37 61 31 62 C24 63 17 62 11 61 C6 60 4 58 5 55 Z" fill="#ffca28"/>`
+        + `<path d="M12 57 C20 59 30 58.5 38 59 C44 59 50 58 54 56 C53 60 45 61 38 60.5 C29 61 19 61 12 57 Z" fill="#e0a82e" stroke="none"/>`
+        + `<path d="M11 52 C17 50 25 49.5 31 49.5" stroke="#fff3c4" stroke-width="2" fill="none"/>`
+        + `<path d="M40 49 L37 45 M44 48.5 L44 44 M48 49 L51 45.5" stroke="#ffd54f" stroke-width="2"/>`
+        + foe(24, 46, 0.5)
+        + `<circle cx="44" cy="55" r="2.5" fill="none" stroke="#fff3c4" stroke-width="1.5"/><circle cx="51" cy="57" r="1.6" fill="none" stroke="#fff3c4" stroke-width="1.2"/><circle cx="15" cy="58" r="1.8" fill="none" stroke="#fff3c4" stroke-width="1.2"/>`
+        + shine(24, 10, 3, 1.4) + shine(41.5, 31, 1.6, 3, 20),
     // 怨嚎（怨靈）：怨靈張大嘴尖嘯，兩側各三道波浪聲波往外擴，兩隻小怪被震得往外飛（身後拖速度線）
     wraithWail: `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(16 12) scale(0.5)" stroke-width="6"/>`
         + `<circle cx="28.5" cy="23.5" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="35.5" cy="23.5" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="32" cy="31" rx="2.6" ry="3.6" fill="${ICON_OUTLINE}" stroke="none"/>`
