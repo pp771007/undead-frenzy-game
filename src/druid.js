@@ -140,6 +140,10 @@ const THORN_WOLF_ROOT = 0.6, HUNT_MOON_PUPS = 2;
 const OAK_ACORN = { every: 1.2, reach: 160, drop: 70, fall: 0.4 };
 // 橡樹天生就會掉一顆橡實（聖林的清怪火力就是它，不能要抽到「落橡」才有），落橡每張多一顆
 function acornCount() { return 1 + bl('oakAcorn'); }
+// 飛葉：每棵橡樹每 every 秒朝樹冠底下（OAK_ACORN.reach 內）最近的怪甩出一片飛葉，直直飛 len（每多一張 +lenPer）、速度 speed，
+// 路上中心離飛行線 halfW 以內的怪各挨一次 橡樹攻擊 × mult（比例固定、升級只加多遠，balance.md 第 4 條）。只剩一隻（首領）時照樣朝牠甩
+const LEAF_BLADE = { every: 2, len: 170, lenPer: 40, halfW: 12, mult: 0.6, speed: 380 };
+function leafBladeLen() { return LEAF_BLADE.len + LEAF_BLADE.lenPer * Math.max(0, bl('leafBlade') - 1); }
 // 盤根：打橡樹的怪被樹根纏住（暈）base 秒，每多一張 +per；纏過的怪隔 immune 秒才會再被纏。
 // 「在打這棵樹」＝目標是它、而且在自己的攻擊距離內（遠程怪站遠遠射也算，跟卡面「打橡樹的怪」一致）；reach：樹幹邊再往外多少也算搆得到
 const OAK_ROOTS = { base: 0.8, per: 0.3, immune: 1.5, reach: 16, scan: 0.2 };
@@ -200,7 +204,8 @@ Object.assign(BLESSINGS, {
     // 樹皮：沒有它時林子在第 20 波後被砍光、四百血的德魯伊被打死（點滿專心聖林 2/8）
     barkGuard: { school: 'grove', name: '樹皮', max: 4, per: 0.09, desc: b => bl('barkGuard') ? `站在橡樹旁受傷再 -${pct(b.per)}` : `站在橡樹旁時樹皮護住你，受傷 -${pct(b.per)}` },
     oakHeal: { school: 'grove', name: '樹蔭', max: 4, per: 0.01, desc: b => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(b.per)} 血` },
-    festPower: { school: 'grove', name: '祭司', max: 4, per: 0.25, desc: b => `節氣效果 +${pct(b.per)}` },
+    leafBlade: { school: 'grove', name: '飛葉', max: 4, per: LEAF_BLADE.lenPer, desc: b => bl('leafBlade') ? `飛葉飛得更遠（+${b.per}）` : `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，割穿一整排怪`,
+        totalDesc: () => `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，飛 ${leafBladeLen()} 格，每隻挨橡實的 ${pct(LEAF_BLADE.mult)}` },
     wolfChain: { school: 'pack', name: '連撲', max: 4, per: 1, desc: b => bl('wolfChain') ? `連撲多連 ${b.per} 次` : `狼咬死怪時立刻撲向旁邊一隻再咬一口（最多連 ${b.per} 次）`,
         totalDesc: () => `狼咬死怪時立刻撲向旁邊一隻再咬一口（最多連 ${bl('wolfChain')} 次）` },
     wolfPounce: { school: 'pack', name: '撲咬', max: 4, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向附近還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
@@ -381,7 +386,7 @@ function festivalStrength(id) {
     const d = druidState();
     const i = FEST_INDEX[id];
     if (d.fest !== i) return 0;
-    return (1 + blessVal('festPower')) * (inHenge() ? HENGE_MULT : 1);
+    return inHenge() ? HENGE_MULT : 1;
 }
 function inHenge() {
     const h = druidState().henge, p = gameState.player;
@@ -1244,6 +1249,82 @@ class AcornDropEffect extends TimedEffect {
     }
 }
 const ACORN_CHIP = '#A1887F', OAK_ACORN_SIZE = 18, OAK_ACORN_RES = 4;
+// 飛葉的畫法：從樹冠 launch 倍圖高的地方甩出；橡葉（getBladeLeafSprite，w×h，畫在 drawW 寬）每秒轉 spin 圈；
+// 身後拖一道割過去的光痕（trail 長、根部 trailW 粗、越後面越細越淡）；外面一層 glow 大的淡綠光；打中的怪噴 chips 片碎葉
+const LEAF_FX = { launch: 0.55, w: 24, h: 14, res: 4, drawW: 26, spin: 2.5, trail: 46, trailW: 5, trailCore: 0.45, trailAlpha: 0.75, glow: 34, glowAlpha: 0.45, chips: 4, fade: 0.12, lobes: 4, lobeDepth: 0.28 };
+const BLADE_LEAF_DARK = '#558B2F', BLADE_LEAF_VEIN = '#DCEDC8', BLADE_LEAF_STEM = '#6D4C41', BLADE_TRAIL = '#E6EE9C';
+// 橡葉：邊緣 lobes 個圓圓的裂片、下半邊暗一階、中脈和側脈、葉柄、一點亮部
+const getBladeLeafSprite = spriteOnce(LEAF_FX.w * LEAF_FX.res, LEAF_FX.h * LEAF_FX.res, g => {
+    const { w, h, lobes, lobeDepth } = LEAF_FX, cy = h / 2, x0 = 4, x1 = w - 1.5, half = h / 2 - 1.2, N = 48;
+    g.scale(LEAF_FX.res, LEAF_FX.res);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const edge = t => half * Math.pow(Math.sin(Math.PI * t), 0.75) * (1 - lobeDepth + lobeDepth * Math.abs(Math.cos(lobes * Math.PI * t)));
+    const outline = () => {
+        g.beginPath(); g.moveTo(x0, cy);
+        for (let i = 1; i <= N; i++) { const t = i / N; g.lineTo(x0 + (x1 - x0) * t, cy - edge(t)); }
+        for (let i = N - 1; i >= 0; i--) { const t = i / N; g.lineTo(x0 + (x1 - x0) * t, cy + edge(t)); }
+        g.closePath();
+    };
+    // 葉柄
+    g.strokeStyle = ICON_OUTLINE; g.lineWidth = 2.2; g.beginPath(); g.moveTo(0.8, cy + 0.6); g.lineTo(x0 + 1, cy); g.stroke();
+    g.strokeStyle = BLADE_LEAF_STEM; g.lineWidth = 1; g.beginPath(); g.moveTo(0.8, cy + 0.6); g.lineTo(x0 + 1, cy); g.stroke();
+    outline(); g.fillStyle = LEAF_GREEN; g.fill();
+    g.save(); outline(); g.clip(); g.fillStyle = BLADE_LEAF_DARK; g.fillRect(0, cy, w, h); g.restore();
+    outline(); g.strokeStyle = ICON_OUTLINE; g.lineWidth = 1.1; g.stroke();
+    // 中脈、側脈（朝葉尖斜出去）
+    g.strokeStyle = BLADE_LEAF_VEIN; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(x0 + 0.5, cy); g.lineTo(x1 - 1.5, cy); g.stroke();
+    g.lineWidth = 0.55;
+    for (let i = 1; i <= lobes; i++) {
+        const t = (i - 0.5) / lobes, x = x0 + (x1 - x0) * t * 0.92, e = edge(t) * 0.7;
+        g.beginPath(); g.moveTo(x, cy); g.lineTo(x + e * 0.8, cy - e); g.moveTo(x, cy); g.lineTo(x + e * 0.8, cy + e); g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    g.beginPath(); g.ellipse(x0 + (x1 - x0) * 0.4, cy - half * 0.45, 2.6, 0.9, -0.1, 0, Math.PI * 2); g.fill();
+});
+class LeafBladeEffect extends TimedEffect {
+    constructor(from, dir, len, dmg) {
+        super(from, len / LEAF_BLADE.speed);
+        this.dir = dir; this.dmg = dmg; this.hit = new Set(); this.from = { x: from.x, y: from.y }; this.spin = Math.random() * Math.PI * 2;
+    }
+    update(dt) {
+        const x0 = this.pos.x, y0 = this.pos.y;
+        super.update(dt);
+        const step = LEAF_BLADE.speed * dt;
+        this.pos.x += this.dir.x * step; this.pos.y += this.dir.y * step;
+        // 這一格飛過的那一段：中心離線段 halfW 以內的怪各挨一次
+        const cx = (x0 + this.pos.x) / 2, cy = (y0 + this.pos.y) / 2, w = LEAF_BLADE.halfW;
+        monsterGrid.forEachInRadius({ x: cx, y: cy }, step / 2 + w, m => {
+            if (!m.isAlive || m.stealthed || this.hit.has(m)) return;
+            const ax = m.pos.x - x0, ay = m.pos.y - y0, along = Math.max(0, Math.min(step, ax * this.dir.x + ay * this.dir.y));
+            const px = x0 + this.dir.x * along - m.pos.x, py = y0 + this.dir.y * along - m.pos.y;
+            if (px * px + py * py > w * w) return;
+            this.hit.add(m);
+            m.takeDamage(this.dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - m.imageHeight * 0.3, LEAF_GREEN, LEAF_FX.chips, 70, 0.35, 2);
+        });
+    }
+    draw(ctx) {
+        const F = LEAF_FX, age = this.duration - this.life, { x, y } = this.pos, d = this.dir;
+        if (!inView(this.pos)) return;
+        ctx.save();
+        const base = Math.min(1, this.life / F.fade);
+        // 割過去的光痕：從葉子往回拉一道楔形（根部粗、尾巴尖），外層淡黃綠、裡面一條白芯
+        const len = Math.min(F.trail, age * LEAF_BLADE.speed), nx = -d.y, ny = d.x, tx = x - d.x * len, ty = y - d.y * len;
+        for (const [col, wk, al] of [[BLADE_TRAIL, 1, F.trailAlpha], ['#FFFFFF', F.trailCore, F.trailAlpha]]) {
+            const hw = F.trailW * wk / 2;
+            ctx.globalAlpha = base * al; ctx.fillStyle = col;
+            ctx.beginPath(); ctx.moveTo(x + nx * hw, y + ny * hw); ctx.lineTo(tx, ty); ctx.lineTo(x - nx * hw, y - ny * hw); ctx.closePath(); ctx.fill();
+        }
+        ctx.globalAlpha = base * F.glowAlpha;
+        ctx.drawImage(getGlowSprite(LEAF_LIGHT), x - F.glow / 2, y - F.glow / 2, F.glow, F.glow);
+        ctx.globalAlpha = base;
+        const dw = F.drawW, dh = dw * F.h / F.w;
+        ctx.translate(x, y); ctx.rotate(this.spin + age * F.spin * Math.PI * 2);
+        ctx.drawImage(getBladeLeafSprite(), -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+    }
+}
 // 橡實：飽滿的褐色堅果、格紋的殼斗、一截果梗和一片葉子（荊棘種子是帶刺的綠色種球，兩個分得開）
 const getOakAcornSprite = spriteOnce(OAK_ACORN_SIZE * OAK_ACORN_RES, OAK_ACORN_SIZE * OAK_ACORN_RES, g => {
     g.scale(OAK_ACORN_RES, OAK_ACORN_RES);
@@ -1324,6 +1405,7 @@ class SacredOak extends SummonUnit {
         this.age = 0;
         this.stage = 0;
         this.acornT = Math.random() * OAK_ACORN.every;
+        this.leafT = Math.random() * LEAF_BLADE.every;
         this.rootT = 0;
         this.syncStage();
         this.currentHealth = this.maxHealth;
@@ -1371,6 +1453,7 @@ class SacredOak extends SummonUnit {
             summonGrid.forEachInRadius(this.pos, OAK_HEAL_RADIUS, s => { if (s.isAlive && s instanceof Beast && distanceSq(s.pos, this.pos) <= rSq) s.currentHealth = Math.min(s.maxHealth, s.currentHealth + s.maxHealth * heal * dt); });
         }
         this.dropAcorns(dt);
+        if (bl('leafBlade')) this.throwLeaf(dt);
         if (bl('oakRoots')) this.grabAttackers(dt);
         if (!this.treant) { this.pos.x = this.anchor.x; this.pos.y = this.anchor.y; return; }
         // 樹人：在自己的根附近找怪打，追太遠就走回去
@@ -1406,6 +1489,17 @@ class SacredOak extends SummonUnit {
         near.sort((a, b) => a.dd - b.dd);
         // 只剩一隻（首領）時每顆都砸牠
         for (let i = 0, n = acornCount(); i < n; i++) gameState.visualEffects.push(new AcornDropEffect(near[i % near.length].m, this.attack, i * ACORN_STAGGER));
+    }
+    // 飛葉：樹冠底下最近的那隻，朝牠甩一片；沒有怪就等，有怪馬上甩
+    throwLeaf(dt) {
+        this.leafT -= dt;
+        if (this.leafT > 0) return;
+        const m = monsterGrid.nearest(this.pos, OAK_ACORN.reach);
+        if (!m) { this.leafT = 0; return; }
+        this.leafT = LEAF_BLADE.every;
+        const from = { x: this.pos.x, y: this.pos.y - this.imageHeight * LEAF_FX.launch };
+        gameState.visualEffects.push(new LeafBladeEffect(from, normalizeVector({ x: m.pos.x - from.x, y: m.pos.y - from.y }), leafBladeLen(), this.attack * LEAF_BLADE.mult));
+        introduceOnce('leafBlade', '飛葉', '橡樹甩出飛葉，割穿一整排怪', SCHOOLS.grove.color, 'leafBlade');
     }
     // 盤根：正在打這棵樹的怪被樹根纏住。直接看「目標是不是這棵樹」逐隻找，不用格子：遠程怪的攻擊距離到 190，搜尋半徑要夠大才找得到
     grabAttackers(dt) {
