@@ -604,10 +604,7 @@ function spawnVenomPool(pos) {
 function toxicBurst(m) {
     if (!m.isAlive) return;
     const R = TOXIC_BURST.radius, dmg = poisonDps() * m.poisonStacks * toxicBurstMult();
-    monsterGrid.forEachInRadius(m.pos, R, o => {
-        if (!o.isAlive || distanceSq(o.pos, m.pos) > R * R) return;
-        o.takeDamage(dmg * hitMult(o));
-    });
+    monsterGrid.forEachTouching(m.pos, R, o => { if (o.isAlive) o.takeDamage(dmg * hitMult(o)); });
     if (inView(m.pos)) gameState.visualEffects.push(new ToxicBurstEffect(m.pos, R));
 }
 

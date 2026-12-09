@@ -8,13 +8,13 @@ const GRID_KEY_OFFSET = 32768;
 export const GRID_KEY_STRIDE = 65536;
 // 找最近目標時最多往外找幾圈；超過就當作附近沒有
 const MAX_NEAREST_RINGS = 40;
-// 格子只記單位的中心點，查詢分兩種，兩種都只交出「中心在圈裡」的（格子是方的，不篩的話範圍會變成方的、而且看站在格子哪裡）：
-// forEachInRadius(pos, r)：中心離 pos ≤ r 的。拿 r 直接當範圍可以（嘲諷、傳染這類）。
-// forEachTouching(pos, r)：身體可能碰到半徑 r 的圈的 —— 交出中心離 pos ≤ r＋「這次 rebuild 裡最胖那隻的半徑」的，呼叫端再照「距離 ≤ r＋牠的半徑」判斷。
-// 招式打到誰：畫出來的形狀（圈、弧、帶子）碰到怪的身體（半徑 m.radius）就算 —— 跟引擎的「範圍和碰撞體重疊」同一套，
-// 用 forEachTouching、判斷時加上牠的半徑；畫的形狀和打的形狀讀同一組數（圓心、半徑、寬度）。
-// 不用「中心在形狀裡」：大隻的怪和首領身體明明蓋在圈上卻打不到（震腳照中心判定，同種子硬功 10/16 → 5/16）。
-// 判斷裡有加對方半徑的，一律用 forEachTouching，不要自己在搜尋半徑上加餘量：寫死的數字蓋不住首領、精英和會長大的怪
+// 格子只記單位的中心點，查詢分兩種（格子是方的，兩種都會照距離篩，範圍不會變成方的）：
+// forEachTouching(pos, r)：身體碰到半徑 r 的圈的（中心離 pos ≤ r＋牠的半徑）。**招式打到誰一律用這個**：
+//   畫出來的形狀（圈、弧、帶子）碰到怪的身體就算，跟引擎的「範圍和碰撞體重疊」同一套；畫法和判定讀同一組數（圓心、半徑、寬度）。
+//   不用「中心在形狀裡」：大隻的怪和首領身體明明蓋在圈上卻打不到（震腳照中心判定，同種子硬功 10/16 → 5/16）。
+//   不是圓的（扇形、帶子），搜尋半徑給包得住形狀的圓，呼叫端再照形狀判斷、記得加上牠的半徑。
+// forEachInRadius(pos, r)：中心離 pos ≤ r 的 —— 只給不畫範圍的規則（找目標、嘲諷、傳染、數附近有幾隻）。
+// 怪打我方（預警圈、毒池）照主角和兵的中心算：玩家看自己腳下躲，受擊範圍比身體小一點，跟一般動作遊戲一樣。
 class SpatialGrid {
     constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); this.maxRadius = 0; }
     key(cx, cy) { return (cx + GRID_KEY_OFFSET) * GRID_KEY_STRIDE + (cy + GRID_KEY_OFFSET); }
@@ -39,7 +39,12 @@ class SpatialGrid {
     cx(x) { return Math.floor(x / this.cell); }
     cy(y) { return Math.floor(y / this.cell); }
     // fn 回傳 true 就提早結束；回傳值表示有沒有提早結束
-    forEachTouching(pos, r, fn) { return this.forEachInRadius(pos, r + this.maxRadius, fn); }
+    forEachTouching(pos, r, fn) {
+        return this.forEachInRadius(pos, r + this.maxRadius, it => {
+            const reach = r + (it.radius || 0), dx = it.pos.x - pos.x, dy = it.pos.y - pos.y;
+            return dx * dx + dy * dy <= reach * reach && fn(it);
+        });
+    }
     forEachInRadius(pos, r, fn) {
         const x0 = this.cx(pos.x - r), x1 = this.cx(pos.x + r);
         const y0 = this.cy(pos.y - r), y1 = this.cy(pos.y + r), rSq = r * r;

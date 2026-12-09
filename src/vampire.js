@@ -581,14 +581,12 @@ function moonClaw(p, dt) {
     const t = monsterGrid.nearestShared(p.pos, MOONWOLF_RANGE);
     if (!t || !t.isAlive || t.stealthed) return;
     v.clawT = MOONWOLF_EVERY;
-    const ang = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x), cosHalf = Math.cos(MOONWOLF_ARC / 2), rSq = MOONWOLF_RANGE * MOONWOLF_RANGE;
+    const ang = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x), cosHalf = Math.cos(MOONWOLF_ARC / 2);
     const dmg = bladeDamage() * MOONWOLF_MULT;
     let total = 0;
-    monsterGrid.forEachInRadius(p.pos, MOONWOLF_RANGE, m => {
+    monsterGrid.forEachTouching(p.pos, MOONWOLF_RANGE, m => {
         if (!m.isAlive || m.stealthed) return;
-        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, dSq = dx * dx + dy * dy;
-        if (dSq > rSq) return;
-        const d = Math.sqrt(dSq) || 1;
+        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
         if ((dx * Math.cos(ang) + dy * Math.sin(ang)) / d < cosHalf && d > m.radius) return;
         m.heroBlowAt = worldTime;
         m.takeDamage(dmg); total += dmg;
@@ -654,9 +652,9 @@ function stormBat(b, dt) {
     b.stormBite -= dt;
     if (b.stormBite > 0) return;
     b.stormBite = STORM_BITE_EVERY;
-    const dmg = b.attack * STORM_MULT, rSq = STORM_HIT_RADIUS * STORM_HIT_RADIUS;
+    const dmg = b.attack * STORM_MULT;
     let hit = 0;
-    monsterGrid.forEachInRadius(b.pos, STORM_HIT_RADIUS, m => { if (m.isAlive && distanceSq(m.pos, b.pos) <= rSq) { m.takeDamage(dmg); m.lastHitByThrall = true; hit += dmg; } });
+    monsterGrid.forEachTouching(b.pos, STORM_HIT_RADIUS, m => { if (m.isAlive) { m.takeDamage(dmg); m.lastHitByThrall = true; hit += dmg; } });
     if (hit > 0) { healHero(hit * (BAT_DRAIN + blessVal('batDrain'))); if (inView(b.pos)) spawnParticles(b.pos.x, b.pos.y, VAMP_ATTACK_COLOR, 2, 40, 0.3, 2); }
 }
 // 風暴：繞著吸血鬼的幾道紫色氣旋（蝙蝠本身照常畫，氣旋讓「一圈在轉」一眼看得出來）
@@ -749,11 +747,10 @@ function heroBurst(p, radius) {
 }
 // 炸開一圈：血環擴到牠那裡才挨打（吸血也跟著那一下回）。血崩：炸死的怪原地再炸一圈，傷害一圈比一圈小
 function burstAt(center, radius, dmg) {
-    const c = { x: center.x, y: center.y }, rSq = radius * radius, leech = blessVal('bmLeech');
-    monsterGrid.forEachInRadius(c, radius, m => {
-        const dSq = distanceSq(m.pos, c);
-        if (!m.isAlive || dSq > rSq) return;
-        afterDelay(ringReach(Math.sqrt(dSq), radius, BLOOD_BURST_TIME, 1, BLOOD_BURST_RING_START), () => {
+    const c = { x: center.x, y: center.y }, leech = blessVal('bmLeech');
+    monsterGrid.forEachTouching(c, radius, m => {
+        if (!m.isAlive) return;
+        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, c)) - m.radius), radius, BLOOD_BURST_TIME, 1, BLOOD_BURST_RING_START), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (leech) healHero(dmg * leech);
@@ -847,20 +844,19 @@ function updatePools(dt) {
         if (o.t <= 0) { pools.splice(i, 1); continue; }
         if (o.tick > 0) continue;
         o.tick = BLOOD_POOL.tick;
-        const rSq = o.r * o.r;
-        monsterGrid.forEachInRadius(o, o.r, m => { if (m.isAlive && !m.flying && distanceSq(m.pos, o) <= rSq) m.takeDamage(o.dmg); });
+        monsterGrid.forEachTouching(o, o.r, m => { if (m.isAlive && !m.flying) m.takeDamage(o.dmg); });
     }
 }
 // 血霧：霧裡的怪一直被拖慢（每 tick 秒補一次、撐 hold 秒，走出霧很快就恢復）
 function updateMists(dt) {
-    const mists = vampState().mists, rSq = BAT_MIST.radius * BAT_MIST.radius;
+    const mists = vampState().mists;
     for (let i = mists.length - 1; i >= 0; i--) {
         const o = mists[i];
         o.t -= dt; o.tick -= dt;
         if (o.t <= 0) { mists.splice(i, 1); continue; }
         if (o.tick > 0) continue;
         o.tick = BAT_MIST.tick;
-        monsterGrid.forEachInRadius(o, BAT_MIST.radius, m => { if (m.isAlive && distanceSq(m.pos, o) <= rSq) m.applySlow(BAT_MIST.slow, BAT_MIST.hold); });
+        monsterGrid.forEachTouching(o, BAT_MIST.radius, m => { if (m.isAlive) m.applySlow(BAT_MIST.slow, BAT_MIST.hold); });
     }
 }
 // 傳說「不滅眷屬」：倒下的眷屬腳下升起一道夜紫色的光柱，光點往上飄，再站起來
@@ -1063,8 +1059,7 @@ class Thrall extends SummonUnit {
             hitT.lastThrall = this;
             hitT.takeDamage(dmg);
             if (a === 'burrower') {
-                const rSq = BURROWER_RADIUS * BURROWER_RADIUS;
-                monsterGrid.forEachInRadius(hitT.pos, BURROWER_RADIUS, m => { if (m !== hitT && m.isAlive && distanceSq(m.pos, hitT.pos) <= rSq) m.takeDamage(dmg * 0.6); });
+                monsterGrid.forEachTouching(hitT.pos, BURROWER_RADIUS, m => { if (m !== hitT && m.isAlive) m.takeDamage(dmg * 0.6); });
             }
             this.healFromDamage(dmg);
             const fx = getVisualEffectFromPool(SlashEffect);
@@ -1096,8 +1091,8 @@ class Thrall extends SummonUnit {
         if (bl('kinBurst')) kinBurst(this);
         // 腐屍：死了會爆
         if (this.config.arche === 'bomber') {
-            const rSq = BOMBER_RADIUS * BOMBER_RADIUS, dmg = this.attack * BOMBER_MULT;
-            monsterGrid.forEachInRadius(this.pos, BOMBER_RADIUS, m => { if (m.isAlive && distanceSq(m.pos, this.pos) <= rSq) m.takeDamage(dmg); });
+            const dmg = this.attack * BOMBER_MULT;
+            monsterGrid.forEachTouching(this.pos, BOMBER_RADIUS, m => { if (m.isAlive) m.takeDamage(dmg); });
             spawnParticles(this.pos.x, this.pos.y, '#9CCC65', 22, 130, 0.6, 3);
             addShake(3);
         }
@@ -1260,8 +1255,8 @@ function kinKill(m) {
 }
 // 殉主：眷屬倒下時炸開
 function kinBurst(s) {
-    const rSq = KIN_BURST.radius * KIN_BURST.radius, dmg = s.attack * blessVal('kinBurst');
-    monsterGrid.forEachInRadius(s.pos, KIN_BURST.radius, m => { if (m.isAlive && distanceSq(m.pos, s.pos) <= rSq) m.takeDamage(dmg); });
+    const dmg = s.attack * blessVal('kinBurst');
+    monsterGrid.forEachTouching(s.pos, KIN_BURST.radius, m => { if (m.isAlive) m.takeDamage(dmg); });
     if (inView(s.pos)) gameState.visualEffects.push(new KinBurstEffect(s.pos));
 }
 

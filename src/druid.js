@@ -519,8 +519,7 @@ function druidUpdate(dt) {
         t.life -= dt; t.tick -= dt;
         if (t.tick <= 0) {
             t.tick = RES_THORNPATCH_TICK;
-            const rSq = t.r * t.r;
-            monsterGrid.forEachInRadius(t, t.r, m => { if (m.isAlive && distanceSq(m.pos, t) <= rSq) m.takeDamage(t.dmg); });
+            monsterGrid.forEachTouching(t, t.r, m => { if (m.isAlive) m.takeDamage(t.dmg); });
         }
         if (t.life <= 0) d.patches.splice(i, 1);
     }
@@ -597,11 +596,11 @@ class SeedEffect extends TimedEffect {
         super.update(dt);
         if (this.landed || this.duration - this.life < this.flight) return;
         this.landed = true;
-        const S = DRUID.seed, rSq = this.radius * this.radius, rootTime = S.rootTime + blessVal('seedRoot'), prey = bl('wolfMark') > 0;
+        const S = DRUID.seed, rootTime = S.rootTime + blessVal('seedRoot'), prey = bl('wolfMark') > 0;
         if (this.green) druidState().greenLive--;
         let first = null;
-        monsterGrid.forEachInRadius(this.to, this.radius, m => {
-            if (!m.isAlive || distanceSq(m.pos, this.to) > rSq) return;
+        monsterGrid.forEachTouching(this.to, this.radius, m => {
+            if (!m.isAlive) return;
             m.takeDamage(this.dmg);
             if (!m.isAlive) return;
             first = first || m;
@@ -720,11 +719,11 @@ function bearSwipe(p, dt) {
     d.swipeT -= dt;
     if (d.swipeT > 0) return;
     // 化身就是德魯伊自己變成熊：拍擊不跟著波數長
-    const R = bearFormRadius(), rSq = R * R;
+    const R = bearFormRadius();
     const dmg = B.damage;
     let any = false;
-    monsterGrid.forEachInRadius(p.pos, R, m => {
-        if (!m.isAlive || distanceSq(m.pos, p.pos) > rSq) return;
+    monsterGrid.forEachTouching(p.pos, R, m => {
+        if (!m.isAlive) return;
         any = true;
         m.takeDamage(dmg);
         if (!m.isAlive) return;
@@ -1023,7 +1022,7 @@ const QUAKE_TIME = 0.55, QUAKE_EASE = 2, QUAKE_FLAT = 0.6;
 // 扁環擴到這隻怪那裡要幾秒：上下方向的怪要等環長得更大才碰到
 function quakeReach(m, c, R) {
     const dx = m.pos.x - c.x, dy = (m.pos.y - c.y) / QUAKE_FLAT;
-    return ringReach(Math.hypot(dx, dy), R, QUAKE_TIME, QUAKE_EASE);
+    return ringReach(Math.max(0, Math.hypot(dx, dy) - m.radius), R, QUAKE_TIME, QUAKE_EASE);
 }
 class BearQuakeEffect extends TimedEffect {
     constructor(pos, radius) {
@@ -1294,11 +1293,11 @@ class LeafBladeEffect extends TimedEffect {
         this.pos.x += this.dir.x * step; this.pos.y += this.dir.y * step;
         // 這一格飛過的那一段：中心離線段 halfW 以內的怪各挨一次
         const cx = (x0 + this.pos.x) / 2, cy = (y0 + this.pos.y) / 2, w = LEAF_BLADE.halfW;
-        monsterGrid.forEachInRadius({ x: cx, y: cy }, step / 2 + w, m => {
+        monsterGrid.forEachTouching({ x: cx, y: cy }, step / 2 + w, m => {
             if (!m.isAlive || m.stealthed || this.hit.has(m)) return;
             const ax = m.pos.x - x0, ay = m.pos.y - y0, along = Math.max(0, Math.min(step, ax * this.dir.x + ay * this.dir.y));
             const px = x0 + this.dir.x * along - m.pos.x, py = y0 + this.dir.y * along - m.pos.y;
-            if (px * px + py * py > w * w) return;
+            if (px * px + py * py > (w + m.radius) ** 2) return;
             this.hit.add(m);
             m.takeDamage(this.dmg);
             if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - m.imageHeight * 0.3, LEAF_GREEN, LEAF_FX.chips, 70, 0.35, 2);
@@ -1746,8 +1745,8 @@ class Beast extends SummonUnit {
         }
         if (type === 'Bear' && bl('bearHug') && t.isAlive) hugMonster(t, bearHugTime());
         if (type === 'Bear' && bl('bearSwipe')) {
-            const rSq = BEAR_CLEAVE_RADIUS * BEAR_CLEAVE_RADIUS, share = blessVal('bearSwipe');
-            monsterGrid.forEachInRadius(t.pos, BEAR_CLEAVE_RADIUS, m => { if (m !== t && m.isAlive && distanceSq(m.pos, t.pos) <= rSq) m.takeDamage(dmg * share); });
+            const share = blessVal('bearSwipe');
+            monsterGrid.forEachTouching(t.pos, BEAR_CLEAVE_RADIUS, m => { if (m !== t && m.isAlive) m.takeDamage(dmg * share); });
             if (inView(t.pos)) gameState.visualEffects.push(new BearSwipeEffect(t.pos, this.facingDirection));
         }
         if (festivalStrength('beltane') > 0 && Math.random() < 0.3) spawnParticles(t.pos.x, t.pos.y, '#FF7043', 3, 40, 0.35, 2);
@@ -1759,10 +1758,10 @@ class Beast extends SummonUnit {
             this.slamT -= 1 / this.attackSpeed;
             if (this.slamT <= 0) {
                 this.slamT = BEAR_SLAM_EVERY;
-                const rSq = BEAR_SLAM_RADIUS * BEAR_SLAM_RADIUS, c = { x: this.pos.x, y: this.pos.y }, slamDmg = dmg * BEAR_SLAM_MULT;
-                // 震波環推到牠那裡才挨打、被震飛
-                monsterGrid.forEachInRadius(this.pos, BEAR_SLAM_RADIUS, m => {
-                    if (!m.isAlive || distanceSq(m.pos, c) > rSq) return;
+                const c = { x: this.pos.x, y: this.pos.y }, slamDmg = dmg * BEAR_SLAM_MULT;
+                // 震波環推到碰到牠的身體才挨打、被震飛
+                monsterGrid.forEachTouching(c, BEAR_SLAM_RADIUS, m => {
+                    if (!m.isAlive) return;
                     afterDelay(quakeReach(m, c, BEAR_SLAM_RADIUS), () => {
                         if (!m.isAlive) return;
                         m.takeDamage(slamDmg);

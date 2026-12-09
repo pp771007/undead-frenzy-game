@@ -1249,7 +1249,7 @@ function arrowRain(p) {
     const dmg = bows.reduce((a, s) => a + s.attack, 0) * ARROW_RAIN.share;
     const c = { x: best.pos.x, y: best.pos.y };
     // 一陣弩箭先後從天上插進那一圈：圈裡的怪各分到一支（箭跟著牠落、落地才扣血），多的箭落在圈裡的空地上
-    const inside = near.filter(m => distanceSq(m.pos, c) <= rSq);
+    const inside = near.filter(m => distanceSq(m.pos, c) <= (ARROW_RAIN.radius + m.radius) ** 2);
     const drops = Math.max(ARROW_RAIN.drops, inside.length);
     for (let i = 0; i < drops; i++) {
         const m = inside[i] || null, delay = Math.random() * ARROW_RAIN.stagger;
@@ -1728,9 +1728,8 @@ function updateTars(dt) {
         t.tickT -= dt;
         if (t.tickT > 0) continue;
         t.tickT = TAR_BOLT.tick;
-        const rSq = t.r * t.r;
-        monsterGrid.forEachInRadius(t, t.r, m => {
-            if (!m.isAlive || m.flying || m.config?.flying || distanceSq(m.pos, t) > rSq) return;
+        monsterGrid.forEachTouching(t, t.r, m => {
+            if (!m.isAlive || m.flying || m.config?.flying) return;
             m.applySlow(TAR_BOLT.slow, TAR_BOLT.tick + 0.1);
             // 黏在腳上：踩在裡面的怪腳邊甩出黑色的瀝青滴
             if (inView(m.pos) && Math.random() < TAR_DRIP_CHANCE) spawnParticles(m.pos.x, m.pos.y + m.radius * 0.6, TAR_FILL, 1, 25, 0.4, 2);
@@ -1775,8 +1774,8 @@ function drawTars(ctx) {
 }
 // 爆裂箭：在 pos 炸開，圈裡的怪各挨 dmg
 function blastAt(pos, dmg) {
-    const r = blastRadius(), rSq = r * r, c = { x: pos.x, y: pos.y };
-    monsterGrid.forEachInRadius(c, r, o => { if (o.isAlive && distanceSq(o.pos, c) <= rSq) o.takeDamage(dmg); });
+    const r = blastRadius(), c = { x: pos.x, y: pos.y };
+    monsterGrid.forEachTouching(c, r, o => { if (o.isAlive) o.takeDamage(dmg); });
     if (inView(c) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new BoltBlastEffect(c, r));
 }
 // 爆裂箭的爆炸：一閃白黃的芯，外面一圈橘黃的火焰尖角往外炸開（深色描邊），幾片木屑往外飛、幾團灰煙留一下才散

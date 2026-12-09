@@ -776,10 +776,7 @@ export class SummonUnit extends GameObject {
             const splash = blessVal('cleave');
             if (splash > 0) {
                 const splashDmg = Math.round(dmg * splash);
-                const R = cleaveRadius(), rSq = R * R;
-                monsterGrid.forEachInRadius(mainTarget.pos, R, m => {
-                    if (m !== mainTarget && m.isAlive && distanceSq(mainTarget.pos, m.pos) <= rSq) m.takeDamage(splashDmg);
-                });
+                monsterGrid.forEachTouching(mainTarget.pos, cleaveRadius(), m => { if (m !== mainTarget && m.isAlive) m.takeDamage(splashDmg); });
             }
             const effect = getVisualEffectFromPool(SlashEffect);
             if (effect) {
@@ -812,8 +809,8 @@ export class SummonUnit extends GameObject {
     applySlowAura() {
         if (this.config.type !== 'Wraith') return;
         const auraDmg = this.auraDamage();
-        monsterGrid.forEachInRadius(this.pos, this.slowRadius, monster => {
-            if (monster.isAlive && distanceSq(this.pos, monster.pos) <= this.slowRadiusSq) {
+        monsterGrid.forEachTouching(this.pos, this.slowRadius, monster => {
+            if (monster.isAlive) {
                 monster.applySlow(this.slowAmount, this.config.slowDuration);
                 monster.takeDamage(auraDmg + frostBite(monster));
             }
@@ -916,9 +913,9 @@ export class SkeletonWarrior extends SummonUnit {
         this.grudgeT = (this.grudgeT ?? Math.random() * GRUDGE_BONES.tick) - deltaTime;
         if (this.grudgeT > 0) return;
         this.grudgeT += GRUDGE_BONES.tick;
-        const r = grudgeBonesRadius(), rSq = r * r, dmg = wraithAuraDamage(this.level), W = CONFIG.wraith;
-        monsterGrid.forEachInRadius(this.pos, r, m => {
-            if (!m.isAlive || distanceSq(this.pos, m.pos) > rSq) return;
+        const r = grudgeBonesRadius(), dmg = wraithAuraDamage(this.level), W = CONFIG.wraith;
+        monsterGrid.forEachTouching(this.pos, r, m => {
+            if (!m.isAlive) return;
             m.applySlow(W.slowAmountBase, W.slowDuration);
             m.takeDamage(dmg + frostBite(m));
         });
@@ -1048,13 +1045,11 @@ export class Wraith extends SummonUnit {
 
         const explosionDamage = this.explosionDamage();
         const radius = this.slowRadius;
-        const explosionRadiusSq = radius * radius;
 
-        // 爆炸圈等速擴開（ExplosionEffect），擴到牠那裡才挨打
-        monsterGrid.forEachInRadius(this.pos, radius, monster => {
-            const dSq = distanceSq(this.pos, monster.pos);
-            if (monster.isAlive && dSq <= explosionRadiusSq) {
-                afterDelay(ringReach(Math.sqrt(dSq), radius, CONFIG.visuals.explosionEffectDuration), () => { if (monster.isAlive) monster.takeDamage(explosionDamage); });
+        // 爆炸圈等速擴開（ExplosionEffect），擴到碰到牠的身體才挨打
+        monsterGrid.forEachTouching(this.pos, radius, monster => {
+            if (monster.isAlive) {
+                afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(this.pos, monster.pos)) - monster.radius), radius, CONFIG.visuals.explosionEffectDuration), () => { if (monster.isAlive) monster.takeDamage(explosionDamage); });
             }
         });
 
