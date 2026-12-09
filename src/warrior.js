@@ -234,7 +234,8 @@ const REFLECT = { mult: 5, speed: 520, range: 380, width: 12 };
 // 拒馬：刺中的怪被頂退的速度（第一層，之後每層 +knockPer）
 const BRACE = { knock: 220, knockPer: 70 };
 // 投槍：第一層每 every 秒、之後每層 ×(1 - everyStep)，朝刺不到、range 內最近的怪擲一根短槍（攻擊 × mult）
-const SPEAR_DODGE_MARGIN = 12;
+// 長槍兵、弩手看到首領的預警就退到圈外多 DODGE_MARGIN 的地方
+const DODGE_MARGIN = 12;
 const THROW = { every: 4, everyStep: 0.2, range: 200, mult: 2, speed: 420, arc: 24 };
 // 槍林（稀有）：每 every 秒陣型前方整排刺出 length 遠，傷害 = 長槍兵平均攻擊 × mult；flight：槍尖刺到最遠要幾秒
 const SPEAR_WALL = { every: 2, length: 70, mult: 1.5, flight: 0.12 };
@@ -246,6 +247,10 @@ const SPARTAN_SCALE = 1.3;
 // ---------- 弩陣：邊退邊射 ----------
 // 重弩：弩箭把怪擊退的速度（第一層，之後每層 +knockPer）
 const HEAVY_BOLT = { knock: 200, knockPer: 60 };
+// 爆裂箭：弩箭打中時在那隻怪身上炸開，半徑 radius（每張多 radiusPer）內的怪（連被打的那隻）挨弩手攻擊的 share。
+// 連被打的那隻一起算：只炸旁邊的話，單挑首領時這張卡是空的（第 16 條）
+const BLAST_BOLT = { radius: 28, radiusPer: 10, share: 0.4 };
+function blastRadius() { return BLAST_BOLT.radius + BLAST_BOLT.radiusPer * Math.max(0, bl('blastBolt') - 1); }
 function fireArrowTime() { return FIRE_ARROW.time + Math.max(0, bl('fireArrow') - 1) * BLESSINGS.fireArrow.per; }
 // 護衛射擊：離戰士這麼近的怪弩手先射；射倒時戰士回血（每層 per）
 const GUARD_SHOT_RADIUS = 80;
@@ -306,7 +311,8 @@ Object.assign(BLESSINGS, {
     // 火矢：換掉「快速裝填」（弩手攻速 +X%，docs/balance.md 第七節）。連弩多射幾支就點燃幾隻，重弩推開的怪身上還燒著
     fireArrow: { school: 'crossbow', name: '火矢', max: 6, per: 1, desc: b => bl('fireArrow') ? `每支多燒 ${b.per} 秒` : `弩箭點燃打中的怪，每支各燒 ${FIRE_ARROW.time} 秒`,
         totalDesc: () => `弩箭點燃打中的怪，每支各燒 ${fireArrowTime()} 秒` },
-    bowRange: { school: 'crossbow', name: '遠射', max: 4, per: 0.2, desc: b => `弩手射程 +${pct(b.per)}` },
+    blastBolt: { school: 'crossbow', name: '爆裂箭', max: 4, per: BLAST_BOLT.radiusPer, desc: b => bl('blastBolt') ? `炸開的範圍 +${b.per}` : `弩箭打中時炸開，炸傷一圈的怪（${pct(BLAST_BOLT.share)} 傷害）`,
+        totalDesc: () => `弩箭炸開半徑 ${blastRadius()}` },
     bowPower: { school: 'crossbow', name: '重弩', max: 4, per: HEAVY_BOLT.knockPer, desc: () => bl('bowPower') ? '弩箭把怪推得更遠' : '弩箭把怪往後推',
         totalDesc: () => '弩箭把怪往後推' },
     guardShot: { school: 'crossbow', name: '護衛射擊', max: 4, per: 0.01, desc: b => bl('guardShot') ? `射倒時多回 ${pct(b.per)} 血` : `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血`,
@@ -798,9 +804,6 @@ class Soldier extends SummonUnit {
         this.attack *= v;
         if (bl('spartans')) this.drawScale *= SPARTAN_SCALE;
         if (type === 'Shieldman') this.drawScale *= 1 + TOWER_SHIELD.scalePer * bl('towerShield');
-        if (type === 'Crossbowman') {
-            this.attackRange *= 1 + blessVal('bowRange');
-        }
         this.attackRangeSq = this.attackRange * this.attackRange;
     }
     // 燕尾箭：從打中的地方往最近的幾隻別的怪各射一支小箭（像燕子尾巴一樣散開）；附近沒有別的怪就不裂
@@ -857,9 +860,9 @@ class Soldier extends SummonUnit {
             const dSq = distanceSq(this.pos, this.target.pos);
             if (dSq > this.attackRangeSq * 0.8) { gx = this.target.pos.x; gy = this.target.pos.y; } else { gx = this.pos.x; gy = this.pos.y; }
         }
-        // 長槍兵看到首領的預警就退到圈外，炸完再刺回去：槍長搆得到，不用貼在首領腳邊硬吃。
-        // 最終首領的新星一下就把貼身的整排炸光（方陣派打最終首領 189 秒死 155 隻；盾兵有格擋，只死 18 隻）
-        if (type === 'Spearman') { const out = dangerExit(this.pos, SPEAR_DODGE_MARGIN); if (out) { gx = out.x; gy = out.y; } }
+        // 長槍兵、弩手看到首領的預警就退到圈外，炸完再回去：槍長搆得到、弩本來就是遠程，不用站在預警裡硬吃。
+        // 最終首領的新星一下就把貼身的整排炸光（方陣派打最終首領 189 秒死 155 隻；弩手 45 血，開打 4 隻、之後一直只剩 0～2 隻；盾兵有格擋，只死 18 隻）
+        if (type === 'Spearman' || ranged) { const out = dangerExit(this.pos, DODGE_MARGIN); if (out) { gx = out.x; gy = out.y; } }
         const dpx = p.pos.x - this.pos.x, dpy = p.pos.y - this.pos.y;
         if (dpx * dpx + dpy * dpy > SUMMON_TELEPORT_DIST * SUMMON_TELEPORT_DIST && !inView(this.pos)) {
             this.pos.x = this.slot.x; this.pos.y = this.slot.y; this.target = null;
@@ -1010,6 +1013,7 @@ class Soldier extends SummonUnit {
             if (bl('fireArrow')) afflictMonster(m, 'burn', this.attack * FIRE_ARROW.dps * DOT_TICK, fireArrowTime(), FIRE_ARROW.look, true);
             if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock());
         }
+        if (crossbow && bl('blastBolt')) blastAt(m.pos, this.attack * BLAST_BOLT.share);
         if (crossbow && !split && bl('swallowTail')) this.splitBolt(m);
         if (m.isAlive) return;
         if (this.config.type === 'Spearman' && bl('pikeShot')) pikeVolley();
@@ -1574,6 +1578,54 @@ class HeavyChopEffect extends TimedEffect {
         ctx.translate(x, y - 6);
         ctx.rotate(Math.PI / 2);
         drawGreatsword(ctx, -this.range * 0.55, 6);
+        ctx.restore();
+    }
+}
+// 爆裂箭：在 pos 炸開，圈裡的怪各挨 dmg
+function blastAt(pos, dmg) {
+    const r = blastRadius(), rSq = r * r, c = { x: pos.x, y: pos.y };
+    monsterGrid.forEachInRadius(c, r, o => { if (o.isAlive && distanceSq(o.pos, c) <= rSq) o.takeDamage(dmg); });
+    if (inView(c) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new BoltBlastEffect(c, r));
+}
+// 爆裂箭的爆炸：一閃白黃的芯，外面一圈橘黃的火焰尖角往外炸開（深色描邊），幾片木屑往外飛、幾團灰煙留一下才散
+const BLAST_TIME = 0.35, BLAST_SPIKES = 9, BLAST_CORE = '#FFF8E1', BLAST_FLAME = '#FFB74D', BLAST_FLAME_IN = '#FFE082', BLAST_SMOKE = 'rgba(96, 88, 80, 0.55)', BLAST_CHIP = '#8D6E63';
+class BoltBlastEffect extends TimedEffect {
+    constructor(pos, r) {
+        super(pos, BLAST_TIME);
+        this.r = r; this.rot = Math.random() * Math.PI;
+        this.chips = Array.from({ length: 5 }, () => ({ a: Math.random() * Math.PI * 2, s: randomInRange(0.7, 1.15), spin: randomInRange(-8, 8) }));
+        this.puffs = Array.from({ length: 3 }, () => ({ a: Math.random() * Math.PI * 2, d: randomInRange(0.3, 0.6) }));
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, x = this.pos.x, y = this.pos.y, r = this.r;
+        ctx.save();
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        // 煙：一直變大、慢慢淡掉
+        ctx.fillStyle = BLAST_SMOKE; ctx.globalAlpha = (1 - k) * 0.8;
+        for (const p of this.puffs) { const d = r * p.d * (0.6 + k), pr = r * (0.25 + 0.3 * k); ctx.beginPath(); ctx.arc(x + Math.cos(p.a) * d, y + Math.sin(p.a) * d * 0.7, pr, 0, Math.PI * 2); ctx.fill(); }
+        // 火焰尖角：前半段炸到全開，後半段縮回去
+        const open = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55, R = r * (0.45 + 0.55 * Math.min(1, k / 0.45));
+        if (open > 0.02) {
+            ctx.globalAlpha = 1;
+            for (const [col, lw, sc] of [[SHAPE_OUTLINE, 2.4, 1], [BLAST_FLAME, 0, 1], [BLAST_FLAME_IN, 0, 0.58]]) {
+                ctx.beginPath();
+                for (let i = 0; i < BLAST_SPIKES * 2; i++) {
+                    const a = this.rot + i / (BLAST_SPIKES * 2) * Math.PI * 2, rr = R * sc * (i % 2 ? 0.5 : 1) * (0.55 + 0.45 * open);
+                    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8);
+                }
+                ctx.closePath();
+                if (lw) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); } else { ctx.fillStyle = col; ctx.fill(); }
+            }
+        }
+        // 芯：一開始最亮
+        if (k < 0.4) { ctx.globalAlpha = 1 - k / 0.4; ctx.fillStyle = BLAST_CORE; ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2); ctx.fill(); }
+        // 木屑：箭桿炸碎往外飛
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = SHAPE_OUTLINE; ctx.fillStyle = BLAST_CHIP; ctx.lineWidth = 1;
+        for (const c of this.chips) {
+            const d = r * c.s * (0.3 + k), cx = x + Math.cos(c.a) * d, cy = y + Math.sin(c.a) * d * 0.8;
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(c.a + c.spin * k);
+            ctx.beginPath(); ctx.rect(-3.5, -1.1, 7, 2.2); ctx.fill(); ctx.stroke(); ctx.restore();
+        }
         ctx.restore();
     }
 }
