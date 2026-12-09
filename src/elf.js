@@ -133,12 +133,9 @@ const MOON = { radius: 72, follow: 0.5, apart: 14, tick: 0.25, burn: 8, spearEve
 const MOON_RETURN = { per: 1, flash: 0.35, size: 13 };
 // 滿月：每 every 秒滿月 time 秒（每張多 timePer），圈大 scale 倍、灼燒 ×mult
 const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5 };
-// 潮汐：站在圈裡每 every 秒湧出一道浪，圈裡每一隻挨 damage、往外推（初速 push，之後每張 +pushPer）。
-// 只推不打的話單挑首領是空卡（首領不吃擊退，第 16 條「只有控制的卡要另有作用」）；傷害跟月光矛一樣是月光自己的固定數字。
-// 卡面不寫推開幾格：怪被推的同時還在往主角走，實際退多遠看怪的走速，寫一個距離就是程式沒發生的數字（第 11 條）
-// 潮汐：湧浪把圈裡的怪推到圈外 out 格。推開是疊在怪走路上的（monsters.js 的 knockVel），推的距離只有幾十格的話，
-// 怪邊被推邊往主角走、淨退接近 0（第十次審查：推力 240 只推 30 格，最快的怪半秒就走回來），所以推的距離直接算到圈外。
-// 升級縮短湧浪間隔（everyPer 秒一張）
+// 潮汐：站在圈裡每 every 秒湧出一道浪（每多一張間隔少 everyPer 秒），圈裡每一隻挨 damage、被推到圈外 out 格。
+// 推的距離要算到圈外：擊退是疊在怪走路上的（monsters.js 的 knockVel），只推幾十格的話怪邊被推邊往主角走、淨退接近 0，看不出推開。
+// 只推不打的話單挑首領是空卡（首領不吃擊退，第 16 條「只有控制的卡要另有作用」）；傷害跟月光矛一樣是月光自己的固定數字
 const TIDE = { every: 4, everyPer: 0.5, out: 60, damage: 60, time: 0.5 };
 function tideEvery() { return TIDE.every - TIDE.everyPer * Math.max(0, bl('tide') - 1); }
 // 星落：站在圈裡時每秒落幾顆星（星落張數），落在圈裡的怪身上（圈裡沒怪就圈外最近的），炸開 r，月光矛的 mult 倍
@@ -299,7 +296,7 @@ function newElfState() {
     return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, lastX: null, lastY: null, mx: 1, my: 0, windN: 0, galeT: 0, lureCd: 0,
         rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, pitCd: 0, nestCd: 0,
         traps: [], cones: [], thorns: [], pits: [], nestBows: [], sinks: [], nets: [], caltrops: [],
-        moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, tides: [], starAcc: 0, moonT: 0, beams: [], shines: [],
+        moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, starAcc: 0, moonT: 0, beams: [], shines: [],
         stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
