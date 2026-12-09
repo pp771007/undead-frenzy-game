@@ -335,9 +335,8 @@ function updateLingerAuras(dt) {
         }
         if ((a.t -= dt) > 0) continue;
         a.t += LINGER_AURA.tick;
-        const rSq = a.r * a.r;
-        monsterGrid.forEachInRadius(a.pos, a.r, m => {
-            if (!m.isAlive || distanceSq(a.pos, m.pos) > rSq) return;
+        monsterGrid.forEachTouching(a.pos, a.r, m => {
+            if (!m.isAlive) return;
             m.applySlow(a.slow, a.slowTime);
             m.takeDamage(a.dmg + frostBite(m));
         });
@@ -464,9 +463,8 @@ function drawWraithChains(ctx) {
 }
 // 魂震：身邊的小怪直接震碎（精英、首領不算小怪，不受影響）。用震碎不用固定傷害：經驗流派每個職業都拿得到，各職業的傷害數字差很多
 export function soulShock(pos) {
-    const rSq = SOUL_SHOCK_RADIUS * SOUL_SHOCK_RADIUS;
-    monsterGrid.forEachInRadius(pos, SOUL_SHOCK_RADIUS, m => {
-        if (!m.isAlive || m.isBoss || m.isElite || distanceSq(m.pos, pos) > rSq) return false;
+    monsterGrid.forEachTouching(pos, SOUL_SHOCK_RADIUS, m => {
+        if (!m.isAlive || m.isBoss || m.isElite) return false;
         m.currentHealth = 0;
         m.die();
         return false;
@@ -491,9 +489,9 @@ function drawBoneTaunts(ctx) {
 }
 // 怨嚎：光環裡的怪往外推（首領不吃擊退，見 bosses.js），畫出三道波浪狀的聲波從怨靈往外擴到光環邊緣
 export function wraithWail(w) {
-    const R = w.slowRadius, rSq = R * R, W = WRAITH_WAIL;
-    monsterGrid.forEachInRadius(w.pos, R, m => {
-        if (!m.isAlive || distanceSq(m.pos, w.pos) > rSq) return;
+    const R = w.slowRadius, W = WRAITH_WAIL;
+    monsterGrid.forEachTouching(w.pos, R, m => {
+        if (!m.isAlive) return;
         const layers = frostLayers(m);
         m.takeDamage(W.base + layers * W.perFrost);
         // 霜被震碎：冰屑跟著霜的厚度噴
@@ -805,9 +803,8 @@ export function drawNovaRange(ctx) {
 export function wailingNova(dmg) {
     for (const w of gameState.summons) {
         if (!w.isAlive || !(w instanceof Wraith)) continue;
-        monsterGrid.forEachInRadius(w.pos, w.slowRadius, m => {
-            const dSq = distanceSq(m.pos, w.pos);
-            if (m.isAlive && dSq <= w.slowRadiusSq) afterDelay(novaRingReach(Math.sqrt(dSq), w.slowRadius), () => { if (m.isAlive) m.takeDamage(dmg); });
+        monsterGrid.forEachTouching(w.pos, w.slowRadius, m => {
+            if (m.isAlive) afterDelay(novaRingReach(Math.max(0, Math.sqrt(distanceSq(m.pos, w.pos)) - m.radius), w.slowRadius), () => { if (m.isAlive) m.takeDamage(dmg); });
         });
         if (inView(w.pos)) gameState.visualEffects.push(new NovaEffect(w.pos, w.slowRadius, PULSE_EFFECT_COLORS));
     }
@@ -909,11 +906,9 @@ export class Projectile {
     }
 
     explodeAt(hit) {
-        const R = eyeBlastRadius(), rSq = R * R;
+        const R = eyeBlastRadius();
         const dmg = Math.round(this.damage * EYE_BLAST.share);
-        monsterGrid.forEachInRadius(hit.pos, R, m => {
-            if (m.isAlive && distanceSq(hit.pos, m.pos) <= rSq) m.takeDamage(dmg);
-        });
+        monsterGrid.forEachTouching(hit.pos, R, m => { if (m.isAlive) m.takeDamage(dmg); });
         spawnParticles(hit.pos.x, hit.pos.y, this.color, 4, 70, 0.3, 2);
         if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(hit.pos, R));
     }

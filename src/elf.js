@@ -502,8 +502,8 @@ function fireArrow(x, y, target, run) {
 }
 // 疾風箭炸開：幾道青色風刃繞著中心掃一圈，外面一圈風環；圈裡的怪（連被射中的那隻）各挨一次
 function windBurst(m, dmg) {
-    const W = WIND_ARROW, R = windBurstR(), x = m.pos.x, y = m.pos.y, rSq = R * R;
-    monsterGrid.forEachInRadius(m.pos, R, o => { if (o.isAlive && distanceSq(o.pos, m.pos) <= rSq) o.takeDamage(dmg * W.burstShare); });
+    const W = WIND_ARROW, R = windBurstR(), x = m.pos.x, y = m.pos.y;
+    monsterGrid.forEachTouching(m.pos, R, o => { if (o.isAlive) o.takeDamage(dmg * W.burstShare); });
     const a0 = Math.random() * Math.PI * 2;
     for (let i = 0; i < W.blades; i++) addWorldFx({ kind: 'slash', x, y, r: R * 0.7, a: a0 + i * Math.PI * 2 / W.blades, arc: W.bladeArc, width: W.bladeW, color: W.color, life: W.life });
     addWorldFx({ kind: 'ring', x, y, r0: R * 0.2, r1: R, width: 5, color: W.color, life: W.life });
@@ -850,8 +850,8 @@ function updateCones(dt) {
         if (c.target.isAlive) { c.x = c.target.pos.x + c.ox; c.y = c.target.pos.y + c.oy; }
         if (c.t < PINECONE.flight) continue;
         e.cones.splice(i, 1);
-        const r = PINECONE.radius, rSq = r * r, dmg = PINECONE.damage;
-        monsterGrid.forEachInRadius(c, r, m => { if (m.isAlive && distanceSq(m.pos, c) <= rSq) m.takeDamage(dmg); });
+        const r = PINECONE.radius, dmg = PINECONE.damage;
+        monsterGrid.forEachTouching(c, r, m => { if (m.isAlive) m.takeDamage(dmg); });
         gameState.visualEffects.push(new ConeBurstEffect(c, r));
         addShake(2);
         trapFired(c);
@@ -874,9 +874,9 @@ function updateThorns(dt) {
         t.tickT -= dt;
         if (t.tickT > 0) continue;
         t.tickT = THORN.tick;
-        const rSq = t.r * t.r, dmg = THORN.damage;
-        monsterGrid.forEachInRadius(t, t.r, m => {
-            if (!m.isAlive || isFlying(m) || distanceSq(m.pos, t) > rSq) return;
+        const dmg = THORN.damage;
+        monsterGrid.forEachTouching(t, t.r, m => {
+            if (!m.isAlive || isFlying(m)) return;
             m.takeDamage(dmg);
             if (m.isAlive) m.applySlow(THORN.slow, THORN.tick + 0.1);
             if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y + 6, THORN_LEAF, 1, 30, 0.3, 2);
@@ -900,9 +900,8 @@ function updatePits(dt) {
         if (pit.seal > 0) { pit.seal -= dt; if (pit.seal <= 0) e.pits.splice(i, 1); continue; }
         pit.life -= dt;
         if (pit.life <= 0 || pit.left <= 0) { pit.seal = PIT.seal; spawnParticles(pit.x, pit.y, PIT_DIRT, 8, 50, 0.4, 3); continue; }
-        const rSq = pit.r * pit.r;
-        monsterGrid.forEachInRadius(pit, pit.r, m => {
-            if (pit.left <= 0 || !m.isAlive || m.stealthed || isFlying(m) || m instanceof BossMonster || m.isElite || distanceSq(m.pos, pit) > rSq) return;
+        monsterGrid.forEachTouching(pit, pit.r, m => {
+            if (pit.left <= 0 || !m.isAlive || m.stealthed || isFlying(m) || m instanceof BossMonster || m.isElite) return;
             pit.left--;
             if (inView(m.pos) && m.image) e.sinks.push({ m, sprite: m.getCachedSprite ? m.getCachedSprite(m.facingDirection < 0) : m.image, w: m.imageWidth, h: m.imageHeight, px: pit.x, py: pit.y, x0: m.pos.x, y0: m.pos.y, life: PIT.sink });
             // 掉下去就倒（照常掉經驗）
@@ -978,9 +977,9 @@ function updateMoons(dt, p) {
     introduceOnce('moonlight', '月光', '站在月光圈裡：圈裡的怪被灼燒，月光矛往外射', MOON_SILVER, 'moonlight');
     if ((e.burnT -= dt) <= 0) {
         e.burnT = MOON.tick;
-        const dmg = MOON.burn, rSq = R * R;
-        for (const o of inside) monsterGrid.forEachInRadius(o, R, m => {
-            if (!m.isAlive || distanceSq(m.pos, o) > rSq) return;
+        const dmg = MOON.burn;
+        for (const o of inside) monsterGrid.forEachTouching(o, R, m => {
+            if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (Math.random() < MOON_MOTE_CHANCE && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, MOON_SILVER, 1, 25, 0.5, 2);
         });
@@ -1016,9 +1015,9 @@ function moonBurst(pos, n) {
     for (let i = 0; i < n; i++) gameState.visualEffects.push(new MoonSpear(pos.x, pos.y, a0 + i * Math.PI * 2 / n, dmg));
 }
 function tideWave(o, R) {
-    const rSq = R * R, f = CONFIG.nova.knockbackFriction;
-    monsterGrid.forEachInRadius(o, R, m => {
-        if (!m.isAlive || distanceSq(m.pos, o) > rSq) return;
+    const f = CONFIG.nova.knockbackFriction;
+    monsterGrid.forEachTouching(o, R, m => {
+        if (!m.isAlive) return;
         m.takeDamage(TIDE.damage);
         if (!m.isAlive) return;
         // 擊退初速 v 每秒乘 (1 - f·dt) 衰減，總共推開 v / f 格：要推到圈外 out 格，初速就是距離 × f
@@ -1037,8 +1036,8 @@ function dropStar(o, R) {
     const dmg = MOON.spear * STARFALL.mult;
     gameState.visualEffects.push(new StarfallEffect(t));
     afterDelay(STAR_FALL.time, () => {
-        const c = t.isAlive ? { x: t.pos.x, y: t.pos.y } : t.pos, sSq = STARFALL.r * STARFALL.r;
-        monsterGrid.forEachInRadius(c, STARFALL.r, m => { if (m.isAlive && distanceSq(m.pos, c) <= sSq) m.takeDamage(dmg); });
+        const c = t.isAlive ? { x: t.pos.x, y: t.pos.y } : t.pos;
+        monsterGrid.forEachTouching(c, STARFALL.r, m => { if (m.isAlive) m.takeDamage(dmg); });
         gameState.visualEffects.push(new StarBurstEffect(c));
     });
 }
@@ -1503,9 +1502,8 @@ class HawkGustEffect extends TimedEffect {
 
 // ---------- 傳說「獵人之網」：捕獸夾夾住時撒出一張網 ----------
 function castNet(c, r) {
-    const rSq = r * r;
-    monsterGrid.forEachInRadius(c, r, m => {
-        if (!m.isAlive || distanceSq(m.pos, c) > rSq) return;
+    monsterGrid.forEachTouching(c, r, m => {
+        if (!m.isAlive) return;
         m.applySlow(1, NET_TIME);
     });
     elfState().nets.push({ x: c.x, y: c.y, r, life: NET_TIME, spin: Math.random() * Math.PI });
@@ -1561,8 +1559,7 @@ function updateFoxfires(dt) {
         if (f.target) {
             const dx = f.target.pos.x - f.x, dy = f.target.pos.y - f.y, d = Math.hypot(dx, dy) || 1;
             if (d <= f.target.radius + 6) {
-                const rSq = FOXFIRE_RADIUS * FOXFIRE_RADIUS;
-                monsterGrid.forEachInRadius(f, FOXFIRE_RADIUS, m => { if (m.isAlive && distanceSq(m.pos, f) <= rSq) m.takeDamage(f.dmg); });
+                monsterGrid.forEachTouching(f, FOXFIRE_RADIUS, m => { if (m.isAlive) m.takeDamage(f.dmg); });
                 if (inView(f)) { spawnParticles(f.x, f.y, FOXFIRE_COLOR, 10, 90, 0.4, 3); spawnParticles(f.x, f.y, FOXFIRE_CORE, 5, 50, 0.3, 2); }
                 e.foxfires.splice(i, 1);
                 continue;
@@ -1743,7 +1740,7 @@ function updateTornados(e, p, dt) {
         w.tick -= dt;
         const cut = w.tick <= 0;
         if (cut) w.tick += T.tick;
-        monsterGrid.forEachInRadius(w, T.r, m => {
+        monsterGrid.forEachTouching(w, T.r, m => {
             if (!m.isAlive) return;
             if (cut) m.takeDamage(w.dmg);
             if (!m.isAlive) return;

@@ -19,10 +19,7 @@ import { NOVA_FUSE_START, novaFuseProgress } from './necro-skills.js';
 // 傳說「骸骨爆裂」：骷髏陣亡時炸一圈
 export function boneBurst(s) {
     const dmg = s.attack * BLESSINGS.boneBurst.per;
-    const rSq = BONE_BURST_RADIUS * BONE_BURST_RADIUS;
-    monsterGrid.forEachInRadius(s.pos, BONE_BURST_RADIUS, m => {
-        if (m.isAlive && distanceSq(s.pos, m.pos) <= rSq) m.takeDamage(dmg);
-    });
+    monsterGrid.forEachTouching(s.pos, BONE_BURST_RADIUS, m => { if (m.isAlive) m.takeDamage(dmg); });
     spawnParticles(s.pos.x, s.pos.y, '#FFE0B2', 8, 140, 0.35, 3);
     Sfx.play('explode');
 }
@@ -81,12 +78,11 @@ export function updateBonePiles(deltaTime) {
 }
 function explodeBonePile(e) {
     // 屍爆第 1 級是學會，之後每級加傷害
-    const R = BONE_PILE.radius, rSq = R * R, dmg = getNovaDamage() * BONE_PILE.dmgMult * (1 + BLESSINGS.corpseBlast.per) ** Math.max(0, bl('corpseBlast') - 1);
-    // 圈擴到牠那裡才挨打（worldFx 的 ring：r0 → r1、二次方減速）
-    monsterGrid.forEachInRadius(e, R, m => {
-        const dSq = distanceSq(m.pos, e);
-        if (!m.isAlive || dSq > rSq) return;
-        afterDelay(ringReach(Math.sqrt(dSq), R, BONE_BLAST_RING_LIFE, WORLD_FX_RING_EASE, BONE_BLAST_RING_R0 / R, BONE_BLAST_RING_GROW), () => {
+    const R = BONE_PILE.radius, dmg = getNovaDamage() * BONE_PILE.dmgMult * (1 + BLESSINGS.corpseBlast.per) ** Math.max(0, bl('corpseBlast') - 1);
+    // 圈擴到碰到牠的身體才挨打（worldFx 的 ring：r0 → r1、二次方減速）
+    monsterGrid.forEachTouching(e, R, m => {
+        if (!m.isAlive) return;
+        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, e)) - m.radius), R, BONE_BLAST_RING_LIFE, WORLD_FX_RING_EASE, BONE_BLAST_RING_R0 / R, BONE_BLAST_RING_GROW), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
         });

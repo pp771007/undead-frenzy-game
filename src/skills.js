@@ -333,13 +333,12 @@ function novaBlast() {
     const p = gameState.player;
     if (!p || !p.isAlive) return;
     const dmg = getNovaDamage();
-    const radius = novaRadius(), rSq = radius * radius;
+    const radius = novaRadius();
     let novaKills = 0;
-    // 圈擴到牠那裡才挨打（見 ringReach）
-    monsterGrid.forEachInRadius(p.pos, radius, m => {
-        const dSq = distanceSq(m.pos, p.pos);
-        if (!m.isAlive || dSq > rSq) return;
-        afterDelay(ringReach(Math.sqrt(dSq), radius, NOVA_BLAST_TIME, NOVA_BLAST_EASE), () => {
+    // 圈擴到碰到牠的身體才挨打（見 ringReach）
+    monsterGrid.forEachTouching(p.pos, radius, m => {
+        if (!m.isAlive) return;
+        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius), radius, NOVA_BLAST_TIME, NOVA_BLAST_EASE), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (m.isAlive) return;

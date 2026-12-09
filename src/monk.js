@@ -497,8 +497,8 @@ function fistHit(f) {
     if (m.isAlive && f.kind === 'hero' && bl('pressurePoint')) pressPoint(m);
     // 崩拳：震開一圈
     if (f.kind === 'hero' && bl('heavyFist')) {
-        const r = heavyFistRadius(), rSq = r * r;
-        monsterGrid.forEachInRadius(m.pos, r, o => { if (o.isAlive && distanceSq(o.pos, m.pos) <= rSq) o.takeDamage(f.dmg * HEAVY_FIST.share); });
+        const r = heavyFistRadius();
+        monsterGrid.forEachTouching(m.pos, r, o => { if (o.isAlive) o.takeDamage(f.dmg * HEAVY_FIST.share); });
         gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;
@@ -879,9 +879,9 @@ function updateArhats(dt) {
     k.arhatT -= dt; k.arhatTick -= dt;
     if (k.arhatTick <= 0) {
         k.arhatTick = MONK.arhats.tick;
-        const A = MONK.arhats, c = k.arhatPos, rSq = A.radius * A.radius;
+        const A = MONK.arhats, c = k.arhatPos;
         const inArray = [];
-        monsterGrid.forEachInRadius(c, A.radius, m => { if (m.isAlive && distanceSq(m.pos, c) <= rSq) inArray.push(m); });
+        monsterGrid.forEachTouching(c, A.radius, m => { if (m.isAlive) inArray.push(m); });
         const crowd = arhatCrowdMult(inArray);
         k.arhatCrowd = crowd;
         const dmg = A.damage * comboMult() * crowd;
@@ -973,9 +973,9 @@ function qiSwirl(dt, p) {
     k.swirlT -= dt;
     if (k.swirlT > 0) return;
     k.swirlT = QI_SWIRL.every;
-    const r = QI_SWIRL.radius, rSq = r * r, dmg = qiDamage() * comboMult() * QI_SWIRL.share;
-    monsterGrid.forEachInRadius(p.pos, r, m => {
-        if (!m.isAlive || distanceSq(m.pos, p.pos) > rSq) return;
+    const r = QI_SWIRL.radius, dmg = qiDamage() * comboMult() * QI_SWIRL.share;
+    monsterGrid.forEachTouching(p.pos, r, m => {
+        if (!m.isAlive) return;
         m.takeDamage(dmg);
         if (!m.isAlive) return;
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
@@ -2351,9 +2351,8 @@ function updateQiWaves(dt) {
         if (!q.back && q.dist >= q.len) {
             if (bl('qiBurst')) {
                 const burstDmg = q.dmg * QI_BURST_SHARE;
-                monsterGrid.forEachInRadius(q, QI_BURST_RADIUS, m => {
-                    const dSq = distanceSq(m.pos, q);
-                    if (m.isAlive && dSq <= QI_BURST_RADIUS * QI_BURST_RADIUS) afterDelay(ringReach(Math.sqrt(dSq), QI_BURST_RADIUS, QI_BURST_TIME, QI_BURST_EASE), () => { if (m.isAlive) m.takeDamage(burstDmg); });
+                monsterGrid.forEachTouching(q, QI_BURST_RADIUS, m => {
+                    if (m.isAlive) afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, q)) - m.radius), QI_BURST_RADIUS, QI_BURST_TIME, QI_BURST_EASE), () => { if (m.isAlive) m.takeDamage(burstDmg); });
                 });
                 gameState.visualEffects.push(new QiBurstEffect({ x: q.x, y: q.y }, QI_BURST_RADIUS, Math.atan2(q.uy, q.ux)));
             }
@@ -2415,14 +2414,13 @@ class QiTurnEffect extends TimedEffect {
 // ---------- 傳說「金剛怒目」：連擊被打斷時炸開 ----------
 function vajraBlast(combo) {
     const p = gameState.player;
-    const r = Math.min(VAJRA_RADIUS_MAX, VAJRA_RADIUS + combo * VAJRA_RADIUS_PER), rSq = r * r;
+    const r = Math.min(VAJRA_RADIUS_MAX, VAJRA_RADIUS + combo * VAJRA_RADIUS_PER);
     const dmg = fistDamage() * comboMult() * VAJRA_SHARE;
     const cx = p.pos.x, cy = p.pos.y;
-    // 震波環推到牠那裡才挨打、被震開
-    monsterGrid.forEachInRadius(p.pos, r, m => {
-        const dSq = distanceSq(m.pos, p.pos);
-        if (!m.isAlive || dSq > rSq) return;
-        afterDelay(ringReach(Math.sqrt(dSq), r, VAJRA_BLAST_TIME, VAJRA_BLAST_EASE), () => {
+    // 震波環推到碰到牠的身體才挨打、被震開
+    monsterGrid.forEachTouching(p.pos, r, m => {
+        if (!m.isAlive) return;
+        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius), r, VAJRA_BLAST_TIME, VAJRA_BLAST_EASE), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (m.isAlive) { const d = normalizeVector({ x: m.pos.x - cx, y: m.pos.y - cy }); m.knockVel = { x: d.x * VAJRA_KNOCK, y: d.y * VAJRA_KNOCK }; }
