@@ -279,9 +279,12 @@ export const ICON_BODIES = {
         + `<path d="M30 6 A30 30 0 0 1 30 60 A22 26 0 0 0 30 6 Z" fill="#b0bec5" stroke-width="2.6"/>`
         + `<path d="M31 9 A27 27 0 0 1 31 57" fill="none" stroke="#eceff1" stroke-width="2.4"/>`
         + duoStroke('M24 14 A22 22 0 0 1 24 52', '#eceff1', 1.4),
-    // 長槍方陣
-    wallSpikes: `${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<path d="M${(32 + Math.cos(a - 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a - 0.2) * 20).toFixed(1)} L${(32 + Math.cos(a) * 30).toFixed(1)} ${(32 + Math.sin(a) * 30).toFixed(1)} L${(32 + Math.cos(a + 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a + 0.2) * 20).toFixed(1)} Z" fill="#cfd8dc" stroke-width="2.5"/>`; }).join('')}
-        <circle cx="32" cy="32" r="20" fill="#78909c"/><circle cx="32" cy="32" r="7" fill="#42a5f5" stroke-width="2.5"/>`,
+    // 盾震：左邊一面方盾砸在地上，地面裂開一道透金光的裂縫往右延伸，裂縫上碎石往上噴、盾底一圈震波
+    shieldQuake: `<path d="M3 52 L61 52" stroke="#8d6e63" stroke-width="3"/>`
+        + duoStroke('M22 52 L29 47 L35 54 L42 47 L49 53 L58 48', '#ffd54f', 2.2)
+        + `<path d="M33 40 L38 35 L43 38 L41 44 L35 45 Z" fill="#8d6e63" stroke-width="2"/><path d="M46 31 L50 28 L54 31 L52 35 L47 35 Z" fill="#a1887f" stroke-width="2"/>`
+        + `<path d="M55 41 L58 38 L61 41 L59 44 Z" fill="#8d6e63" stroke-width="1.8"/>`
+        + duoStroke('M6 56 Q16 46 26 56', '#d7ccc8', 2) + scutumAt(16, 34, 1.0),
     // 護主：一面方盾從右下劃過來，擋在金冠戰士面前，撲過來的小怪撞在盾上迸出火星
     wallGuard: duoStroke('M62 60 C56 58 50 54 46 48', '#cfd8dc', 3) + duoStroke('M60 50 C56 48 52 46 50 42', '#cfd8dc', 2.5)
         + legionHelmAt(16, 47, 0.62) + `<path d="M7.3 40.8 C6 34.6 12.3 30.9 16 30.9 C19.7 30.9 26 34.6 24.7 40.8 C21 37.7 11 37.7 7.3 40.8 Z" fill="#ffd54f" stroke-width="2.5"/>`
