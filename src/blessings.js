@@ -297,7 +297,7 @@ export function summonEvery(type, n) {
 // 亂選拿最多的那一派約 9 張。36 張跟 30 張專心拿到的一樣多，只是更拿不滿
 export const SCHOOL_KINDS = 6, SCHOOL_SLOTS = 30;
 // 還沒轉成 6 種 30 張的職業照舊 5 種 20 張：每派加一種新卡、舊卡各加一級要逐張設計，一個職業一個職業轉，全部轉完拿掉這份
-const OLD_SCHOOL_SHAPE = { kinds: 5, slots: 20, classes: ['necro', 'warrior', 'druid', 'vampire', 'elf', 'rogue'] };
+const OLD_SCHOOL_SHAPE = { kinds: 5, slots: 20, classes: ['necro', 'warrior', 'druid', 'elf', 'rogue'] };
 export function schoolShape(cls) { return OLD_SCHOOL_SHAPE.classes.includes(cls) ? OLD_SCHOOL_SHAPE : { kinds: SCHOOL_KINDS, slots: SCHOOL_SLOTS }; }
 export function checkSchoolSlots() {
     for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);
