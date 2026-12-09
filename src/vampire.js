@@ -123,9 +123,9 @@ const BLOOD_SURGE_CD = 0.6;
 // 眷屬：饗宴（打倒怪你回幾成血）、嗜血（打倒怪自己回幾成血）、殉主（倒下時炸開，傷害是攻擊的幾倍、範圍）
 const KIN_FEAST = 0.004, KIN_THIRST = 0.25, KIN_BURST = { mult: 1.5, radius: 55 };
 const THIRST_COLOR = '#A5D6A7';
-// 蝙蝠：超音波（每咬幾口尖叫一聲、暈多遠、暈幾秒、每張多幾秒）、血霧（倒下時化成的霧多大、慢多少、留幾秒、每張多幾秒）、
+// 蝙蝠：超音波（每咬 every 口尖叫一聲，每張少咬 per 口（4 張是 3 口）；radius 內每一隻挨那隻蝙蝠一口的 mult 倍，咬的那隻也算 —— 單挑首領時才不是空卡）、血霧（倒下時化成的霧多大、慢多少、留幾秒、每張多幾秒）、
 // 分裂（傳說：每咬幾口分出一隻、小蝙蝠活幾秒）、血線（咬一口畫一道線回到你身上的機率：四五十隻一起畫會糊成一片）
-const BAT_SONIC = { every: 6, radius: 45, time: 0.3, per: 0.15 };
+const BAT_SONIC = { every: 6, per: 1, radius: 45, mult: 1, spark: '#EDE7F6' };
 const BAT_MIST = { radius: 38, slow: 0.35, time: 1, per: 0.75, tick: 0.1, hold: 0.25 };
 const BAT_SPLIT = { every: 8, life: 8, scale: 0.72 };
 const BAT_THREAD_CHANCE = 0.2;
@@ -192,8 +192,8 @@ Object.assign(BLESSINGS, {
     batCarry: { school: 'bats', name: '叼走', max: 4, per: BAT_CARRY.per, desc: b => bl('batCarry') ? `叼走要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_CARRY.every} 口把小怪叼起來，丟到離你遠一點的地方`,
         totalDesc: () => `蝙蝠每咬 ${batCarryEvery()} 口把小怪叼起來，丟到離你遠一點的地方` },
     batSonic: { school: 'bats', name: '超音波', max: 4, per: BAT_SONIC.per,
-        desc: b => bl('batSonic') ? `暈的時間多 ${b.per} 秒` : `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，身邊的怪暈 ${BAT_SONIC.time} 秒`,
-        totalDesc: () => `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，身邊的怪暈 ${batSonicTime().toFixed(2)} 秒` },
+        desc: b => bl('batSonic') ? `尖叫要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，震傷身邊的怪`,
+        totalDesc: () => `蝙蝠每咬 ${batSonicEvery()} 口尖叫一聲，身邊的怪各挨一口` },
     batMist: { school: 'bats', name: '血霧', max: 4, per: BAT_MIST.per,
         desc: b => bl('batMist') ? `血霧多留 ${b.per} 秒` : `蝙蝠倒下時化成一團血霧 ${BAT_MIST.time} 秒，霧裡的怪慢 ${pct(BAT_MIST.slow)}`,
         totalDesc: () => `蝙蝠倒下時化成一團血霧 ${batMistTime()} 秒` },
@@ -224,7 +224,7 @@ Object.assign(BLESSINGS, {
     wolfEmbrace: { school: DUO_SCHOOL, duo: ['night', 'kin'], name: '狼群初擁', legendary: true, max: 1, per: 1, desc: () => '入夜時，你親手打倒的怪一定轉化成眷屬' },
 });
 function bloodPoolTime() { return BLOOD_POOL.time + BLOOD_POOL.per * Math.max(0, bl('bmPool') - 1); }
-function batSonicTime() { return BAT_SONIC.time + BAT_SONIC.per * Math.max(0, bl('batSonic') - 1); }
+function batSonicEvery() { return BAT_SONIC.every - BAT_SONIC.per * Math.max(0, bl('batSonic') - 1); }
 function batMistTime() { return BAT_MIST.time + BAT_MIST.per * Math.max(0, bl('batMist') - 1); }
 function nightHowlTime() { return NIGHT_HOWL.time + NIGHT_HOWL.per * Math.max(0, bl('nightHowl') - 1); }
 const VAMP_ACHV = { horde: 80, kinds: 8 };
@@ -1172,7 +1172,7 @@ class BloodBat extends SummonUnit {
         this.attackCooldown = 1 / this.attackSpeed;
         if (Math.random() < 0.25) spawnParticles(t.pos.x, t.pos.y, VAMP_ATTACK_COLOR, 2, 40, 0.3, 2);
         this.bites++;
-        if (bl('batSonic') && this.bites % BAT_SONIC.every === 0) batSonic(this);
+        if (bl('batSonic') && this.bites % batSonicEvery() === 0) batSonic(this);
         if (bl('batCarry') && this.bites % batCarryEvery() === 0 && t.isAlive && !(t instanceof BossMonster) && !t.isElite) this.startCarry(t);
         // 叼著怪的那一口不衝：口數留著，下一口再衝
         if (bl('batDive') && ++this.diveBites >= batDiveEvery() && !this.carry) this.startDive(t);
@@ -1198,10 +1198,14 @@ function splitBat(b) {
     gameState.summons.push(s);
     if (inView(b.pos)) spawnParticles(b.pos.x, b.pos.y, '#D1C4E9', 6, 50, 0.35, 2);
 }
-// 超音波：蝙蝠尖叫一聲，身邊的怪暈住（首領不吃控制，跳「免疫」）
+// 超音波：蝙蝠尖叫一聲，身邊每一隻怪被音波震傷
 function batSonic(b) {
-    const rSq = BAT_SONIC.radius * BAT_SONIC.radius, t = batSonicTime();
-    monsterGrid.forEachInRadius(b.pos, BAT_SONIC.radius, m => { if (m.isAlive && distanceSq(m.pos, b.pos) <= rSq) m.stun(t); });
+    const R = BAT_SONIC.radius, dmg = b.attack * BAT_SONIC.mult, see = inView(b.pos);
+    monsterGrid.forEachInRadius(b.pos, R + MONSTER_REACH, m => {
+        if (!m.isAlive || distanceSq(m.pos, b.pos) > (R + m.radius) ** 2) return;
+        m.takeDamage(dmg);
+        if (see) spawnParticles(m.pos.x, m.pos.y, BAT_SONIC.spark, 2, 50, 0.25, 2);
+    });
     if (inView(b.pos)) gameState.visualEffects.push(new SonicEffect(b.pos, b.facingDirection));
 }
 // 血線：咬下去的血順著一道細細的紫線流回主角
