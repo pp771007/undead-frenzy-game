@@ -777,10 +777,10 @@ export const ICON_BODIES = {
     imageDash: monkAt(10, 48, 1.1) + duoStroke('M62 4 C60 16 54 24 46 26 M62 22 C58 30 52 34 44 34', '#c5e1a5', 2.5)
         + `<g transform="translate(32 28) rotate(-20) scale(1.5)"><path d="M-14 0 C-8 -5 4 -5 10 -2 L20 -9 L15 0 L20 9 L10 2 C4 5 -8 5 -14 0 Z" fill="#c5e1a5" stroke-width="2"/>`
         + `<path d="M-3 -2 L4 -18 L11 -3 Z M-3 2 L3 15 L10 3 Z" fill="#9ccc65" stroke-width="1.8"/><path d="M-14 0 C-10 1 -6 2 -2 2" stroke="#f1f8e9" stroke-width="1.4"/><circle cx="-9" cy="-1" r="1.3" fill="${ICON_OUTLINE}" stroke="none"/></g>`,
-    // 迷蹤：竹青殘影被一圈虛線圍著，兩邊的小怪都轉頭衝向它
-    decoy: `<circle cx="32" cy="38" r="18" stroke="#c5e1a5" stroke-width="3" stroke-dasharray="4 4"/>` + monkTint(32, 38, 1.4, 0.8)
-        + foe(9, 13, 0.3) + foe(55, 13, 0.3) + duoStroke('M15 19 L21 25 M49 19 L43 25', '#c5e1a5', 2.5)
-        + `<path d="M17 21 L22 26 L23 20 Z M47 21 L42 26 L41 20 Z" fill="#c5e1a5" stroke-width="1.5"/>`,
+    // 追影：左下的武僧身上一路往右上冒出越來越濃的竹青殘影，最後一個落在遠處的小怪身邊出拳
+    shadowChase: `<path d="M8 58 L52 14" stroke="#c5e1a5" stroke-width="2.5" stroke-dasharray="3 5"/>`
+        + monkAt(8, 51, 0.85) + monkTint(21, 40, 0.72, 0.5) + monkTint(32, 30, 0.78, 0.72) + monkTint(43, 21, 0.9, 1)
+        + foe(57, 11, 0.4) + fistAt(51, 15, 0.24, 1, IMAGE_ROBE) + shine(41, 11, 2, 1, -20),
     swift: `<path d="M24 14 L36 14 L36 38 L50 44 C56 46 56 54 50 54 L24 54 Z" fill="#8d6e63"/><path d="M24 44 L52 44" stroke-width="3"/><path d="M4 26 L16 26 M2 36 L14 36 M6 46 L18 46" stroke="#c5e1a5" stroke-width="3.5"/>`,
     // 閃避：武僧往旁邊一側身，原地留下淡淡的殘影，紫色的爪擊從殘影穿過去
     evade: monkAt(24, 38, 1.5, 0.3) + monkAt(42, 38, 1.5)
