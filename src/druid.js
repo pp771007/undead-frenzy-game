@@ -857,10 +857,10 @@ function drawThornPatches(ctx, patches) {
         ctx.save();
         ctx.globalAlpha = 0.3 * sink;
         ctx.fillStyle = ICON_OUTLINE;
-        ctx.beginPath(); ctx.ellipse(t.x, t.y, t.r, t.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = Math.min(1, sink * 1.5);
         const spin = t.spin || 0;
-        const clumps = THORN_CLUMPS.map(([dist, a, s], i) => ({ x: t.x + Math.cos(a + spin) * dist * t.r, y: t.y + Math.sin(a + spin) * dist * t.r * 0.55, s, flip: i % 2 ? -1 : 1 }));
+        const clumps = THORN_CLUMPS.map(([dist, a, s], i) => ({ x: t.x + Math.cos(a + spin) * dist * t.r, y: t.y + Math.sin(a + spin) * dist * t.r, s, flip: i % 2 ? -1 : 1 }));
         clumps.sort((a, b) => a.y - b.y);
         for (const c of clumps) drawBramble(ctx, img, c.x, c.y, c.s * c.flip, c.s * grow * sink * stab);
         ctx.restore();
