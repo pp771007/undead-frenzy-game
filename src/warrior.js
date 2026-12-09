@@ -293,7 +293,7 @@ const UNBREAKABLE_TEXT_EVERY = 0.6;
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
-    shieldwall: { name: '盾牆', img: 'soldier_shield.webp', color: '#B0BEC5', rareFx: [{ name: '龜甲陣', desc: `站著不動時，盾兵圍成一圈把盾舉過頭頂：全軍受傷 -${pct(1 - TURTLE.taken)}、你每秒回 ${pct(TURTLE.regen)} 血` }] },
+    shieldwall: { name: '盾牆', img: 'soldier_shield.webp', color: '#B0BEC5', rareFx: [{ name: '龜甲陣', desc: `站定時盾兵圍圈舉盾：全軍受傷 -${pct(1 - TURTLE.taken)}、你每秒回 ${pct(TURTLE.regen)} 血` }] },
     phalanx: { name: '長槍方陣', img: 'soldier_spear.webp', color: '#CFD8DC', rareFx: [{ name: '槍林', desc: `每 ${SPEAR_WALL.every} 秒陣型前方整排長槍一起刺出` }] },
     crossbow: { name: '弩陣', img: 'soldier_crossbow.webp', color: '#BCAAA4', rareFx: [{ name: '箭雨', desc: `每 ${ARROW_RAIN.every} 秒弩手對最密的一群怪齊射` }] },
     berserk: { name: '狂戰', icon: 'rage', color: '#FFAB40', rareFx: [{ name: '連斬', desc: '狂怒中大劍每砍死怪，馬上再砍一刀' }] },
