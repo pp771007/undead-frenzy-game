@@ -8,7 +8,7 @@ import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
 import { EyeMonster, SkeletonWarrior, Wraith, mageVolleyCount } from './units.js';
-import { Projectile, clearNecroEffects, drawEyeTears, drawLingerAuras, updateNecroEffects, blockWithBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard } from './necro-skills.js';
+import { Projectile, clearNecroEffects, drawEyeTears, drawLingerAuras, updateNecroEffects, blockWithBoneWard, saveBoneWard, loadBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard } from './necro-skills.js';
 import { BLESSINGS, bl, pct } from './blessings.js';
 import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
@@ -79,6 +79,8 @@ Object.assign(CLASSES, {
         onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); },
         update: dt => updateNecroEffects(dt),
         reset: () => clearNecroEffects(),
+        saveExtra: () => saveBoneWard(),
+        loadExtra: (data) => loadBoneWard(data),
         hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed, mightPer: 0.4 },
         attack: (p, dt) => { p.shootBolt(dt); updateBoneWard(p, dt); },
         // 卡片下面那一行：死靈術每張卡多一顆魂彈（靈魂連射那張連它自己的一顆）
