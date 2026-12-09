@@ -14,7 +14,7 @@ import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
-import { monsterGrid } from './spatial.js';
+import { monsterGrid, touchesBand } from './spatial.js';
 import { camera, inView, view } from './view.js';
 import { distanceSq, randomInRange } from './util.js';
 import { afterDelay } from './skills.js';
@@ -1275,15 +1275,15 @@ function tripFoe(o, amount) {
     o.tripListed = true;
     rogueState().tripped.push(o);
 }
-// 抖鏈：波走到哪割到哪（照離手多遠延後），鏈子兩邊的怪各往自己那一邊彈開
+// 抖鏈：波走到哪割到哪（照離手多遠延後），鏈子兩邊的怪各往自己那一邊彈開。
+// 抖起來的鏈子是拉直的（taut 以上才抖），波兩邊鼓起 hump 高（ChainWaveEffect）：碰到手到鐮刀、兩邊各 hump 寬的那條帶子就算
 function chainWave(p, h, L) {
     const m = h.m, W = CHAIN_WAVE, dmg = chainDamage() * chainPull(p, m, L) * blessVal('chainWave');
-    const x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y, dx = h.x - x0, dy = h.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, R = KUSARI.width;
-    monsterGrid.forEachTouching({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + R, o => {
-        if (!o.isAlive || o === m || o.stealthed) return;
+    const x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y, dx = h.x - x0, dy = h.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, hand = { x: x0, y: y0 };
+    monsterGrid.forEachTouching({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + W.hump, o => {
+        if (!o.isAlive || o === m || o.stealthed || !touchesBand(hand, ux, uy, d, W.hump, o)) return;
         const rx = o.pos.x - x0, ry = o.pos.y - y0, along = rx * ux + ry * uy, side = rx * uy - ry * ux;
-        if (along < 0 || along > d || Math.abs(side) > R + o.radius) return;
-        afterDelay(along / W.speed, () => {
+        afterDelay(Math.max(0, along) / W.speed, () => {
             if (!o.isAlive) return;
             o.takeDamage(dmg * hitMult(o));
             const s = side < 0 ? -1 : 1;
