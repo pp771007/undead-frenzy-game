@@ -7,13 +7,13 @@ import { ctx, inView, spriteCache, spriteOnce } from './view.js';
 import { monsterGrid } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { BOLT_BLAST_RADIUS, BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
+import { BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, novaRingReach } from './skills.js';
 import { DOT_TICK, afflictMonster } from './monsters.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
 import { SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, SOUL_ROT, soulRotMult, eyeBlastRadiusMult, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, blessVal, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, hasUlt, rareLv } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -826,6 +826,7 @@ export class Projectile {
         this.trailT = 0;
         this.owner = owner;
         this.bounces = bounces;
+        this.reboundLeft = 0;
         this.blast = blast;
         this.pos = { x: startX, y: startY };
         this.radius = shooterConfig.projectileRadius;
@@ -846,6 +847,13 @@ export class Projectile {
 
         this.pos.x += this.direction.x * this.speed * deltaTime;
         this.pos.y += this.direction.y * this.speed * deltaTime;
+
+        // 跳彈撞回同一隻：先往外飛完 reboundLeft 這段才轉頭，飛出去的這段不算撞到
+        if (this.reboundLeft > 0) {
+            this.reboundLeft -= this.speed * deltaTime;
+            if (this.reboundLeft <= 0 && this.target && this.target.isAlive) this.direction = normalizeVector({ x: this.target.pos.x - this.pos.x, y: this.target.pos.y - this.pos.y });
+            return;
+        }
 
         if (this.target && this.target.isAlive) {
             const distToTargetSq = distanceSq(this.pos, this.target.pos);
@@ -898,8 +906,8 @@ export class Projectile {
     }
 
     explodeAt(hit) {
-        const R = BOLT_BLAST_RADIUS * eyeBlastRadiusMult(), rSq = R * R;
-        const dmg = Math.round(this.damage * blessVal('eyeBlast'));
+        const R = eyeBlastRadius(), rSq = R * R;
+        const dmg = Math.round(this.damage * EYE_BLAST.share);
         monsterGrid.forEachInRadius(hit.pos, R, m => {
             if (m.isAlive && distanceSq(hit.pos, m.pos) <= rSq) m.takeDamage(dmg);
         });
@@ -914,15 +922,19 @@ export class Projectile {
             const d = distanceSq(hit.pos, m.pos);
             if (d < best) { best = d; next = m; }
         });
-        // 身邊沒有別隻（單挑首領）：彈開一小段再撞回同一隻，彈幾次就打幾下（第 16 條）
+        this.bounces--;
+        // 身邊沒有別隻（單挑首領）：往隨機方向彈出去一段再飛回來撞同一隻，彈幾次就打幾下（第 16 條）
         if (!next) {
             if (!hit.isAlive) return false;
-            const a = Math.random() * Math.PI * 2, back = hit.radius + BOLT_REBOUND;
-            this.pos = { x: hit.pos.x + Math.cos(a) * back, y: hit.pos.y + Math.sin(a) * back };
-            next = hit;
+            const a = Math.random() * Math.PI * 2, out = { x: Math.cos(a), y: Math.sin(a) };
+            this.reboundLeft = hit.radius + BOLT_REBOUND;
+            this.direction = out;
+            this.target = hit;
+            this.targetPos = { ...hit.pos };
+            if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, { x: hit.pos.x + out.x * this.reboundLeft, y: hit.pos.y + out.y * this.reboundLeft }, this.color));
+            return true;
         }
-        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, next === hit ? this.pos : next.pos, this.color));
-        this.bounces--;
+        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, next.pos, this.color));
         this.target = next;
         this.targetPos = { ...next.pos };
         this.direction = normalizeVector({ x: next.pos.x - this.pos.x, y: next.pos.y - this.pos.y });

@@ -279,9 +279,11 @@ const HEAVY_CHOP = { every: 3, mult: 3, multPer: 4.5, knock: 280 };
 // 挨大劍一刀基本傷害的 share。同一隻身上的劍痕炸開之前不會再疊一道。
 // 不做身邊一圈（狂怒本身就是大劍整圈砍）、主角往外一條線（標槍）：第 5 條看的是「同一個形狀、從同一種東西發出來」。
 // 從基本劍傷算、不跟哪一刀走：重劈、巨人之血不會再乘一次；炸的是一圈，不是被砍那一下多打幾成（第 4 條）。單挑首領時劍痕刻在首領身上（第 16 條）
-// 外觀：劍痕是一道橘金的斜十字刀口（深色描邊），快炸時越來越亮、越來越大（swell）；炸開時十字方向射出四道光刃（不超出光環）、碎光往外噴，一圈光環長到 radius
-const RAGE_SCAR = { delay: 1, radius: 50, radiusPer: 10, share: 0.35, size: 9, swell: 0.5, blast: 0.35, rays: 4, rayLen: 0.95, rayWidth: 0.22,
-    shards: 8, outline: 4.5, line: 2.2, ringFrom: 0.4, glow: '#FFE0B2' };
+// 外觀：劍痕是兩道交叉的彎刀口（像大劍來回砍出的 X，中間寬兩頭尖、深色描邊、橘色刀口裡一道亮芯），長度跟著怪的身體（body 倍半徑，最短 size），
+// 快炸時亮芯越來越粗、越來越白（swell）；炸開時兩道刀口沿原方向劈長成兩道劍光（半長到範圍的 flashLen 倍、不超出光環）、碎光往外噴，一圈光環長到 radius
+// gashWidth、gashBend：刀口最寬處、彎的幅度是半長的幾倍；core：亮芯線寬（快炸時 ×(1+swell×2)）
+const RAGE_SCAR = { delay: 1, radius: 50, radiusPer: 10, share: 0.35, size: 10, body: 0.9, swell: 0.5, blast: 0.35, flashLen: 0.95,
+    gashWidth: 0.16, gashBend: 0.18, core: 1.2, gashLine: 1.6, shards: 8, outline: 4.5, line: 2.2, ringFrom: 0.4, glow: '#FFE0B2' };
 const SCAR_SEARCH_PAD = 20;
 function rageScarRadius() { return RAGE_SCAR.radius + RAGE_SCAR.radiusPer * Math.max(0, bl('rageScar') - 1); }
 const CHAIN_CUT_DELAY = 0.1;
@@ -755,32 +757,38 @@ function scarBlast(s) {
     }
     introduceOnce('rageScar', '劍痕', '狂怒中大劍砍中的怪留下劍痕，一會兒就炸開', CHARGE_ORANGE, 'rageScar');
 }
-// 斜十字刀口：兩道交叉的刀口，中間粗兩頭尖（深色描邊＋橘＋金黃芯）
-function scarCross(ctx, x, y, size, rot) {
-    for (const a of [rot, rot + Math.PI / 2]) {
-        const c = Math.cos(a), sn = Math.sin(a), wx = -sn * size * RAGE_SCAR.rayWidth, wy = c * size * RAGE_SCAR.rayWidth;
-        ctx.beginPath();
-        ctx.moveTo(x - c * size, y - sn * size); ctx.lineTo(x + wx, y + wy); ctx.lineTo(x + c * size, y + sn * size); ctx.lineTo(x - wx, y - wy); ctx.closePath();
-        ctx.fillStyle = CHARGE_ORANGE; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.strokeStyle = BERSERK_COLOR; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x - c * size * 0.7, y - sn * size * 0.7); ctx.lineTo(x + c * size * 0.7, y + sn * size * 0.7); ctx.stroke();
-    }
+// 一道彎刀口：沿 a 方向、半長 len，中間寬 len×gashWidth、往法線彎 len×gashBend；深色描邊、填 fill，中間沿弧一道 core 粗的亮芯
+// （二次曲線的中點在弦中點與控制點的正中間，所以控制點要放兩倍的偏移）
+function gashPath(ctx, x, y, len, a, wid, bend) {
+    const c = Math.cos(a), sn = Math.sin(a), nx = -sn, ny = c;
+    ctx.beginPath();
+    ctx.moveTo(x - c * len, y - sn * len);
+    ctx.quadraticCurveTo(x + nx * 2 * (bend + wid), y + ny * 2 * (bend + wid), x + c * len, y + sn * len);
+    ctx.quadraticCurveTo(x + nx * 2 * (bend - wid), y + ny * 2 * (bend - wid), x - c * len, y - sn * len);
+    ctx.closePath();
 }
+function drawGash(ctx, x, y, len, a, fill, core, coreW) {
+    const S = RAGE_SCAR, c = Math.cos(a), sn = Math.sin(a), bend = len * S.gashBend;
+    gashPath(ctx, x, y, len, a, len * S.gashWidth, bend);
+    ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = S.gashLine; ctx.stroke();
+    ctx.strokeStyle = core; ctx.lineWidth = coreW;
+    ctx.beginPath(); ctx.moveTo(x - c * len * 0.8, y - sn * len * 0.8); ctx.quadraticCurveTo(x - sn * 2 * bend, y + c * 2 * bend, x + c * len * 0.8, y + sn * len * 0.8); ctx.stroke();
+}
+function scarLen(s) { return Math.max(RAGE_SCAR.size, (s.m.radius || 0) * RAGE_SCAR.body); }
 function drawScars(ctx, w) {
     const S = RAGE_SCAR;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const s of w.scars) {
         if (!inView(s)) continue;
-        const k = 1 - s.t / S.delay, size = S.size * (1 + S.swell * k);
-        ctx.save();
-        // 越接近炸開越亮：底下一團金黃的光
-        ctx.globalAlpha = 0.25 + 0.5 * k;
-        ctx.fillStyle = S.glow; ctx.beginPath(); ctx.arc(s.x, s.y, size * 1.3, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1;
-        scarCross(ctx, s.x, s.y, size, s.rot);
-        ctx.restore();
+        const k = 1 - s.t / S.delay, len = scarLen(s) * (1 + S.swell * k);
+        // 越接近炸開，刀口裡的亮芯越粗、越白
+        const core = k < 0.5 ? BERSERK_COLOR : S.glow, coreW = S.core * (1 + S.swell * 2 * k);
+        for (const a of [s.rot, s.rot + Math.PI / 2]) drawGash(ctx, s.x, s.y, len, a, CHARGE_ORANGE, core, coreW);
     }
+    ctx.restore();
 }
-// 劍痕炸開：十字方向射出四道光刃（長到 rayLen 倍範圍再縮），一圈光環從 ringFrom 長到打得到的範圍（正圓）
+// 劍痕炸開：兩道刀口沿原方向劈長成兩道劍光（半長到範圍的 flashLen 倍再縮），一圈光環從 ringFrom 長到打得到的範圍（正圓）
 class ScarBlastEffect extends TimedEffect {
     constructor(s, r) { super({ x: s.x, y: s.y }, RAGE_SCAR.blast); this.r = r; this.rot = s.rot; }
     draw(ctx) {
@@ -790,14 +798,8 @@ class ScarBlastEffect extends TimedEffect {
         ctx.globalAlpha = 1 - k;
         const rr = R * (S.ringFrom + (1 - S.ringFrom) * Math.min(1, k * 2));
         for (const [col, lw] of [[SHAPE_OUTLINE, S.outline], [CHARGE_ORANGE, S.line]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke(); }
-        const len = R * S.rayLen * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2) * (1 - k * 0.5), wid = R * S.rayWidth * (1 - k);
-        for (let i = 0; i < S.rays; i++) {
-            const a = this.rot + i * Math.PI * 2 / S.rays, c = Math.cos(a), sn = Math.sin(a);
-            ctx.beginPath();
-            ctx.moveTo(x - sn * wid, y + c * wid); ctx.lineTo(x + c * len, y + sn * len); ctx.lineTo(x + sn * wid, y - c * wid); ctx.closePath();
-            ctx.fillStyle = BERSERK_COLOR; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6; ctx.stroke();
-        }
-        if (k < 0.5) scarCross(ctx, x, y, S.size * (1 + S.swell) * (1 + k), this.rot);
+        const len = R * S.flashLen * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2);
+        for (const a of [this.rot, this.rot + Math.PI / 2]) drawGash(ctx, x, y, len, a, BERSERK_COLOR, S.glow, S.core * (1 + S.swell * 2) * (1 - k));
         ctx.restore();
     }
 }

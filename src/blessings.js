@@ -12,14 +12,16 @@ import { classMeta } from './meta.js';
 
 // ---------- 祝福（每 3 波 / 首領波三選一，可疊層）；圖示名稱 = 祝福 id（icons.js） ----------
 export const CLEAVE_RADIUS = 35;
-// 選了就看得到的變化：橫掃第二層起每層刀光（波及範圍）大多少、爆裂魔眼第二層起每層爆炸範圍大幾成、靈魂之刃每層魂彈大幾成
-const CLEAVE_RADIUS_PER = 8, EYE_BLAST_RADIUS_STEP = 0.12;
+// 選了就看得到的變化：橫掃第二層起每層刀光（波及範圍）大多少
+const CLEAVE_RADIUS_PER = 8;
 export function cleaveRadius() { return CLEAVE_RADIUS + CLEAVE_RADIUS_PER * Math.max(0, bl('cleave') - 1); }
 // 擲骨（骷髏）：每砍幾刀擲一根骨頭（第一層），之後每層少砍一刀；只擲給至少 minDist 外、range 內的怪（貼身那隻刀就砍得到）；
 // 骨頭是骷髏一刀的幾倍、飛幾秒、拋多高
 export const BONE_THROW = { every: 6, range: 240, minDist: 70, mult: 3, flight: 0.45, arc: 46 };
 export function boneThrowEvery() { return BONE_THROW.every - Math.max(0, bl('boneThrow') - 1); }
-export function eyeBlastRadiusMult() { return 1 + EYE_BLAST_RADIUS_STEP * Math.max(0, bl('eyeBlast') - 1); }
+// 爆裂魔眼：炸開的一圈連打中的那隻一起炸，所以傷害比例固定、升級只加範圍——比例跟著張數長的話，單挑首領時就是「主攻擊 +X%」（第 4 條），跟爆裂箭、盾刃同一個做法
+export const EYE_BLAST = { radius: 28, radiusPer: 8, share: 0.4 };
+export function eyeBlastRadius() { return EYE_BLAST.radius + EYE_BLAST.radiusPer * Math.max(0, bl('eyeBlast') - 1); }
 // 留魂（死靈術）：法師每走 step 距離，原地留下一個魂影，替法師射魂彈幾秒（第一層），之後每層多幾秒
 export const SOUL_ECHO = { step: 110, time: 2 };
 export function soulEchoTime() { return SOUL_ECHO.time + Math.max(0, bl('soulEcho') - 1) * BLESSINGS.soulEcho.per; }
@@ -100,8 +102,8 @@ export const BLESSINGS = {
     // 寄生眼：眼魔打到的怪變成替你開火的砲台，怪越密射得越多
     parasiteEye: { school: 'eye', name: '寄生眼', max: 5, per: 1, desc: b => bl('parasiteEye') ? `寄生眼多睜 ${b.per} 秒` : `被眼魔打中的怪身上睜開一隻眼 ${PARASITE_EYE.time} 秒，替你射牠身邊的怪`,
         totalDesc: () => `被眼魔打中的怪睜開寄生眼 ${parasiteEyeTime()} 秒` },
-    // 第一張學會爆炸，之後每張爆炸傷害與範圍一起長（見 eyeBlastRadius）
-    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 5, per: 0.3, desc: b => bl('eyeBlast') ? `眼魔的彈爆炸傷害 +${pct(b.per)}，範圍變大` : `眼魔的彈命中時炸開一圈（${pct(b.per)} 傷害）` },
+    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 5, per: EYE_BLAST.radiusPer, desc: b => bl('eyeBlast') ? `炸開的範圍 +${b.per}` : `眼魔的彈命中時炸開一圈（${pct(EYE_BLAST.share)} 傷害）`,
+        totalDesc: () => `眼魔的彈命中時炸開半徑 ${eyeBlastRadius()} 的一圈（${pct(EYE_BLAST.share)} 傷害）` },
     // 灼視：換掉「破綻凝視」（骷髏打眼魔射過的怪更痛：要兩種兵剛好打同一隻，玩家管不了，docs/balance.md 第七節）
     eyeBurn: { school: 'eye', name: '灼視', max: 4, per: 1.5, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
         totalDesc: () => `眼魔打中的怪燒起來，每發各燒 ${eyeBurnTime()} 秒` },
@@ -149,7 +151,7 @@ export const BLESSINGS = {
     boneBurst: { school: 'skel', name: '骸骨爆裂', legendary: true, max: 1, per: 3, desc: () => '骷髏陣亡時炸傷周圍的怪' },
     giantBones: { school: 'skel', name: '巨骨', legendary: true, max: 1, per: 8, desc: b => `每 ${b.per} 隻骷髏出一隻巨人` },
     // 普通卡的分裂凝視最多多射 3 發；這張是一發打穿一整群
-    ricochet: { school: 'eye', name: '跳彈魔眼', legendary: true, max: 1, per: 8, desc: b => `眼魔的彈在怪之間彈射 ${b.per} 次` },
+    ricochet: { school: 'eye', name: '跳彈魔眼', legendary: true, max: 1, per: 8, desc: b => `眼魔的彈打中後再彈 ${b.per} 下（沒別隻就撞回來）` },
     // 連環新星：打破冷卻 —— 怪越多冷卻越快歸零，怪海裡一發接一發。打首領沒有加成（那是魂蝕的事）。
     // 不做「把怪吸過來」：吸到身邊只是讓主角被撞（試玩回報）
     novaChain: { school: 'mage', name: '連環新星', legendary: true, max: 1, per: NOVA_CHAIN_PER_KILL, desc: b => `新星每炸死一隻怪，冷卻少 ${b.per} 秒` },

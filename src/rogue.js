@@ -977,9 +977,11 @@ function powderBlast(at, dmg) {
 // 紙片：chips 片火藥管的碎紙，亂數方向、邊飛邊轉、拋起又落下（toss 高）
 // 火星：sparks 道短線往外射，比紙片快
 // 黑煙：puffs 團，亂數位置，越變越大、往上飄 rise 倍半徑
+// 火星、紙片、黑煙飛得最遠的地方都收在打得到的範圍（煙塵環）裡：飛出圈外的話，玩家看到的爆炸比實際打到的大
+// （火星最遠 sparkFly×1.1、紙片 chipFly×1.1×1.3、煙團淡掉前 puffMax×(1+puffSpread)+puffSize×(1+puffGrow)+rise，都不超過 1）
 const POWDER_FX = { time: 0.45, open: 0.35, spikes: 11, spikeMin: 0.55, spikeIn: 0.5, core: 0.4, coreTime: 0.3, ring0: 0.35,
-    ringOutline: 5, ringLine: 2.6, flameOutline: 2.4, chips: 6, chipW: 4, chipH: 2.6, chipSpin: 9, toss: 14, chipFly: 0.9,
-    sparks: 8, sparkLen: 0.3, sparkFly: 1.3, sparkOutline: 3.2, sparkLine: 1.6, puffs: 4, puffSize: 0.28, puffGrow: 0.5, puffAlpha: 0.6, rise: 0.5 };
+    ringOutline: 5, ringLine: 2.6, flameOutline: 2.4, chips: 6, chipW: 4, chipH: 2.6, chipSpin: 9, toss: 10, chipFly: 0.65,
+    sparks: 8, sparkLen: 0.3, sparkFly: 0.9, sparkOutline: 3.2, sparkLine: 1.6, puffs: 4, puffMin: 0.15, puffMax: 0.35, puffSpread: 0.5, puffSize: 0.18, puffGrow: 0.5, puffAlpha: 0.6, rise: 0.2 };
 // 引信在針尾後面多遠（冒火星的位置）
 const POWDER_FUSE_BACK = 10;
 class PowderBlastEffect extends TimedEffect {
@@ -990,7 +992,7 @@ class PowderBlastEffect extends TimedEffect {
         this.spikes = Array.from({ length: F.spikes }, (_, i) => ({ a: (i + randomInRange(-0.3, 0.3)) * Math.PI * 2 / F.spikes, l: randomInRange(F.spikeMin, 1) }));
         this.chips = Array.from({ length: F.chips }, () => ({ a: Math.random() * Math.PI * 2, s: randomInRange(0.6, 1.1), spin: randomInRange(-F.chipSpin, F.chipSpin) }));
         this.sparks = Array.from({ length: F.sparks }, () => ({ a: Math.random() * Math.PI * 2, s: randomInRange(0.7, 1.1) }));
-        this.puffs = Array.from({ length: F.puffs }, () => ({ a: Math.random() * Math.PI * 2, d: randomInRange(0.2, 0.55) }));
+        this.puffs = Array.from({ length: F.puffs }, () => ({ a: Math.random() * Math.PI * 2, d: randomInRange(F.puffMin, F.puffMax) }));
     }
     draw(ctx) {
         const F = POWDER_FX, S = SLEEVE_POWDER, k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.r;
@@ -999,7 +1001,7 @@ class PowderBlastEffect extends TimedEffect {
         // 黑煙：越變越大、往上飄、慢慢淡掉
         ctx.fillStyle = S.soot; ctx.globalAlpha = F.puffAlpha * (1 - k);
         for (const p of this.puffs) {
-            const d = R * p.d * (1 + k), pr = R * F.puffSize * (1 + F.puffGrow * k);
+            const d = R * p.d * (1 + F.puffSpread * k), pr = R * F.puffSize * (1 + F.puffGrow * k);
             ctx.beginPath(); ctx.arc(x + Math.cos(p.a) * d, y + Math.sin(p.a) * d - k * R * F.rise, pr, 0, Math.PI * 2); ctx.fill();
         }
         // 煙塵環：打得到的範圍
