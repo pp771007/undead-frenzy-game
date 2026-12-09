@@ -567,7 +567,7 @@ function updateDragons(dt) {
             if (d.body.length > DRAGON_BODY_POINTS) d.body.pop();
             const half = DRAGON.width / 2;
             monsterGrid.forEachTouching(d, half, m => {
-                if (!m.isAlive || d.hit.has(m) || distanceSq(m.pos, d) > (half + m.radius) ** 2) return;
+                if (!m.isAlive || d.hit.has(m)) return;
                 d.hit.add(m);
                 m.takeDamage(d.dmg);
                 addCombo(1, true);
@@ -644,7 +644,7 @@ const IMAGE_PUNCH_FLASH = 0.15, IMAGE_FIST_SCALE = 0.75;
 // 旋風腿：腿掃的那一圈（殘影腰間為圓心、鞋尖到 r）碰到的每一隻挨一腳；一隻都沒有就不踢（回 false，照常出拳）
 function imageKick(im) {
     const r = IMAGE_KICK.r, hit = [], hip = { x: im.pos.x, y: im.pos.y - KICK_FX.hip };
-    monsterGrid.forEachTouching(hip, r, m => { if (m.isAlive && !m.stealthed && Math.sqrt(distanceSq(m.pos, hip)) - m.radius <= r) hit.push(m); });
+    monsterGrid.forEachTouching(hip, r, m => { if (m.isAlive && !m.stealthed) hit.push(m); });
     if (!hit.length) return false;
     const dmg = imageDamage() * comboMult() * blessVal('imageKick');
     for (const m of hit) {
@@ -667,7 +667,7 @@ function updateImageDashes(dt, p) {
         d.face = dx >= 0 ? 1 : -1;
         const w = dashWidth(), dmg = imageDamage() * comboMult() * IMAGE_DASH.share;
         monsterGrid.forEachTouching(d, w, m => {
-            if (!m.isAlive || d.hit.has(m) || distanceSq(m.pos, d) > (w + m.radius) ** 2) return;
+            if (!m.isAlive || d.hit.has(m)) return;
             d.hit.add(m);
             m.takeDamage(dmg);
             addCombo(1);
@@ -2346,7 +2346,7 @@ function updateQiWaves(dt) {
         q.x += q.ux * step; q.y += q.uy * step; q.dist += step;
         const half = q.w / 2;
         monsterGrid.forEachTouching(q, half, m => {
-            if (!m.isAlive || q.hit.has(m) || distanceSq(m.pos, q) > (half + m.radius) * (half + m.radius)) return;
+            if (!m.isAlive || q.hit.has(m)) return;
             q.hit.add(m);
             m.lastQiHit = true;
             m.takeDamage(q.dmg);

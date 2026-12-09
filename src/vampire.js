@@ -1233,7 +1233,7 @@ function splitBat(b) {
 function batSonic(b) {
     const R = BAT_SONIC.radius, dmg = b.attack * BAT_SONIC.mult, see = inView(b.pos);
     monsterGrid.forEachTouching(b.pos, R, m => {
-        if (!m.isAlive || distanceSq(m.pos, b.pos) > (R + m.radius) ** 2) return;
+        if (!m.isAlive) return;
         m.takeDamage(dmg);
         if (see) spawnParticles(m.pos.x, m.pos.y, BAT_SONIC.spark, 2, 50, 0.25, 2);
     });
