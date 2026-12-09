@@ -1546,7 +1546,6 @@ function arrowHeadAt(x, y, deg, len = 9, half = 6) {
     const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), p = (f, w) => `${(x - c * f - s * w).toFixed(1)} ${(y - s * f + c * w).toFixed(1)}`;
     return `M${x.toFixed(1)} ${y.toFixed(1)} L${p(len, -half)} L${p(len, half)} Z`;
 }
-// 爪痕：一道兩頭尖、中間寬、微微彎的白色刮痕
 // 劍痕的彎刀口：中間寬兩頭尖的彎月形（橘色、深色描邊），中間沿弧一道白亮的芯（跟遊戲裡 warrior.js 的 drawGash 同一個長相）
 function gashIcon(x1, y1, x2, y2, w = 4.2, bend = 3.6) {
     const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
@@ -1554,6 +1553,7 @@ function gashIcon(x1, y1, x2, y2, w = 4.2, bend = 3.6) {
     return `<path d="M${x1} ${y1} Q${c(2 * (bend + w))} ${x2} ${y2} Q${c(2 * (bend - w))} ${x1} ${y1} Z" fill="#ffab40" stroke-width="2.2"/>`
         + `<path d="M${at(0.12)} Q${c(2 * bend)} ${at(0.88)}" stroke="#fff3c4" stroke-width="2.4"/>`;
 }
+// 爪痕：一道兩頭尖、中間寬、微微彎的白色刮痕
 function clawSlash(x1, y1, x2, y2, w = 3.2) {
     const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
     const c = (k) => `${(mx + nx * k).toFixed(1)} ${(my + ny * k).toFixed(1)}`;

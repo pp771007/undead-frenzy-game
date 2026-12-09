@@ -220,7 +220,7 @@ export class RicochetEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 爆裂魔眼與魂火的爆炸半徑、彈射（眼魔、弩手、飛刀）找下一隻的距離
+// 彈射（眼魔、弩手、飛刀）找下一隻的距離
 export const BOLT_BOUNCE_RANGE = 90;
 // 被削弱的怪（刺客傳說「枕邊匕首」）攻擊力少這麼多
 export const MONSTER_WEAKEN = 0.25;

@@ -924,15 +924,17 @@ export class Projectile {
         this.bounces--;
         // 每彈一段重新計時：PROJECTILE_MAX_AGE 管的是「一段飛太久沒打中」，跳彈 8 段加起來本來就會超過
         this.age = 0;
-        // 身邊沒有別隻（單挑首領）：往隨機方向彈出去一段再飛回來撞同一隻，彈幾次就打幾下（第 16 條）
+        // 身邊沒有別隻（單挑首領）：從撞到的那一側彈出去一段再飛回來撞同一隻，彈幾次就打幾下（第 16 條）。
+        // 方向是「首領中心 → 撞到的點」再偏一點：彈從撞到的地方往外飛，不會穿過首領身體，光痕也就是彈實際飛的路
         if (!next) {
             if (!hit.isAlive) return false;
-            const a = Math.random() * Math.PI * 2, out = { x: Math.cos(a), y: Math.sin(a) };
-            this.reboundLeft = hit.radius + BOLT_REBOUND;
+            const a = Math.atan2(this.pos.y - hit.pos.y, this.pos.x - hit.pos.x) + (Math.random() * 2 - 1) * BOLT_REBOUND_SPREAD;
+            const out = { x: Math.cos(a), y: Math.sin(a) };
+            this.reboundLeft = BOLT_REBOUND;
             this.direction = out;
             this.target = hit;
             this.targetPos = { ...hit.pos };
-            if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, { x: hit.pos.x + out.x * this.reboundLeft, y: hit.pos.y + out.y * this.reboundLeft }, this.color));
+            if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(this.pos, { x: this.pos.x + out.x, y: this.pos.y + out.y }, this.color));
             return true;
         }
         if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, next.pos, this.color));
@@ -943,8 +945,8 @@ export class Projectile {
     }
 }
 
-// 跳彈魔眼單挑時彈開多遠再撞回來（首領邊緣再往外）
-const BOLT_REBOUND = 36;
+// 跳彈魔眼單挑時，從撞到的點往外彈多遠再撞回來；往外的方向最多偏離「中心 → 撞到的點」多少弧度（約 60°）
+const BOLT_REBOUND = 36, BOLT_REBOUND_SPREAD = 1.05;
 // 彗星圖事先轉好 BOLT_DIRECTIONS 個方向，每張只裁到剛好包住彗星；畫的時候挑最近的方向直接貼。
 // 不在畫的時候旋轉：旋轉後貼圖每個像素都要重新取樣，實測 58 顆要 2ms，事先轉好只要 0.65ms 上下
 export const BOLT_DIRECTIONS = 32;
