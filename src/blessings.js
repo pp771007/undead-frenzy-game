@@ -41,10 +41,10 @@ export function eyeBurnTime() { return EYE_BURN.time + Math.max(0, bl('eyeBurn')
 // 挑釁（骷髏）：砍中的怪幾秒內只追那隻骷髏（第一層），之後每層多幾秒。遠程怪也一樣：被挑釁的血瞳不再射法師
 export const BONE_TAUNT = { base: 1, per: 0.5 };
 export function boneTauntTime() { const lv = bl('boneTaunt'); return lv ? BONE_TAUNT.base + BONE_TAUNT.per * (lv - 1) : 0; }
-// 石化凝視（眼魔）：同一隻怪被眼魔打中幾發就石化（第一層），之後每層少一發；石化幾秒（不能走也不能打），
-// 之後幾秒內不會再被石化（不然一群眼魔把前排的怪定到死）。首領不吃控制（bosses.js 的 showImmune）
-export const STONE_GAZE = { hits: 6, time: 0.8, immune: 2 };
-export function stoneGazeHits() { return STONE_GAZE.hits - Math.max(0, bl('stoneGaze') - 1); }
+// 邪淚（眼魔）：每隻眼魔每打中 every 發，在那隻怪腳下滴一灘腐蝕的淚（半徑 radius，每張 +radiusPer），留 life 秒，
+// 每 tick 秒燙一下站在裡面的每一隻怪（那隻眼魔每秒攻擊的 dps 倍）。站著施法的首領照樣站在淚裡（第 16 條）
+export const EYE_TEARS = { every: 4, radius: 22, radiusPer: 7, life: 3, tick: 0.5, dps: 0.4 };
+export function eyeTearRadius() { return EYE_TEARS.radius + EYE_TEARS.radiusPer * Math.max(0, bl('eyeTears') - 1); }
 // 索魂（怨靈）：光環每跳一次放出幾縷魂（每層一縷），各自飛向 range 內最近的不同的怪；一縷是怨靈爆炸的幾成
 export const SOUL_SEEK = { range: 260, share: 0.4, speed: 240, turn: 7, life: 2 };
 // 寒冥光環（怨靈）：怨靈的光環每跳一次替圈裡的怪結一層霜（殘魂留下的光環、怨骨的骷髏光環也算），每層讓那一跳多扣 per 血，最多幾層看卡的等級。
@@ -105,9 +105,8 @@ export const BLESSINGS = {
     // 灼視：換掉「破綻凝視」（骷髏打眼魔射過的怪更痛：要兩種兵剛好打同一隻，玩家管不了，docs/balance.md 第七節）
     eyeBurn: { school: 'eye', name: '灼視', max: 4, per: 1.5, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
         totalDesc: () => `眼魔打中的怪燒起來，每發各燒 ${eyeBurnTime()} 秒` },
-    // 石化凝視：被石化的怪罩上一層裂開的灰石殼
-    stoneGaze: { school: 'eye', name: '石化凝視', max: 3, per: 1, desc: () => bl('stoneGaze') ? `石化只要 ${stoneGazeHits() - 1} 發` : `同一隻怪被眼魔打中 ${STONE_GAZE.hits} 發就石化 ${STONE_GAZE.time} 秒`,
-        totalDesc: () => `被眼魔打中 ${stoneGazeHits()} 發就石化 ${STONE_GAZE.time} 秒` },
+    // 邪淚：眼魔流下的金色腐蝕淚滴在怪腳下，跟灼視（燒被打中的那隻）、爆裂魔眼（命中那一下炸一圈）不同：淚留在地上，後來走進去的也燙
+    eyeTears: { school: 'eye', name: '邪淚', max: 3, per: EYE_TEARS.radiusPer, desc: b => bl('eyeTears') ? `淚灘範圍 +${b.per}` : `眼魔每打中 ${EYE_TEARS.every} 發，在怪腳下滴一灘腐蝕淚` },
     // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（留下的光環照樣結霜）疊在一起
     lingerAura: { school: 'wraith', name: '殘魂', max: 5, per: 1, desc: b => bl('lingerAura') ? `光環多留 ${b.per} 秒` : `怨靈爆炸後，光環在原地多留 ${LINGER_AURA.time} 秒`,
         totalDesc: () => `怨靈爆炸後光環多留 ${lingerAuraTime()} 秒` },
