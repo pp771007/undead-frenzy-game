@@ -67,7 +67,8 @@ const THRALL_RANGED_RANGE = 150;
 const THRALL_ARCHE = { WitchDoctor: 'mender', GravePriest: 'mender', Bloater: 'bomber', CorpseWorm: 'burrower', BloodEye: 'ranged', Spitter: 'ranged' };
 const MENDER_HEAL = 0.08, MENDER_RADIUS = 130, MENDER_HERO_BELOW = 0.7;
 const BOMBER_RADIUS = 55, BOMBER_MULT = 3;
-const BURROWER_RADIUS = 40;
+// 鑽地者咬下去，身邊 RADIUS 內的其他怪各挨這一口的 SPLASH 倍
+const BURROWER_RADIUS = 40, BURROWER_SPLASH = 0.6;
 const THRALL_TINT = '#CE93D8', THRALL_TINT_STRENGTH = 0.45;
 
 CONFIG.thrall = { ...THRALL_COMMON, type: 'Thrall', radius: 11, color: '#CE93D8', imageName: 'basic_melee', imgScaleMultiplier: 3,
@@ -1058,7 +1059,7 @@ class Thrall extends SummonUnit {
             hitT.lastThrall = this;
             hitT.takeDamage(dmg);
             if (a === 'burrower') {
-                monsterGrid.forEachTouching(hitT.pos, BURROWER_RADIUS, m => { if (m !== hitT && m.isAlive) m.takeDamage(dmg * 0.6); });
+                monsterGrid.forEachTouching(hitT.pos, BURROWER_RADIUS, m => { if (m !== hitT && m.isAlive) m.takeDamage(dmg * BURROWER_SPLASH); });
             }
             this.healFromDamage(dmg);
             const fx = getVisualEffectFromPool(SlashEffect);
