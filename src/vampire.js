@@ -208,7 +208,8 @@ Object.assign(BLESSINGS, {
     vwBite: { school: 'night', name: '撕咬', max: 4, per: VW_BITE_MORE, desc: () => bl('vwBite') ? `撕咬多咬 ${VW_BITE_MORE} 隻` : `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${VW_BITE_FIRST} 隻怪，吸回傷害的 ${pct(VW_BITE_LEECH)}`,
         totalDesc: () => `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${biteCount()} 隻怪` },
     // 夜之軀：沒有它時點滿專心月夜 2/8，後期一波掉好幾條血條、補不回來（4 張 ×8% 左右時 6/8）
-    nightGuard: { school: 'night', name: '夜之軀', max: 4, per: 0.13, desc: b => bl('nightGuard') ? `入夜後受傷再 -${pct(b.per)}` : `入夜後你受的傷 -${pct(b.per)}` },
+    nightGuard: { school: 'night', name: '夜之軀', max: 4, per: 0.13, desc: b => bl('nightGuard') ? `入夜後受傷再 -${pct(b.per)}` : `入夜後你受的傷 -${pct(b.per)}`,
+        totalDesc: () => `入夜後你受的傷 -${pct(blessVal('nightGuard'))}` },
     longNight: { school: 'night', name: '長夜', max: 4, per: 0.15, desc: b => bl('longNight') ? `每打倒一隻怪天亮再晚 ${b.per} 秒` : `入夜後你每親手打倒一隻怪，天亮晚 ${b.per} 秒`,
         totalDesc: () => `入夜後你每親手打倒一隻怪，天亮晚 ${blessVal('longNight').toFixed(2)} 秒` },
     nightHowl: { school: 'night', name: '狼嚎', max: 4, per: NIGHT_HOWL.everyStep,
