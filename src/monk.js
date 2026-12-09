@@ -17,7 +17,7 @@ import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE } from './projectiles.js';
 import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
-import { RELIC_RADIUS } from './relics.js';
+import { RELIC_RADIUS, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp } from './blessings.js';
 import { classMeta, heroStrike, stats } from './meta.js';
@@ -65,8 +65,10 @@ const FIST_COLORS = { hero: ['#FFB74D', '#E0912E', '#FFE0B2'], image: ['#C5E1A5'
 // impactShare：撞到別的怪時打出那一拳的幾成；hitPad：兩隻怪的邊緣差多少算撞到
 // searchPad：找撞到誰時，格子多搜多遠（夠涵蓋最胖的怪）
 const LAUNCH = { speed: 760, minSpeed: 90, impactShare: 0.6, hitPad: 4, searchPad: 30 };
-// 被撞到而飛出去的怪（連環撞），速度是撞牠那隻的幾成；方向一半照撞牠那隻飛的方向、一半是被撞的角度
-const CHAIN_SPEED_KEEP = 0.8, CHAIN_DIR_BLEND = 0.5;
+// 點穴：主角的拳打中的怪變慢 slow（每張多 slowPer），time 秒，每一拳重新算；首領照 bosses.js 的 slowResist 減半（第 15 條），
+// 單挑首領照樣把牠拖慢（第 16 條）。殘影的拳不點（卡面寫「拳」，跟易筋經同一套）
+const PRESSURE_POINT = { slow: 0.25, slowPer: 0.08, time: 1.2 };
+function pressureSlow() { return PRESSURE_POINT.slow + PRESSURE_POINT.slowPer * Math.max(0, bl('pressurePoint') - 1); }
 // 崩拳：拳影打中時震開一圈（第一層半徑 radius，之後每層 +radiusPer）、波及的怪吃 share；每層拳影大 scale
 // 震開的那一圈連被打的那隻一起算：只波及旁邊的話，單挑首領時整張卡沒用（外功五張卡有四張打首領是空的，火力只有目標的兩成）
 const HEAVY_FIST = { radius: 22, radiusPer: 8, share: 0.8, scale: 0.12 };
@@ -162,8 +164,8 @@ Object.assign(BLESSINGS, {
     // 餘勁：打倒一隻、拳勁接著打下一隻（外功＝把怪打進怪堆，越打越順）
     fistCarry: { school: 'external', name: '餘勁', max: 5, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
         totalDesc: () => `拳影打倒怪後再傳 ${bl('fistCarry')} 隻` },
-    chainLaunch: { school: 'external', name: '連環撞', max: 4, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層` : '被撞到的怪也會飛出去，再撞下一隻',
-        totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` },
+    pressurePoint: { school: 'external', name: '點穴', max: 4, per: PRESSURE_POINT.slowPer, desc: b => bl('pressurePoint') ? `被點的怪再慢 ${pct(b.per)}` : `拳點中穴道，被打的怪變慢 ${pct(PRESSURE_POINT.slow)}`,
+        totalDesc: () => `拳點中的怪變慢 ${pct(pressureSlow())}` },
     sutra: { school: 'external', name: '易筋經', max: 3, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
@@ -331,7 +333,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
-        fists: [], flying: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0, flowT: 0,
+        fists: [], flying: [], points: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
@@ -339,7 +341,7 @@ function comboMult() {
     const k = monkState();
     return 1 + Math.min(MONK.comboMax + classMeta('comboCap'), Math.floor(k.combo / 10) * MONK.comboStep);
 }
-// fist：這幾下是外功的拳打中（拳、連環撞撞到的、龍拳）。易筋經只數這種：卡面寫「拳每打中」，
+// fist：這幾下是外功的拳打中（拳、打飛的怪撞到的、龍拳）。易筋經只數這種：卡面寫「拳每打中」，
 // 硬功震腳、輕功殘影、氣功波、祭壇送的連擊都不算（docs/balance.md 第七節第 11、20 條）
 function addCombo(n, fist = false) {
     const k = monkState(), before = k.combo;
@@ -476,6 +478,7 @@ function fistHit(f) {
     addCombo(1, f.kind === 'hero');
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, f.a, f.scale, f.kind));
     if (!m.isAlive && f.kind === 'hero' && f.hops < bl('fistCarry')) carryFist(f, m);
+    if (m.isAlive && f.kind === 'hero' && bl('pressurePoint')) pressPoint(m);
     // 崩拳：震開一圈
     if (f.kind === 'hero' && bl('heavyFist')) {
         const r = heavyFistRadius(), rSq = r * r;
@@ -483,20 +486,27 @@ function fistHit(f) {
         gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;
-    if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), LAUNCH.speed, f.dmg * LAUNCH.impactShare, bl('chainLaunch'));
+    if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), LAUNCH.speed, f.dmg * LAUNCH.impactShare);
+}
+// 點穴：拖慢，記下來畫穴位
+function pressPoint(m) {
+    m.applySlow(pressureSlow(), PRESSURE_POINT.time);
+    if (!(m.pointedUntil > worldTime)) monkState().points.push(m);
+    m.pointedUntil = worldTime + PRESSURE_POINT.time;
+    introduceOnce('pressurePoint', '點穴', '拳點中穴道：被打的怪身上亮起穴位，手腳變慢', POINT_GOLD, 'pressurePoint');
 }
 
 // ---------- 外功：打飛、撞擊、落地 ----------
 // group：一起飛的那一串（勢如破竹捲起來的同一團），共用撞過誰的名單，不會互撞
 // 首領不吃控制（打不飛，跳「免疫」）：打首領靠拳影本身的傷害，不另外換算成別的傷害（docs/balance.md 第七節）
-function launchMonster(m, dx, dy, speed, impact, depth, group = null) {
+function launchMonster(m, dx, dy, speed, impact, group = null) {
     if (isBoss(m)) { m.showImmune(); return; }
     m.knockVel = { x: dx * speed, y: dy * speed };
     const k = monkState(), g = group || { hit: new Set() };
     g.hit.add(m);
     const cur = k.flying.find(f => f.m === m);
-    if (cur) { cur.impact = Math.max(cur.impact, impact); cur.depth = Math.max(cur.depth, depth); cur.group = g; return; }
-    k.flying.push({ m, impact, depth, group: g, t: 0 });
+    if (cur) { cur.impact = Math.max(cur.impact, impact); cur.group = g; return; }
+    k.flying.push({ m, impact, group: g, t: 0 });
 }
 function updateFlying(dt) {
     const k = monkState();
@@ -515,13 +525,8 @@ function updateFlying(dt) {
             gameState.visualEffects.push(new CollisionEffect({ x: (m.pos.x + o.pos.x) / 2, y: (m.pos.y + o.pos.y) / 2 }, Math.atan2(uy, ux)));
             addShake(1.5);
             if (!o.isAlive) return;
-            // 勢如破竹：一起捲著飛（同一團、同樣的速度）；連環撞：被撞的那隻自己飛出去，再撞下一隻
-            if (rareLv('external') >= 1) launchMonster(o, ux, uy, sp, f.impact, f.depth, f.group);
-            else if (f.depth > 0) {
-                const ox = o.pos.x - m.pos.x, oy = o.pos.y - m.pos.y, od = Math.hypot(ox, oy) || 1;
-                const bx = ux * CHAIN_DIR_BLEND + ox / od * (1 - CHAIN_DIR_BLEND), by = uy * CHAIN_DIR_BLEND + oy / od * (1 - CHAIN_DIR_BLEND), bd = Math.hypot(bx, by) || 1;
-                launchMonster(o, bx / bd, by / bd, sp * CHAIN_SPEED_KEEP, f.impact, f.depth - 1, { hit: new Set([m, o]) });
-            }
+            // 勢如破竹：一起捲著飛（同一團、同樣的速度）
+            if (rareLv('external') >= 1) launchMonster(o, ux, uy, sp, f.impact, f.group);
         });
     }
 }
@@ -548,7 +553,7 @@ function updateDragons(dt) {
                 d.hit.add(m);
                 m.takeDamage(d.dmg);
                 addCombo(1, true);
-                if (m.isAlive) launchMonster(m, d.ux, d.uy, LAUNCH.speed * 1.2, d.dmg * LAUNCH.impactShare, bl('chainLaunch'));
+                if (m.isAlive) launchMonster(m, d.ux, d.uy, LAUNCH.speed * 1.2, d.dmg * LAUNCH.impactShare);
             });
         } else {
             // 衝到底：身體從尾巴收掉
@@ -683,7 +688,7 @@ function updateBulldoze(p, moving) {
         if (k.bullT <= 0) gameState.visualEffects.push(new DustPuffEffect({ x: p.pos.x + ux * reach, y: p.pos.y + uy * reach }, Math.atan2(uy, ux)));
         k.bullT = BULL_GLOW_TIME;
         if (m.isAlive) {
-            if (bl('ironShoulder')) launchMonster(m, ux, uy, LAUNCH.speed, dmg * LAUNCH.impactShare, bl('chainLaunch'));
+            if (bl('ironShoulder')) launchMonster(m, ux, uy, LAUNCH.speed, dmg * LAUNCH.impactShare);
             else m.knockVel = { x: ux * BULLDOZE.push, y: uy * BULLDOZE.push };
         }
         if (m.isAlive && bl('crushStun')) crushStun(m);
@@ -1935,6 +1940,36 @@ function drawMonkHud(ctx, p) {
 }
 
 // ---------- 飛行物：氣功波、金龍、拳影、羅漢陣 ----------
+// 點穴：被點的怪身上沿正中一條經脈亮起三個金色穴位（深色描邊），每個穴位外一圈光暈一脈一脈往外擴；快解開時淡掉
+const POINT_GOLD = '#FFD54F', POINT_CORE = '#FFF8E1', POINT_LINE = 'rgba(255, 213, 79, 0.55)', POINT_PULSE = 0.6, POINT_FADE = 0.3;
+// 穴位半徑是怪身體半徑的 POINT_R，最小 POINT_MIN_R：小怪身上也要一眼看得到
+const POINT_SPOTS = [-0.45, -0.05, 0.35], POINT_R = 0.3, POINT_MIN_R = 3.5;
+function drawPressurePoints(ctx, k) {
+    if (!k.points.length) return;
+    k.points = k.points.filter(m => m.isAlive && m.pointedUntil > worldTime);
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const m of k.points) {
+        if (!inView(m.pos)) continue;
+        const left = m.pointedUntil - worldTime, h = (m.imageHeight || m.radius * 2.4) * 0.5, x = m.pos.x, s = Math.max(POINT_MIN_R, m.radius * POINT_R);
+        ctx.globalAlpha = Math.min(1, left / POINT_FADE);
+        // 經脈：三個穴位之間一條細金線
+        ctx.strokeStyle = POINT_LINE; ctx.lineWidth = Math.max(1, s * 0.5);
+        ctx.beginPath(); ctx.moveTo(x, m.pos.y + POINT_SPOTS[0] * h); ctx.lineTo(x, m.pos.y + POINT_SPOTS[2] * h); ctx.stroke();
+        const k0 = (worldTime / POINT_PULSE) % 1;
+        for (const [i, f] of POINT_SPOTS.entries()) {
+            const y = m.pos.y + f * h, pk = (k0 + i / POINT_SPOTS.length) % 1;
+            ctx.strokeStyle = POINT_GOLD; ctx.lineWidth = Math.max(1, s * 0.4);
+            ctx.globalAlpha = Math.min(1, left / POINT_FADE) * (1 - pk);
+            ctx.beginPath(); ctx.arc(x, y, s * (1 + 1.6 * pk), 0, Math.PI * 2); ctx.stroke();
+            ctx.globalAlpha = Math.min(1, left / POINT_FADE);
+            ctx.fillStyle = SHAPE_OUTLINE; ctx.beginPath(); ctx.arc(x, y, s + 1, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = POINT_GOLD; ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = POINT_CORE; ctx.beginPath(); ctx.arc(x - s * 0.3, y - s * 0.3, s * 0.4, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+    ctx.restore();
+}
 function drawMonkWorld(ctx) {
     const k = monkState();
     for (const q of k.waves) {
@@ -1942,6 +1977,7 @@ function drawMonkWorld(ctx) {
         else drawQiWave(ctx, q);
     }
     for (const f of k.flying) if (inView(f.m.pos)) drawLaunchStreak(ctx, f.m);
+    drawPressurePoints(ctx, k);
     for (const w of k.qiWisps) if (inView(w)) drawQiWisp(ctx, w);
     const p = gameState.player;
     if (p && p.isAlive && bl('bulldoze') && k.moving) drawBullHead(ctx, k, p);
