@@ -34,6 +34,15 @@ export function touchesBand(c, ux, uy, L, half, m) {
     const ax = Math.max(0, -along, along - L), ay = Math.max(0, side - half);
     return ax * ax + ay * ay <= m.radius * m.radius;
 }
+// 不規則的一灘（毒沼、血沼、瀝青）：往 a 方向的邊緣 = 半徑 × edge(a)。畫的輪廓（projectiles.js 的 traceBlob）和判定都讀同一個 edge。
+// wavyEdge(seed, [[頻率, 深度], …])：幾道起伏疊起來、只往內凹（最外緣剛好是半徑），seed 讓每灘形狀不同
+export function wavyEdge(seed, waves) {
+    return a => { let k = 1; for (let i = 0; i < waves.length; i++) k -= waves[i][1] * (1 + Math.sin(a * waves[i][0] + seed * (i + 1))) / 2; return k; };
+}
+export function touchesBlob(c, R, edge, m) {
+    const dx = m.pos.x - c.x, dy = m.pos.y - c.y;
+    return Math.hypot(dx, dy) <= R * edge(Math.atan2(dy, dx)) + m.radius;
+}
 class SpatialGrid {
     constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); this.maxRadius = 0; }
     key(cx, cy) { return (cx + GRID_KEY_OFFSET) * GRID_KEY_STRIDE + (cy + GRID_KEY_OFFSET); }

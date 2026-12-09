@@ -10,7 +10,7 @@ import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
-import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid, touchesSector } from './spatial.js';
+import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid, touchesBlob, touchesSector, wavyEdge } from './spatial.js';
 import { inView } from './view.js';
 import { distanceSq, formatNumberK, leadPoint, randomInRange } from './util.js';
 import { CONFIG, clearedText, stageOf } from './config.js';
@@ -18,7 +18,7 @@ import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster, dangerExit } from './bosses.js';
 import { DOT_TICK, afflictMonster } from './monsters.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, traceBlob } from './projectiles.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
@@ -1749,10 +1749,9 @@ function drawBraces(ctx) {
 // 瀝青箭：灑一灘、每 tick 把踩在裡面的怪拖慢
 function dropTar(pos) {
     const w = warState();
-    // 一灘的形狀：幾個大小不一的圓瓣圍一圈（畫的時候用曲線連起來），外加兩三顆會冒起來破掉的泡
-    const lobes = Array.from({ length: TAR_LOBES }, (_, i) => ({ a: i / TAR_LOBES * Math.PI * 2 + randomInRange(-0.25, 0.25), r: randomInRange(0.78, 1.08) }));
+    // 一灘的形狀照 seed（tarEdge），外加兩三顆會冒起來破掉的泡
     const bubbles = Array.from({ length: 3 }, () => ({ a: Math.random() * Math.PI * 2, d: randomInRange(0.15, 0.6), phase: Math.random() }));
-    w.tars.push({ x: pos.x, y: pos.y, r: tarRadius(), life: TAR_BOLT.life, tickT: 0, lobes, bubbles });
+    w.tars.push({ x: pos.x, y: pos.y, r: tarRadius(), life: TAR_BOLT.life, tickT: 0, seed: Math.random() * 10, bubbles });
     if (inView(pos)) spawnParticles(pos.x, pos.y, TAR_RIM, 8, 70, 0.35, 2.5);
     introduceOnce('tarBolt', '瀝青箭', '弩箭不時灑下一灘瀝青：踩進去的怪走不快', TAR_GLOSS, 'tarBolt');
 }
@@ -1765,35 +1764,30 @@ function updateTars(dt) {
         t.tickT -= dt;
         if (t.tickT > 0) continue;
         t.tickT = TAR_BOLT.tick;
-        monsterGrid.forEachTouching(t, t.r, m => {
-            if (!m.isAlive || m.flying || m.config?.flying) return;
+        const R = tarSpread(t), edge = tarEdge(t);
+        monsterGrid.forEachTouching(t, R, m => {
+            if (!m.isAlive || m.flying || m.config?.flying || !touchesBlob(t, R, edge, m)) return;
             m.applySlow(TAR_BOLT.slow, TAR_BOLT.tick + 0.1);
             // 黏在腳上：踩在裡面的怪腳邊甩出黑色的瀝青滴
             if (inView(m.pos) && Math.random() < TAR_DRIP_CHANCE) spawnParticles(m.pos.x, m.pos.y + m.radius * 0.6, TAR_FILL, 1, 25, 0.4, 2);
         });
     }
 }
-// 瀝青：深褐近黑的一灘，邊緣一圈褐色、表面幾道琥珀色的反光，泡泡慢慢鼓起來再破掉；剛灑下時從中間攤開，最後一段淡掉
-const TAR_LOBES = 8, TAR_FILL = '#1f1a12', TAR_RIM = '#6b5a38', TAR_GLOSS = '#ffcc80', TAR_DRIP_CHANCE = 0.15, TAR_BUBBLE_PERIOD = 1.3;
-function tarBlob(ctx, t, s) {
-    const L = t.lobes, pt = k => { const o = L[(k + L.length) % L.length]; return [t.x + Math.cos(o.a) * t.r * o.r * s, t.y + Math.sin(o.a) * t.r * o.r * s * 0.7]; };
-    ctx.beginPath();
-    for (let k = 0; k <= L.length; k++) {
-        const [x0, y0] = pt(k - 1), [x1, y1] = pt(k), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-        if (k === 0) ctx.moveTo(mx, my); else ctx.quadraticCurveTo(x0, y0, mx, my);
-    }
-    ctx.closePath();
-}
+// 瀝青：深褐近黑的一灘，邊緣一圈褐色（TAR_RIM_W 寬，最外緣就是碰得到的範圍）、表面幾道琥珀色的反光，泡泡慢慢鼓起來再破掉；
+// 剛灑下時 spread 秒從 TAR_FROM 倍攤開到 r（tarSpread，畫的和判定都讀它），最後一段淡掉
+const TAR_WAVES = [[4, 0.16], [7, 0.08]], TAR_FROM = 0.4, TAR_RIM_W = 0.08, TAR_FILL = '#1f1a12', TAR_RIM = '#6b5a38', TAR_GLOSS = '#ffcc80', TAR_DRIP_CHANCE = 0.15, TAR_BUBBLE_PERIOD = 1.3;
+function tarEdge(t) { return wavyEdge(t.seed, TAR_WAVES); }
+function tarSpread(t) { return t.r * Math.min(1, TAR_FROM + (1 - TAR_FROM) * (TAR_BOLT.life - t.life) / TAR_BOLT.spread); }
 function drawTars(ctx) {
     const w = warState();
     if (!w.tars.length) return;
     ctx.save();
     for (const t of w.tars) {
         if (!inView(t)) continue;
-        const age = TAR_BOLT.life - t.life, s = Math.min(1, 0.4 + 0.6 * age / TAR_BOLT.spread);
+        const age = TAR_BOLT.life - t.life, R = tarSpread(t), s = R / t.r, edge = tarEdge(t);
         ctx.globalAlpha = Math.min(1, t.life / TAR_BOLT.fade) * 0.92;
-        ctx.fillStyle = TAR_RIM; tarBlob(ctx, t, s * 1.08); ctx.fill();
-        ctx.fillStyle = TAR_FILL; tarBlob(ctx, t, s); ctx.fill();
+        ctx.fillStyle = TAR_RIM; traceBlob(ctx, t, R, edge); ctx.fill();
+        ctx.fillStyle = TAR_FILL; traceBlob(ctx, t, R, edge, 1 - TAR_RIM_W); ctx.fill();
         // 反光：左上一道長的、旁邊一點小的
         ctx.fillStyle = TAR_GLOSS; ctx.globalAlpha *= 0.55;
         ctx.beginPath(); ctx.ellipse(t.x - t.r * 0.32 * s, t.y - t.r * 0.22 * s, t.r * 0.3 * s, t.r * 0.07 * s, -0.35, 0, Math.PI * 2); ctx.fill();
@@ -1802,7 +1796,7 @@ function drawTars(ctx) {
         for (const b of t.bubbles) {
             const k = ((age / TAR_BUBBLE_PERIOD) + b.phase) % 1, br = t.r * 0.12 * s * k;
             if (k > 0.9) continue;
-            const bx = t.x + Math.cos(b.a) * t.r * b.d * s, by = t.y + Math.sin(b.a) * t.r * b.d * s * 0.7;
+            const bx = t.x + Math.cos(b.a) * t.r * b.d * s, by = t.y + Math.sin(b.a) * t.r * b.d * s;
             ctx.fillStyle = TAR_RIM; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = TAR_GLOSS; ctx.beginPath(); ctx.arc(bx - br * 0.35, by - br * 0.35, br * 0.3, 0, Math.PI * 2); ctx.fill();
         }

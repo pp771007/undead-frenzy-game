@@ -14,12 +14,12 @@ import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
-import { monsterGrid, touchesBand } from './spatial.js';
+import { monsterGrid, touchesBand, touchesBlob, wavyEdge } from './spatial.js';
 import { camera, inView, view } from './view.js';
 import { distanceSq, randomInRange } from './util.js';
-import { afterDelay } from './skills.js';
+import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
-import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
+import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, traceBlob } from './projectiles.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, getMoveVector, getProjectileFromPool } from './classes.js';
@@ -636,14 +636,9 @@ function trailPoisonTick() {
     const r = rogueState();
     if (!r.trail.length && !r.pools.length) return;
     trailHits.clear();
-    // 碰到那一灘的形狀才算：牠那個方向的邊緣（poolEdge）＋牠的半徑
     for (const o of r.pools) {
-        const R = poolRadius(o);
-        monsterGrid.forEachTouching(o, R, m => {
-            if (!m.isAlive || trailHits.get(m)) return;
-            const dx = m.pos.x - o.x, dy = m.pos.y - o.y;
-            if (Math.hypot(dx, dy) <= R * poolEdge(o, Math.atan2(dy, dx)) + m.radius) trailHits.set(m, 1);
-        });
+        const R = poolRadius(o), edge = poolEdge(o);
+        monsterGrid.forEachTouching(o, R, m => { if (m.isAlive && !trailHits.get(m) && touchesBlob(o, R, edge, m)) trailHits.set(m, 1); });
     }
     for (let i = 0; i < r.trail.length; i += 2) {
         const pt = r.trail[i], half = trailHalf(pt.lv);
@@ -1712,29 +1707,19 @@ function drawTrail(ctx) {
     ctx.restore();
 }
 // 毒沼：一灘不規則的深綠毒液（深色描邊、亮綠的芯、一道白色反光），上面的毒泡鼓起來再破成一圈；剛冒出來時從小漲大，快乾時淡掉
-// 一灘毒沼現在多大：冒出來的 rise 秒從 POOL_FROM 倍漲到 r；poolEdge(o, a)：往 a 方向的邊緣是那個半徑的幾倍（只往內凹 POOL_WOBBLE）。
-// 畫的輪廓和碰得到的範圍都讀這兩個；輪廓取 POOL_PTS 點、點和點之間用曲線接（不要折角）
-const POOL_PTS = 36, POOL_BUBBLES = 3, POOL_FROM = 0.3, POOL_WOBBLE = [0.2, 0.1], POOL_FILL = 'rgba(46, 125, 50, 0.6)', POOL_CORE = 'rgba(118, 255, 3, 0.35)';
+// 一灘毒沼現在多大：冒出來的 rise 秒從 POOL_FROM 倍漲到 r；邊緣的起伏 POOL_WAVES（畫的輪廓和碰得到的範圍都讀這兩個）
+const POOL_BUBBLES = 3, POOL_FROM = 0.3, POOL_WAVES = [[3, 0.2], [5, 0.1]], POOL_FILL = 'rgba(46, 125, 50, 0.6)', POOL_CORE = 'rgba(118, 255, 3, 0.35)';
 function poolRadius(o) { return VENOM_POOL.r * (POOL_FROM + (1 - POOL_FROM) * Math.min(1, (o.life - o.t) / VENOM_POOL.rise)); }
-function poolEdge(o, a) { return 1 - POOL_WOBBLE[0] * (1 + Math.sin(a * 3 + o.seed)) / 2 - POOL_WOBBLE[1] * (1 + Math.sin(a * 5 + o.seed * 2)) / 2; }
+function poolEdge(o) { return wavyEdge(o.seed, POOL_WAVES); }
 function drawVenomPools(ctx) {
     const P = VENOM_POOL;
     for (const o of rogueState().pools) {
         if (!inView(o)) continue;
-        // 不壓扁：輪廓就是碰得到的範圍（poolRadius × poolEdge），點跟點之間取中點用二次曲線接
-        const R = poolRadius(o);
-        const blob = (s) => {
-            const pts = Array.from({ length: POOL_PTS }, (_, i) => { const a = i / POOL_PTS * Math.PI * 2, k = s * R * poolEdge(o, a); return { x: o.x + Math.cos(a) * k, y: o.y + Math.sin(a) * k }; });
-            const mid = i => { const p = pts[i % POOL_PTS], q = pts[(i + 1) % POOL_PTS]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; };
-            ctx.beginPath();
-            const m0 = mid(0); ctx.moveTo(m0.x, m0.y);
-            for (let i = 1; i <= POOL_PTS; i++) { const p = pts[i % POOL_PTS], m = mid(i); ctx.quadraticCurveTo(p.x, p.y, m.x, m.y); }
-            ctx.closePath();
-        };
+        const R = poolRadius(o), edge = poolEdge(o);
         ctx.save();
         ctx.globalAlpha = Math.min(1, o.t / P.fade);
-        blob(1); ctx.fillStyle = POOL_FILL; ctx.fill(); ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 2; ctx.stroke();
-        blob(0.62); ctx.fillStyle = POOL_CORE; ctx.fill();
+        traceBlob(ctx, o, R, edge); ctx.fillStyle = POOL_FILL; ctx.fill(); ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 2; ctx.stroke();
+        traceBlob(ctx, o, R, edge, 0.62); ctx.fillStyle = POOL_CORE; ctx.fill();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.ellipse(o.x - R * 0.3, o.y - R * 0.18, R * 0.3, R * 0.1, -0.2, Math.PI * 1.1, Math.PI * 1.8); ctx.stroke();
         for (let i = 0; i < POOL_BUBBLES; i++) {

@@ -22,6 +22,16 @@ import { getGlowSprite } from './sprites.js';
 // draw 在以中心為原點、朝右、單位是世界單位的座標系裡畫。跟彗星一樣事先轉好 BOLT_DIRECTIONS 個方向，畫的時候直接貼
 export const SHAPE_SPRITES = {};
 export const SHAPE_OUTLINE = '#1b1424';
+// 沿著 edge（spatial.js 的 wavyEdge）描一灘的輪廓：取 BLOB_PTS 點、點跟點之間取中點用二次曲線接（不要折角）；s 是內圈要縮成幾倍
+const BLOB_PTS = 36;
+export function traceBlob(ctx, c, R, edge, s = 1) {
+    const pts = Array.from({ length: BLOB_PTS }, (_, i) => { const a = i / BLOB_PTS * Math.PI * 2, k = s * R * edge(a); return { x: c.x + Math.cos(a) * k, y: c.y + Math.sin(a) * k }; });
+    const mid = i => { const p = pts[i % BLOB_PTS], q = pts[(i + 1) % BLOB_PTS]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; };
+    ctx.beginPath();
+    const m0 = mid(0); ctx.moveTo(m0.x, m0.y);
+    for (let i = 1; i <= BLOB_PTS; i++) { const p = pts[i % BLOB_PTS], m = mid(i); ctx.quadraticCurveTo(p.x, p.y, m.x, m.y); }
+    ctx.closePath();
+}
 // 每種飛行物一個快取，鍵是方向編號（每格每顆都要查，不組字串當鍵）
 const shapeDirSprites = {};
 function getShapeSprite(name, i) {

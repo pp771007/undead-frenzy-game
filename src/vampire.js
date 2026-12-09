@@ -9,7 +9,7 @@ import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
-import { monsterGrid, summonGrid, touchesSector } from './spatial.js';
+import { monsterGrid, summonGrid, touchesBlob, touchesSector, wavyEdge } from './spatial.js';
 import { inView, view } from './view.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
@@ -18,7 +18,7 @@ import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
 import { monsterLook } from './monsters.js';
-import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES } from './projectiles.js';
+import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, traceBlob } from './projectiles.js';
 import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
@@ -841,7 +841,8 @@ function updatePools(dt) {
         if (o.t <= 0) { pools.splice(i, 1); continue; }
         if (o.tick > 0) continue;
         o.tick = BLOOD_POOL.tick;
-        monsterGrid.forEachTouching(o, o.r, m => { if (m.isAlive && !m.flying) m.takeDamage(o.dmg); });
+        const R = bloodPoolRadius(o), edge = bloodPoolEdge(o);
+        monsterGrid.forEachTouching(o, R, m => { if (m.isAlive && !m.flying && touchesBlob(o, R, edge, m)) m.takeDamage(o.dmg); });
     }
 }
 // 血霧：霧裡的怪一直被拖慢（每 tick 秒補一次、撐 hold 秒，走出霧很快就恢復）
@@ -1275,7 +1276,11 @@ function drawVampHud(ctx, p) {
 // ---------- 地上：血沼、血霧 ----------
 // 血沼：一灘深紫的血，邊緣不規則地起伏，表面一圈圈漣漪往外擴、幾顆氣泡冒上來破掉；快乾的時候縮小變淡
 // （吸血鬼的血一律畫夜紫：紅色是警示色，見專案 CLAUDE.md）
-const POOL_LOBES = 9, POOL_DARK = '#311B92', POOL_BODY = 'rgba(69, 39, 160, 0.55)', POOL_BODY_LIGHT = 'rgba(149, 117, 205, 0.5)', POOL_SHEEN = 'rgba(209, 196, 233, 0.55)';
+// 血沼現在多大：冒出來 BLOOD_POOL_GROW 秒從 0 漲到 r，快乾時縮到 BLOOD_POOL_DRY 倍；邊緣起伏 BLOOD_POOL_WAVES（畫的輪廓和燙得到的範圍都讀這兩個）
+const BLOOD_POOL_GROW = 0.2, BLOOD_POOL_DRY = 0.85, BLOOD_POOL_FADE = 0.5, BLOOD_POOL_WAVES = [[5, 0.14], [2, 0.1]], BLOOD_POOL_INNER = 0.88;
+function bloodPoolRadius(o) { return o.r * Math.min(1, (o.life - o.t) / BLOOD_POOL_GROW) * (BLOOD_POOL_DRY + (1 - BLOOD_POOL_DRY) * Math.min(1, o.t / BLOOD_POOL_FADE)); }
+function bloodPoolEdge(o) { return wavyEdge(o.seed, BLOOD_POOL_WAVES); }
+const POOL_DARK = '#311B92', POOL_BODY = 'rgba(69, 39, 160, 0.55)', POOL_BODY_LIGHT = 'rgba(149, 117, 205, 0.5)', POOL_SHEEN = 'rgba(209, 196, 233, 0.55)';
 // 血霧：幾團淡紫的霧，各自慢慢飄、慢慢轉，中間一隻半透明的蝙蝠剪影（看得出是蝙蝠化成的）
 const MIST_PUFFS = 6, MIST_COLOR = 'rgba(179, 157, 219, 0.42)', MIST_EDGE = 'rgba(209, 196, 233, 0.3)';
 function drawVampGround(ctx) {
@@ -1285,46 +1290,33 @@ function drawVampGround(ctx) {
     for (const o of v.mists) if (inView(o)) drawBloodMist(ctx, o);
 }
 function drawBloodPool(ctx, o) {
-    const age = o.life - o.t, grow = Math.min(1, age / 0.2), fade = Math.min(1, o.t / 0.5), r = o.r * grow * (0.85 + 0.15 * fade);
+    const age = o.life - o.t, fade = Math.min(1, o.t / BLOOD_POOL_FADE), r = bloodPoolRadius(o), edge = bloodPoolEdge(o);
+    if (r <= 0) return;
     ctx.save();
     ctx.globalAlpha = fade;
-    // 不規則的邊：繞一圈取點，半徑疊兩種起伏（照 seed 錯開、跟著時間微微晃），點跟點之間用曲線接（不要折角）
-    const pts = [];
-    for (let i = 0; i < POOL_LOBES * 3; i++) {
-        const a = i / (POOL_LOBES * 3) * Math.PI * 2;
-        pts.push([a, 1 + 0.09 * Math.sin(a * 5 + o.seed) + 0.07 * Math.sin(a * 2 + o.seed * 2) + 0.03 * Math.sin(worldTime * 2.5 + i)]);
-    }
-    const blob = (rr) => {
-        const at = ([a, k]) => [o.x + Math.cos(a) * rr * k, o.y + Math.sin(a) * rr * k * 0.55];
-        ctx.beginPath();
-        for (let i = 0; i <= pts.length; i++) {
-            const [x0, y0] = at(pts[i % pts.length]), [x1, y1] = at(pts[(i + 1) % pts.length]);
-            if (i === 0) ctx.moveTo((x0 + x1) / 2, (y0 + y1) / 2); else ctx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
-        }
-        ctx.closePath();
-    };
-    blob(r * 1.04); ctx.fillStyle = POOL_DARK; ctx.globalAlpha = fade * 0.75; ctx.fill();
-    const g = ctx.createRadialGradient(o.x - r * 0.2, o.y - r * 0.12, r * 0.05, o.x, o.y, r);
+    // 外圈深色的邊就是燙得到的範圍
+    traceBlob(ctx, o, r, edge); ctx.fillStyle = POOL_DARK; ctx.globalAlpha = fade * 0.75; ctx.fill();
+    const g = ctx.createRadialGradient(o.x - r * 0.2, o.y - r * 0.2, r * 0.05, o.x, o.y, r);
     g.addColorStop(0, POOL_BODY_LIGHT); g.addColorStop(1, POOL_BODY);
-    blob(r * 0.9); ctx.fillStyle = g; ctx.globalAlpha = fade; ctx.fill();
+    traceBlob(ctx, o, r, edge, BLOOD_POOL_INNER); ctx.fillStyle = g; ctx.globalAlpha = fade; ctx.fill();
     // 漣漪
     ctx.strokeStyle = POOL_SHEEN; ctx.lineWidth = 1.5;
     for (let i = 0; i < 2; i++) {
         const k = ((age * 1.2 + i * 0.5) % 1);
         ctx.globalAlpha = fade * (1 - k) * 0.8;
-        ctx.beginPath(); ctx.ellipse(o.x, o.y, r * 0.8 * k, r * 0.44 * k, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(o.x, o.y, r * 0.75 * k, 0, Math.PI * 2); ctx.stroke();
     }
     // 氣泡：冒上來、變大、破掉
     ctx.fillStyle = POOL_SHEEN;
     for (let i = 0; i < 3; i++) {
         const ph = (age * 1.6 + i / 3 + o.seed) % 1, a = o.seed * 7 + i * 2.1;
         ctx.globalAlpha = fade * (1 - ph);
-        ctx.beginPath(); ctx.arc(o.x + Math.cos(a) * r * 0.5, o.y + Math.sin(a) * r * 0.25, 1.5 + ph * 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(o.x + Math.cos(a) * r * 0.5, o.y + Math.sin(a) * r * 0.5, 1.5 + ph * 2.5, 0, Math.PI * 2); ctx.fill();
     }
     // 亮面：左上一道反光
     ctx.globalAlpha = fade * 0.7;
     ctx.strokeStyle = POOL_SHEEN; ctx.lineWidth = 2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.ellipse(o.x - r * 0.15, o.y - r * 0.12, r * 0.45, r * 0.16, -0.15, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
+    ctx.beginPath(); ctx.arc(o.x, o.y, r * 0.6, Math.PI * 1.05, Math.PI * 1.45); ctx.stroke();
     ctx.restore();
 }
 function drawBloodMist(ctx, o) {
