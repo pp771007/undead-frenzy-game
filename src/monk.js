@@ -163,8 +163,8 @@ Object.assign(BLESSINGS, {
     fistCarry: { school: 'external', name: '餘勁', max: 5, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
         totalDesc: () => `拳影打倒怪後再傳 ${bl('fistCarry')} 隻` },
     // 一派 5 種（SCHOOL_KINDS）：原本的「撼山」（打飛得更遠）併進連環撞的第二層起
-    chainLaunch: { school: 'external', name: '連環撞', max: 4, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層，怪被打飛得更遠（+${pct(CHAIN_LAUNCH_FAR)}）` : '被撞到的怪也會飛出去，再撞下一隻',
-        totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` + (bl('chainLaunch') > 1 ? `，打飛得更遠 +${pct(CHAIN_LAUNCH_FAR * (bl('chainLaunch') - 1))}` : '') },
+    chainLaunch: { school: 'external', name: '連環撞', max: 4, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層` : '被撞到的怪也會飛出去，再撞下一隻',
+        totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` },
     sutra: { school: 'external', name: '易筋經', max: 3, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
@@ -297,7 +297,7 @@ CLASSES.monk = {
     onRelic: (r) => {
         if (r.kind !== 'altar') return false;
         const p = gameState.player;
-        addCombo(ALTAR_COMBO, false);
+        addCombo(ALTAR_COMBO);
         spawnFloatText(p.pos.x, p.pos.y - 34, `連擊 +${ALTAR_COMBO}`, '#FFB74D', 18, 1.2, 'external');
         addShake(5);
         Sfx.play('nova');
@@ -340,12 +340,13 @@ function comboMult() {
     const k = monkState();
     return 1 + Math.min(MONK.comboMax + classMeta('comboCap'), Math.floor(k.combo / 10) * MONK.comboStep);
 }
-// hit：這幾下是拳打中（易筋經只數這種；祭壇送的連擊不算）
-function addCombo(n, hit = true) {
+// fist：這幾下是外功的拳打中（拳、連環撞撞到的、龍拳）。易筋經只數這種：卡面寫「拳每打中」，
+// 硬功震腳、輕功殘影、氣功波、祭壇送的連擊都不算（docs/balance.md 第七節第 11、20 條）
+function addCombo(n, fist = false) {
     const k = monkState(), before = k.combo;
     k.combo += n;
     k.bestCombo = Math.max(k.bestCombo, k.combo);
-    if (bl('sutra') && hit) { k.sutraHits += n; if (k.sutraHits >= SUTRA.every) { k.sutraHits -= SUTRA.every; runSutra(gameState.player); } }
+    if (bl('sutra') && fist) { k.sutraHits += n; if (k.sutraHits >= SUTRA.every) { k.sutraHits -= SUTRA.every; runSutra(gameState.player); } }
 }
 // 各流派的核心數字
 function fistDamage() { return heroStrike(MONK.fist.damage); }
@@ -353,9 +354,6 @@ function flow() { return monkState().flowT / FLOW.time; }
 function fistRange() { return MONK.fist.range; }
 function fistScale() { return (1 + Math.min(FIST_COMBO_MAX, monkState().combo / FIST_COMBO_STEP * 0.1)) * (1 + HEAVY_FIST.scale * bl('heavyFist')); }
 function heavyFistRadius() { return HEAVY_FIST.radius + HEAVY_FIST.radiusPer * Math.max(0, bl('heavyFist') - 1); }
-// 連環撞第二層起，每層打飛的初速多幾成（第一層是學會連環）
-const CHAIN_LAUNCH_FAR = 0.2;
-function launchSpeed() { return LAUNCH.speed * (1 + CHAIN_LAUNCH_FAR * Math.max(0, bl('chainLaunch') - 1)); }
 function imageDamage() { return IMAGE.damage * (1 + FLOW.bonus * flow()); }
 function imageLife() { return IMAGE.life; }
 function imageGap() { return Math.max(IMAGE.minGap, IMAGE.gap * (1 - blessVal('moreImages'))); }
@@ -476,7 +474,7 @@ function updateFists(dt) {
 function fistHit(f) {
     const m = f.t;
     m.takeDamage(f.dmg);
-    addCombo(1);
+    addCombo(1, true);
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, f.a, f.scale, f.kind));
     if (!m.isAlive && f.kind === 'hero' && f.hops < bl('fistCarry')) carryFist(f, m);
     // 崩拳：震開一圈
@@ -486,7 +484,7 @@ function fistHit(f) {
         gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;
-    if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), launchSpeed(), f.dmg * LAUNCH.impactShare, bl('chainLaunch'));
+    if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), LAUNCH.speed, f.dmg * LAUNCH.impactShare, bl('chainLaunch'));
 }
 
 // ---------- 外功：打飛、撞擊、落地 ----------
@@ -514,7 +512,7 @@ function updateFlying(dt) {
             if (distanceSq(o.pos, m.pos) > rr * rr) return;
             f.group.hit.add(o);
             o.takeDamage(f.impact);
-            addCombo(1);
+            addCombo(1, true);
             gameState.visualEffects.push(new CollisionEffect({ x: (m.pos.x + o.pos.x) / 2, y: (m.pos.y + o.pos.y) / 2 }, Math.atan2(uy, ux)));
             addShake(1.5);
             if (!o.isAlive) return;
@@ -550,8 +548,8 @@ function updateDragons(dt) {
                 if (!m.isAlive || d.hit.has(m) || distanceSq(m.pos, d) > (half + m.radius) ** 2) return;
                 d.hit.add(m);
                 m.takeDamage(d.dmg);
-                addCombo(1);
-                if (m.isAlive) launchMonster(m, d.ux, d.uy, launchSpeed() * 1.2, d.dmg * LAUNCH.impactShare, bl('chainLaunch'));
+                addCombo(1, true);
+                if (m.isAlive) launchMonster(m, d.ux, d.uy, LAUNCH.speed * 1.2, d.dmg * LAUNCH.impactShare, bl('chainLaunch'));
             });
         } else {
             // 衝到底：身體從尾巴收掉
@@ -686,7 +684,7 @@ function updateBulldoze(p, moving) {
         if (k.bullT <= 0) gameState.visualEffects.push(new DustPuffEffect({ x: p.pos.x + ux * reach, y: p.pos.y + uy * reach }, Math.atan2(uy, ux)));
         k.bullT = BULL_GLOW_TIME;
         if (m.isAlive) {
-            if (bl('ironShoulder')) launchMonster(m, ux, uy, launchSpeed(), dmg * LAUNCH.impactShare, bl('chainLaunch'));
+            if (bl('ironShoulder')) launchMonster(m, ux, uy, LAUNCH.speed, dmg * LAUNCH.impactShare, bl('chainLaunch'));
             else m.knockVel = { x: ux * BULLDOZE.push, y: uy * BULLDOZE.push };
         }
         if (m.isAlive && bl('crushStun')) crushStun(m);
@@ -1372,7 +1370,6 @@ class SutraEffect extends TimedEffect {
     }
 }
 
-// ---------- 氣功的形：一隻青色的大手掌
 // ---------- 氣功的形：一隻青色的大手掌、祥雲捲 ----------
 // 掌的貼圖：張開的手掌（指尖朝右、掌心朝畫面），掌紋、指節、亮部。氣功波、出掌、爆勁的掌印都是它。
 // 單位：掌心在原點，含拇指橫跨 span 個單位（畫的時候拿來換算大小）
