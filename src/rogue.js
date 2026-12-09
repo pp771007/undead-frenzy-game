@@ -672,8 +672,8 @@ function tryCage() {
         for (const q of poly) { minX = Math.min(minX, q.x); minY = Math.min(minY, q.y); maxX = Math.max(maxX, q.x); maxY = Math.max(maxY, q.y); }
         const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, R = Math.hypot(maxX - minX, maxY - minY) / 2;
         let caught = 0;
-        monsterGrid.forEachInRadius({ x: cx, y: cy }, R, m => {
-            if (!m.isAlive || !insidePoly(m.pos, poly)) return;
+        monsterGrid.forEachTouching({ x: cx, y: cy }, R, m => {
+            if (!m.isAlive || !touchesPoly(m, poly)) return;
             caught++;
             addPoison(m, poisonCap());
             m.applySlow(1, C.root);
@@ -686,6 +686,13 @@ function tryCage() {
         r.cageCd = C.cd;
         return;
     }
+}
+// 圈起來的那一塊碰到牠的身體：中心在圈裡，或離圈的邊（毒跡）不到牠的半徑
+function touchesPoly(m, poly) {
+    if (insidePoly(m.pos, poly)) return true;
+    const rr = m.radius * m.radius;
+    for (let i = 0; i < poly.length; i++) if (segmentDistSq(m.pos, poly[i], poly[(i + 1) % poly.length]) <= rr) return true;
+    return false;
 }
 function insidePoly(pt, poly) {
     let inside = false;

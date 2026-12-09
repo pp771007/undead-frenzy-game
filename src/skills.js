@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { gameState } from './state.js';
 import { normalizeVector } from './util.js';
 import { inView } from './view.js';
-import { monsterGrid } from './spatial.js';
+import { monsterGrid, touchesBand } from './spatial.js';
 import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { ensureMusicPlaying } from './app.js';
@@ -115,9 +115,7 @@ export function fireDeathRay(owner, target, dmg) {
     const to = { x: from.x + d.x * EYE_RAY_LENGTH, y: from.y + d.y * EYE_RAY_LENGTH };
     const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
     monsterGrid.forEachTouching(mid, EYE_RAY_LENGTH / 2 + EYE_RAY_HALF_WIDTH, m => {
-        if (!m.isAlive) return false;
-        const tx = m.pos.x - from.x, ty = m.pos.y - from.y, along = tx * d.x + ty * d.y;
-        if (along < 0 || along > EYE_RAY_LENGTH || Math.abs(tx * -d.y + ty * d.x) > EYE_RAY_HALF_WIDTH + m.radius) return false;
+        if (!m.isAlive || !touchesBand(from, d.x, d.y, EYE_RAY_LENGTH, EYE_RAY_HALF_WIDTH, m)) return false;
         m.takeDamage(dmg);
         owner.healFromDamage(dmg);
         if (owner.onHit) owner.onHit(m);

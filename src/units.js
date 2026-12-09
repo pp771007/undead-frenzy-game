@@ -200,8 +200,9 @@ export class Player extends GameObject {
         this.currentHealth = Math.round(this.maxHealth * REVIVE_HP);
         gameState.reviveShield = REVIVE_SHIELD_SECONDS;
         for (const m of gameState.monsters) {
+            // 震波圈（NovaEffect 半徑 REVIVE_PUSH_RADIUS）碰到牠的身體就推開
             const dx = m.pos.x - this.pos.x, dy = m.pos.y - this.pos.y, d = Math.hypot(dx, dy);
-            if (!m.isAlive || d > REVIVE_PUSH_RADIUS || d === 0) continue;
+            if (!m.isAlive || d > REVIVE_PUSH_RADIUS + m.radius || d === 0) continue;
             m.pos.x += dx / d * REVIVE_PUSH_DIST;
             m.pos.y += dy / d * REVIVE_PUSH_DIST;
         }
