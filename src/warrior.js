@@ -752,7 +752,7 @@ function updateScars(dt, w) {
 function scarBlast(s) {
     const R = rageScarRadius(), dmg = swordDamage() * RAGE_SCAR.share;
     monsterGrid.forEachTouching(s, R, o => {
-        if (!o.isAlive || distanceSq(o.pos, s) > (R + o.radius) ** 2) return;
+        if (!o.isAlive) return;
         o.takeDamage(dmg);
     });
     if (inView(s)) {
