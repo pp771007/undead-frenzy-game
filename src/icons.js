@@ -1979,6 +1979,30 @@ Object.assign(ICON_BODIES, {
     chainStrangle: `<g transform="translate(0 2)"><path d="${GHOST_PATH}" fill="#9e9e9e"/><path d="M23 23 L29 29 M29 23 L23 29 M35 23 L41 29 M41 23 L35 29" stroke-width="2.8"/></g>`
         + chainLoop(32, 38, 17, 5) + chainLoop(32, 47, 16, 5)
         + duoStroke('M8 18 C12 14 14 10 12 6 M56 18 C52 14 50 10 52 6', '#eceff1', 2),
+    // 毒泉：腳下那條毒跡上湧出一柱綠色毒水，柱頂鼓成一團，往兩邊甩出毒滴
+    venomSpring: `<path d="M62 56 C48 50 42 60 30 58 C18 56 12 62 2 57" stroke-width="12"/><path d="M62 56 C48 50 42 60 30 58 C18 56 12 62 2 57" stroke="#7cb342" stroke-width="8"/>`
+        + `<ellipse cx="32" cy="55" rx="15" ry="5" fill="#76ff03" stroke-width="2.4"/>`
+        + `<path d="M26 55 C27 44 24 32 19 22 C20 8 44 8 45 22 C40 32 37 44 38 55 Z" fill="#ccff90" stroke-width="2.6"/>`
+        + `<path d="M29 52 C29 42 27 32 23 23" stroke="#ffffff" stroke-width="1.8"/>${shine(27, 15, 3.5, 2.2)}`
+        + duoStroke('M17 14 Q10 14 8 24 M47 14 Q54 14 56 24', '#ccff90', 2)
+        + POISON_DROP(8, 31, 1.1) + POISON_DROP(56, 31, 1.1) + POISON_DROP(13, 44, 0.8) + POISON_DROP(51, 44, 0.8),
+    // 落刃：一把彎刀刀尖朝下從天上砸在一隻怪頭上，兩邊速度線，腳下炸開一圈刀光
+    bladeDrop: `<ellipse cx="32" cy="56" rx="26" ry="6" stroke-width="6"/><ellipse cx="32" cy="56" rx="26" ry="6" stroke="#eceff1" stroke-width="3"/>`
+        + foe(32, 45, 0.62, '#9e9e9e') + cutMark(24, 44, 31, 52) + cutMark(34, 42, 41, 50)
+        + duoStroke('M20 2 L20 16 M44 2 L44 16 M14 10 L14 20 M50 10 L50 20', '#eceff1', 2)
+        + placeAt(33, 0, 90, scimitarL(30))
+        + `<path d="${starPath(31, 31, 8, 3, 4)}" fill="#fff59d" stroke-width="1.6"/>`,
+    // 倒鉤：一隻怪背上插著兩支袖箭往右走，身後一路撕出白色碎屑
+    barbDart: foe(36, 36, 0.72, '#9e9e9e')
+        + dart(10, 10, 30, 28) + dart(4, 26, 26, 36)
+        + `${[[29, 28], [25, 36]].map(([x, y]) => `<path d="${starPath(x, y, 5, 2, 4)}" fill="#e0f7fa" stroke-width="1.5"/>`).join('')}`
+        + duoStroke('M4 50 L14 50 M8 58 L18 58', '#eceff1', 2)
+        + cutMark(14, 44, 20, 40) + `<circle cx="22" cy="52" r="2.4" fill="#eceff1" stroke-width="1.3"/><circle cx="12" cy="40" r="1.8" fill="#eceff1" stroke-width="1.2"/>`,
+    // 旋鐮：鐵鏈勾住中間那隻怪，鐮刀繞著牠轉一圈，割到圈上兩隻小怪
+    sickleSpin: whirlArc(36, 30, 22, 60, 320, '#eceff1', 3.5)
+        + foe(36, 32, 0.5, '#9e9e9e') + chainCurve(2, 62, 12, 50, 30, 40, 7)
+        + foe(12, 14, 0.36, '#9e9e9e') + cutMark(8, 13, 15, 20) + foe(58, 50, 0.36, '#9e9e9e') + cutMark(54, 49, 61, 56)
+        + placeAt(40, 0.5, 50, sickleL(0.85)),
     // 奪命鐮：刺客把鐮刀甩成一整圈，鐮刀拖著一道銀色的弧光
     reaperSpin: whirlArc(32, 34, 24, 40, 330, '#eceff1', 3.5) + shadeAt(32, 38, 0.66, '#37474f')
         + chainCurve(34, 34, 40, 26, 50, 20, 3) + placeAt(50, 20, -40, sickleL(0.8)),
