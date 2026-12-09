@@ -904,7 +904,7 @@ function updatePits(dt) {
         if (pit.seal > 0) { pit.seal -= dt; if (pit.seal <= 0) e.pits.splice(i, 1); continue; }
         pit.life -= dt;
         if (pit.life <= 0 || pit.left <= 0) { pit.seal = PIT.seal; spawnParticles(pit.x, pit.y, PIT_DIRT, 8, 50, 0.4, 3); continue; }
-        monsterGrid.forEachTouching(pit, pit.r, m => {
+        monsterGrid.forEachTouching(pit, pitMouth(pit), m => {
             if (pit.left <= 0 || !m.isAlive || m.stealthed || isFlying(m) || m instanceof BossMonster || m.isElite) return;
             pit.left--;
             if (inView(m.pos) && m.image) e.sinks.push({ m, sprite: m.getCachedSprite ? m.getCachedSprite(m.facingDirection < 0) : m.image, w: m.imageWidth, h: m.imageHeight, px: pit.x, py: pit.y, x0: m.pos.x, y0: m.pos.y, life: PIT.sink });
@@ -1199,28 +1199,43 @@ function drawMoon(ctx, o, R, full) {
     ctx.restore();
 }
 // 地穴：一圈土堆、裡面黑到深棕的坑、邊上幾顆石頭；坑上方一排小點是還能吞幾隻。封起來時坑從邊往中間填平
-// 坑畫成正圓：洞口半徑就是 pit.r（碰到洞口的怪掉下去），外圈土堆 PIT_RIM 倍
-const PIT_STONES = 6, PIT_RIM = 1.3, PIT_PIP = { r: 2.2, gap: 6 };
+// 坑畫成正圓：洞口半徑 pitMouth（挖開的 PIT_OPEN 秒從 0 長到 pit.r；碰到洞口的怪掉下去），外圈土堆 PIT_RIM 倍、石頭在 PIT_STONE_AT 倍
+// 坑壁：上緣是背光的內壁（PIT_WALL_DARK），下緣唇口受光（PIT_LIP），看得出深度
+const PIT_STONES = 6, PIT_RIM = 1.3, PIT_STONE_AT = 1.15, PIT_OPEN = 0.25, PIT_PIP = { r: 2.2, gap: 6 };
+const PIT_WALL_DARK = 'rgba(0, 0, 0, 0.45)', PIT_LIP = '#A1887F', PIT_MOUND_LIGHT = '#8D6E63';
+function pitMouth(pit) { return pit.r * Math.min(1, pit.age / PIT_OPEN); }
 function drawPit(ctx, pit) {
-    const open = Math.min(1, pit.age / 0.25), sealK = pit.seal > 0 ? 1 - pit.seal / PIT.seal : 0;
-    const r = pit.r * open, x = pit.x, y = pit.y;
+    const sealK = pit.seal > 0 ? 1 - pit.seal / PIT.seal : 0;
+    const r = pitMouth(pit), x = pit.x, y = pit.y;
     if (r <= 0) return;
     ctx.save();
     ctx.globalAlpha = pit.seal > 0 ? Math.min(1, pit.seal / PIT.seal * 2) : 1;
     ctx.fillStyle = '#6D4C41'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, r * PIT_RIM, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 土堆的亮面（左上）
+    ctx.strokeStyle = PIT_MOUND_LIGHT; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, r * (PIT_RIM + 1) / 2, Math.PI * 0.95, Math.PI * 1.6); ctx.stroke();
     const ir = r * (1 - sealK);
     if (ir > 1) {
         const grd = ctx.createRadialGradient(x, y + ir * 0.2, ir * 0.1, x, y, ir);
         grd.addColorStop(0, '#0B0810'); grd.addColorStop(1, '#3E2723');
         ctx.fillStyle = grd;
-        ctx.beginPath(); ctx.arc(x, y + 1, ir, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#4E342E'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, ir, 0, Math.PI * 2); ctx.fill();
+        // 上緣內壁背光：一道月牙形的暗影；下緣唇口受光
+        ctx.save();
+        ctx.beginPath(); ctx.arc(x, y, ir, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = PIT_WALL_DARK;
+        ctx.beginPath(); ctx.arc(x, y, ir, 0, Math.PI * 2); ctx.arc(x, y + ir * 0.35, ir, 0, Math.PI * 2, true); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#4E342E'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, ir, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = PIT_LIP; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(x, y, ir, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
     }
     ctx.fillStyle = '#9E9E9E'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
     for (let i = 0; i < PIT_STONES; i++) {
         const a = i * Math.PI * 2 / PIT_STONES + 0.4;
-        ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * 1.15, y + Math.sin(a) * r * 1.15, 2.6 + (i % 2), 1.8, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * PIT_STONE_AT, y + Math.sin(a) * r * PIT_STONE_AT, 2.6 + (i % 2), 1.8, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     if (pit.seal <= 0) {
         const n = pit.left, w = (n - 1) * PIT_PIP.gap, py = y - r * PIT_RIM - 6;
