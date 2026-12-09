@@ -373,7 +373,7 @@ function updateWindTrail(e, p, moving, dt) {
     if ((e.trailTick -= dt) > 0 || !tr.length) return;
     e.trailTick = W.tick;
     const hit = new Set(), dmg = heroStrike(ELF.bow.damage) * W.share;
-    for (const o of tr) monsterGrid.forEachInRadius(o, W.hit + 20, m => {
+    for (const o of tr) monsterGrid.forEachTouching(o, W.hit, m => {
         if (hit.has(m) || !m.isAlive || isFlying(m) || distanceSq(m.pos, o) > (W.hit + m.radius) ** 2) return;
         hit.add(m);
         m.takeDamage(dmg);
@@ -488,7 +488,7 @@ class Arrow extends TimedEffect {
         const step = ELF.bow.speed * dt;
         this.pos.x += this.dir.x * step; this.pos.y += this.dir.y * step;
         const rSq = ARROW_HIT_R * ARROW_HIT_R;
-        monsterGrid.forEachInRadius(this.pos, ARROW_HIT_R + 16, m => {
+        monsterGrid.forEachTouching(this.pos, ARROW_HIT_R, m => {
             if (!this.isAlive || !m.isAlive || this.hit.has(m) || distanceSq(m.pos, this.pos) > rSq + m.radius * m.radius) return;
             this.hit.add(m);
             this.strike(m);
@@ -639,7 +639,7 @@ function updateBears(dt) {
         if (t.armT > 0) continue;
         const R = BEAR_TRAP.trigger * t.scale;
         let hit = null;
-        monsterGrid.forEachInRadius(t, R + 20, m => {
+        monsterGrid.forEachTouching(t, R, m => {
             if (hit || !m.isAlive || m.stealthed || isFlying(m)) return;
             const rr = R + m.radius * 0.5;
             if (distanceSq(m.pos, t) <= rr * rr) hit = m;
@@ -682,7 +682,7 @@ function updateCaltrops(dt) {
         if (c.fly > 0) { if ((c.fly -= dt) <= 0 && inView(c)) spawnParticles(c.x, c.y, '#A1887F', 3, 30, 0.3, 1.5); continue; }
         if ((c.life -= dt) <= 0) { e.caltrops.splice(i, 1); continue; }
         let hit = null;
-        monsterGrid.forEachInRadius(c, C.trigger + 20, m => {
+        monsterGrid.forEachTouching(c, C.trigger, m => {
             if (hit || !m.isAlive || m.stealthed || isFlying(m)) return;
             const rr = C.trigger + m.radius * 0.5;
             if (distanceSq(m.pos, c) <= rr * rr) hit = m;
@@ -819,7 +819,7 @@ function updatePits(dt) {
         pit.life -= dt;
         if (pit.life <= 0 || pit.left <= 0) { pit.seal = PIT.seal; spawnParticles(pit.x, pit.y, PIT_DIRT, 8, 50, 0.4, 3); continue; }
         const rSq = pit.r * pit.r;
-        monsterGrid.forEachInRadius(pit, pit.r + 10, m => {
+        monsterGrid.forEachInRadius(pit, pit.r, m => {
             if (pit.left <= 0 || !m.isAlive || m.stealthed || isFlying(m) || m instanceof BossMonster || m.isElite || distanceSq(m.pos, pit) > rSq) return;
             pit.left--;
             if (inView(m.pos) && m.image) e.sinks.push({ m, sprite: m.getCachedSprite ? m.getCachedSprite(m.facingDirection < 0) : m.image, w: m.imageWidth, h: m.imageHeight, px: pit.x, py: pit.y, x0: m.pos.x, y0: m.pos.y, life: PIT.sink });
@@ -1272,7 +1272,7 @@ class MoonSpear extends TimedEffect {
         }
         if (!this.isAlive) return;
         this.pos.x += this.dir.x * MOON.spearSpeed * dt; this.pos.y += this.dir.y * MOON.spearSpeed * dt;
-        monsterGrid.forEachInRadius(this.pos, SPEAR_HIT_R + 20, m => {
+        monsterGrid.forEachTouching(this.pos, SPEAR_HIT_R, m => {
             if (!m.isAlive || this.hit.has(m)) return;
             const rr = SPEAR_HIT_R + m.radius;
             if (distanceSq(m.pos, this.pos) > rr * rr) return;

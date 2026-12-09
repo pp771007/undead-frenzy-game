@@ -8,8 +8,10 @@ const GRID_KEY_OFFSET = 32768;
 export const GRID_KEY_STRIDE = 65536;
 // 找最近目標時最多往外找幾圈；超過就當作附近沒有
 const MAX_NEAREST_RINGS = 40;
-// 格子只記單位的中心點。forEachInRadius 多搜「這次 rebuild 裡最胖那隻的半徑」：單位的身體碰到搜尋圈、中心卻落在圈外的也找得到，
-// 呼叫端照自己的規則判斷（中心距離、或「距離 − 怪的半徑」）都不會漏。以前各處自己加 20、30 的餘量，首領、精英比餘量胖，站在範圍邊上就被漏掉
+// 格子只記單位的中心點，查詢分兩種：
+// forEachInRadius：中心可能在圈裡的（找目標、嘲諷、挑最近幾隻 —— 只看中心距離，或直接拿搜尋半徑當範圍）；
+// forEachTouching：身體可能碰到圈的（範圍傷害、碰撞）—— 多搜「這次 rebuild 裡最胖那隻的半徑」，呼叫端再照「距離 ≤ 範圍＋牠的半徑」判斷。
+// 判斷裡有加對方半徑的，一律用 forEachTouching，不要自己在搜尋半徑上加餘量：寫死的數字蓋不住首領、精英和會長大的怪
 class SpatialGrid {
     constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); this.maxRadius = 0; }
     key(cx, cy) { return (cx + GRID_KEY_OFFSET) * GRID_KEY_STRIDE + (cy + GRID_KEY_OFFSET); }
@@ -34,8 +36,8 @@ class SpatialGrid {
     cx(x) { return Math.floor(x / this.cell); }
     cy(y) { return Math.floor(y / this.cell); }
     // fn 回傳 true 就提早結束；回傳值表示有沒有提早結束
-    forEachInRadius(pos, r0, fn) {
-        const r = r0 + this.maxRadius;
+    forEachTouching(pos, r, fn) { return this.forEachInRadius(pos, r + this.maxRadius, fn); }
+    forEachInRadius(pos, r, fn) {
         const x0 = this.cx(pos.x - r), x1 = this.cx(pos.x + r);
         const y0 = this.cy(pos.y - r), y1 = this.cy(pos.y + r);
         for (let y = y0; y <= y1; y++) {

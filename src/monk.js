@@ -447,7 +447,7 @@ function monkPunch(p, dt) {
 // 距離量到怪的邊緣（同這個檔其他的命中判定）：量中心的話，體型大的首領站在拳影打得到的地方也挑不到
 function nearestMonsters(pos, range, n) {
     const list = [];
-    monsterGrid.forEachInRadius(pos, range, m => {
+    monsterGrid.forEachTouching(pos, range, m => {
         if (!m.isAlive || m.stealthed) return;
         const edge = Math.sqrt(distanceSq(m.pos, pos)) - m.radius;
         if (edge <= range) list.push([edge, m]);
@@ -527,7 +527,7 @@ function updateFlying(dt) {
         f.t += dt;
         if (!m.isAlive || sp < LAUNCH.minSpeed) { k.flying.splice(i, 1); continue; }
         const ux = v.x / sp, uy = v.y / sp;
-        monsterGrid.forEachInRadius(m.pos, m.radius + LAUNCH.hitPad, o => {
+        monsterGrid.forEachTouching(m.pos, m.radius + LAUNCH.hitPad, o => {
             if (o === m || !o.isAlive || f.group.hit.has(o)) return;
             const rr = m.radius + o.radius + LAUNCH.hitPad;
             if (distanceSq(o.pos, m.pos) > rr * rr) return;
@@ -561,7 +561,7 @@ function updateDragons(dt) {
             d.body.unshift(d.dist);
             if (d.body.length > DRAGON_BODY_POINTS) d.body.pop();
             const half = DRAGON.width / 2;
-            monsterGrid.forEachInRadius(d, half + 20, m => {
+            monsterGrid.forEachTouching(d, half, m => {
                 if (!m.isAlive || d.hit.has(m) || distanceSq(m.pos, d) > (half + m.radius) ** 2) return;
                 d.hit.add(m);
                 m.takeDamage(d.dmg);
@@ -639,7 +639,7 @@ const IMAGE_PUNCH_FLASH = 0.15, IMAGE_FIST_SCALE = 0.75;
 // 旋風腿：身邊 r 內每一隻挨一腳；一隻都沒有就不踢（回 false，照常出拳）
 function imageKick(im) {
     const r = IMAGE_KICK.r, hit = [];
-    monsterGrid.forEachInRadius(im.pos, r, m => { if (m.isAlive && !m.stealthed && Math.sqrt(distanceSq(m.pos, im.pos)) - m.radius <= r) hit.push(m); });
+    monsterGrid.forEachTouching(im.pos, r, m => { if (m.isAlive && !m.stealthed && Math.sqrt(distanceSq(m.pos, im.pos)) - m.radius <= r) hit.push(m); });
     if (!hit.length) return false;
     const dmg = imageDamage() * comboMult() * blessVal('imageKick');
     for (const m of hit) {
@@ -661,7 +661,7 @@ function updateImageDashes(dt, p) {
         d.x += dx / dist * Math.min(step, dist); d.y += dy / dist * Math.min(step, dist); d.travel += step;
         d.face = dx >= 0 ? 1 : -1;
         const w = dashWidth(), dmg = imageDamage() * comboMult() * IMAGE_DASH.share;
-        monsterGrid.forEachInRadius(d, w + 20, m => {
+        monsterGrid.forEachTouching(d, w, m => {
             if (!m.isAlive || d.hit.has(m) || distanceSq(m.pos, d) > (w + m.radius) ** 2) return;
             d.hit.add(m);
             m.takeDamage(dmg);
@@ -695,7 +695,7 @@ function updateBulldoze(p, moving) {
     const k = monkState();
     if (!bl('bulldoze') || !moving) return;
     const reach = p.radius + bulldozeReach();
-    monsterGrid.forEachInRadius(p.pos, reach + 30, m => {
+    monsterGrid.forEachTouching(p.pos, reach, m => {
         if (!m.isAlive) return;
         const rr = reach + m.radius;
         if (distanceSq(m.pos, p.pos) > rr * rr || (k.bullHit.get(m) || 0) > worldTime) return;
@@ -725,7 +725,7 @@ function updateStomp(p) {
     if (k.stompDist < STOMP.step) return;
     k.stompDist = 0;
     const r = STOMP.r, dmg = fistDamage() * comboMult() * blessVal('stomp');
-    monsterGrid.forEachInRadius(p.pos, r, m => {
+    monsterGrid.forEachTouching(p.pos, r, m => {
         if (!m.isAlive || m.stealthed || Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius > r) return;
         m.takeDamage(dmg);
         addCombo(1);
@@ -1946,7 +1946,7 @@ const QI_GUARD = { r: 27, flash: 0.25, arcs: 6, spin: 1.6, keep: 1.5, bounce: 38
 // 罡氣把撞上罩子的怪彈開：站著蓄氣最怕被貼身連打（專心氣功每波掉半條血，輕功幾乎不掉，清怪一樣快）。
 // 同一隻每 bounceEvery 秒最多彈一次，免得卡在罩子邊上抖
 function qiGuardBounce(p) {
-    monsterGrid.forEachInRadius(p.pos, QI_GUARD.r, m => {
+    monsterGrid.forEachTouching(p.pos, QI_GUARD.r, m => {
         if (!m.isAlive || worldTime - (m.qiBounceAt || -Infinity) < QI_GUARD.bounceEvery) return;
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, reach = QI_GUARD.r + m.radius;
         if (ox * ox + oy * oy > reach * reach) return;
@@ -2328,7 +2328,7 @@ function updateQiWaves(dt) {
         }
         q.x += q.ux * step; q.y += q.uy * step; q.dist += step;
         const half = q.w / 2;
-        monsterGrid.forEachInRadius(q, half + 16, m => {
+        monsterGrid.forEachTouching(q, half, m => {
             if (!m.isAlive || q.hit.has(m) || distanceSq(m.pos, q) > (half + m.radius) * (half + m.radius)) return;
             q.hit.add(m);
             m.lastQiHit = true;

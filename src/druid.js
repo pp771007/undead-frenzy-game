@@ -680,7 +680,7 @@ class ThornBloomEffect extends TimedEffect {
             t.x += t.dx * step; t.y += t.dy * step;
             if (flown > T.range) { t.live = false; continue; }
             let hit = null;
-            monsterGrid.forEachInRadius(t, T.hit + 20, m => { if (!hit && m.isAlive && !m.stealthed && !this.skip.has(m) && distanceSq(m.pos, t) <= (m.radius + T.hit) ** 2) hit = m; });
+            monsterGrid.forEachTouching(t, T.hit, m => { if (!hit && m.isAlive && !m.stealthed && !this.skip.has(m) && distanceSq(m.pos, t) <= (m.radius + T.hit) ** 2) hit = m; });
             if (!hit) continue;
             hit.takeDamage(this.dmg);
             t.live = false;
@@ -1413,7 +1413,7 @@ class SacredOak extends SummonUnit {
         if (this.rootT > 0) return;
         this.rootT = OAK_ROOTS.scan;
         const t = oakRootTime(), reach = this.radius + OAK_ROOTS.reach;
-        monsterGrid.forEachInRadius(this.pos, reach + OAK_ROOTS.pad, m => {
+        monsterGrid.forEachTouching(this.pos, reach + OAK_ROOTS.pad, m => {
             if (!m.isAlive || m.target !== this || m instanceof BossMonster || m.oakRootFree > worldTime) return;
             if (distanceSq(m.pos, this.pos) > (reach + m.radius + Math.sqrt(m.attackRangeSq)) ** 2) return;
             m.stun(t, { stars: false });
@@ -1549,7 +1549,7 @@ class Beast extends SummonUnit {
         }
         const c = this.charging, step = Math.min(c.left, C.speed * dt), r = this.radius + C.hit, dmg = this.attack * C.mult * groveMult(this.pos);
         this.pos.x += c.dir.x * step; this.pos.y += c.dir.y * step; c.left -= step;
-        monsterGrid.forEachInRadius(this.pos, r, m => {
+        monsterGrid.forEachTouching(this.pos, r, m => {
             if (!m.isAlive || c.hit.has(m) || distanceSq(m.pos, this.pos) > (r + m.radius) ** 2) return;
             c.hit.add(m);
             m.takeDamage(dmg);

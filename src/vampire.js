@@ -148,8 +148,6 @@ const VW_BITE_EVERY = 0.7, VW_BITE_RADIUS = 50, VW_BITE_DAMAGE = 160, VW_BITE_LE
 // 一張一隻（最多 4 隻）的時候後期一波 140 隻圍上來，1.5 秒被六十幾下打死（自動遊玩錄影、BURST 量的），咬得越多吸得越多
 const VW_BITE_FIRST = 3, VW_BITE_MORE = 2;
 function biteCount() { return bl('vwBite') ? VW_BITE_FIRST + (bl('vwBite') - 1) * VW_BITE_MORE : 0; }
-// 撕咬先多找這麼遠（大隻怪的半徑），再照「離怪的邊緣多近」判斷貼不貼身
-const MONSTER_REACH = 30;
 // 叼走（卡）：蝙蝠每咬 every 口（每多一張少 per 口）把咬的那隻小怪叼起來，往遠離你的方向飛 time 秒、丟在 dist 外（被叼著的怪不能動）。
 // 首領、精英太重叼不動。換掉「夜風」（蝙蝠的速度 +%）
 const BAT_CARRY = { every: 8, per: 1, dist: 110, time: 0.45, lift: 12, dust: '#B39DDB' };
@@ -469,7 +467,7 @@ function vampBite(p, dt) {
     v.biteT -= dt;
     if (v.biteT > 0) return;
     biteTargets.length = 0;
-    monsterGrid.forEachInRadius(p.pos, VW_BITE_RADIUS + MONSTER_REACH, m => {
+    monsterGrid.forEachTouching(p.pos, VW_BITE_RADIUS, m => {
         if (!m.isAlive || m.stealthed) return;
         const d = Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius;
         if (d <= VW_BITE_RADIUS) biteTargets.push({ m, d });
@@ -509,7 +507,7 @@ function updateHowlChains(dt) {
         c.x = m.pos.x; c.y = m.pos.y;
         // 先跳沒打過的；都打過了就跳回打過的（剛打的那隻除外）；身邊只剩這一隻（單挑首領）就再打牠，跳幾隻就打幾下（第 16 條）
         let best = null, bd = Infinity, again = null, ad = Infinity;
-        if (c.left > 0) monsterGrid.forEachInRadius(c, H.hop + MONSTER_REACH, o => {
+        if (c.left > 0) monsterGrid.forEachTouching(c, H.hop, o => {
             if (!o.isAlive || o === m) return;
             const d = distanceSq(o.pos, c);
             if (d > (H.hop + o.radius) ** 2) return;
@@ -1181,7 +1179,7 @@ class BloodBat extends SummonUnit {
     diveOn(dt) {
         const c = this.dive, D = BAT_DIVE, step = Math.min(dt, c.t) * D.dist / D.time;
         this.pos.x += c.dx * step; this.pos.y += c.dy * step;
-        monsterGrid.forEachInRadius(this.pos, D.hitR + MONSTER_REACH, m => {
+        monsterGrid.forEachTouching(this.pos, D.hitR, m => {
             if (!m.isAlive || c.hit.has(m) || distanceSq(m.pos, this.pos) > (D.hitR + m.radius) ** 2) return;
             c.hit.add(m);
             m.takeDamage(this.attack);
@@ -1238,7 +1236,7 @@ function splitBat(b) {
 // 超音波：蝙蝠尖叫一聲，身邊每一隻怪被音波震傷
 function batSonic(b) {
     const R = BAT_SONIC.radius, dmg = b.attack * BAT_SONIC.mult, see = inView(b.pos);
-    monsterGrid.forEachInRadius(b.pos, R + MONSTER_REACH, m => {
+    monsterGrid.forEachTouching(b.pos, R, m => {
         if (!m.isAlive || distanceSq(m.pos, b.pos) > (R + m.radius) ** 2) return;
         m.takeDamage(dmg);
         if (see) spawnParticles(m.pos.x, m.pos.y, BAT_SONIC.spark, 2, 50, 0.25, 2);

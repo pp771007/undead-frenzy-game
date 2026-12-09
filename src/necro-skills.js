@@ -420,7 +420,7 @@ export function updateWraithChains(wraiths, dt) {
         const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
         const dmg = Math.round((a.explosionDamage() + b.explosionDamage()) / 2 * WRAITH_CHAIN_DPS * WRAITH_CHAIN_TICK);
         const mid = { x: (a.pos.x + b.pos.x) / 2, y: (a.pos.y + b.pos.y) / 2 };
-        monsterGrid.forEachInRadius(mid, len / 2 + WRAITH_CHAIN_HALF_WIDTH, m => {
+        monsterGrid.forEachTouching(mid, len / 2 + WRAITH_CHAIN_HALF_WIDTH, m => {
             if (!m.isAlive) return false;
             const tx = m.pos.x - a.pos.x, ty = m.pos.y - a.pos.y, along = tx * ux + ty * uy;
             if (along < 0 || along > len || Math.abs(tx * -uy + ty * ux) > WRAITH_CHAIN_HALF_WIDTH + m.radius) return false;

@@ -690,7 +690,7 @@ function warriorSwing(p, dt) {
     // 狂怒時整圈都砍；平常只砍面向前方
     const halfArc = rage ? Math.PI : WARRIOR.swingArc / 2, cosHalf = Math.cos(halfArc);
     const hits = [];
-    monsterGrid.forEachInRadius(p.pos, range + 20, m => {
+    monsterGrid.forEachTouching(p.pos, range, m => {
         if (!m.isAlive || m.stealthed) return;
         const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, dSq = dx * dx + dy * dy, reach = range + m.radius;
         if (dSq > reach * reach) return;
@@ -747,7 +747,7 @@ function updateScars(dt, w) {
 }
 function scarBlast(s) {
     const R = rageScarRadius(), dmg = swordDamage() * RAGE_SCAR.share;
-    monsterGrid.forEachInRadius(s, R, o => {
+    monsterGrid.forEachTouching(s, R, o => {
         if (!o.isAlive || distanceSq(o.pos, s) > (R + o.radius) ** 2) return;
         o.takeDamage(dmg);
     });
@@ -995,7 +995,7 @@ class Soldier extends SummonUnit {
         this.pos.x += d.vx * dt; this.pos.y += d.vy * dt;
         this.facingDirection = d.vx >= 0 ? 1 : -1;
         const reach = this.radius + ASSAULT.hitPad;
-        monsterGrid.forEachInRadius(this.pos, reach + 30, m => {
+        monsterGrid.forEachTouching(this.pos, reach, m => {
             if (!m.isAlive || d.hit.has(m)) return;
             const r = reach + m.radius;
             if (distanceSq(this.pos, m.pos) > r * r) return;
@@ -1074,7 +1074,7 @@ class Soldier extends SummonUnit {
     // 盾刃：朝 t 那一邊橫掃，弧裡、reach 內的怪（含 t）各挨 dmg
     edgeSweep(t, dmg) {
         const a = Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x), half = shieldEdgeArc() / 2, R = SHIELD_EDGE.reach;
-        monsterGrid.forEachInRadius(this.pos, R + 20, m => {
+        monsterGrid.forEachTouching(this.pos, R, m => {
             if (!m.isAlive || m.stealthed) return;
             const dx = m.pos.x - this.pos.x, dy = m.pos.y - this.pos.y, d = Math.hypot(dx, dy);
             if (d > R + m.radius) return;
@@ -1175,7 +1175,7 @@ function updateShots(dt) {
         const step = s.speed * dt, x0 = s.x, y0 = s.y;
         s.x += s.dx * step; s.y += s.dy * step; s.travel += step;
         const mx = (x0 + s.x) / 2, my = (y0 + s.y) / 2;
-        monsterGrid.forEachInRadius({ x: mx, y: my }, step / 2 + s.width + 30, m => {
+        monsterGrid.forEachTouching({ x: mx, y: my }, step / 2 + s.width, m => {
             if (!m.isAlive || m.stealthed || s.hit.has(m)) return;
             // 怪到這一段線段的距離
             const px = m.pos.x - x0, py = m.pos.y - y0, t = Math.max(0, Math.min(step, px * s.dx + py * s.dy));
@@ -1664,7 +1664,7 @@ function updateBraces(dt) {
         if (b.tickT > 0) continue;
         b.tickT = BRACE.tick;
         const ux = Math.cos(b.a), uy = Math.sin(b.a), dmg = b.dps * BRACE.tick;
-        monsterGrid.forEachInRadius(b, L + BRACE.half, m => {
+        monsterGrid.forEachTouching(b, L + BRACE.half, m => {
             if (!m.isAlive) return;
             const dx = m.pos.x - b.x, dy = m.pos.y - b.y, along = Math.max(-L, Math.min(L, dx * ux + dy * uy));
             const ex = dx - ux * along, ey = dy - uy * along, reach = BRACE.half + m.radius;
