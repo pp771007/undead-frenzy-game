@@ -10,7 +10,7 @@ import { CLASSES } from './registry.js';
 import { frameNo, gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
-import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid, touchesBlob, touchesSector, wavyEdge } from './spatial.js';
+import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid, touchesBand, touchesBlob, touchesSector, wavyEdge } from './spatial.js';
 import { inView } from './view.js';
 import { distanceSq, formatNumberK, leadPoint, randomInRange } from './util.js';
 import { CONFIG, clearedText, stageOf } from './config.js';
@@ -61,7 +61,7 @@ const WARRIOR = {
     exhaustSpeed: 0.5, exhaustSwingRate: 0.5,
     // 大招「標槍齊射」：全軍朝最近的怪擲出標槍（長條範圍），傷害 =（大劍＋場上每個士兵的攻擊）× share：
     // 兵越多、越老練、卡疊越多就越痛，不跟著波數長。之後全軍衝鋒 chargeTime 秒
-    javelin: { cooldown: 20, length: 290, width: 90, share: 1.2, chargeTime: 3, chargeSpeed: 1.6, flight: 0.3 },
+    javelin: { cooldown: 20, length: 290, width: 90, back: 20, share: 1.2, chargeTime: 3, chargeSpeed: 1.6, flight: 0.3 },
     // 盾牆：血彈離盾兵這麼近就被擋下，盾兵吃最大血量的 boltBlockCost
     boltBlockRadius: 16, boltBlockCost: 0.06,
     // 盾兵的嘲諷：身邊這麼近的怪改打盾兵（不撲向戰士）
@@ -817,14 +817,12 @@ function useJavelin() {
     w.fx = ax / ad; w.fy = ay / ad;
     const soldiers = gameState.summons.filter(s => s.isAlive && s instanceof Soldier);
     const dmg = (swordDamage() + soldiers.reduce((n, s) => n + s.attack, 0)) * J.share;
-    const halfW = J.width / 2;
+    const halfW = J.width / 2, start = { x: p.pos.x - w.fx * J.back, y: p.pos.y - w.fy * J.back };
     let kills = 0;
-    // 標槍飛到牠那裡才扣血：越遠的越晚（標槍是等速飛出去的）
+    // 一整排標槍（身後 back 的兵也擲）掃過的帶子：碰到牠的身體就中，飛到牠那裡才扣血（等速飛出去，越遠越晚）
     for (const m of gameState.monsters) {
-        if (!m.isAlive || m.stealthed) continue;
-        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y;
-        const along = dx * w.fx + dy * w.fy, side = Math.abs(dx * -w.fy + dy * w.fx);
-        if (along < -20 || along > J.length || side > halfW + m.radius) continue;
+        if (!m.isAlive || m.stealthed || !touchesBand(start, w.fx, w.fy, J.length + J.back, halfW, m)) continue;
+        const along = (m.pos.x - p.pos.x) * w.fx + (m.pos.y - p.pos.y) * w.fy;
         afterDelay(J.flight * Math.max(0, along) / J.length, () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);

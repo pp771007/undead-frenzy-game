@@ -594,7 +594,8 @@ function moonClaw(p, dt) {
     gameState.visualEffects.push(new MoonClawEffect(p.pos, ang));
     Sfx.play('hit');
 }
-// 爪擊：三道彎月形的爪痕沿著扇形劃過去，銀紫色（我方攻擊不用紅）
+// 爪擊：三道彎月形的爪痕沿著扇形劃過去，銀紫色（我方攻擊不用紅）；三道起點各錯開 STAGGER，終點都停在扇形的邊（不畫出抓得到的範圍）
+const MOONWOLF_CLAW_STAGGER = 0.08;
 class MoonClawEffect extends TimedEffect {
     constructor(pos, ang) { super({ x: pos.x, y: pos.y }, 0.28); this.ang = ang; }
     draw(ctx) {
@@ -607,7 +608,7 @@ class MoonClawEffect extends TimedEffect {
             const r = MOONWOLF_RANGE * (0.55 + i * 0.2);
             for (const [col, lw] of [[VAMP_ATTACK_DARK, 7], [VAMP_ATTACK_COLOR, 4.5], [MOONWOLF_SILVER, 1.8]]) {
                 ctx.strokeStyle = col; ctx.lineWidth = lw * (1 - i * 0.15);
-                ctx.beginPath(); ctx.arc(x, y, r, from + i * 0.08, to + i * 0.08); ctx.stroke();
+                ctx.beginPath(); ctx.arc(x, y, r, from + i * MOONWOLF_CLAW_STAGGER, Math.max(from + i * MOONWOLF_CLAW_STAGGER, to)); ctx.stroke();
             }
         }
         ctx.restore();

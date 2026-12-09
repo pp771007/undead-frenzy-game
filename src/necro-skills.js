@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, leadPoint, normalizeVector } from './util.js';
 import { ctx, inView, spriteCache, spriteOnce } from './view.js';
-import { monsterGrid } from './spatial.js';
+import { monsterGrid, touchesBand } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, eyeBlastReach, novaRingReach } from './skills.js';
@@ -419,9 +419,7 @@ export function updateWraithChains(wraiths, dt) {
         const dmg = Math.round((a.explosionDamage() + b.explosionDamage()) / 2 * WRAITH_CHAIN_DPS * WRAITH_CHAIN_TICK);
         const mid = { x: (a.pos.x + b.pos.x) / 2, y: (a.pos.y + b.pos.y) / 2 };
         monsterGrid.forEachTouching(mid, len / 2 + WRAITH_CHAIN_HALF_WIDTH, m => {
-            if (!m.isAlive) return false;
-            const tx = m.pos.x - a.pos.x, ty = m.pos.y - a.pos.y, along = tx * ux + ty * uy;
-            if (along < 0 || along > len || Math.abs(tx * -uy + ty * ux) > WRAITH_CHAIN_HALF_WIDTH + m.radius) return false;
+            if (!m.isAlive || !touchesBand(a.pos, ux, uy, len, WRAITH_CHAIN_HALF_WIDTH, m)) return false;
             m.takeDamage(dmg);
             if (gameState.particles.length < particleCap()) spawnParticles(m.pos.x, m.pos.y, WRAITH_CHAIN_COLORS.link, 2, 50, 0.3, 2);
             return false;
