@@ -867,7 +867,11 @@ class Soldier extends SummonUnit {
         }
         // 長槍兵、弩手看到首領的預警就退到圈外，炸完再回去：槍長搆得到、弩本來就是遠程，不用站在預警裡硬吃。
         // 最終首領的新星一下就把貼身的整排炸光（方陣派打最終首領 189 秒死 155 隻；弩手 45 血，開打 4 隻、之後一直只剩 0～2 隻；盾兵有格擋，只死 18 隻）
-        if (type === 'Spearman' || ranged) { const out = dangerExit(this.pos, DODGE_MARGIN); if (out) { gx = out.x; gy = out.y; } }
+        // 要去的地方也不能在危險裡：毒池、詛咒地面會留好幾秒，只看自己站的位置的話，走出去之後陣型位置還在池裡，又走回去
+        if (type === 'Spearman' || ranged) {
+            const out = dangerExit(this.pos, DODGE_MARGIN) || dangerExit({ x: gx, y: gy }, DODGE_MARGIN);
+            if (out) { gx = out.x; gy = out.y; }
+        }
         const dpx = p.pos.x - this.pos.x, dpy = p.pos.y - this.pos.y;
         if (dpx * dpx + dpy * dpy > SUMMON_TELEPORT_DIST * SUMMON_TELEPORT_DIST && !inView(this.pos)) {
             this.pos.x = this.slot.x; this.pos.y = this.slot.y; this.target = null;
