@@ -324,9 +324,6 @@ export function summonEvery(type, n) {
 // 通關的局一共選 21～33 次（中位 26）：一派 20 張時專心的局九成拿滿；30 張時專心中位拿 24～25 張、拿滿的局 0%（要選到 32 次才會滿），
 // 亂選拿最多的那一派約 9 張。36 張跟 30 張專心拿到的一樣多，只是更拿不滿
 export const SCHOOL_KINDS = 6, SCHOOL_SLOTS = 30;
-// 還沒轉成 6 種 30 張的職業照舊 5 種 20 張：每派加一種新卡、舊卡各加一級要逐張設計，一個職業一個職業轉，全部轉完拿掉這份
-const OLD_SCHOOL_SHAPE = { kinds: 5, slots: 20, classes: ['rogue'] };
-export function schoolShape(cls) { return OLD_SCHOOL_SHAPE.classes.includes(cls) ? OLD_SCHOOL_SHAPE : { kinds: SCHOOL_KINDS, slots: SCHOOL_SLOTS }; }
 export function checkSchoolSlots() {
     for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);
     for (const cls in CLASSES) {
@@ -336,8 +333,7 @@ export function checkSchoolSlots() {
             if (Object.values(CLASSES).filter(c => c.schools.includes(s)).length > 1) continue;
             const ids = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && !BLESSINGS[id].legendary && !BLESSINGS[id].rare && !BLESSINGS[id].skill);
             const slots = ids.reduce((a, id) => a + BLESSINGS[id].max, 0);
-            const shape = schoolShape(cls);
-            if (ids.length !== shape.kinds || slots !== shape.slots) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${shape.kinds} 種、${shape.slots} 張（schoolShape）`);
+            if (ids.length !== SCHOOL_KINDS || slots !== SCHOOL_SLOTS) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${SCHOOL_KINDS} 種、${SCHOOL_SLOTS} 張（SCHOOL_SLOTS）`);
         }
     }
 }
