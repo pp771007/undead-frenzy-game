@@ -212,8 +212,9 @@ const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 
 const BLOCK = { base: 4, per: 1 };
 // 盾刃：盾兵每一下之後順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪，含打中的那隻（各吃那一下的 share）
 // share：橫掃到的每一隻（含打中的那隻，單挑首領時才不是空卡）吃那一下的幾成
-// 盾刃：reach 是新月刃外弧的左右半徑；地上畫成壓扁的弧（上下 × flat、圓心比盾兵腳下高 lift），怪的中心在那塊扇形裡才挨
-const SHIELD_EDGE = { arc: 1.2, arcPer: 0.5, reach: 40, time: 0.2, share: 0.8, flat: 0.8, lift: 4 };
+// 盾刃：reach 是新月刃外弧的半徑（上下 × flat、圓心比盾兵腳下高 lift），怪的中心在那塊扇形裡才挨。
+// flat 1（不壓扁）：震腳壓成橢圓照橢圓打時上下兩側都打不到、硬功同種子 10/16 → 4/16，盾刃同樣是貼身掃一圈
+const SHIELD_EDGE = { arc: 1.2, arcPer: 0.5, reach: 44, time: 0.2, share: 0.8, flat: 1, lift: 4 };
 function shieldEdgeArc() { return SHIELD_EDGE.arc + SHIELD_EDGE.arcPer * Math.max(0, bl('shieldEdge') - 1); }
 function berserkDuration() { return WARRIOR.berserkTime; }
 // 護主：戰士身邊 reach 內的盾兵替他擋下一擊，每個盾兵每 every 秒一次（每多一張少 everyPer 秒）。
