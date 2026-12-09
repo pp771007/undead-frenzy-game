@@ -125,10 +125,6 @@ export class Monster extends GameObject {
         this.speedMultiplier = 1.0;
         this.slowTimer = 0;
         this.applyWaveScaling(waveNumber);
-        // 剛冒出來的怪要先過一次攻擊間隔才出手：史萊姆分裂、首領和死靈叫出來的骷髏是貼著主角生出來的，
-        // 冷卻從 0 開始的話一出生就咬，沒有任何反應時間（量過：輸的局史萊姆打的血八成以上是分裂出來不到 0.5 秒的小史萊姆咬的）。
-        // 從畫面外走進來的怪走到主角身邊早就過了這段，不受影響
-        this.attackCooldown = 1.0 / this.attackSpeed;
         const ev = getWaveEvent();
         if (ev && ev.speedMult) {
             this.baseMoveSpeed *= ev.speedMult;
@@ -151,6 +147,10 @@ export class Monster extends GameObject {
         this.baseMoveSpeed *= cm.speedMult;
         this.moveSpeed = this.baseMoveSpeed;
         this.currentHealth = this.maxHealth;
+        // 剛冒出來的怪要先過一次攻擊間隔才出手：史萊姆分裂、首領和死靈叫出來的骷髏是貼著主角生出來的，
+        // 冷卻從 0 開始的話一出生就咬，沒有任何反應時間（量過：輸的局史萊姆打的血八成以上是分裂出來不到 0.5 秒的小史萊姆咬的）。
+        // 從畫面外走進來的怪走到主角身邊早就過了這段，不受影響。放在最後：波次事件加快的攻速也算進去
+        this.attackCooldown = 1.0 / this.attackSpeed;
     }
 
     soulValue() {
