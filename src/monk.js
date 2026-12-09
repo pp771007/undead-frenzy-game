@@ -139,8 +139,9 @@ const QI = { speed: 460, length: 240, width: 30, damage: 120, widthPerCharge: 0.
 // 聚氣：氣功波打倒的怪化成一縷真氣飛回武僧（speed），每縷替你蓄 per 秒的氣（每張多 per 秒）；
 // 正在蓄就直接加上去，走動中就先存著、一站定馬上補進去（最多存到蓄滿）。換掉「真氣」（氣功波傷害 +%）
 const QI_GATHER = { per: 0.15, speed: 300, accel: 600, catch: 12, trail: 7 };
-// 吐納：保命綁在氣功的走法上 —— 站定蓄氣、走動放波，波打中越多回越多；被圍住時一道波打中的最多
-const QI_BREATH = { every: 10, heal: 0.004 };
+// 吐納：保命綁在氣功的走法上 —— 放出氣功波時，蓄了幾秒就回幾份血（每張每秒 perSec）。
+// 蓄得越久回越多，跟蓄勁（蓄更久）、聚氣（替你蓄）互相放大；單挑首領時一樣每道波都回
+const QI_BREATH = { perSec: 0.01 };
 // 瞄準：拿最近 aimCandidates 隻怪的方向當候選，挑打得到最多隻的那一個
 const QI_AIM_CANDIDATES = 16;
 // 氣旋（稀有）：蓄氣時每 every 秒把 radius 內的怪彈開（knock）、吃氣功波 share 的傷害
@@ -203,8 +204,8 @@ Object.assign(BLESSINGS, {
     // ---- 氣功：站定蓄氣，一走動轟出去 ----
     qiWidth: { school: 'qigong', name: '排山', max: 5, per: 0.3, desc: b => `氣功波變寬 ${pct(b.per)}` },
     qiCount: { school: 'qigong', name: '雙掌', max: 2, per: 1, desc: b => `多轟出 ${b.per} 道氣功波` },
-    qiBreath: { school: 'qigong', name: '吐納', max: 5, per: QI_BREATH.heal, desc: b => bl('qiBreath') ? `每次多回 ${pct(b.per)} 血` : `氣功波每打中 ${QI_BREATH.every} 隻怪，吐納回 ${pct(b.per)} 血`,
-        totalDesc: () => `氣功波每打中 ${QI_BREATH.every} 隻怪回 ${pct(blessVal('qiBreath'))} 血` },
+    qiBreath: { school: 'qigong', name: '吐納', max: 5, per: QI_BREATH.perSec, desc: b => bl('qiBreath') ? `每蓄 1 秒多回 ${pct(b.per)} 血` : `放出氣功波時，每蓄 1 秒回 ${pct(b.per)} 血`,
+        totalDesc: () => `放出氣功波時，每蓄 1 秒回 ${pct(blessVal('qiBreath'))} 血` },
     zenCharge: { school: 'qigong', name: '蓄勁', max: 4, per: 1, desc: b => `最多多蓄 ${b.per} 秒的氣，蓄滿的波更粗更痛` },
     // 聚氣：一波打倒一排，下一波馬上蓄好（氣功＝站定蓄氣、一走動轟出去）
     qiGather: { school: 'qigong', name: '聚氣', max: 4, per: QI_GATHER.per, desc: b => bl('qiGather') ? `每縷真氣多蓄 ${b.per} 秒` : `氣功波打倒的怪化成一縷真氣飛回來，替你蓄 ${b.per} 秒的氣`,
@@ -268,7 +269,7 @@ CLASSES.monk = {
     },
     onWaveEnd: () => { if (gameState.currentWave >= MONK_ACHV.cleanWave && !monkState().waveHit) gameState.run.flags.monkClean = true; },
     blockHeroHit: () => blockWithGoldBell(),
-    // 保命綁走法：氣功的吐納（波打中怪回血）、硬功的金鐘；局外的閃避率人人有。
+    // 保命綁走法：氣功的吐納（放波時照蓄了幾秒回血）、硬功的金鐘；局外的閃避率人人有。
     // 原本天生受傷 ×0.75、8% 閃避、拳拳吸血，不管怎麼選都有，亂選武僧撐到後期跟專心選差不多（局外點滿亂選 4～6/12）
     heroDamageTakenMult: () => {
         const k = monkState(), p = gameState.player;
@@ -344,7 +345,7 @@ CLASSES.monk = {
 // combo：目前連擊；stillT：站著不動、沒被打多久；zenT：入定了多久；charge：蓄了幾秒的氣（氣功）；bells：手上幾口金鐘；bellGrow：每口正在長回來的金鐘長了幾秒
 // fists：飛行中的拳影；flying：被打飛、還在飛的怪；images：殘影；dashes：衝回來的殘影；trail：主角走過的路（分身照著走）
 function newMonkState() {
-    return { combo: 0, bestCombo: 0, sutraHits: 0, breathHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellMax: 0, bellGrow: [], bellQiT: 0,
+    return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellMax: 0, bellGrow: [], bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
         fists: [], flying: [], points: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
@@ -923,6 +924,7 @@ function updateCharge(dt, p, moving) {
 function releaseQi(p) {
     const k = monkState(), c = k.charge, dir = qiAimDir(p) || k.moveDir;
     fireQi(p, dir.x, dir.y, 1 + c * QI.widthPerCharge, 1 + c);
+    if (bl('qiBreath')) runBreath(p, c);
     gameState.visualEffects.push(new QiReleaseEffect(p.pos, Math.atan2(dir.y, dir.x), c));
     addShake(2 + c * 1.5);
     Sfx.play('nova');
@@ -1957,12 +1959,12 @@ function ironSkinHold(p) {
     monkState().ironT = IRON_FLASH_TIME;
     gameState.visualEffects.push(new IronSparkEffect(p.pos));
 }
-// ---------- 吐納：氣功波每打中 every 隻怪，吸一口氣回血 —— 三股綠色的氣捲成漩渦收進胸口，胸口亮起來 ----------
+// ---------- 吐納：放出氣功波時吸一口氣回血 —— 三股綠色的氣捲成漩渦收進胸口，胸口亮起來 ----------
 // R：漩渦外圈半徑，收到 shrink 那麼緊；turn：每股氣從外圈捲到胸口轉幾個半圈；spin：整個漩渦在 time 秒裡轉幾個半圈
 const BREATH_LOOK = { time: 0.8, arms: 3, R: 38, shrink: 0.75, turn: 1.2, spin: 1.2, steps: 14, taper: 0.75, chest: 6, glow: 28, fadeAt: 0.7,
     layers: [[4.6, SHAPE_OUTLINE, 0.55], [3, '#A5D6A7', 0.8], [1.2, '#F1F8E9', 0.9]], mist: '#A5D6A7', textLift: 40 };
-function runBreath(p) {
-    const got = p.heal(p.maxHealth * blessVal('qiBreath'));
+function runBreath(p, charged) {
+    const got = p.heal(p.maxHealth * blessVal('qiBreath') * charged);
     if (!inView(p.pos)) return;
     gameState.visualEffects.push(new BreathEffect(p));
     if (got > 0) spawnFloatText(p.pos.x, p.pos.y - BREATH_LOOK.textLift, `+${formatNumberK(got)}`, BREATH_LOOK.mist, 12, 0.7);
@@ -2351,7 +2353,6 @@ function updateQiWaves(dt) {
             m.lastQiHit = true;
             m.takeDamage(q.dmg);
             addCombo(1);
-            if (bl('qiBreath') && ++k.breathHits >= QI_BREATH.every) { k.breathHits -= QI_BREATH.every; runBreath(p); }
             if (m.isAlive) m.lastQiHit = false;
             else if (bl('qiGather')) k.qiWisps.push({ x: m.pos.x, y: m.pos.y, v: QI_GATHER.speed, t: 0, side: Math.random() < 0.5 ? -1 : 1, trail: [] });
             // 轟出去：怪順著波的方向被推開（首領不吃控制，跳「免疫」）
