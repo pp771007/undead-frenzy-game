@@ -198,6 +198,8 @@ function fistAt(x, y, s, opacity = 1, fill = '#ffcc80') { return `<g transform="
 function monkAt(x, y, s, opacity = 1) { return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${opacity}"><path d="M-9 14 L-9 1 C-9 -6 9 -6 9 1 L9 14 Z" fill="#ffa726"/><circle cx="0" cy="-11" r="6.5" fill="#ffcc80"/></g>`; }
 // 殘影、分身：同一個武僧小人，染成輕功的竹青色（分身比殘影深、而且是實心的）
 const IMAGE_ROBE = '#c5e1a5', IMAGE_HEAD = '#dcedc8', CLONE_ROBE = '#9ccc65';
+// 竹葉（移形換影的旋風）：尖長的葉子、一條葉脈，以 (x, y) 為中心轉 rot 度
+function bambooLeaf(x, y, rot, s = 1) { return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M-7.5 0 Q0 -5 7.5 0 Q0 5 -7.5 0 Z" fill="#9ccc65" stroke-width="1.7"/><path d="M-5.5 0 L5.5 0" stroke="#558b2f" stroke-width="1.1"/><ellipse cx="-1.5" cy="-1.4" rx="2.6" ry="0.9" fill="#dcedc8" stroke="none"/></g>`; }
 function monkTint(x, y, s, opacity, robe = IMAGE_ROBE) { return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${opacity}"><path d="M-9 14 L-9 1 C-9 -6 9 -6 9 1 L9 14 Z" fill="${robe}"/><circle cx="0" cy="-11" r="6.5" fill="${IMAGE_HEAD}"/></g>`; }
 // 被打飛的小怪：身後三道速度線（dx, dy：飛的方向，長度 1）
 function flungFoe(x, y, s, dx, dy, fill = '#b39ddb') {
@@ -754,6 +756,15 @@ export const ICON_BODIES = {
         + `<path d="M28 30 C30 20 34 16 38 16" stroke="#ffcc80" stroke-width="2.6" stroke-dasharray="4 3"/>`
         + `<g transform="rotate(35 41 22)">${fistAt(41, 22, 0.4)}</g>`
         + foe(56, 12, 0.3) + `<path d="${starPath(50, 16, 4.5, 2, 6)}" fill="#fffde7" stroke-width="1.5"/>`,
+    // 流星：被打飛的怪拖著一條金色彗星尾斜斜砸下來，落點地上一圈衝擊波、一個坑和幾道透著金光的裂縫
+    meteor: `<ellipse cx="40" cy="53" rx="21" ry="7.5" stroke-width="7"/><ellipse cx="40" cy="53" rx="21" ry="7.5" stroke="#ffb74d" stroke-width="3.2"/>`
+        + `<ellipse cx="40" cy="53" rx="8.5" ry="3.2" fill="#5d4037" stroke-width="2.2"/>`
+        + duoStroke('M31 54 L24 57 L17 56 M49 52 L56 49 M46 56 L51 61', '#ffcc80', 1.8)
+        + `<path d="M25 41 C19 34 18 30 14 27 C16 26 17 25 16 23 C12 20 10 16 3 4 C13 12 17 13 21 15 C21 17 23 18 25 18 C28 22 32 25 38 30 Z" fill="#ffb74d" stroke-width="2.6"/>`
+        + `<path d="M27 37 C22 31 21 28 18 26 C20 25 20 23 19 21 C17 18 14 15 10 10 C16 15 19 16 22 18 C23 20 25 21 26 21 C29 25 31 27 34 30 Z" fill="#ffe082" stroke="none"/>`
+        + `<path d="M29 34 C26 30 24 27 22 24 C25 26 27 27 29 28 C30 30 31 31 32 31 Z" fill="#fffde7" stroke="none"/>`
+        + foe(36, 38, 0.44)
+        + [[9, 19], [19, 9], [5, 27]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="#ffe082" stroke-width="1.2"/>`).join(''),
     // 點穴：右上一隻小怪身上沿正中亮起三個金色穴位（一條經脈連著），左下一隻手捏劍指（食指中指併攏伸直）點在中間那個穴位上
     pressurePoint: foe(42, 26, 0.8)
         + `<path d="M42 31 L42 49" stroke="#ffd54f" stroke-width="2" opacity="0.8"/>`
@@ -777,6 +788,15 @@ export const ICON_BODIES = {
         + `<g transform="translate(48 36) scale(0.9)"><path d="M-8 10 L-8 -10 C-8 -12.5 -4.5 -12.5 -4.5 -10 L-4.5 -3 L-3.5 -13 C-3.5 -15.5 0 -15.5 0 -13 L0 -3 L1 -12 C1 -14.5 4.5 -14.5 4.5 -12 L4.5 -2 L5.5 -8 C5.5 -10.5 9 -10.5 9 -8 L9 4 C9 10 5 14 0 14 C-5 14 -8 12 -8 10 Z" fill="#ffcc80" stroke-width="2.4"/></g>`
         + duoStroke('M44 54 C34 60 22 56 20 44', '#ffd54f', 4) + `<path d="M20 42 L15 50 L25 50 Z" fill="#ffd54f" stroke-width="2"/>`
         + `<path d="${starPath(14, 36, 6, 2.6, 6)}" fill="#fff8e1" stroke-width="1.8"/>`,
+    // 行陣：金色的羅漢陣跟著武僧往右走，身後留下兩圈越來越淡的陣影和速度線
+    marchArray: [[16, 0.3], [25, 0.55]].map(([x, o]) => `<circle cx="${x}" cy="34" r="17" stroke="#ffd54f" stroke-width="2.4" stroke-dasharray="3 4" opacity="${o}"/>`).join('')
+        + duoStroke('M2 22 L10 22 M1 34 L7 34 M2 46 L10 46', '#ffe082', 2)
+        + `<circle cx="39" cy="34" r="19" stroke-width="6.5"/><circle cx="39" cy="34" r="19" stroke="#ffd54f" stroke-width="3"/>`
+        + [0, 1, 2, 3, 4, 5].map(i => {
+            const a = -Math.PI / 2 + i * Math.PI / 3, x = 39 + Math.cos(a) * 19, y = 34 + Math.sin(a) * 19;
+            return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="#ffcc80" stroke-width="1.8"/>`;
+        }).join('')
+        + monkAt(40, 36, 1.05) + duoStroke('M51 56 L60 56 M56 52 L60 56 L56 60', '#ffe082', 2),
     // 鐵牛：鐵灰色的牛頭，一對大彎角、鼻環，腳下揚起塵土
     bulldoze: `<path d="M18 20 C8 22 2 14 4 4 C10 12 16 14 22 14 Z M46 20 C56 22 62 14 60 4 C54 12 48 14 42 14 Z" fill="#f1ead6"/>`
         + `<path d="M15 19 L7 25 L16 28 Z M49 19 L57 25 L48 28 Z" fill="#78909c" stroke-width="2.5"/>`
@@ -806,6 +826,12 @@ export const ICON_BODIES = {
     imageDash: monkAt(10, 48, 1.1) + duoStroke('M62 4 C60 16 54 24 46 26 M62 22 C58 30 52 34 44 34', '#c5e1a5', 2.5)
         + `<g transform="translate(32 28) rotate(-20) scale(1.5)"><path d="M-14 0 C-8 -5 4 -5 10 -2 L20 -9 L15 0 L20 9 L10 2 C4 5 -8 5 -14 0 Z" fill="#c5e1a5" stroke-width="2"/>`
         + `<path d="M-3 -2 L4 -18 L11 -3 Z M-3 2 L3 15 L10 3 Z" fill="#9ccc65" stroke-width="1.8"/><path d="M-14 0 C-10 1 -6 2 -2 2" stroke="#f1f8e9" stroke-width="1.4"/><circle cx="-9" cy="-1" r="1.3" fill="${ICON_OUTLINE}" stroke="none"/></g>`,
+    // 移形換影：左下被殘影打倒的怪（灰、翻白眼）捲進一陣竹葉旋風，右上原地換出一個竹青色的殘影
+    imageSwap: `<g transform="translate(${15 - 32 * 0.5} ${47 - 30 * 0.5}) scale(0.5)"><path d="${GHOST_PATH}" fill="#9e9e9e" stroke-width="5"/><path d="M22 22 L29 29 M29 22 L22 29 M35 22 L42 29 M42 22 L35 29" stroke-width="4.5"/></g>`
+        + duoStroke('M20 36 C12 26 20 14 32 16 C42 18 44 28 38 34', '#f1f8e9', 2.2)
+        + bambooLeaf(9, 29, -80, 1.35) + bambooLeaf(19, 11, -25, 1.35) + bambooLeaf(36, 9, 25, 1.2)
+        + monkTint(47, 42, 1.25, 0.95) + shine(43, 30, 2.4, 1.2, -20)
+        + [[56, 20, 4], [58, 36, 3], [33, 44, 3]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.4, 4)}" fill="#f1f8e9" stroke-width="1.2"/>`).join(''),
     // 追影：遠處那隻盯著你的大怪身邊「砰」一聲冒出一個大殘影揍牠（一圈竹青煙、放射的閃光）；左下角很遠的小小武僧是你
     shadowChase: `<path d="M9 52 L30 38" stroke="#c5e1a5" stroke-width="2" stroke-dasharray="2 4"/>` + monkAt(7, 55, 0.55)
         + foe(50, 30, 0.78)
@@ -830,6 +856,14 @@ export const ICON_BODIES = {
             `<g transform="translate(${x - 32 * 0.36} ${y - 30 * 0.36}) scale(0.36)"><path d="${GHOST_PATH}" fill="#9e9e9e" stroke-width="7"/><path d="M22 22 L29 29 M29 22 L22 29 M35 22 L42 29 M42 22 L35 29" stroke-width="6"/></g>`
             + `<path d="${d}" stroke-width="7"/><path d="${d}" stroke="#80deea" stroke-width="3.5"/>`).join('')
         + [[24, 28], [27, 46]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="#26c6da" stroke-width="1.8"/><circle cx="${x - 1}" cy="${y - 1}" r="1.6" fill="#ffffff" stroke="none"/>`).join(''),
+    // 氣牆：地上一道青色的氣帶，帶上一排高低起伏往上冒的氣柱、頂上飄著氣點；上面一隻怪撞上牆被彈開（撞到的地方鼓起一道弧）
+    qiWall: `<path d="M5 55 L59 55" stroke-width="12"/><path d="M5 55 L59 55" stroke="#80deea" stroke-width="7"/><path d="M5 55 L59 55" stroke="#e0f7fa" stroke-width="2"/>`
+        + `<path d="M7 54 L7 31 C15 25 23 34 31 30 C39 26 46 32 57 27 L57 54 Z" fill="#4dd0e1" fill-opacity="0.45" stroke-width="2.5"/>`
+        + `<path d="M7 31 C15 25 23 34 31 30 C39 26 46 32 57 27" stroke="#e0f7fa" stroke-width="1.6"/>`
+        + [[12, 20], [22, 24], [32, 21], [42, 25], [52, 24]].map(([x, h]) => `<path d="M${x} 52 L${x} ${52 - h}" stroke="#b2ebf2" stroke-width="3.2" stroke-opacity="0.9"/><path d="M${x} 50 L${x} ${55 - h}" stroke="#ffffff" stroke-width="1.2" opacity="0.8"/>`
+            + `<circle cx="${x + 2}" cy="${47 - h}" r="1.9" fill="#e0f7fa" stroke-width="1.2"/>`).join('')
+        + duoStroke('M24 21 Q31 13 38 21', '#b2ebf2', 2.4)
+        + flungFoe(44, 9, 0.34, 0.6, -0.8),
     // 雙掌：兩隻張開的手掌往前推，各推出一道氣功波
     qiCount: `${[[16, 44], [42, 50]].map(([x, y]) => `<circle cx="${x + 1}" cy="${y - 27}" r="8.5" fill="#80deea"/><circle cx="${x + 1}" cy="${y - 27}" r="4" fill="#e0f7fa" stroke="none"/><path d="M${x - 9} ${y - 36} C${x - 4} ${y - 42} ${x + 6} ${y - 42} ${x + 11} ${y - 36}" stroke="#80deea" stroke-width="2.2"/><g transform="translate(${x} ${y})"><path d="M-8 10 L-8 -10 C-8 -12.5 -4.5 -12.5 -4.5 -10 L-4.5 -3 L-3.5 -13 C-3.5 -15.5 0 -15.5 0 -13 L0 -3 L1 -12 C1 -14.5 4.5 -14.5 4.5 -12 L4.5 -2 L5.5 -8 C5.5 -10.5 9 -10.5 9 -8 L9 4 C9 10 5 14 0 14 C-5 14 -8 12 -8 10 Z" fill="#ffcc80" stroke-width="2.4"/><path d="M-8 3 L-13 -2 C-14.5 -4 -12 -6 -10.5 -4.5 L-8 -2" fill="#ffcc80" stroke-width="2.2"/></g>`).join('')}`,
     // 蓄勁：腳下那面八卦，外環多亮出一截（多蓄一秒）

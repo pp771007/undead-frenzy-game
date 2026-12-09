@@ -292,11 +292,13 @@ export function summonEvery(type, n) {
     return base * (classDef().cardGrowth ? 1 : SUMMON_EVERY_STACK ** (n - 1)) * (1 - classMeta('summonRefill'));
 }
 // 每個流派的普通卡（傳說、稀有另計）：SCHOOL_KINDS 種、上限合計 SCHOOL_SLOTS 張，全職業一樣（開頁面時 checkSchoolSlots 檢查）。
-// 照 draft.js 的抽法模擬算出來的（一局選約 48 次、局外點滿 4 選 1、重抽 9 次、放逐 3 張）：
-// 專心選四派的職業約第 29 次、五派的約第 35 次拿滿主派（第 16～19 波），九成以上的局拿得滿；
-// 亂選拿最多的那一派平均 12～13 張，專心選多 7～8 張（多拿到的是那一派各張卡的層數）。
-// 一派 15 張的話專心跟亂選只差兩三張；25 張的話五派的職業只有六成局拿得滿
-export const SCHOOL_KINDS = 5, SCHOOL_SLOTS = 20;
+// docs/core-design.md 第 17 條：一派的卡一局拿不滿。照 draft.js 的抽法模擬（局外點滿 4 選 1、重抽 2＋3＋每隻首領 1、放逐 3 張別派的卡），
+// 通關的局一共選 21～33 次（中位 26）：一派 20 張時專心的局九成拿滿；30 張時專心中位拿 24～25 張、拿滿的局 0%（要選到 32 次才會滿），
+// 亂選拿最多的那一派約 9 張。36 張跟 30 張專心拿到的一樣多，只是更拿不滿
+export const SCHOOL_KINDS = 6, SCHOOL_SLOTS = 30;
+// 還沒轉成 6 種 30 張的職業照舊 5 種 20 張：每派加一種新卡、舊卡各加一級要逐張設計，一個職業一個職業轉，全部轉完拿掉這份
+const OLD_SCHOOL_SHAPE = { kinds: 5, slots: 20, classes: ['necro', 'warrior', 'druid', 'vampire', 'elf', 'rogue'] };
+export function schoolShape(cls) { return OLD_SCHOOL_SHAPE.classes.includes(cls) ? OLD_SCHOOL_SHAPE : { kinds: SCHOOL_KINDS, slots: SCHOOL_SLOTS }; }
 export function checkSchoolSlots() {
     for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);
     for (const cls in CLASSES) {
@@ -306,7 +308,8 @@ export function checkSchoolSlots() {
             if (Object.values(CLASSES).filter(c => c.schools.includes(s)).length > 1) continue;
             const ids = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && !BLESSINGS[id].legendary && !BLESSINGS[id].rare && !BLESSINGS[id].skill);
             const slots = ids.reduce((a, id) => a + BLESSINGS[id].max, 0);
-            if (ids.length !== SCHOOL_KINDS || slots !== SCHOOL_SLOTS) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${SCHOOL_KINDS} 種、${SCHOOL_SLOTS} 張（SCHOOL_SLOTS）`);
+            const shape = schoolShape(cls);
+            if (ids.length !== shape.kinds || slots !== shape.slots) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${shape.kinds} 種、${shape.slots} 張（schoolShape）`);
         }
     }
 }
