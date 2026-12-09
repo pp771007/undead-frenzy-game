@@ -189,23 +189,6 @@ SHAPE_SPRITES.ballistaBolt = {
         g.beginPath(); g.moveTo(16, -2.5); g.lineTo(23, -0.6); g.stroke();
     },
 };
-// 劍氣：大劍甩出的一彎月牙劍光 —— 往前凸的月牙、橘色外層金黃內層、前緣一道白熱的刃口、後面拖三道細劍痕
-SHAPE_SPRITES.swordWave = {
-    len: 28, wid: 46, spin: 0, glow: CHARGE_ORANGE,
-    draw(g) {
-        g.lineJoin = 'round'; g.lineCap = 'round';
-        g.strokeStyle = '#FFE0B2'; g.lineWidth = 1.4; g.globalAlpha = 0.75;
-        g.beginPath(); g.moveTo(-4, -12); g.lineTo(-13, -10); g.moveTo(-4, 12); g.lineTo(-13, 10); g.moveTo(-1, 0); g.lineTo(-13, 0); g.stroke();
-        g.globalAlpha = 1;
-        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.8;
-        g.fillStyle = CHARGE_ORANGE;
-        g.beginPath(); g.moveTo(-3, -21); g.quadraticCurveTo(22, 0, -3, 21); g.quadraticCurveTo(8, 0, -3, -21); g.closePath(); g.fill(); g.stroke();
-        g.fillStyle = BERSERK_COLOR;
-        g.beginPath(); g.moveTo(0, -15); g.quadraticCurveTo(17, 0, 0, 15); g.quadraticCurveTo(10, 0, 0, -15); g.closePath(); g.fill();
-        g.strokeStyle = '#FFFDE7'; g.lineWidth = 1.6;
-        g.beginPath(); g.moveTo(1, -17); g.quadraticCurveTo(19, 0, 1, 17); g.stroke();
-    },
-};
 // 反射盾彈回去的血彈：被盾面轉成金色、外圈一道鋼環（不再是要躲的紅色）
 SHAPE_SPRITES.reflectBolt = {
     len: 18, wid: 12, spin: 0, streak: 22, streakColor: LEGION_GOLD, glow: LEGION_GOLD,
@@ -292,9 +275,12 @@ const FURY_BOLT = { width: 8, reach: 1.15 }, FURY_BOLT_SPEED = 1.3;
 // ---------- 狂戰：衝進怪堆 ----------
 // 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退。狂戰的核心傷害：大劍不跟著卡長，打不打得動看這張
 const HEAVY_CHOP = { every: 3, mult: 3, multPer: 4.5, knock: 280 };
-// 劍氣：狂怒時大劍每砍一下，朝這一刀砍到的怪裡最近的那隻甩出一道貫穿的劍氣，傷害是那一刀的 share（重劈那一刀的劍氣也跟著重）；
-// 飛 reach（之後每張 +reachPer）、半寬 width。打到大劍搆不到的後排，單挑首領時每刀多一下（第 16 條）
-const SWORD_WAVE = { reach: 200, reachPer: 60, speed: 620, width: 20, share: 0.5 };
+// 殺氣：狂怒時每 tick 秒，radius 內每一隻怪挨一下；每秒的量是大劍一刀基本傷害的 share（之後每張 +sharePer）。
+// 從基本劍傷算、不跟哪一刀走：重劈、巨人之血不會再乘一次（第 4 條：不是主攻擊的倍數）。
+// radius 比狂怒大劍點滿巨劍還遠：震得到大劍搆不到的那一圈；不貫穿（貫穿是怒射）；單挑首領時貼著砍照樣震到（第 16 條）
+// 外觀：每一下從你腳下推出一圈鋸齒狀的震波（ring 秒從 from 長到 radius，teeth 個齒、齒深 jag），被震到的怪迸出碎光
+const RAGE_AURA = { tick: 1, radius: 140, share: 0.8, sharePer: 0.4, ring: 0.4, from: 0.3, teeth: 16, jag: 7, flat: 0.5, foot: 0.3, spark: '#FFE0B2' };
+const AURA_SEARCH_PAD = 20;
 const CHAIN_CUT_DELAY = 0.1;
 // 巨人之血（傳說）：狂怒時身體大幾倍、大劍範圍幾倍
 const GIANT = { scale: 1.45, range: 1.6 };
@@ -323,7 +309,7 @@ Object.assign(BLESSINGS, {
     // 並肩的條件「身邊有幾個長槍兵」玩家自己掌控（docs/balance.md 第七節第 8 條）：長槍兵照陣型排在戰士前方幾十格內、不會自己跑遠，
     // 所以數的是「還活著幾個」；把兵帶進會被掃到的地方、或自己衝出陣型，減傷才會掉
     phalanxCover: { school: 'phalanx', name: '並肩', max: 4, per: 0.035, desc: b => bl('phalanxCover') ? `身邊每個長槍兵再讓受傷少 ${pct(b.per)}` : `你身邊每有 1 個長槍兵，你和身邊的長槍兵受傷少 ${pct(b.per)}` },
-    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.dpsPer, desc: b => bl('spearBrace') ? `拒馬多扎 ${pct(b.per)}` : `長槍每刺中 ${BRACE.every} 下插拒馬，扎碰到的怪`,
+    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.dpsPer, desc: b => bl('spearBrace') ? `拒馬每秒多扎槍兵攻擊的 ${pct(b.per)}` : `長槍每刺中 ${BRACE.every} 下插一座拒馬，扎走過的怪`,
         totalDesc: () => `長槍每刺中 ${BRACE.every} 下插一座拒馬，每秒扎長槍兵攻擊的 ${pct(braceDps())}` },
     spearSweep: { school: 'phalanx', name: '掃槍', max: 4, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
     // 挺進：推進的節奏 —— 往前走時長槍出得快，停下來就回到原本的速度。長槍方陣的核心傷害（兵拿卡不會變壯）
@@ -349,8 +335,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `受到的傷害 -${pct(blessVal('ironHide'))}` },
     heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈，${HEAVY_CHOP.mult} 倍傷害`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
-    swordWave: { school: 'berserk', name: '劍氣', max: 3, per: SWORD_WAVE.reachPer, desc: b => bl('swordWave') ? `劍氣多飛 ${b.per}` : `狂怒時每一刀都甩出一道劍氣（${pct(SWORD_WAVE.share)} 傷害）`,
-        totalDesc: () => `狂怒時每一刀甩出劍氣，飛 ${swordWaveReach()}` },
+    rageAura: { school: 'berserk', name: '殺氣', max: 3, per: RAGE_AURA.sharePer, desc: b => bl('rageAura') ? `殺氣每秒多震 ${pct(b.per)} 劍傷` : `狂怒時殺氣每秒震傷身邊的怪（${pct(RAGE_AURA.share)} 劍傷）`,
+        totalDesc: () => `狂怒時殺氣每秒震傷身邊的怪（${pct(rageAuraShare())} 劍傷）` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
     aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每段怪海），留 ${pct(b.per)} 血` },
@@ -644,6 +630,7 @@ function warriorUpdate(dt) {
     updateShots(dt);
     updateTars(dt);
     updateBraces(dt);
+    updateRageAura(dt, p, w);
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -731,7 +718,6 @@ function warriorSwing(p, dt) {
     addRage(hits.length * WARRIOR.ragePerHit);
     const a = Math.atan2(w.fy, w.fx);
     gameState.visualEffects.push(new GreatswordSweepEffect(p, a, halfArc, range, rage, w.swings % 2 === 0));
-    if (rage && bl('swordWave')) swordWave(p, hits, dmg);
     if (chop) {
         const cx = p.pos.x + w.fx * range * 0.6, cy = p.pos.y + w.fy * range * 0.6;
         gameState.visualEffects.push(new HeavyChopEffect({ x: cx, y: cy }, a, range));
@@ -739,14 +725,40 @@ function warriorSwing(p, dt) {
     }
     Sfx.play('hit');
 }
-// 劍氣：朝這一刀砍到的怪裡最近的那隻甩出去（照樣打最近的），穿過牠打到後面那一排
-function swordWaveReach() { return SWORD_WAVE.reach + SWORD_WAVE.reachPer * Math.max(0, bl('swordWave') - 1); }
-function swordWave(p, hits, dmg) {
-    let best = hits[0], bd = Infinity;
-    for (const m of hits) { const d = distanceSq(m.pos, p.pos); if (d < bd) { bd = d; best = m; } }
-    const dx = best.pos.x - p.pos.x, dy = best.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
-    addShot({ x: p.pos.x, y: p.pos.y, dx: dx / d, dy: dy / d, speed: SWORD_WAVE.speed, range: swordWaveReach(), width: SWORD_WAVE.width, dmg: dmg * SWORD_WAVE.share, sprite: 'swordWave' });
-    introduceOnce('swordWave', '劍氣', '狂怒時每一刀都甩出一道劍氣，砍到後面那一排', CHARGE_ORANGE, 'swordWave');
+// 殺氣：狂怒中每 tick 秒震一下身邊的怪（狂怒一開始就先震一下）
+function rageAuraShare() { return RAGE_AURA.share + RAGE_AURA.sharePer * Math.max(0, bl('rageAura') - 1); }
+function updateRageAura(dt, p, w) {
+    if (!(w.berserkT > 0) || !bl('rageAura')) { w.auraT = 0; return; }
+    if ((w.auraT -= dt) > 0) return;
+    w.auraT = RAGE_AURA.tick;
+    const R = RAGE_AURA.radius, dmg = swordDamage() * rageAuraShare() * RAGE_AURA.tick, see = inView(p.pos);
+    monsterGrid.forEachInRadius(p.pos, R + AURA_SEARCH_PAD, m => {
+        if (!m.isAlive || m.stealthed || distanceSq(m.pos, p.pos) > (R + m.radius) ** 2) return;
+        m.takeDamage(dmg);
+        if (see && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, RAGE_AURA.spark, 2, 70, 0.25, 2);
+    });
+    if (see) gameState.visualEffects.push(new RageAuraEffect(p));
+    introduceOnce('rageAura', '殺氣', '狂怒時身上散出殺氣，一圈一圈震傷身邊的怪', CHARGE_ORANGE, 'rageAura');
+}
+// 殺氣的震波：從腳下往外推的一圈鋸齒（深色描邊＋橘＋金黃），越往外越淡；跟著主角走
+class RageAuraEffect extends TimedEffect {
+    constructor(p) { super(p.pos, RAGE_AURA.ring); this.owner = p; this.rot = Math.random() * Math.PI; }
+    draw(ctx) {
+        const A = RAGE_AURA, k = 1 - this.life / this.duration, p = this.owner;
+        const x = p.pos.x, y = p.pos.y + p.imageHeight * A.foot, r = A.radius * (A.from + (1 - A.from) * k), n = A.teeth;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i <= n * 2; i++) {
+            const a = this.rot + i / (n * 2) * Math.PI * 2, rr = i % 2 ? r : r - A.jag;
+            const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * A.flat;
+            if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+        }
+        ctx.closePath();
+        for (const [col, lw] of [[SHAPE_OUTLINE, 6], [CHARGE_ORANGE, 3.5], [BERSERK_COLOR, 1.4]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); }
+        ctx.restore();
+    }
 }
 // ---------- 大招：標槍齊射，然後衝鋒 ----------
 function useJavelin() {

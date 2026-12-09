@@ -121,13 +121,24 @@ export function clearNecroEffects() {
     soulEchoes = []; echoWalk = 0; echoLast = null;
     eyeTears = [];
 }
-// ---------- 邪淚（眼魔）：眼魔打中幾發，金色的淚從眼魔那邊落下，在怪腳下積成一灘冒泡的腐蝕淚，燙站在裡面的怪 ----------
+// ---------- 邪淚（眼魔）：眼魔打中幾發，一顆黃綠的腐蝕淚落在怪腳下，積成一灘冒泡的淚，燙站在裡面的怪 ----------
+// 黃綠不用眼魔的金黃：金黃的水滴跟灼視的火苗分不開
 let eyeTears = [];
-// 淚滴從空中落下（fall 秒）才積成一灘；灘子邊緣淡掉（fade 秒）；表面冒泡
-const TEAR_DRAW = { fall: 0.25, drop: 34, fade: 0.5, fill: 'rgba(255, 202, 40, 0.34)', rim: '#8D6E00', gloss: '#FFF3C4', drip: '#FFD54F', bubbles: 4 };
+// 淚滴從空中落下（fall 秒，落 drop 高）才積成一灘（grow 秒長滿）；灘子邊緣淡掉（fade 秒）；扁 flat（畫的和燙的都是這個橢圓）；
+// 邊緣起伏 wobble（edges 個點、bumps 個起伏）；表面 bubbles 個泡（每秒冒 bubbleRate 輪、半徑 bubble0 長到 bubble0 + bubbleGrow）；淚滴大小 dropSize
+const TEAR_DRAW = { fall: 0.25, drop: 34, grow: 0.15, fade: 0.5, flat: 0.55, wobble: 0.14, edges: 16, bumps: 3,
+    fill: 'rgba(205, 220, 57, 0.4)', rim: '#827717', gloss: '#F9FBE7', drip: '#D4E157', bubbles: 4, bubbleRate: 1.3, bubble0: 1.2, bubbleGrow: 2.2, dropSize: 5 };
+const TEAR_SIZZLE_CHANCE = 0.5;
 export function dropEyeTear(m, eye) {
-    eyeTears.push({ x: m.pos.x, y: footY(m), r: eyeTearRadius(), life: EYE_TEARS.life, age: 0, tickT: TEAR_DRAW.fall, dmg: eye.attack * EYE_TEARS.dps * EYE_TEARS.tick, seed: Math.random() * 6.28 });
-    introduceOnce('eyeTears', '邪淚', '眼魔的淚滴在怪腳下積成一灘，走進去的怪都會被燙', '#FFD54F', 'eyeTears');
+    eyeTears.push({ x: m.pos.x, y: footY(m), r: eyeTearRadius(), life: EYE_TEARS.life, age: 0, tickT: TEAR_DRAW.fall, dmg: eye.attack * EYE_TEARS.dps * EYE_TEARS.tick, seed: Math.random() * Math.PI * 2 });
+    introduceOnce('eyeTears', '邪淚', '眼魔的淚滴在怪腳下積成一灘，走進去的怪都會被燙', TEAR_DRAW.drip, 'eyeTears');
+}
+// 淚灘在地上：滴在怪的腳下、也拿腳的位置算有沒有站在畫出來的那個橢圓裡（拿身體中心算的話，首領的灘子整個藏在牠身體後面）
+const FOOT_SHARE = 0.4;
+function footY(m) { return m.pos.y + m.imageHeight * (m.drawScale || 1) * FOOT_SHARE; }
+function inTear(t, m) {
+    const dx = (m.pos.x - t.x) / t.r, dy = (footY(m) - t.y) / (t.r * TEAR_DRAW.flat);
+    return dx * dx + dy * dy <= 1;
 }
 function updateEyeTears(dt) {
     for (let i = eyeTears.length - 1; i >= 0; i--) {
@@ -136,24 +147,21 @@ function updateEyeTears(dt) {
         if (t.life <= 0) { eyeTears.splice(i, 1); continue; }
         if ((t.tickT -= dt) > 0) continue;
         t.tickT = EYE_TEARS.tick;
-        monsterGrid.forEachInRadius(t, t.r + TEAR_SEARCH_PAD, m => {
-            if (!m.isAlive || distanceSq({ x: m.pos.x, y: footY(m) }, t) > (t.r + m.radius * 0.5) ** 2) return;
+        // 逐隻看腳在不在灘裡（不用格子查半徑：大隻怪的腳離身體中心多遠由牠的圖決定，查半徑要猜一個夠大的數）
+        for (const m of gameState.monsters) {
+            if (!m.isAlive || !inTear(t, m)) continue;
             m.takeDamage(t.dmg);
-            if (inView(m.pos) && Math.random() < TEAR_SIZZLE_CHANCE) spawnParticles(m.pos.x, m.pos.y + m.radius * 0.5, TEAR_DRAW.drip, 2, 35, 0.35, 2);
-        });
+            if (inView(m.pos) && Math.random() < TEAR_SIZZLE_CHANCE) spawnParticles(m.pos.x, footY(m), TEAR_DRAW.drip, 2, 35, 0.35, 2);
+        }
     }
 }
-// 淚灘在地上：滴在怪的腳下、也拿腳的位置算有沒有站在裡面（拿身體中心算的話，首領的灘子整個藏在牠身體後面）
-const FOOT_SHARE = 0.4;
-function footY(m) { return m.pos.y + m.imageHeight * (m.drawScale || 1) * FOOT_SHARE; }
-// 搜尋範圍要涵蓋「腳在灘裡、身體中心在灘外」的大隻怪（首領的身體中心離腳一百多）
-const TEAR_SEARCH_PAD = 140, TEAR_SIZZLE_CHANCE = 0.5;
-// 淚灘：不規則的一灘（幾個圓疊出波浪邊）、深金邊、上緣一道亮面、表面冒幾個泡；剛滴下時一顆淚滴從上面落下來
+// 淚灘：不規則的一灘（邊緣起伏）、深黃綠邊、上緣一道亮面、表面冒幾個泡；剛滴下時一顆淚滴從上面落下來
 function tearBlob(c, x, y, r, seed) {
+    const D = TEAR_DRAW;
     c.beginPath();
-    for (let k = 0; k <= 16; k++) {
-        const a = k / 16 * Math.PI * 2, w = r * (0.86 + 0.14 * Math.sin(a * 3 + seed));
-        const px = x + Math.cos(a) * w, py = y + Math.sin(a) * w * 0.55;
+    for (let k = 0; k <= D.edges; k++) {
+        const a = k / D.edges * Math.PI * 2, w = r * (1 - D.wobble + D.wobble * Math.sin(a * D.bumps + seed));
+        const px = x + Math.cos(a) * w, py = y + Math.sin(a) * w * D.flat;
         if (k) c.lineTo(px, py); else c.moveTo(px, py);
     }
     c.closePath();
@@ -162,7 +170,7 @@ export function drawEyeTears(c) {
     const D = TEAR_DRAW;
     for (const t of eyeTears) {
         if (!inView(t)) continue;
-        const grow = Math.min(1, Math.max(0, (t.age - D.fall) / 0.15)), a = Math.min(1, t.life / D.fade), r = t.r * grow;
+        const grow = Math.min(1, Math.max(0, (t.age - D.fall) / D.grow)), a = Math.min(1, t.life / D.fade), r = t.r * grow;
         c.save();
         if (grow > 0) {
             c.globalAlpha = a;
@@ -170,19 +178,18 @@ export function drawEyeTears(c) {
             c.fillStyle = D.fill; c.fill();
             c.strokeStyle = D.rim; c.lineWidth = 2; c.stroke();
             c.strokeStyle = D.gloss; c.lineWidth = 1.5; c.globalAlpha = a * 0.7;
-            c.beginPath(); c.ellipse(t.x - r * 0.15, t.y - r * 0.2, r * 0.45, r * 0.12, -0.1, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
-            c.globalAlpha = a;
+            c.beginPath(); c.ellipse(t.x - r * 0.15, t.y - r * D.flat * 0.35, r * 0.45, r * D.flat * 0.2, -0.1, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
             for (let k = 0; k < D.bubbles; k++) {
-                const ph = (worldTime * 1.3 + k / D.bubbles + t.seed) % 1, ang = t.seed + k * 2.1;
-                const bx = t.x + Math.cos(ang) * r * 0.5, by = t.y + Math.sin(ang) * r * 0.25, br = 1.2 + 2.2 * ph;
+                const ph = (worldTime * D.bubbleRate + k / D.bubbles + t.seed) % 1, ang = t.seed + k * Math.PI * 2 / D.bubbles;
+                const bx = t.x + Math.cos(ang) * r * 0.5, by = t.y + Math.sin(ang) * r * D.flat * 0.5;
                 c.globalAlpha = a * (1 - ph);
                 c.strokeStyle = D.gloss; c.lineWidth = 1.2;
-                c.beginPath(); c.arc(bx, by, br, 0, Math.PI * 2); c.stroke();
+                c.beginPath(); c.arc(bx, by, D.bubble0 + D.bubbleGrow * ph, 0, Math.PI * 2); c.stroke();
             }
         }
         if (t.age < D.fall) {
             // 淚滴：上尖下圓，深色描邊、一點反光，從上面落到灘子中心
-            const k = t.age / D.fall, dy = t.y - D.drop * (1 - k), s = 5;
+            const k = t.age / D.fall, dy = t.y - D.drop * (1 - k), s = D.dropSize;
             c.globalAlpha = 1;
             c.beginPath(); c.moveTo(t.x, dy - s * 1.8); c.quadraticCurveTo(t.x + s, dy - s * 0.3, t.x + s, dy + s * 0.2);
             c.arc(t.x, dy + s * 0.2, s, 0, Math.PI); c.quadraticCurveTo(t.x - s, dy - s * 0.3, t.x, dy - s * 1.8); c.closePath();

@@ -935,11 +935,12 @@ export class EyeMonster extends SummonUnit {
         super(x, y, CONFIG.eyeMonster, level, playerTransform);
     }
     // 眼魔的彈打中時由 Projectile 呼叫
+    // 邪淚數在最前面：打倒那隻的那一發也算一發（卡面寫「每打中」）
     onHit(m) {
+        if (bl('eyeTears') && (this.tearN = (this.tearN || 0) + 1) % EYE_TEARS.every === 0) dropEyeTear(m, this);
         if (!m.isAlive) return;
         if (bl('eyeBurn')) igniteEye(m, this.attack);
         if (bl('parasiteEye')) infestEye(m, this.attack);
-        if (bl('eyeTears') && (this.tearN = (this.tearN || 0) + 1) % EYE_TEARS.every === 0) dropEyeTear(m, this);
     }
 }
 

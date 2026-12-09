@@ -145,7 +145,8 @@ Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
     windArrow: { school: 'windrunner', name: '疾風箭', max: 4, steps: [3, 6, 9, 12], desc: () => bl('windArrow') ? `疾風箭傷害再 +${pct(stepUp('windArrow'))}` : `移動中每 ${WIND_ARROW.every} 支箭射出一支會炸開的疾風箭（傷害 +${pct(stepUp('windArrow'))}）`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，傷害 +${pct(blessVal('windArrow'))}` },
-    focusShot: { school: 'windrunner', name: '連中', max: 4, steps: [0.06, 0.12, 0.18, 0.24], desc: () => bl('focusShot') ? `每支插著的箭再 +${pct(stepUp('focusShot'))}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(stepUp('focusShot'))}（最多 ${FOCUS_MAX} 支）` },
+    focusShot: { school: 'windrunner', name: '連中', max: 4, steps: [0.06, 0.12, 0.18, 0.24], desc: () => bl('focusShot') ? `每支插著的箭再 +${pct(stepUp('focusShot'))}` : `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(stepUp('focusShot'))}（最多 ${FOCUS_MAX} 支）`,
+        totalDesc: b => `跑著連續射中同一隻怪，身上每插一支箭傷害 +${pct(b.per)}（最多 ${FOCUS_MAX} 支）` },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
         desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中射的箭帶雷，打中時跳到旁邊 ${THUNDER_ARROW.chains} 隻（${pct(THUNDER_ARROW.share)} 傷害）`,
         totalDesc: () => `雷跳 ${thunderChains()} 隻` },
@@ -176,7 +177,8 @@ Object.assign(BLESSINGS, {
     // ---- 月光 ----
     fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒，月光圈大一半`,
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
-    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把圈裡的怪推出去` },
+    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, totalDesc: () => `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，推得遠 +${pct(blessVal('tide') - TIDE.pushPer)}`,
+        desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把圈裡的怪推出去` },
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 4], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 4], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡或最近的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${blessVal('starfall')} 顆星` },

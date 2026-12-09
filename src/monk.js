@@ -173,13 +173,16 @@ Object.assign(BLESSINGS, {
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
     imageZen: { school: 'lightfoot', name: '步步生蓮', max: 3, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，替你回 ${pct(b.per)} 血` },
-    imageDash: { school: 'lightfoot', name: '燕子三抄', max: 3, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳' },
+    imageDash: { school: 'lightfoot', name: '燕子三抄', max: 3, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳',
+        totalDesc: () => `殘影消失時衝回你身邊，碰到的範圍 ${dashWidth()}` },
     // 旋風腿：殘影不只會出拳，隔幾拳掃一圈（輕功＝一直走，殘影排在怪堆裡）
     imageKick: { school: 'lightfoot', name: '旋風腿', max: 5, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
         totalDesc: () => `殘影每 ${IMAGE_KICK.every} 拳一記旋風腿，${blessVal('imageKick')} 倍` },
-    shadowChase: { school: 'lightfoot', name: '追影', max: 4, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快 ${b.per} 秒` : `走動時每 ${CHASE.every} 秒，畫面裡最遠的追兵旁冒出殘影` },
+    shadowChase: { school: 'lightfoot', name: '追影', max: 4, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快 ${b.per} 秒` : `走動時每 ${CHASE.every} 秒，畫面裡最遠的追兵旁冒出殘影`,
+        totalDesc: () => `走動時每 ${chaseEvery()} 秒，畫面裡最遠的追兵旁冒出殘影` },
     // ---- 硬功：不用閃，直接走進怪群 ----
-    bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷' },
+    bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷',
+        totalDesc: () => `走進怪群時把擋路的怪撞開、撞傷，範圍 ${bulldozeReach()}` },
     goldBell: { school: 'hardstyle', name: '金鐘罩', max: 3, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
     crushStun: { school: 'hardstyle', name: '千斤墜', max: 3, per: CRUSH_STUN.per, desc: b => bl('crushStun') ? `暈住的時間多 ${b.per} 秒` : `衝撞與羅漢陣打中的怪暈 ${CRUSH_STUN.base} 秒，同一隻每 ${CRUSH_STUN.every} 秒最多一次`,
         totalDesc: () => `衝撞與羅漢陣打中的怪暈 ${crushStunTime()} 秒，同一隻每 ${CRUSH_STUN.every} 秒最多一次` },
@@ -579,7 +582,7 @@ function updateImages(dt, p) {
         while (k.imageDist >= gap) { k.imageDist -= gap; spawnImage(p); }
     }
     if (k.moving) k.chaseT -= dt;
-    if (bl('shadowChase') && k.chaseT <= 0 && chaseImage(p)) k.chaseT = chaseEvery();
+    if (bl('shadowChase') && k.moving && k.chaseT <= 0 && chaseImage(p)) k.chaseT = chaseEvery();
     for (let i = k.images.length - 1; i >= 0; i--) {
         const im = k.images[i];
         im.life -= dt; im.punchT -= dt; im.flash = Math.max(0, im.flash - dt);
