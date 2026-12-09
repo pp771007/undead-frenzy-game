@@ -415,10 +415,8 @@ function elfShoot(p, dt) {
     elfTargets.length = 0;
     monsterGrid.forEachInRadius(p.pos, range, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, p.pos); if (d <= rSq) elfTargets.push({ m, d }); } });
     if (!elfTargets.length) return;
+    // 射最近的；不改成先射首領：被迫先打首領的話身邊的怪清不掉（使用者 2026-12-08 定案，刺客飛刀、袖箭同一條）
     elfTargets.sort((a, b) => a.d - b.d);
-    // 射程內有首領，第一支箭先射首領（齊射的其他支照舊射最近的）：最終首領站在遠處一直叫骷髏，只射最近的話箭全落在骷髏身上
-    const bi = elfTargets.findIndex(o => o.m instanceof BossMonster);
-    if (bi > 0) elfTargets.unshift(elfTargets.splice(bi, 1)[0]);
     e.bowT = ELF.bow.interval;
     const run = elfMoving();
     if (bl('focusShot') && run) trackFocus(e, elfTargets[0].m);
