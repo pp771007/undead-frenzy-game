@@ -55,7 +55,15 @@ CONFIG.hawk = { ...CONFIG.companion, imageName: 'hawk', color: '#A1887F', radius
     baseHealth: 110, baseAttack: 64, attackRange: 70, attackSpeed: 0.6, moveSpeed: 170, flying: true };
 
 // 傳說「破風箭」：移動中射中的怪被推開的速度；「不歸之箭」：打倒怪時彈幾次
-const PUSH_ARROW_KNOCK = 220, NO_RETURN_CHAINS = 3;
+const NO_RETURN_CHAINS = 3;
+// 龍捲箭（風行傳說）：移動中每 every 秒朝最近的怪射出一道龍捲，活 life 秒。龍捲追著目標走（轉向每秒 turn 弧度；目標倒了換龍捲 retarget 內最近的），
+// 地上那一圈 r 就是打得到的範圍：碰到的怪每 tick 秒挨基本箭傷 × share；小怪被捲到離中心 orbit 倍 r 的那圈（每秒拉近差距的 pull 倍）、
+// 繞著中心轉（每秒 whirl 格）、跟著龍捲走，首領不吃捲、照樣挨割。捲到一圈上而不是中心一點：疊成一點的話看起來像只捲了一隻
+// 其餘是畫法：漏斗高 height、分 rings 層、頂端寬 top 倍 r、左右擺 sway、轉速 spin；碎屑 bits 塊
+const TORNADO = { every: 3, life: 2.5, speed: 150, turn: 4, r: 34, tick: 0.25, share: 0.4, pull: 6, orbit: 0.7, whirl: 160, retarget: 200, height: 78, rings: 8, top: 1.15, sway: 5, spin: 9, bits: 6, fadeIn: 0.2, fadeOut: 0.3 };
+const TORNADO_LIGHT = '#E0F7FA', TORNADO_MID = '#80DEEA', TORNADO_DEEP = '#26A69A', TORNADO_EDGE = '#00525B', TORNADO_DUST = '#8D7B68', TORNADO_BIT = '#6D4C41', TORNADO_SHAFT = '#A1887F', TORNADO_HEAD = '#CFD8DC';
+// 畫法：底部腰寬 waist、每層寬窄起伏 wobble、橢圓扁度 flat；地上塵煙 puffs 團（半徑 puff）；螺旋風絲 strands 條、繞 twist 弧度、分 strandSteps 段；頂端甩出 flares 縷、長 flare
+const TORNADO_FX = { waist: 6, wobble: 0.14, flat: 0.28, puffs: 5, puff: 7, strands: 3, twist: 9, strandSteps: 28, flares: 3, flare: 14 };
 // 獵人之網：網住幾秒、網多大；連環爆破：彈到多遠的怪
 const NET_TIME = 2, NET_RADIUS = 70, CHAIN_TRAP_RADIUS = 110;
 // 狐火：傷害是靈狐攻擊的幾成、飛多快、找多遠的怪、爆炸範圍、飛多久沒碰到就散掉；場上最多幾團
@@ -159,7 +167,7 @@ Object.assign(BLESSINGS, {
     multiShot: { school: 'windrunner', name: '連珠箭', max: 4, per: 1, desc: b => bl('multiShot') ? `移動中再多射 ${b.per} 支` : `移動中每次多射 ${b.per} 支箭，先射別隻怪`,
         totalDesc: () => `移動中每次多射 ${blessVal('multiShot')} 支箭` },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
-    pushArrow: { school: 'windrunner', name: '破風箭', legendary: true, max: 1, per: PUSH_ARROW_KNOCK, desc: () => '移動中射中的怪被箭推開' },
+    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射出龍捲，捲著小怪走、一路割` },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、自己會射的（窩弓） ----
     pinecone: { school: 'trapper', name: '爆裂松果', max: 4, steps: [2, 4, 6, 8], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果（有首領就丟首領）',
@@ -297,7 +305,7 @@ function newElfState() {
         rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, pitCd: 0, nestCd: 0,
         traps: [], cones: [], thorns: [], pits: [], nestBows: [], sinks: [], nets: [], caltrops: [],
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, starAcc: 0, moonT: 0, beams: [], shines: [],
-        stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
+        tornados: [], tornadoT: 0, stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -317,6 +325,7 @@ function elfUpdate(dt) {
         if (e.stillT > ELF.bow.keepMoving && !gameState.betweenWaves) e.waveStill = true;
     }
     if (bl('windTrail')) updateWindTrail(e, p, moving, dt);
+    if (bl('tornadoArrow') || e.tornados.length) updateTornados(e, p, dt);
     e.galeT = Math.max(0, e.galeT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
     e.pitCd = Math.max(0, e.pitCd - dt);
@@ -499,7 +508,6 @@ class Arrow extends TimedEffect {
             if (!m.isAlive) {
                 stats().elfBackKills = (stats().elfBackKills || 0) + 1;
             }
-            if (bl('pushArrow') && m.isAlive) m.knockVel = { x: this.dir.x * PUSH_ARROW_KNOCK, y: this.dir.y * PUSH_ARROW_KNOCK };
             if (bl('hawkWind') && m.isAlive) hawkGust(m);
             // 雙流派「誘敵深入」：追著你的那隻腳下留一個小陷阱
             const e = elfState();
@@ -1600,6 +1608,144 @@ function moonBeam(o) {
     addShake(3);
 }
 
+// ---------- 龍捲箭 ----------
+function updateTornados(e, p, dt) {
+    const T = TORNADO;
+    if (bl('tornadoArrow') && elfMoving() && !gameState.betweenWaves) {
+        e.tornadoT -= dt;
+        if (e.tornadoT <= 0) {
+            const t = monsterGrid.nearest(p.pos, bowRange());
+            if (t) {
+                e.tornadoT = T.every;
+                const a = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
+                e.tornados.push({ x: p.pos.x, y: p.pos.y, a, vx: 0, vy: 0, target: t, life: T.life, tick: 0, dmg: heroStrike(ELF.bow.damage) * T.share, phase: Math.random() * Math.PI * 2, immune: false });
+                Sfx.play('mageBolt');
+                introduceOnce('tornadoArrow', '龍捲箭', '跑著的時候龍捲自己找怪，把小怪捲著走', TORNADO_MID, 'tornadoArrow');
+            }
+        }
+    }
+    for (let i = e.tornados.length - 1; i >= 0; i--) {
+        const w = e.tornados[i];
+        w.life -= dt;
+        if (w.life <= 0) { e.tornados.splice(i, 1); continue; }
+        if (!w.target || !w.target.isAlive) w.target = monsterGrid.nearest(w, T.retarget);
+        let step = T.speed * dt;
+        if (w.target) {
+            let df = Math.atan2(w.target.pos.y - w.y, w.target.pos.x - w.x) - w.a;
+            while (df > Math.PI) df -= Math.PI * 2;
+            while (df < -Math.PI) df += Math.PI * 2;
+            w.a += Math.sign(df) * Math.min(Math.abs(df), T.turn * dt);
+            // 到了目標身上就停在牠身上（首領戰：龍捲貼著首領割滿整段）
+            step = Math.min(step, Math.sqrt(distanceSq(w.target.pos, w)));
+        }
+        w.vx = Math.cos(w.a) * step / dt; w.vy = Math.sin(w.a) * step / dt;
+        w.x += w.vx * dt; w.y += w.vy * dt;
+        w.tick -= dt;
+        const cut = w.tick <= 0;
+        if (cut) w.tick += T.tick;
+        monsterGrid.forEachTouching(w, T.r, m => {
+            if (!m.isAlive || distanceSq(m.pos, w) > (T.r + m.radius) ** 2) return;
+            if (cut) m.takeDamage(w.dmg);
+            if (!m.isAlive) return;
+            if (m instanceof BossMonster) { if (!w.immune) { w.immune = true; m.showImmune(); } return; }
+            const ox = m.pos.x - w.x, oy = m.pos.y - w.y, d = Math.hypot(ox, oy) || 1, ux = ox / d, uy = oy / d, inward = (T.r * T.orbit - d) * T.pull;
+            m.knockVel = { x: w.vx + ux * inward - uy * T.whirl, y: w.vy + uy * inward + ux * T.whirl };
+        });
+    }
+}
+// 龍捲：地上一圈揚起、繞著轉的塵土（虛線圈＝打得到的範圍），上面一道由窄到寬、整條左右扭、每一層寬窄起伏的青色漏斗；
+// 漏斗上纏著幾條螺旋風絲（亮的是轉到前面的那段），頂端往外捲出幾縷風；中心插著一支箭頭朝下、跟著轉的箭（龍捲的芯），碎石繞著飛
+function drawTornado(ctx, w) {
+    const T = TORNADO, F = TORNADO_FX, R = T.r;
+    if (!inView(w)) return;
+    const fade = Math.max(0, Math.min(1, w.life / T.fadeOut, (T.life - w.life) / T.fadeIn)), t = worldTime * T.spin + w.phase;
+    const lv = [];
+    for (let i = 0; i <= T.rings; i++) {
+        const k = i / T.rings, wob = 1 + F.wobble * Math.sin(t * 0.45 + i * 1.7);
+        lv.push({ x: w.x + Math.sin(t * 0.35 + k * 3) * T.sway * (0.3 + k), y: w.y - k * T.height, h: (F.waist + (R * T.top - F.waist) * Math.pow(k, 0.85)) * wob });
+    }
+    const topL = lv[lv.length - 1];
+    ctx.save();
+    // 地上：一層淡淡的塵土、虛線範圍圈、幾團繞著轉的塵煙
+    ctx.globalAlpha = 0.22 * fade;
+    ctx.fillStyle = TORNADO_DUST;
+    ctx.beginPath(); ctx.arc(w.x, w.y, R, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.75 * fade;
+    ctx.strokeStyle = TORNADO_MID; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 4;
+    ctx.beginPath(); ctx.arc(w.x, w.y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = TORNADO_DUST;
+    for (let i = 0; i < F.puffs; i++) {
+        const a = t * 0.5 + i * Math.PI * 2 / F.puffs, pr = F.puff * (0.8 + 0.3 * Math.sin(t + i));
+        ctx.globalAlpha = 0.4 * fade;
+        ctx.beginPath(); ctx.arc(w.x + Math.cos(a) * R * 0.75, w.y + Math.sin(a) * R * 0.45, pr, 0, Math.PI * 2); ctx.fill();
+    }
+    // 芯：一支直立的箭，箭頭朝下插在地上那一點，左右翻轉＝在轉
+    const spinX = Math.cos(t * 0.6), top = w.y - T.height * 0.72;
+    ctx.globalAlpha = fade;
+    ctx.save(); ctx.translate(w.x, 0); ctx.scale(0.35 + 0.65 * Math.abs(spinX), 1);
+    ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
+    ctx.strokeStyle = TORNADO_SHAFT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
+    ctx.fillStyle = TORNADO_HEAD; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, w.y); ctx.lineTo(-5, w.y - 11); ctx.lineTo(0, w.y - 8); ctx.lineTo(5, w.y - 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = TORNADO_MID;
+    ctx.beginPath(); ctx.moveTo(0, top + 9); ctx.lineTo(-6, top + 2); ctx.lineTo(-6, top - 5); ctx.lineTo(0, top + 1); ctx.lineTo(6, top - 5); ctx.lineTo(6, top + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    // 漏斗本體：兩側用曲線連起各層（起伏的邊），半透明，看得到芯和裡面被捲的怪
+    const edge = (side, down) => {
+        const pts = lv.map(L => ({ x: L.x + side * L.h, y: L.y }));
+        if (down) pts.reverse();
+        ctx.lineTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, (pts[i - 1].x + pts[i].x) / 2, (pts[i - 1].y + pts[i].y) / 2);
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+    };
+    const g = ctx.createLinearGradient(0, w.y, 0, w.y - T.height);
+    g.addColorStop(0, TORNADO_DEEP); g.addColorStop(1, TORNADO_LIGHT);
+    ctx.beginPath(); ctx.moveTo(lv[0].x - lv[0].h, lv[0].y); edge(-1, false); edge(1, true); ctx.closePath();
+    ctx.globalAlpha = 0.4 * fade; ctx.fillStyle = g; ctx.fill();
+    ctx.globalAlpha = 0.9 * fade; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(lv[0].x - lv[0].h, lv[0].y); edge(-1, false); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(lv[0].x + lv[0].h, lv[0].y); edge(1, false); ctx.stroke();
+    // 頂端開口：一圈扁橢圓
+    ctx.globalAlpha = 0.55 * fade; ctx.fillStyle = TORNADO_MID;
+    ctx.beginPath(); ctx.ellipse(topL.x, topL.y, topL.h, topL.h * F.flat, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9 * fade; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 2.2; ctx.stroke();
+    // 螺旋風絲：每條從底往上繞著漏斗爬，轉到前面（sin > 0）的那段畫亮、後面的畫暗
+    for (let s = 0; s < F.strands; s++) {
+        const a0 = t + s * Math.PI * 2 / F.strands;
+        let prev = null;
+        for (let j = 0; j <= F.strandSteps; j++) {
+            const k = j / F.strandSteps, fi = k * T.rings, i0 = Math.min(T.rings - 1, Math.floor(fi)), fr = fi - i0;
+            const A = lv[i0], B = lv[i0 + 1], cx = A.x + (B.x - A.x) * fr, cy = A.y + (B.y - A.y) * fr, h = A.h + (B.h - A.h) * fr;
+            const a = a0 + k * F.twist, x = cx + Math.cos(a) * h * 0.92, y = cy + Math.sin(a) * h * F.flat;
+            if (prev) {
+                const front = Math.sin(a) > 0;
+                ctx.globalAlpha = (front ? 0.95 : 0.35) * fade;
+                ctx.strokeStyle = front ? TORNADO_LIGHT : TORNADO_DEEP; ctx.lineWidth = front ? 2.6 : 1.8;
+                ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(x, y); ctx.stroke();
+            }
+            prev = { x, y };
+        }
+    }
+    // 頂端往外甩出去的風：幾縷弧線從開口邊緣往外捲
+    ctx.globalAlpha = 0.8 * fade; ctx.strokeStyle = TORNADO_LIGHT; ctx.lineWidth = 2.2;
+    for (let s = 0; s < F.flares; s++) {
+        const a = t * 0.7 + s * Math.PI * 2 / F.flares, ox = topL.x + Math.cos(a) * topL.h, oy = topL.y + Math.sin(a) * topL.h * F.flat;
+        ctx.beginPath(); ctx.moveTo(ox, oy);
+        ctx.quadraticCurveTo(ox + Math.cos(a) * F.flare, oy - F.flare * 0.5, ox + Math.cos(a + 0.6) * F.flare * 1.4, oy - F.flare * 0.2); ctx.stroke();
+    }
+    // 碎屑：繞著漏斗轉的小石塊
+    ctx.globalAlpha = fade; ctx.fillStyle = TORNADO_BIT; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 1.2;
+    for (let b = 0; b < T.bits; b++) {
+        const L = lv[1 + (b * 3) % (lv.length - 1)], a = t * 0.8 + b * Math.PI * 2 / T.bits;
+        const x = L.x + Math.cos(a) * L.h * 1.08, y = L.y + Math.sin(a) * L.h * F.flat;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a * 2);
+        ctx.fillRect(-2.5, -1.8, 5, 3.6); ctx.strokeRect(-2.5, -1.8, 5, 3.6);
+        ctx.restore();
+    }
+    ctx.restore();
+}
+
 // ---------- 鹿鳴：一群鹿從畫面一端衝到另一端（跟夥伴一樣，森林之友的卡每張乘上去） ----------
 // 鹿身體的半徑（碰到怪的身體就算撞到）；撞到的怪往鹿跑的方向彈開 knock、上下亂偏最多 jitter
 const DEER_HIT_R = 22, DEER_KNOCK = 160, DEER_KNOCK_JITTER = 60;
@@ -1679,6 +1825,7 @@ function drawElfGround(ctx) {
 // 天上、站著的東西（在怪上面）：飛行中的捕獸夾與松果、窩弓、月光箭、網、標記
 function drawElfWorld(ctx) {
     const e = elfState();
+    for (const w of e.tornados) drawTornado(ctx, w);
     drawCaltropsFlying(ctx, e);
     const open = elfSprite('bearOpen', BEAR_TRAP.size, drawBearOpen);
     for (const t of e.traps) {
