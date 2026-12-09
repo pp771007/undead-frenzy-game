@@ -1331,11 +1331,12 @@ function drawBloodMist(ctx, o) {
     const age = o.life - o.t, a = Math.min(1, age / 0.25, o.t / 0.5), R = BAT_MIST.radius;
     ctx.save();
     for (let i = 0; i < MIST_PUFFS; i++) {
+        // 每團霧離中心 d、半徑 pr，d＋pr 最多到 R：霧的外緣就是拖慢的範圍 BAT_MIST.radius
         const ang = o.seed + i / MIST_PUFFS * Math.PI * 2 + age * 0.4, d = R * (0.35 + 0.15 * Math.sin(age * 1.5 + i));
-        const x = o.x + Math.cos(ang) * d, y = o.y + Math.sin(ang) * d * 0.6 - age * 3, pr = R * (0.5 + 0.08 * Math.sin(age * 2 + i * 1.7));
+        const x = o.x + Math.cos(ang) * d, y = o.y + Math.sin(ang) * d, pr = R * (0.42 + 0.08 * Math.sin(age * 2 + i * 1.7));
         ctx.globalAlpha = a;
         ctx.fillStyle = i % 2 ? MIST_COLOR : MIST_EDGE;
-        ctx.beginPath(); ctx.ellipse(x, y, pr, pr * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, pr, 0, Math.PI * 2); ctx.fill();
     }
     // 蝙蝠剪影：剛化成霧時最清楚，慢慢散掉
     const img = images.blood_bat;
