@@ -248,8 +248,7 @@ await page.evaluate(() => {
         // 不撿的話第 24 波只有 25～30 級（戰士、武僧 35 級以上）、地上留三千到七千經驗，吞魂者吃到五倍血（德魯伊狼群卡在第 23 波）
         // 刺客也要：袖箭整場站著裝箭、鎖鐮拉著鏈子繞，最後那行「沒事做就撿最近的經驗」輪不到，
         // 局外不點專心袖箭第 4 波地上躺著一百多點經驗沒撿、到第 5 波才 5 級
-        // 武僧也撿：氣功站著蓄氣，錄影（_scratch/screenshots/qigong_death.mp4）第 12、13 波滿地沒撿的結晶，真人會趁空檔去撿
-        const BOT_PILE_CLASS = { elf: true, druid: true, vampire: true, rogue: true, monk: true }, BOT_PILE_SAFE = 130, BOT_PILE_SEEK = 400, BOT_PILE_CLUSTER = 80, BOT_PILE_CLEAR = 90, BOT_PILE_WORTH = 0.3;
+        const BOT_PILE_CLASS = { elf: true, druid: true, vampire: true, rogue: true }, BOT_PILE_SAFE = 130, BOT_PILE_SEEK = 400, BOT_PILE_CLUSTER = 80, BOT_PILE_CLEAR = 90, BOT_PILE_WORTH = 0.3;
         // 躲在大軍裡的職業：打仗時沒事做就在原地附近繞小圈（真人是 Z 字走位），一直在動但不走遠。
         // 刺客標的是出手前那一刻主角站的位置，站著不動就一定被刺中；繞圈的話出手時早就走開了，大軍也跟得上
         const BOT_ORBIT = { necro: true, vampire: true };
@@ -517,7 +516,9 @@ await page.evaluate(() => {
                     // 所以袖箭看的是沒有怪貼身（BOT_SLEEVE_PILE_SAFE）；怪再貼上來就照袖箭那段站定裝箭
                     const sleeveEmpty = rogueMain === 'sleevebow' && rogueState().loaded === 0;
                     const pileSafe = sleeveEmpty ? BOT_SLEEVE_PILE_SAFE : BOT_PILE_SAFE;
-                    if (BOT_PILE_CLASS[runClass()] && (rogueMain !== 'sleevebow' || sleeveEmpty) && !hold && Math.hypot(hx, hy) < 0.1 && gameState.orbs.length) {
+                    // 武僧只有氣功撿：站著蓄氣，錄影（_scratch/screenshots/qigong_death.mp4）第 12、13 波滿地沒撿的結晶，真人會趁空檔去撿（同種子 6/16 → 9/16）。
+                    // 硬功、輕功一直在走、順路就撿到，也叫去撿的話硬功 14 → 12、輕功 12 → 10（硬功多死在第 2 大波：走去撿的路上被圍）
+                    if ((BOT_PILE_CLASS[runClass()] || monkMain === 'qigong') && (rogueMain !== 'sleevebow' || sleeveEmpty) && !hold && Math.hypot(hx, hy) < 0.1 && gameState.orbs.length) {
                         const live = gameState.monsters.filter(m => m.isAlive && !m.stealthed);
                         if (!live.some(m => distanceSq(m.pos, p.pos) < pileSafe * pileSafe)) {
                             let pile = null, pv = 0, pw = 0;
