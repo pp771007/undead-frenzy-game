@@ -179,8 +179,8 @@ Object.assign(BLESSINGS, {
     // ---- 月光 ----
     fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒，月光圈大一半`,
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
-    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.everyPer, totalDesc: () => `站在圈裡時，每 ${tideEvery()} 秒湧浪，把圈裡的怪推出圈外、各挨 ${TIDE.damage}`,
-        desc: b => bl('tide') ? `湧浪間隔 -${b.per} 秒` : `站在圈裡時，每 ${TIDE.every} 秒湧浪，把圈裡的怪推出圈外` },
+    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.everyPer, totalDesc: () => `站在圈裡每 ${tideEvery()} 秒湧浪，圈裡的怪挨 ${TIDE.damage}、被推出圈外`,
+        desc: b => bl('tide') ? `湧浪間隔 -${b.per} 秒` : `站在圈裡每 ${TIDE.every} 秒湧浪，圈裡的怪挨 ${TIDE.damage}、被推出圈外` },
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 4], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 4], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡或最近的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${blessVal('starfall')} 顆星` },
