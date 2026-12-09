@@ -11,6 +11,7 @@ import { showGameOver } from './runlog.js';
 import { showConfirm, showScreen } from './screens.js';
 import { tryAutoUltimate, updateDelayedHits } from './skills.js';
 import { countRemainingMonsters, startStage, updateSpawner, waveLabel } from './waves.js';
+import { boneRise, boneRiseSpot } from './necro-skills.js';
 import { updateAltarSlow } from './relics.js';
 import { curseCrystalMult } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, runClass } from './classes.js';
@@ -116,7 +117,9 @@ export function spawnUnit(type) {
         return;
     }
     {
-        const spawnPos = gameState.player.getSummonPosition();
+        // 破土：骷髏從身邊最近的怪腳下鑽出來（附近沒怪就照舊）
+        const rise = type === 'SkeletonWarrior' && bl('boneRise') ? boneRiseSpot(gameState.player) : null;
+        const spawnPos = rise ? { x: rise.pos.x, y: rise.pos.y } : gameState.player.getSummonPosition();
         const summon = new SummonClass(spawnPos.x, spawnPos.y, level, gameState.player);
         // 傳說「巨骨」：骷髏每第 N 隻是巨人
         if (type === 'SkeletonWarrior' && bl('giantBones')) {
@@ -125,7 +128,8 @@ export function spawnUnit(type) {
         }
         gameState.summons.push(summon);
         stats().summons++;
-        spawnParticles(spawnPos.x, spawnPos.y, '#7E57C2', 12, 70, 0.5);
+        if (rise) boneRise(summon);
+        else spawnParticles(spawnPos.x, spawnPos.y, '#7E57C2', 12, 70, 0.5);
         gameState.totalSummons[type]++;
         unit.count++;
     }
