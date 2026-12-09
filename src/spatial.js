@@ -55,7 +55,7 @@ class SpatialGrid {
         this.maxRadius = 0;
         for (let i = 0; i < items.length; i++) {
             const it = items[i];
-            // 潛行中的單位不放進格子：召喚物找目標、範圍傷害都看不到它（新星直接掃全部怪物，照樣打得到）
+            // 潛行中的單位不放進格子：召喚物找目標、範圍傷害都看不到它（新星也查格子，一樣打不到）
             if (!it.isAlive || it.stealthed) continue;
             if (it.radius > this.maxRadius) this.maxRadius = it.radius;
             const k = this.key(this.cx(it.pos.x), this.cy(it.pos.y));
