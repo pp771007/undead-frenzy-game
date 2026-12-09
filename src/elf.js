@@ -8,7 +8,7 @@ import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
-import { monsterGrid } from './spatial.js';
+import { monsterGrid, touchesBand } from './spatial.js';
 import { camera, inView, spriteCache, view } from './view.js';
 import { distanceSq, leadPoint, randomInRange } from './util.js';
 import { CONFIG, stageOf } from './config.js';
@@ -1650,8 +1650,7 @@ function moonBeam(o) {
     const dmg = MOONBEAM_DAMAGE;
     for (const m of gameState.monsters) {
         if (!m.isAlive) continue;
-        const dx = m.pos.x - o.x, dy = m.pos.y - o.y, along = dx * best.ux + dy * best.uy;
-        if (along > -m.radius && along < MOONBEAM_LENGTH + m.radius && Math.abs(dx * -best.uy + dy * best.ux) < MOONBEAM_HALF + m.radius) m.takeDamage(dmg);
+        if (touchesBand(o, best.ux, best.uy, MOONBEAM_LENGTH, MOONBEAM_HALF, m)) m.takeDamage(dmg);
     }
     e.beams.push({ x: o.x, y: o.y, ux: best.ux, uy: best.uy, life: 0.5 });
     addShake(3);

@@ -702,7 +702,7 @@ function updateBulldoze(p, moving) {
     if (!bl('bulldoze') || !moving) return;
     const reach = p.radius + bulldozeReach();
     monsterGrid.forEachTouching(p.pos, reach, m => {
-        if (!m.isAlive || (k.bullHit.get(m) || 0) > worldTime || !touchesSector(p.pos, k.moveDir.x, k.moveDir.y, BULLDOZE.arc, m)) return;
+        if (!m.isAlive || (k.bullHit.get(m) || 0) > worldTime || !touchesSector(p.pos, k.moveDir.x, k.moveDir.y, BULLDOZE.arc, reach, m)) return;
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
         k.bullHit.set(m, worldTime + BULLDOZE.every);
         const ax = ox / od + k.moveDir.x * BULLDOZE.moveBlend, ay = oy / od + k.moveDir.y * BULLDOZE.moveBlend, ad = Math.hypot(ax, ay) || 1;
