@@ -107,8 +107,9 @@ const IMAGE_ZEN = { heal: 0.001, time: 0.6, lotus: 0.6, rise: 10 };
 
 // ---- 硬功：走進怪群時把擋路的怪撞開（鐵牛）；招式卡是十八羅漢陣 ----
 // reach：主角邊緣再多多遠算撞到（第一層，之後每層 +reachPer）；push：撞開的速度；同一隻怪每 every 秒最多被撞一次；
-// 撞開的方向一半是離主角的方向、一半是主角走的方向（看起來是被推著走）
-const BULLDOZE = { reach: 22, reachPer: 6, push: 260, damage: 55, every: 0.25, moveBlend: 0.6 };
+// 撞開的方向一半是離主角的方向、一半是主角走的方向（看起來是被推著走）。
+// 撞得到的是走的方向前面 ±arc 弧度那一塊（中心在裡面才算），畫的氣牆就是那條弧：卡面寫「擋路的怪」，身後追來的不算
+const BULLDOZE = { reach: 22, reachPer: 6, push: 260, damage: 55, every: 0.25, moveBlend: 0.6, arc: 1.1 };
 // 金鐘罩：碎掉的金鐘幾秒長回一口（數字只看卡自己，見 docs/balance.md 第七節）。6 秒時亂選拿一張就有一口一直在的鐘（亂選有金鐘的 12 局贏 7 局）
 const GOLD_BELL_REGROW = 10;
 // 千斤墜：衝撞或羅漢陣每打中一隻，那隻頭上疊一塊秤砣；疊滿 stacks 塊（之後每張少疊 1 塊）整疊砸下，那一隻挨主角一拳的 mult 倍，重新疊。
@@ -695,13 +696,12 @@ function updateClones(dt, p) {
 function updateBulldoze(p, moving) {
     const k = monkState();
     if (!bl('bulldoze') || !moving) return;
-    const reach = p.radius + bulldozeReach();
-    monsterGrid.forEachTouching(p.pos, reach, m => {
-        if (!m.isAlive) return;
-        const rr = reach + m.radius;
-        if (distanceSq(m.pos, p.pos) > rr * rr || (k.bullHit.get(m) || 0) > worldTime) return;
-        k.bullHit.set(m, worldTime + BULLDOZE.every);
+    const reach = p.radius + bulldozeReach(), front = Math.cos(BULLDOZE.arc);
+    monsterGrid.forEachInRadius(p.pos, reach, m => {
+        if (!m.isAlive || distanceSq(m.pos, p.pos) > reach * reach || (k.bullHit.get(m) || 0) > worldTime) return;
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
+        if ((ox * k.moveDir.x + oy * k.moveDir.y) / od < front) return;
+        k.bullHit.set(m, worldTime + BULLDOZE.every);
         const ax = ox / od + k.moveDir.x * BULLDOZE.moveBlend, ay = oy / od + k.moveDir.y * BULLDOZE.moveBlend, ad = Math.hypot(ax, ay) || 1;
         const ux = ax / ad, uy = ay / ad, dmg = BULLDOZE.damage * comboMult();
         m.takeDamage(dmg);
@@ -1873,7 +1873,7 @@ function drawBullWall(ctx, k, p) {
     for (const [col, lw, al] of [[SHAPE_OUTLINE, 6, 0.35], ['#BCAAA4', 4, 0.35 + glow * 0.4]]) {
         ctx.globalAlpha = al;
         ctx.strokeStyle = col; ctx.lineWidth = lw;
-        ctx.beginPath(); ctx.arc(x, y, r, a - 1.1, a + 1.1); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, r, a - BULLDOZE.arc, a + BULLDOZE.arc); ctx.stroke();
     }
 }
 // 牛頭畫在最上層（怪和主角身體都不會蓋住它），頂在撞得到的那條邊上；往左走時上下翻過來，角才會一直朝上
