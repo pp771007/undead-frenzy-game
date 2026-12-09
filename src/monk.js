@@ -112,9 +112,13 @@ const IMAGE_ZEN = { heal: 0.001, time: 0.6, lotus: 0.6, rise: 10 };
 const BULLDOZE = { reach: 10, reachPer: 6, push: 260, damage: 55, every: 0.25, moveBlend: 0.6 };
 // 金鐘罩：碎掉的金鐘幾秒長回一口（數字只看卡自己，見 docs/balance.md 第七節）。6 秒時亂選拿一張就有一口一直在的鐘（亂選有金鐘的 12 局贏 7 局）
 const GOLD_BELL_REGROW = 10;
-// every：同一隻怪每幾秒最多被千斤墜暈一次。不限的話，鐵牛一路走一路撞（每 0.25 秒一撞），撞過的怪全程暈著打不了人，
-// 硬功只要五張千斤墜就沒有危險（亂選有千斤墜的局 24 局贏 6 局，禁掉千斤墜 0 局）
-const CRUSH_STUN = { base: 0.5, per: 0.25, every: 3 };
+// 千斤墜：衝撞或羅漢陣每打中一隻，那隻頭上疊一塊秤砣；疊滿 stacks 塊（之後每張少疊 1 塊）整疊砸下，那一隻挨主角一拳的 mult 倍，重新疊。
+// 不用暈（舊的千斤墜）：只有控制，單挑首領是空卡（第 16 條）。不用「停下腳步往下一墜」：硬功是一路走進怪群，
+// 機器人專心硬功三局，一局怪海 630 秒只停 25～30 次（_scratch/probe_stopdrop.txt），停下不是這一派會做的事。
+// 不做打中後震開一圈（崩拳是拳影打中震開一圈）、主角身邊一圈（震腳）：第 5 條。單挑首領時首領頭上照樣疊（第 16 條）
+// 外觀：頭上每一塊是一個小石秤砣（w×h，一塊比一塊往上疊 gap）；砸下時一個大秤砣（big 倍）從 drop 高處落下（fall 秒）、落地塵土和裂痕（time 秒）
+const CRUSH = { stacks: 5, mult: 8, w: 9, h: 6, gap: 5, lift: 8, big: 2.6, drop: 90, fall: 0.12, time: 0.5, cracks: 6, crack: 18 };
+const CRUSH_MIN_STACKS = 2;
 // 借力：近身打中主角的怪被震飛（knock），挨 base 倍的拳（之後每層 +1 倍）
 const COUNTER = { base: 2, knock: 320, reach: 60 };
 // 傳說「不壞金身」：倒下時化成金身幾秒無敵，站起來回幾成血；金身的顏色
@@ -184,8 +188,8 @@ Object.assign(BLESSINGS, {
     bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷',
         totalDesc: () => `走進怪群時把擋路的怪撞開、撞傷，範圍 ${bulldozeReach()}` },
     goldBell: { school: 'hardstyle', name: '金鐘罩', max: 3, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
-    crushStun: { school: 'hardstyle', name: '千斤墜', max: 3, per: CRUSH_STUN.per, desc: b => bl('crushStun') ? `暈住的時間多 ${b.per} 秒` : `衝撞與羅漢陣打中的怪暈 ${CRUSH_STUN.base} 秒，同一隻每 ${CRUSH_STUN.every} 秒最多一次`,
-        totalDesc: () => `衝撞與羅漢陣打中的怪暈 ${crushStunTime()} 秒，同一隻每 ${CRUSH_STUN.every} 秒最多一次` },
+    crushDrop: { school: 'hardstyle', name: '千斤墜', max: 3, per: 1, desc: b => bl('crushDrop') ? `少疊 ${b.per} 塊就砸下` : `衝撞、羅漢陣打中就疊秤砣，${CRUSH.stacks} 塊砸下`,
+        totalDesc: () => `衝撞、羅漢陣打中就疊秤砣，${crushStacks()} 塊砸下（${CRUSH.mult} 倍拳）` },
     // 震腳：走進怪群，每一步都踩在怪堆裡（硬功＝不閃，直接走進去）
     stomp: { school: 'hardstyle', name: '震腳', max: 5, per: STOMP.per, desc: b => bl('stomp') ? `震腳多 ${b.per} 倍` : `每走一段重重踏一腳，震傷身邊一圈的怪（${b.per} 倍拳）`,
         totalDesc: () => `每走一段踏一腳，${blessVal('stomp')} 倍拳` },
@@ -339,7 +343,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
-        fists: [], flying: [], points: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
+        fists: [], flying: [], points: [], crushed: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
@@ -368,7 +372,7 @@ function imageInterval() { return IMAGE.interval; }
 function chaseEvery() { return CHASE.every - CHASE.everyStep * Math.max(0, bl('shadowChase') - 1); }
 function dashWidth() { return IMAGE_DASH.width + IMAGE_DASH.widthPer * Math.max(0, bl('imageDash') - 1); }
 function bulldozeReach() { return BULLDOZE.reach + BULLDOZE.reachPer * Math.max(0, bl('bulldoze') - 1); }
-function crushStunTime() { return CRUSH_STUN.base + CRUSH_STUN.per * Math.max(0, bl('crushStun') - 1); }
+function crushStacks() { return Math.max(CRUSH_MIN_STACKS, CRUSH.stacks - Math.max(0, bl('crushDrop') - 1)); }
 function counterMult() { return COUNTER.base + Math.max(0, bl('counter') - 1); }
 function chargeMax() { return CHARGE.max + blessVal('zenCharge'); }
 function qiDamage() { return QI.damage; }
@@ -707,7 +711,7 @@ function updateBulldoze(p, moving) {
             if (bl('ironShoulder')) launchMonster(m, ux, uy, LAUNCH.speed, dmg * LAUNCH.impactShare);
             else m.knockVel = { x: ux * BULLDOZE.push, y: uy * BULLDOZE.push };
         }
-        if (m.isAlive && bl('crushStun')) crushStun(m);
+        if (m.isAlive) crushStack(m);
         if (bl('bellQi') && k.bellQiT <= 0) { k.bellQiT = BELL_QI.every; fireQi(p, ux, uy, BELL_QI.width, BELL_QI.power); }
     });
 }
@@ -727,11 +731,23 @@ function updateStomp(p) {
     });
     if (inView(p.pos)) gameState.visualEffects.push(new StompEffect({ x: p.pos.x, y: p.pos.y + STOMP_FEET }, r, Math.atan2(k.moveDir.y, k.moveDir.x)));
 }
-// 千斤墜：同一隻每 every 秒最多暈一次（首領不吃控制，跳「免疫」）
-function crushStun(m) {
-    if ((m.crushReadyAt || 0) > worldTime) return;
-    m.crushReadyAt = worldTime + CRUSH_STUN.every;
-    m.stun(crushStunTime());
+// 千斤墜：疊一塊；疊滿就砸（大秤砣落地那一刻才打）
+function crushStack(m) {
+    if (!bl('crushDrop')) return;
+    const k = monkState();
+    if (!m.crushN) k.crushed.push(m);
+    m.crushN = (m.crushN || 0) + 1;
+    if (m.crushN < crushStacks()) return;
+    m.crushN = 0;
+    if (inView(m.pos)) gameState.visualEffects.push(new CrushDropEffect(m));
+    afterDelay(CRUSH.fall, () => {
+        if (!m.isAlive) return;
+        m.takeDamage(fistDamage() * comboMult() * CRUSH.mult);
+        addCombo(1);
+        if (inView(m.pos)) addShake(3);
+        Sfx.play('hit');
+    });
+    introduceOnce('crushDrop', '千斤墜', '衝撞與羅漢陣打中的怪頭上疊秤砣，疊滿就砸下來', SCHOOLS.hardstyle.color, 'crushDrop');
 }
 // 金鐘罩：手上的金鐘擋下一次傷害，碎掉的一口一口長回來
 function updateGoldBells(dt) {
@@ -860,7 +876,7 @@ function updateArhats(dt) {
         monsterGrid.forEachInRadius(c, A.radius, m => { if (m.isAlive && distanceSq(m.pos, c) <= rSq) inArray.push(m); });
         const crowd = arhatCrowdMult(inArray);
         k.arhatCrowd = crowd;
-        const dmg = A.damage * comboMult() * crowd, stun = bl('crushStun') > 0;
+        const dmg = A.damage * comboMult() * crowd;
         // 拳花跟著圍的隻數變大：看得出圍越多打越痛
         const fxScale = Math.min(ARHAT_FX_MAX, 1 + (crowd - 1) * ARHAT_FX_PER);
         let fx = 0;
@@ -870,7 +886,7 @@ function updateArhats(dt) {
             // 每一輪羅漢一起出拳：打中的怪身上爆一朵拳花（太多隻時只畫前幾朵，免得滿畫面）
             if (fx++ < ARHAT_HIT_FX) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(m.pos.y - c.y, m.pos.x - c.x), fxScale, 'hero'));
             if (!m.isAlive) { k.arhatKills++; continue; }
-            if (stun) crushStun(m);
+            crushStack(m);
         }
         if (inArray.length && inView(c)) spawnFloatText(c.x, c.y - A.radius * 0.85 - 10, `×${crowd.toFixed(1)}`, '#FFE082', 13 + Math.min(9, crowd * 2), 0.45, 'arhats');
     }
@@ -1114,6 +1130,69 @@ class StompEffect extends TimedEffect {
             const d = R * 0.85, rx = x + Math.cos(o.a) * d, ry = y + Math.sin(o.a) * d * STOMP_FLAT - Math.sin(t * Math.PI) * 14 * o.s, s = 3 * o.s;
             ctx.beginPath(); ctx.moveTo(rx - s, ry + s * 0.6); ctx.lineTo(rx - s * 0.2, ry - s); ctx.lineTo(rx + s, ry - s * 0.2); ctx.lineTo(rx + s * 0.4, ry + s); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
+        ctx.restore();
+    }
+}
+// 一塊石秤砣（上窄下寬的梯形、中間一道箍、左邊一道亮面、頂上提把），底邊中點在 (x, y)，寬 w 高 h
+const CRUSH_STONE = '#78909C', CRUSH_BAND = '#546E7A', CRUSH_LIGHT = '#CFD8DC';
+function drawWeight(ctx, x, y, w, h) {
+    ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = Math.max(1.2, w * 0.09);
+    ctx.beginPath(); ctx.moveTo(x - w * 0.22, y - h); ctx.bezierCurveTo(x - w * 0.22, y - h * 1.5, x + w * 0.22, y - h * 1.5, x + w * 0.22, y - h); ctx.stroke();
+    ctx.fillStyle = CRUSH_STONE;
+    ctx.beginPath(); ctx.moveTo(x - w * 0.34, y - h); ctx.lineTo(x + w * 0.34, y - h); ctx.lineTo(x + w * 0.5, y); ctx.lineTo(x - w * 0.5, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = CRUSH_BAND; ctx.lineWidth = Math.max(1, w * 0.08);
+    ctx.beginPath(); ctx.moveTo(x - w * 0.42, y - h * 0.5); ctx.lineTo(x + w * 0.42, y - h * 0.5); ctx.stroke();
+    ctx.strokeStyle = CRUSH_LIGHT; ctx.lineWidth = Math.max(0.8, w * 0.06);
+    ctx.beginPath(); ctx.moveTo(x - w * 0.24, y - h * 0.82); ctx.lineTo(x - w * 0.33, y - h * 0.2); ctx.stroke();
+}
+// 頭上疊著的秤砣：一塊一塊往上疊，看得出還差幾塊
+function drawCrushStacks(ctx, k) {
+    if (!k.crushed.length) return;
+    k.crushed = k.crushed.filter(m => m.isAlive && m.crushN > 0);
+    ctx.save();
+    for (const m of k.crushed) {
+        if (!inView(m.pos)) continue;
+        const top = m.pos.y - (m.imageHeight || m.radius * 2.4) * 0.5 - CRUSH.lift;
+        for (let i = 0; i < m.crushN; i++) drawWeight(ctx, m.pos.x, top - i * CRUSH.gap, CRUSH.w, CRUSH.h);
+    }
+    ctx.restore();
+}
+// 千斤墜砸下：一個大秤砣從頭頂高處直直落到那隻怪身上（落下時拖三道速度線），落地噴塵土、地面裂開，秤砣留著淡掉
+class CrushDropEffect extends TimedEffect {
+    constructor(m) {
+        super({ x: m.pos.x, y: m.pos.y }, CRUSH.time);
+        this.m = m;
+        this.cracks = Array.from({ length: CRUSH.cracks }, (_, i) => ({ a: (i + Math.random() * 0.6) * Math.PI * 2 / CRUSH.cracks, len: CRUSH.crack * (0.6 + Math.random() * 0.6) }));
+    }
+    draw(ctx) {
+        const C = CRUSH, el = this.duration - this.life, fallK = Math.min(1, el / C.fall), landed = el >= C.fall;
+        const t = landed ? (el - C.fall) / (this.duration - C.fall) : 0;
+        if (this.m.isAlive && !landed) { this.pos.x = this.m.pos.x; this.pos.y = this.m.pos.y; }
+        const { x, y } = this.pos, w = C.w * C.big, h = C.h * C.big;
+        ctx.save();
+        ctx.lineCap = 'round';
+        if (landed) {
+            // 裂痕：從落點往外裂，折一下
+            ctx.globalAlpha = Math.min(1, (1 - t) * 2);
+            for (const [c, lw] of [[SHAPE_OUTLINE, 3.4], [STOMP_DUST, 1.5]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath();
+                for (const k of this.cracks) {
+                    const l = k.len * Math.min(1, t * 5), cx = Math.cos(k.a), cy = Math.sin(k.a) * STOMP_FLAT;
+                    ctx.moveTo(x + cx * w * 0.4, y + cy * w * 0.4); ctx.lineTo(x + cx * (w * 0.4 + l * 0.5) + cy * 3, y + cy * (w * 0.4 + l * 0.5) - cx * 1.5); ctx.lineTo(x + cx * (w * 0.4 + l), y + cy * (w * 0.4 + l));
+                }
+                ctx.stroke();
+            }
+            // 塵土：兩團往左右噴
+            ctx.globalAlpha = 0.8 * (1 - t); ctx.fillStyle = STOMP_DUST;
+            for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(x + s * w * (0.5 + t * 0.6), y - h * 0.2 - t * 6, h * (0.35 + 0.4 * t), 0, Math.PI * 2); ctx.fill(); }
+        }
+        const sy = y - C.drop * (1 - fallK * fallK);
+        ctx.globalAlpha = landed ? 1 - t : 1;
+        if (!landed) {
+            ctx.strokeStyle = CRUSH_LIGHT; ctx.lineWidth = 2;
+            ctx.beginPath(); for (const dx of [-w * 0.3, 0, w * 0.3]) { ctx.moveTo(x + dx, sy - h * 1.6); ctx.lineTo(x + dx, sy - h * 1.6 - C.drop * 0.35); } ctx.stroke();
+        }
+        drawWeight(ctx, x, sy, w, h);
         ctx.restore();
     }
 }
@@ -1993,6 +2072,7 @@ function drawMonkWorld(ctx) {
     }
     for (const f of k.flying) if (inView(f.m.pos)) drawLaunchStreak(ctx, f.m);
     drawPressurePoints(ctx, k);
+    drawCrushStacks(ctx, k);
     for (const w of k.qiWisps) if (inView(w)) drawQiWisp(ctx, w);
     const p = gameState.player;
     if (p && p.isAlive && bl('bulldoze') && k.moving) drawBullHead(ctx, k, p);

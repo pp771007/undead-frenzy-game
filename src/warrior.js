@@ -275,13 +275,15 @@ const FURY_BOLT = { width: 8, reach: 1.15 }, FURY_BOLT_SPEED = 1.3;
 // ---------- 狂戰：衝進怪堆 ----------
 // 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退。狂戰的核心傷害：大劍不跟著卡長，打不打得動看這張
 const HEAVY_CHOP = { every: 3, mult: 3, multPer: 4.5, knock: 280 };
-// 殺氣：狂怒時每 tick 秒（之後每張快 tickStep 秒）震出一圈，radius 內每一隻怪挨大劍一刀基本傷害的 share。
-// 從基本劍傷算、不跟哪一刀走：重劈、巨人之血不會再乘一次（第 4 條：不是主攻擊的倍數）。升級加頻率：多一圈看得到（第 2 條）。
-// radius 比狂怒大劍點滿巨劍還遠：震得到大劍搆不到的那一圈；不貫穿（貫穿是怒射）；單挑首領時貼著砍照樣震到（第 16 條）
-// 外觀：每一下從你身上推出一圈鋸齒狀的震波，前 grow 成的時間從 from 長到 radius（打到的範圍：碰到圈的怪），長滿後停在那裡淡掉；
-// teeth 個齒、齒深 jag；被震到的怪迸出碎光
-const RAGE_AURA = { tick: 1, tickStep: 0.2, radius: 140, share: 0.8, ring: 0.5, grow: 0.5, from: 0.3, teeth: 16, jag: 7, spark: '#FFE0B2' };
-const AURA_SEARCH_PAD = 20;
+// 劍痕：狂怒中大劍砍中的怪（砍死的也算，劍痕留在倒下的地方）身上留一道劍痕，delay 秒後炸開，radius（之後每張 +radiusPer）內每一隻
+// 挨大劍一刀基本傷害的 share。同一隻身上的劍痕炸開之前不會再疊一道。
+// 不做身邊一圈（狂怒本身就是大劍整圈砍）、主角往外一條線（標槍）：第 5 條看的是「同一個形狀、從同一種東西發出來」。
+// 從基本劍傷算、不跟哪一刀走：重劈、巨人之血不會再乘一次；炸的是一圈，不是被砍那一下多打幾成（第 4 條）。單挑首領時劍痕刻在首領身上（第 16 條）
+// 外觀：劍痕是一道橘金的斜十字刀口（深色描邊），快炸時越來越亮、越來越大（swell）；炸開時十字方向射出四道光刃（不超出光環）、碎光往外噴，一圈光環長到 radius
+const RAGE_SCAR = { delay: 1, radius: 50, radiusPer: 10, share: 0.35, size: 9, swell: 0.5, blast: 0.35, rays: 4, rayLen: 0.95, rayWidth: 0.22,
+    shards: 8, outline: 4.5, line: 2.2, ringFrom: 0.4, glow: '#FFE0B2' };
+const SCAR_SEARCH_PAD = 20;
+function rageScarRadius() { return RAGE_SCAR.radius + RAGE_SCAR.radiusPer * Math.max(0, bl('rageScar') - 1); }
 const CHAIN_CUT_DELAY = 0.1;
 // 巨人之血（傳說）：狂怒時身體大幾倍、大劍範圍幾倍
 const GIANT = { scale: 1.45, range: 1.6 };
@@ -336,8 +338,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `受到的傷害 -${pct(blessVal('ironHide'))}` },
     heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈，${HEAVY_CHOP.mult} 倍傷害`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
-    rageAura: { school: 'berserk', name: '殺氣', max: 3, per: RAGE_AURA.tickStep, desc: b => bl('rageAura') ? `殺氣快 ${b.per} 秒` : `狂怒時每 ${RAGE_AURA.tick} 秒震出一圈殺氣（${pct(RAGE_AURA.share)} 劍傷）`,
-        totalDesc: () => `狂怒時每 ${rageAuraTick()} 秒震出一圈殺氣（${pct(RAGE_AURA.share)} 劍傷）` },
+    rageScar: { school: 'berserk', name: '劍痕', max: 3, per: RAGE_SCAR.radiusPer, desc: b => bl('rageScar') ? `劍痕炸開範圍 +${b.per}` : `狂怒中砍中的怪留下劍痕，${RAGE_SCAR.delay} 秒後炸開`,
+        totalDesc: () => `狂怒中砍中的怪留下劍痕，${RAGE_SCAR.delay} 秒後炸開（範圍 ${rageScarRadius()}、${pct(RAGE_SCAR.share)} 劍傷）` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
     aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每段怪海），留 ${pct(b.per)} 血` },
@@ -494,7 +496,7 @@ CLASSES.warrior = {
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0 };
+        shots: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [] };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -631,7 +633,7 @@ function warriorUpdate(dt) {
     updateShots(dt);
     updateTars(dt);
     updateBraces(dt);
-    updateRageAura(dt, p, w);
+    updateScars(dt, w);
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -701,6 +703,7 @@ function warriorSwing(p, dt) {
     let kills = 0;
     for (const m of hits) {
         m.takeDamage(dmg);
+        if (rage && bl('rageScar')) carveScar(w, m);
         if (!m.isAlive) kills++;
         else if (chop) shove(m, m.pos.x - p.pos.x, m.pos.y - p.pos.y, HEAVY_CHOP.knock);
     }
@@ -726,39 +729,75 @@ function warriorSwing(p, dt) {
     }
     Sfx.play('hit');
 }
-// 殺氣：狂怒中每 tick 秒震一下身邊的怪（狂怒一開始就先震一下）
-function rageAuraTick() { return +(RAGE_AURA.tick - RAGE_AURA.tickStep * Math.max(0, bl('rageAura') - 1)).toFixed(2); }
-function updateRageAura(dt, p, w) {
-    if (!(w.berserkT > 0) || !bl('rageAura')) { w.auraT = 0; return; }
-    if ((w.auraT -= dt) > 0) return;
-    w.auraT = rageAuraTick();
-    const R = RAGE_AURA.radius, dmg = swordDamage() * RAGE_AURA.share, see = inView(p.pos);
-    monsterGrid.forEachInRadius(p.pos, R + AURA_SEARCH_PAD, m => {
-        if (!m.isAlive || distanceSq(m.pos, p.pos) > (R + m.radius) ** 2) return;
-        m.takeDamage(dmg);
-        if (see && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, RAGE_AURA.spark, 2, 70, 0.25, 2);
-    });
-    if (see) gameState.visualEffects.push(new RageAuraEffect(p));
-    introduceOnce('rageAura', '殺氣', '狂怒時身上散出殺氣，一圈一圈震傷身邊的怪', CHARGE_ORANGE, 'rageAura');
+// 劍痕：刻在怪身上（跟著牠走；牠倒下就留在倒下的地方），時間到在那裡炸開
+function carveScar(w, m) {
+    if (w.scars.some(s => s.m === m)) return;
+    w.scars.push({ m, x: m.pos.x, y: m.pos.y, t: RAGE_SCAR.delay, rot: Math.random() * Math.PI });
 }
-// 殺氣的震波：從身上往外推的一圈鋸齒（深色描邊＋橘＋金黃），長到打得到的那一圈就停住淡掉；跟著主角走。
-// 畫的圈心、大小跟打的一樣（身體中心、radius 的正圓，外齒尖就在 radius 上）
-class RageAuraEffect extends TimedEffect {
-    constructor(p) { super(p.pos, RAGE_AURA.ring); this.owner = p; this.rot = Math.random() * Math.PI; }
-    draw(ctx) {
-        const A = RAGE_AURA, k = 1 - this.life / this.duration, p = this.owner, g = Math.min(1, k / A.grow);
-        const x = p.pos.x, y = p.pos.y, r = A.radius * (A.from + (1 - A.from) * g), n = A.teeth;
-        ctx.save();
-        ctx.globalAlpha = g < 1 ? 1 : (1 - k) / (1 - A.grow);
-        ctx.lineJoin = 'round';
+function updateScars(dt, w) {
+    for (let i = w.scars.length - 1; i >= 0; i--) {
+        const s = w.scars[i];
+        if (s.m.isAlive) { s.x = s.m.pos.x; s.y = s.m.pos.y; }
+        if ((s.t -= dt) > 0) continue;
+        w.scars.splice(i, 1);
+        scarBlast(s);
+    }
+}
+function scarBlast(s) {
+    const R = rageScarRadius(), dmg = swordDamage() * RAGE_SCAR.share;
+    monsterGrid.forEachInRadius(s, R + SCAR_SEARCH_PAD, o => {
+        if (!o.isAlive || distanceSq(o.pos, s) > (R + o.radius) ** 2) return;
+        o.takeDamage(dmg);
+    });
+    if (inView(s)) {
+        gameState.visualEffects.push(new ScarBlastEffect(s, R));
+        spawnParticles(s.x, s.y, RAGE_SCAR.glow, RAGE_SCAR.shards, 120, 0.3, 2);
+    }
+    introduceOnce('rageScar', '劍痕', '狂怒中大劍砍中的怪留下劍痕，一會兒就炸開', CHARGE_ORANGE, 'rageScar');
+}
+// 斜十字刀口：兩道交叉的刀口，中間粗兩頭尖（深色描邊＋橘＋金黃芯）
+function scarCross(ctx, x, y, size, rot) {
+    for (const a of [rot, rot + Math.PI / 2]) {
+        const c = Math.cos(a), sn = Math.sin(a), wx = -sn * size * RAGE_SCAR.rayWidth, wy = c * size * RAGE_SCAR.rayWidth;
         ctx.beginPath();
-        for (let i = 0; i <= n * 2; i++) {
-            const a = this.rot + i / (n * 2) * Math.PI * 2, rr = i % 2 ? r : r - A.jag;
-            const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
-            if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+        ctx.moveTo(x - c * size, y - sn * size); ctx.lineTo(x + wx, y + wy); ctx.lineTo(x + c * size, y + sn * size); ctx.lineTo(x - wx, y - wy); ctx.closePath();
+        ctx.fillStyle = CHARGE_ORANGE; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = BERSERK_COLOR; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x - c * size * 0.7, y - sn * size * 0.7); ctx.lineTo(x + c * size * 0.7, y + sn * size * 0.7); ctx.stroke();
+    }
+}
+function drawScars(ctx, w) {
+    const S = RAGE_SCAR;
+    for (const s of w.scars) {
+        if (!inView(s)) continue;
+        const k = 1 - s.t / S.delay, size = S.size * (1 + S.swell * k);
+        ctx.save();
+        // 越接近炸開越亮：底下一團金黃的光
+        ctx.globalAlpha = 0.25 + 0.5 * k;
+        ctx.fillStyle = S.glow; ctx.beginPath(); ctx.arc(s.x, s.y, size * 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        scarCross(ctx, s.x, s.y, size, s.rot);
+        ctx.restore();
+    }
+}
+// 劍痕炸開：十字方向射出四道光刃（長到 rayLen 倍範圍再縮），一圈光環從 ringFrom 長到打得到的範圍（正圓）
+class ScarBlastEffect extends TimedEffect {
+    constructor(s, r) { super({ x: s.x, y: s.y }, RAGE_SCAR.blast); this.r = r; this.rot = s.rot; }
+    draw(ctx) {
+        const S = RAGE_SCAR, k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.r;
+        ctx.save();
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.globalAlpha = 1 - k;
+        const rr = R * (S.ringFrom + (1 - S.ringFrom) * Math.min(1, k * 2));
+        for (const [col, lw] of [[SHAPE_OUTLINE, S.outline], [CHARGE_ORANGE, S.line]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke(); }
+        const len = R * S.rayLen * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2) * (1 - k * 0.5), wid = R * S.rayWidth * (1 - k);
+        for (let i = 0; i < S.rays; i++) {
+            const a = this.rot + i * Math.PI * 2 / S.rays, c = Math.cos(a), sn = Math.sin(a);
+            ctx.beginPath();
+            ctx.moveTo(x - sn * wid, y + c * wid); ctx.lineTo(x + c * len, y + sn * len); ctx.lineTo(x + sn * wid, y - c * wid); ctx.closePath();
+            ctx.fillStyle = BERSERK_COLOR; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6; ctx.stroke();
         }
-        ctx.closePath();
-        for (const [col, lw] of [[SHAPE_OUTLINE, 6], [CHARGE_ORANGE, 3.5], [BERSERK_COLOR, 1.4]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); }
+        if (k < 0.5) scarCross(ctx, x, y, S.size * (1 + S.swell) * (1 + k), this.rot);
         ctx.restore();
     }
 }
@@ -1389,6 +1428,7 @@ function drawWarriorWorld(ctx) {
     drawDashingSpears(ctx);
     if (p && bl('ballista')) drawBallista(ctx, p, w);
     drawShots();
+    drawScars(ctx, w);
 }
 // 龜甲陣：每個圍在身邊的盾兵頭頂舉著一面盾（羅馬長方盾從斜上方看），往外傾，拼成一圈殼
 const TESTUDO_SHIELD = '#1E88E5', TESTUDO_RIM = '#FFD54F';

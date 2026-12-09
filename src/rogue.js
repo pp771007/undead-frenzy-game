@@ -124,15 +124,15 @@ const STORM_EYE = { every: 6, reach: 1.8, mult: 4, push: 260 };
 // 站著不動 still 秒後開始裝，fill 秒裝滿 cap 支（袖箭每張 +1 支；上限越多裝得越快，停多久都是 fill 秒，越後期停的時間不會越長）。
 // 一邁步全部扇形齊射：射向射程內最近的怪（沒有就往走的方向），每支錯開 spread 度、最寬 maxSpread 度；
 // 射中的怪往後推 push（首領推不動）。被打中掉一支：要找空檔才裝得起來，被圍住時是刀舞的場合
-// 起步支數多、每支輕：袖箭是「支數 × 每支」，支數每張 +1、每支每張 ×1.18，兩個一起長太陡 ——
+// 起步支數多、每支輕：袖箭是「支數 × 每支」，每支的傷害固定、只長支數 ——
 // 起步 4 支時局外不點三成倒在第 5 波以前、運氣好的又一路通關。起步 10 支：前期強一截、後期（二十幾支）每支輕所以不會更強
 const SLEEVE = { still: 0.12, fill: 1.1, cap: 10, damage: 13, range: 240, speed: 560, pierce: 1, spread: 9, maxSpread: 110, push: 150 };
 // 火藥箭：每一輪齊射正中間那支綁著火藥，打中（打倒的那一下也算）在那隻身上炸開，radius（之後每張 +radiusPer）內每一隻挨袖箭傷害的 share。
-// 不用撼退（推開＋暈）：只有控制，單挑首領是空卡（第 16 條）；也不用「裝滿再多站一下」當條件：機器人三局 1900 輪齊射只有 26 輪裝滿過、
-// 沒有一輪裝滿後多站 1 秒（_scratch/scripts/probe_overstand.js），袖箭的節奏是停一下就走。
-// 外觀：炸開時一團金白的火光（flash 秒）、一圈煙塵環（長到 radius：打得到的範圍）、debris 道碎片往外噴、smoke 團灰煙
-const SLEEVE_POWDER = { radius: 40, radiusPer: 10, share: 1.5, time: 0.4, flash: 0.15, debris: 6, smoke: 4,
-    fire: '#FFD54F', core: '#FFFDE7', soot: '#78909C' };
+// 不用撼退（推開＋暈）：只有控制，單挑首領是空卡（第 16 條）。也不用「裝滿之後再多站一下」當條件：裝滿之後還站著，正是怪圍上來、
+// 該邁步的時候，第 7 條要觸發條件「被圍住、要停下來閃的那一刻也有效」，這個條件在那一刻剛好做不到。
+// 火星：飛行中每 sparkEvery 秒從引信冒一點火星；炸過之後那支換回普通袖箭的樣子（後面穿透的照樣是一般袖箭）
+const SLEEVE_POWDER = { radius: 40, radiusPer: 10, share: 1.5, sparkEvery: 0.04,
+    fire: '#FFD54F', core: '#FFFDE7', soot: '#78909C', paper: '#6D4C41', paperLight: '#A1887F', paperDark: '#4E342E' };
 function powderRadius() { return SLEEVE_POWDER.radius + SLEEVE_POWDER.radiusPer * Math.max(0, bl('sleevePowder') - 1); }
 // 連發：邁步齊射之後，每隔 gap 秒再射一輪一樣的（每張多 per 輪；暴雨梨花那一圈只跟第一輪）。
 // 這張是袖箭打首領的成長：專心疊滿是 6 輪，亂選拿一兩張是 2～3 輪
@@ -499,6 +499,11 @@ function updateFlyBlades(dt) {
         const step = Math.hypot(k.vx, k.vy) * dt;
         k.x += k.vx * dt; k.y += k.vy * dt;
         k.left -= step;
+        if (k.powder && (k.sparkT = (k.sparkT || 0) - dt) <= 0) {
+            k.sparkT = SLEEVE_POWDER.sparkEvery;
+            const s = Math.hypot(k.vx, k.vy) || 1;
+            if (inView(k)) spawnParticles(k.x - k.vx / s * POWDER_FUSE_BACK, k.y - k.vy / s * POWDER_FUSE_BACK, SLEEVE_POWDER.fire, 1, 30, 0.25, 2);
+        }
         if (k.left <= 0) { r.flyBlades.splice(i, 1); continue; }
         let done = false;
         monsterGrid.forEachInRadius(k, FLY_HIT_R + 30, m => {
@@ -933,8 +938,8 @@ function dartHit(m, k) {
     const r = rogueState();
     m.takeDamage(k.dmg * hitMult(m));
     spawnParticles(m.pos.x, m.pos.y, SLEEVE_COLOR, 3, 60, 0.25, 2);
-    // 火藥箭只炸一次：穿透過去打到的第二隻不再炸
-    if (k.powder) { k.powder = false; powderBlast(m.pos, k.dmg * SLEEVE_POWDER.share); }
+    // 火藥箭只炸一次：穿透過去打到的第二隻不再炸，也換回普通袖箭的樣子
+    if (k.powder) { k.powder = false; k.sprite = 'sleeveDart'; powderBlast(m.pos, k.dmg * SLEEVE_POWDER.share); }
     if (!m.isAlive) {
         // 連環：打倒的那隻身上分裂出兩支，射向身邊的怪（分出來的不再分）
         if (bl('splitDarts') && !k.child) {
@@ -966,39 +971,74 @@ function powderBlast(at, dmg) {
     if (inView(at)) gameState.visualEffects.push(new PowderBlastEffect(at, R));
     introduceOnce('sleevePowder', '火藥箭', '每輪齊射正中間那支綁著火藥，打中就炸開', SLEEVE_POWDER.fire, 'sleevePowder');
 }
-// 火藥箭的爆炸：先一團金白的火光，外面一圈灰色煙塵環長到打得到的範圍，幾道碎片往外噴、幾團灰煙往上飄
+// 火藥箭的爆炸（黑火藥炸開：火球、煙塵環、紙片、火星、黑煙）：
+// 火球：spikes 個長短不一的尖角（外描邊、金色、白芯），前 open 段炸到全開再縮掉，尖角長度在 spikeMin～1 之間亂數
+// 煙塵環：從 ring0 倍長到 radius（打得到的範圍，正圓），描邊加灰
+// 紙片：chips 片火藥管的碎紙，亂數方向、邊飛邊轉、拋起又落下（toss 高）
+// 火星：sparks 道短線往外射，比紙片快
+// 黑煙：puffs 團，亂數位置，越變越大、往上飄 rise 倍半徑
+const POWDER_FX = { time: 0.45, open: 0.35, spikes: 11, spikeMin: 0.55, spikeIn: 0.5, core: 0.4, coreTime: 0.3, ring0: 0.35,
+    ringOutline: 5, ringLine: 2.6, flameOutline: 2.4, chips: 6, chipW: 4, chipH: 2.6, chipSpin: 9, toss: 14, chipFly: 0.9,
+    sparks: 8, sparkLen: 0.3, sparkFly: 1.3, sparkOutline: 3.2, sparkLine: 1.6, puffs: 4, puffSize: 0.28, puffGrow: 0.5, puffAlpha: 0.6, rise: 0.5 };
+// 引信在針尾後面多遠（冒火星的位置）
+const POWDER_FUSE_BACK = 10;
 class PowderBlastEffect extends TimedEffect {
     constructor(at, r) {
-        super(at, SLEEVE_POWDER.time); this.r = r; this.rot = Math.random() * Math.PI * 2;
+        super(at, POWDER_FX.time);
+        const F = POWDER_FX;
+        this.r = r;
+        this.spikes = Array.from({ length: F.spikes }, (_, i) => ({ a: (i + randomInRange(-0.3, 0.3)) * Math.PI * 2 / F.spikes, l: randomInRange(F.spikeMin, 1) }));
+        this.chips = Array.from({ length: F.chips }, () => ({ a: Math.random() * Math.PI * 2, s: randomInRange(0.6, 1.1), spin: randomInRange(-F.chipSpin, F.chipSpin) }));
+        this.sparks = Array.from({ length: F.sparks }, () => ({ a: Math.random() * Math.PI * 2, s: randomInRange(0.7, 1.1) }));
+        this.puffs = Array.from({ length: F.puffs }, () => ({ a: Math.random() * Math.PI * 2, d: randomInRange(0.2, 0.55) }));
     }
     draw(ctx) {
-        const S = SLEEVE_POWDER, k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.r, fk = Math.min(1, k * S.time / S.flash);
+        const F = POWDER_FX, S = SLEEVE_POWDER, k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.r;
         ctx.save();
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        // 黑煙：越變越大、往上飄、慢慢淡掉
+        ctx.fillStyle = S.soot; ctx.globalAlpha = F.puffAlpha * (1 - k);
+        for (const p of this.puffs) {
+            const d = R * p.d * (1 + k), pr = R * F.puffSize * (1 + F.puffGrow * k);
+            ctx.beginPath(); ctx.arc(x + Math.cos(p.a) * d, y + Math.sin(p.a) * d - k * R * F.rise, pr, 0, Math.PI * 2); ctx.fill();
+        }
         // 煙塵環：打得到的範圍
         ctx.globalAlpha = 1 - k;
-        for (const [col, lw] of [[SHAPE_OUTLINE, 5], [S.soot, 3]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R * (0.5 + 0.5 * fk), 0, Math.PI * 2); ctx.stroke(); }
-        // 灰煙往上飄
-        ctx.fillStyle = S.soot;
-        for (let i = 0; i < S.smoke; i++) {
-            const a = this.rot + i * Math.PI * 2 / S.smoke, rr = R * 0.45 * (0.6 + 0.4 * k);
-            ctx.globalAlpha = 0.55 * (1 - k);
-            ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.6 - k * R * 0.4, R * 0.22 * (0.7 + 0.6 * k), 0, Math.PI * 2); ctx.fill();
+        const ringR = R * (F.ring0 + (1 - F.ring0) * Math.min(1, k / F.open));
+        for (const [col, lw] of [[SHAPE_OUTLINE, F.ringOutline], [S.soot, F.ringLine]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, ringR, 0, Math.PI * 2); ctx.stroke(); }
+        // 火球：長短不一的尖角，炸開再縮回
+        const open = k < F.open ? k / F.open : 1 - (k - F.open) / (1 - F.open);
+        if (open > 0) {
+            ctx.globalAlpha = 1;
+            const star = (sc) => {
+                ctx.beginPath();
+                for (const sp of this.spikes) {
+                    const a2 = sp.a + Math.PI / F.spikes;
+                    ctx.lineTo(x + Math.cos(sp.a) * R * sp.l * sc * open, y + Math.sin(sp.a) * R * sp.l * sc * open);
+                    ctx.lineTo(x + Math.cos(a2) * R * F.spikeIn * sc * open, y + Math.sin(a2) * R * F.spikeIn * sc * open);
+                }
+                ctx.closePath();
+            };
+            star(1); ctx.fillStyle = S.fire; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = F.flameOutline; ctx.stroke();
+            star(F.spikeIn); ctx.fillStyle = S.core; ctx.fill();
         }
-        // 碎片：短線往外噴
-        ctx.lineCap = 'round';
+        // 芯：剛炸開最亮
+        if (k < F.coreTime) { ctx.globalAlpha = 1 - k / F.coreTime; ctx.fillStyle = S.core; ctx.beginPath(); ctx.arc(x, y, R * F.core, 0, Math.PI * 2); ctx.fill(); }
+        // 火星：短線往外射
         ctx.globalAlpha = 1 - k;
-        for (let i = 0; i < S.debris; i++) {
-            const a = this.rot + (i + 0.5) * Math.PI * 2 / S.debris, r0 = R * (0.3 + 0.7 * k), r1 = r0 + R * 0.25;
-            for (const [col, lw] of [[SHAPE_OUTLINE, 3.5], [S.fire, 1.8]]) {
+        for (const sp of this.sparks) {
+            const d0 = R * sp.s * F.sparkFly * k, d1 = d0 + R * F.sparkLen * (1 - k);
+            for (const [col, lw] of [[SHAPE_OUTLINE, F.sparkOutline], [S.fire, F.sparkLine]]) {
                 ctx.strokeStyle = col; ctx.lineWidth = lw;
-                ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x + Math.cos(sp.a) * d0, y + Math.sin(sp.a) * d0); ctx.lineTo(x + Math.cos(sp.a) * d1, y + Math.sin(sp.a) * d1); ctx.stroke();
             }
         }
-        // 火光：剛炸開最亮，很快縮小淡掉
-        if (fk < 1) {
-            ctx.globalAlpha = 1 - fk;
-            ctx.fillStyle = S.fire; ctx.beginPath(); ctx.arc(x, y, R * (0.4 + 0.5 * fk), 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = S.core; ctx.beginPath(); ctx.arc(x, y, R * (0.2 + 0.25 * fk), 0, Math.PI * 2); ctx.fill();
+        // 紙片：火藥管炸碎，邊飛邊轉、拋起又落下
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1; ctx.fillStyle = S.paper;
+        for (const c of this.chips) {
+            const d = R * c.s * F.chipFly * (0.3 + k), cx = x + Math.cos(c.a) * d, cy = y + Math.sin(c.a) * d - Math.sin(k * Math.PI) * F.toss * c.s;
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(c.a + c.spin * k);
+            ctx.beginPath(); ctx.rect(-F.chipW / 2, -F.chipH / 2, F.chipW, F.chipH); ctx.fill(); ctx.stroke(); ctx.restore();
         }
         ctx.restore();
     }
@@ -1267,14 +1307,23 @@ SHAPE_SPRITES.powderDart = {
     draw(g) {
         SHAPE_SPRITES.sleeveDart.draw(g);
         g.lineWidth = 1.5; g.strokeStyle = SHAPE_OUTLINE; g.lineJoin = 'round';
-        g.fillStyle = '#6D4C41';
-        g.beginPath(); g.rect(-4, -3.2, 7, 6.4); g.fill(); g.stroke();
+        // 火藥管：圓筒，上半亮、下半暗、兩端圓蓋
+        g.fillStyle = SLEEVE_POWDER.paper;
+        g.beginPath(); g.roundRect(-4, -3.2, 7, 6.4, 1.6); g.fill();
+        g.fillStyle = SLEEVE_POWDER.paperLight; g.fillRect(-3.4, -2.6, 5.8, 1.6);
+        g.fillStyle = SLEEVE_POWDER.paperDark; g.fillRect(-3.4, 1.2, 5.8, 1.4);
+        g.beginPath(); g.roundRect(-4, -3.2, 7, 6.4, 1.6); g.stroke();
         g.strokeStyle = SLEEVE_POWDER.fire; g.lineWidth = 1;
         g.beginPath(); g.moveTo(-1.5, -3.2); g.lineTo(-1.5, 3.2); g.moveTo(1, -3.2); g.lineTo(1, 3.2); g.stroke();
-        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+        // 引信：從管尾彎出去，尾端燒著（火星另外每格冒，見 updateFlyBlades）
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.2;
         g.beginPath(); g.moveTo(-4, -2); g.quadraticCurveTo(-7, -5, -9, -4.5); g.stroke();
-        g.fillStyle = SLEEVE_POWDER.core;
-        g.beginPath(); g.arc(-9, -4.5, 1.6, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = SLEEVE_POWDER.paperLight; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-4, -2); g.quadraticCurveTo(-7, -5, -9, -4.5); g.stroke();
+        g.fillStyle = SLEEVE_POWDER.fire; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+        g.beginPath();
+        for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, rr = i % 2 ? 1.2 : 2.6; g.lineTo(-9 + Math.cos(a) * rr, -4.5 + Math.sin(a) * rr); }
+        g.closePath(); g.fill(); g.stroke();
     },
 };
 // 鐮刀：木柄、銅箍，柄頭橫著一片彎刃（刃背厚、刃口一道亮線），柄尾一個鐵環連鐵鏈
