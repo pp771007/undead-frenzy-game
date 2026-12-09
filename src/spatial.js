@@ -15,12 +15,24 @@ const MAX_NEAREST_RINGS = 40;
 //   不是圓的：扇形用 touchesSector；帶子、線段的搜尋半徑給包得住形狀的圓，呼叫端再照形狀判斷、記得加上牠的半徑。
 // forEachInRadius(pos, r)：中心離 pos ≤ r 的 —— 只給不畫範圍的規則（找目標、嘲諷、傳染、數附近有幾隻）。
 // 怪打我方（預警圈、毒池）照主角和兵的中心算：玩家看自己腳下躲，受擊範圍比身體小一點，跟一般動作遊戲一樣。
-// 扇形（圓心 c、朝向單位向量 (ux, uy)、半角 half）的角度那一關：牠的中心偏離朝向 ≤ half＋身體在那個距離張開的角度。
-// 距離那一關由 forEachTouching 篩（≤ 半徑＋牠的半徑）
-export function touchesSector(c, ux, uy, half, m) {
-    const dx = m.pos.x - c.x, dy = m.pos.y - c.y, d = Math.hypot(dx, dy);
-    if (half >= Math.PI || d <= m.radius) return true;
-    return Math.acos(Math.max(-1, Math.min(1, (dx * ux + dy * uy) / d))) <= half + Math.asin(m.radius / d);
+// 扇形（圓心 c、朝向單位向量 (ux, uy)、半角 half、半徑 R）碰到牠的身體沒有：
+// 中心在扇形的角度裡 → 離圓心 ≤ R＋牠的半徑；在角度外 → 離較近那條邊（圓心到 R 的線段）≤ 牠的半徑
+export function touchesSector(c, ux, uy, half, R, m) {
+    const dx = m.pos.x - c.x, dy = m.pos.y - c.y, d = Math.hypot(dx, dy), r = m.radius;
+    if (d <= r) return true;
+    if (half >= Math.PI) return d <= R + r;
+    const cross = ux * dy - uy * dx, off = Math.atan2(Math.abs(cross), ux * dx + uy * dy);
+    if (off <= half) return d <= R + r;
+    // 較近那條邊的方向：朝向往牠那一側轉 half
+    const s = cross >= 0 ? 1 : -1, ex = ux * Math.cos(half) - s * uy * Math.sin(half), ey = uy * Math.cos(half) + s * ux * Math.sin(half);
+    const t = Math.max(0, Math.min(R, dx * ex + dy * ey));
+    return (dx - ex * t) ** 2 + (dy - ey * t) ** 2 <= r * r;
+}
+// 長方形（從 c 沿單位向量 (ux, uy) 長 L、兩側各寬 half，兩頭平切）碰到牠的身體沒有
+export function touchesBand(c, ux, uy, L, half, m) {
+    const dx = m.pos.x - c.x, dy = m.pos.y - c.y, along = dx * ux + dy * uy, side = Math.abs(dx * -uy + dy * ux);
+    const ax = Math.max(0, -along, along - L), ay = Math.max(0, side - half);
+    return ax * ax + ay * ay <= m.radius * m.radius;
 }
 class SpatialGrid {
     constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); this.maxRadius = 0; }

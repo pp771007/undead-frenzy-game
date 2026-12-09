@@ -585,7 +585,7 @@ function moonClaw(p, dt) {
     const dmg = bladeDamage() * MOONWOLF_MULT;
     let total = 0;
     monsterGrid.forEachTouching(p.pos, MOONWOLF_RANGE, m => {
-        if (!m.isAlive || m.stealthed || !touchesSector(p.pos, Math.cos(ang), Math.sin(ang), MOONWOLF_ARC / 2, m)) return;
+        if (!m.isAlive || m.stealthed || !touchesSector(p.pos, Math.cos(ang), Math.sin(ang), MOONWOLF_ARC / 2, MOONWOLF_RANGE, m)) return;
         m.heroBlowAt = worldTime;
         m.takeDamage(dmg); total += dmg;
         popBloodMark(m);

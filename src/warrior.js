@@ -699,7 +699,7 @@ function warriorSwing(p, dt) {
     // 狂怒時整圈都砍；平常只砍面向前方
     const halfArc = rage ? Math.PI : WARRIOR.swingArc / 2;
     const hits = [];
-    monsterGrid.forEachTouching(p.pos, range, m => { if (m.isAlive && !m.stealthed && touchesSector(p.pos, w.fx, w.fy, halfArc, m)) hits.push(m); });
+    monsterGrid.forEachTouching(p.pos, range, m => { if (m.isAlive && !m.stealthed && touchesSector(p.pos, w.fx, w.fy, halfArc, range, m)) hits.push(m); });
     if (!hits.length) { w.chain = 0; return; }
     w.swingT = WARRIOR.swingInterval;
     w.swings++;
@@ -1094,7 +1094,7 @@ class Soldier extends SummonUnit {
         const c = { x: this.pos.x, y: this.pos.y - SHIELD_EDGE.lift }, half = shieldEdgeArc() / 2, R = SHIELD_EDGE.reach;
         const a = Math.atan2(t.pos.y - c.y, t.pos.x - c.x);
         monsterGrid.forEachTouching(c, R, m => {
-            if (!m.isAlive || m.stealthed || !touchesSector(c, Math.cos(a), Math.sin(a), half, m)) return;
+            if (!m.isAlive || m.stealthed || !touchesSector(c, Math.cos(a), Math.sin(a), half, R, m)) return;
             m.takeDamage(dmg); this.onHit(m);
         });
         if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ShieldEdgeEffect(this, a, half * 2, R));
