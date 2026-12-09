@@ -782,7 +782,7 @@ function updateCaltrops(dt) {
     }
 }
 // 鐵蒺藜（從上面看）：三根鐵刺貼地往外伸（一面亮、一面暗），中間一根朝上的尖刺看成一顆四面的菱形，底下一小片影子
-function drawCaltrop(g) {
+export function drawCaltrop(g) {
     const O = SHAPE_OUTLINE, L = 7.5, W = 2.4;
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0.8, 1.8, 6.8, 4.4, 0, 0, Math.PI * 2); g.fill();
     for (let i = 0; i < 3; i++) {
