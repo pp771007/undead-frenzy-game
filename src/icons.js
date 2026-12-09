@@ -94,16 +94,17 @@ function scutumAt(x, y, s, rot = 0) {
         + `<path d="M0 -14.5 L0 -5.5 M0 5.5 L0 14.5" stroke="#ffd54f" stroke-width="1.8"/>`
         + `<circle cx="0" cy="0" r="5" fill="#ffd54f" stroke-width="2.2"/>${shine(-5.5, -9, 2, 4.5, 10)}</g>`;
 }
-// 戰士的頭盔（戰士本人）：鋼盔、護頰、藍色羽冠；以盔心為中心
-// 殺氣的震波：一圈鋸齒橢圓（齒朝外）
-function rageRing(cx, cy, rx, ry, teeth = 14, jag = 3) {
+// 殺氣的震波：一圈鋸齒橢圓（RAGE_RING_TEETH 個齒朝外、齒深 RAGE_RING_JAG）
+const RAGE_RING_TEETH = 16, RAGE_RING_JAG = 4;
+function rageRing(cx, cy, rx, ry) {
     let d = '';
-    for (let i = 0; i < teeth * 2; i++) {
-        const a = i / (teeth * 2) * Math.PI * 2, k = i % 2 ? 1 : 1 - jag / rx;
+    for (let i = 0; i < RAGE_RING_TEETH * 2; i++) {
+        const a = i / (RAGE_RING_TEETH * 2) * Math.PI * 2, k = i % 2 ? 1 : 1 - RAGE_RING_JAG / rx;
         d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * rx * k).toFixed(1)} ${(cy + Math.sin(a) * ry * k).toFixed(1)} `;
     }
     return d + 'Z';
 }
+// 戰士的頭盔（戰士本人）：鋼盔、護頰、藍色羽冠；以盔心為中心
 function legionHelmAt(x, y, s) {
     return `<g transform="translate(${x} ${y}) scale(${s})">`
         + `<path d="M-14 -10 C-16 -20 -6 -26 0 -26 C6 -26 16 -20 14 -10 C8 -15 -8 -15 -14 -10 Z" fill="#1e88e5"/>`
@@ -354,12 +355,10 @@ export const ICON_BODIES = {
         + placeAt(32, 2, 90, greatswordL(52))
         + duoStroke('M14 22 L20 30 M50 22 L44 30 M10 36 L18 40 M54 36 L46 40', '#ffe0b2', 2.5)
         + `${[[12, 46, 3.4], [54, 45, 3], [20, 42, 2.2], [46, 41, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`,
-    // 殺氣：狂戰的頭盔散出兩圈鋸齒震波，左右兩隻小怪被震得迸出碎光
-    rageAura: [[27, 25, 3.4], [18, 17, 2.8]].map(([rx, ry, w]) => `<path d="${rageRing(32, 32, rx, ry, 16, 4)}" fill="none" stroke="#ffab40" stroke-width="${w}"/>`
-            + `<path d="${rageRing(32, 32, rx, ry, 16, 4)}" fill="none" stroke="#ffd600" stroke-width="1.2"/>`).join('')
-        + legionHelmAt(32, 36, 0.62)
-        + foe(7, 56, 0.26) + foe(57, 56, 0.26)
-        + duoStroke('M13 50 L16 47 M57 44 L57 48 M51 50 L48 47 M7 44 L7 48', '#ffe0b2', 2),
+    // 殺氣：狂戰的頭盔散出兩圈鋸齒震波
+    rageAura: [[27, 25, 3.4], [18, 17, 2.8]].map(([rx, ry, w]) => `<path d="${rageRing(32, 32, rx, ry)}" fill="none" stroke="#ffab40" stroke-width="${w}"/>`
+            + `<path d="${rageRing(32, 32, rx, ry)}" fill="none" stroke="#ffd600" stroke-width="1.2"/>`).join('')
+        + legionHelmAt(32, 36, 0.62),
     // 傳說
     // 鷹旗：羅馬軍團的金鷹旗 —— 展翅金鷹、月桂環、藍色銘牌
     aquila: placeAt(32, 63, -90, rodL(34, 5, WOOD))
@@ -1197,7 +1196,7 @@ Object.assign(ICON_BODIES, {
         + `<path d="M11 52 C17 50 25 49.5 31 49.5" stroke="#f9fbe7" stroke-width="2" fill="none"/>`
         + `<path d="M40 49 L37 45 M44 48.5 L44 44 M48 49 L51 45.5" stroke="#d4e157" stroke-width="2"/>`
         + foe(24, 46, 0.5)
-        + `<circle cx="44" cy="55" r="2.5" fill="none" stroke="#fff3c4" stroke-width="1.5"/><circle cx="51" cy="57" r="1.6" fill="none" stroke="#fff3c4" stroke-width="1.2"/><circle cx="15" cy="58" r="1.8" fill="none" stroke="#fff3c4" stroke-width="1.2"/>`
+        + `<circle cx="44" cy="55" r="2.5" fill="none" stroke="#f9fbe7" stroke-width="1.5"/><circle cx="51" cy="57" r="1.6" fill="none" stroke="#f9fbe7" stroke-width="1.2"/><circle cx="15" cy="58" r="1.8" fill="none" stroke="#f9fbe7" stroke-width="1.2"/>`
         + shine(24, 10, 3, 1.4) + shine(41.5, 31, 1.6, 3, 20),
     // 怨嚎（怨靈）：怨靈張大嘴尖嘯，兩側各三道波浪聲波往外擴，兩隻小怪被震得往外飛（身後拖速度線）
     wraithWail: `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(16 12) scale(0.5)" stroke-width="6"/>`
@@ -1478,16 +1477,11 @@ Object.assign(ICON_BODIES, {
     batSplit: batAt(22, 36, 1) + batAt(50, 16, 0.5) + batAt(51, 50, 0.5)
         + `<path d="M36 29 C39 24 41 22 44 21 M36 41 C39 46 41 48 44 49" stroke="#d1c4e9" stroke-width="2.4" stroke-dasharray="2.5 3"/>`
         + `<path d="${starPath(38, 35, 7, 2.5, 4)}" fill="#ffe082" stroke-width="1.8"/>`,
-    // 狼嚎：一頭紫黑的影狼往右撲躍（前腳往前伸、後腳蹬地、尾巴拖在後面），後面三道疾風線，前面一隻小怪
-    nightHowl: duoStroke('M3 44 L13 44 M1 52 L9 52 M30 54 L38 54', '#e1d5ff', 2.4)
-        + `<path d="M18 29 C12 23 5 23 1 26 C5 29 8 32 15 35 Z" fill="#4a3b70"/>`
-        + `<path d="M16 28 C22 24 30 22 38 22 C41 21 43 17 45 13 L47 3 L51 10 C54 10 57 12 59 15 L63 19 L56 22 L61 26 L54 27 C51 29 49 31 47 33 L59 39 L57 43 L44 39 C40 40 36 40 32 39 L22 41 L11 51 L7 48 L16 37 C14 35 14 31 16 28 Z" fill="#5e4b8b"/>`
-        + `<path d="M62 20.5 L56.5 22 L60 25.5 Z" fill="#1b1424" stroke="none"/>`
-        + `<path d="M57.5 21.6 L58 23.2 M59.6 21 L60.1 22.6" stroke="#eceff1" stroke-width="1.1"/>`
-        + `<path d="M26 37 C31 39 38 39 44 36 C40 33 33 32 28 33 Z" fill="#9e94bc" stroke="none"/>`
-        + `<path d="M48 6 L50 10" stroke="#9e94bc" stroke-width="1.6"/>`
-        + `<circle cx="53.5" cy="14.5" r="1.9" fill="#ffd54f" stroke="none"/>`
-        + shine(30, 26, 5, 1.5, -12),
+    // 狼嚎：左下一顆張嘴長嚎的紫狼頭，嚎聲化成一道波浪線，先跳到上面那隻怪、再跳到右邊那隻，被打到的怪身上一圈音環
+    nightHowl: duoStroke('M22 37 Q20 30 26 28 Q32 26 30 20 M38 21 Q44 24 43 30 Q42 36 46 38', '#e1d5ff', 2.6)
+        + foe(33, 12, 0.36) + foe(53, 40, 0.36)
+        + `<circle cx="33" cy="12" r="9" fill="none" stroke="#e1d5ff" stroke-width="1.6"/><circle cx="53" cy="40" r="9" fill="none" stroke="#e1d5ff" stroke-width="1.6"/>`
+        + wolfHeadAt(15, 48, 1.05, '#9e94bc', '#ffd54f') + `<ellipse cx="15" cy="58" rx="3.2" ry="2.4" fill="#1b1424" stroke="none"/>`,
     // 月引：一輪血月，外面一圈箭頭繞著轉（血月回來得更快）
     moonCall: `<circle cx="32" cy="32" r="16" fill="#5e35b1"/><circle cx="26" cy="27" r="3.5" fill="#311b92" stroke="none"/><circle cx="37" cy="36" r="4.2" fill="#311b92" stroke="none"/><circle cx="29" cy="40" r="2" fill="#311b92" stroke="none"/>${shine(26, 22, 4, 2.4)}`
         + duoStroke(arcD(32, 32, 25, -60, 230), '#e1bee7', 3.2)

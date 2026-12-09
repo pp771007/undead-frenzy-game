@@ -275,11 +275,12 @@ const FURY_BOLT = { width: 8, reach: 1.15 }, FURY_BOLT_SPEED = 1.3;
 // ---------- 狂戰：衝進怪堆 ----------
 // 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退。狂戰的核心傷害：大劍不跟著卡長，打不打得動看這張
 const HEAVY_CHOP = { every: 3, mult: 3, multPer: 4.5, knock: 280 };
-// 殺氣：狂怒時每 tick 秒，radius 內每一隻怪挨一下；每秒的量是大劍一刀基本傷害的 share（之後每張 +sharePer）。
-// 從基本劍傷算、不跟哪一刀走：重劈、巨人之血不會再乘一次（第 4 條：不是主攻擊的倍數）。
+// 殺氣：狂怒時每 tick 秒（之後每張快 tickStep 秒）震出一圈，radius 內每一隻怪挨大劍一刀基本傷害的 share。
+// 從基本劍傷算、不跟哪一刀走：重劈、巨人之血不會再乘一次（第 4 條：不是主攻擊的倍數）。升級加頻率：多一圈看得到（第 2 條）。
 // radius 比狂怒大劍點滿巨劍還遠：震得到大劍搆不到的那一圈；不貫穿（貫穿是怒射）；單挑首領時貼著砍照樣震到（第 16 條）
-// 外觀：每一下從你腳下推出一圈鋸齒狀的震波（ring 秒從 from 長到 radius，teeth 個齒、齒深 jag），被震到的怪迸出碎光
-const RAGE_AURA = { tick: 1, radius: 140, share: 0.8, sharePer: 0.4, ring: 0.4, from: 0.3, teeth: 16, jag: 7, flat: 0.5, foot: 0.3, spark: '#FFE0B2' };
+// 外觀：每一下從你身上推出一圈鋸齒狀的震波，前 grow 成的時間從 from 長到 radius（打到的範圍：碰到圈的怪），長滿後停在那裡淡掉；
+// teeth 個齒、齒深 jag；被震到的怪迸出碎光
+const RAGE_AURA = { tick: 1, tickStep: 0.2, radius: 140, share: 0.8, ring: 0.5, grow: 0.5, from: 0.3, teeth: 16, jag: 7, spark: '#FFE0B2' };
 const AURA_SEARCH_PAD = 20;
 const CHAIN_CUT_DELAY = 0.1;
 // 巨人之血（傳說）：狂怒時身體大幾倍、大劍範圍幾倍
@@ -335,8 +336,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `受到的傷害 -${pct(blessVal('ironHide'))}` },
     heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈，${HEAVY_CHOP.mult} 倍傷害`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
-    rageAura: { school: 'berserk', name: '殺氣', max: 3, per: RAGE_AURA.sharePer, desc: b => bl('rageAura') ? `殺氣每秒多震 ${pct(b.per)} 劍傷` : `狂怒時殺氣每秒震傷身邊的怪（${pct(RAGE_AURA.share)} 劍傷）`,
-        totalDesc: () => `狂怒時殺氣每秒震傷身邊的怪（${pct(rageAuraShare())} 劍傷）` },
+    rageAura: { school: 'berserk', name: '殺氣', max: 3, per: RAGE_AURA.tickStep, desc: b => bl('rageAura') ? `殺氣快 ${b.per} 秒` : `狂怒時每 ${RAGE_AURA.tick} 秒震出一圈殺氣（${pct(RAGE_AURA.share)} 劍傷）`,
+        totalDesc: () => `狂怒時每 ${rageAuraTick()} 秒震出一圈殺氣（${pct(RAGE_AURA.share)} 劍傷）` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
     aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每段怪海），留 ${pct(b.per)} 血` },
@@ -726,33 +727,34 @@ function warriorSwing(p, dt) {
     Sfx.play('hit');
 }
 // 殺氣：狂怒中每 tick 秒震一下身邊的怪（狂怒一開始就先震一下）
-function rageAuraShare() { return RAGE_AURA.share + RAGE_AURA.sharePer * Math.max(0, bl('rageAura') - 1); }
+function rageAuraTick() { return +(RAGE_AURA.tick - RAGE_AURA.tickStep * Math.max(0, bl('rageAura') - 1)).toFixed(2); }
 function updateRageAura(dt, p, w) {
     if (!(w.berserkT > 0) || !bl('rageAura')) { w.auraT = 0; return; }
     if ((w.auraT -= dt) > 0) return;
-    w.auraT = RAGE_AURA.tick;
-    const R = RAGE_AURA.radius, dmg = swordDamage() * rageAuraShare() * RAGE_AURA.tick, see = inView(p.pos);
+    w.auraT = rageAuraTick();
+    const R = RAGE_AURA.radius, dmg = swordDamage() * RAGE_AURA.share, see = inView(p.pos);
     monsterGrid.forEachInRadius(p.pos, R + AURA_SEARCH_PAD, m => {
-        if (!m.isAlive || m.stealthed || distanceSq(m.pos, p.pos) > (R + m.radius) ** 2) return;
+        if (!m.isAlive || distanceSq(m.pos, p.pos) > (R + m.radius) ** 2) return;
         m.takeDamage(dmg);
         if (see && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, RAGE_AURA.spark, 2, 70, 0.25, 2);
     });
     if (see) gameState.visualEffects.push(new RageAuraEffect(p));
     introduceOnce('rageAura', '殺氣', '狂怒時身上散出殺氣，一圈一圈震傷身邊的怪', CHARGE_ORANGE, 'rageAura');
 }
-// 殺氣的震波：從腳下往外推的一圈鋸齒（深色描邊＋橘＋金黃），越往外越淡；跟著主角走
+// 殺氣的震波：從身上往外推的一圈鋸齒（深色描邊＋橘＋金黃），長到打得到的那一圈就停住淡掉；跟著主角走。
+// 畫的圈心、大小跟打的一樣（身體中心、radius 的正圓，外齒尖就在 radius 上）
 class RageAuraEffect extends TimedEffect {
     constructor(p) { super(p.pos, RAGE_AURA.ring); this.owner = p; this.rot = Math.random() * Math.PI; }
     draw(ctx) {
-        const A = RAGE_AURA, k = 1 - this.life / this.duration, p = this.owner;
-        const x = p.pos.x, y = p.pos.y + p.imageHeight * A.foot, r = A.radius * (A.from + (1 - A.from) * k), n = A.teeth;
+        const A = RAGE_AURA, k = 1 - this.life / this.duration, p = this.owner, g = Math.min(1, k / A.grow);
+        const x = p.pos.x, y = p.pos.y, r = A.radius * (A.from + (1 - A.from) * g), n = A.teeth;
         ctx.save();
-        ctx.globalAlpha = 1 - k;
+        ctx.globalAlpha = g < 1 ? 1 : (1 - k) / (1 - A.grow);
         ctx.lineJoin = 'round';
         ctx.beginPath();
         for (let i = 0; i <= n * 2; i++) {
             const a = this.rot + i / (n * 2) * Math.PI * 2, rr = i % 2 ? r : r - A.jag;
-            const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * A.flat;
+            const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
             if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
         }
         ctx.closePath();
