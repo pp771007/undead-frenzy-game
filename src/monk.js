@@ -90,13 +90,15 @@ const IMAGE_DASH = { speed: 520, width: 14, widthPer: 8, share: 1.2, maxTravel: 
 // 旋風腿：每個殘影（分身也算）每出 every 拳，那一下改成一記旋風腿，踢中身邊 r 內每一隻（殘影一拳的 per 倍，每張多 per 倍）；
 // 身邊沒有怪就照常出拳。換掉「殘影」（殘影傷害 +%）
 const IMAGE_KICK = { every: 3, per: 1, r: 46, time: 0.3 };
-// 追影：每 every 秒（每張快 everyStep 秒），reach 內「目標是你」的怪裡離你最遠的那隻（血瞳、投手、站在遠處施法的首領），
-// 身邊冒出一個殘影、馬上出拳。殘影要靠走才留得下，站在遠處射你的怪輕功本來碰不到（專心輕功每局挨血瞳 3.5 條血）。
-// 怪就在殘影打得到的距離（IMAGE.reach）內不追，那種走過去自然會留殘影。單挑首領時首領一直盯著你，照樣每幾秒追一個（第 16 條）
+// 追影：走動時每 every 秒（每張快 everyStep 秒），畫面裡「目標是你」的怪裡離你最遠的那隻（血瞳、投手、站在遠處施法的首領），
+// 身邊冒出一個殘影、馬上出拳。殘影要靠走才留得下，輕功打得到的只有走過的路旁邊；遠處盯著你的怪靠這張打。
+// 只在走動時計時：輕功的成長綁在一直走上（第 20 條）。範圍用「畫面裡」不用一個半徑：玩家看得到的就是全部（第 11 條）。
+// 單挑首領時首領一直盯著你，照樣每幾秒追一個（第 16 條）
 // 不用「引怪」（迷蹤）：首領不吃引怪，單挑時是空卡；只讓怪先打殘影的話主角整場安全（第 14 條）
-const CHASE = { every: 3, everyStep: 0.5, reach: 400, gap: 12 };
-// 追影的身影：從你身上一閃一閃落到那隻怪身邊（steps 個越來越濃的身影，time 秒）
-const CHASE_FX = { time: 0.35, steps: 4 };
+const CHASE = { every: 3, everyStep: 0.5, gap: 12 };
+// 追影的身影：從你身上一閃一閃落到那隻怪身邊（steps 個越來越濃的身影，time 秒，第一個 alpha0、最後一個 alpha0 + alphaStep）；
+// 落地一圈風（半徑 ring0 長到 ring0 + ringGrow，扁 flat、畫在腳下 feet）
+const CHASE_FX = { time: 0.35, steps: 4, alpha0: 0.35, alphaStep: 0.6, fade: 0.5, ring0: 12, ringGrow: 22, flat: 0.4, feet: 10, arcFrom: Math.PI * 0.1, arcTo: Math.PI * 0.9 };
 // 傳說「無影分身」：count 個分身排在主角走過的路上，一個隔 spacing；路線每走 step 記一個點（站著不動時分身也停在原地）
 const CLONES = { count: 3, spacing: 34, step: 4, punchStagger: 0.15 };
 const IMAGE_TINT = '#DCEDC8', CLONE_TINT = '#AED581';
@@ -175,7 +177,7 @@ Object.assign(BLESSINGS, {
     // 旋風腿：殘影不只會出拳，隔幾拳掃一圈（輕功＝一直走，殘影排在怪堆裡）
     imageKick: { school: 'lightfoot', name: '旋風腿', max: 5, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
         totalDesc: () => `殘影每 ${IMAGE_KICK.every} 拳一記旋風腿，${blessVal('imageKick')} 倍` },
-    shadowChase: { school: 'lightfoot', name: '追影', max: 4, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快 ${b.per} 秒` : `每 ${CHASE.every} 秒，在最遠的追兵身邊冒出殘影` },
+    shadowChase: { school: 'lightfoot', name: '追影', max: 4, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快 ${b.per} 秒` : `走動時每 ${CHASE.every} 秒，畫面裡最遠的追兵旁冒出殘影` },
     // ---- 硬功：不用閃，直接走進怪群 ----
     bulldoze: { school: 'hardstyle', name: '鐵牛', max: 5, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷' },
     goldBell: { school: 'hardstyle', name: '金鐘罩', max: 3, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
@@ -487,7 +489,7 @@ function fistHit(f) {
         gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;
-    if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), LAUNCH.speed, f.dmg * LAUNCH.impactShare);
+    if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), LAUNCH.speed, f.dmg * LAUNCH.impactShare, null, f.kind === 'hero');
 }
 // 點穴：拖慢，記下來畫穴位
 function pressPoint(m) {
@@ -500,10 +502,11 @@ function pressPoint(m) {
 // ---------- 外功：打飛、撞擊、落地 ----------
 // group：一起飛的那一串（勢如破竹捲起來的同一團），共用撞過誰的名單，不會互撞
 // 首領不吃控制（打不飛，跳「免疫」）：打首領靠拳影本身的傷害，不另外換算成別的傷害（docs/balance.md 第七節）
-function launchMonster(m, dx, dy, speed, impact, group = null) {
+// fist：是外功的拳（主角的拳、龍拳）打飛的。撞到別的怪時只有這種算「拳」（點穴、易筋經）；鐵山靠、如影隨形打飛的撞到不算
+function launchMonster(m, dx, dy, speed, impact, group = null, fist = false) {
     if (isBoss(m)) { m.showImmune(); return; }
     m.knockVel = { x: dx * speed, y: dy * speed };
-    const k = monkState(), g = group || { hit: new Set() };
+    const k = monkState(), g = group || { hit: new Set(), fist };
     g.hit.add(m);
     const cur = k.flying.find(f => f.m === m);
     if (cur) { cur.impact = Math.max(cur.impact, impact); cur.group = g; return; }
@@ -522,8 +525,8 @@ function updateFlying(dt) {
             if (distanceSq(o.pos, m.pos) > rr * rr) return;
             f.group.hit.add(o);
             o.takeDamage(f.impact);
-            addCombo(1, true);
-            if (o.isAlive && bl('pressurePoint')) pressPoint(o);
+            addCombo(1, f.group.fist);
+            if (o.isAlive && f.group.fist && bl('pressurePoint')) pressPoint(o);
             gameState.visualEffects.push(new CollisionEffect({ x: (m.pos.x + o.pos.x) / 2, y: (m.pos.y + o.pos.y) / 2 }, Math.atan2(uy, ux)));
             addShake(1.5);
             if (!o.isAlive) return;
@@ -556,7 +559,7 @@ function updateDragons(dt) {
                 m.takeDamage(d.dmg);
                 addCombo(1, true);
                 if (m.isAlive && bl('pressurePoint')) pressPoint(m);
-                if (m.isAlive) launchMonster(m, d.ux, d.uy, LAUNCH.speed * 1.2, d.dmg * LAUNCH.impactShare);
+                if (m.isAlive) launchMonster(m, d.ux, d.uy, LAUNCH.speed * 1.2, d.dmg * LAUNCH.impactShare, null, true);
             });
         } else {
             // 衝到底：身體從尾巴收掉
@@ -575,7 +578,7 @@ function updateImages(dt, p) {
         const gap = imageGap();
         while (k.imageDist >= gap) { k.imageDist -= gap; spawnImage(p); }
     }
-    k.chaseT -= dt;
+    if (k.moving) k.chaseT -= dt;
     if (bl('shadowChase') && k.chaseT <= 0 && chaseImage(p)) k.chaseT = chaseEvery();
     for (let i = k.images.length - 1; i >= 0; i--) {
         const im = k.images[i];
@@ -600,20 +603,20 @@ function spawnImage(p, at = p.pos, face = p.facingDirection, punchT = imageInter
     monkState().images.push({ pos: { x: at.x, y: at.y }, face, life, maxLife: life, punchT, flash: 0,
         isAlive: true, radius: p.radius, maxHealth: 1, takeDamage() {} });
 }
-// 追影：挑 reach 內目標是你、離你最遠的怪（在殘影打得到的距離內的不算），在牠靠你這一側冒出殘影；沒有這種怪回 false（下一格再找）
+// 追影：挑畫面裡目標是你、離你最遠的怪，在牠靠你這一側冒出殘影；沒有這種怪回 false（下一格再找）
 function chaseImage(p) {
-    let best = null, bd = IMAGE.reach;
-    monsterGrid.forEachInRadius(p.pos, CHASE.reach, m => {
-        if (!m.isAlive || m.stealthed || m.target !== p) return;
-        const d = Math.sqrt(distanceSq(m.pos, p.pos));
-        if (d > bd && d <= CHASE.reach) { bd = d; best = m; }
-    });
+    let best = null, bdSq = 0;
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || m.stealthed || m.target !== p || !inView(m.pos)) continue;
+        const dSq = distanceSq(m.pos, p.pos);
+        if (dSq >= bdSq) { bdSq = dSq; best = m; }
+    }
     if (!best) return false;
-    const ux = (p.pos.x - best.pos.x) / bd, uy = (p.pos.y - best.pos.y) / bd, off = best.radius + CHASE.gap;
-    const at = { x: best.pos.x + ux * off, y: best.pos.y + uy * off };
-    spawnImage(p, at, best.pos.x >= at.x ? 1 : -1, 0);
-    if (inView(at) || inView(p.pos)) gameState.visualEffects.push(new ChaseEffect(p.pos, at, best.pos.x >= at.x ? 1 : -1));
-    introduceOnce('shadowChase', '追影', '盯著你的怪離得再遠，身邊也會冒出殘影揍牠', IMAGE_TINT, 'shadowChase');
+    const bd = Math.sqrt(bdSq) || 1, ux = (p.pos.x - best.pos.x) / bd, uy = (p.pos.y - best.pos.y) / bd, off = best.radius + CHASE.gap;
+    const at = { x: best.pos.x + ux * off, y: best.pos.y + uy * off }, face = best.pos.x >= at.x ? 1 : -1;
+    spawnImage(p, at, face, 0);
+    gameState.visualEffects.push(new ChaseEffect(p.pos, at, face));
+    introduceOnce('shadowChase', '追影', '走動時，畫面裡盯著你的怪離得再遠，身邊也會冒出殘影揍牠', IMAGE_TINT, 'shadowChase');
     return true;
 }
 function imagePunch(im) {
@@ -815,13 +818,13 @@ class ChaseEffect extends TimedEffect {
             const f = i / CHASE_FX.steps, show = k * (CHASE_FX.steps + 1) - i;
             if (show <= 0) continue;
             const pos = { x: this.from.x + (x - this.from.x) * f, y: this.from.y + (y - this.from.y) * f };
-            drawFigure(ctx, p, { pos, face: this.face, flash: i === CHASE_FX.steps ? 1 : 0 }, IMAGE_TINT, (0.15 + 0.5 * f) * Math.min(1, show) * (1 - k * 0.6));
+            drawFigure(ctx, p, { pos, face: this.face, flash: i === CHASE_FX.steps ? 1 : 0 }, IMAGE_TINT, (CHASE_FX.alpha0 + CHASE_FX.alphaStep * f) * Math.min(1, show) * (1 - k * CHASE_FX.fade));
         }
         ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
-        const rr = 10 + 16 * k;
+        const rr = CHASE_FX.ring0 + CHASE_FX.ringGrow * k;
         for (const [c, lw] of [[SHAPE_OUTLINE, 4], [IMAGE_TINT, 2]]) {
             ctx.strokeStyle = c; ctx.lineWidth = lw;
-            ctx.beginPath(); ctx.ellipse(x, y + 10, rr, rr * 0.4, 0, Math.PI * 0.1, Math.PI * 0.9, true); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(x, y + CHASE_FX.feet, rr, rr * CHASE_FX.flat, 0, CHASE_FX.arcFrom, CHASE_FX.arcTo, true); ctx.stroke();
         }
         ctx.restore();
     }

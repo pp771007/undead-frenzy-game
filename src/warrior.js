@@ -307,7 +307,7 @@ Object.assign(BLESSINGS, {
     // 並肩的條件「身邊有幾個長槍兵」玩家自己掌控（docs/balance.md 第七節第 8 條）：長槍兵照陣型排在戰士前方幾十格內、不會自己跑遠，
     // 所以數的是「還活著幾個」；把兵帶進會被掃到的地方、或自己衝出陣型，減傷才會掉
     phalanxCover: { school: 'phalanx', name: '並肩', max: 4, per: 0.035, desc: b => bl('phalanxCover') ? `身邊每個長槍兵再讓受傷少 ${pct(b.per)}` : `你身邊每有 1 個長槍兵，你和身邊的長槍兵受傷少 ${pct(b.per)}` },
-    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.dpsPer, desc: b => bl('spearBrace') ? `拒馬多扎 ${pct(b.per)}` : `長槍每刺中 ${BRACE.every} 下插拒馬，碰到的怪每秒挨 ${pct(BRACE.dps)} 槍`,
+    spearBrace: { school: 'phalanx', name: '拒馬', max: 4, per: BRACE.dpsPer, desc: b => bl('spearBrace') ? `拒馬多扎 ${pct(b.per)}` : `長槍每刺中 ${BRACE.every} 下插拒馬，扎碰到的怪`,
         totalDesc: () => `長槍每刺中 ${BRACE.every} 下插一座拒馬，每秒扎長槍兵攻擊的 ${pct(braceDps())}` },
     spearSweep: { school: 'phalanx', name: '掃槍', max: 4, per: 1, desc: b => `長槍每一刺多刺穿 ${b.per} 隻` },
     // 挺進：推進的節奏 —— 往前走時長槍出得快，停下來就回到原本的速度。長槍方陣的核心傷害（兵拿卡不會變壯）
