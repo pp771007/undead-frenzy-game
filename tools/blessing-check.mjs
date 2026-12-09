@@ -6,7 +6,7 @@
 // 卡面文字直接從頁面上的祝福表讀，跟玩家看到的一樣；條目原文直接從文件讀。
 // 「可疑」是照關鍵字掃出來要人看的清單，不是結論；寫得成規則的幾條在 src/blessings.js 的 checkBlessingText，違反時開頁面就報錯。
 import { chromium } from 'playwright';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -86,3 +86,7 @@ for (const c of wanted) {
 }
 console.log('\n逐條對（docs/balance.md 第七節）：每一條寫得出理由才算過');
 for (const [n, text] of criteria()) console.log(`  ${String(n).padStart(2)}. ${text}`);
+// 跑完的戳記：.claude/hooks/blessing-guard.mjs 看這些檔的時間判斷改卡前、commit 前有沒有對過（檔名是卡的代號，整派是 school_<流派>）
+const STAMPS = join(ROOT, '.scratch', 'blessing-check');
+mkdirSync(STAMPS, { recursive: true });
+for (const name of args[0] === '--school' ? [`school_${args[1]}`] : wanted.map(c => c.id)) writeFileSync(join(STAMPS, name), new Date().toISOString());

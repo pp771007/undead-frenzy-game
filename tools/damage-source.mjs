@@ -4,7 +4,7 @@
 //   環境變數 SEEDOFF：第 i 局的種子 = (i + SEEDOFF) × 7919，跟 tools/bal.sh 同一套；PORT 預設 8765
 // 每局紀錄寫在 .scratch/damage/<職業>_<流派>_<i>.log；來源的「檔名:行號」換成那一行所在的函式名
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, openSync, closeSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, openSync, closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,8 +52,10 @@ function fnOf(key) {
     return key;
 }
 
+let measured = 0;
 for (const log of logs) {
     const s = readFileSync(log, 'utf-8');
+    if (/^PROBE /m.test(s)) measured++;
     const r = /^RESULT .*wave=(\d+) .*won=(\w+)/m.exec(s);
     console.log(`${log.split(/[\\/]/).pop()}  ${r ? `到第 ${r[1]} 段 通關=${r[2]}` : '（沒有 RESULT，看紀錄）'}`);
     const pm = /^PROBE (.*)$/m.exec(s);
@@ -69,3 +71,6 @@ for (const log of logs) {
         console.log(`  大波${st}: ${dur.toFixed(0)} 秒 每秒 ${(tot / dur).toFixed(0)} 點、打倒 ${(S.kills / dur).toFixed(1)} 隻 | ` + top.map(([k, v]) => `${k} ${(v / tot * 100).toFixed(0)}%`).join(' '));
     }
 }
+// 量到東西才留戳記：.claude/hooks/blessing-guard.mjs 看這個檔的時間判斷換卡前有沒有量過
+if (measured) writeFileSync(join(OUT, `done_${CLS}_${SCHOOL}`), new Date().toISOString());
+else { console.error('一局都沒量到（紀錄裡沒有 PROBE 那一行），看 .scratch/damage/ 的紀錄'); process.exit(1); }
