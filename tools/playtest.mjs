@@ -234,6 +234,11 @@ await page.evaluate(() => {
             }
             return { nm, nd: real };
         };
+        const nearestFoe = (p) => {
+            let nd = Infinity;
+            for (const m of gameState.monsters) if (m.isAlive && !m.stealthed) nd = Math.min(nd, Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y));
+            return nd;
+        };
         // 精靈：怪近到這麼近就往反方向退
         const BOT_ELF_KITE = 170, BOT_ELF_OUT = 0.4, BOT_ELF_CLOSE = 0.95;
         // 精靈陷阱：捕獸夾裝好了、射程內有怪就停下來放（放完再走，走一段又裝好）。
@@ -464,8 +469,10 @@ await page.evaluate(() => {
                             const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
                             if (monkMain === 'hardstyle') { hx = ux; hy = uy; }
                             else if (monkMain === 'lightfoot') { const k = (nd - BOT_LIGHT_R) / BOT_LIGHT_R; hx = -uy + ux * k; hy = ux + uy * k; }
-                            // 氣功：怪站在氣功波打不到的地方（吞魂者這種會退開的）就先走近
-                            else if (nd > BOT_QI_REACH) { hx = ux; hy = uy; }
+                            // 氣功：氣功波打得到的範圍裡一隻怪都沒有（吞魂者這種會退開的）才走近。看的是真的最近那隻，不是偏向首領、吞魂者的目標：
+                            // 波自己瞄怪最多的方向，追不到吞魂者；身邊明明有怪還一路追牠的話整段沒蓄氣，追的路上被包死
+                            // （探針：倒下前 7 秒一直在走、蓄氣 0，身邊 60 內的怪 2 → 24 隻，地上經驗一秒少十幾顆是吞魂者在吃）
+                            else if (nearestFoe(p) > BOT_QI_REACH) { hx = ux; hy = uy; }
                             else {
                                 B.qiT = (B.qiT || 0) + DECIDE;
                                 if (B.qiT > BOT_QI_HOLD + BOT_QI_STEP) B.qiT = 0;
@@ -730,7 +737,11 @@ await page.evaluate(() => {
                     // 一路直直走去遺跡的話十幾秒一箭沒射，怪從十幾隻圍到八十隻（量過：倒下前 10～15 秒手上都是 0 支）
                     if (rogueMain === 'sleevebow') { const ld = rogueState().loaded; if (B.sleevePrev > 0 && ld === 0) B.sleeveShotAt = B.t; B.sleevePrev = ld; }
                     const sleeveBusy = rogueMain === 'sleevebow' && !gameState.betweenWaves && B.t - (B.sleeveShotAt ?? -9) > BOT_SLEEVE_STRIDE && monsterGrid.anyWithin(p.pos, sleeveRange());
-                    const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && !sleeveBusy && gameState.relics.filter(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring')).sort((a, b) => relicRank(a) - relicRank(b))[0];
+                    // 氣功決定站著蓄氣（hold）時不去搶遺跡：走去的路上和在圈心擠的每一格都把氣打斷，怪海裡一道波都放不出來
+                    // （死法探針：輸的局倒下前 8 秒在「走去靈泉／在泉心挪」和閃躲之間來回，蓄氣一直 0，身邊的怪 3 → 26 隻；
+                    // 靈泉給武僧的是入定回血加倍，入定要身邊沒怪，怪海裡根本用不到）
+                    const qiBusy = hold && monkMain === 'qigong';
+                    const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && !sleeveBusy && !qiBusy && gameState.relics.filter(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring')).sort((a, b) => relicRank(a) - relicRank(b))[0];
                     // 走進圈裡就站定等它啟動：一直往正中心擠的話，每格都算「在走」，武僧蓄不了氣、入定不了（量過：專心氣功受的傷大半是這樣挨的）
                     if (relic) { const dx = relic.x - p.pos.x, dy = relic.y - p.pos.y; if (Math.hypot(dx, dy) > BOT_RELIC_STAND) { hx = dx; hy = dy; } else hold = true; }
                     else if (BOT_ORBIT[runClass()] && !hold && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
