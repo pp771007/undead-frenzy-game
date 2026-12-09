@@ -345,13 +345,13 @@ export const ICON_BODIES = {
         + placeAt(32, 2, 90, greatswordL(52))
         + duoStroke('M14 22 L20 30 M50 22 L44 30 M10 36 L18 40 M54 36 L46 40', '#ffe0b2', 2.5)
         + `${[[12, 46, 3.4], [54, 45, 3], [20, 42, 2.2], [46, 41, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`,
-    // 戰吼：戴牛角盔的戰士張大嘴怒吼，嘴前一層層橘色聲波
-    warCry: `<path d="M8 22 C2 14 4 6 10 2 C10 10 14 14 18 16 Z M44 22 C50 14 48 6 42 2 C42 10 38 14 34 16 Z" fill="#fff3c4"/>`
-        + `<path d="M8 30 C8 12 44 12 44 30 L44 42 C44 52 36 58 26 58 C16 58 8 52 8 42 Z" fill="#ffcc80"/>`
-        + `<path d="M7 26 C7 12 45 12 45 26 L45 30 L7 30 Z" fill="${STEEL}"/><path d="M26 14 L26 30" stroke="${STEEL_DARK}" stroke-width="2.5"/><path d="M7 29 L45 29" stroke="${BRASS}" stroke-width="3"/>`
-        + `<path d="M13 36 L22 38 M39 36 L30 38" stroke-width="3.5"/>`
-        + `<path d="M17 44 C17 41 35 41 35 44 L33 53 C30 56 22 56 19 53 Z" fill="#4e342e"/><path d="M19 44 L33 44" stroke="#fff8e1" stroke-width="2.4"/>`
-        + duoStroke('M48 36 C52 40 52 46 48 50 M54 30 C61 37 61 49 54 56', '#ffab40', 3) + shine(16, 20, 3.5, 2),
+    // 劍氣：大劍往右上一揮，甩出一彎橘金月牙劍光往右上飛，後面拖著幾道劍痕
+    swordWave: placeAt(5, 61, -45, greatswordL(46))
+        + duoStroke('M30 22 L36 18 M37 31 L41 25 M26 13 L31 11 M46 37 L48 31', '#ffe0b2', 2)
+        + `<path d="M32 8 Q62 2 56 33 Q50 15 32 8 Z" fill="#ffab40"/>`
+        + `<path d="M37 10 Q57 7 54 28 Q49 16 37 10 Z" fill="#ffd600" stroke="none"/>`
+        + `<path d="M34 6 Q61 1 57 30" stroke="#fffde7" stroke-width="2" fill="none"/>`
+        + shine(44, 8, 2.5, 1.2, 10),
     // 傳說
     // 鷹旗：羅馬軍團的金鷹旗 —— 展翅金鷹、月桂環、藍色銘牌
     aquila: placeAt(32, 63, -90, rodL(34, 5, WOOD))

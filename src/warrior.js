@@ -189,6 +189,23 @@ SHAPE_SPRITES.ballistaBolt = {
         g.beginPath(); g.moveTo(16, -2.5); g.lineTo(23, -0.6); g.stroke();
     },
 };
+// 劍氣：大劍甩出的一彎月牙劍光 —— 往前凸的月牙、橘色外層金黃內層、前緣一道白熱的刃口、後面拖三道細劍痕
+SHAPE_SPRITES.swordWave = {
+    len: 28, wid: 46, spin: 0, glow: CHARGE_ORANGE,
+    draw(g) {
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        g.strokeStyle = '#FFE0B2'; g.lineWidth = 1.4; g.globalAlpha = 0.75;
+        g.beginPath(); g.moveTo(-4, -12); g.lineTo(-13, -10); g.moveTo(-4, 12); g.lineTo(-13, 10); g.moveTo(-1, 0); g.lineTo(-13, 0); g.stroke();
+        g.globalAlpha = 1;
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.8;
+        g.fillStyle = CHARGE_ORANGE;
+        g.beginPath(); g.moveTo(-3, -21); g.quadraticCurveTo(22, 0, -3, 21); g.quadraticCurveTo(8, 0, -3, -21); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = BERSERK_COLOR;
+        g.beginPath(); g.moveTo(0, -15); g.quadraticCurveTo(17, 0, 0, 15); g.quadraticCurveTo(10, 0, 0, -15); g.closePath(); g.fill();
+        g.strokeStyle = '#FFFDE7'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(1, -17); g.quadraticCurveTo(19, 0, 1, 17); g.stroke();
+    },
+};
 // 反射盾彈回去的血彈：被盾面轉成金色、外圈一道鋼環（不再是要躲的紅色）
 SHAPE_SPRITES.reflectBolt = {
     len: 18, wid: 12, spin: 0, streak: 22, streakColor: LEGION_GOLD, glow: LEGION_GOLD,
@@ -275,10 +292,9 @@ const FURY_BOLT = { width: 8, reach: 1.15 }, FURY_BOLT_SPEED = 1.3;
 // ---------- 狂戰：衝進怪堆 ----------
 // 重劈：每第 every 刀，傷害 × mult（之後每層 +multPer），把怪劈退。狂戰的核心傷害：大劍不跟著卡長，打不打得動看這張
 const HEAVY_CHOP = { every: 3, mult: 3, multPer: 4.5, knock: 280 };
-// 戰吼：進入狂怒時，radius 內的怪嚇得腿軟 base 秒（之後每層 +1 秒）：原地發抖、不能動也不能打（首領不吃控制）。
-// 不做成「嚇跑」：狂怒是衝進怪堆砍的那幾秒，把怪推開等於把自己最強的時候浪費掉
-const WAR_CRY = { radius: 130, base: 2 };
-// 連斬（稀有）：狂怒中大劍砍死怪，下一刀隔這麼久就砍
+// 劍氣：狂怒時大劍每砍一下，朝這一刀砍到的怪裡最近的那隻甩出一道貫穿的劍氣，傷害是那一刀的 share（重劈那一刀的劍氣也跟著重）；
+// 飛 reach（之後每張 +reachPer）、半寬 width。打到大劍搆不到的後排，單挑首領時每刀多一下（第 16 條）
+const SWORD_WAVE = { reach: 200, reachPer: 60, speed: 620, width: 20, share: 0.5 };
 const CHAIN_CUT_DELAY = 0.1;
 // 巨人之血（傳說）：狂怒時身體大幾倍、大劍範圍幾倍
 const GIANT = { scale: 1.45, range: 1.6 };
@@ -333,8 +349,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `受到的傷害 -${pct(blessVal('ironHide'))}` },
     heavyChop: { school: 'berserk', name: '重劈', max: 5, per: HEAVY_CHOP.multPer, desc: b => bl('heavyChop') ? `重劈傷害多 ${b.per} 倍` : `大劍每第 ${HEAVY_CHOP.every} 刀重劈，${HEAVY_CHOP.mult} 倍傷害`,
         totalDesc: () => `大劍每第 ${HEAVY_CHOP.every} 刀重劈：${heavyChopMult()} 倍傷害` },
-    warCry: { school: 'berserk', name: '戰吼', max: 3, per: 1, desc: b => bl('warCry') ? `怪多腿軟 ${b.per} 秒` : `狂怒時大吼一聲，身邊的怪嚇得腿軟 ${WAR_CRY.base} 秒`,
-        totalDesc: () => `狂怒時大吼，身邊的怪腿軟 ${warCryTime()} 秒` },
+    swordWave: { school: 'berserk', name: '劍氣', max: 3, per: SWORD_WAVE.reachPer, desc: b => bl('swordWave') ? `劍氣多飛 ${b.per}` : `狂怒時每一刀都甩出一道劍氣（${pct(SWORD_WAVE.share)} 傷害）`,
+        totalDesc: () => `狂怒時每一刀甩出劍氣，飛 ${swordWaveReach()}` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
     aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每段怪海），留 ${pct(b.per)} 血` },
@@ -366,7 +382,6 @@ function bashEvery() { return BASH.every * (1 - BASH.everyStep) ** Math.max(0, b
 function blockEvery() { return BLOCK.base - BLOCK.per * Math.max(0, bl('ironWall') - 1); }
 function throwEvery() { return THROW.every * (1 - THROW.everyStep) ** Math.max(0, bl('spearThrow') - 1); }
 function heavyChopMult() { return HEAVY_CHOP.mult + HEAVY_CHOP.multPer * Math.max(0, bl('heavyChop') - 1); }
-function warCryTime() { return WAR_CRY.base + BLESSINGS.warCry.per * Math.max(0, bl('warCry') - 1); }
 function swordDamage() { return heroStrike(WARRIOR.swingDamage); }
 
 // 戰士專屬成就的門檻
@@ -488,11 +503,11 @@ CLASSES.warrior = {
 };
 
 // still：戰士這一格有沒有站著不動（龜甲陣）；moving：這一格有沒有在走（挺進、方陣突擊）；
-// shots：飛行中會貫穿的直線飛彈（反射的血彈、巨弩、怒射）；feared：被戰吼嚇得腿軟的怪；stunned：被盾擊暈住的怪
+// shots：飛行中會貫穿的直線飛彈（反射的血彈、巨弩、怒射）；stunned：被盾擊暈住的怪
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], feared: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0 };
+        shots: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0 };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -585,7 +600,6 @@ function addRage(amount) {
     spawnFloatText(p.pos.x, p.pos.y - 40, '狂怒！', '#FFAB40', 20, 1.2, 'rage');
     addShake(8);
     Sfx.play('boss');
-    if (bl('warCry')) warCry(p);
 }
 
 // ---------- 每格：陣型面向、狂怒計時、嘲諷、排位、各流派的定時招式 ----------
@@ -630,7 +644,6 @@ function warriorUpdate(dt) {
     updateShots(dt);
     updateTars(dt);
     updateBraces(dt);
-    updateFeared();
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -718,6 +731,7 @@ function warriorSwing(p, dt) {
     addRage(hits.length * WARRIOR.ragePerHit);
     const a = Math.atan2(w.fy, w.fx);
     gameState.visualEffects.push(new GreatswordSweepEffect(p, a, halfArc, range, rage, w.swings % 2 === 0));
+    if (rage && bl('swordWave')) swordWave(p, hits, dmg);
     if (chop) {
         const cx = p.pos.x + w.fx * range * 0.6, cy = p.pos.y + w.fy * range * 0.6;
         gameState.visualEffects.push(new HeavyChopEffect({ x: cx, y: cy }, a, range));
@@ -725,29 +739,15 @@ function warriorSwing(p, dt) {
     }
     Sfx.play('hit');
 }
-// 戰吼：進入狂怒時身邊的怪嚇得腿軟（首領不吃控制）
-function warCry(p) {
-    const w = warState(), t = warCryTime(), R = WAR_CRY.radius;
-    monsterGrid.forEachInRadius(p.pos, R + 20, m => {
-        if (!m.isAlive || distanceSq(m.pos, p.pos) > (R + m.radius) * (R + m.radius)) return;
-        if (isBoss(m)) { m.showImmune(); return; }
-        const cur = w.feared.find(f => f.m === m);
-        if (cur) cur.until = Math.max(cur.until, worldTime + t);
-        else w.feared.push({ m, until: worldTime + t });
-        m.applySlow(1, t);
-    });
-    gameState.visualEffects.push(new WarCryEffect(p));
-    addShake(6);
+// 劍氣：朝這一刀砍到的怪裡最近的那隻甩出去（照樣打最近的），穿過牠打到後面那一排
+function swordWaveReach() { return SWORD_WAVE.reach + SWORD_WAVE.reachPer * Math.max(0, bl('swordWave') - 1); }
+function swordWave(p, hits, dmg) {
+    let best = hits[0], bd = Infinity;
+    for (const m of hits) { const d = distanceSq(m.pos, p.pos); if (d < bd) { bd = d; best = m; } }
+    const dx = best.pos.x - p.pos.x, dy = best.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
+    addShot({ x: p.pos.x, y: p.pos.y, dx: dx / d, dy: dy / d, speed: SWORD_WAVE.speed, range: swordWaveReach(), width: SWORD_WAVE.width, dmg: dmg * SWORD_WAVE.share, sprite: 'swordWave' });
+    introduceOnce('swordWave', '劍氣', '狂怒時每一刀都甩出一道劍氣，砍到後面那一排', CHARGE_ORANGE, 'swordWave');
 }
-function updateFeared() {
-    const w = warState();
-    for (let i = w.feared.length - 1; i >= 0; i--) {
-        const f = w.feared[i], m = f.m;
-        if (!m.isAlive || f.until <= worldTime) { w.feared.splice(i, 1); continue; }
-        m.attackCooldown = Math.max(m.attackCooldown, 0.2);
-    }
-}
-
 // ---------- 大招：標槍齊射，然後衝鋒 ----------
 function useJavelin() {
     const p = gameState.player, w = warState(), J = WARRIOR.javelin;
@@ -1371,7 +1371,6 @@ function drawWarriorHud(ctx, p) {
 function drawWarriorWorld(ctx) {
     const w = warState(), p = gameState.player;
     if (rareLv('shieldwall') >= 1 && w.still) drawTestudoRoof(ctx);
-    for (const f of w.feared) if (inView(f.m.pos)) drawFear(ctx, f.m);
     if (bl('wallSpikes')) drawShieldSpikes(ctx);
     drawDashingSpears(ctx);
     if (p && bl('ballista')) drawBallista(ctx, p, w);
@@ -1434,23 +1433,6 @@ function drawDashingSpears(ctx) {
         ctx.restore();
         drawShaped('longSpear', s.pos.x + ux * 14, s.pos.y + uy * 14 - 4, a, 0);
     }
-}
-// 被戰吼嚇得腿軟的怪：頭上一滴冷汗、身旁兩道發抖的線（不用紅：發抖的是敵人，不是危險）
-const FEAR_DROP = '#81D4FA';
-function drawFear(ctx, m) {
-    const hx = m.pos.x + m.imageWidth * 0.3, hy = m.pos.y - m.imageHeight * 0.5, bob = Math.sin(worldTime * 14) * 1.5;
-    ctx.save();
-    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
-    ctx.fillStyle = FEAR_DROP;
-    ctx.beginPath(); ctx.moveTo(hx, hy - 6 + bob); ctx.quadraticCurveTo(hx + 4, hy + bob, hx, hy + 3 + bob); ctx.quadraticCurveTo(hx - 4, hy + bob, hx, hy - 6 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath(); ctx.arc(hx - 1, hy - 0.5 + bob, 1, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = 1.4;
-    const lx = m.pos.x - m.imageWidth * 0.45;
-    ctx.beginPath();
-    for (let i = 0; i < 2; i++) { const y = hy + 4 + i * 6; ctx.moveTo(lx, y); ctx.lineTo(lx + 2, y - 2); ctx.lineTo(lx + 4, y); ctx.lineTo(lx + 6, y - 2); }
-    ctx.stroke();
-    ctx.restore();
 }
 // 鷹旗：戰士背後一根軍旗竿，頂上一隻展翅的金鷹，下面掛一面藍底金邊的旗；剛撐住一個士兵時金鷹發光
 const AQUILA_GLOW_TIME = 0.6;
@@ -1778,36 +1760,6 @@ class BoltBlastEffect extends TimedEffect {
             const d = r * c.s * (0.3 + k), cx = x + Math.cos(c.a) * d, cy = y + Math.sin(c.a) * d * 0.8;
             ctx.save(); ctx.translate(cx, cy); ctx.rotate(c.a + c.spin * k);
             ctx.beginPath(); ctx.rect(-3.5, -1.1, 7, 2.2); ctx.fill(); ctx.stroke(); ctx.restore();
-        }
-        ctx.restore();
-    }
-}
-// 戰吼：戰士頭上冒出一張怒吼的獸盔臉（同圖示），往外一層層推出粗聲波弧
-const CRY_TIME = 0.7, CRY_WAVES = 3;
-class WarCryEffect extends TimedEffect {
-    constructor(owner) { super(owner.pos, CRY_TIME); this.owner = owner; }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration, p = this.owner, x = p.pos.x, y = p.pos.y - 6;
-        ctx.save();
-        ctx.lineCap = 'round';
-        for (let i = 0; i < CRY_WAVES; i++) {
-            const kk = k * 1.4 - i * 0.18;
-            if (kk <= 0 || kk >= 1) continue;
-            const r = 20 + WAR_CRY.radius * kk;
-            ctx.globalAlpha = (1 - kk) * 0.9;
-            for (const [col, lw] of [[SHAPE_OUTLINE, 7], [CHARGE_ORANGE, 3.5]]) {
-                ctx.strokeStyle = col; ctx.lineWidth = lw;
-                for (let j = 0; j < 4; j++) {
-                    const a = j * Math.PI / 2 + Math.PI / 4;
-                    ctx.beginPath(); ctx.arc(x, y, r, a - 0.5, a + 0.5); ctx.stroke();
-                }
-            }
-        }
-        const icon = getIconImage('warCry');
-        if (icon) {
-            const s = 34 + 14 * Math.sin(Math.min(1, k * 3) * Math.PI / 2);
-            ctx.globalAlpha = Math.min(1, (1 - k) * 2.2);
-            ctx.drawImage(icon, x - s / 2, y - p.imageHeight * 0.5 - s * 0.9, s, s);
         }
         ctx.restore();
     }
