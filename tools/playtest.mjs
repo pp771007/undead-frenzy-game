@@ -216,7 +216,7 @@ await page.evaluate(() => {
         // 不然照舊繞圈。只會繞一個定點轉的話，月夜派一場最終首領只咬得到幾口
         const VAMP_SCHOOLS = ['bloodmagic', 'kin', 'bats', 'night'], VAMP_DIVE = { night: () => bl('vwBite') > 0, bloodmagic: () => true }, BOT_VAMP_HOLD = 20;
         const BOT_BOW_BOSS = 160, BOT_BOW_PANIC = 70;
-        const BOT_WALL_HOLD = 90, BOT_SPEAR_HOLD = 60, BOT_BOW_NEAR = 110, BOT_BOW_FAR = 190, BOT_DIVE_R = 120, BOT_DIVE_HP = 0.6;
+        const BOT_WALL_HOLD = 90, BOT_WALL_TURTLE = 240, BOT_SPEAR_HOLD = 60, BOT_BOW_NEAR = 110, BOT_BOW_FAR = 190, BOT_DIVE_R = 120, BOT_DIVE_HP = 0.6;
         // 近戰挑要迎上去的怪：最近的那隻；武僧把首領看得比實際近（×BOT_MONK_BOSS_BIAS），真人會去打首領，
         // 不會守著身邊一隻鑽地蟲、讓站在遠處的首領一直不掉血。吞魂者也一樣（真人會去打搶經驗的那隻；不追的話牠吃到五倍血，
         // 局外點滿的硬功三局都卡在第 25 波打不完）
@@ -491,7 +491,10 @@ await page.evaluate(() => {
                             const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
                             if (nm) {
                                 const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
-                                if (nd > (warMain === 'shieldwall' ? BOT_WALL_HOLD : BOT_SPEAR_HOLD)) { hx = ux; hy = uy; } else hold = true;
+                                // 盾牆有了龜甲陣（站定時盾兵圍成一圈）就讓怪自己走過來：迎上去的話一直在走、陣型面向前方，
+                                // 背後追來的怪直接打到戰士（計數：挨的打全在走動時、站著時 0；迎到 90 才站定的話八成多的時間在走）
+                                const wallHold = warMain === 'shieldwall' ? ((gameState.rareTiers.shieldwall || 0) >= 1 ? BOT_WALL_TURTLE : BOT_WALL_HOLD) : BOT_SPEAR_HOLD;
+                                if (nd > wallHold) { hx = ux; hy = uy; } else hold = true;
                             }
                         }
                     }
