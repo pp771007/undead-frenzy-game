@@ -1099,13 +1099,14 @@ class ImageKickEffect extends TimedEffect {
     }
 }
 // 震腳：腳下一圈塵土環往外推到震的範圍（環上一團團揚起的土），地上蓋一個布鞋印、幾道短裂痕，碎石往外彈；鞋印最後才淡掉
-const STOMP_FEET = 10, STOMP_DUST = '#D7CCC8', STOMP_PRINT = 'rgba(215, 204, 200, 0.75)', STOMP_FLAT = 0.45;
+// 裂痕 STOMP_CRACKS 道，大多往踩下去的方向（鞋尖）偏、長短不一（不要等距放射一圈：看起來像蜘蛛）
+const STOMP_FEET = 10, STOMP_DUST = '#D7CCC8', STOMP_PRINT = 'rgba(215, 204, 200, 0.75)', STOMP_CRACKS = 4, STOMP_CRACK_SPREAD = 1.3;
 const STOMP_RING_FROM = 0.3, STOMP_RING_EASE = 2, STOMP_PUFFS = 10, STOMP_PUFF_R = 7, STOMP_PUFF_ALPHA = 0.55;
 class StompEffect extends TimedEffect {
     constructor(pos, r, a) {
         super(pos, STOMP.time);
         this.r = r; this.a = a;
-        this.cracks = Array.from({ length: 6 }, (_, i) => ({ a: i * Math.PI / 3 + Math.random() * 0.6, len: 10 + Math.random() * 8 }));
+        this.cracks = Array.from({ length: STOMP_CRACKS }, (_, i) => ({ a: a + (i === 0 ? Math.PI + (Math.random() - 0.5) : (Math.random() - 0.5) * 2 * STOMP_CRACK_SPREAD), len: 6 + Math.random() * 14 }));
         this.rocks = Array.from({ length: 5 }, () => ({ a: Math.random() * Math.PI * 2, s: 0.6 + Math.random() * 0.5 }));
     }
     draw(ctx) {
@@ -1141,7 +1142,7 @@ class StompEffect extends TimedEffect {
         ctx.fillStyle = STOMP_DUST;
         for (let i = 0; i < STOMP_PUFFS; i++) {
             const a = this.a + i * Math.PI * 2 / STOMP_PUFFS, s = STOMP_PUFF_R * (0.6 + t);
-            ctx.beginPath(); ctx.arc(Math.cos(a) * R, Math.sin(a) * R - t * s, s, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(Math.cos(a) * Math.max(0, R - s), Math.sin(a) * Math.max(0, R - s) - t * s, s, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
         // 碎石：往外彈、拋起又落下
@@ -1206,7 +1207,7 @@ class CrushDropEffect extends TimedEffect {
             for (const [c, lw] of [[SHAPE_OUTLINE, F.crackLine], [STOMP_DUST, F.crackInner]]) {
                 ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath();
                 for (const k of this.cracks) {
-                    const l = k.len * Math.min(1, t * F.crackGrow), cx = Math.cos(k.a), cy = Math.sin(k.a) * STOMP_FLAT, r0 = w * F.crackFrom;
+                    const l = k.len * Math.min(1, t * F.crackGrow), cx = Math.cos(k.a), cy = Math.sin(k.a), r0 = w * F.crackFrom;
                     ctx.moveTo(x + cx * r0, y + cy * r0); ctx.lineTo(x + cx * (r0 + l * 0.5) + cy * F.crackBendX, y + cy * (r0 + l * 0.5) - cx * F.crackBendY); ctx.lineTo(x + cx * (r0 + l), y + cy * (r0 + l));
                 }
                 ctx.stroke();
