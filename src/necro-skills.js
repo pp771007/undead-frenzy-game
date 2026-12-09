@@ -713,19 +713,21 @@ export function updateBoneWard(p, dt) {
     if (!max) return;
     // 剛選到這張（上限變多）：當場多一團，選了就看得到
     if (max > (p.wardMax || 0)) { p.ward = (p.ward || 0) + max - (p.wardMax || 0); p.wardMax = max; }
-    if (p.ward >= max) { p.wardT = 0; return; }
-    p.wardT = (p.wardT || 0) + dt;
-    if (p.wardT < BONE_WARD_REGROW) return;
-    p.wardT = 0;
-    p.ward++;
-    const s = boneWardSpot(p, p.ward - 1, p.ward);
-    spawnParticles(s.x, s.y, BONE_WARD_COLORS.light, BONE_WARD.growSparks, 50, 0.4, 2);
+    // 每面碎掉的各自計時，BONE_WARD_REGROW 秒後長回來（照卡面「碎了 5 秒長回來」，不排隊）
+    const grow = p.wardGrow || (p.wardGrow = []);
+    for (let i = 0; i < grow.length; i++) grow[i] += dt;
+    while (grow.length && grow[0] >= BONE_WARD_REGROW) {
+        grow.shift();
+        p.ward++;
+        const s = boneWardSpot(p, p.ward - 1, p.ward);
+        spawnParticles(s.x, s.y, BONE_WARD_COLORS.light, BONE_WARD.growSparks, 50, 0.4, 2);
+    }
 }
 export function blockWithBoneWard(p) {
     if (!(p.ward > 0)) return false;
     const s = boneWardSpot(p, p.ward - 1, p.ward);
     p.ward--;
-    p.wardT = 0;
+    (p.wardGrow || (p.wardGrow = [])).push(0);
     boneShards(s.x, s.y, BONE_WARD.popShards, 150, 0.5);
     spawnParticles(s.x, s.y, BONE_WARD_COLORS.light, BONE_WARD.popSparks, 110, 0.35, 3);
     Sfx.play('hit');
