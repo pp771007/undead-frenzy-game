@@ -1689,9 +1689,12 @@ Object.assign(ICON_BODIES, {
     sleevePierce: foe(22, 36, 0.55, '#9e9e9e') + foe(44, 32, 0.6, '#9e9e9e')
         + dart(2, 40, 62, 30)
         + `${[[22, 37], [44, 33]].map(([x, y]) => `<path d="${starPath(x, y, 5, 2, 4)}" fill="#e0f7fa" stroke-width="1.6"/>`).join('')}`,
-    // 撼退：袖箭打中一隻怪，把牠撞得往後飛、頭上冒金星
-    sleevePush: flungFoe(42, 30, 0.62, -0.85, 0.5, '#9e9e9e') + dazeStars([[34, 10, 4.5], [48, 8, 4], [56, 18, 3.5]])
-        + dart(2, 52, 30, 38) + `<path d="${starPath(30, 38, 8, 3, 6)}" fill="#e0f7fa" stroke-width="1.8"/>`,
+    // 火藥箭：一支綁著褐色火藥管、引信冒火星的袖箭往右上飛，前面打中的怪身上炸開一團金白火光，旁邊幾團灰煙
+    sleevePowder: `<circle cx="47" cy="22" r="13" fill="#78909c" stroke-width="2"/><circle cx="56" cy="31" r="7" fill="#90a4ae" stroke-width="2"/>`
+        + `<path d="${starPath(45, 22, 15, 7, 8)}" fill="#ffd54f" stroke-width="2"/><path d="${starPath(45, 22, 7, 3.5, 8)}" fill="#fffde7" stroke="none"/>`
+        + dart(4, 56, 36, 32)
+        + `<rect x="13" y="43" width="11" height="8" rx="1" transform="rotate(-37 18.5 47)" fill="#6d4c41" stroke-width="2"/>`
+        + duoStroke('M14 51 Q9 48 8 42', '#bcaaa4', 1.8) + `<path d="${starPath(8, 41, 4.5, 1.8, 5)}" fill="#ffd54f" stroke-width="1.4"/>`,
     // 快手：三支袖箭咻咻滑進護腕的機括，一圈青色的裝填箭頭
     sleeveQuick: placeAt(30, 52, 0, bracerL())
         + dart(4, 10, 22, 32) + dart(14, 6, 30, 30) + dart(26, 4, 38, 28)
