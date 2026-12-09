@@ -310,9 +310,18 @@ export const ICON_BODIES = {
     fireArrow: crossbow(14, 52, -40, 0.75) + arrow(22, 42, 44, 22, STEEL, '#90caf9', 0.85)
         + placeAt(40, 25.5, -42, `<path d="M3 -4.5 Q-5 -6 -13 -2 Q-6 -1.2 -8 0 Q-6 1.2 -13 2 Q-5 6 3 4.5 Z" fill="#ffa726" stroke-width="2"/><path d="M2 -2 Q-3 -2.4 -7 0 Q-3 2.4 2 2 Z" fill="#fff3c4" stroke="none"/>`)
         + foe(54, 14, 0.4) + burnFlameAt(47, 27, 0.55, '#ffa726') + burnFlameAt(60, 26, 0.5, '#ffa726'),
-    // 重弩：一支粗弩箭把小怪往後推飛（身後三道速度線）
-    bowPower: crossbow(16, 48, -30, 0.85) + arrow(30, 38, 46, 28, STEEL, '#90caf9', 0.9) + flungFoe(50, 22, 0.5, 0.82, -0.57)
-        + `<path d="${starPath(45, 28, 7, 2.6, 6)}" fill="#fff59d" stroke-width="1.8"/>`,
+    // 瀝青箭：右下一灘黑亮的瀝青，小怪下半身陷在裡面、腳邊冒泡；一支弩箭從左上斜插進瀝青，箭頭滴著黑油
+    tarBolt: `<path d="M4 50 Q5 38 20 39 Q28 33 40 36 Q54 33 60 43 Q64 54 52 58 Q40 63 26 60 Q8 62 4 50 Z" fill="#3e2a1c" stroke-width="3.5"/>`
+        + `<path d="M9 50 Q10 42 21 43 Q29 38 40 40 Q52 38 56 45" stroke="#8d6e63" stroke-width="2"/>`
+        + foe(42, 41, 0.5)
+        + `<path d="M28 47 Q35 44 42 45 Q49 44 56 47 Q60 53 51 56 Q41 59 31 56 Q25 52 28 47 Z" fill="#3e2a1c" stroke="none"/>`
+        + `<path d="M28 47 Q35 44 42 45 Q49 44 56 47" stroke="#8d6e63" stroke-width="2.5"/>`
+        + shine(17, 52, 6, 2, -8) + shine(46, 53, 5, 1.6, -8)
+        + `<circle cx="27" cy="55" r="3.6" fill="#6d4c41" stroke-width="1.8"/><circle cx="25.8" cy="53.8" r="1.2" fill="#ffe0b2" stroke="none"/>`
+        + `<circle cx="56" cy="51" r="2.6" fill="#6d4c41" stroke-width="1.5"/><circle cx="55.2" cy="50.2" r="0.9" fill="#ffe0b2" stroke="none"/>`
+        + arrow(3, 6, 18, 47, STEEL, '#90caf9', 0.9)
+        + duoStroke('M10 44 L6 39 M24 43 L28 38', '#8d6e63', 2.2)
+        + `<path d="M6 32 Q4 36 6 38 Q8 36 6 32 Z M27 30 Q25 34 27 36 Q29 34 27 30 Z" fill="#3e2a1c" stroke-width="1.6"/>`,
     // 護衛射擊：弩箭射中撲向戰士的小怪，戰士頭盔旁冒出綠色的回血
     guardShot: legionHelmAt(20, 42, 0.95) + foe(46, 36, 0.48) + arrow(22, 6, 44, 30, STEEL, '#90caf9', 0.9)
         + `<path d="${starPath(44, 31, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>` + duoStroke('M48 54 L60 54 M54 48 L54 60', '#81c784', 3.5),
