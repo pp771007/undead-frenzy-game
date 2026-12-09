@@ -301,11 +301,12 @@ export const ICON_BODIES = {
         + `<path d="M30 6 A30 30 0 0 1 30 60 A22 26 0 0 0 30 6 Z" fill="#b0bec5" stroke-width="2.6"/>`
         + `<path d="M31 9 A27 27 0 0 1 31 57" fill="none" stroke="#eceff1" stroke-width="2.4"/>`
         + duoStroke('M24 14 A22 22 0 0 1 24 52', '#eceff1', 1.4),
-    // 擲盾：一面羅馬方盾斜著轉出去（身後兩道旋轉的風痕），砸中右下的小怪迸出火星，一道弧形箭頭畫它飛回來
-    shieldThrow: foe(50, 49, 0.5) + `<path d="${starPath(41, 41, 8, 3, 6)}" fill="#fff59d" stroke-width="2"/>`
-        + duoStroke('M5 34 A18 18 0 0 1 12 14', '#cfd8dc', 3) + duoStroke('M12 44 A24 24 0 0 1 6 24', '#cfd8dc', 2.2)
-        + scutumAt(27, 29, 1.0, 40)
-        + duoStroke('M60 34 C62 14 48 4 34 6', '#eceff1', 2.6) + `<path d="M30 6 L38 1.5 L37 10.5 Z" fill="#eceff1" stroke-width="1.8"/>`,
+    // 擲盾：一圈迴旋的軌跡是主體 —— 小盾從左下擲出、沿上半圈飛去砸中右邊的小怪（火星），沿下半圈飛回來（淡的那面），兩個箭頭標方向
+    shieldThrow: duoStroke('M6 56 C10 20 40 4 56 16 C66 24 60 44 44 48 C30 52 16 54 6 56', '#eceff1', 3.4)
+        + `<path d="M6 56 C10 20 40 4 56 16 C66 24 60 44 44 48 C30 52 16 54 6 56" stroke="#90a4ae" stroke-width="1.2" stroke-dasharray="3 3"/>`
+        + `<path d="M22 14 L31 9 L29 18 Z" fill="#eceff1" stroke-width="1.8"/><path d="M26 56 L17 54 L24 48 Z" fill="#eceff1" stroke-width="1.8"/>`
+        + foe(55, 31, 0.36) + `<path d="${starPath(48, 22, 7, 2.6, 6)}" fill="#fff59d" stroke-width="1.8"/>`
+        + scutumAt(41, 12, 0.5, 50) + `<g opacity="0.5">${scutumAt(34, 47, 0.42, -60)}</g>`,
     // 長槍方陣
     // 護主：一面方盾從右下劃過來，擋在金冠戰士面前，撲過來的小怪撞在盾上迸出火星
     wallGuard: duoStroke('M62 60 C56 58 50 54 46 48', '#cfd8dc', 3) + duoStroke('M60 50 C56 48 52 46 50 42', '#cfd8dc', 2.5)

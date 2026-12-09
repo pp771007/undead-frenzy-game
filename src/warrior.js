@@ -310,10 +310,10 @@ Object.assign(BLESSINGS, {
     wallGuard: { school: 'shieldwall', name: '護主', max: 4, per: GUARD.everyPer, desc: b => bl('wallGuard') ? `每個盾兵擋的間隔少 ${b.per} 秒`
         : `身邊的盾兵每 ${GUARD.every} 秒衝到你面前擋下一擊`,
         totalDesc: () => `你身邊的盾兵替你擋下一擊，每個盾兵每 ${guardEvery()} 秒一次` },
-    // 龜甲陣圍一圈時怪只從一邊來，另一邊整排盾兵閒著（probe_unit：活 22～23 隻、閒 11～14 隻）：擲盾讓閒著的那排也出手，碰不到怪的才擲
+    // 龜甲陣圍一圈時怪只從一邊來，另一邊整排盾兵閒著（probe_unit：活 22～23 隻、閒 11～14 隻）：擲盾讓每個盾兵都定時出手，閒著的那排也打得到
     shieldThrow: { school: 'shieldwall', name: '擲盾', max: 4, per: SHIELD_THROW.rangePer, desc: b => bl('shieldThrow') ? `擲得更遠（+${b.per}）`
-        : `閒著的盾兵擲盾，來回砸穿一路的怪（${pct(SHIELD_THROW.share)}）`,
-        totalDesc: () => `閒著的盾兵每 ${SHIELD_THROW.every} 秒擲盾，飛 ${shieldThrowRange()} 遠再飛回來` },
+        : `盾兵每 ${SHIELD_THROW.every} 秒擲盾，來回砸穿一路的怪（${pct(SHIELD_THROW.share)}）`,
+        totalDesc: () => `盾兵每 ${SHIELD_THROW.every} 秒擲盾，飛 ${shieldThrowRange()} 遠再飛回來` },
     shieldBash: { school: 'shieldwall', name: '盾擊', max: 5, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞暈面前的怪`,
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
     ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
@@ -993,12 +993,11 @@ class Soldier extends SummonUnit {
         gameState.visualEffects.push(new ThrownSpearEffect(this.pos, m, flight));
         afterDelay(flight, () => { if (m.isAlive && this.isAlive) { m.takeDamage(dmg); this.onHit(m); } });
     }
-    // 擲盾：手邊沒有搆得到的怪，就把盾擲向最近的怪（還沒飛回來不會再擲）
+    // 擲盾：每隻盾兵定時把盾擲向最近的怪（還沒飛回來不會再擲）。不看盾兵手邊有沒有怪：
+    // 只讓「閒著的」擲的話，有沒有效果取決於盾兵站在哪（docs/balance.md 第七節第 8 條）
     tryShieldThrow(dt) {
         this.shieldThrowT -= dt;
         if (this.shieldThrowT > 0 || this.shieldOut) return;
-        const t = this.target;
-        if (t && t.isAlive && distanceSq(this.pos, t.pos) <= (this.attackRange + t.radius) ** 2) return;
         const m = monsterGrid.nearestShared(this.pos, shieldThrowRange());
         if (!m || !m.isAlive || m.stealthed) return;
         this.shieldThrowT = SHIELD_THROW.every;
