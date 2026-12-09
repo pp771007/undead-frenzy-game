@@ -162,7 +162,6 @@ Object.assign(BLESSINGS, {
     // 餘勁：打倒一隻、拳勁接著打下一隻（外功＝把怪打進怪堆，越打越順）
     fistCarry: { school: 'external', name: '餘勁', max: 5, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
         totalDesc: () => `拳影打倒怪後再傳 ${bl('fistCarry')} 隻` },
-    // 一派 5 種（SCHOOL_KINDS）：原本的「撼山」（打飛得更遠）併進連環撞的第二層起
     chainLaunch: { school: 'external', name: '連環撞', max: 4, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層` : '被撞到的怪也會飛出去，再撞下一隻',
         totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` },
     sutra: { school: 'external', name: '易筋經', max: 3, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血` },
@@ -474,7 +473,7 @@ function updateFists(dt) {
 function fistHit(f) {
     const m = f.t;
     m.takeDamage(f.dmg);
-    addCombo(1, true);
+    addCombo(1, f.kind === 'hero');
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, f.a, f.scale, f.kind));
     if (!m.isAlive && f.kind === 'hero' && f.hops < bl('fistCarry')) carryFist(f, m);
     // 崩拳：震開一圈
