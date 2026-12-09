@@ -600,12 +600,10 @@ export const ICON_BODIES = {
         + duoStroke('M10 60 C22 54 32 58 44 52 C50 49 52 43 47 42 C43 41 42 46 45 47', '#b2ebf2', 3)
         + duoStroke('M4 34 C10 31 14 33 20 30', '#80deea', 2.6),
 
-    // 連中：一隻怪身上從同一邊插滿四支箭（箭頭沒入、箭尾朝外散開），旁邊的小箭頭表示還在繼續射
-    // 先畫箭、再把怪疊上去：箭頭沒進身體裡，只露出箭桿和箭羽，才像插在身上（反過來畫像是從身上射出去）
-    focusShot: [[-58, 20], [-30, 22], [-2, 22], [26, 19]].map(([deg, len]) => {
-        const a = deg * Math.PI / 180, sx = 24 + Math.cos(a) * 3, sy = 36 + Math.sin(a) * 3;
-        return arrow(sx + Math.cos(a) * (len + 14), sy + Math.sin(a) * (len + 14), sx, sy, STEEL, '#aed581', 0.85);
-    }).join('') + foe(24, 42, 1.05),
+    // 回旋箭：淡綠風帶從左下飛出去、在右上繞一個彎折回來，一支綠箭羽的大箭箭頭朝回程（左下）飛，旁邊兩道弧線表示箭在翻轉
+    boomerArrow: duoStroke('M6 58 C8 34 24 10 44 8 C60 6 63 22 55 30', '#c5e1a5', 5)
+        + arrow(57, 27, 24, 47, STEEL, '#aed581', 1.05)
+        + `<path d="M14 40 A11 11 0 0 1 24 33 M34 56 A11 11 0 0 1 22 58" stroke="#e0f2f1" stroke-width="2.6" fill="none"/>`,
 
     // 陷阱
     // 多備幾個：一疊捕獸夾＋加號
