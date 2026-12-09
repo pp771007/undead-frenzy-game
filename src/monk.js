@@ -108,7 +108,7 @@ const IMAGE_ZEN = { heal: 0.001, time: 0.6, lotus: 0.6, rise: 10 };
 // ---- 硬功：走進怪群時把擋路的怪撞開（鐵牛）；招式卡是十八羅漢陣 ----
 // reach：主角邊緣再多多遠算撞到（第一層，之後每層 +reachPer）；push：撞開的速度；同一隻怪每 every 秒最多被撞一次；
 // 撞開的方向一半是離主角的方向、一半是主角走的方向（看起來是被推著走）
-const BULLDOZE = { reach: 10, reachPer: 6, push: 260, damage: 55, every: 0.25, moveBlend: 0.6 };
+const BULLDOZE = { reach: 22, reachPer: 6, push: 260, damage: 55, every: 0.25, moveBlend: 0.6 };
 // 金鐘罩：碎掉的金鐘幾秒長回一口（數字只看卡自己，見 docs/balance.md 第七節）。6 秒時亂選拿一張就有一口一直在的鐘（亂選有金鐘的 12 局贏 7 局）
 const GOLD_BELL_REGROW = 10;
 // 千斤墜：衝撞或羅漢陣每打中一隻，那隻頭上疊一塊秤砣；疊滿 stacks 塊（之後每張少疊 1 塊）整疊砸下，那一隻挨主角一拳的 mult 倍，重新疊。
