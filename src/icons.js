@@ -724,10 +724,15 @@ export const ICON_BODIES = {
         + `<path d="M28 30 C30 20 34 16 38 16" stroke="#ffcc80" stroke-width="2.6" stroke-dasharray="4 3"/>`
         + `<g transform="rotate(35 41 22)">${fistAt(41, 22, 0.4)}</g>`
         + foe(56, 12, 0.3) + `<path d="${starPath(50, 16, 4.5, 2, 6)}" fill="#fffde7" stroke-width="1.5"/>`,
-    // 連環撞：三隻小怪排成一串，一隻撞一隻，撞的地方各炸一朵花
-    chainLaunch: flungFoe(12, 50, 0.38, 0.72, -0.7) + foe(32, 32, 0.38) + foe(52, 14, 0.38)
-        + [[22, 41], [42, 23]].map(([x, y]) => `<path d="${starPath(x, y, 6.5, 2.8, 6)}" fill="#ffe082" stroke-width="2"/>`).join('')
-        + duoStroke('M58 30 L62 34 M44 4 L48 0', '#ffb74d', 2.2),
+    // 點穴：右上一隻小怪身上沿正中亮起三個金色穴位（一條經脈連著），左下一隻手捏劍指（食指中指併攏伸直）點在中間那個穴位上
+    pressurePoint: foe(42, 26, 0.8)
+        + `<path d="M42 31 L42 49" stroke="#ffd54f" stroke-width="2" opacity="0.8"/>`
+        + [31, 40, 49].map(y => `<circle cx="42" cy="${y}" r="3.8" fill="#ffd54f" stroke-width="2"/><circle cx="40.9" cy="${y - 1.1}" r="1.3" fill="#fff8e1" stroke="none"/>`).join('')
+        + `<circle cx="42" cy="40" r="8" stroke="#ffd54f" stroke-width="2"/>`
+        + `<g transform="translate(2 7)">`
+        + `<path d="M6 60 L14 46 Q16 42 20 42 L24 42 L36 32 Q39 30 40 33 Q40 35 38 36 L30 44 L34 44 Q37 44 37 47 Q37 50 34 50 L26 52 Q22 58 14 62 Z" fill="#ffcc80" stroke-width="2.6"/>`
+        + `<path d="M24 42 L35 34.5 M27 47 L33 47" stroke="#c68a4e" stroke-width="1.6"/>`
+        + `<path d="M12 50 Q12 46 15 44" stroke="#fff3e0" stroke-width="1.6"/></g>`,
     // 硬功
     // 戰士的板甲（鐵甲卡、局外強化「受到的傷害」）：鋼製胸甲配肩甲，金邊領口、鉚釘、下襬分片，右下一點被打中迸出的火星
     plateArmor: `<path d="M5 24 C5 15 13 10 22 12 L24 27 C16 27 10 29 5 32 Z" fill="#78909c"/><path d="M59 24 C59 15 51 10 42 12 L40 27 C48 27 54 29 59 32 Z" fill="#78909c"/>`
