@@ -125,9 +125,13 @@ export function clearNecroEffects() {
 // 黃綠不用眼魔的金黃：金黃的水滴跟灼視的火苗分不開
 let eyeTears = [];
 // 淚滴從空中落下（fall 秒，落 drop 高）才積成一灘（grow 秒長滿）；灘子邊緣淡掉（fade 秒）；扁 flat（畫的和燙的都是這個橢圓）；
-// 邊緣起伏 wobble（edges 個點、bumps 個起伏）；表面 bubbles 個泡（每秒冒 bubbleRate 輪、半徑 bubble0 長到 bubble0 + bubbleGrow）；淚滴大小 dropSize
-const TEAR_DRAW = { fall: 0.25, drop: 34, grow: 0.15, fade: 0.5, flat: 0.55, wobble: 0.14, edges: 16, bumps: 3,
-    fill: 'rgba(205, 220, 57, 0.4)', rim: '#827717', gloss: '#F9FBE7', drip: '#D4E157', bubbles: 4, bubbleRate: 1.3, bubble0: 1.2, bubbleGrow: 2.2, dropSize: 5 };
+// 邊緣起伏 wobble（edges 個點、bumps 個起伏）；邊線粗 rimWidth；表面 bubbles 個泡（散在半徑 bubbleSpread 成以內，每秒冒 bubbleRate 輪、
+// 半徑 bubble0 長到 bubble0 + bubbleGrow、線粗 bubbleWidth）；淚滴大小 dropSize
+const TEAR_DRAW = { fall: 0.25, drop: 34, grow: 0.15, fade: 0.5, flat: 0.55, wobble: 0.14, edges: 16, bumps: 3, rimWidth: 2,
+    fill: 'rgba(205, 220, 57, 0.4)', rim: '#827717', gloss: '#F9FBE7', drip: '#D4E157',
+    bubbles: 4, bubbleSpread: 0.5, bubbleRate: 1.3, bubble0: 1.2, bubbleGrow: 2.2, bubbleWidth: 1.2, dropSize: 5 };
+// 灘子上緣的亮面：一小段弧，圓心偏左上（dx、dy 是灘子半徑的幾成）、半徑 rx × ry 成、從 a0 畫到 a1（弧度，以 π 為單位）、線粗 width、透明 alpha
+const TEAR_GLOSS = { dx: -0.15, dy: -0.35, rx: 0.45, ry: 0.2, tilt: -0.1, a0: 1.1, a1: 1.9, width: 1.5, alpha: 0.7 };
 const TEAR_SIZZLE_CHANCE = 0.5;
 export function dropEyeTear(m, eye) {
     eyeTears.push({ x: m.pos.x, y: footY(m), r: eyeTearRadius(), life: EYE_TEARS.life, age: 0, tickT: TEAR_DRAW.fall, dmg: eye.attack * EYE_TEARS.dps * EYE_TEARS.tick, seed: Math.random() * Math.PI * 2 });
@@ -149,7 +153,7 @@ function updateEyeTears(dt) {
         t.tickT = EYE_TEARS.tick;
         // 逐隻看腳在不在灘裡（不用格子查半徑：大隻怪的腳離身體中心多遠由牠的圖決定，查半徑要猜一個夠大的數）
         for (const m of gameState.monsters) {
-            if (!m.isAlive || !inTear(t, m)) continue;
+            if (!m.isAlive || m.stealthed || !inTear(t, m)) continue;
             m.takeDamage(t.dmg);
             if (inView(m.pos) && Math.random() < TEAR_SIZZLE_CHANCE) spawnParticles(m.pos.x, footY(m), TEAR_DRAW.drip, 2, 35, 0.35, 2);
         }
@@ -176,14 +180,15 @@ export function drawEyeTears(c) {
             c.globalAlpha = a;
             tearBlob(c, t.x, t.y, r, t.seed);
             c.fillStyle = D.fill; c.fill();
-            c.strokeStyle = D.rim; c.lineWidth = 2; c.stroke();
-            c.strokeStyle = D.gloss; c.lineWidth = 1.5; c.globalAlpha = a * 0.7;
-            c.beginPath(); c.ellipse(t.x - r * 0.15, t.y - r * D.flat * 0.35, r * 0.45, r * D.flat * 0.2, -0.1, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+            c.strokeStyle = D.rim; c.lineWidth = D.rimWidth; c.stroke();
+            const G = TEAR_GLOSS;
+            c.strokeStyle = D.gloss; c.lineWidth = G.width; c.globalAlpha = a * G.alpha;
+            c.beginPath(); c.ellipse(t.x + r * G.dx, t.y + r * D.flat * G.dy, r * G.rx, r * D.flat * G.ry, G.tilt, Math.PI * G.a0, Math.PI * G.a1); c.stroke();
             for (let k = 0; k < D.bubbles; k++) {
                 const ph = (worldTime * D.bubbleRate + k / D.bubbles + t.seed) % 1, ang = t.seed + k * Math.PI * 2 / D.bubbles;
-                const bx = t.x + Math.cos(ang) * r * 0.5, by = t.y + Math.sin(ang) * r * D.flat * 0.5;
+                const bx = t.x + Math.cos(ang) * r * D.bubbleSpread, by = t.y + Math.sin(ang) * r * D.flat * D.bubbleSpread;
                 c.globalAlpha = a * (1 - ph);
-                c.strokeStyle = D.gloss; c.lineWidth = 1.2;
+                c.strokeStyle = D.gloss; c.lineWidth = D.bubbleWidth;
                 c.beginPath(); c.arc(bx, by, D.bubble0 + D.bubbleGrow * ph, 0, Math.PI * 2); c.stroke();
             }
         }

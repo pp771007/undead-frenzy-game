@@ -136,6 +136,8 @@ const FULL_MOON = { every: 10, time: 3, timePer: 0.75, scale: 1.5 };
 // 潮汐：站在圈裡每 every 秒，圈邊湧出一道浪：圈裡的小怪往外推 push，挨（月光矛 × 潮汐張數）
 // 潮汐：每 every 秒一道浪把圈裡的怪推開（第一張 push，之後每張遠 pushPer）
 const TIDE = { every: 4, push: 240, pushPer: 0.25, time: 0.5 };
+// 第一張是「有浪」、第二張起才推得更遠
+function tidePush() { return TIDE.push * (1 + blessVal('tide') - TIDE.pushPer); }
 // 星落：站在圈裡時每秒落幾顆星（星落張數），落在圈裡的怪身上（圈裡沒怪就圈外最近的），炸開 r，月光矛的 mult 倍
 const STARFALL = { r: 36, mult: 1.5 };
 // 追月（傳說）：月光圈跟得跟你一樣快，等於一直罩著你
@@ -177,7 +179,7 @@ Object.assign(BLESSINGS, {
     // ---- 月光 ----
     fullMoon: { school: 'moonlight', name: '滿月', max: 4, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒，月光圈大一半`,
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
-    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, totalDesc: () => `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，推得遠 +${pct(blessVal('tide') - TIDE.pushPer)}`,
+    tide: { school: 'moonlight', name: '潮汐', max: 4, per: TIDE.pushPer, totalDesc: () => `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把怪推開 ${Math.round(tidePush())}`,
         desc: b => bl('tide') ? `浪推得更遠 +${pct(b.per)}` : `站在圈裡時，每 ${TIDE.every} 秒湧出一道浪，把圈裡的怪推出去` },
     silverGlow: { school: 'moonlight', name: '銀輝', max: 4, steps: [1, 2, 3, 4], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 4, steps: [1, 2, 3, 4], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡或最近的怪身上炸開',
@@ -929,7 +931,7 @@ function moonBurst(pos, n) {
     for (let i = 0; i < n; i++) gameState.visualEffects.push(new MoonSpear(pos.x, pos.y, a0 + i * Math.PI * 2 / n, dmg));
 }
 function tideWave(o, R) {
-    const rSq = R * R, push = TIDE.push * (1 + blessVal('tide') - TIDE.pushPer);
+    const rSq = R * R, push = tidePush();
     monsterGrid.forEachInRadius(o, R, m => {
         if (!m.isAlive || distanceSq(m.pos, o) > rSq) return;
         const dx = m.pos.x - o.x, dy = m.pos.y - o.y, d = Math.hypot(dx, dy) || 1;

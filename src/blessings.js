@@ -105,7 +105,7 @@ export const BLESSINGS = {
     // 灼視：換掉「破綻凝視」（骷髏打眼魔射過的怪更痛：要兩種兵剛好打同一隻，玩家管不了，docs/balance.md 第七節）
     eyeBurn: { school: 'eye', name: '灼視', max: 4, per: 1.5, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
         totalDesc: () => `眼魔打中的怪燒起來，每發各燒 ${eyeBurnTime()} 秒` },
-    // 邪淚：眼魔流下的金色腐蝕淚滴在怪腳下，跟灼視（燒被打中的那隻）、爆裂魔眼（命中那一下炸一圈）不同：淚留在地上，後來走進去的也燙
+    // 邪淚：眼魔流下的黃綠腐蝕淚滴在怪腳下，跟灼視（燒被打中的那隻）、爆裂魔眼（命中那一下炸一圈）不同：淚留在地上，後來走進去的也燙
     eyeTears: { school: 'eye', name: '邪淚', max: 3, per: EYE_TEARS.radiusPer, desc: b => bl('eyeTears') ? `淚灘範圍 +${b.per}` : `眼魔每打中 ${EYE_TEARS.every} 發，在怪腳下滴一灘腐蝕淚`,
         totalDesc: () => `眼魔每打中 ${EYE_TEARS.every} 發滴一灘淚（範圍 ${eyeTearRadius()}），每秒燙眼魔攻擊的 ${pct(EYE_TEARS.dps)}` },
     // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（留下的光環照樣結霜）疊在一起
