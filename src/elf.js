@@ -60,7 +60,7 @@ const NO_RETURN_CHAINS = 3;
 // 地上那一圈 r 就是打得到的範圍：碰到的怪每 tick 秒挨基本箭傷 × share；小怪被捲到離中心 orbit 倍 r 的那圈（每秒拉近差距的 pull 倍）、
 // 繞著中心轉（每秒 whirl 格）、跟著龍捲走，首領不吃捲、照樣挨割。捲到一圈上而不是中心一點：疊成一點的話看起來像只捲了一隻
 // 其餘是畫法：漏斗高 height、分 rings 層、頂端寬 top 倍 r、左右擺 sway、轉速 spin；碎屑 bits 塊
-const TORNADO = { every: 3, life: 2.5, speed: 150, turn: 4, r: 34, tick: 0.25, share: 0.4, pull: 6, orbit: 0.7, whirl: 160, retarget: 200, height: 78, rings: 8, top: 1.15, sway: 5, spin: 9, bits: 6, fadeIn: 0.2, fadeOut: 0.3 };
+const TORNADO = { every: 3, life: 2.5, speed: 150, turn: 4, r: 34, tick: 0.25, share: 1, pull: 6, orbit: 0.7, whirl: 160, retarget: 200, height: 78, rings: 8, top: 1.15, sway: 5, spin: 9, bits: 6, fadeIn: 0.2, fadeOut: 0.3 };
 const TORNADO_LIGHT = '#E0F7FA', TORNADO_MID = '#80DEEA', TORNADO_DEEP = '#26A69A', TORNADO_EDGE = '#00525B', TORNADO_DUST = '#8D7B68', TORNADO_BIT = '#6D4C41', TORNADO_SHAFT = '#A1887F', TORNADO_HEAD = '#CFD8DC';
 // 畫法：底部腰寬 waist、每層寬窄起伏 wobble、橢圓扁度 flat；地上塵煙 puffs 團（半徑 puff）；螺旋風絲 strands 條、繞 twist 弧度、分 strandSteps 段；頂端甩出 flares 縷、長 flare
 const TORNADO_FX = { waist: 6, wobble: 0.14, flat: 0.28, puffs: 5, puff: 7, strands: 3, twist: 9, strandSteps: 28, flares: 3, flare: 14 };
@@ -174,7 +174,8 @@ Object.assign(BLESSINGS, {
     multiShot: { school: 'windrunner', name: '連珠箭', max: 4, per: 1, desc: b => bl('multiShot') ? `移動中再多射 ${b.per} 支` : `移動中每次多射 ${b.per} 支箭，先射別隻怪`,
         totalDesc: () => `移動中每次多射 ${blessVal('multiShot')} 支箭` },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
-    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射出龍捲，捲著小怪走、一路割` },
+    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射出龍捲，捲著小怪走、一路割`,
+        totalDesc: () => `移動中每 ${TORNADO.every} 秒射出龍捲（${TORNADO.life} 秒），圈裡的怪每 ${TORNADO.tick} 秒挨 ${TORNADO.share} 倍箭傷` },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、自己會射的（窩弓） ----
     pinecone: { school: 'trapper', name: '爆裂松果', max: 4, steps: [2, 4, 6, 8], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果（有首領就丟首領）',
