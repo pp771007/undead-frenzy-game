@@ -961,10 +961,9 @@ function dartHit(m, k) {
     m.knockVel = { x: ux / d * SLEEVE.push, y: uy / d * SLEEVE.push };
 }
 // 火藥箭炸開：被射中那隻的身上，radius 內每一隻（含牠）挨一下
-const POWDER_SEARCH_PAD = 30;
 function powderBlast(at, dmg) {
     const R = powderRadius();
-    monsterGrid.forEachInRadius(at, R + POWDER_SEARCH_PAD, o => {
+    monsterGrid.forEachInRadius(at, R, o => {
         if (!o.isAlive || distanceSq(o.pos, at) > (R + o.radius) ** 2) return;
         o.takeDamage(dmg * hitMult(o));
     });

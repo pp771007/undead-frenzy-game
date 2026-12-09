@@ -63,8 +63,7 @@ const FIST_COLORS = { hero: ['#FFB74D', '#E0912E', '#FFE0B2'], image: ['#C5E1A5'
 // ---- 外功：拳影把怪打飛，飛出去的怪撞到別的怪一起受傷 ----
 // speed：打飛的初速（每秒摩擦 CONFIG.nova.knockbackFriction，飛的距離約 speed ÷ 摩擦）；慢到 minSpeed 以下算落地。
 // impactShare：撞到別的怪時打出那一拳的幾成；hitPad：兩隻怪的邊緣差多少算撞到
-// searchPad：找撞到誰時，格子多搜多遠（夠涵蓋最胖的怪）
-const LAUNCH = { speed: 760, minSpeed: 90, impactShare: 0.6, hitPad: 4, searchPad: 30 };
+const LAUNCH = { speed: 760, minSpeed: 90, impactShare: 0.6, hitPad: 4 };
 // 點穴：主角的拳打中的怪變慢 slow（每張多 slowPer），time 秒，每一拳重新算；首領照 bosses.js 的 slowResist 減半（第 15 條），
 // 單挑首領照樣把牠拖慢（第 16 條）。「拳」跟易筋經同一套（見 addCombo 的 fist）：外功的拳、打飛的怪撞到的、龍拳都點，殘影的拳不點
 const PRESSURE_POINT = { slow: 0.25, slowPer: 0.08, time: 1.2 };
@@ -448,7 +447,7 @@ function monkPunch(p, dt) {
 // 距離量到怪的邊緣（同這個檔其他的命中判定）：量中心的話，體型大的首領站在拳影打得到的地方也挑不到
 function nearestMonsters(pos, range, n) {
     const list = [];
-    monsterGrid.forEachInRadius(pos, range + LAUNCH.searchPad, m => {
+    monsterGrid.forEachInRadius(pos, range, m => {
         if (!m.isAlive || m.stealthed) return;
         const edge = Math.sqrt(distanceSq(m.pos, pos)) - m.radius;
         if (edge <= range) list.push([edge, m]);
@@ -528,7 +527,7 @@ function updateFlying(dt) {
         f.t += dt;
         if (!m.isAlive || sp < LAUNCH.minSpeed) { k.flying.splice(i, 1); continue; }
         const ux = v.x / sp, uy = v.y / sp;
-        monsterGrid.forEachInRadius(m.pos, m.radius + LAUNCH.hitPad + LAUNCH.searchPad, o => {
+        monsterGrid.forEachInRadius(m.pos, m.radius + LAUNCH.hitPad, o => {
             if (o === m || !o.isAlive || f.group.hit.has(o)) return;
             const rr = m.radius + o.radius + LAUNCH.hitPad;
             if (distanceSq(o.pos, m.pos) > rr * rr) return;
@@ -640,7 +639,7 @@ const IMAGE_PUNCH_FLASH = 0.15, IMAGE_FIST_SCALE = 0.75;
 // 旋風腿：身邊 r 內每一隻挨一腳；一隻都沒有就不踢（回 false，照常出拳）
 function imageKick(im) {
     const r = IMAGE_KICK.r, hit = [];
-    monsterGrid.forEachInRadius(im.pos, r + LAUNCH.searchPad, m => { if (m.isAlive && !m.stealthed && Math.sqrt(distanceSq(m.pos, im.pos)) - m.radius <= r) hit.push(m); });
+    monsterGrid.forEachInRadius(im.pos, r, m => { if (m.isAlive && !m.stealthed && Math.sqrt(distanceSq(m.pos, im.pos)) - m.radius <= r) hit.push(m); });
     if (!hit.length) return false;
     const dmg = imageDamage() * comboMult() * blessVal('imageKick');
     for (const m of hit) {
@@ -726,7 +725,7 @@ function updateStomp(p) {
     if (k.stompDist < STOMP.step) return;
     k.stompDist = 0;
     const r = STOMP.r, dmg = fistDamage() * comboMult() * blessVal('stomp');
-    monsterGrid.forEachInRadius(p.pos, r + LAUNCH.searchPad, m => {
+    monsterGrid.forEachInRadius(p.pos, r, m => {
         if (!m.isAlive || m.stealthed || Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius > r) return;
         m.takeDamage(dmg);
         addCombo(1);
@@ -1947,7 +1946,7 @@ const QI_GUARD = { r: 27, flash: 0.25, arcs: 6, spin: 1.6, keep: 1.5, bounce: 38
 // 罡氣把撞上罩子的怪彈開：站著蓄氣最怕被貼身連打（專心氣功每波掉半條血，輕功幾乎不掉，清怪一樣快）。
 // 同一隻每 bounceEvery 秒最多彈一次，免得卡在罩子邊上抖
 function qiGuardBounce(p) {
-    monsterGrid.forEachInRadius(p.pos, QI_GUARD.r + QI_BOUNCE_PAD, m => {
+    monsterGrid.forEachInRadius(p.pos, QI_GUARD.r, m => {
         if (!m.isAlive || worldTime - (m.qiBounceAt || -Infinity) < QI_GUARD.bounceEvery) return;
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, reach = QI_GUARD.r + m.radius;
         if (ox * ox + oy * oy > reach * reach) return;
@@ -1958,7 +1957,6 @@ function qiGuardBounce(p) {
         if (inView(p.pos)) spawnParticles(p.pos.x + ox / od * QI_GUARD.r, p.pos.y + oy / od * QI_GUARD.r, QI_LIGHT, QI_GUARD.bounceSparks, 110, 0.3, 2.5);
     });
 }
-const QI_BOUNCE_PAD = 40;
 function qiGuardUp(k) { return bl('qiGuard') && (k.charge > 0 || k.guardKeepT > 0); }
 function drawQiGuard(ctx, k, p) {
     const { x, y } = p.pos, lv = bl('qiGuard'), hit = k.guardFlash / QI_GUARD.flash;

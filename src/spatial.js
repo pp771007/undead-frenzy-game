@@ -8,8 +8,10 @@ const GRID_KEY_OFFSET = 32768;
 export const GRID_KEY_STRIDE = 65536;
 // 找最近目標時最多往外找幾圈；超過就當作附近沒有
 const MAX_NEAREST_RINGS = 40;
+// 格子只記單位的中心點。forEachInRadius 多搜「這次 rebuild 裡最胖那隻的半徑」：單位的身體碰到搜尋圈、中心卻落在圈外的也找得到，
+// 呼叫端照自己的規則判斷（中心距離、或「距離 − 怪的半徑」）都不會漏。以前各處自己加 20、30 的餘量，首領、精英比餘量胖，站在範圍邊上就被漏掉
 class SpatialGrid {
-    constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); }
+    constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); this.maxRadius = 0; }
     key(cx, cy) { return (cx + GRID_KEY_OFFSET) * GRID_KEY_STRIDE + (cy + GRID_KEY_OFFSET); }
     cellAt(cx, cy) { return this.map.get(this.key(cx, cy)); }
     rebuild(items) {
@@ -17,10 +19,12 @@ class SpatialGrid {
         this.map.clear();
         this.sharedNearest.clear();
         this.sharedAny.clear();
+        this.maxRadius = 0;
         for (let i = 0; i < items.length; i++) {
             const it = items[i];
             // 潛行中的單位不放進格子：召喚物找目標、範圍傷害都看不到它（新星直接掃全部怪物，照樣打得到）
             if (!it.isAlive || it.stealthed) continue;
+            if (it.radius > this.maxRadius) this.maxRadius = it.radius;
             const k = this.key(this.cx(it.pos.x), this.cy(it.pos.y));
             let arr = this.map.get(k);
             if (!arr) { arr = this.pool.pop() || []; this.map.set(k, arr); }
@@ -30,7 +34,8 @@ class SpatialGrid {
     cx(x) { return Math.floor(x / this.cell); }
     cy(y) { return Math.floor(y / this.cell); }
     // fn 回傳 true 就提早結束；回傳值表示有沒有提早結束
-    forEachInRadius(pos, r, fn) {
+    forEachInRadius(pos, r0, fn) {
+        const r = r0 + this.maxRadius;
         const x0 = this.cx(pos.x - r), x1 = this.cx(pos.x + r);
         const y0 = this.cy(pos.y - r), y1 = this.cy(pos.y + r);
         for (let y = y0; y <= y1; y++) {
