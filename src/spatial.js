@@ -8,9 +8,9 @@ const GRID_KEY_OFFSET = 32768;
 export const GRID_KEY_STRIDE = 65536;
 // 找最近目標時最多往外找幾圈；超過就當作附近沒有
 const MAX_NEAREST_RINGS = 40;
-// 格子只記單位的中心點，查詢分兩種：
-// forEachInRadius：中心可能在圈裡的（找目標、嘲諷、挑最近幾隻 —— 只看中心距離，或直接拿搜尋半徑當範圍）；
-// forEachTouching：身體可能碰到圈的（範圍傷害、碰撞）—— 多搜「這次 rebuild 裡最胖那隻的半徑」，呼叫端再照「距離 ≤ 範圍＋牠的半徑」判斷。
+// 格子只記單位的中心點，查詢分兩種，兩種都只交出「中心在圈裡」的（格子是方的，不篩的話範圍會變成方的、而且看站在格子哪裡）：
+// forEachInRadius(pos, r)：中心離 pos ≤ r 的。拿 r 直接當範圍可以（嘲諷、傳染這類）。
+// forEachTouching(pos, r)：身體可能碰到半徑 r 的圈的 —— 交出中心離 pos ≤ r＋「這次 rebuild 裡最胖那隻的半徑」的，呼叫端再照「距離 ≤ r＋牠的半徑」判斷。
 // 判斷裡有加對方半徑的，一律用 forEachTouching，不要自己在搜尋半徑上加餘量：寫死的數字蓋不住首領、精英和會長大的怪
 class SpatialGrid {
     constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); this.maxRadius = 0; }
@@ -39,12 +39,15 @@ class SpatialGrid {
     forEachTouching(pos, r, fn) { return this.forEachInRadius(pos, r + this.maxRadius, fn); }
     forEachInRadius(pos, r, fn) {
         const x0 = this.cx(pos.x - r), x1 = this.cx(pos.x + r);
-        const y0 = this.cy(pos.y - r), y1 = this.cy(pos.y + r);
+        const y0 = this.cy(pos.y - r), y1 = this.cy(pos.y + r), rSq = r * r;
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
                 const cell = this.cellAt(x, y);
                 if (!cell) continue;
-                for (let i = 0; i < cell.length; i++) if (fn(cell[i])) return true;
+                for (let i = 0; i < cell.length; i++) {
+                    const it = cell[i], dx = it.pos.x - pos.x, dy = it.pos.y - pos.y;
+                    if (dx * dx + dy * dy <= rSq && fn(it)) return true;
+                }
             }
         }
         return false;
