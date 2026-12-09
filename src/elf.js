@@ -66,7 +66,9 @@ const TORNADO_LIGHT = '#E0F7FA', TORNADO_MID = '#80DEEA', TORNADO_DEEP = '#26A69
 // 漏斗：每層寬窄起伏的快慢 wobRate、層與層差 wobPhase；整條左右扭的快慢 swayRate、沿高度的波數 swayWave、底部也扭的比例 swayBase；由窄到寬的曲線 taper；
 // 地上虛線圈：線段 dash、空隙 gap、轉速 dashSpeed；芯的箭翻轉快慢 coreSpin、箭尾在龍捲高度的幾成 coreTop
 const TORNADO_FX = { waist: 6, wobble: 0.14, flat: 0.28, puffs: 5, puff: 7, strands: 3, twist: 9, strandSteps: 28, flares: 3, flare: 14,
-    wobRate: 0.45, wobPhase: 1.7, swayRate: 0.35, swayWave: 3, swayBase: 0.3, taper: 0.85, dash: 7, gap: 6, dashSpeed: 4, coreSpin: 0.6, coreTop: 0.72 };
+    wobRate: 0.45, wobPhase: 1.7, swayRate: 0.35, swayWave: 3, swayBase: 0.3, taper: 0.85, dash: 7, gap: 6, dashSpeed: 4, coreSpin: 0.6, coreTop: 0.72,
+    puffSpin: 0.5, puffRx: 0.75, puffRy: 0.45, coreMinW: 0.35, strandR: 0.92, flareSpin: 0.7 };
+// 塵煙繞圈的快慢 puffSpin、繞的橢圓是 r 的 puffRx × puffRy 倍；芯的箭翻到側面時最窄 coreMinW 倍；風絲貼在漏斗半徑的 strandR 倍；頂端風縷繞的快慢 flareSpin
 // 獵人之網：網住幾秒、網多大；連環爆破：彈到多遠的怪
 const NET_TIME = 2, NET_RADIUS = 70, CHAIN_TRAP_RADIUS = 110;
 // 狐火：傷害是靈狐攻擊的幾成、飛多快、找多遠的怪、爆炸範圍、飛多久沒碰到就散掉；場上最多幾團
@@ -120,8 +122,10 @@ function windBurstR() { return WIND_ARROW.burstR + WIND_ARROW.burstPer * Math.ma
 // 原本是火、冰、雷輪流的「元素箭」：一張三個效果、升級三個數字一起長（docs/balance.md 第七節），火的傷害風勁已經在做，只留雷
 const THUNDER_ARROW = { chains: 1, chainR: 90, share: 0.5, color: '#FFF176' };
 // 旁邊沒有別隻時劈回目標身上的那道雷：從目標圖的頭頂再往上 up 格、往旁偏 dx 格的地方劈下來，折 segs 段、每段左右亂偏 jag 格，
-// 分出 forks 條短岔；留 time 秒，打中的地方炸一圈 spark 半徑的電光
-const THUNDER_DROP = { up: 60, dx: 14, segs: 7, jag: 9, forks: 2, forkLen: 0.35, time: 0.28, spark: 18, glow: 56, outline: 9, body: 5, core: 2 };
+// 分出 forks 條短岔（長度是整道雷的 forkLen，折點在往旁 forkBendX、往下 forkBendY 成處，線寬是主幹的 forkW）；留 time 秒，
+// 打中的地方炸 sparks 道電光（從 sparkIn 倍半徑畫到外緣，外緣從 spark × sparkFrom 長到 spark × (sparkFrom + sparkGrow)）
+const THUNDER_DROP = { up: 60, dx: 14, segs: 7, jag: 9, forks: 2, forkLen: 0.35, forkBendX: 0.6, forkBendY: 0.5, forkW: 0.6, time: 0.28,
+    spark: 18, sparks: 6, sparkIn: 0.4, sparkFrom: 0.8, sparkGrow: 0.6, sparkW: 2.5, glow: 56, outline: 9, body: 5, core: 2 };
 const THUNDER_EDGE = '#3E2723', THUNDER_CORE = '#FFFDE7';
 
 // ---- 陷阱：每「停下來一次」佈一次。站著不動不會一直佈：走了 rearm 以上、再停 settle 秒才算停下來一次 ----
@@ -174,7 +178,7 @@ Object.assign(BLESSINGS, {
     boomerArrow: { school: 'windrunner', name: '回旋箭', max: 4, per: BOOMER.outPer, desc: b => bl('boomerArrow') ? `回旋箭飛遠 ${b.per} 格` : `每跑 ${BOOMER.stride} 格射出回旋箭，去回各打 ${BOOMER.share} 倍`,
         totalDesc: () => `每跑 ${BOOMER.stride} 格射出回旋箭，飛出去 ${boomerOut()} 格再飛回來，來回各打 ${BOOMER.share} 倍` },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
-        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中的箭帶雷，跳到旁邊 ${THUNDER_ARROW.chains} 隻、沒有就劈回牠（${pct(THUNDER_ARROW.share)}）`,
+        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中的箭跳旁邊 ${THUNDER_ARROW.chains} 隻，沒有就劈回（${pct(THUNDER_ARROW.share)}）`,
         totalDesc: () => `雷跳 ${thunderChains()} 隻（${pct(THUNDER_ARROW.share)} 傷害），旁邊沒有別隻就劈回目標一次` },
     // 風痕：跑出來的一條傷害帶，跑得越多割到越多（風行＝一直跑）
     windTrail: { school: 'windrunner', name: '風痕', max: 4, per: WIND_TRAIL.per, desc: b => bl('windTrail') ? `風痕多留 ${b.per} 秒` : `你跑過的地上留下一道風痕 ${WIND_TRAIL.time} 秒，碰到的怪被風割傷`,
@@ -183,7 +187,7 @@ Object.assign(BLESSINGS, {
     multiShot: { school: 'windrunner', name: '連珠箭', max: 4, per: 1, desc: b => bl('multiShot') ? `移動中再多射 ${b.per} 支` : `移動中每次多射 ${b.per} 支箭，先射別隻怪`,
         totalDesc: () => `移動中每次多射 ${blessVal('multiShot')} 支箭` },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
-    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射出龍捲，捲著小怪走，圈裡每 ${TORNADO.tick} 秒挨一箭`,
+    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射龍捲捲走小怪，每 ${TORNADO.tick} 秒挨一箭`,
         totalDesc: () => `移動中每 ${TORNADO.every} 秒射出龍捲（${TORNADO.life} 秒），圈裡的怪每 ${TORNADO.tick} 秒挨 ${TORNADO.share} 倍箭傷` },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、自己會射的（窩弓） ----
@@ -533,7 +537,7 @@ class Arrow extends TimedEffect {
             // 旁邊沒有別隻（單挑首領）：雷從上面劈回牠身上一次。只劈一次、不看張數：多跳幾隻是給怪群的，單隻不能變成張數越多越痛（balance.md 第 4、16 條的取捨）
             if (left === thunderChains() && m.isAlive) {
                 m.takeDamage(dmg * THUNDER_ARROW.share);
-                gameState.visualEffects.push(new ThunderDropEffect(m));
+                if (inView(m.pos)) gameState.visualEffects.push(new ThunderDropEffect(m));
             }
             spawnParticles(m.pos.x, m.pos.y, THUNDER_ARROW.color, 4, 50, 0.3, 2);
         }
@@ -599,7 +603,7 @@ class ZapEffect extends TimedEffect {
 // 折點建立時就定好（不每格亂跳，看得出是同一道雷），慢慢淡掉
 class ThunderDropEffect extends TimedEffect {
     constructor(m) {
-        const D = THUNDER_DROP, top = m.pos.y - (m.imageHeight || m.radius * 2) - D.up;
+        const D = THUNDER_DROP, top = m.pos.y - (m.imageHeight || m.radius * 2) / 2 - D.up;
         super({ x: m.pos.x, y: m.pos.y }, D.time);
         const sx = m.pos.x + D.dx * (Math.random() < 0.5 ? -1 : 1);
         this.pts = [];
@@ -610,8 +614,9 @@ class ThunderDropEffect extends TimedEffect {
         this.forks = [];
         for (let f = 0; f < D.forks; f++) {
             const at = this.pts[1 + Math.floor(Math.random() * (D.segs - 2))], side = f % 2 ? 1 : -1, len = (m.pos.y - top) * D.forkLen;
-            this.forks.push([at, { x: at.x + side * len * 0.6, y: at.y + len * 0.5 }, { x: at.x + side * len, y: at.y + len }]);
+            this.forks.push([at, { x: at.x + side * len * D.forkBendX, y: at.y + len * D.forkBendY }, { x: at.x + side * len, y: at.y + len }]);
         }
+        this.sparkPhase = Math.random() * Math.PI * 2;
     }
     draw(ctx) {
         const D = THUNDER_DROP, a = this.life / this.duration, end = this.pts[this.pts.length - 1];
@@ -622,14 +627,14 @@ class ThunderDropEffect extends TimedEffect {
         for (const p of [this.pts[Math.floor(this.pts.length / 2)], end]) ctx.drawImage(getGlowSprite(THUNDER_ARROW.color), p.x - D.glow / 2, p.y - D.glow / 2, D.glow, D.glow);
         for (const [col, w] of [[THUNDER_EDGE, D.outline], [THUNDER_ARROW.color, D.body], [THUNDER_CORE, D.core]]) {
             ctx.strokeStyle = col; ctx.lineWidth = w; line(this.pts);
-            ctx.lineWidth = w * 0.6; for (const f of this.forks) line(f);
+            ctx.lineWidth = w * D.forkW; for (const f of this.forks) line(f);
         }
         // 打中的地方：一圈往外散的電光
-        const r = D.spark * (1.4 - a * 0.6);
-        ctx.strokeStyle = THUNDER_ARROW.color; ctx.lineWidth = 2.5;
-        for (let i = 0; i < 6; i++) {
-            const ang = i * Math.PI / 3 + this.pts[1].x;
-            ctx.beginPath(); ctx.moveTo(end.x + Math.cos(ang) * r * 0.4, end.y + Math.sin(ang) * r * 0.4); ctx.lineTo(end.x + Math.cos(ang) * r, end.y + Math.sin(ang) * r); ctx.stroke();
+        const r = D.spark * (D.sparkFrom + D.sparkGrow * (1 - a));
+        ctx.strokeStyle = THUNDER_ARROW.color; ctx.lineWidth = D.sparkW;
+        for (let i = 0; i < D.sparks; i++) {
+            const ang = i * Math.PI * 2 / D.sparks + this.sparkPhase;
+            ctx.beginPath(); ctx.moveTo(end.x + Math.cos(ang) * r * D.sparkIn, end.y + Math.sin(ang) * r * D.sparkIn); ctx.lineTo(end.x + Math.cos(ang) * r, end.y + Math.sin(ang) * r); ctx.stroke();
         }
         ctx.restore();
     }
@@ -1741,14 +1746,14 @@ function drawTornado(ctx, w) {
     ctx.setLineDash([]);
     ctx.fillStyle = TORNADO_DUST;
     for (let i = 0; i < F.puffs; i++) {
-        const a = t * 0.5 + i * Math.PI * 2 / F.puffs, pr = F.puff * (0.8 + 0.3 * Math.sin(t + i));
+        const a = t * F.puffSpin + i * Math.PI * 2 / F.puffs, pr = F.puff * (0.8 + 0.3 * Math.sin(t + i));
         ctx.globalAlpha = 0.4 * fade;
-        ctx.beginPath(); ctx.arc(w.x + Math.cos(a) * R * 0.75, w.y + Math.sin(a) * R * 0.45, pr, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(w.x + Math.cos(a) * R * F.puffRx, w.y + Math.sin(a) * R * F.puffRy, pr, 0, Math.PI * 2); ctx.fill();
     }
     // 芯：一支直立的箭，箭頭朝下插在地上那一點，左右翻轉＝在轉
     const spinX = Math.cos(t * F.coreSpin), top = w.y - T.height * F.coreTop;
     ctx.globalAlpha = fade;
-    ctx.save(); ctx.translate(w.x, 0); ctx.scale(0.35 + 0.65 * Math.abs(spinX), 1);
+    ctx.save(); ctx.translate(w.x, 0); ctx.scale(F.coreMinW + (1 - F.coreMinW) * Math.abs(spinX), 1);
     ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
     ctx.strokeStyle = TORNADO_SHAFT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(0, w.y - 8); ctx.stroke();
     ctx.fillStyle = TORNADO_HEAD; ctx.strokeStyle = TORNADO_EDGE; ctx.lineWidth = 1.8;
@@ -1782,7 +1787,7 @@ function drawTornado(ctx, w) {
         for (let j = 0; j <= F.strandSteps; j++) {
             const k = j / F.strandSteps, fi = k * T.rings, i0 = Math.min(T.rings - 1, Math.floor(fi)), fr = fi - i0;
             const A = lv[i0], B = lv[i0 + 1], cx = A.x + (B.x - A.x) * fr, cy = A.y + (B.y - A.y) * fr, h = A.h + (B.h - A.h) * fr;
-            const a = a0 + k * F.twist, x = cx + Math.cos(a) * h * 0.92, y = cy + Math.sin(a) * h * F.flat;
+            const a = a0 + k * F.twist, x = cx + Math.cos(a) * h * F.strandR, y = cy + Math.sin(a) * h * F.flat;
             if (prev) {
                 const front = Math.sin(a) > 0;
                 ctx.globalAlpha = (front ? 0.95 : 0.35) * fade;
@@ -1795,7 +1800,7 @@ function drawTornado(ctx, w) {
     // 頂端往外甩出去的風：幾縷弧線從開口邊緣往外捲
     ctx.globalAlpha = 0.8 * fade; ctx.strokeStyle = TORNADO_LIGHT; ctx.lineWidth = 2.2;
     for (let s = 0; s < F.flares; s++) {
-        const a = t * 0.7 + s * Math.PI * 2 / F.flares, ox = topL.x + Math.cos(a) * topL.h, oy = topL.y + Math.sin(a) * topL.h * F.flat;
+        const a = t * F.flareSpin + s * Math.PI * 2 / F.flares, ox = topL.x + Math.cos(a) * topL.h, oy = topL.y + Math.sin(a) * topL.h * F.flat;
         ctx.beginPath(); ctx.moveTo(ox, oy);
         ctx.quadraticCurveTo(ox + Math.cos(a) * F.flare, oy - F.flare * 0.5, ox + Math.cos(a + 0.6) * F.flare * 1.4, oy - F.flare * 0.2); ctx.stroke();
     }
