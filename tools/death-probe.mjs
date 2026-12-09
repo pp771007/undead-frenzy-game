@@ -49,12 +49,19 @@ for (const { i, log } of done) {
     if (pm) measured = true;
     const won = /won=true/.test(res);
     console.log(`第 ${i} 局 ${/wave=\d+/.exec(res)?.[0] || ''} ${won ? '通關' : `輸 ${/killedBy=\S+/.exec(res)?.[0] || ''}`}`);
-    if (won || !pm) continue;
+    if (!pm) continue;
+    const probe = JSON.parse(pm[1]);
+    // 每一波：掉多少（被誰打的前兩名）、回多少、波末剩多少血。贏的局也印：同一波贏的局掉多少，才看得出輸的局是哪裡不一樣
+    console.log('  每波 ' + Object.entries(probe.waves).map(([w, r]) => {
+        const by = Object.entries(r.by).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k}${v}`).join(',');
+        return `w${w}:-${r.lost}${by ? `(${by})` : ''}+${r.heal}→${r.hp}`;
+    }).join(' '));
+    if (won) continue;
     // 倒下前每一秒：w 波、hp 秒初的血、-掉的（被誰打的前兩名）、+回的、近 60 內最多幾隻／250 內、走 幾秒在走、
     // 躲（預警 mk／危險圈 hz／前搖 wu）、經驗（地上幾顆、最近一顆多遠）、氣（武僧蓄氣秒數）
-    for (const r of JSON.parse(pm[1]).tail.slice(-SHOW)) {
+    for (const r of probe.tail.slice(-SHOW)) {
         const by = Object.entries(r.by).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k}${v}`).join(',');
-        console.log(`  w${r.w} hp${r.hp} -${r.lost}${by ? `(${by})` : ''} +${r.heal} 近${r.near}/${r.around} 走${r.move} 躲${r.marks}/${r.haz}/${r.windup} 經驗${r.orbs}@${r.orbD}${fmt(' 氣', r.charge)}`);
+        console.log(`  w${r.w} hp${r.hp} -${r.lost}${by ? `(${by})` : ''} +${r.heal} 近${r.near}/${r.around} 走${r.move} 躲${r.marks}/${r.haz}/${r.windup} 經驗${r.orbs}@${r.orbD}${fmt(' 氣', r.charge)}${r.dead ? ' ← 倒下' : ''}`);
     }
 }
 // 量到東西才留戳記：.claude/hooks/blessing-guard.mjs 看這個檔的時間判斷量一派之前有沒有看過死法
