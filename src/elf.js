@@ -1195,7 +1195,8 @@ function drawMoon(ctx, o, R, full) {
     ctx.restore();
 }
 // 地穴：一圈土堆、裡面黑到深棕的坑、邊上幾顆石頭；坑上方一排小點是還能吞幾隻。封起來時坑從邊往中間填平
-const PIT_STONES = 6, PIT_FLAT = 0.62, PIT_PIP = { r: 2.2, gap: 6 };
+// 坑畫成正圓：洞口半徑就是 pit.r（碰到洞口的怪掉下去），外圈土堆 PIT_RIM 倍
+const PIT_STONES = 6, PIT_RIM = 1.3, PIT_PIP = { r: 2.2, gap: 6 };
 function drawPit(ctx, pit) {
     const open = Math.min(1, pit.age / 0.25), sealK = pit.seal > 0 ? 1 - pit.seal / PIT.seal : 0;
     const r = pit.r * open, x = pit.x, y = pit.y;
@@ -1203,22 +1204,22 @@ function drawPit(ctx, pit) {
     ctx.save();
     ctx.globalAlpha = pit.seal > 0 ? Math.min(1, pit.seal / PIT.seal * 2) : 1;
     ctx.fillStyle = '#6D4C41'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(x, y, r * 1.28, r * PIT_FLAT * 1.35, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * PIT_RIM, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     const ir = r * (1 - sealK);
     if (ir > 1) {
         const grd = ctx.createRadialGradient(x, y + ir * 0.2, ir * 0.1, x, y, ir);
         grd.addColorStop(0, '#0B0810'); grd.addColorStop(1, '#3E2723');
         ctx.fillStyle = grd;
-        ctx.beginPath(); ctx.ellipse(x, y + 1, ir, ir * PIT_FLAT, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y + 1, ir, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#4E342E'; ctx.lineWidth = 2; ctx.stroke();
     }
     ctx.fillStyle = '#9E9E9E'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
     for (let i = 0; i < PIT_STONES; i++) {
         const a = i * Math.PI * 2 / PIT_STONES + 0.4;
-        ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * 1.12, y + Math.sin(a) * r * PIT_FLAT * 1.2, 2.6 + (i % 2), 1.8, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * 1.15, y + Math.sin(a) * r * 1.15, 2.6 + (i % 2), 1.8, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     if (pit.seal <= 0) {
-        const n = pit.left, w = (n - 1) * PIT_PIP.gap, py = y - r * PIT_FLAT * 1.35 - 6;
+        const n = pit.left, w = (n - 1) * PIT_PIP.gap, py = y - r * PIT_RIM - 6;
         ctx.fillStyle = '#FFE0B2'; ctx.lineWidth = 1;
         for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(x - w / 2 + i * PIT_PIP.gap, py, PIT_PIP.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     }
@@ -1510,9 +1511,10 @@ function castNet(c, r) {
 }
 // 網：菱形網眼的繩網（兩組斜繩，裁在一圈粗的邊繩裡）、邊繩上綁著鉛墜，先往外張開、最後淡掉。
 // 不要畫成「放射線＋同心圓」：那是蜘蛛網的樣子
-const NET_MESH_ALPHA = 0.7, NET_ROPE = '#D7CCC8', NET_RIM = '#A1887F', NET_WEIGHT = '#546E7A', NET_MESH = 16, NET_WEIGHTS = 8, NET_OPEN = 0.18, NET_FADE = 0.35, NET_FLAT = 0.8;
+const NET_MESH_ALPHA = 0.7, NET_ROPE = '#D7CCC8', NET_RIM = '#A1887F', NET_WEIGHT = '#546E7A', NET_MESH = 16, NET_WEIGHTS = 8, NET_OPEN = 0.18, NET_FADE = 0.35;
 function drawNet(ctx, n) {
-    const age = NET_TIME - n.life, open = Math.min(1, age / NET_OPEN), r = n.r * (0.35 + 0.65 * open), ry = r * NET_FLAT;
+    // 網畫成正圓：網口半徑就是 n.r（碰到網的怪被定住）
+    const age = NET_TIME - n.life, open = Math.min(1, age / NET_OPEN), r = n.r * (0.35 + 0.65 * open), ry = r;
     ctx.save();
     ctx.globalAlpha = Math.min(1, n.life / NET_FADE);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
