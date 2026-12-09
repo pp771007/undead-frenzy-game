@@ -112,13 +112,16 @@ const CALTROP = { steps: [3, 6, 9, 12], share: 0.4, life: 8, fade: 1, size: 18, 
 function caltropCount() { return blessVal('caltrop'); }
 // 爆裂松果：往射程內怪最擠的地方丟（有首領就丟首領），每張多丟一顆；飛 flight 秒落地炸開 radius。好幾顆時在落點附近散開 spread
 const PINECONE = { damage: 70, radius: 55, flight: 0.5, arc: 70, spread: 30, crowd: 50 };
-// 荊棘叢：停下來 grow 秒才長出來（一次停下只長一叢），半徑 radius、撐 life 秒（每張多 lifePer）；叢裡的小怪慢 slow，每 tick 秒扎 damage
-export const THORN = { grow: 1.5, radius: 60, life: 6, lifePer: 3, slow: 0.45, tick: 0.5, damage: 20, rise: 0.5 };
+// 荊棘叢：每次停下來佈陷阱時腳下長一叢，半徑 radius（每張多 radiusPer）、撐 life 秒；叢裡的小怪慢 slow，每 tick 秒扎 damage。
+// 不要求站滿幾秒才長：怪海裡站不住 1.5 秒，四張荊棘只佔傷害 0～9%（實測，第 7 條：被圍住的那一刻也要有效）
+const THORN = { radius: 60, radiusPer: 15, life: 6, slow: 0.45, tick: 0.5, damage: 20, rise: 0.5 };
 // 地穴：停下來時挖在腳下（每 cooldown 秒最多一個）。走進去的小怪掉下去（直接倒），吞 swallow 隻（每張多 swallowPer）就封起來；
 // 精英、首領太大掉不下去（直接走過去，不另外給效果：見 docs/balance.md 第七節）；life 秒沒吞滿也塌掉。會飛的不會掉
 const PIT = { radius: 24, cooldown: 6, swallow: 1, swallowPer: 2, life: 15, seal: 0.5, sink: 0.45 };
-// 誘餌：停下來時在腳下插一個稻草人（每 cooldown 秒最多一個），radius 內（每張 +radiusPer）的小怪轉去打它，撐 life 秒；每 pulse 秒再叫一次走進範圍的怪
-const SCARECROW = { radius: 110, radiusPer: 30, life: 3, cooldown: 6, pulse: 0.5 };
+// 窩弓：停下來時在腳下架一把弩（每 cooldown 秒最多一把），撐 life 秒；每 every 秒朝 range 內最近的怪射一輪，一輪幾支看張數（steps 累加），
+// 一支 dmg。怪比箭少，同一隻的第二、三支從弩兩側錯開 side 出手、照樣對準牠（單挑首領時數量不縮水）。弩架在 lift 高的三腳架上，射完往後縮 recoil 秒。
+// 架在主角左邊 offset（腳下那格是捕獸夾），畫成 scale 倍大
+const NEST_BOW = { cooldown: 6, life: 6, every: 0.3, dmg: 20, range: 230, steps: [2, 4, 6, 8], side: 5, lift: 20, recoil: 0.12, offset: 22, scale: 1.25 };
 
 // ---- 月光 ----
 // 月光圈：半徑 radius，跟在主角後面漂，速度是主角走速的 follow 倍（精靈是邊走邊打的職業：圈釘在地上的話被貼身只能退出圈外，
@@ -155,14 +158,15 @@ Object.assign(BLESSINGS, {
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
     pushArrow: { school: 'windrunner', name: '破風箭', legendary: true, max: 1, per: PUSH_ARROW_KNOCK, desc: () => '移動中射中的怪被箭推開' },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
-    // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、引怪的（稻草人） ----
+    // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、自己會射的（窩弓） ----
     pinecone: { school: 'trapper', name: '爆裂松果', max: 4, steps: [2, 4, 6, 8], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果（有首領就丟首領）',
         totalDesc: () => `每次停下來丟 ${blessVal('pinecone')} 顆松果` },
-    thornBush: { school: 'trapper', name: '荊棘叢', max: 4, per: THORN.lifePer, desc: b => bl('thornBush') ? `荊棘叢多撐 ${b.per} 秒` : `停下來 ${THORN.grow} 秒，腳下長出一叢荊棘（${THORN.life} 秒）：叢裡的怪變慢、一直被扎`,
-        totalDesc: () => `荊棘叢撐 ${thornLife()} 秒` },
+    thornBush: { school: 'trapper', name: '荊棘叢', max: 4, per: THORN.radiusPer, desc: b => bl('thornBush') ? `荊棘叢大一圈（半徑 +${b.per}）` : `每次停下來，腳下長出一叢荊棘（${THORN.life} 秒）：叢裡的怪變慢、一直被扎`,
+        totalDesc: () => `荊棘叢半徑 ${thornRadius()}` },
     trapPit: { school: 'trapper', name: '地穴', max: 4, per: PIT.swallowPer, desc: b => bl('trapPit') ? `地穴多吞 ${b.per} 隻` : `停下來時在腳下挖一個地穴：走進去的小怪掉下去，吞 ${PIT.swallow} 隻就封起來`,
         totalDesc: () => `地穴吞 ${pitSwallow()} 隻` },
-    trapLure: { school: 'trapper', name: '誘餌', max: 4, per: SCARECROW.radiusPer, desc: b => bl('trapLure') ? `稻草人引怪的範圍 +${pct(b.per / SCARECROW.radius)}` : `停下來時在腳下插一個稻草人（每 ${SCARECROW.cooldown} 秒最多一個）：身邊的小怪轉去打它 ${SCARECROW.life} 秒` },
+    nestBow: { school: 'trapper', name: '窩弓', max: 4, steps: NEST_BOW.steps, desc: () => bl('nestBow') ? `窩弓每輪多射 ${stepUp('nestBow')} 支` : `停下來時架一把窩弓（每 ${NEST_BOW.cooldown} 秒一把），朝最近的怪連射 ${NEST_BOW.life} 秒`,
+        totalDesc: () => `窩弓每輪射 ${blessVal('nestBow')} 支` },
     // 鐵蒺藜：一個捕獸夾夾完，附近還埋著幾顆小機關（停下來佈陷阱 → 跑開讓怪踩）
     caltrop: { school: 'trapper', name: '鐵蒺藜', max: 4, steps: CALTROP.steps, desc: () => bl('caltrop') ? `多撒 ${stepUp('caltrop')} 顆鐵蒺藜` : `捕獸夾夾住時往四周撒 ${CALTROP.steps[0]} 顆鐵蒺藜，怪踩到被扎一下`,
         totalDesc: () => `捕獸夾夾住時撒 ${caltropCount()} 顆鐵蒺藜` },
@@ -200,9 +204,8 @@ Object.assign(BLESSINGS, {
 });
 function thunderChains() { return THUNDER_ARROW.chains + Math.max(0, bl('thunderArrow') - 1); }
 function bearCount() { return 1 + classMeta('trapCount'); }
-function thornLife() { return THORN.life + THORN.lifePer * Math.max(0, bl('thornBush') - 1); }
+function thornRadius() { return THORN.radius + THORN.radiusPer * Math.max(0, bl('thornBush') - 1); }
 function pitSwallow() { return PIT.swallow + PIT.swallowPer * Math.max(0, bl('trapPit') - 1); }
-function crowRadius() { return SCARECROW.radius + SCARECROW.radiusPer * Math.max(0, bl('trapLure') - 1); }
 function fullMoonTime() { return FULL_MOON.time + FULL_MOON.timePer * Math.max(0, bl('fullMoon') - 1); }
 function moonSpears() { return MOON.spears + blessVal('silverGlow'); }
 function hawkDiveTime() { return HAWK_DIVE.time + HAWK_DIVE.per * Math.max(0, bl('hawkDive') - 1); }
@@ -287,8 +290,8 @@ const GALE_TIME = 8, GALE_MULT = 1.5;
 // movingT：還算「在移動」的剩餘秒數；walked：上次佈陷阱後走了多遠；stopT：這次停了多久；armed：再停下來就會佈陷阱
 function newElfState() {
     return { bowT: 0, movingT: 0, stillT: 0, waveStill: false, lastX: null, lastY: null, mx: 1, my: 0, windN: 0, galeT: 0, lureCd: 0,
-        rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, thornPending: false, pitCd: 0, crowCd: 0,
-        traps: [], cones: [], thorns: [], pits: [], crows: [], sinks: [], nets: [], caltrops: [],
+        rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, pitCd: 0, nestCd: 0,
+        traps: [], cones: [], thorns: [], pits: [], nestBows: [], sinks: [], nets: [], caltrops: [],
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, tides: [], starAcc: 0, moonT: 0, beams: [], shines: [],
         stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
 }
@@ -313,22 +316,21 @@ function elfUpdate(dt) {
     e.galeT = Math.max(0, e.galeT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
     e.pitCd = Math.max(0, e.pitCd - dt);
-    e.crowCd = Math.max(0, e.crowCd - dt);
+    e.nestCd = Math.max(0, e.nestCd - dt);
     // 停下來一次：走了 rearm 以上、再停 settle 秒 → 佈一次陷阱；繼續站著，停滿 grow 秒再長一叢荊棘
     if (e.lastX !== null && moving) e.walked += Math.hypot(p.pos.x - e.lastX, p.pos.y - e.lastY);
     e.lastX = p.pos.x; e.lastY = p.pos.y;
-    if (moving) { e.stopT = 0; e.thornPending = false; if (e.walked >= TRAP_STOP.rearm) e.armed = true; }
+    if (moving) { e.stopT = 0; if (e.walked >= TRAP_STOP.rearm) e.armed = true; }
     else e.stopT += dt;
     if (schoolLearned('trapper') && !gameState.betweenWaves && !moving) {
-        if (e.armed && e.stopT >= TRAP_STOP.settle) { e.armed = false; e.walked = 0; e.thornPending = true; layTraps(p); }
-        if (e.thornPending && bl('thornBush') && e.stopT >= THORN.grow) { e.thornPending = false; growThorn(p.pos.x, p.pos.y); }
+        if (e.armed && e.stopT >= TRAP_STOP.settle) { e.armed = false; e.walked = 0; layTraps(p); }
     }
     updateBears(dt);
     updateCaltrops(dt);
     updateCones(dt);
     updateThorns(dt);
     updatePits(dt);
-    updateCrows(dt);
+    updateNestBows(dt);
     updateMoons(dt, p);
     // 大招箭雨
     if (e.rainT > 0) {
@@ -592,8 +594,9 @@ function layTraps(p) {
     const e = elfState(), S = BEAR_TRAP.spread;
     for (let i = 0; i < bearCount(); i++) placeBear(p.pos.x + (i ? randomInRange(-S, S) : 0), p.pos.y + (i ? randomInRange(-S, S) : 0), 1);
     if (bl('pinecone')) throwPinecones(p);
+    if (bl('thornBush')) growThorn(p.pos.x, p.pos.y);
     if (bl('trapPit') && e.pitCd <= 0) { e.pitCd = PIT.cooldown; digPit(p.pos.x, p.pos.y); }
-    if (bl('trapLure') && e.crowCd <= 0) { e.crowCd = SCARECROW.cooldown; plantScarecrow(p.pos.x, p.pos.y); }
+    if (bl('nestBow') && e.nestCd <= 0) { e.nestCd = NEST_BOW.cooldown; setNestBow(p.pos.x - NEST_BOW.offset, p.pos.y); }
     introduceOnce('trapStop', '停下來佈陷阱', '每停下來一次佈一次陷阱，再跑開讓怪踩', TRAP_GLOW, 'trapper');
 }
 // 陷阱觸發一次（夾住、炸開、吞怪）：月下陷阱在月光圈裡射一圈月光矛
@@ -769,9 +772,9 @@ function updateCones(dt) {
 // ---- 荊棘叢：停下來站一下才長出來 ----
 const THORN_LEAF = '#9CCC65';
 function growThorn(x, y) {
-    elfState().thorns.push({ x, y, r: THORN.radius, life: thornLife(), age: 0, tickT: THORN.tick, rot: Math.random() * Math.PI * 2 });
+    elfState().thorns.push({ x, y, r: thornRadius(), life: THORN.life, age: 0, tickT: THORN.tick, rot: Math.random() * Math.PI * 2 });
     spawnParticles(x, y, THORN_LEAF, 10, 60, 0.5, 3);
-    introduceOnce('thornBush', '荊棘叢', '停下來站一下，腳下長出荊棘：叢裡的怪變慢、一直被扎', THORN_LEAF, 'thornBush');
+    introduceOnce('thornBush', '荊棘叢', '每次停下來腳下長出荊棘：叢裡的怪變慢、一直被扎', THORN_LEAF, 'thornBush');
 }
 function updateThorns(dt) {
     const e = elfState();
@@ -821,28 +824,31 @@ function updatePits(dt) {
     }
 }
 
-// ---- 誘餌：稻草人把小怪引過去 ----
-const CROW_STRAW = '#FFE082';
-function plantScarecrow(x, y) {
-    const c = { x, y, pos: { x, y }, life: SCARECROW.life, isAlive: true, pulseT: 0, radius: 12, takeDamage() {} };
-    elfState().crows.push(c);
-    addWorldFx({ kind: 'ring', x, y, r0: 10, r1: crowRadius(), width: 3, color: CROW_STRAW, life: 0.5 });
-    introduceOnce('trapLure', '誘餌', '稻草人把附近的小怪引過去，往陷阱上走', CROW_STRAW, 'trapLure');
+// ---- 窩弓：停下來架一把弩，自己朝射程裡最近的怪連射 ----
+const NEST_WOOD = '#8D6E63', NEST_WOOD_DARK = '#5D4037', NEST_ROPE = '#D7B98E', NEST_STEEL = '#B0BEC5', NEST_STRING = '#ECEFF1', NEST_FEATHER = '#FFCC80';
+function setNestBow(x, y) {
+    elfState().nestBows.push({ x, y, life: NEST_BOW.life, t: 0, a: -Math.PI / 4, kick: 0 });
+    spawnParticles(x, y, NEST_WOOD, 8, 60, 0.35, 2.5);
+    introduceOnce('nestBow', '窩弓', '停下來架一把窩弓，它自己朝最近的怪連射', NEST_FEATHER, 'nestBow');
 }
-function updateCrows(dt) {
+function updateNestBows(dt) {
     const e = elfState();
-    for (let i = e.crows.length - 1; i >= 0; i--) {
-        const c = e.crows[i];
-        c.life -= dt;
-        if (c.life <= 0) { c.isAlive = false; e.crows.splice(i, 1); spawnParticles(c.x, c.y - 20, CROW_STRAW, 10, 70, 0.5, 2.5); continue; }
-        c.pulseT -= dt;
-        if (c.pulseT > 0) continue;
-        c.pulseT = SCARECROW.pulse;
-        const R = crowRadius(), rSq = R * R;
-        monsterGrid.forEachInRadius(c.pos, R, m => {
-            if (!m.isAlive || m.isElite || distanceSq(m.pos, c.pos) > rSq) return;
-            m.taunt(c, c.life);
-        });
+    for (let i = e.nestBows.length - 1; i >= 0; i--) {
+        const w = e.nestBows[i];
+        w.life -= dt; w.kick = Math.max(0, w.kick - dt);
+        if (w.life <= 0) { e.nestBows.splice(i, 1); spawnParticles(w.x, w.y - NEST_BOW.lift, NEST_WOOD, 10, 70, 0.5, 2.5); continue; }
+        if ((w.t -= dt) > 0) continue;
+        const n = blessVal('nestBow'), ox = w.x, oy = w.y - NEST_BOW.lift * NEST_BOW.scale, list = nearestMonsters({ x: ox, y: oy }, NEST_BOW.range, n);
+        if (!list.length) continue;
+        w.t = NEST_BOW.every; w.kick = NEST_BOW.recoil;
+        w.a = Math.atan2(list[0].pos.y - oy, list[0].pos.x - ox);
+        for (let k = 0; k < n; k++) {
+            const t = list[k % list.length], lap = Math.floor(k / list.length);
+            const side = lap ? (lap % 2 ? 1 : -1) * Math.ceil(lap / 2) * NEST_BOW.side : 0;
+            const sx = ox - Math.sin(w.a) * side, sy = oy + Math.cos(w.a) * side;
+            const dx = t.pos.x - sx, dy = t.pos.y - sy, d = Math.hypot(dx, dy) || 1;
+            gameState.visualEffects.push(new Arrow(sx, sy, { x: dx / d, y: dy / d }, t, NEST_BOW.dmg, 0, false, false, false, 0));
+        }
     }
 }
 
@@ -1137,34 +1143,50 @@ function drawSink(ctx, s) {
     ctx.drawImage(s.sprite, x - s.w / 2, y - s.h / 2, s.w, s.h);
     ctx.restore();
 }
-// 稻草人：木樁、橫桿上套一件綠布衫、兩手冒出稻草，麻布頭縫著叉叉眼、戴一頂草帽；插下去時彈出來，最後淡掉，平常輕輕晃
-function drawScarecrow(ctx, c) {
-    const O = SHAPE_OUTLINE, age = SCARECROW.life - c.life, pop = Math.min(1, age / 0.18), sway = Math.sin(worldTime * 3 + c.x) * 0.07;
+// 窩弓：三根木棍綁成的腳架，頂上一把弩繞著綁繩轉向牠射的那隻；弩身木頭、鐵弩臂、白弦、上好一支橘羽短矢。
+// 剛射完往後一縮、弦拉直、矢沒了，重新上矢的那半段才看得到下一支；架下去時彈出來，快拆的時候變淡
+function drawNestBow(ctx, w) {
+    const O = SHAPE_OUTLINE, age = NEST_BOW.life - w.life, pop = Math.min(1, age / 0.18), L = NEST_BOW.lift;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, c.life / 0.4);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(c.x, c.y, 10, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.translate(c.x, c.y); ctx.scale(pop, pop); ctx.rotate(sway);
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = O; ctx.lineWidth = 1.5;
-    ctx.fillStyle = '#8D6E63'; ctx.beginPath(); ctx.rect(-1.8, -38, 3.6, 38); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.rect(-17, -28, 34, 3.4); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = CROW_STRAW; ctx.lineWidth = 1.4;
-    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(s * 16, -26.5); ctx.lineTo(s * (21 + k % 2 * 2), -31 + k * 3); ctx.stroke(); }
-    ctx.strokeStyle = O; ctx.lineWidth = 1.5;
-    ctx.fillStyle = '#689F38';
-    ctx.beginPath(); ctx.moveTo(-12, -29); ctx.lineTo(12, -29); ctx.lineTo(9, -11); ctx.lineTo(4, -13); ctx.lineTo(0, -10); ctx.lineTo(-4, -13); ctx.lineTo(-9, -11); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#C8A55A'; ctx.beginPath(); ctx.rect(2, -24, 5, 5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#D7B98E'; ctx.beginPath(); ctx.arc(0, -36, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.lineWidth = 1.2;
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 3 - 1.4, -38.4); ctx.lineTo(s * 3 + 1.4, -35.6); ctx.moveTo(s * 3 + 1.4, -38.4); ctx.lineTo(s * 3 - 1.4, -35.6); ctx.stroke(); }
-    ctx.beginPath(); ctx.moveTo(-3, -32.5); ctx.lineTo(3, -32.5); ctx.stroke();
-    ctx.strokeStyle = CROW_STRAW;
-    for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.moveTo(-6 + k * 3, -41); ctx.lineTo(-7 + k * 3.4, -44.5 + (k % 2) * 1.5); ctx.stroke(); }
-    ctx.strokeStyle = O; ctx.lineWidth = 1.5;
-    ctx.fillStyle = '#A1887F'; ctx.beginPath(); ctx.ellipse(0, -41.5, 12, 3.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-6, -42); ctx.lineTo(-4.5, -50); ctx.lineTo(4.5, -50); ctx.lineTo(6, -42); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#5D4037'; ctx.beginPath(); ctx.rect(-5.6, -45, 11.2, 2.2); ctx.fill();
+    ctx.globalAlpha = Math.min(1, w.life / 0.4);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(w.x, w.y, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(w.x, w.y); ctx.scale(pop * NEST_BOW.scale, pop * NEST_BOW.scale);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const [fx, fy] of NEST_LEGS) {
+        ctx.strokeStyle = O; ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(0, -L); ctx.lineTo(fx, fy); ctx.stroke();
+        ctx.strokeStyle = NEST_WOOD; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(0, -L); ctx.lineTo(fx, fy); ctx.stroke();
+    }
+    ctx.strokeStyle = O; ctx.lineWidth = 1.3; ctx.fillStyle = NEST_ROPE;
+    ctx.beginPath(); ctx.ellipse(0, -L + 2, 4, 2.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.translate(0, -L); ctx.rotate(w.a);
+    const back = w.kick / NEST_BOW.recoil * 3, loaded = w.t < NEST_BOW.every * 0.6;
+    ctx.translate(-back, 0);
+    // 弩身：一根木頭，尾端加厚的托、底下一點扳機
+    ctx.lineWidth = 1.5; ctx.strokeStyle = O;
+    ctx.fillStyle = NEST_WOOD; ctx.beginPath(); ctx.roundRect(-12, -2.6, 24, 5.2, 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = NEST_WOOD_DARK; ctx.beginPath(); ctx.moveTo(-14, -3.6); ctx.lineTo(-8, -2.6); ctx.lineTo(-8, 2.6); ctx.lineTo(-14, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-3, 2.6); ctx.quadraticCurveTo(-3, 6.5, 0, 6); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-7, -1.2); ctx.lineTo(9, -1.2); ctx.stroke();
+    // 弦：上好矢時拉到後面扣住，射完彈直在弩臂上
+    const tipX = 8, tipY = 12, nock = loaded ? -5 : tipX + 1;
+    ctx.strokeStyle = NEST_STRING; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(tipX, -tipY); ctx.lineTo(nock, 0); ctx.lineTo(tipX, tipY); ctx.stroke();
+    // 弩臂：往前彎的一道鐵弓
+    for (const [col, lw] of [[O, 4.2], [NEST_STEEL, 2.2]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.moveTo(tipX, -tipY); ctx.quadraticCurveTo(tipX + 9, 0, tipX, tipY); ctx.stroke();
+    }
+    if (loaded) {
+        ctx.strokeStyle = O; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(15, 0); ctx.stroke();
+        ctx.strokeStyle = '#A1887F'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(15, 0); ctx.stroke();
+        ctx.fillStyle = NEST_STEEL; ctx.strokeStyle = O; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(14, -3); ctx.lineTo(15.5, 0); ctx.lineTo(14, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = NEST_FEATHER;
+        ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(-4, -3); ctx.lineTo(-7, -3); ctx.lineTo(-5, 0); ctx.lineTo(-7, 3); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     ctx.restore();
 }
+const NEST_LEGS = [[-11, 2], [11, 2], [2, -4]];
 // 夾住的捕獸夾：咬在怪腳上跟著走；剛夾的那一下鐵顎從張開彈到合上，白色的咔一聲
 const BEAR_SNAP = { short: 0.6, close: 0.08, flash: 0.15, fade: 0.25 };
 class BearSnapEffect extends TimedEffect {
@@ -1648,7 +1670,7 @@ function drawElfGround(ctx) {
         ctx.restore();
     }
 }
-// 天上、站著的東西（在怪上面）：飛行中的捕獸夾與松果、稻草人、月光箭、網、標記
+// 天上、站著的東西（在怪上面）：飛行中的捕獸夾與松果、窩弓、月光箭、網、標記
 function drawElfWorld(ctx) {
     const e = elfState();
     drawCaltropsFlying(ctx, e);
@@ -1677,7 +1699,7 @@ function drawElfWorld(ctx) {
         ctx.drawImage(cone, -PINE_SIZE / 2, -PINE_SIZE / 2, PINE_SIZE, PINE_SIZE);
         ctx.restore();
     }
-    for (const c of e.crows) if (inView(c.pos)) drawScarecrow(ctx, c);
+    for (const w of e.nestBows) if (inView(w)) drawNestBow(ctx, w);
     // 月光箭：一道銀白的光從月光圈射出去，外面一層淡藍的光暈、中間白色的芯
     for (const b of e.beams) {
         const k = b.life / MOONBEAM_LIFE, x1 = b.x + b.ux * MOONBEAM_LENGTH, y1 = b.y + b.uy * MOONBEAM_LENGTH;
