@@ -281,9 +281,10 @@ const HEAVY_CHOP = { every: 3, mult: 3, multPer: 4.5, knock: 280 };
 // 從基本劍傷算、不跟哪一刀走：重劈、巨人之血不會再乘一次；炸的是一圈，不是被砍那一下多打幾成（第 4 條）。單挑首領時劍痕刻在首領身上（第 16 條）
 // 外觀：劍痕是兩道交叉的彎刀口（像大劍來回砍出的 X，中間寬兩頭尖、深色描邊、橘色刀口裡一道亮芯），長度跟著怪的身體（body 倍半徑，最短 size），
 // 快炸時亮芯越來越粗、越來越白（swell）；炸開時兩道刀口沿原方向劈長成兩道劍光（半長到範圍的 flashLen 倍、不超出光環）、碎光往外噴，一圈光環長到 radius
-// gashWidth、gashBend：刀口最寬處、彎的幅度是半長的幾倍；core：亮芯線寬（快炸時 ×(1+swell×2)）
+// gashWidth、gashBend：刀口最寬處、彎的幅度是半長的幾倍；core：亮芯線寬（快炸時 ×(1+swell×2)）；coreLen：亮芯畫到半長的幾倍（兩頭留尖）；
+// hotAt：倒數過了這個比例，亮芯從橘轉白
 const RAGE_SCAR = { delay: 1, radius: 50, radiusPer: 10, share: 0.35, size: 10, body: 0.9, swell: 0.5, blast: 0.35, flashLen: 0.95,
-    gashWidth: 0.16, gashBend: 0.18, core: 1.2, gashLine: 1.6, shards: 8, outline: 4.5, line: 2.2, ringFrom: 0.4, glow: '#FFE0B2' };
+    gashWidth: 0.16, gashBend: 0.18, core: 1.2, gashLine: 1.6, coreLen: 0.8, hotAt: 0.5, shards: 8, outline: 4.5, line: 2.2, ringFrom: 0.4, glow: '#FFE0B2' };
 const SCAR_SEARCH_PAD = 20;
 function rageScarRadius() { return RAGE_SCAR.radius + RAGE_SCAR.radiusPer * Math.max(0, bl('rageScar') - 1); }
 const CHAIN_CUT_DELAY = 0.1;
@@ -772,7 +773,8 @@ function drawGash(ctx, x, y, len, a, fill, core, coreW) {
     gashPath(ctx, x, y, len, a, len * S.gashWidth, bend);
     ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = S.gashLine; ctx.stroke();
     ctx.strokeStyle = core; ctx.lineWidth = coreW;
-    ctx.beginPath(); ctx.moveTo(x - c * len * 0.8, y - sn * len * 0.8); ctx.quadraticCurveTo(x - sn * 2 * bend, y + c * 2 * bend, x + c * len * 0.8, y + sn * len * 0.8); ctx.stroke();
+    const cl = len * S.coreLen;
+    ctx.beginPath(); ctx.moveTo(x - c * cl, y - sn * cl); ctx.quadraticCurveTo(x - sn * 2 * bend, y + c * 2 * bend, x + c * cl, y + sn * cl); ctx.stroke();
 }
 function scarLen(s) { return Math.max(RAGE_SCAR.size, (s.m.radius || 0) * RAGE_SCAR.body); }
 function drawScars(ctx, w) {
@@ -783,7 +785,7 @@ function drawScars(ctx, w) {
         if (!inView(s)) continue;
         const k = 1 - s.t / S.delay, len = scarLen(s) * (1 + S.swell * k);
         // 越接近炸開，刀口裡的亮芯越粗、越白
-        const core = k < 0.5 ? BERSERK_COLOR : S.glow, coreW = S.core * (1 + S.swell * 2 * k);
+        const core = k < S.hotAt ? BERSERK_COLOR : S.glow, coreW = S.core * (1 + S.swell * 2 * k);
         for (const a of [s.rot, s.rot + Math.PI / 2]) drawGash(ctx, s.x, s.y, len, a, CHARGE_ORANGE, core, coreW);
     }
     ctx.restore();
