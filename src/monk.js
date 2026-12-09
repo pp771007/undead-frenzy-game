@@ -336,10 +336,10 @@ CLASSES.monk = {
 };
 
 // ---------- 狀態 ----------
-// combo：目前連擊；stillT：站著不動、沒被打多久；zenT：入定了多久；charge：蓄了幾秒的氣（氣功）；bells：手上幾口金鐘
+// combo：目前連擊；stillT：站著不動、沒被打多久；zenT：入定了多久；charge：蓄了幾秒的氣（氣功）；bells：手上幾口金鐘；bellGrow：每口正在長回來的金鐘長了幾秒
 // fists：飛行中的拳影；flying：被打飛、還在飛的怪；images：殘影；dashes：衝回來的殘影；trail：主角走過的路（分身照著走）
 function newMonkState() {
-    return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
+    return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellGrow: [], bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
         fists: [], flying: [], points: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
@@ -749,17 +749,19 @@ function crushStack(m) {
     });
     introduceOnce('crushDrop', '千斤墜', '衝撞與羅漢陣打中的怪頭上疊秤砣，疊滿就砸下來', SCHOOLS.hardstyle.color, 'crushDrop');
 }
-// 金鐘罩：手上的金鐘擋下一次傷害，碎掉的一口一口長回來
+// 金鐘罩：手上的金鐘擋下一次傷害；每口碎掉的各自計時，GOLD_BELL_REGROW 秒後長回來（照卡面「碎了 10 秒長回來」，不排隊）。新拿到的那口也從頭長
 function updateGoldBells(dt) {
     const k = monkState(), max = bl('goldBell');
-    if (k.bells >= max) { k.bells = Math.min(k.bells, max); k.bellT = 0; return; }
-    k.bellT += dt;
-    if (k.bellT >= GOLD_BELL_REGROW) { k.bellT = 0; k.bells++; }
+    while (k.bells + k.bellGrow.length < max) k.bellGrow.push(0);
+    for (let i = 0; i < k.bellGrow.length; i++) k.bellGrow[i] += dt;
+    const grown = k.bellGrow.filter(t => t >= GOLD_BELL_REGROW).length;
+    if (grown) { k.bells += grown; k.bellGrow = k.bellGrow.filter(t => t < GOLD_BELL_REGROW); }
 }
 function blockWithGoldBell() {
     const k = monkState(), p = gameState.player;
     if (inArhats(k, gameState.player) || k.diamondT > 0 || k.bells <= 0) return false;
     k.bells--;
+    k.bellGrow.push(0);
     gameState.visualEffects.push(new BellShatterEffect({ x: p.pos.x, y: p.pos.y - 6 }));
     spawnFloatText(p.pos.x, p.pos.y - 36, '鐺', '#FFE082', 15, 0.7, 'goldBell');
     Sfx.play('hit');
@@ -2016,11 +2018,11 @@ class IronSparkEffect extends TimedEffect {
 function drawBells(ctx, k, x, feet, front) {
     const max = bl('goldBell');
     if (!max) return;
-    const cy = feet - 14;
+    const cy = feet - 14, growing = [...k.bellGrow].sort((a, b) => b - a);
     for (let i = 0; i < max; i++) {
         const a = worldTime * BELL_ORBIT.spin + i * Math.PI * 2 / max, isFront = Math.sin(a) > 0;
         if (isFront !== front) continue;
-        const ready = i < k.bells, grow = i === k.bells ? k.bellT / GOLD_BELL_REGROW : 0;
+        const ready = i < k.bells, grow = ready ? 0 : (growing[i - k.bells] || 0) / GOLD_BELL_REGROW;
         if (!ready && grow <= 0) continue;
         ctx.save();
         ctx.globalAlpha = ready ? 1 : 0.25 + grow * 0.35;
