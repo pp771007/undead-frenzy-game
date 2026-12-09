@@ -210,8 +210,7 @@ const SPEAR_PIERCE_RADIUS = 28;
 const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 0.6 };
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
 const BLOCK = { base: 4, per: 1 };
-// 盾刃：盾兵每一下都順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪（傷害同那一下）。
-// 被打的那隻照原本那一下算，所以單挑首領時照樣有那一下，多的打在首領叫出來的怪身上
+// 盾刃：盾兵每一下之後順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪，含打中的那隻（各吃那一下的 share）
 // share：橫掃到的每一隻（含打中的那隻，單挑首領時才不是空卡）吃那一下的幾成
 const SHIELD_EDGE = { arc: 1.2, arcPer: 0.5, reach: 34, time: 0.2, share: 0.8 };
 function shieldEdgeArc() { return SHIELD_EDGE.arc + SHIELD_EDGE.arcPer * Math.max(0, bl('shieldEdge') - 1); }
@@ -296,7 +295,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
     ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
         totalDesc: () => `盾兵每 ${blockEvery()} 秒格擋一次攻擊` },
-    shieldEdge: { school: 'shieldwall', name: '盾刃', max: 4, per: SHIELD_EDGE.arcPer, desc: b => bl('shieldEdge') ? `橫掃更寬（+${Math.round(b.per * 180 / Math.PI)}°）` : `盾兵每一下都用盾緣橫掃面前一片的怪（${pct(SHIELD_EDGE.share)} 傷害）`,
+    shieldEdge: { school: 'shieldwall', name: '盾刃', max: 4, per: SHIELD_EDGE.arcPer, desc: b => bl('shieldEdge') ? `橫掃更寬（+${Math.round(b.per * 180 / Math.PI)}°）` : `盾兵每下都橫掃面前一片（${pct(SHIELD_EDGE.share)} 傷害）`,
         totalDesc: () => `盾刃橫掃 ${Math.round(shieldEdgeArc() * 180 / Math.PI)}°` },
     // ---- 長槍方陣：迎上去推進 ----
     // 並肩的條件「身邊有幾個長槍兵」玩家自己掌控（docs/balance.md 第七節第 8 條）：長槍兵照陣型排在戰士前方幾十格內、不會自己跑遠，
@@ -1008,7 +1007,7 @@ class Soldier extends SummonUnit {
         }
         this.attackCooldown = 1 / this.attackSpeed;
     }
-    // 盾刃：朝 t 那一邊橫掃，弧裡、reach 內 t 以外的怪各挨 dmg
+    // 盾刃：朝 t 那一邊橫掃，弧裡、reach 內的怪（含 t）各挨 dmg
     edgeSweep(t, dmg) {
         const a = Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x), half = shieldEdgeArc() / 2, R = SHIELD_EDGE.reach;
         monsterGrid.forEachInRadius(this.pos, R + 20, m => {
