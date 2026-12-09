@@ -13,7 +13,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, hasUlt, rareLv } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -337,6 +337,7 @@ function updateLingerAuras(dt) {
         a.t += LINGER_AURA.tick;
         monsterGrid.forEachTouching(a.pos, a.r, m => {
             if (!m.isAlive) return;
+            markPyre(m);
             m.applySlow(a.slow, a.slowTime);
             m.takeDamage(a.dmg + frostBite(m));
         });
@@ -604,6 +605,265 @@ export function drawNecroWorld(ctx) {
     if (bl('parasiteEye')) for (const m of gameState.monsters) if (m.isAlive && m.parasiteUntil > worldTime && inView(m.pos)) drawParasiteEye(ctx, m);
     if (bl('soulRot')) for (const m of gameState.monsters) if (m.isAlive && m.rot > 0 && inView(m.pos)) drawSoulRot(ctx, m);
     for (const m of gameState.turned) if (m.isAlive && inView(m.pos)) drawPossessed(ctx, m);
+}
+
+// ---------- 四派的第六種卡：破土（骷髏）、觸手（眼魔）、冥火（怨靈）、墓手（死靈術） ----------
+// 回傳 range 內離 c 最近的 n 隻活著的怪（近的在前），except 那隻不算
+const nearBuf = [];
+function nearestMonsters(c, range, n, except = null) {
+    const rSq = range * range;
+    nearBuf.length = 0;
+    monsterGrid.forEachInRadius(c, range, m => {
+        if (m === except || !m.isAlive) return;
+        const d = distanceSq(c, m.pos);
+        if (d <= rSq) nearBuf.push({ m, d });
+    });
+    nearBuf.sort((a, b) => a.d - b.d);
+    return nearBuf.slice(0, n).map(t => t.m);
+}
+
+// 破土：骷髏要鑽出來的那隻怪（主角身邊 reach 內最近的）；沒有就回 null，照舊站在主角身邊
+export function boneRiseSpot(p) { return nearestMonsters(p.pos, BONE_RISE.reach, 1)[0] || null; }
+// 鑽出來那一下：土裂開、骨屑往上噴，一圈的怪挨那隻骷髏一刀的 mult 倍
+export function boneRise(s) {
+    const R = boneRiseRadius(), c = { x: s.pos.x, y: s.pos.y }, dmg = Math.round(s.attack * BONE_RISE.mult);
+    monsterGrid.forEachTouching(c, R, m => { if (m.isAlive) m.takeDamage(dmg); });
+    if (!inView(c)) return;
+    if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new BoneRiseEffect(c, R));
+    boneShards(c.x, c.y, 6, 150, 0.55);
+}
+// 土堆炸開：一圈褐色的土往外翻、地上裂出幾道縫、縫裡透出骨白，中間噴起一團土塊
+const BONE_RISE_FX = { time: 0.45, dirt: '#6d4c41', dirtLight: '#a1887f', crack: '#3e2723', bone: '#f1ead6', cracks: 6, clods: 7 };
+class BoneRiseEffect extends TimedEffect {
+    constructor(pos, r) {
+        super(pos, BONE_RISE_FX.time);
+        this.r = r;
+        this.rot = Math.random() * Math.PI;
+        this.clods = Array.from({ length: BONE_RISE_FX.clods }, () => ({ a: Math.random() * Math.PI * 2, v: 0.5 + Math.random() * 0.6, s: 2.5 + Math.random() * 2.5 }));
+    }
+    draw(ctx) {
+        const F = BONE_RISE_FX, k = 1 - this.life / this.duration, { x, y } = this.pos, r = this.r;
+        const fade = Math.min(1, (1 - k) * 2.5);
+        ctx.save();
+        ctx.globalAlpha = fade;
+        // 地上的裂縫：從中間往外裂，先裂到圈邊再淡掉
+        const grow = Math.min(1, k * 3);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < F.cracks; i++) {
+            const a = this.rot + i * Math.PI * 2 / F.cracks, L = r * (0.75 + (i % 2) * 0.25) * grow;
+            const mx = x + Math.cos(a + 0.25) * L * 0.5, my = y + Math.sin(a + 0.25) * L * 0.5 * 0.45;
+            const ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L * 0.45;
+            for (const [c, w] of [[F.crack, 4], [F.bone, 1.4]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = w;
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(mx, my); ctx.lineTo(ex, ey); ctx.stroke();
+            }
+        }
+        // 往外翻的土環
+        const rr = r * (0.35 + 0.65 * Math.min(1, k * 2));
+        ctx.lineWidth = 7 * (1 - k) + 2;
+        ctx.strokeStyle = SHAPE_OUTLINE;
+        ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 5 * (1 - k) + 1;
+        ctx.strokeStyle = F.dirtLight;
+        ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        // 噴起來的土塊：拋物線往上再落下
+        for (const c of this.clods) {
+            const d = r * 0.8 * c.v * k, h = Math.sin(Math.min(1, k * 1.3) * Math.PI) * 26 * c.v;
+            const cx = x + Math.cos(c.a) * d, cy = y + Math.sin(c.a) * d * 0.45 - h;
+            ctx.fillStyle = F.dirt; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(cx, cy, c.s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// 觸手：從被打中的那隻怪身上伸出觸手，抽打身邊最近的幾隻；身邊沒別隻就抽牠自己一下
+const TENTACLE_FX = { time: 0.36, hitAt: 0.14, body: '#00796b', light: '#4db6ac', sucker: '#e0f2f1', width: 9, curl: 0.35 };
+export function eyeTentacle(eye, src) {
+    const c = { x: src.pos.x, y: src.pos.y };
+    const list = nearestMonsters(c, EYE_TENTACLE.reach, bl('eyeTentacle'), src);
+    if (!list.length) { if (!src.isAlive) return; list.push(src); }
+    const dmg = Math.round(eye.attack * EYE_TENTACLE.share);
+    for (const m of list) {
+        if (inView(c) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new TentacleEffect(c, m, m === src));
+        afterDelay(TENTACLE_FX.hitAt, () => {
+            if (!m.isAlive) return;
+            m.takeDamage(dmg);
+            eye.onHit(m, true);
+        });
+    }
+}
+// 一條往目標彎過去的觸手：根部粗、尖端細，伸出去 → 抽下去 → 縮回來；一排淺色吸盤沿著內側。
+// 抽自己那一下（單挑首領）是從牠身側往上捲一圈再拍回身上
+class TentacleEffect extends TimedEffect {
+    constructor(from, target, self) {
+        super(from, TENTACLE_FX.time);
+        this.target = target;
+        this.end = { x: target.pos.x, y: target.pos.y };
+        this.self = self;
+        this.side = Math.random() < 0.5 ? -1 : 1;
+    }
+    draw(ctx) {
+        const F = TENTACLE_FX, k = 1 - this.life / this.duration;
+        if (this.target.isAlive) { this.end.x = this.target.pos.x; this.end.y = this.target.pos.y; }
+        // 0 → hitAt 伸出去，之後停一下再縮回
+        const hitK = F.hitAt / F.time, ext = k < hitK ? k / hitK : Math.max(0, 1 - (k - hitK - 0.2) / (1 - hitK - 0.2));
+        if (ext <= 0) return;
+        const { x: sx, y: sy } = this.pos;
+        let ex = this.end.x, ey = this.end.y - 8;
+        if (this.self) { ex = sx + this.side * 34; ey = sy - 30; }
+        const dx = ex - sx, dy = ey - sy, len = Math.hypot(dx, dy) || 1, nx = -dy / len * this.side, ny = dx / len * this.side;
+        // 彎的控制點：伸出去時彎得多，抽下去那一下拉直
+        const bend = len * F.curl * (k < hitK ? 1.2 - ext * 0.6 : 0.6);
+        const cx = sx + dx * 0.5 + nx * bend, cy = sy + dy * 0.5 + ny * bend;
+        const pt = t => ({ x: (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * cx + t * t * ex, y: (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * cy + t * t * ey });
+        const N = 14, pts = [];
+        for (let i = 0; i <= N; i++) pts.push(pt(i / N * ext));
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        // 一段一段畫、越往尖端越細：先描深色外框，再上身體色、上緣一道亮色
+        for (const [col, extra] of [[SHAPE_OUTLINE, 3.5], [F.body, 0], [F.light, -F.width * 0.55]]) {
+            ctx.strokeStyle = col;
+            for (let i = 0; i < N; i++) {
+                const w = F.width * (1 - i / N * 0.8) + extra;
+                if (w <= 0.5) continue;
+                ctx.lineWidth = w;
+                ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y - (col === F.light ? F.width * 0.18 : 0)); ctx.lineTo(pts[i + 1].x, pts[i + 1].y - (col === F.light ? F.width * 0.18 : 0)); ctx.stroke();
+            }
+        }
+        // 吸盤：沿著內側一排小圓
+        ctx.fillStyle = F.sucker; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+        for (let i = 2; i < N; i += 2) {
+            const a = pts[i], b = pts[i + 1], tl = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+            const ox = -(b.y - a.y) / tl * this.side * F.width * 0.3, oy = (b.x - a.x) / tl * this.side * F.width * 0.3;
+            ctx.beginPath(); ctx.arc(a.x + ox, a.y + oy, Math.max(1, F.width * 0.22 * (1 - i / N * 0.7)), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        // 抽中那一下：尖端迸一圈
+        if (k >= hitK && k < hitK + 0.25) {
+            const g = (k - hitK) / 0.25, tip = pts[N];
+            ctx.globalAlpha = 1 - g;
+            ctx.strokeStyle = F.sucker; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(tip.x, tip.y, 6 + g * 14, (6 + g * 14) * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// 冥火：怪被光環碰到時記下時間（怨靈、殘魂、怨骨的光環都算），倒下時還在 window 內就炸
+export function markPyre(m) { if (bl('wraithPyre')) m.auraUntil = worldTime + WRAITH_PYRE.window; }
+export function pyreOnKill(m) {
+    if (!bl('wraithPyre') || !(m.auraUntil > worldTime)) return;
+    const W = CONFIG.wraith, unit = gameState.units.Wraith;
+    const boom = W.explosionBaseDamage * (1 + (unit ? unit.level : 0) * W.upgradeBonus);
+    const R = wraithPyreRadius(), c = { x: m.pos.x, y: m.pos.y }, dmg = Math.round(boom * WRAITH_PYRE.share);
+    // 冥火擴到碰到身體才挨：連鎖一隻接一隻往外炸，看得出是一路傳過去的
+    monsterGrid.forEachTouching(c, R, o => {
+        if (o.isAlive) afterDelay(PYRE_FX.reach * Math.min(1, Math.sqrt(distanceSq(c, o.pos)) / R), () => { if (o.isAlive) o.takeDamage(dmg); });
+    });
+    if (inView(c) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new PyreEffect(c, R));
+}
+// 一團青色的冥火從倒下的地方竄起：腳下一圈火環往外擴，中間幾條火舌往上竄、尖端搖晃，最後化成飄散的魂火
+const PYRE_FX = { time: 0.55, reach: 0.18, outer: '#26a69a', mid: '#80cbc4', core: '#e0f7fa', ring: '#b2ebf2' };
+// 一團火的輪廓：圓底、三個火尖（中間最高），兩側的尖跟著 sway 搖
+function pyreFlamePath(ctx, x, y, W, H, sway) {
+    ctx.beginPath();
+    ctx.moveTo(x - W, y - H * 0.05);
+    ctx.quadraticCurveTo(x - W * 1.05, y - H * 0.4, x - W * 0.55 + sway, y - H * 0.62);
+    ctx.quadraticCurveTo(x - W * 0.4, y - H * 0.45, x - W * 0.22, y - H * 0.5);
+    ctx.quadraticCurveTo(x - W * 0.35, y - H * 0.85, x + sway * 0.6, y - H);
+    ctx.quadraticCurveTo(x + W * 0.35, y - H * 0.85, x + W * 0.22, y - H * 0.5);
+    ctx.quadraticCurveTo(x + W * 0.4, y - H * 0.45, x + W * 0.55 - sway, y - H * 0.6);
+    ctx.quadraticCurveTo(x + W * 1.05, y - H * 0.4, x + W, y - H * 0.05);
+    ctx.quadraticCurveTo(x, y + H * 0.2, x - W, y - H * 0.05);
+    ctx.closePath();
+}
+class PyreEffect extends TimedEffect {
+    constructor(pos, r) {
+        super(pos, PYRE_FX.time);
+        this.r = r;
+        this.seed = Math.random() * 10;
+    }
+    draw(ctx) {
+        const F = PYRE_FX, k = 1 - this.life / this.duration, { x, y } = this.pos, r = this.r;
+        ctx.save();
+        // 腳下的火環：reach 秒擴到圈邊（跟傷害同步），之後淡掉
+        const rk = Math.min(1, k * F.time / F.reach), rr = r * rk;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = 'rgba(38, 166, 154, 0.25)';
+        ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 4; ctx.strokeStyle = F.ring;
+        ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        // 一團火：先竄高再縮回去，外層描邊、裡面兩層越來越亮
+        const H = Math.sin(Math.min(1, k * 1.6) * Math.PI) * (30 + r * 0.6), W = 10 + r * 0.22;
+        if (H > 2) {
+            ctx.globalAlpha = Math.min(1, (1 - k) * 2);
+            const sway = Math.sin(this.seed + k * 14) * 4;
+            ctx.lineJoin = 'round';
+            pyreFlamePath(ctx, x, y, W, H, sway);
+            ctx.fillStyle = F.outer; ctx.fill();
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3; ctx.stroke();
+            pyreFlamePath(ctx, x, y, W * 0.66, H * 0.74, sway * 0.7);
+            ctx.fillStyle = F.mid; ctx.fill();
+            pyreFlamePath(ctx, x, y, W * 0.36, H * 0.46, sway * 0.4);
+            ctx.fillStyle = F.core; ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+// 墓手：法杖射程內最近的幾隻怪腳下伸出骷髏手，抓住 hold 秒（首領跳免疫，照樣挨那一下）
+export function graveHands(p) {
+    const list = nearestMonsters(p.pos, mageBoltRange(), bl('graveHands'));
+    const dmg = Math.round(mageBoltDamage() * GRAVE_HANDS.mult);
+    for (const m of list) {
+        if (inView(m.pos)) gameState.visualEffects.push(new GraveHandEffect(m));
+        afterDelay(HAND_FX.grabAt, () => {
+            if (!m.isAlive) return;
+            m.takeDamage(dmg);
+            if (m.isAlive) m.stun(GRAVE_HANDS.hold, { stars: false });
+            spawnParticles(m.pos.x, m.pos.y + m.radius * 0.5, HAND_FX.soul, 5, 50, 0.35, 2);
+        });
+    }
+}
+// 一隻骨白的骷髏手從地上的土堆伸出來、五指張開，抓住那隻怪的腳就握緊；手腕一圈魂火青（死靈術的顏色），抓住的那段時間跟著怪，最後縮回土裡
+const HAND_FX = { grabAt: 0.18, bone: '#f1ead6', boneDark: '#c9b78f', dirt: '#5d4037', soul: '#7FF0F0', rise: 22 };
+class GraveHandEffect extends TimedEffect {
+    constructor(m) {
+        super(m.pos, HAND_FX.grabAt + GRAVE_HANDS.hold);
+        this.m = m;
+        this.dir = Math.random() < 0.5 ? -1 : 1;
+    }
+    draw(ctx) {
+        const F = HAND_FX, t = this.duration - this.life;
+        if (this.m.isAlive) { this.pos.x = this.m.pos.x; this.pos.y = this.m.pos.y; }
+        const foot = this.pos.y + (this.m.radius || 10) * 0.7, x = this.pos.x;
+        // 伸出來（0 → grabAt）、握著、最後 0.2 秒縮回去
+        const up = t < F.grabAt ? t / F.grabAt : Math.min(1, this.life / 0.2);
+        const grip = t < F.grabAt ? 0 : Math.min(1, (t - F.grabAt) / 0.08);
+        const s = 1;
+        ctx.save();
+        // 土堆
+        ctx.fillStyle = F.dirt; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(x, foot + 3, 15, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 手臂：從土裡往上，手腕一圈魂火
+        const wristY = foot - F.rise * up * s, wx = x + this.dir * 4;
+        for (const [c, w] of [[SHAPE_OUTLINE, 8], [F.bone, 4.5]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + this.dir * 7, foot + 2); ctx.lineTo(wx, wristY); ctx.stroke(); }
+        ctx.strokeStyle = F.soul; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(wx, wristY + 4, 5, 2, 0, 0, Math.PI * 2); ctx.stroke();
+        // 手掌＋五指：張開時往外翻，握緊時往牠的腳收
+        ctx.fillStyle = F.bone; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(wx, wristY - 3, 5.5, 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        for (let i = 0; i < 5; i++) {
+            const spread = (i - 2) * 0.42, a = -Math.PI / 2 + spread * (1 - grip * 0.55), L = (i === 0 || i === 4 ? 7 : 9) * up;
+            const bx = wx + Math.cos(a) * 4, by = wristY - 3 + Math.sin(a) * 4;
+            const kx = bx + Math.cos(a) * L * 0.55, ky = by + Math.sin(a) * L * 0.55;
+            const ca = a + (grip * 1.4) * (spread >= 0 ? 1 : -1) * (i === 2 ? 0.3 : 1);
+            const tx = kx + Math.cos(ca) * L * 0.5, ty = ky + Math.sin(ca) * L * 0.5;
+            for (const [c, w] of [[SHAPE_OUTLINE, 4.2], [F.bone, 2.2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(kx, ky); ctx.lineTo(tx, ty); ctx.stroke(); }
+            ctx.fillStyle = F.boneDark; ctx.beginPath(); ctx.arc(kx, ky, 1.3, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+    }
 }
 
 // ---------- 魂蝕（死靈術）：魂彈打中同一隻怪疊層，疊滿炸開 ----------

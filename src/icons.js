@@ -1259,6 +1259,33 @@ Object.assign(ICON_BODIES, {
         + foe(24, 46, 0.5)
         + `<circle cx="44" cy="55" r="2.5" fill="none" stroke="#f9fbe7" stroke-width="1.5"/><circle cx="51" cy="57" r="1.6" fill="none" stroke="#f9fbe7" stroke-width="1.2"/><circle cx="15" cy="58" r="1.8" fill="none" stroke="#f9fbe7" stroke-width="1.2"/>`
         + shine(24, 10, 3, 1.4) + shine(41.5, 31, 1.6, 3, 20),
+    // 破土（骷髏）：地面裂開，骷髏頭和一隻骨手從土裡衝出來，土塊往上噴，頭頂的小怪被震飛（亡者復甦是土堆裡只伸出一隻手）
+    boneRise: `<path d="M2 60 C8 50 20 46 32 46 C44 46 56 50 62 60 Z" fill="#6d4c41"/>`
+        + duoStroke('M32 50 L22 58 M32 50 L44 59 M32 50 L12 53 M32 50 L53 52', '#f1ead6', 1.8)
+        + duoStroke('M46 46 L50 30', '#f1ead6', 5) + duoStroke('M50 30 L47 22 M50 30 L52 21 M50 30 L56 24', '#f1ead6', 3)
+        + skullAt(30, 34, 0.56)
+        + `<circle cx="12" cy="38" r="3.4" fill="#8d6e63" stroke-width="2"/><circle cx="18" cy="26" r="2.6" fill="#8d6e63" stroke-width="2"/><circle cx="58" cy="40" r="2.8" fill="#8d6e63" stroke-width="2"/>`
+        + flungFoe(18, 11, 0.34, -0.5, -0.85) + `<path d="${starPath(26, 20, 6, 2.6, 5)}" fill="#ffe0b2" stroke-width="1.8"/>`,
+    // 觸手（眼魔）：一顆眼魔的眼珠底下伸出一條青綠的觸手，彎過去抽中右上那隻小怪（內側一排淺色吸盤，抽中的地方迸出星光）
+    eyeTentacle: `<path d="M10 54 C0 34 18 12 38 14 C48 14 54 10 56 4 C63 18 54 30 40 31 C31 32 27 42 30 54 Z" fill="#00796b"/>`
+        + `<path d="M13 46 C9 32 22 19 38 18" stroke="#4db6ac" stroke-width="3"/>`
+        + [[24, 42], [26, 35], [31, 30.5], [38, 28], [45, 26.5]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${(2.8 - i * 0.3).toFixed(2)}" fill="#e0f2f1" stroke-width="1.3"/>`).join('')
+        + `<circle cx="20" cy="50" r="11" fill="#f1ead6"/><circle cx="20" cy="50" r="5.5" fill="#26a69a" stroke-width="2.4"/><circle cx="20" cy="51" r="2.2" fill="${ICON_OUTLINE}" stroke="none"/>${shine(16, 45, 2.2, 1.4)}`
+        + foe(52, 12, 0.3) + `<path d="${starPath(56, 17, 7, 3, 6)}" fill="#e0f2f1" stroke-width="1.8"/>`,
+    // 冥火（怨靈）：青色光環上，一隻倒下的小怪身上竄起一團青色的冥火，旁邊飄著魂火的火星（寒冥光環是結冰、殘魂是虛線光環）
+    wraithPyre: `<ellipse cx="32" cy="52" rx="29" ry="9" fill="#4db6ac" fill-opacity="0.7" stroke-width="3"/>`
+        + `<g transform="rotate(-70 24 50)">${foe(24, 50, 0.5, '#9575cd')}</g>`
+        + flameAt(36, 32, 0.78, '#26a69a', '#e0f7fa')
+        + `<path d="M30 40 C32 30 38 26 37 18 C42 24 42 34 38 40 Z" fill="#80cbc4" stroke="none"/>`
+        + `<circle cx="12" cy="24" r="2.6" fill="#b2ebf2" stroke-width="1.6"/><circle cx="54" cy="18" r="2.2" fill="#b2ebf2" stroke-width="1.6"/><circle cx="56" cy="34" r="1.8" fill="#b2ebf2" stroke-width="1.4"/>`,
+    // 墓手（死靈術）：土堆裡伸出一隻骷髏手，握住上面那隻小怪的身體不放（手腕一圈魂火青）；亡者復甦是空手往上伸
+    graveHands: foe(32, 19, 0.74)
+        + `<path d="M6 62 C12 52 22 50 32 50 C42 50 52 52 58 62 Z" fill="#5d4037"/>`
+        + duoStroke('M32 56 L32 43', '#f1ead6', 7)
+        + `<ellipse cx="32" cy="49" rx="7" ry="2.6" stroke="#7ff0f0" stroke-width="2.4"/>`
+        + `<path d="M23 41 C23 35 41 35 41 41 L39 45 L25 45 Z" fill="#f1ead6" stroke-width="3"/>`
+        + duoStroke('M24 38 C18 35 16 28 21 24 M29 36 C27 31 27 27 29 23 M35 36 C37 31 37 27 35 23 M40 38 C46 35 48 28 43 24', '#f1ead6', 3.6)
+        + `<path d="M20 57 L24 55 M40 56 L44 58" stroke="#3e2723" stroke-width="2"/>${shine(27, 38, 2, 1.2)}`,
     // 怨嚎（怨靈）：怨靈張大嘴尖嘯，兩側各三道波浪聲波往外擴，兩隻小怪被震得往外飛（身後拖速度線）
     wraithWail: `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(16 12) scale(0.5)" stroke-width="6"/>`
         + `<circle cx="28.5" cy="23.5" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="35.5" cy="23.5" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="32" cy="31" rx="2.6" ry="3.6" fill="${ICON_OUTLINE}" stroke="none"/>`
