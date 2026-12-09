@@ -579,9 +579,7 @@ export class SoulDevourerMonster extends Monster {
         super.die();
         const refund = Math.floor(this.eaten * this.config.refundMult);
         if (refund <= 0) return;
-        const from = gameState.orbs.length;
-        dropSouls(this.pos.x, this.pos.y, refund);
-        for (let i = from; i < gameState.orbs.length; i++) gameState.orbs[i].inedible = true;
+        dropSouls(this.pos.x, this.pos.y, refund, null, true);
     }
 }
 
