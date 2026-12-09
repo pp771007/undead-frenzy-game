@@ -481,7 +481,7 @@ export const ICON_BODIES = {
         + `<path d="M4 8 Q14 8 18 36 Q28 6 40 36" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/>`
         + `<path d="${starPath(18, 36, 7, 3, 6)}" fill="#dcedc8" stroke-width="1.8"/>` + `<path d="${starPath(40, 36, 7, 3, 6)}" fill="#dcedc8" stroke-width="1.8"/>`
         + `<path d="M40 36 Q48 14 56 22" stroke="#c5e1a5" stroke-width="2.8" stroke-dasharray="3.5 4"/>` + burrAt(54, 20, 0.75),
-    // 飛葉（聖林）：左上角的橡樹冠甩出一片轉著的橡葉（葉脈、鋸齒邊），斜斜割穿兩隻怪，身後拖兩片淡掉的殘影
+    // 飛葉（聖林）：一片橡葉（圓裂片、葉脈）拖著淡綠的飛行痕，從左上斜斜割穿兩隻怪，被割到的那隻冒一顆星
     leafBlade: `<path d="M2 4 L40 33 L33 40 Z" fill="#e6ee9c" stroke="none" opacity="0.8"/><path d="M2 4 L38 35 L35 38 Z" fill="#fff" stroke="none"/>`
         + foe(17, 22, 0.5) + `<path d="${starPath(21, 18, 7, 2.8, 6)}" fill="#fff3c4" stroke-width="1.6"/>`
         + foe(55, 57, 0.34)
