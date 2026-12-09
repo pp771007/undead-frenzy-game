@@ -210,11 +210,12 @@ const SPEAR_PIERCE_RADIUS = 28;
 const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 0.6 };
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
 const BLOCK = { base: 4, per: 1 };
-// 擲盾：沒有怪在手邊（搆不到目標）的盾兵每 every 秒把盾擲向 range（每張多 rangePer）內最近的怪，飛到那裡再飛回盾兵手上；
-// 去程、回程碰到的怪各挨一次 盾兵攻擊 × share（比例固定、升級只加多遠，balance.md 第 4 條）。hit：轉著的盾（drawScutum × scale）的半徑，畫的就是打的
+// 擲盾：主角站定時，每個盾兵每 every 秒把腰間的小圓盾直直擲向 range（每張多 rangePer）內最近的怪，飛到那裡再直直飛回盾兵手上；
+// 走動時不擲（間隔照算，一停下來整排一起擲）：盾牆的走法是站定（docs/balance.md 第七節第 20 條）。擲的是小圓盾，手上的大方盾照樣舉著格擋。
+// 去程、回程碰到的怪各挨一次 盾兵攻擊 × share（比例固定、升級只加多遠，balance.md 第 4 條）。hit：轉著的小圓盾（drawBuckler）的半徑，畫的就是打的
 // 盾從盾兵手上的高度擲出、飛回同一個高度（腳底往上 SHIELD_HAND_LIFT）
 const SHIELD_HAND_LIFT = 4;
-const SHIELD_THROW = { every: 3, range: 150, rangePer: 40, share: 1.2, speed: 460, scale: 1.1, hit: 12, spin: 14, trail: 6, trailAlpha: 0.3 };
+const SHIELD_THROW = { every: 2, range: 150, rangePer: 40, share: 1.2, speed: 460, hit: 12, spin: 14, trail: 6, trailAlpha: 0.3 };
 function shieldThrowRange() { return SHIELD_THROW.range + SHIELD_THROW.rangePer * Math.max(0, bl('shieldThrow') - 1); }
 // 盾刃：盾兵每一下之後順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪，含打中的那隻（各吃那一下的 share）
 // share：橫掃到的每一隻（含打中的那隻，單挑首領時才不是空卡）吃那一下的幾成
@@ -312,8 +313,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `你身邊的盾兵替你擋下一擊，每個盾兵每 ${guardEvery()} 秒一次` },
     // 龜甲陣圍一圈時怪只從一邊來，另一邊整排盾兵閒著（probe_unit：活 22～23 隻、閒 11～14 隻）：擲盾讓每個盾兵都定時出手，閒著的那排也打得到
     shieldThrow: { school: 'shieldwall', name: '擲盾', max: 4, per: SHIELD_THROW.rangePer, desc: b => bl('shieldThrow') ? `擲得更遠（+${b.per}）`
-        : `盾兵每 ${SHIELD_THROW.every} 秒擲盾，來回砸穿一路的怪（${pct(SHIELD_THROW.share)}）`,
-        totalDesc: () => `盾兵每 ${SHIELD_THROW.every} 秒擲盾，飛 ${shieldThrowRange()} 遠再飛回來` },
+        : `站定時盾兵每 ${SHIELD_THROW.every} 秒擲盾，來回砸穿一路（${pct(SHIELD_THROW.share)}）`,
+        totalDesc: () => `站定時盾兵每 ${SHIELD_THROW.every} 秒擲盾，飛 ${shieldThrowRange()} 遠再飛回來` },
     shieldBash: { school: 'shieldwall', name: '盾擊', max: 5, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞暈面前的怪`,
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
     ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
@@ -993,11 +994,11 @@ class Soldier extends SummonUnit {
         gameState.visualEffects.push(new ThrownSpearEffect(this.pos, m, flight));
         afterDelay(flight, () => { if (m.isAlive && this.isAlive) { m.takeDamage(dmg); this.onHit(m); } });
     }
-    // 擲盾：每隻盾兵定時把盾擲向最近的怪（還沒飛回來不會再擲）。不看盾兵手邊有沒有怪：
-    // 只讓「閒著的」擲的話，有沒有效果取決於盾兵站在哪（docs/balance.md 第七節第 8 條）
+    // 擲盾：主角站定時每隻盾兵定時擲向最近的怪（還沒飛回來不會再擲）。條件只看主角停不停（玩家自己掌控），
+    // 不看盾兵手邊有沒有怪：那取決於盾兵站在哪（docs/balance.md 第七節第 8 條）
     tryShieldThrow(dt) {
         this.shieldThrowT -= dt;
-        if (this.shieldThrowT > 0 || this.shieldOut) return;
+        if (this.shieldThrowT > 0 || this.shieldOut || !warState().still) return;
         const m = monsterGrid.nearestShared(this.pos, shieldThrowRange());
         if (!m || !m.isAlive || m.stealthed) return;
         this.shieldThrowT = SHIELD_THROW.every;
@@ -1229,7 +1230,7 @@ function updateFlyShields(dt) {
     for (const f of w.flyShields) if (f.done) f.owner.shieldOut = false;
     w.flyShields = w.flyShields.filter(f => !f.done);
 }
-// 轉著飛的羅馬方盾（drawScutum），身後拖一道淡淡的鋼色風痕（寬度就是掃得到的寬度 hit × 2，留最近 trail 格）
+// 轉著飛的小圓盾（drawBuckler），身後拖一道淡淡的鋼色風痕（寬度就是掃得到的寬度 hit × 2，留最近 trail 格）
 function drawFlyShields(ctx) {
     const S = SHIELD_THROW;
     for (const f of warState().flyShields) {
@@ -1245,7 +1246,7 @@ function drawFlyShields(ctx) {
             ctx.globalAlpha = 1;
         }
         ctx.translate(f.x, f.y); ctx.rotate(f.spin);
-        drawScutum(ctx, S.scale);
+        drawBuckler(ctx, S.hit);
         ctx.restore();
     }
 }
@@ -2016,6 +2017,21 @@ function drawScutum(ctx, s) {
     ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.beginPath(); ctx.ellipse(-3.5, -6, 1.4, 3, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+// 擲盾的小圓盾（正面）：藍底、一圈鋼邊、四根金鉚釘、金色凸起的盾心；以原點為中心、半徑 r
+function drawBuckler(ctx, r) {
+    ctx.save();
+    ctx.lineWidth = Math.max(1.6, r * 0.15); ctx.strokeStyle = SHAPE_OUTLINE;
+    ctx.fillStyle = STEEL_LIGHT;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = LEGION_BLUE; ctx.lineWidth = Math.max(1, r * 0.08);
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.74, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = LEGION_GOLD;
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.87, Math.sin(a) * r * 0.87, r * 0.09, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath(); ctx.ellipse(-r * 0.35, -r * 0.35, r * 0.12, r * 0.24, Math.PI / 4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 }
 // 格擋、反射：盾兵身前猛地亮出一面方盾、盾面一道閃光，鋼色火星往外噴
