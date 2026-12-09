@@ -132,12 +132,13 @@ const BAT_MIST = { radius: 38, slow: 0.35, time: 1, per: 0.75, tick: 0.1, hold: 
 const BAT_SPLIT = { every: 8, life: 8, scale: 0.72 };
 const BAT_THREAD_CHANCE = 0.2;
 // 月夜：撕咬（每幾秒、多近、傷害）、狼嚎（入夜後每 every 秒嚎一聲（每張快 everyStep 秒），嚎聲先打 reach 內最近的怪，
-// 再從牠跳到 hop 內最近、還沒被這一聲打過的怪，一共 jumps 隻，每跳隔 hopDelay 秒；每隻挨 damage（跟撕咬一樣是月夜自己的數字、吃夜裡的倍率，
+// 再從牠跳到 hop 內最近、還沒被這一聲打過的怪（都打過了就跳回打過的，只剩一隻就再打牠），一共 jumps 下，每跳隔 hopDelay 秒；每隻挨 damage（跟撕咬一樣是月夜自己的數字、吃夜裡的倍率，
 // 不跟飛刃走：第 4 條）。不做成一圈（超音波、殉主）、一條線（俯衝）：第 5 條。
 // 外觀：嚎的時候頭上浮出圖示（face 大、往上浮 cueRise、cueTime 秒）；每跳一道波浪狀的聲波線（waves 個波、振幅 amp）連到下一隻，
-// 打到的怪身上一圈比牠大 ringPad 的音環（echo 秒）
+// 打到的怪身上一圈比牠大 ringPad 的音環（echo 秒，從 ringFrom 倍長到 ringFrom + ringGrow 倍）；線寬 outline／line
 const NIGHT_HOWL = { every: 4, everyStep: 0.5, reach: 200, hop: 130, jumps: 5, damage: 240, hopDelay: 0.09,
-    head: 0.5, face: 30, cueRise: 14, cueTime: 0.7, echo: 0.4, waves: 3, amp: 5, ringPad: 10, samples: 16 };
+    head: 0.5, face: 30, cueRise: 14, cueTime: 0.7, echo: 0.4, waves: 3, amp: 5, ringPad: 10, samples: 16,
+    ringFrom: 0.6, ringGrow: 0.6, outline: 5, line: 2.2 };
 let howlChains = [];
 // 倒下的眷屬記幾隻（喚回時從最近倒下的開始）
 const FALLEN_KEEP = 60;
@@ -213,7 +214,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `入夜後你每親手打倒一隻怪，天亮晚 ${blessVal('longNight').toFixed(2)} 秒` },
     nightHowl: { school: 'night', name: '狼嚎', max: 4, per: NIGHT_HOWL.everyStep,
         desc: b => bl('nightHowl') ? `狼嚎快 ${b.per} 秒` : `入夜後每 ${NIGHT_HOWL.every} 秒嚎一聲，在怪之間連跳 ${NIGHT_HOWL.jumps} 隻`,
-        totalDesc: () => `入夜後每 ${nightHowlEvery()} 秒嚎一聲，連跳 ${NIGHT_HOWL.jumps} 隻，各挨 ${Math.round(NIGHT_HOWL.damage * heroNightMult())}` },
+        totalDesc: () => `入夜後每 ${nightHowlEvery()} 秒嚎一聲，連跳 ${NIGHT_HOWL.jumps} 隻，夜裡各挨 ${Math.round(NIGHT_HOWL.damage * VAMPIRE.nightMult)}` },
     moonCall: { school: 'night', name: '月引', max: 4, per: 0.1, desc: b => `血月冷卻 -${pct(b.per)}` },
     dracula: { school: 'kin', name: '德古拉', legendary: true, max: 1, per: 0.5, desc: () => '打倒的首領會站起來成為你的眷屬' },
     undyingThrall: { school: 'kin', name: '不滅眷屬', legendary: true, max: 1, per: UNDYING_THRALL_CHANCE, desc: b => `眷屬倒下時，${pct(b.per)} 機率再站起來一次` },
@@ -506,12 +507,15 @@ function updateHowlChains(dt) {
         c.hit.add(m);
         if (inView(m.pos) || inView(c)) gameState.visualEffects.push(new HowlEchoEffect(c, m));
         c.x = m.pos.x; c.y = m.pos.y;
-        let best = null, bd = Infinity;
+        // 先跳沒打過的；都打過了就跳回打過的（剛打的那隻除外）；身邊只剩這一隻（單挑首領）就再打牠，跳幾隻就打幾下（第 16 條）
+        let best = null, bd = Infinity, again = null, ad = Infinity;
         if (c.left > 0) monsterGrid.forEachInRadius(c, H.hop + MONSTER_REACH, o => {
-            if (!o.isAlive || c.hit.has(o)) return;
+            if (!o.isAlive || o === m) return;
             const d = distanceSq(o.pos, c);
-            if (d <= (H.hop + o.radius) ** 2 && d < bd) { bd = d; best = o; }
+            if (d > (H.hop + o.radius) ** 2) return;
+            if (!c.hit.has(o)) { if (d < bd) { bd = d; best = o; } } else if (d < ad) { ad = d; again = o; }
         });
+        best = best || again || (c.left > 0 && m.isAlive ? m : null);
         if (!best) { howlChains.splice(i, 1); continue; }
         c.next = best; c.t = H.hopDelay;
     }
@@ -1373,7 +1377,7 @@ class HowlEchoEffect extends TimedEffect {
         ctx.save();
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.globalAlpha = 1 - k;
-        for (const [col, lw] of [[VAMP_ATTACK_DARK, 5], [MOONWOLF_SILVER, 2.2]]) {
+        for (const [col, lw] of [[VAMP_ATTACK_DARK, H.outline], [MOONWOLF_SILVER, H.line]]) {
             ctx.strokeStyle = col; ctx.lineWidth = lw;
             ctx.beginPath();
             for (let i = 0; i <= H.samples; i++) {
@@ -1382,7 +1386,7 @@ class HowlEchoEffect extends TimedEffect {
                 if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
             }
             ctx.stroke();
-            ctx.beginPath(); ctx.arc(b.x, b.y, this.r * (0.6 + 0.6 * k), 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(b.x, b.y, this.r * (H.ringFrom + H.ringGrow * k), 0, Math.PI * 2); ctx.stroke();
         }
         ctx.restore();
     }

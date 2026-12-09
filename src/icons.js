@@ -94,16 +94,6 @@ function scutumAt(x, y, s, rot = 0) {
         + `<path d="M0 -14.5 L0 -5.5 M0 5.5 L0 14.5" stroke="#ffd54f" stroke-width="1.8"/>`
         + `<circle cx="0" cy="0" r="5" fill="#ffd54f" stroke-width="2.2"/>${shine(-5.5, -9, 2, 4.5, 10)}</g>`;
 }
-// 殺氣的震波：一圈鋸齒橢圓（RAGE_RING_TEETH 個齒朝外、齒深 RAGE_RING_JAG）
-const RAGE_RING_TEETH = 16, RAGE_RING_JAG = 4;
-function rageRing(cx, cy, rx, ry) {
-    let d = '';
-    for (let i = 0; i < RAGE_RING_TEETH * 2; i++) {
-        const a = i / (RAGE_RING_TEETH * 2) * Math.PI * 2, k = i % 2 ? 1 : 1 - RAGE_RING_JAG / rx;
-        d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * rx * k).toFixed(1)} ${(cy + Math.sin(a) * ry * k).toFixed(1)} `;
-    }
-    return d + 'Z';
-}
 // 戰士的頭盔（戰士本人）：鋼盔、護頰、藍色羽冠；以盔心為中心
 function legionHelmAt(x, y, s) {
     return `<g transform="translate(${x} ${y}) scale(${s})">`
@@ -355,10 +345,12 @@ export const ICON_BODIES = {
         + placeAt(32, 2, 90, greatswordL(52))
         + duoStroke('M14 22 L20 30 M50 22 L44 30 M10 36 L18 40 M54 36 L46 40', '#ffe0b2', 2.5)
         + `${[[12, 46, 3.4], [54, 45, 3], [20, 42, 2.2], [46, 41, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`,
-    // 殺氣：狂戰的頭盔散出兩圈鋸齒震波
-    rageAura: [[27, 25, 3.4], [18, 17, 2.8]].map(([rx, ry, w]) => `<path d="${rageRing(32, 32, rx, ry)}" fill="none" stroke="#ffab40" stroke-width="${w}"/>`
-            + `<path d="${rageRing(32, 32, rx, ry)}" fill="none" stroke="#ffd600" stroke-width="1.2"/>`).join('')
-        + legionHelmAt(32, 36, 0.62),
+    // 劍痕：一隻怪身上刻著一道發亮的橘金斜十字刀口，四道光刃從刀口往外射（快炸開了），左下一截大劍劍尖剛劃過去
+    rageScar: foe(36, 36, 0.85)
+        + [0, 90, 180, 270].map(d => { const a = (d + 45) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return `<path d="M${(34 - s * 4.5).toFixed(1)} ${(32 + c * 4.5).toFixed(1)} L${(34 + c * 30).toFixed(1)} ${(32 + s * 30).toFixed(1)} L${(34 + s * 4.5).toFixed(1)} ${(32 - c * 4.5).toFixed(1)} Z" fill="#ffd600" stroke-width="2"/>`; }).join('')
+        + `<circle cx="34" cy="32" r="13" fill="#ffe0b2" stroke="none" opacity="0.8"/>`
+        + [0, 90].map(d => `<path d="M16 32 L34 27 L52 32 L34 37 Z" transform="rotate(${45 + d} 34 32)" fill="#ffab40" stroke-width="2.2"/><path d="M21 32 L47 32" transform="rotate(${45 + d} 34 32)" stroke="#ffd600" stroke-width="1.6"/>`).join('')
+        + placeAt(2, 62, -20, greatswordL(24)),
     // 傳說
     // 鷹旗：羅馬軍團的金鷹旗 —— 展翅金鷹、月桂環、藍色銘牌
     aquila: placeAt(32, 63, -90, rodL(34, 5, WOOD))
@@ -766,12 +758,13 @@ export const ICON_BODIES = {
         + `<path d="M0 62 C-1 55 5 52 9 56 C11 52 17 54 15 62 Z M64 62 C65 55 59 52 55 56 C53 52 47 54 49 62 Z" fill="#d7ccc8" stroke-width="2"/>${shine(24, 18, 4, 2)}`,
     // 金鐘罩：一口銅鐘（掛環、一圈鐘乳、腰帶、鐘口厚邊、鐘錘）
     goldBell: bellAt(32, 33, 1),
-    // 千斤墜：一塊帶提把的石秤砣往下砸，底下的小怪被壓扁、頭上冒星星
-    crushStun: duoStroke('M20 0 L20 6 M32 0 L32 4 M44 0 L44 6', '#cfd8dc', 2)
+    // 千斤墜：一塊帶提把的石秤砣往下砸，底下的小怪被壓扁，兩邊噴出塵土
+    crushDrop: duoStroke('M20 0 L20 6 M32 0 L32 4 M44 0 L44 6', '#cfd8dc', 2)
         + `<path d="M26 12 C26 5 38 5 38 12" stroke-width="3.5"/>`
         + `<path d="M17 12 L47 12 L53 33 L11 33 Z" fill="#78909c"/><path d="M14 23 L50 23" stroke="#546e7a" stroke-width="2.5"/>${shine(21, 17, 3.5, 1.6, -10)}`
         + `<path d="M8 56 C8 45 18 41 32 41 C46 41 56 45 56 56 Z" fill="#b39ddb"/><path d="M24 47 L28 51 M28 47 L24 51 M36 47 L40 51 M40 47 L36 51" stroke-width="2.2"/>`
-        + [[10, 40], [54, 40]].map(([x, y]) => `<path d="${starPath(x, y, 6, 2.4, 5)}" fill="#fff176" stroke-width="2"/>`).join(''),
+        + [[7, 44, 6], [57, 44, 6], [3, 54, 4.5], [61, 54, 4.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#d7ccc8" stroke-width="2"/>`).join('')
+        + duoStroke('M12 36 L5 30 M52 36 L59 30', '#d7ccc8', 2),
     // 輕功
     // 幻影：武僧身後排著一串越來越淡的竹青殘影
     moreImages: [0.45, 0.65, 0.85].map((o, i) => monkTint(11 + i * 10, 38, 1.15, o)).join('') + monkAt(47, 38, 1.25)
@@ -1477,11 +1470,17 @@ Object.assign(ICON_BODIES, {
     batSplit: batAt(22, 36, 1) + batAt(50, 16, 0.5) + batAt(51, 50, 0.5)
         + `<path d="M36 29 C39 24 41 22 44 21 M36 41 C39 46 41 48 44 49" stroke="#d1c4e9" stroke-width="2.4" stroke-dasharray="2.5 3"/>`
         + `<path d="${starPath(38, 35, 7, 2.5, 4)}" fill="#ffe082" stroke-width="1.8"/>`,
-    // 狼嚎：左下一顆張嘴長嚎的紫狼頭，嚎聲化成一道波浪線，先跳到上面那隻怪、再跳到右邊那隻，被打到的怪身上一圈音環
-    nightHowl: duoStroke('M22 37 Q20 30 26 28 Q32 26 30 20 M38 21 Q44 24 43 30 Q42 36 46 38', '#e1d5ff', 2.6)
-        + foe(33, 12, 0.36) + foe(53, 40, 0.36)
-        + `<circle cx="33" cy="12" r="9" fill="none" stroke="#e1d5ff" stroke-width="1.6"/><circle cx="53" cy="40" r="9" fill="none" stroke="#e1d5ff" stroke-width="1.6"/>`
-        + wolfHeadAt(15, 48, 1.05, '#9e94bc', '#ffd54f') + `<ellipse cx="15" cy="58" rx="3.2" ry="2.4" fill="#1b1424" stroke="none"/>`,
+    // 狼嚎：左下一顆深紫的側面狼頭，嘴朝右上張開、露出獠牙長嚎，嚎聲化成音波往外擴、跳到上面那隻怪、再跳到右邊那隻，被打到的怪身上一圈音環
+    //（跟月狼「淺紫全身對著月亮」、餓狼「正面灰狼頭」分開）
+    nightHowl: `<path d="M26 37 L40 25 L38 37 Z" fill="#1b1424" stroke-width="2"/>`
+        + `<path d="M2 64 C2 50 5 42 11 36 L8 22 L17 29 C20 28 22 28 25 29 L41 21 L40 26 L26 37 L38 37 L37 41 L25 44 C20 50 20 57 22 64 Z" fill="#4f4475" stroke-width="2.6"/>`
+        + `<path d="M11 36 L9 25 L15 30 Z" fill="#9e94bc" stroke="none"/><path d="M25 29 L41 21 L40 23.5 L26 31 Z" fill="#7e74a8" stroke="none"/>${shine(9, 50, 2, 5, 10)}`
+        + `<path d="M36 26.5 L37 30 L38.5 25.5 Z M33 37 L34 33.5 L35.5 37 Z" fill="#fafafa" stroke-width="1.2"/>`
+        + `<circle cx="19" cy="34" r="2" fill="#ffd54f" stroke="none"/><circle cx="41" cy="22" r="1.6" fill="#1b1424" stroke="none"/>`
+        + duoStroke(`${arcD(36, 31, 11, -70, 5)} ${arcD(36, 31, 17, -75, 10)}`, '#e1d5ff', 2.4)
+        + duoStroke('M50 22 Q50 14 46 12 M56 24 Q60 30 57 36', '#e1d5ff', 2.2)
+        + foe(48, 8, 0.32) + foe(57, 44, 0.36)
+        + `<circle cx="48" cy="8" r="7" fill="none" stroke="#e1d5ff" stroke-width="1.6"/><circle cx="57" cy="44" r="9" fill="none" stroke="#e1d5ff" stroke-width="1.6"/>`,
     // 月引：一輪血月，外面一圈箭頭繞著轉（血月回來得更快）
     moonCall: `<circle cx="32" cy="32" r="16" fill="#5e35b1"/><circle cx="26" cy="27" r="3.5" fill="#311b92" stroke="none"/><circle cx="37" cy="36" r="4.2" fill="#311b92" stroke="none"/><circle cx="29" cy="40" r="2" fill="#311b92" stroke="none"/>${shine(26, 22, 4, 2.4)}`
         + duoStroke(arcD(32, 32, 25, -60, 230), '#e1bee7', 3.2)

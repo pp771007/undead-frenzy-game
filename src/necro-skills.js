@@ -901,7 +901,7 @@ export class Projectile {
         const R = BOLT_BLAST_RADIUS * eyeBlastRadiusMult(), rSq = R * R;
         const dmg = Math.round(this.damage * blessVal('eyeBlast'));
         monsterGrid.forEachInRadius(hit.pos, R, m => {
-            if (m !== hit && m.isAlive && distanceSq(hit.pos, m.pos) <= rSq) m.takeDamage(dmg);
+            if (m.isAlive && distanceSq(hit.pos, m.pos) <= rSq) m.takeDamage(dmg);
         });
         spawnParticles(hit.pos.x, hit.pos.y, this.color, 4, 70, 0.3, 2);
         if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(hit.pos, R));
@@ -914,8 +914,14 @@ export class Projectile {
             const d = distanceSq(hit.pos, m.pos);
             if (d < best) { best = d; next = m; }
         });
-        if (!next) return false;
-        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, next.pos, this.color));
+        // 身邊沒有別隻（單挑首領）：彈開一小段再撞回同一隻，彈幾次就打幾下（第 16 條）
+        if (!next) {
+            if (!hit.isAlive) return false;
+            const a = Math.random() * Math.PI * 2, back = hit.radius + BOLT_REBOUND;
+            this.pos = { x: hit.pos.x + Math.cos(a) * back, y: hit.pos.y + Math.sin(a) * back };
+            next = hit;
+        }
+        if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RicochetEffect(hit.pos, next === hit ? this.pos : next.pos, this.color));
         this.bounces--;
         this.target = next;
         this.targetPos = { ...next.pos };
@@ -924,6 +930,8 @@ export class Projectile {
     }
 }
 
+// 跳彈魔眼單挑時彈開多遠再撞回來（首領邊緣再往外）
+const BOLT_REBOUND = 36;
 // 彗星圖事先轉好 BOLT_DIRECTIONS 個方向，每張只裁到剛好包住彗星；畫的時候挑最近的方向直接貼。
 // 不在畫的時候旋轉：旋轉後貼圖每個像素都要重新取樣，實測 58 顆要 2ms，事先轉好只要 0.65ms 上下
 export const BOLT_DIRECTIONS = 32;
