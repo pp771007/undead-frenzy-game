@@ -204,7 +204,7 @@ await page.evaluate(() => {
         // （錄影對照：局外點滿硬功練滿後副修外功，怪全被打飛、羅漢陣打空，第 17 波起一波打兩三分鐘，三局卡在第 23～25 波）
         const MONK_RIVAL = { external: 'hardstyle', hardstyle: 'external', lightfoot: 'qigong', qigong: 'lightfoot' };
         // BOT_LIGHT_R：繞圈的半徑，要比殘影出拳的距離（70）近，留下的殘影才打得到
-        const BOT_QI_HOLD = 1.6, BOT_QI_STEP = 0.2, BOT_LIGHT_R = 55, BOT_QI_REACH = 180;
+        const BOT_QI_HOLD = 1.6, BOT_QI_STEP = 0.2, BOT_LIGHT_R = 55, BOT_QI_REACH = 180, BOT_LIGHT_HUNT = 320;
         // 走到離祭壇／寶棺／靈泉中心這麼近就站定（圈的半徑 RELIC_RADIUS 是 42）
         const BOT_RELIC_STAND = 24;
         // 首領場地：離邊緣多近就開始往中央走
@@ -448,7 +448,16 @@ await page.evaluate(() => {
                         const ax = arhat.x - p.pos.x, ay = arhat.y - p.pos.y, ad = Math.hypot(ax, ay);
                         if (ad > BOT_ARHAT_CENTER) { hx = ax / ad; hy = ay / ad; } else { hx = 0; hy = 0; hold = true; }
                     } else if (monkMain && !monkRest && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1 && (monkMain === 'qigong' || monkMain === 'lightfoot' || monkTank)) {
-                        const { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
+                        let { nm, nd } = meleeTarget(p, BOT_WAR_SEEK);
+                        // 輕功：有血瞳在射你就繞著血瞳跑（殘影留在牠身邊才打得到牠）。只繞近戰怪的話血瞳站在遠處一直射，
+                        // 專心輕功每局挨血瞳 3.5 條血（其他怪加起來不到 3 條）；真人會跑過去把殘影留在牠身上
+                        if (monkMain === 'lightfoot') {
+                            for (const m of gameState.monsters) {
+                                if (!m.isAlive || m.stealthed || !(m instanceof BloodEyeMonster) || m.target !== p) continue;
+                                const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
+                                if (d < BOT_LIGHT_HUNT && (!(nm instanceof BloodEyeMonster) || d < nd)) { nm = m; nd = d; }
+                            }
+                        }
                         if (nm) {
                             const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
                             if (monkMain === 'hardstyle') { hx = ux; hy = uy; }
