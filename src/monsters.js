@@ -639,7 +639,7 @@ function drawStar(ctx, cx, cy, r) {
     ctx.closePath(); ctx.fill(); ctx.stroke();
 }
 // 點 p 到線段 (x0,y0)-(x1,y1) 的距離平方：衝刺一格可能跨過主角，只看終點會穿過去沒打到
-function segmentDistSq(x0, y0, x1, y1, p) {
+export function segmentDistSq(x0, y0, x1, y1, p) {
     const vx = x1 - x0, vy = y1 - y0, len = vx * vx + vy * vy;
     const t = len > 0 ? Math.max(0, Math.min(1, ((p.x - x0) * vx + (p.y - y0) * vy) / len)) : 0;
     const dx = x0 + vx * t - p.x, dy = y0 + vy * t - p.y;
