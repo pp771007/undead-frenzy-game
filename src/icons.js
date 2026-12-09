@@ -333,8 +333,13 @@ export const ICON_BODIES = {
     // 護衛射擊：弩箭射中撲向戰士的小怪，戰士頭盔旁冒出綠色的回血
     guardShot: legionHelmAt(20, 42, 0.95) + foe(46, 36, 0.48) + arrow(22, 6, 44, 30, STEEL, '#90caf9', 0.9)
         + `<path d="${starPath(44, 31, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>` + duoStroke('M48 54 L60 54 M54 48 L54 60', '#81c784', 3.5),
-    bowRange: crossbow(18, 46, -45, 0.85) + `<path d="M34 30 L46 18" stroke-width="5" stroke-dasharray="4 4"/><path d="M34 30 L46 18" stroke="#ffd54f" stroke-width="2.5" stroke-dasharray="4 4"/>`
-        + `<circle cx="54" cy="10" r="8" fill="#42a5f5"/><circle cx="54" cy="10" r="4.5" fill="#fff8e1" stroke-width="2"/><circle cx="54" cy="10" r="1.6" fill="#42a5f5" stroke="none"/>`,
+    // 爆裂箭：左下一把弩，射出的箭在右上一隻怪身上炸開一團橘黃的火焰尖角，木屑往外飛
+    blastBolt: crossbow(14, 52, -40, 0.75) + arrow(22, 42, 38, 28, STEEL, '#90caf9', 0.8)
+        + foe(46, 22, 0.42)
+        + `<path d="${Array.from({ length: 18 }, (_, i) => { const a = i / 18 * Math.PI * 2, r = i % 2 ? 9 : 19; return `${i ? 'L' : 'M'}${(44 + Math.cos(a) * r).toFixed(1)} ${(22 + Math.sin(a) * r * 0.85).toFixed(1)}`; }).join(' ')} Z" fill="#ffb74d" stroke-width="2.6"/>`
+        + `<path d="${Array.from({ length: 18 }, (_, i) => { const a = i / 18 * Math.PI * 2, r = i % 2 ? 5 : 10; return `${i ? 'L' : 'M'}${(44 + Math.cos(a) * r).toFixed(1)} ${(22 + Math.sin(a) * r * 0.85).toFixed(1)}`; }).join(' ')} Z" fill="#ffe082" stroke="none"/>`
+        + `<circle cx="44" cy="22" r="4" fill="#fff8e1" stroke="none"/>`
+        + [[60, 10, 30], [58, 38, -20], [28, 12, 60]].map(([cx, cy, r]) => `<rect x="${cx - 4}" y="${cy - 1.3}" width="8" height="2.6" fill="#8d6e63" stroke-width="1.4" transform="rotate(${r} ${cx} ${cy})"/>`).join(''),
     bowVolley: crossbow(18, 48, -45, 0.85) + arrow(28, 28, 42, 6, STEEL, '#90caf9', 0.8) + arrow(32, 32, 56, 14, STEEL, '#90caf9', 0.8) + arrow(36, 38, 60, 32, STEEL, '#90caf9', 0.8),
     // 狂戰
     rageGain: `<path d="M32 60 C16 60 8 48 14 34 C18 26 18 18 14 6 C24 12 30 20 30 28 C34 22 36 16 36 8 C48 18 54 32 48 46 C44 54 40 60 32 60 Z" fill="#ff6d00"/>

@@ -215,6 +215,7 @@ await page.evaluate(() => {
         // 吸血鬼主修月夜（撕咬只咬貼身的怪）、血魔法（血爆炸身邊）：血量夠、或血月中，就跟狂戰一樣迎上去打（首領看得比實際近）；
         // 不然照舊繞圈。只會繞一個定點轉的話，月夜派一場最終首領只咬得到幾口
         const VAMP_SCHOOLS = ['bloodmagic', 'kin', 'bats', 'night'], VAMP_DIVE = { night: () => bl('vwBite') > 0, bloodmagic: () => true }, BOT_VAMP_HOLD = 20;
+        const BOT_BOW_BOSS = 160, BOT_BOW_PANIC = 70;
         const BOT_WALL_HOLD = 90, BOT_SPEAR_HOLD = 60, BOT_BOW_NEAR = 110, BOT_BOW_FAR = 190, BOT_DIVE_R = 120, BOT_DIVE_HP = 0.6;
         // 近戰挑要迎上去的怪：最近的那隻；武僧把首領看得比實際近（×BOT_MONK_BOSS_BIAS），真人會去打首領，
         // 不會守著身邊一隻鑽地蟲、讓站在遠處的首領一直不掉血。吞魂者也一樣（真人會去打搶經驗的那隻；不追的話牠吃到五倍血，
@@ -469,9 +470,16 @@ await page.evaluate(() => {
                         if (warMain === 'crossbow') {
                             let nm = null, nd = Infinity;
                             for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < nd) { nd = d; nm = m; } }
-                            if (nm && nd < BOT_WAR_SEEK) {
-                                const ux = (nm.pos.x - p.pos.x) / (nd || 1), uy = (nm.pos.y - p.pos.y) / (nd || 1);
-                                if (nd < BOT_BOW_NEAR) { hx = -ux; hy = -uy; } else if (nd > BOT_BOW_FAR) { hx = ux; hy = uy; } else hold = true;
+                            // 最終首領站在遠處一直叫怪：照最近的怪保持距離的話首領一直在弩手射程（200）外，撐到場地塌完首領還剩一到七成（實測）。
+                            // 有首領時改成跟首領保持 BOT_BOW_NEAR～BOT_BOW_BOSS，只有怪貼到 BOT_BOW_PANIC 內才先退開
+                            // 只在最終首領戰：單挑的首領戰本來就最近的就是首領，追著首領走反而會走到塌陷的邊上掉下去（4 局摔落，實測）
+                            const boss = gameState.monsters.find(m => m.isAlive && m instanceof LichBoss);
+                            const bd = boss ? Math.hypot(boss.pos.x - p.pos.x, boss.pos.y - p.pos.y) : Infinity;
+                            const [tm, td] = boss && !(nm && nd < BOT_BOW_PANIC) ? [boss, bd] : [nm, nd];
+                            const far = tm === boss ? BOT_BOW_BOSS : BOT_BOW_FAR;
+                            if (tm && td < BOT_WAR_SEEK) {
+                                const ux = (tm.pos.x - p.pos.x) / (td || 1), uy = (tm.pos.y - p.pos.y) / (td || 1);
+                                if (td < BOT_BOW_NEAR) { hx = -ux; hy = -uy; } else if (td > far) { hx = ux; hy = uy; } else hold = true;
                             }
                         } else if (warMain === 'berserk' && (gameState.war.berserkT > 0 || (gameState.war.exhaustT <= 0 && p.currentHealth > p.maxHealth * BOT_DIVE_HP))) {
                             // 狂戰：狂怒中、或沒虛脫而且血還夠，就往身邊怪最多的那一團的中心走；虛脫或殘血時跟長槍一樣站在怪群邊上砍（真人也是）
