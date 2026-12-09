@@ -131,8 +131,9 @@ const GOLD_BELL_REGROW = 10;
 // 不做打中後震開一圈（崩拳是拳影打中震開一圈）、主角身邊一圈（震腳）：第 5 條。單挑首領時首領頭上照樣疊（第 16 條）
 // 外觀：頭上每一塊是一個小石秤砣（w×h，一塊比一塊往上疊 gap）；砸下時一個大秤砣（big 倍）從 drop 高處落下（fall 秒）、落地塵土和裂痕（time 秒）
 const CRUSH = { stacks: 5, mult: 8, w: 14, h: 9, gap: 8, lift: 6, big: 2.4, drop: 90, fall: 0.12, time: 0.5, cracks: 6, crack: 22 };
-// 借力：近身打中主角的怪被震飛（knock），挨 base 倍的拳（之後每層 +1 倍）
-const COUNTER = { base: 2, knock: 320, reach: 60 };
+// 借力：近身（reach 內）打中主角的怪被震飛（knock），勁道穿過牠：從主角往牠的方向一道窄扇形（半角 half、長 range），
+// 碰到的怪每一隻都挨 base 倍的拳（之後每層 +1 倍）。只打那一隻時怪海裡貢獻 0%（damage-source），被圍住時才是硬功「站在怪堆硬吃」的回報
+const COUNTER = { base: 2, knock: 320, reach: 60, range: 130, half: 0.3 };
 // 傳說「不壞金身」：倒下時化成金身幾秒無敵，站起來回幾成血；金身的顏色
 const DIAMOND = { time: 3, heal: 0.5, gold: '#FFD54F' };
 // 雙流派「金鐘氣場」：衝撞撞開怪時轟出的小氣功波（寬度、傷害是一般波的幾倍），最快每 every 秒一道
@@ -222,8 +223,8 @@ Object.assign(BLESSINGS, {
     // 震腳：走進怪群，每一步都踩在怪堆裡（硬功＝不閃，直接走進去）
     stomp: { school: 'hardstyle', name: '震腳', max: 6, per: STOMP.per, desc: b => bl('stomp') ? `震腳多 ${b.per} 倍` : `每走一段重重踏一腳，震傷身邊一圈的怪（${b.per} 倍拳）`,
         totalDesc: () => `每走一段踏一腳，${blessVal('stomp')} 倍拳` },
-    counter: { school: 'hardstyle', name: '借力', max: 5, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `近身打中你的怪被震飛，挨 ${COUNTER.base} 倍的拳`,
-        totalDesc: () => `近身打中你的怪被震飛，挨 ${counterMult()} 倍的拳` },
+    counter: { school: 'hardstyle', name: '借力', max: 5, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `打你的怪被震飛，連身後一排都挨 ${COUNTER.base} 倍的拳`,
+        totalDesc: () => `打你的怪被震飛，連身後一排都挨 ${counterMult()} 倍的拳` },
     // 行陣：硬功走進怪群，陣跟著走進去
     marchArray: { school: 'hardstyle', name: '行陣', max: 5, per: MARCH_ARRAY.speedPer, desc: b => bl('marchArray') ? `陣跟得快 ${b.per}` : `羅漢陣跟著你走（每秒 ${MARCH_ARRAY.speed}）`,
         totalDesc: () => `羅漢陣跟著你走，每秒 ${marchSpeed()}` },
@@ -840,11 +841,44 @@ function blockWithGoldBell() {
 function counterStrike(m) {
     const p = gameState.player, ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
     // 借力是硬功的卡：吃硬功的成長，不吃外功的
-    const dmg = fistDamage() * comboMult() * counterMult();
+    const dmg = fistDamage() * comboMult() * counterMult(), ux = ox / od, uy = oy / od;
     gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(oy, ox), 1.4, 'hero'));
     gameState.visualEffects.push(new CounterEffect(p.pos, m.pos));
-    m.takeDamage(dmg);
-    if (m.isAlive) m.knockVel = { x: ox / od * COUNTER.knock, y: oy / od * COUNTER.knock };
+    gameState.visualEffects.push(new CounterWaveEffect(p.pos, Math.atan2(oy, ox)));
+    const hit = [];
+    monsterGrid.forEachTouching(p.pos, COUNTER.range, o => {
+        if (o.isAlive && (o === m || touchesSector(p.pos, ux, uy, COUNTER.half, COUNTER.range, o))) hit.push(o);
+    });
+    for (const o of hit) {
+        o.takeDamage(dmg);
+        if (o.isAlive) o.knockVel = { x: ux * COUNTER.knock, y: uy * COUNTER.knock };
+    }
+}
+// 借力的勁道穿過去：甩回去的金色勁從武僧身前沿著那一道窄扇形往外推，幾道一前一後的金色弧（跟著扇形變寬），扇形裡一層淡金
+const COUNTER_WAVE = { time: 0.32, from: 18, arcs: 3, lag: 0.16, fill: 'rgba(255, 236, 160, 0.3)', gold: '#FFD54F', core: '#FFF8E1' };
+class CounterWaveEffect extends TimedEffect {
+    constructor(from, a) { super({ x: from.x, y: from.y }, COUNTER_WAVE.time); this.a = a; }
+    draw(ctx) {
+        const W = COUNTER_WAVE, k = 1 - this.life / this.duration, { x, y } = this.pos, a = this.a, h = COUNTER.half, R = COUNTER.range;
+        ctx.save();
+        ctx.lineCap = 'round';
+        // 扇形裡一層淡金，往外推到哪亮到哪
+        const reach = W.from + (R - W.from) * Math.min(1, k * 1.4);
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = W.fill;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, reach, a - h, a + h); ctx.closePath(); ctx.fill();
+        for (let i = 0; i < W.arcs; i++) {
+            const t = (k - i * W.lag) / (1 - (W.arcs - 1) * W.lag);
+            if (t <= 0 || t >= 1) continue;
+            const r = W.from + (R - W.from) * t, span = h * (0.7 + 0.3 * t);
+            ctx.globalAlpha = 1 - t;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 7 - i * 1.5], [W.gold, 4 - i], [W.core, 1.6]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = Math.max(1, lw);
+                ctx.beginPath(); ctx.arc(x, y, r, a - span, a + span); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
 }
 // 借力：撲過來的勁被掌一圈轉掉 —— 一道紫色的勁從怪那邊進來，在武僧身前繞大半圈，變成金色原路甩回去（同借力的圖示）
 const COUNTER_FX = { time: 0.38, r: 15, sweep: Math.PI * 1.4 };
