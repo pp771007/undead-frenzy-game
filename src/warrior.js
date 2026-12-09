@@ -247,8 +247,10 @@ const ASSAULT = { every: 4, time: 0.32, speed: 360, mult: 2.5, knock: 260, hitPa
 const SPARTAN_SCALE = 1.3;
 
 // ---------- 弩陣：邊退邊射 ----------
-// 重弩：弩箭把怪擊退的速度（第一層，之後每層 +knockPer）
-const HEAVY_BOLT = { knock: 200, knockPer: 60 };
+// 瀝青箭：弩手的箭每打中 every 支，打中的地方碎開一灘瀝青（半徑 radius，每張多 radiusPer），留 life 秒；
+// 踩在裡面的怪（飛的不算）變慢 slow，每 tick 秒重上一次。首領照 bosses.js 的 slowResist 減半（第 15 條），單挑首領照樣把牠拖慢（第 16 條）
+const TAR_BOLT = { every: 4, radius: 26, radiusPer: 8, life: 4, slow: 0.45, tick: 0.25, spread: 0.15, fade: 0.6 };
+function tarRadius() { return TAR_BOLT.radius + TAR_BOLT.radiusPer * Math.max(0, bl('tarBolt') - 1); }
 // 爆裂箭：弩箭打中時在那隻怪身上炸開，半徑 radius（每張多 radiusPer）內的怪（連被打的那隻）挨弩手攻擊的 share。
 // 連被打的那隻一起算：只炸旁邊的話，單挑首領時這張卡是空的（第 16 條）
 const BLAST_BOLT = { radius: 28, radiusPer: 10, share: 0.4 };
@@ -310,13 +312,13 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `長槍兵每 ${roundTo1(throwEvery())} 秒朝刺不到的怪擲一根短槍` },
     // ---- 弩陣：邊退邊射（陣型面向你走的方向，往後退時弩手就在最靠近怪的那一排） ----
     bowVolley: { school: 'crossbow', name: '連弩', max: 2, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
-    // 火矢：換掉「快速裝填」（弩手攻速 +X%，docs/balance.md 第七節）。連弩多射幾支就點燃幾隻，重弩推開的怪身上還燒著
+    // 火矢：換掉「快速裝填」（弩手攻速 +X%，docs/balance.md 第七節）。連弩多射幾支就點燃幾隻，陷在瀝青裡的怪走得慢，還沒走到兵面前就燒完了
     fireArrow: { school: 'crossbow', name: '火矢', max: 6, per: 1, desc: b => bl('fireArrow') ? `每支多燒 ${b.per} 秒` : `弩箭點燃打中的怪，每支各燒 ${FIRE_ARROW.time} 秒`,
         totalDesc: () => `弩箭點燃打中的怪，每支各燒 ${fireArrowTime()} 秒` },
     blastBolt: { school: 'crossbow', name: '爆裂箭', max: 4, per: BLAST_BOLT.radiusPer, desc: b => bl('blastBolt') ? `炸開的範圍 +${b.per}` : `弩箭打中時炸開，炸傷一圈的怪（${pct(BLAST_BOLT.share)} 傷害）`,
         totalDesc: () => `弩箭炸開半徑 ${blastRadius()}` },
-    bowPower: { school: 'crossbow', name: '重弩', max: 4, per: HEAVY_BOLT.knockPer, desc: () => bl('bowPower') ? '弩箭把怪推得更遠' : '弩箭把怪往後推',
-        totalDesc: () => '弩箭把怪往後推' },
+    tarBolt: { school: 'crossbow', name: '瀝青箭', max: 4, per: TAR_BOLT.radiusPer, desc: b => bl('tarBolt') ? `瀝青範圍 +${b.per}` : `每 ${TAR_BOLT.every} 支弩箭灑一灘瀝青，踩到的怪變慢`,
+        totalDesc: () => `每 ${TAR_BOLT.every} 支弩箭灑一灘瀝青（半徑 ${tarRadius()}）` },
     guardShot: { school: 'crossbow', name: '護衛射擊', max: 4, per: 0.01, desc: b => bl('guardShot') ? `射倒時多回 ${pct(b.per)} 血` : `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血`,
         totalDesc: b => `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血` },
     // ---- 狂戰：衝進怪堆（招式卡是狂怒） ----
@@ -341,7 +343,7 @@ Object.assign(BLESSINGS, {
     // 巨弩：不靠弩手人數，一台攻城弩貫穿整條線；有幾張弩陣的卡就多痛
     ballista: { school: 'crossbow', name: '巨弩', legendary: true, max: 1, per: BALLISTA.every, desc: b => `陣型後方架起一台巨弩，每 ${b.per} 秒射出一支巨箭，貫穿整條線` },
     // 千里弩：射程的上限打破 —— 遠處射你的血瞳、躲在後面的首領都射得到
-    // 燕尾箭：換掉「千里弩」（射程遠到整個畫面：遠射的加強版，而且無趣）。打一隻變打四隻，火矢、重弩、蠍弩在裂出來的箭上照樣有
+    // 燕尾箭：換掉「千里弩」（射程遠到整個畫面：遠射的加強版，而且無趣）。打一隻變打四隻，火矢、爆裂箭、瀝青箭在裂出來的箭上照樣有
     swallowTail: { school: 'crossbow', name: '燕尾箭', legendary: true, max: 1, per: SWALLOW_TAIL.count, desc: b => `弩箭打中後裂成 ${b.per} 支小箭，射向附近的怪` },
     // 刀槍不入：維京傳說裡狂戰士不怕刀劍。狂怒變成「衝進怪堆的時間」；不延長狂怒 ——
     // 延長的話跟戰意、血怒、連斬疊在一起幾乎整局無敵
@@ -352,7 +354,7 @@ Object.assign(BLESSINGS, {
     // 怒射：狂怒時弩箭貫穿整排（弩陣打怪海、狂戰打近身，兩邊接在一起）
     furyVolley: { school: DUO_SCHOOL, duo: ['crossbow', 'berserk'], name: '怒射', legendary: true, max: 1, per: 1, desc: () => '你狂怒時，弩箭貫穿整排' },
     // 槍弩陣：換掉「蠍弩」（被弩手釘住的怪挨長槍加倍：要長槍兵剛好去捅那一隻，玩家管不了）。
-    // 長槍在前面收割、弩手跟著齊放；火矢、重弩、燕尾箭在這些箭上照樣有
+    // 長槍在前面收割、弩手跟著齊放；火矢、瀝青箭、燕尾箭在這些箭上照樣有
     pikeShot: { school: DUO_SCHOOL, duo: ['phalanx', 'crossbow'], name: '槍弩陣', legendary: true, max: 1, per: 1, desc: () => '長槍兵每刺倒一隻怪，每名弩手立刻多射一支箭' },
 });
 const roundTo1 = x => Math.round(x * 10) / 10;
@@ -362,7 +364,6 @@ function throwEvery() { return THROW.every * (1 - THROW.everyStep) ** Math.max(0
 function heavyChopMult() { return HEAVY_CHOP.mult + HEAVY_CHOP.multPer * Math.max(0, bl('heavyChop') - 1); }
 function warCryTime() { return WAR_CRY.base + BLESSINGS.warCry.per * Math.max(0, bl('warCry') - 1); }
 function braceKnock() { return BRACE.knock + BRACE.knockPer * Math.max(0, bl('spearBrace') - 1); }
-function heavyBoltKnock() { return HEAVY_BOLT.knock + HEAVY_BOLT.knockPer * Math.max(0, bl('bowPower') - 1); }
 function swordDamage() { return heroStrike(WARRIOR.swingDamage); }
 
 // 戰士專屬成就的門檻
@@ -444,6 +445,7 @@ CLASSES.warrior = {
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
     drawHeroOver: (ctx, p) => drawIronHideFlash(ctx, p),
     drawWorld: (ctx) => drawWarriorWorld(ctx),
+    drawGround: (ctx) => drawTars(ctx),
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
@@ -487,7 +489,7 @@ CLASSES.warrior = {
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], feared: [] };
+        shots: [], feared: [], tars: [], tarN: 0 };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -623,6 +625,7 @@ function warriorUpdate(dt) {
     if (bl('phalanxCharge') && !w.still) { w.assaultT -= dt; if (w.assaultT <= 0 && phalanxAssault(w)) w.assaultT = ASSAULT.every; }
     if (bl('ballista')) { w.ballistaT -= dt; if (w.ballistaT <= 0 && fireBallista(p, w)) w.ballistaT = BALLISTA.every; }
     updateShots(dt);
+    updateTars(dt);
     updateFeared();
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
@@ -1020,14 +1023,14 @@ class Soldier extends SummonUnit {
         });
         if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ShieldEdgeEffect(this, a, half * 2, R));
     }
-    // 打中了（弩箭由 Projectile 命中時呼叫）：火矢點火、重弩推、燕尾箭裂開；長槍兵刺倒怪時槍弩陣齊放；打死了就記一筆，累積到門檻升老兵。
+    // 打中了（弩箭由 Projectile 命中時呼叫）：火矢點火、瀝青箭數到第幾支灑瀝青、燕尾箭裂開；長槍兵刺倒怪時槍弩陣齊放；打死了就記一筆，累積到門檻升老兵。
     // split：這支是燕尾箭裂出來的小箭（不再裂）
     onHit(m, split = false) {
         const crossbow = this.config.type === 'Crossbowman';
         if (crossbow && m.isAlive) {
             if (bl('fireArrow')) afflictMonster(m, 'burn', this.attack * FIRE_ARROW.dps * DOT_TICK, fireArrowTime(), FIRE_ARROW.look, true);
-            if (bl('bowPower')) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, heavyBoltKnock());
         }
+        if (crossbow && bl('tarBolt') && ++warState().tarN % TAR_BOLT.every === 0) dropTar(m.pos);
         if (crossbow && bl('blastBolt')) blastAt(m.pos, this.attack * BLAST_BOLT.share);
         if (crossbow && !split && bl('swallowTail')) this.splitBolt(m);
         if (m.isAlive) return;
@@ -1597,6 +1600,70 @@ class HeavyChopEffect extends TimedEffect {
     }
 }
 // 爆裂箭：在 pos 炸開，圈裡的怪各挨 dmg
+// 瀝青箭：灑一灘、每 tick 把踩在裡面的怪拖慢
+function dropTar(pos) {
+    const w = warState();
+    // 一灘的形狀：幾個大小不一的圓瓣圍一圈（畫的時候用曲線連起來），外加兩三顆會冒起來破掉的泡
+    const lobes = Array.from({ length: TAR_LOBES }, (_, i) => ({ a: i / TAR_LOBES * Math.PI * 2 + randomInRange(-0.25, 0.25), r: randomInRange(0.78, 1.08) }));
+    const bubbles = Array.from({ length: 3 }, () => ({ a: Math.random() * Math.PI * 2, d: randomInRange(0.15, 0.6), phase: Math.random() }));
+    w.tars.push({ x: pos.x, y: pos.y, r: tarRadius(), life: TAR_BOLT.life, tickT: 0, lobes, bubbles });
+    if (inView(pos)) spawnParticles(pos.x, pos.y, TAR_RIM, 8, 70, 0.35, 2.5);
+    introduceOnce('tarBolt', '瀝青箭', '弩箭不時灑下一灘瀝青：踩進去的怪走不快', TAR_GLOSS, 'tarBolt');
+}
+function updateTars(dt) {
+    const w = warState();
+    for (let i = w.tars.length - 1; i >= 0; i--) {
+        const t = w.tars[i];
+        t.life -= dt;
+        if (t.life <= 0) { w.tars.splice(i, 1); continue; }
+        t.tickT -= dt;
+        if (t.tickT > 0) continue;
+        t.tickT = TAR_BOLT.tick;
+        const rSq = t.r * t.r;
+        monsterGrid.forEachInRadius(t, t.r, m => {
+            if (!m.isAlive || m.flying || m.config?.flying || distanceSq(m.pos, t) > rSq) return;
+            m.applySlow(TAR_BOLT.slow, TAR_BOLT.tick + 0.1);
+            // 黏在腳上：踩在裡面的怪腳邊甩出黑色的瀝青滴
+            if (inView(m.pos) && Math.random() < TAR_DRIP_CHANCE) spawnParticles(m.pos.x, m.pos.y + m.radius * 0.6, TAR_FILL, 1, 25, 0.4, 2);
+        });
+    }
+}
+// 瀝青：深褐近黑的一灘，邊緣一圈褐色、表面幾道琥珀色的反光，泡泡慢慢鼓起來再破掉；剛灑下時從中間攤開，最後一段淡掉
+const TAR_LOBES = 8, TAR_FILL = '#1f1a12', TAR_RIM = '#6b5a38', TAR_GLOSS = '#ffcc80', TAR_DRIP_CHANCE = 0.15, TAR_BUBBLE_PERIOD = 1.3;
+function tarBlob(ctx, t, s) {
+    const L = t.lobes, pt = k => { const o = L[(k + L.length) % L.length]; return [t.x + Math.cos(o.a) * t.r * o.r * s, t.y + Math.sin(o.a) * t.r * o.r * s * 0.7]; };
+    ctx.beginPath();
+    for (let k = 0; k <= L.length; k++) {
+        const [x0, y0] = pt(k - 1), [x1, y1] = pt(k), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+        if (k === 0) ctx.moveTo(mx, my); else ctx.quadraticCurveTo(x0, y0, mx, my);
+    }
+    ctx.closePath();
+}
+function drawTars(ctx) {
+    const w = warState();
+    if (!w.tars.length) return;
+    ctx.save();
+    for (const t of w.tars) {
+        if (!inView(t)) continue;
+        const age = TAR_BOLT.life - t.life, s = Math.min(1, 0.4 + 0.6 * age / TAR_BOLT.spread);
+        ctx.globalAlpha = Math.min(1, t.life / TAR_BOLT.fade) * 0.92;
+        ctx.fillStyle = TAR_RIM; tarBlob(ctx, t, s * 1.08); ctx.fill();
+        ctx.fillStyle = TAR_FILL; tarBlob(ctx, t, s); ctx.fill();
+        // 反光：左上一道長的、旁邊一點小的
+        ctx.fillStyle = TAR_GLOSS; ctx.globalAlpha *= 0.55;
+        ctx.beginPath(); ctx.ellipse(t.x - t.r * 0.32 * s, t.y - t.r * 0.22 * s, t.r * 0.3 * s, t.r * 0.07 * s, -0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(t.x + t.r * 0.1 * s, t.y - t.r * 0.3 * s, t.r * 0.05 * s, 0, Math.PI * 2); ctx.fill();
+        // 泡泡：鼓到最大就破掉重來
+        for (const b of t.bubbles) {
+            const k = ((age / TAR_BUBBLE_PERIOD) + b.phase) % 1, br = t.r * 0.12 * s * k;
+            if (k > 0.9) continue;
+            const bx = t.x + Math.cos(b.a) * t.r * b.d * s, by = t.y + Math.sin(b.a) * t.r * b.d * s * 0.7;
+            ctx.fillStyle = TAR_RIM; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = TAR_GLOSS; ctx.beginPath(); ctx.arc(bx - br * 0.35, by - br * 0.35, br * 0.3, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+    ctx.restore();
+}
 function blastAt(pos, dmg) {
     const r = blastRadius(), rSq = r * r, c = { x: pos.x, y: pos.y };
     monsterGrid.forEachInRadius(c, r, o => { if (o.isAlive && distanceSq(o.pos, c) <= rSq) o.takeDamage(dmg); });
