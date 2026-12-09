@@ -45,7 +45,13 @@ function schoolClasses() {
             const m = /\bcards: \[.*\bschools: \[([^\]]*)\]/.exec(l);
             if (!m) return;
             let cls = basename(f, '.js');
-            for (let k = i; k >= 0; k--) { const h = /^    (\w+): \{$/.exec(L[k]); if (h) { cls = h[1]; break; } if (/^(export )?const /.test(L[k])) break; }
+            // CLASSES.代號 = { 開頭的檔（精靈、德魯伊…）用那個代號；只有 classes.js 是物件裡的「    代號: {」。
+            // 往上找到 CLASSES. 那行就停：不然會越過它、撞到上面兵種表的「    Companion: {」（精靈的流派被認成 Companion）
+            for (let k = i; k >= 0; k--) {
+                const c = /^CLASSES\.(\w+) = \{/.exec(L[k]); if (c) { cls = c[1]; break; }
+                const h = /^    (\w+): \{$/.exec(L[k]); if (h) { cls = h[1]; break; }
+                if (/^(export )?const /.test(L[k])) break;
+            }
             for (const s of m[1].match(/'(\w+)'/g) || []) map[s.slice(1, -1)] ??= cls;
         });
     }
