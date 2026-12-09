@@ -17,7 +17,7 @@ import { CONFIG, clearedText, stageOf } from './config.js';
 import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster, dangerExit } from './bosses.js';
-import { DOT_TICK, afflictMonster } from './monsters.js';
+import { DOT_TICK, Monster, afflictMonster } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -210,12 +210,6 @@ const SPEAR_PIERCE_RADIUS = 28;
 const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 0.6 };
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
 const BLOCK = { base: 4, per: 1 };
-// 盾震：盾兵每 every 秒把盾往地上一砸，朝自己的目標震出一道 len 格長（每多一張 +lenPer）、半寬 halfW 的地震波，
-// 中心在那一條裡的怪各挨 攻擊 × mult（比例固定、升級只加多長，balance.md 第 4 條）；自己的觸發、跟盾擊分開算。
-// 朝自己的目標砸，沒有目標（守在陣型後排、怪打不到這邊）就朝 len 內最近的怪砸：專心盾牆一半的盾兵閒著（probe_unit：活著 22～23、閒著 11～14）
-// 震波 time 秒從盾前推到盡頭（畫法），傷害在砸下去那一刻就算
-const QUAKE = { every: 4, len: 90, lenPer: 30, halfW: 18, mult: 1.5, time: 0.45 };
-const QUAKE_DUST = '#A1887F', QUAKE_ROCK = '#8D6E63', QUAKE_ROCK_LIGHT = '#BCAAA4', QUAKE_CRACK = '#3E2723';
 // 盾刃：盾兵每一下之後順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪，含打中的那隻（各吃那一下的 share）
 // share：橫掃到的每一隻（含打中的那隻，單挑首領時才不是空卡）吃那一下的幾成
 const SHIELD_EDGE = { arc: 1.2, arcPer: 0.5, reach: 34, time: 0.2, share: 0.8 };
@@ -309,8 +303,7 @@ Object.assign(BLESSINGS, {
     wallGuard: { school: 'shieldwall', name: '護主', max: 4, per: GUARD.everyPer, desc: b => bl('wallGuard') ? `每個盾兵擋的間隔少 ${b.per} 秒`
         : `身邊的盾兵每 ${GUARD.every} 秒衝到你面前擋下一擊`,
         totalDesc: () => `你身邊的盾兵替你擋下一擊，每個盾兵每 ${guardEvery()} 秒一次` },
-    shieldQuake: { school: 'shieldwall', name: '盾震', max: 4, per: QUAKE.lenPer, desc: b => bl('shieldQuake') ? `震波多 ${b.per} 格長` : `盾兵每 ${QUAKE.every} 秒砸地，震傷前方一排（${QUAKE.mult} 倍）`,
-        totalDesc: () => `盾兵每 ${QUAKE.every} 秒砸地，震波 ${quakeLen()} 格長、每隻挨 ${QUAKE.mult} 倍攻擊` },
+    wallSpikes: { school: 'shieldwall', name: '尖刺盾', max: 4, per: 0.25, desc: b => `盾兵把近戰傷害的 ${pct(b.per)} 反彈回去` },
     shieldBash: { school: 'shieldwall', name: '盾擊', max: 5, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞暈面前的怪`,
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
     ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
@@ -378,7 +371,6 @@ Object.assign(BLESSINGS, {
 const roundTo1 = x => Math.round(x * 10) / 10;
 function bashEvery() { return BASH.every * (1 - BASH.everyStep) ** Math.max(0, bl('shieldBash') - 1); }
 function blockEvery() { return BLOCK.base - BLOCK.per * Math.max(0, bl('ironWall') - 1); }
-function quakeLen() { return QUAKE.len + QUAKE.lenPer * Math.max(0, bl('shieldQuake') - 1); }
 function throwEvery() { return THROW.every * (1 - THROW.everyStep) ** Math.max(0, bl('spearThrow') - 1); }
 function heavyChopMult() { return HEAVY_CHOP.mult + HEAVY_CHOP.multPer * Math.max(0, bl('heavyChop') - 1); }
 function swordDamage() { return heroStrike(WARRIOR.swingDamage); }
@@ -863,7 +855,6 @@ class Soldier extends SummonUnit {
         this.resting = false;
         this.slot = { x, y };
         this.blockT = 0;
-        this.quakeT = QUAKE.every * Math.random();
         // 盾擊、投槍的計時錯開：同一種兵不會整排同一格出手
         this.bashT = Math.random() * BASH.every;
         this.throwT = Math.random() * THROW.every;
@@ -922,7 +913,6 @@ class Soldier extends SummonUnit {
             this.target = m && m.isAlive && !m.stealthed ? m : null;
         }
         if (type === 'Shieldman' && bl('shieldBash') && !this.resting) this.tryBash(deltaTime);
-        if (type === 'Shieldman' && bl('shieldQuake') && !this.resting) this.tryQuake(deltaTime);
         if (type === 'Spearman' && bl('spearThrow')) this.tryThrow(deltaTime);
         // 移動：近戰走到目標身邊，其他時候回自己的位置；離位置太遠加速歸隊，遠到出了畫面直接傳送
         let gx = this.slot.x, gy = this.slot.y;
@@ -975,25 +965,6 @@ class Soldier extends SummonUnit {
         shove(t, t.pos.x - this.pos.x, t.pos.y - this.pos.y, BASH.knock);
         if (t.isAlive) t.stun(BASH.stun);
         if (inView(this.pos)) gameState.visualEffects.push(new ShieldBashEffect(this, t.pos));
-    }
-    tryQuake(dt) {
-        this.quakeT -= dt;
-        if (this.quakeT > 0) return;
-        const L = quakeLen(), cur = this.target && this.target.isAlive && distanceSq(this.pos, this.target.pos) <= L * L ? this.target : null;
-        const t = cur || monsterGrid.nearest(this.pos, L);
-        if (!t) return;
-        this.quakeT = QUAKE.every;
-        const d = Math.hypot(t.pos.x - this.pos.x, t.pos.y - this.pos.y) || 1, ux = (t.pos.x - this.pos.x) / d, uy = (t.pos.y - this.pos.y) / d;
-        const W = QUAKE.halfW, dmg = this.attack * QUAKE.mult, mid = { x: this.pos.x + ux * L / 2, y: this.pos.y + uy * L / 2 };
-        monsterGrid.forEachInRadius(mid, Math.hypot(L / 2, W), m => {
-            if (!m.isAlive) return;
-            const rx = m.pos.x - this.pos.x, ry = m.pos.y - this.pos.y, along = rx * ux + ry * uy;
-            if (along < 0 || along > L || Math.abs(rx * uy - ry * ux) > W) return;
-            m.takeDamage(dmg);
-            this.onHit(m);
-        });
-        if (inView(this.pos) || inView(t.pos)) gameState.visualEffects.push(new ShieldQuakeEffect(this.pos, ux, uy, L));
-        introduceOnce('shieldQuake', '盾震', '盾兵把盾砸在地上，震波往前打一整排', LEGION_GOLD, 'shieldQuake');
     }
     // 投槍：刺不到的怪就擲一根短槍過去，落地才扣血。投得到首領就先投首領（同弩兵）：
     // 最終首領站在遠處一直叫骷髏，投最近的話全投在骷髏身上
@@ -1148,6 +1119,11 @@ class Soldier extends SummonUnit {
         if (source && source.pos) {
             const w = warState(), p = gameState.player;
             if ((source.pos.x - p.pos.x) * w.fx + (source.pos.y - p.pos.y) * w.fy < 0) k *= WARRIOR.flankMult;
+            // 尖刺盾：近戰打到盾兵的反彈回去
+            if (shield && bl('wallSpikes') && source instanceof Monster && source.isAlive) {
+                source.takeDamage(amount * blessVal('wallSpikes'));
+                if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new SpikeEffect(this.pos, source.pos));
+            }
         }
         // 鷹旗：戰士身邊的士兵受致命傷時，每波撐住一次
         if (bl('aquila') && !this.aquilaUsed && this.currentHealth - amount * k <= 0 && distanceSq(this.pos, gameState.player.pos) <= AQUILA.radius * AQUILA.radius) {
@@ -1450,6 +1426,7 @@ function drawWarriorHud(ctx, p) {
 function drawWarriorWorld(ctx) {
     const w = warState(), p = gameState.player;
     if (rareLv('shieldwall') >= 1 && w.still) drawTestudoRoof(ctx);
+    if (bl('wallSpikes')) drawShieldSpikes(ctx);
     drawDashingSpears(ctx);
     if (p && bl('ballista')) drawBallista(ctx, p, w);
     drawShots();
@@ -1478,6 +1455,25 @@ function drawTestudoRoof(ctx) {
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
         ctx.beginPath(); ctx.ellipse(-5, -3, 3.5, 1.4, -0.2, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
+    }
+    ctx.restore();
+}
+// 尖刺盾：盾兵身前的盾面上長出一圈鐵刺（朝陣型面向）
+function drawShieldSpikes(ctx) {
+    const w = warState();
+    ctx.save();
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Shieldman) || !inView(s.pos)) continue;
+        const fx = s.target ? Math.sign(s.target.pos.x - s.pos.x) || 1 : (w.fx >= 0 ? 1 : -1);
+        const cx = s.pos.x + fx * s.radius * 0.9, cy = s.pos.y + 1;
+        for (let i = -1; i <= 1; i++) {
+            const by = cy + i * 6;
+            ctx.fillStyle = STEEL_MID;
+            ctx.beginPath(); ctx.moveTo(cx, by - 2.2); ctx.lineTo(cx + fx * 6.5, by); ctx.lineTo(cx, by + 2.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = STEEL_LIGHT;
+            ctx.beginPath(); ctx.moveTo(cx, by - 2.2); ctx.lineTo(cx + fx * 6.5, by); ctx.lineTo(cx, by); ctx.closePath(); ctx.fill();
+        }
     }
     ctx.restore();
 }
@@ -1988,70 +1984,6 @@ function drawScutum(ctx, s) {
     ctx.beginPath(); ctx.ellipse(-3.5, -6, 1.4, 3, 0.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 }
-// 盾震：盾兵把方盾往前下方一砸（盾面壓扁一下），地上一條淡淡的塵土帶標出打得到的那一排（寬 2×halfW），
-// 一道裂縫跟著震波往前裂開（深色裂縫、裡面透出金光），震波的前緣是一排往上噴起再落下的碎石和一彎塵土；碎石的位置建立時定好
-const QUAKE_FX = { rocks: 10, rockR: 6, pop: 18, crackJag: 7, crackSegs: 9, crackW: 6.5, crackGlow: 2.6, front: 0.7, slam: 0.25, shield: 0.9, dustAlpha: 0.42, arcW: 0.9, arcLine: 6 };
-class ShieldQuakeEffect extends TimedEffect {
-    constructor(pos, ux, uy, L) {
-        super({ x: pos.x, y: pos.y }, QUAKE.time);
-        const F = QUAKE_FX;
-        this.ux = ux; this.uy = uy; this.L = L;
-        this.crack = [];
-        for (let i = 0; i <= F.crackSegs; i++) this.crack.push({ a: L * i / F.crackSegs, s: i ? randomInRange(-F.crackJag, F.crackJag) : 0 });
-        this.rocks = [];
-        for (let i = 0; i < F.rocks; i++) this.rocks.push({ a: L * (0.2 + 0.8 * i / (F.rocks - 1)), s: randomInRange(-QUAKE.halfW, QUAKE.halfW) * 0.8, r: F.rockR * (0.7 + Math.random() * 0.6), rot: Math.random() * Math.PI });
-    }
-    at(a, s) { return { x: this.pos.x + this.ux * a - this.uy * s, y: this.pos.y + this.uy * a + this.ux * s }; }
-    draw(ctx) {
-        const F = QUAKE_FX, k = 1 - this.life / this.duration, front = this.L * Math.min(1, k / F.front), fade = k < F.front ? 1 : 1 - (k - F.front) / (1 - F.front);
-        const W = QUAKE.halfW, ang = Math.atan2(this.uy, this.ux);
-        ctx.save();
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        // 打得到的那一排：一條塵土帶，推到哪亮到哪
-        ctx.globalAlpha = F.dustAlpha * fade;
-        ctx.fillStyle = QUAKE_DUST;
-        ctx.save(); ctx.translate(this.pos.x, this.pos.y); ctx.rotate(ang);
-        ctx.beginPath(); ctx.roundRect(0, -W, front, W * 2, W * 0.6); ctx.fill();
-        ctx.restore();
-        // 裂縫：深色粗線、裡面一條金光
-        const pts = this.crack.filter(c => c.a <= front).map(c => this.at(c.a, c.s));
-        if (pts.length > 1) {
-            ctx.globalAlpha = fade;
-            for (const [col, w] of [[QUAKE_CRACK, F.crackW], [LEGION_GOLD, F.crackGlow]]) {
-                ctx.strokeStyle = col; ctx.lineWidth = w;
-                ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const p of pts) ctx.lineTo(p.x, p.y); ctx.stroke();
-            }
-        }
-        // 前緣：一彎塵土
-        if (k < F.front) {
-            const fp = this.at(front, 0);
-            ctx.globalAlpha = 0.6;
-            ctx.strokeStyle = QUAKE_ROCK_LIGHT; ctx.lineWidth = F.arcLine;
-            ctx.beginPath(); ctx.arc(fp.x - this.ux * W, fp.y - this.uy * W, W * 1.1, ang - F.arcW, ang + F.arcW); ctx.stroke();
-        }
-        // 碎石：前緣經過時往上噴、再落回地上
-        for (const r of this.rocks) {
-            const since = (front - r.a) / this.L;
-            if (since < 0) continue;
-            const h = since < 0.35 ? Math.sin(since / 0.35 * Math.PI) * F.pop : 0, p = this.at(r.a, r.s);
-            ctx.globalAlpha = fade;
-            ctx.save(); ctx.translate(p.x, p.y - h); ctx.rotate(r.rot + since * 6);
-            ctx.fillStyle = QUAKE_ROCK; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
-            ctx.beginPath(); ctx.moveTo(-r.r, -r.r * 0.3); ctx.lineTo(-r.r * 0.2, -r.r); ctx.lineTo(r.r, -r.r * 0.4); ctx.lineTo(r.r * 0.7, r.r * 0.7); ctx.lineTo(-r.r * 0.6, r.r * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = QUAKE_ROCK_LIGHT; ctx.beginPath(); ctx.moveTo(-r.r * 0.6, -r.r * 0.3); ctx.lineTo(-r.r * 0.15, -r.r * 0.75); ctx.lineTo(r.r * 0.4, -r.r * 0.45); ctx.closePath(); ctx.fill();
-            ctx.restore();
-        }
-        // 砸下去的盾：前 slam 段往下壓扁
-        if (k < F.slam * 2) {
-            const kk = k / (F.slam * 2), sq = kk < 0.5 ? 1 - kk * 0.5 : 0.75 + (kk - 0.5) * 0.5;
-            ctx.globalAlpha = 1 - kk * 0.6;
-            ctx.save(); ctx.translate(this.pos.x + this.ux * 10, this.pos.y + this.uy * 10 + 2); ctx.scale(1, sq);
-            drawScutum(ctx, F.shield);
-            ctx.restore();
-        }
-        ctx.restore();
-    }
-}
 // 格擋、反射：盾兵身前猛地亮出一面方盾、盾面一道閃光，鋼色火星往外噴
 const BLOCK_TIME = 0.35;
 class BlockFlashEffect extends TimedEffect {
@@ -2101,6 +2033,25 @@ class GuardEffect extends TimedEffect {
         ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 3 * (1 - k) + 1; ctx.stroke();
         ctx.translate(x, y);
         drawScutum(ctx, k < 0.2 ? 0.6 + 3 * k : 1.2 - 0.2 * Math.min(1, (k - 0.2) / 0.3));
+        ctx.restore();
+    }
+}
+// 尖刺盾反彈：盾面猛地刺出三根鐵刺扎向打它的那隻怪
+class SpikeEffect extends TimedEffect {
+    constructor(from, to) { super(from, 0.22); this.a = Math.atan2(to.y - from.y, to.x - from.x); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, out = Math.sin(Math.min(1, k * 2) * Math.PI / 2) * (1 - Math.max(0, k - 0.5) * 2);
+        ctx.save();
+        ctx.translate(this.pos.x, this.pos.y);
+        ctx.rotate(this.a);
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
+        for (const o of [-6, 0, 6]) {
+            const L = (10 + (o === 0 ? 6 : 2)) * out;
+            ctx.fillStyle = STEEL_MID;
+            ctx.beginPath(); ctx.moveTo(8, o - 2.6); ctx.lineTo(8 + L, o); ctx.lineTo(8, o + 2.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = STEEL_LIGHT;
+            ctx.beginPath(); ctx.moveTo(8, o - 2.6); ctx.lineTo(8 + L, o); ctx.lineTo(8, o); ctx.closePath(); ctx.fill();
+        }
         ctx.restore();
     }
 }
