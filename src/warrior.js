@@ -1918,7 +1918,7 @@ class ShieldEdgeEffect extends TimedEffect {
             ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2; ctx.stroke();
             // 亮白刃口沿著外弧
             ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.ellipse(x, y, R - 1.5, (R - 1.5) * 0.8, 0, Math.min(tail, head), Math.max(tail, head)); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x, y, R - 1.5, Math.min(tail, head), Math.max(tail, head)); ctx.stroke();
             // 殘影：刃後面幾條細弧
             ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = 1.2; ctx.globalAlpha *= 0.6;
             for (const rr of [r - 4, r - 9]) {

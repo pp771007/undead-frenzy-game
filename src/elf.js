@@ -1651,7 +1651,7 @@ function moonBeam(o) {
     for (const m of gameState.monsters) {
         if (!m.isAlive) continue;
         const dx = m.pos.x - o.x, dy = m.pos.y - o.y, along = dx * best.ux + dy * best.uy;
-        if (along > 0 && along < MOONBEAM_LENGTH && Math.abs(dx * -best.uy + dy * best.ux) < MOONBEAM_HALF + m.radius) m.takeDamage(dmg);
+        if (along > -m.radius && along < MOONBEAM_LENGTH + m.radius && Math.abs(dx * -best.uy + dy * best.ux) < MOONBEAM_HALF + m.radius) m.takeDamage(dmg);
     }
     e.beams.push({ x: o.x, y: o.y, ux: best.ux, uy: best.uy, life: 0.5 });
     addShake(3);
@@ -1956,11 +1956,11 @@ function drawElfWorld(ctx) {
         ctx.restore();
     }
     for (const w of e.nestBows) if (inView(w)) drawNestBow(ctx, w);
-    // 月光箭：一道銀白的光從月光圈射出去，外面一層淡藍的光暈、中間白色的芯
+    // 月光箭：一道銀白的光從月光圈射出去，外面一層淡藍的光暈、中間白色的芯；兩頭平切（圓頭會畫到打不到的地方）
     for (const b of e.beams) {
         const k = b.life / MOONBEAM_LIFE, x1 = b.x + b.ux * MOONBEAM_LENGTH, y1 = b.y + b.uy * MOONBEAM_LENGTH;
         ctx.save();
-        ctx.lineCap = 'round';
+        ctx.lineCap = 'butt';
         ctx.globalAlpha = k * 0.6; ctx.strokeStyle = MOON_RIM; ctx.lineWidth = MOONBEAM_HALF * 2;
         ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(x1, y1); ctx.stroke();
         ctx.globalAlpha = k; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = MOONBEAM_HALF * 2 * MOONBEAM_CORE;

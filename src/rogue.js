@@ -155,7 +155,8 @@ const SPLIT_DART = { split: 2, mult: 0.7, range: 160 };
 // 鏈子幾乎永遠是鬆的（量過：三張抖鏈整個第 2 大波一次都沒抖），「越長越痛」變成玩家管不到的條件
 // 拉得比鏈長遠：小怪被拖著走（主角的位置只有玩家能動，動的是怪）；首領釘不住也拖不動，超過鏈長 snap 倍就拉斷收回
 // damage 的份量：拉直的鏈子掃過去，第 1 大波的小怪兩下倒；之後靠多幾條鏈、抖鏈、收鐮跟上怪的血量
-const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 10, hookMult: 1.5, width: 9, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
+// width：鏈子的半寬（鏈環 LINK.rx 加描邊；拉直時的光也畫這麼寬），碰到鏈子的怪挨掃
+const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 10, hookMult: 1.5, width: 6, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
 // 奪命鐮（傳說）：甩出鐮刀時先繞刺客轉一整圈（time 秒），圈裡的怪各挨一刀 mult 倍
 const REAPER = { time: 0.35, mult: 3 };
 // 抖鏈：鐵鏈拉到 taut 成以上時每 every 秒抖一下，一道波從手上沿著鏈子衝到鐮刀（speed），碰到鏈子的怪挨 per 倍（每張多 per 倍，
@@ -631,11 +632,9 @@ const trailHits = new Map();
 function trailPoisonTick() {
     const r = rogueState();
     if (!r.trail.length && !r.pools.length) return;
-    const P = VENOM_POOL.r;
     trailHits.clear();
-    for (const o of r.pools) monsterGrid.forEachTouching(o, P, m => {
-        if (!m.isAlive || distanceSq(m.pos, o) > (P + m.radius) ** 2) return;
-        if (!trailHits.get(m)) trailHits.set(m, 1);
+    for (const o of r.pools) monsterGrid.forEachTouching(o, poolRadius(o), m => {
+        if (m.isAlive && !trailHits.get(m)) trailHits.set(m, 1);
     });
     for (let i = 0; i < r.trail.length; i += 2) {
         const pt = r.trail[i], half = trailHalf(pt.lv);
@@ -1678,7 +1677,7 @@ function drawDartFan(ctx, p, r) {
 // 毒跡：一條深綠描邊、亮綠芯的毒液帶，越舊越淡；繞回去疊深的那段更粗、顏色更濃。上面冒幾顆毒泡
 const TRAIL_BUBBLE_EVERY = 4;
 // 毒跡的半寬（畫的外緣就是碰得到的範圍）：第 1 層 TRAIL.width，疊深一層粗一截；TRAIL_CORE 是亮綠芯占的寬度
-const TRAIL_LV_WIDTH = [0, 1, 1.4, 1.8], TRAIL_CORE = 0.37;
+const TRAIL_LV_WIDTH = [0, 1, 1.2, 1.4], TRAIL_CORE = 0.37;
 function trailHalf(lv) { return TRAIL.width * TRAIL_LV_WIDTH[lv]; }
 const TRAIL_LV_CORE = [null, 'rgba(156, 204, 101, ', 'rgba(118, 255, 3, ', 'rgba(204, 255, 144, '];
 function drawTrail(ctx) {
@@ -1705,17 +1704,19 @@ function drawTrail(ctx) {
     ctx.restore();
 }
 // 毒沼：一灘不規則的深綠毒液（深色描邊、亮綠的芯、一道白色反光），上面的毒泡鼓起來再破成一圈；剛冒出來時從小漲大，快乾時淡掉
-const POOL_LOBES = 9, POOL_BUBBLES = 3;
+// 一灘毒沼現在多大：冒出來的 rise 秒從 POOL_FROM 倍漲到 r（畫的和碰得到的都讀這個）
+const POOL_LOBES = 9, POOL_BUBBLES = 3, POOL_FROM = 0.3, POOL_WOBBLE = [0.2, 0.1], POOL_FILL = 'rgba(46, 125, 50, 0.6)', POOL_CORE = 'rgba(118, 255, 3, 0.35)';
+function poolRadius(o) { return VENOM_POOL.r * (POOL_FROM + (1 - POOL_FROM) * Math.min(1, (o.life - o.t) / VENOM_POOL.rise)); }
 function drawVenomPools(ctx) {
     const P = VENOM_POOL;
     for (const o of rogueState().pools) {
         if (!inView(o)) continue;
-        // 畫成正圓的一灘（不壓扁）：外緣就是碰得到的範圍 P.r
-        const age = o.life - o.t, grow = Math.min(1, age / P.rise), R = P.r * (0.3 + 0.7 * grow);
+        // 畫成正圓的一灘（不壓扁）：邊緣只往內凹（POOL_WOBBLE），最外緣就是碰得到的範圍 poolRadius
+        const R = poolRadius(o);
         const blob = (s) => {
             ctx.beginPath();
             for (let i = 0; i <= POOL_LOBES * 2; i++) {
-                const a = i / (POOL_LOBES * 2) * Math.PI * 2, k = s * (1 + 0.14 * Math.sin(a * 3 + o.seed) + 0.08 * Math.sin(a * 5 + o.seed * 2));
+                const a = i / (POOL_LOBES * 2) * Math.PI * 2, k = s * (1 - POOL_WOBBLE[0] * (1 + Math.sin(a * 3 + o.seed)) / 2 - POOL_WOBBLE[1] * (1 + Math.sin(a * 5 + o.seed * 2)) / 2);
                 const x = o.x + Math.cos(a) * R * k, y = o.y + Math.sin(a) * R * k;
                 if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
             }
@@ -1723,8 +1724,8 @@ function drawVenomPools(ctx) {
         };
         ctx.save();
         ctx.globalAlpha = Math.min(1, o.t / P.fade);
-        blob(1); ctx.fillStyle = 'rgba(46, 125, 50, 0.75)'; ctx.fill(); ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 2; ctx.stroke();
-        blob(0.62); ctx.fillStyle = 'rgba(118, 255, 3, 0.45)'; ctx.fill();
+        blob(1); ctx.fillStyle = POOL_FILL; ctx.fill(); ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 2; ctx.stroke();
+        blob(0.62); ctx.fillStyle = POOL_CORE; ctx.fill();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.ellipse(o.x - R * 0.3, o.y - R * 0.18, R * 0.3, R * 0.1, -0.2, Math.PI * 1.1, Math.PI * 1.8); ctx.stroke();
         for (let i = 0; i < POOL_BUBBLES; i++) {
@@ -1905,7 +1906,7 @@ function drawChain(ctx, x0, y0, x1, y1, sag, glow = 0) {
     ctx.save();
     if (glow > 0) {
         ctx.globalAlpha = 0.35 * glow;
-        ctx.strokeStyle = '#E0F7FA'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+        ctx.strokeStyle = '#E0F7FA'; ctx.lineWidth = KUSARI.width * 2; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
         ctx.globalAlpha = 1;
     }
