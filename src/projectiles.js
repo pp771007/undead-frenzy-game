@@ -268,28 +268,39 @@ export function getOrbGlow() {
 }
 
 // 地上的經驗球最多這麼多顆：波與波之間不會自動收回，邊跑邊打的職業（精靈）不回頭撿的話一局會堆到幾千顆、畫面越來越卡。
-// 滿了之後騰一個位子：離主角最遠、還沒被吸的那顆併進它旁邊最近的一顆（經驗留在原地，一點都不少），新掉的照常掉在打倒的怪那裡。
-// 不能把新掉的併進「離掉落點最近的那顆」：主角走遠之後 300 顆全留在舊戰場，最近的那顆也在幾千格外，新打倒的怪掉的經驗全被送回去，
-// 主角連著好幾波一點經驗都拿不到（專心月光 t98 第 8 局：第 14～17 波 300 顆最近的離主角 1000～3000、經驗卡在 11 級）。
-// 也不把遠處的舊經驗搬到新掉的這顆上：那等於經驗自己跟著主角走，沒回頭撿的經驗就該留在原地
-const ORB_FIELD_CAP = 300;
+// 滿了之後騰位子：全地圖還沒被吸的球裡，挑彼此靠得最近的 ORB_MERGE_BATCH 對各併成一顆（併到經驗多的那顆身上），經驗一點都不少、也幾乎不移動。
+// 新掉的照常掉在打倒的怪那裡。判準是「挑哪兩顆併」不能跟主角在哪有關：
+// 把新掉的併進離掉落點最近的那顆 → 主角走遠後新經驗全被送回舊戰場（專心月光 t98 第 8 局：300 顆離主角 1000～3000、卡在 11 級）；
+// 挑離主角最遠那顆併進它的鄰居 → 舊戰場一顆顆併到剩最後一顆時，它最近的鄰居已在主角身邊，整片舊經驗一次跳過去（等於經驗跟著主角走）
+const ORB_FIELD_CAP = 300, ORB_MERGE_BATCH = 20;
 // 一波打完地上還有這麼多顆經驗球，才跳「撿經驗」的提示：剩一兩顆不值得打斷
 export const ORB_HINT_MIN = 5;
-function mergeFarthestOrb(from) {
+// 一次併一批（每顆找最近的鄰居、照距離由近到遠併不重疊的對）：逐顆找要 n² 次比對，一批 20 對攤下來每顆掉落只多幾百次
+function mergeClosestOrbs() {
     const free = gameState.orbs.filter(o => o.isAlive && !o.attracted);
-    if (free.length < 2) return;
-    let far = free[0];
-    for (const o of free) if (distanceSq(o.pos, from) > distanceSq(far.pos, from)) far = o;
-    let into = null, bestSq = Infinity;
-    for (const o of free) { if (o === far) continue; const d = distanceSq(o.pos, far.pos); if (d < bestSq) { bestSq = d; into = o; } }
-    into.value += far.value;
-    into.size = orbSize(into.value);
-    // 吞魂者吐出來、標成不能再吃的經驗，併進別顆之後那顆也不能吃（不然吐出來的經驗會被洗白、再吃再放大吐，見 foes.js 吞魂者）
-    if (far.inedible) into.inedible = true;
-    // 不從陣列拿掉：撿經驗觸發的魂震也會打倒怪、走到這裡，那時正在逐顆更新地上的球；標成不在了，這一格結束時一起清
-    far.isAlive = false;
+    const pairs = [];
+    for (let i = 0; i < free.length; i++) {
+        let best = -1, bestSq = Infinity;
+        for (let j = 0; j < free.length; j++) { if (j === i) continue; const d = distanceSq(free[i].pos, free[j].pos); if (d < bestSq) { bestSq = d; best = j; } }
+        if (best >= 0) pairs.push([bestSq, free[i], free[best]]);
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    let left = ORB_MERGE_BATCH;
+    for (const [, a, b] of pairs) {
+        if (left <= 0) break;
+        if (!a.isAlive || !b.isAlive) continue;
+        const [into, gone] = a.value >= b.value ? [a, b] : [b, a];
+        into.value += gone.value;
+        into.size = orbSize(into.value);
+        // 吞魂者吐出來、標成不能再吃的經驗，併進別顆之後那顆也不能吃（不然吐出來的經驗會被洗白、再吃再放大吐，見 foes.js 吞魂者）
+        if (gone.inedible) into.inedible = true;
+        // 不從陣列拿掉：撿經驗觸發的魂震也會打倒怪、走到這裡，那時正在逐顆更新地上的球；標成不在了，這一格結束時一起清
+        gone.isAlive = false;
+        left--;
+    }
 }
-export function dropSouls(x, y, amount, pop = null) {
+// inedible：吞魂者吐出來的，掉下去的當下就標成不能再吃（事後補標的話，同一次掉的前幾顆可能已經被併進能吃的球）
+export function dropSouls(x, y, amount, pop = null, inedible = false) {
     // 首領戰裡拿到的東西打完都會還原，所以乾脆不掉經驗：不然打到一半跳出升級選卡，選完又被收回去
     if (amount <= 0 || (gameState.duel && !gameState.duel.final)) return;
     stats().souls += amount;
@@ -301,7 +312,9 @@ export function dropSouls(x, y, amount, pop = null) {
         const v = base + (rest > 0 ? 1 : 0);
         if (rest > 0) rest--;
         // 大噴發不併進別顆：噴得滿地都是才是重點，超過上限一下子沒關係（很快就被吸走）
-        if (!pop && gameState.orbs.length >= ORB_FIELD_CAP) mergeFarthestOrb(gameState.player ? gameState.player.pos : { x, y });
-        gameState.orbs.push(new SoulOrb(x, y, v, pop));
+        if (!pop && gameState.orbs.length >= ORB_FIELD_CAP && gameState.orbs.filter(o => o.isAlive).length >= ORB_FIELD_CAP) mergeClosestOrbs();
+        const orb = new SoulOrb(x, y, v, pop);
+        if (inedible) orb.inedible = true;
+        gameState.orbs.push(orb);
     }
 }
