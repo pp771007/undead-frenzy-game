@@ -95,6 +95,15 @@ function scutumAt(x, y, s, rot = 0) {
         + `<circle cx="0" cy="0" r="5" fill="#ffd54f" stroke-width="2.2"/>${shine(-5.5, -9, 2, 4.5, 10)}</g>`;
 }
 // 戰士的頭盔（戰士本人）：鋼盔、護頰、藍色羽冠；以盔心為中心
+// 殺氣的震波：一圈鋸齒橢圓（齒朝外）
+function rageRing(cx, cy, rx, ry, teeth = 14, jag = 3) {
+    let d = '';
+    for (let i = 0; i < teeth * 2; i++) {
+        const a = i / (teeth * 2) * Math.PI * 2, k = i % 2 ? 1 : 1 - jag / rx;
+        d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * rx * k).toFixed(1)} ${(cy + Math.sin(a) * ry * k).toFixed(1)} `;
+    }
+    return d + 'Z';
+}
 function legionHelmAt(x, y, s) {
     return `<g transform="translate(${x} ${y}) scale(${s})">`
         + `<path d="M-14 -10 C-16 -20 -6 -26 0 -26 C6 -26 16 -20 14 -10 C8 -15 -8 -15 -14 -10 Z" fill="#1e88e5"/>`
@@ -345,13 +354,12 @@ export const ICON_BODIES = {
         + placeAt(32, 2, 90, greatswordL(52))
         + duoStroke('M14 22 L20 30 M50 22 L44 30 M10 36 L18 40 M54 36 L46 40', '#ffe0b2', 2.5)
         + `${[[12, 46, 3.4], [54, 45, 3], [20, 42, 2.2], [46, 41, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`,
-    // 劍氣：大劍往右上一揮，甩出一彎橘金月牙劍光往右上飛，後面拖著幾道劍痕
-    swordWave: placeAt(5, 61, -45, greatswordL(46))
-        + duoStroke('M30 22 L36 18 M37 31 L41 25 M26 13 L31 11 M46 37 L48 31', '#ffe0b2', 2)
-        + `<path d="M32 8 Q62 2 56 33 Q50 15 32 8 Z" fill="#ffab40"/>`
-        + `<path d="M37 10 Q57 7 54 28 Q49 16 37 10 Z" fill="#ffd600" stroke="none"/>`
-        + `<path d="M34 6 Q61 1 57 30" stroke="#fffde7" stroke-width="2" fill="none"/>`
-        + shine(44, 8, 2.5, 1.2, 10),
+    // 殺氣：狂戰的頭盔散出兩圈鋸齒震波，左右兩隻小怪被震得迸出碎光
+    rageAura: [[27, 25, 3.4], [18, 17, 2.8]].map(([rx, ry, w]) => `<path d="${rageRing(32, 32, rx, ry, 16, 4)}" fill="none" stroke="#ffab40" stroke-width="${w}"/>`
+            + `<path d="${rageRing(32, 32, rx, ry, 16, 4)}" fill="none" stroke="#ffd600" stroke-width="1.2"/>`).join('')
+        + legionHelmAt(32, 36, 0.62)
+        + foe(7, 56, 0.26) + foe(57, 56, 0.26)
+        + duoStroke('M13 50 L16 47 M57 44 L57 48 M51 50 L48 47 M7 44 L7 48', '#ffe0b2', 2),
     // 傳說
     // 鷹旗：羅馬軍團的金鷹旗 —— 展翅金鷹、月桂環、藍色銘牌
     aquila: placeAt(32, 63, -90, rodL(34, 5, WOOD))
@@ -1181,13 +1189,13 @@ Object.assign(ICON_BODIES, {
         + `<path d="M52 8 L51 21" stroke-width="6"/><path d="M52 8 L51 21" stroke="#ffd54f" stroke-width="3"/><circle cx="50.8" cy="26.5" r="2.4" fill="#ffd54f" stroke-width="1.8"/>`
         + `<path d="M48 36 L51 38 M58 36 L55 38" stroke-width="1.8"/>`
         + `<path d="M14 52 L24 52" stroke-width="2.5"/>` + shine(11, 22, 3.5, 2),
-    // 邪淚（眼魔）：上面一隻眼魔的眼睛流下一顆大金淚，下面那隻小怪站在冒泡的金色淚灘裡
+    // 邪淚（眼魔）：上面一隻眼魔的眼睛流下一顆黃綠的腐蝕淚，下面那隻小怪站在冒泡的淚灘裡
     eyeTears: `<path d="M8 14 C17 3 47 3 56 14 C47 25 17 25 8 14 Z" fill="#f1ead6"/><circle cx="32" cy="14" r="7" fill="#26a69a"/><circle cx="32" cy="15.5" r="2.8" fill="${ICON_OUTLINE}" stroke="none"/>`
-        + `<path d="M44 21 C47 26 50 30 50 34 C50 38 47 40 44 40 C41 40 38 38 38 34 C38 30 41 26 44 21 Z" fill="#ffd54f"/>`
-        + `<path d="M5 55 C4 50 11 49 15 48 C19 46 25 48 31 47 C38 46 42 48 48 47 C54 47 60 50 59 55 C61 59 54 62 47 62 C42 63 37 61 31 62 C24 63 17 62 11 61 C6 60 4 58 5 55 Z" fill="#ffca28"/>`
-        + `<path d="M12 57 C20 59 30 58.5 38 59 C44 59 50 58 54 56 C53 60 45 61 38 60.5 C29 61 19 61 12 57 Z" fill="#e0a82e" stroke="none"/>`
-        + `<path d="M11 52 C17 50 25 49.5 31 49.5" stroke="#fff3c4" stroke-width="2" fill="none"/>`
-        + `<path d="M40 49 L37 45 M44 48.5 L44 44 M48 49 L51 45.5" stroke="#ffd54f" stroke-width="2"/>`
+        + `<path d="M44 21 C47 26 50 30 50 34 C50 38 47 40 44 40 C41 40 38 38 38 34 C38 30 41 26 44 21 Z" fill="#d4e157"/>`
+        + `<path d="M5 55 C4 50 11 49 15 48 C19 46 25 48 31 47 C38 46 42 48 48 47 C54 47 60 50 59 55 C61 59 54 62 47 62 C42 63 37 61 31 62 C24 63 17 62 11 61 C6 60 4 58 5 55 Z" fill="#cddc39"/>`
+        + `<path d="M12 57 C20 59 30 58.5 38 59 C44 59 50 58 54 56 C53 60 45 61 38 60.5 C29 61 19 61 12 57 Z" fill="#afb42b" stroke="none"/>`
+        + `<path d="M11 52 C17 50 25 49.5 31 49.5" stroke="#f9fbe7" stroke-width="2" fill="none"/>`
+        + `<path d="M40 49 L37 45 M44 48.5 L44 44 M48 49 L51 45.5" stroke="#d4e157" stroke-width="2"/>`
         + foe(24, 46, 0.5)
         + `<circle cx="44" cy="55" r="2.5" fill="none" stroke="#fff3c4" stroke-width="1.5"/><circle cx="51" cy="57" r="1.6" fill="none" stroke="#fff3c4" stroke-width="1.2"/><circle cx="15" cy="58" r="1.8" fill="none" stroke="#fff3c4" stroke-width="1.2"/>`
         + shine(24, 10, 3, 1.4) + shine(41.5, 31, 1.6, 3, 20),
