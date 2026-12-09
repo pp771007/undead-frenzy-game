@@ -13,7 +13,7 @@ import { camera, inView, spriteCache, view } from './view.js';
 import { distanceSq, leadPoint, randomInRange } from './util.js';
 import { CONFIG, stageOf } from './config.js';
 import { updateUI } from './hud.js';
-import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
+import { FALL_SHOT, FallingShotEffect, afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { SummonUnit } from './units.js';
@@ -1506,24 +1506,26 @@ class HawkGustEffect extends TimedEffect {
 }
 
 // ---------- 傳說「獵人之網」：捕獸夾夾住時撒出一張網 ----------
+// 網張開到碰到牠的身體才罩住（drawNet 同一條：NET_OPEN 秒從 NET_FROM 倍張到 r）
 function castNet(c, r) {
     monsterGrid.forEachTouching(c, r, m => {
         if (!m.isAlive) return;
-        m.applySlow(1, NET_TIME);
+        const t = ringReach(c, m, r, NET_OPEN, 1, NET_FROM);
+        afterDelay(t, () => { if (m.isAlive) m.applySlow(1, NET_TIME - t); });
     });
     elfState().nets.push({ x: c.x, y: c.y, r, life: NET_TIME, spin: Math.random() * Math.PI });
 }
 // 網：菱形網眼的繩網（兩組斜繩，裁在一圈粗的邊繩裡）、邊繩上綁著鉛墜，先往外張開、最後淡掉。
 // 不要畫成「放射線＋同心圓」：那是蜘蛛網的樣子
-const NET_MESH_ALPHA = 0.7, NET_ROPE = '#D7CCC8', NET_RIM = '#A1887F', NET_WEIGHT = '#546E7A', NET_MESH = 16, NET_WEIGHTS = 8, NET_OPEN = 0.18, NET_FADE = 0.35;
+const NET_MESH_ALPHA = 0.7, NET_ROPE = '#D7CCC8', NET_RIM = '#A1887F', NET_WEIGHT = '#546E7A', NET_MESH = 16, NET_WEIGHTS = 8, NET_OPEN = 0.18, NET_FROM = 0.35, NET_FADE = 0.35;
 function drawNet(ctx, n) {
     // 網畫成正圓：網口半徑就是 n.r（碰到網的怪被定住）
-    const age = NET_TIME - n.life, open = Math.min(1, age / NET_OPEN), r = n.r * (0.35 + 0.65 * open), ry = r;
+    const age = NET_TIME - n.life, open = Math.min(1, age / NET_OPEN), r = n.r * (NET_FROM + (1 - NET_FROM) * open);
     ctx.save();
     ctx.globalAlpha = Math.min(1, n.life / NET_FADE);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.save();
-    ctx.beginPath(); ctx.ellipse(n.x, n.y, r, ry, 0, 0, Math.PI * 2); ctx.clip();
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.clip();
     ctx.translate(n.x, n.y); ctx.rotate(n.spin);
     // 網眼用細線、半透明：網要罩得住怪又看得到底下網住了什麼（粗線整片蓋住怪，看起來是一塊鐵絲板）
     ctx.globalAlpha *= NET_MESH_ALPHA;
@@ -1540,12 +1542,12 @@ function drawNet(ctx, n) {
     ctx.globalAlpha = Math.min(1, n.life / NET_FADE);
     for (const [col, lw] of [[SHAPE_OUTLINE, 5], [NET_RIM, 2.4]]) {
         ctx.strokeStyle = col; ctx.lineWidth = lw;
-        ctx.beginPath(); ctx.ellipse(n.x, n.y, r, ry, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.fillStyle = NET_WEIGHT; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
     for (let i = 0; i < NET_WEIGHTS; i++) {
         const a = n.spin + i * Math.PI * 2 / NET_WEIGHTS;
-        ctx.beginPath(); ctx.arc(n.x + Math.cos(a) * r, n.y + Math.sin(a) * ry, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
 }
