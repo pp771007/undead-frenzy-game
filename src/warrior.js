@@ -210,8 +210,10 @@ const SPEAR_PIERCE_RADIUS = 28;
 const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 0.6 };
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
 const BLOCK = { base: 4, per: 1 };
-// 大盾（盾牆）：每層盾兵大幾成（看得出換了大盾）、受到的傷害少幾成。一張一個效果：擋彈範圍不跟著長
-const TOWER_SHIELD = { scalePer: 0.12, takenPer: 0.12 };
+// 盾刃：盾兵每一下都順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪（傷害同那一下）。
+// 被打的那隻照原本那一下算，所以單挑首領時照樣有那一下，多的打在首領叫出來的怪身上
+const SHIELD_EDGE = { arc: 1.2, arcPer: 0.5, reach: 34, time: 0.2 };
+function shieldEdgeArc() { return SHIELD_EDGE.arc + SHIELD_EDGE.arcPer * Math.max(0, bl('shieldEdge') - 1); }
 function berserkDuration() { return WARRIOR.berserkTime; }
 // 護主：戰士身邊 reach 內的盾兵替他擋下一擊，每個盾兵每 every 秒一次（每多一張少 everyPer 秒）。
 // 盾牆原本只護盾兵自己：局外點滿專心盾牆 10 局 4 局在第 19～24 波被繞過盾牆的史萊姆、腐屍連打幾下打死（一下一到四成血）。換掉「挑釁」（嘲諷範圍，純加數字）
@@ -293,8 +295,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
     ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
         totalDesc: () => `盾兵每 ${blockEvery()} 秒格擋一次攻擊` },
-    // 大盾：盾兵整隻變大，看得出換了一面大盾
-    towerShield: { school: 'shieldwall', name: '大盾', max: 4, per: TOWER_SHIELD.takenPer, desc: b => `盾兵換上大盾，受到的傷害 -${pct(b.per)}` },
+    shieldEdge: { school: 'shieldwall', name: '盾刃', max: 4, per: SHIELD_EDGE.arcPer, desc: b => bl('shieldEdge') ? `橫掃更寬（+${Math.round(b.per * 180 / Math.PI)}°）` : `盾兵每一下都用盾緣橫掃面前一片的怪`,
+        totalDesc: () => `盾刃橫掃 ${Math.round(shieldEdgeArc() * 180 / Math.PI)}°` },
     // ---- 長槍方陣：迎上去推進 ----
     // 並肩的條件「身邊有幾個長槍兵」玩家自己掌控（docs/balance.md 第七節第 8 條）：長槍兵照陣型排在戰士前方幾十格內、不會自己跑遠，
     // 所以數的是「還活著幾個」；把兵帶進會被掃到的地方、或自己衝出陣型，減傷才會掉
@@ -803,7 +805,6 @@ class Soldier extends SummonUnit {
         this.maxHealth = Math.round(this.maxHealth * v);
         this.attack *= v;
         if (bl('spartans')) this.drawScale *= SPARTAN_SCALE;
-        if (type === 'Shieldman') this.drawScale *= 1 + TOWER_SHIELD.scalePer * bl('towerShield');
         this.attackRangeSq = this.attackRange * this.attackRange;
     }
     // 燕尾箭：從打中的地方往最近的幾隻別的怪各射一支小箭（像燕子尾巴一樣散開）；附近沒有別的怪就不裂
@@ -983,6 +984,7 @@ class Soldier extends SummonUnit {
             this.healFromDamage(dmg);
             this.onHit(t);
             let reachEnd = t.pos;
+            if (c.type === 'Shieldman' && bl('shieldEdge')) this.edgeSweep(t, this.attack);
             if (c.type === 'Spearman') {
                 if (bl('spearBrace')) shove(t, t.pos.x - this.pos.x, t.pos.y - this.pos.y, braceKnock());
                 const pierce = bl('spearSweep');
@@ -1004,6 +1006,19 @@ class Soldier extends SummonUnit {
             }
         }
         this.attackCooldown = 1 / this.attackSpeed;
+    }
+    // 盾刃：朝 t 那一邊橫掃，弧裡、reach 內 t 以外的怪各挨 dmg
+    edgeSweep(t, dmg) {
+        const a = Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x), half = shieldEdgeArc() / 2, R = SHIELD_EDGE.reach;
+        monsterGrid.forEachInRadius(this.pos, R + 20, m => {
+            if (m === t || !m.isAlive || m.stealthed) return;
+            const dx = m.pos.x - this.pos.x, dy = m.pos.y - this.pos.y, d = Math.hypot(dx, dy);
+            if (d > R + m.radius) return;
+            let da = Math.abs(Math.atan2(dy, dx) - a); if (da > Math.PI) da = Math.PI * 2 - da;
+            if (da > half) return;
+            m.takeDamage(dmg); this.onHit(m);
+        });
+        if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ShieldEdgeEffect(this, a, half * 2, R));
     }
     // 打中了（弩箭由 Projectile 命中時呼叫）：火矢點火、重弩推、燕尾箭裂開；長槍兵刺倒怪時槍弩陣齊放；打死了就記一筆，累積到門檻升老兵。
     // split：這支是燕尾箭裂出來的小箭（不再裂）
@@ -1041,7 +1056,7 @@ class Soldier extends SummonUnit {
             shieldFury(this);
             return;
         }
-        let k = turtleTaken() * (shield ? 1 - TOWER_SHIELD.takenPer * bl('towerShield') : 1);
+        let k = turtleTaken();
         // 從陣型背後打來的加倍
         if (source && source.pos) {
             const w = warState(), p = gameState.player;
@@ -1737,6 +1752,44 @@ class ShieldStrikeEffect extends TimedEffect {
         ctx.globalAlpha = 1 - k;
         ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = 4 * (1 - k) + 1.5; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.arc(this.pos.x - Math.cos(this.a) * 8, this.pos.y - Math.sin(this.a) * 8, 10 + 4 * k, this.a - 0.9, this.a + 0.9); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 盾刃：盾兵面前一道鋼色的新月刃光從一邊掃到另一邊（深色描邊、亮白刃口），後面拖幾條掃過的殘影，掃完淡掉
+const EDGE_STEPS = 10;
+class ShieldEdgeEffect extends TimedEffect {
+    constructor(soldier, a, arc, R) {
+        super(soldier.pos, SHIELD_EDGE.time);
+        this.soldier = soldier; this.a = a; this.arc = arc; this.R = R;
+        this.dir = Math.random() < 0.5 ? 1 : -1;
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, s = this.soldier, x = s.pos.x, y = s.pos.y - 4;
+        const sweep = Math.min(1, k / 0.6), a0 = this.a - this.dir * this.arc / 2;
+        const head = a0 + this.dir * this.arc * sweep, tail = a0 + this.dir * this.arc * Math.max(0, sweep - 0.55);
+        const R = this.R, r = R - 9;
+        ctx.save();
+        ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        // 新月刃：外弧 R、內弧 r，越靠刃頭越粗
+        const pt = (t, rr) => ctx.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr * 0.8);
+        if (Math.abs(head - tail) > 0.05) {
+            ctx.beginPath();
+            for (let i = 0; i <= EDGE_STEPS; i++) pt(tail + (head - tail) * i / EDGE_STEPS, R);
+            for (let i = EDGE_STEPS; i >= 0; i--) pt(tail + (head - tail) * i / EDGE_STEPS, R - (R - r) * (0.35 + 0.65 * i / EDGE_STEPS));
+            ctx.closePath();
+            ctx.fillStyle = STEEL_MID; ctx.fill();
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2; ctx.stroke();
+            // 亮白刃口沿著外弧
+            ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(x, y, R - 1.5, (R - 1.5) * 0.8, 0, Math.min(tail, head), Math.max(tail, head)); ctx.stroke();
+            // 殘影：刃後面幾條細弧
+            ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = 1.2; ctx.globalAlpha *= 0.6;
+            for (const rr of [r - 4, r - 9]) {
+                const t0 = a0 + this.dir * this.arc * Math.max(0, sweep - 0.8);
+                ctx.beginPath(); for (let i = 0; i <= EDGE_STEPS; i++) { const t = t0 + (head - t0) * i / EDGE_STEPS; ctx.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr * 0.8); } ctx.stroke();
+            }
+        }
         ctx.restore();
     }
 }

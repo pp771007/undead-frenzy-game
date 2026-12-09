@@ -291,11 +291,11 @@ export const ICON_BODIES = {
     ironWall: scutumAt(26, 34, 1.15) + arrow(62, 4, 44, 22, STEEL, '#b0bec5', 0.9)
         + placeAt(46, 40, 60, rodL(12, 3.2, WOOD) + `<path d="M12 0 L4 -5 L6 0 L4 5 Z" fill="${STEEL}" stroke-width="2"/>`)
         + `<path d="${starPath(40, 27, 9, 3.5, 6)}" fill="#fff59d" stroke-width="2"/>` + duoStroke('M50 30 L58 32 M47 36 L54 42', '#fff59d', 2),
-    // 大盾：一面比人還高的羅馬方盾擋在前面，後面只露出一頂小小的軍團盔；右上一顆血彈撞上盾面炸開
-    towerShield: legionHelmAt(55, 55, 0.52) + scutumAt(24, 33, 1.5)
-        + `<circle cx="56" cy="10" r="5" fill="#e53935" stroke-width="2.2"/><circle cx="54.5" cy="8.5" r="1.6" fill="#ffcdd2" stroke="none"/>`
-        + duoStroke('M60 4 L63 1', '#ef9a9a', 2)
-        + `<path d="${starPath(45, 17, 8, 3, 6)}" fill="#fff59d" stroke-width="2"/>` + duoStroke('M51 22 L56 27 M49 12 L54 7', '#fff59d', 2),
+    // 盾刃：左邊一面羅馬方盾，盾緣甩出一道鋼色新月刃光，掃過右邊兩隻小怪
+    shieldEdge: foe(52, 16, 0.42) + foe(54, 46, 0.42) + scutumAt(16, 33, 1.0)
+        + `<path d="M30 6 A30 30 0 0 1 30 60 A22 26 0 0 0 30 6 Z" fill="#b0bec5" stroke-width="2.6"/>`
+        + `<path d="M31 9 A27 27 0 0 1 31 57" fill="none" stroke="#eceff1" stroke-width="2.4"/>`
+        + duoStroke('M24 14 A22 22 0 0 1 24 52', '#eceff1', 1.4),
     // 長槍方陣
     wallSpikes: `${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<path d="M${(32 + Math.cos(a - 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a - 0.2) * 20).toFixed(1)} L${(32 + Math.cos(a) * 30).toFixed(1)} ${(32 + Math.sin(a) * 30).toFixed(1)} L${(32 + Math.cos(a + 0.2) * 20).toFixed(1)} ${(32 + Math.sin(a + 0.2) * 20).toFixed(1)} Z" fill="#cfd8dc" stroke-width="2.5"/>`; }).join('')}
         <circle cx="32" cy="32" r="20" fill="#78909c"/><circle cx="32" cy="32" r="7" fill="#42a5f5" stroke-width="2.5"/>`,
