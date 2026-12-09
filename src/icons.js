@@ -207,24 +207,7 @@ function cloudCurl(x, y, s, a, dir, color = '#e0f7fa', w = 2.6) {
     }
     return duoStroke(d, color, w);
 }
-// 虎頭（虎嘯）：跟遊戲裡吼出來的那顆同一張臉 —— 圓耳、額頭「王」字、白鬃、怒眼、張大的嘴、獠牙；原本的座標是 0～80
-function tigerHead(x, y, s) {
-    const ruff = k => `<path d="M${40 + k * 25} 34 L${40 + k * 38} 40 L${40 + k * 31} 46 L${40 + k * 40} 53 L${40 + k * 29} 57 L${40 + k * 34} 66 L${40 + k * 19} 63 Z" fill="#fff8e1" stroke-width="2.6"/>`;
-    return `<g transform="translate(${x} ${y}) scale(${s}) translate(-40 -42)">`
-        + [17, 63].map(ex => `<circle cx="${ex}" cy="17" r="10" fill="#ffa726" stroke-width="2.8"/><circle cx="${ex}" cy="18.5" r="5.5" fill="#4e342e" stroke="none"/><circle cx="${ex}" cy="20" r="2.8" fill="#fff8e1" stroke="none"/>`).join('')
-        + ruff(-1) + ruff(1)
-        + `<path d="M40 10 C56 10 66 20 67 34 C70 44 66 56 58 62 L22 62 C14 56 10 44 13 34 C14 20 24 10 40 10 Z" fill="#ffa726" stroke-width="2.8"/>`
-        + `<path d="M35.5 15.5 L44.5 15.5 M36.5 20 L43.5 20 M35 24.5 L45 24.5 M40 15.5 L40 24.5 M66.5 28 L59 31 M68 37 L59 38 M66 46 L59 44 M13.5 28 L21 31 M12 37 L21 38 M14 46 L21 44 M30 12.5 L28 18 M50 12.5 L52 18" stroke-width="2.6"/>`
-        + `<path d="M21 31 Q27 27 34 33 Q27 36 21 31 Z M59 31 Q53 27 46 33 Q53 36 59 31 Z" fill="#ffee58" stroke-width="1.8"/>`
-        + `<ellipse cx="28" cy="32" rx="1.5" ry="2.7" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="52" cy="32" rx="1.5" ry="2.7" fill="${ICON_OUTLINE}" stroke="none"/>`
-        + `<path d="M21 25 L35 29.5 M59 25 L45 29.5" stroke-width="3.4"/>`
-        + `<path d="M26 52 Q40 49 54 52 Q55 70 40 74 Q25 70 26 52 Z" fill="#3e2723" stroke-width="2.8"/><ellipse cx="40" cy="67.5" rx="7.5" ry="4" fill="#8d6e63" stroke="none"/>`
-        + `<path d="M31 71 Q40 80 49 71 Q40 76 31 71 Z" fill="#fff8e1" stroke-width="2.2"/>`
-        + `<path d="M28.2 52 L30.5 62 L32.8 52 Z M47.2 52 L49.5 62 L51.8 52 Z M30.7 71.5 L33 65.5 L35.3 71.5 Z M44.7 71.5 L47 65.5 L49.3 71.5 Z" fill="#fff8e1" stroke-width="1.5"/>`
-        + `<ellipse cx="33.5" cy="49" rx="8.5" ry="6" stroke-width="2.8"/><ellipse cx="46.5" cy="49" rx="8.5" ry="6" stroke-width="2.8"/>`
-        + `<ellipse cx="33.5" cy="49" rx="8.5" ry="6" fill="#fff8e1" stroke="none"/><ellipse cx="46.5" cy="49" rx="8.5" ry="6" fill="#fff8e1" stroke="none"/>`
-        + `<path d="M34.5 41 L45.5 41 Q46 43.5 40 46.5 Q34 43.5 34.5 41 Z" fill="#4e342e" stroke-width="1.8"/>${shine(28, 16, 5, 2.2, -30)}</g>`;
-}
+
 // 八卦（蓄勁）：外環、八個卦象、中間太極，同遊戲裡蓄氣時腳下那一面
 const TRIGRAM_BARS = [[1, 1, 1], [0, 1, 1], [1, 0, 1], [0, 0, 1], [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]];
 function bagua(x, y, s) {
@@ -1371,10 +1354,11 @@ Object.assign(ICON_BODIES, {
         + foe(32, 36, 0.45, '#a1887f')
         + [[9, 50], [55, 50], [22, 57], [42, 57]].map(([x, y]) => duoStroke(`M${x} ${y} L${x} ${y - 32}`, '#9ccc65', 3)).join('')
         + `<ellipse cx="32" cy="20" rx="24" ry="7" stroke-width="7"/><ellipse cx="32" cy="20" rx="24" ry="7" stroke="#9ccc65" stroke-width="3"/>`,
-    // 虎嘯：一顆張大嘴怒吼的虎頭，兩邊鋸齒狀的吼聲往外震
-    tigerRoar: [-1, 1].map(k => duoStroke(`M${32 + k * 25} 14 L${32 + k * 29} 20 L${32 + k * 26} 26 L${32 + k * 30} 32 L${32 + k * 26} 38 L${32 + k * 29} 44`, '#ffcc80', 2.6)
-            + duoStroke(`M${32 + k * 29} 8 L${32 + k * 32} 13 M${32 + k * 32} 48 L${32 + k * 29} 53`, '#ffcc80', 2)).join('')
-        + tigerHead(32, 33, 0.66),
+    // 易筋經：一卷攤開的經書（兩根木軸、金色軸頭、黃紙上直排的經文），下面三顆綠色的氣往上飄
+    sutra: [[10, 4], [54, 4]].map(([x]) => `<rect x="${x - 4}" y="8" width="8" height="38" rx="2" fill="#8d6e63" stroke-width="2.6"/><circle cx="${x}" cy="7" r="3.2" fill="#ffca28" stroke-width="2"/><circle cx="${x}" cy="47" r="3.2" fill="#ffca28" stroke-width="2"/>`).join('')
+        + `<rect x="14" y="11" width="36" height="32" fill="#fff3c4" stroke-width="2.6"/>`
+        + [20, 27, 34, 41].map(x => `<path d="M${x + 1} 16 L${x + 1} 21 M${x + 1} 24 L${x + 1} 29 M${x + 1} 32 L${x + 1} 37" stroke="#6d4c41" stroke-width="2.2"/>`).join('')
+        + [[22, 56], [32, 60], [42, 55]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" fill="#a5d6a7" stroke-width="1.8"/>`).join(''),
     // 震腳：武僧一條腿（橘褲管、白綁腿）重重踩下去，黑布鞋白鞋底，底下的地面裂開、兩邊塵土往外推，兩隻小怪被震得彈起來
     stomp: `<path d="M4 50 L60 50" stroke-width="5"/><path d="M4 50 L60 50" stroke="#8d6e63" stroke-width="2.5"/>`
         + `<path d="M24 54 L18 62 M40 54 L46 62 M32 55 L32 63" stroke-width="2.6"/>`

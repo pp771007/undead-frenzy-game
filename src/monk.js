@@ -76,8 +76,9 @@ const FIST_CARRY = { per: 1, reach: 110 };
 const DRAGON = { every: 10, length: 300, width: 26, speed: 720, mult: 3, color: '#FFB74D' };
 // 十三棍僧（傳說）：每波開頭來助陣、時間到離開
 const STAFF_MONKS = 13, STAFF_MONK_TIME = 15;
-// 虎嘯：連擊每滿這麼多下吼一聲，震暈身邊這一圈的怪（首領不吃控制，跳「免疫」）
-const TIGER_ROAR_EVERY = 25, TIGER_ROAR_RADIUS = 80;
+// 易筋經：拳影（含殘影、分身、震開那一下……所有加連擊的打中）累計每 every 下回 heal 的血（每張多 heal）。
+// 數的是打中的總下數，不看連擊：連擊一挨打就歸零，怪海裡一直挨打的外功永遠數不到
+const SUTRA = { every: 30, heal: 0.01 };
 
 // ---- 輕功：走動時每走 gap 留下一個殘影，殘影留 life 秒、每 interval 秒對 reach 內最近的怪出一拳（damage） ----
 // 幻影每層間距 -gapStep（最密 minGap）
@@ -164,7 +165,7 @@ Object.assign(BLESSINGS, {
     // 一派 5 種（SCHOOL_KINDS）：原本的「撼山」（打飛得更遠）併進連環撞的第二層起
     chainLaunch: { school: 'external', name: '連環撞', max: 4, per: 1, desc: b => bl('chainLaunch') ? `連環多傳 ${b.per} 層，怪被打飛得更遠（+${pct(CHAIN_LAUNCH_FAR)}）` : '被撞到的怪也會飛出去，再撞下一隻',
         totalDesc: () => `被撞到的怪也會飛出去，最多傳 ${bl('chainLaunch')} 層` + (bl('chainLaunch') > 1 ? `，打飛得更遠 +${pct(CHAIN_LAUNCH_FAR * (bl('chainLaunch') - 1))}` : '') },
-    tigerRoar: { school: 'external', name: '虎嘯', max: 3, per: 0.4, desc: b => bl('tigerRoar') ? `暈住的時間多 ${b.per} 秒` : `連擊每滿 ${TIGER_ROAR_EVERY} 下大吼一聲，身邊的怪暈 ${b.per} 秒` },
+    sutra: { school: 'external', name: '易筋經', max: 3, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 5, per: IMAGE.gapStep, desc: b => `殘影留得更密（間距 -${pct(b.per)}）` },
     imageZen: { school: 'lightfoot', name: '步步生蓮', max: 3, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，替你回 ${pct(b.per)} 血` },
@@ -296,7 +297,7 @@ CLASSES.monk = {
     onRelic: (r) => {
         if (r.kind !== 'altar') return false;
         const p = gameState.player;
-        addCombo(ALTAR_COMBO);
+        addCombo(ALTAR_COMBO, false);
         spawnFloatText(p.pos.x, p.pos.y - 34, `連擊 +${ALTAR_COMBO}`, '#FFB74D', 18, 1.2, 'external');
         addShake(5);
         Sfx.play('nova');
@@ -329,7 +330,7 @@ CLASSES.monk = {
 // combo：目前連擊；stillT：站著不動、沒被打多久；zenT：入定了多久；charge：蓄了幾秒的氣（氣功）；bells：手上幾口金鐘
 // fists：飛行中的拳影；flying：被打飛、還在飛的怪；images：殘影；dashes：衝回來的殘影；trail：主角走過的路（分身照著走）
 function newMonkState() {
-    return { combo: 0, bestCombo: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
+    return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellT: 0, bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
         fists: [], flying: [], images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), decoyT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
@@ -339,11 +340,12 @@ function comboMult() {
     const k = monkState();
     return 1 + Math.min(MONK.comboMax + classMeta('comboCap'), Math.floor(k.combo / 10) * MONK.comboStep);
 }
-function addCombo(n) {
+// hit：這幾下是拳打中（易筋經只數這種；祭壇送的連擊不算）
+function addCombo(n, hit = true) {
     const k = monkState(), before = k.combo;
     k.combo += n;
     k.bestCombo = Math.max(k.bestCombo, k.combo);
-    if (bl('tigerRoar') && Math.floor(k.combo / TIGER_ROAR_EVERY) > Math.floor(before / TIGER_ROAR_EVERY)) tigerRoar(gameState.player);
+    if (bl('sutra') && hit) { k.sutraHits += n; if (k.sutraHits >= SUTRA.every) { k.sutraHits -= SUTRA.every; runSutra(gameState.player); } }
 }
 // 各流派的核心數字
 function fistDamage() { return heroStrike(MONK.fist.damage); }
@@ -940,15 +942,12 @@ function qiSwirl(dt, p) {
     });
 }
 
-// 虎嘯：連擊每滿一段大吼一聲，身邊的怪暈住；第一道聲波推到牠那裡才定住
-function tigerRoar(p) {
-    const rSq = TIGER_ROAR_RADIUS * TIGER_ROAR_RADIUS, stun = blessVal('tigerRoar');
-    monsterGrid.forEachInRadius(p.pos, TIGER_ROAR_RADIUS, m => {
-        const dSq = distanceSq(m.pos, p.pos);
-        if (m.isAlive && dSq <= rSq) afterDelay(ringReach(Math.sqrt(dSq), TIGER_ROAR_RADIUS, TIGER_ROAR_TIME), () => { if (m.isAlive) m.stun(stun); });
-    });
-    gameState.visualEffects.push(new TigerRoarEffect(p.pos, TIGER_ROAR_RADIUS));
-    spawnFloatText(p.pos.x, p.pos.y - TIGER_TEXT_LIFT, '虎嘯', '#FFCC80', 15, 0.8, 'tigerRoar');
+// 易筋經：回血，頭上展開一卷經書、綠色的氣往身上收
+function runSutra(p) {
+    const got = p.heal(p.maxHealth * blessVal('sutra'));
+    if (!inView(p.pos)) return;
+    gameState.visualEffects.push(new SutraEffect(p));
+    if (got > 0) spawnFloatText(p.pos.x, p.pos.y - SUTRA_LOOK.textLift, `+${formatNumberK(got)}`, SUTRA_LOOK.heal, 12, 0.7);
 }
 
 // ---------- 拳影：朝右的拳頭貼圖（手腕纏白布、四根彎起來的指節、拇指壓在前面），畫的時候轉向飛的方向 ----------
@@ -1328,128 +1327,52 @@ class BellShatterEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// ---------- 虎嘯：一顆琥珀色的虎頭從武僧頭上撲出來大吼，一圈圈鋸齒狀的吼聲往外推 ----------
-// 虎頭貼圖（正面、張大嘴）：圓耳、額頭的「王」字、兩頰往外炸的白鬃、黑色虎紋、怒眼、上下獠牙；單位 0～box，畫成 res 倍解析度
-const TIGER_HEAD = { box: 80, res: 3 };
-const TIGER_ORANGE = '#FFA726', TIGER_DEEP = '#EF8A10', TIGER_WHITE = '#FFF8E1', TIGER_STRIPE = SHAPE_OUTLINE;
-const tigerHeadSprite = spriteOnce(TIGER_HEAD.box * TIGER_HEAD.res, TIGER_HEAD.box * TIGER_HEAD.res, g => {
-    g.scale(TIGER_HEAD.res, TIGER_HEAD.res);
-    g.lineJoin = 'round'; g.lineCap = 'round';
-    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.2;
-    // 耳朵：外圈橘、裡面深色、一撮白毛
-    for (const x of [17, 63]) {
-        g.fillStyle = TIGER_ORANGE; g.beginPath(); g.arc(x, 17, 10, 0, Math.PI * 2); g.fill(); g.stroke();
-        g.fillStyle = '#4E342E'; g.beginPath(); g.arc(x, 18.5, 5.5, 0, Math.PI * 2); g.fill();
-        g.fillStyle = TIGER_WHITE; g.beginPath(); g.arc(x, 20, 2.8, 0, Math.PI * 2); g.fill();
-    }
-    // 兩頰往外炸的白鬃（畫在頭後面），上面兩道虎紋
-    const ruff = s => {
-        g.beginPath();
-        for (const [px, py] of [[25, 34], [38, 40], [31, 46], [40, 53], [29, 57], [34, 66], [19, 63]]) g.lineTo(40 + s * px, py);
-        g.closePath();
-    };
-    g.fillStyle = TIGER_WHITE;
-    for (const s of [-1, 1]) { ruff(s); g.fill(); g.stroke(); }
-    g.lineWidth = 2;
-    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(40 + s * 35, 43); g.lineTo(40 + s * 29, 45); g.moveTo(40 + s * 34, 57); g.lineTo(40 + s * 28, 57); g.stroke(); }
-    // 頭
-    g.lineWidth = 2.2;
-    const grad = g.createLinearGradient(0, 10, 0, 64);
-    grad.addColorStop(0, '#FFC170'); grad.addColorStop(0.55, TIGER_ORANGE); grad.addColorStop(1, TIGER_DEEP);
-    g.fillStyle = grad;
-    g.beginPath();
-    g.moveTo(40, 10);
-    g.bezierCurveTo(56, 10, 66, 20, 67, 34);
-    g.bezierCurveTo(70, 44, 66, 56, 58, 62);
-    g.lineTo(22, 62);
-    g.bezierCurveTo(14, 56, 10, 44, 13, 34);
-    g.bezierCurveTo(14, 20, 24, 10, 40, 10);
-    g.closePath(); g.fill(); g.stroke();
-    // 虎紋：額頭的「王」、兩側三道往內收的紋
-    g.strokeStyle = TIGER_STRIPE; g.lineWidth = 2.3;
-    g.beginPath();
-    g.moveTo(35.5, 15.5); g.lineTo(44.5, 15.5); g.moveTo(36.5, 20); g.lineTo(43.5, 20); g.moveTo(35, 24.5); g.lineTo(45, 24.5); g.moveTo(40, 15.5); g.lineTo(40, 24.5);
-    for (const s of [-1, 1]) {
-        g.moveTo(40 + s * 26.5, 28); g.lineTo(40 + s * 19, 31);
-        g.moveTo(40 + s * 28, 37); g.lineTo(40 + s * 19, 38);
-        g.moveTo(40 + s * 26, 46); g.lineTo(40 + s * 19, 44);
-        g.moveTo(40 + s * 10, 12.5); g.lineTo(40 + s * 12, 18);
-    }
-    g.stroke();
-    // 怒眼：杏仁形的黃眼、直立的瞳孔，眉骨往中間壓
-    g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE;
-    for (const s of [-1, 1]) {
-        g.fillStyle = '#FFEE58';
-        g.beginPath(); g.moveTo(40 + s * 19, 31); g.quadraticCurveTo(40 + s * 13, 27, 40 + s * 6, 33); g.quadraticCurveTo(40 + s * 13, 36, 40 + s * 19, 31); g.closePath(); g.fill(); g.stroke();
-        g.fillStyle = SHAPE_OUTLINE;
-        g.beginPath(); g.ellipse(40 + s * 12, 32, 1.3, 2.6, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#FFFFFF';
-        g.beginPath(); g.arc(40 + s * 11.3, 31, 0.6, 0, Math.PI * 2); g.fill();
-    }
-    g.lineWidth = 3;
-    g.beginPath(); g.moveTo(21, 25); g.lineTo(35, 29.5); g.moveTo(59, 25); g.lineTo(45, 29.5); g.stroke();
-    // 張開的大嘴：深色口腔、舌頭、下巴白毛
-    g.lineWidth = 2.2;
-    g.fillStyle = '#3E2723';
-    g.beginPath(); g.moveTo(26, 52); g.quadraticCurveTo(40, 49, 54, 52); g.quadraticCurveTo(55, 70, 40, 74); g.quadraticCurveTo(25, 70, 26, 52); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#8D6E63';
-    g.beginPath(); g.ellipse(40, 67.5, 7.5, 4, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = TIGER_WHITE;
-    g.beginPath(); g.moveTo(31, 71); g.quadraticCurveTo(40, 80, 49, 71); g.quadraticCurveTo(40, 76, 31, 71); g.closePath(); g.fill(); g.stroke();
-    // 獠牙：上排兩根長的、下排兩根短的
-    g.lineWidth = 1.2;
-    for (const [bx, tip, top] of [[30.5, 62, 52], [49.5, 62, 52], [33, 65.5, 71.5], [47, 65.5, 71.5]]) {
-        g.beginPath(); g.moveTo(bx - 2.3, top); g.lineTo(bx, tip); g.lineTo(bx + 2.3, top); g.closePath(); g.fill(); g.stroke();
-    }
-    // 鼻吻：兩團白色的鬍鬚墊（先描框再填，中間不留線）、鬍鬚點、鼻頭
-    g.lineWidth = 2.2;
-    const pads = () => { for (const s of [-1, 1]) { g.beginPath(); g.ellipse(40 + s * 6.5, 49, 8.5, 6, s * 0.25, 0, Math.PI * 2); g.stroke(); } };
-    pads();
-    g.fillStyle = TIGER_WHITE;
-    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(40 + s * 6.5, 49, 8.5, 6, s * 0.25, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = SHAPE_OUTLINE;
-    for (const [dx, dy] of [[4, 48], [7.5, 50.5], [10, 47.5]]) for (const s of [-1, 1]) { g.beginPath(); g.arc(40 + s * dx, dy, 0.8, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = '#4E342E'; g.lineWidth = 1.4;
-    g.beginPath(); g.moveTo(34.5, 41); g.lineTo(45.5, 41); g.quadraticCurveTo(46, 43.5, 40, 46.5); g.quadraticCurveTo(34, 43.5, 34.5, 41); g.closePath(); g.fill(); g.stroke();
-    // 亮部
-    g.fillStyle = 'rgba(255,255,255,0.55)';
-    g.beginPath(); g.ellipse(28, 16, 5, 2.2, -0.5, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(38, 42, 2, 0.8, 0, 0, Math.PI * 2); g.fill();
-});
-// 吼聲推到牠那裡才震住（TIGER_ROAR_TIME 是第一道吼聲推到邊的時間）；虎頭比吼聲多留一下才散
-// 虎頭浮在武僧頭頂上方 TIGER_HEAD_LIFT（不蓋住身體），「虎嘯」兩個字再往上，不壓在虎頭上
-const TIGER_ROAR_COLOR = '#FFCC80', TIGER_ROAR_TIME = 0.5, TIGER_HEAD_TIME = 0.8, TIGER_HEAD_SIZE = 62, TIGER_ROAR_WAVES = 3, TIGER_ROAR_TEETH = 18;
-const TIGER_HEAD_LIFT = 44, TIGER_TEXT_LIFT = 96;
-class TigerRoarEffect extends TimedEffect {
-    constructor(pos, radius) { super({ x: pos.x, y: pos.y }, TIGER_HEAD_TIME); this.radius = radius; }
+// ---------- 易筋經：武僧頭上一卷經書從中間往兩邊展開（木軸、黃紙、直排的經文），一圈綠色的氣從外面收進身體 ----------
+// lift：經書浮在頭上連擊數字的上面，不蓋住數字
+const SUTRA_LOOK = { time: 0.9, open: 0.22, lift: 62, w: 46, h: 20, roller: 4, motes: 8, ring: 34, paper: '#FFF3C4', ink: '#6D4C41', wood: '#8D6E63', knob: '#FFCA28', glow: '#FFE082', heal: '#A5D6A7', textLift: 90 };
+class SutraEffect extends TimedEffect {
+    constructor(p) { super(p.pos, SUTRA_LOOK.time); this.p = p; this.rot = Math.random() * Math.PI; }
     draw(ctx) {
-        const el = this.duration - this.life, k = el / this.duration, { x, y } = this.pos;
+        const L = SUTRA_LOOK, el = this.duration - this.life, k = el / this.duration, x = this.p.pos.x, y = this.p.pos.y;
+        const open = Math.min(1, el / L.open), fade = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
         ctx.save();
-        ctx.lineJoin = 'miter';
-        for (let i = 0; i < TIGER_ROAR_WAVES; i++) {
-            const t = el / TIGER_ROAR_TIME - i * 0.22;
-            if (t <= 0 || t >= 1) continue;
-            const r = this.radius * t;
-            ctx.globalAlpha = 1 - t;
-            ctx.beginPath();
-            for (let j = 0; j < TIGER_ROAR_TEETH * 2; j++) {
-                const a = j / (TIGER_ROAR_TEETH * 2) * Math.PI * 2 + i * 0.4, rr = r * (j % 2 ? 0.88 : 1.04);
-                ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-            }
-            ctx.closePath();
-            for (const [col, lw] of [[SHAPE_OUTLINE, 6.5 - i], [TIGER_ROAR_COLOR, 3.5 - i * 0.6]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); }
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        // 綠色的氣：一圈光點從外往身上收
+        ctx.globalAlpha = fade;
+        for (let i = 0; i < L.motes; i++) {
+            const a = this.rot + i / L.motes * Math.PI * 2 + k * 2, r = L.ring * (1 - k);
+            ctx.fillStyle = L.heal; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y - 8 + Math.sin(a) * r * 0.6, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
-        // 虎頭：彈出來（略衝過頭再縮回），吼的時候慢慢變大、最後淡掉
-        const pop = Math.min(1, el / 0.16), back = 1 + 2.7 * (pop - 1) ** 3 + 1.7 * (pop - 1) ** 2;
-        const s = TIGER_HEAD_SIZE * (0.45 + 0.55 * back + 0.15 * k), hy = y - TIGER_HEAD_LIFT * (0.7 + 0.3 * pop);
-        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5) * 0.6;
-        ctx.drawImage(getGlowSprite(TIGER_ROAR_COLOR), x - s, hy - s, s * 2, s * 2);
-        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5) * 0.95;
-        ctx.drawImage(tigerHeadSprite(), x - s / 2, hy - s / 2, s, s);
+        // 經書：先亮一圈金光，紙從中間往兩邊拉開
+        const cy = y - L.lift, half = (L.w / 2) * open, hh = L.h / 2;
+        ctx.globalAlpha = fade * 0.55;
+        const g = L.w * 1.4; ctx.drawImage(getGlowSprite(L.glow), x - g / 2, cy - g / 2, g, g);
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = L.paper; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.rect(x - half, cy - hh, half * 2, hh * 2); ctx.fill(); ctx.stroke();
+        // 直排的經文：每一行幾小段墨線，紙拉開到哪就露到哪
+        ctx.strokeStyle = L.ink; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let c = -2; c <= 2; c++) {
+            const cx = x + c * 7.5;
+            if (Math.abs(cx - x) > half - 4) continue;
+            for (let r = 0; r < 3; r++) { const ty = cy - hh + 4 + r * 4.6; ctx.moveTo(cx, ty); ctx.lineTo(cx, ty + 2.6); }
+        }
+        ctx.stroke();
+        // 兩根木軸，軸頭是金色的
+        for (const s of [-1, 1]) {
+            const rx = x + s * (half + L.roller / 2);
+            ctx.fillStyle = L.wood; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.rect(rx - L.roller / 2, cy - hh - 3, L.roller, hh * 2 + 6); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = L.knob;
+            for (const e of [-1, 1]) { ctx.beginPath(); ctx.arc(rx, cy + e * (hh + 4), 2.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        }
         ctx.restore();
     }
 }
 
+// ---------- 氣功的形：一隻青色的大手掌
 // ---------- 氣功的形：一隻青色的大手掌、祥雲捲 ----------
 // 掌的貼圖：張開的手掌（指尖朝右、掌心朝畫面），掌紋、指節、亮部。氣功波、出掌、爆勁的掌印都是它。
 // 單位：掌心在原點，含拇指橫跨 span 個單位（畫的時候拿來換算大小）
