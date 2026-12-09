@@ -831,20 +831,17 @@ export const ICON_BODIES = {
     qiCount: `${[[16, 44], [42, 50]].map(([x, y]) => `<circle cx="${x + 1}" cy="${y - 27}" r="8.5" fill="#80deea"/><circle cx="${x + 1}" cy="${y - 27}" r="4" fill="#e0f7fa" stroke="none"/><path d="M${x - 9} ${y - 36} C${x - 4} ${y - 42} ${x + 6} ${y - 42} ${x + 11} ${y - 36}" stroke="#80deea" stroke-width="2.2"/><g transform="translate(${x} ${y})"><path d="M-8 10 L-8 -10 C-8 -12.5 -4.5 -12.5 -4.5 -10 L-4.5 -3 L-3.5 -13 C-3.5 -15.5 0 -15.5 0 -13 L0 -3 L1 -12 C1 -14.5 4.5 -14.5 4.5 -12 L4.5 -2 L5.5 -8 C5.5 -10.5 9 -10.5 9 -8 L9 4 C9 10 5 14 0 14 C-5 14 -8 12 -8 10 Z" fill="#ffcc80" stroke-width="2.4"/><path d="M-8 3 L-13 -2 C-14.5 -4 -12 -6 -10.5 -4.5 L-8 -2" fill="#ffcc80" stroke-width="2.2"/></g>`).join('')}`,
     // 蓄勁：腳下那面八卦，外環多亮出一截（多蓄一秒）
     zenCharge: bagua(30, 32, 0.85) + duoStroke('M30 4 A28 28 0 0 1 58 32', '#ffffff', 3.5) + duoStroke('M56 46 L56 60 M50 52 L56 46 L62 52', '#ffd54f', 2.6),
-    // 吐納：右邊一道氣功掌打中兩隻怪（冒打擊星），左邊的武僧吸一口氣 —— 三股綠色的氣捲成漩渦收進胸口，胸口一團綠光
-    qiBreath: qiPalm(48, 46, 0.4, 0) + foe(58, 36, 0.3) + foe(58, 57, 0.3)
-        + `<path d="${starPath(53, 40, 5, 2, 6)}" fill="#fff59d" stroke-width="1.6"/><path d="${starPath(53, 53, 5, 2, 6)}" fill="#fff59d" stroke-width="1.6"/>`
-        // 每股氣只畫外面那段（捲到身體邊就被武僧蓋住），看得到武僧本人
-        + [0, 1, 2].map(i => {
-            const cx = 20, cy = 40, R = 21, a0 = i * Math.PI * 2 / 3 - Math.PI / 2;
-            const d = Array.from({ length: 9 }, (_, s) => {
-                const t = s / 8 * 0.65, a = a0 + t * Math.PI * 1.3, r = R * (1 - t) + 2;
-                return `${s ? 'L' : 'M'}${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
-            }).join(' ');
-            return duoStroke(d, '#a5d6a7', 3.4) + `<path d="${d}" stroke="#f1f8e9" stroke-width="1.2"/>`;
-        }).join('')
-        + monkAt(20, 46, 1)
-        + `<circle cx="20" cy="42" r="4.2" fill="#c5e1a5" stroke-width="1.8"/>` + shine(19, 40.6, 1.3, 2),
+    // 吐納：武僧的側臉特寫（光頭、閉眼），右上一股綠色的氣捲成漩渦吸進鼻子，嘴前吐出兩道青色的氣往右下轟出去
+    qiBreath: `<path d="M4 62 C4 50 12 45 22 45 L36 45 C44 45 48 52 48 62 Z" fill="#ffa726"/>`
+        + `<path d="M18 46 L18 39 L32 39 L32 46" fill="#ffcc80" stroke-width="2.5"/>`
+        + `<path d="M24 41 C12 41 7 32 7 24 C7 13 15 7 25 7 C35 7 41 13 41 21 L41 24 L45 30 L41 31 L41 34 L39 35 L40 37 C38 41 32 42 24 41 Z" fill="#ffcc80"/>`
+        + `<path d="M19 23 C17 26 17 29 20 30" fill="#ffb74d" stroke-width="2"/>`
+        + `<path d="M29 22 C31 24 34 24 36 22" stroke-width="2.4"/><path d="M39 34 L35 34" stroke-width="2"/>`
+        + shine(20, 13, 6, 3)
+        + duoStroke('M50 5 C60 1 63 12 56 13 C50 14 50 7 56 8 M56 13 C55 20 51 25 46 28', '#a5d6a7', 3.6)
+        + `<path d="M56 13 C55 20 51 25 46 28" stroke="#f1f8e9" stroke-width="1.2"/>`
+        + duoStroke('M42 36 C50 36 53 41 61 39 M42 38 C49 43 50 51 58 54', '#80deea', 3.2)
+        + `<path d="M42 36 C50 36 53 41 61 39" stroke="#e0f7fa" stroke-width="1.1"/>`,
     // 傳說
     thirteenMonks: `${[[10, 40], [22, 34], [34, 40], [46, 34], [56, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y - 10}" r="4.5" fill="#ffcc80" stroke-width="2"/><path d="M${x - 5} ${y + 10} L${x - 5} ${y} C${x - 5} ${y - 4} ${x + 5} ${y - 4} ${x + 5} ${y} L${x + 5} ${y + 10} Z" fill="#ffa726" stroke-width="2"/>`).join('')}
         <path d="M4 54 L60 46" stroke-width="4"/><path d="M4 54 L60 46" stroke="#8d6e63" stroke-width="2"/>`,
