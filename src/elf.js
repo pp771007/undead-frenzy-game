@@ -482,9 +482,8 @@ class Arrow extends TimedEffect {
         }
         const step = ELF.bow.speed * dt;
         this.pos.x += this.dir.x * step; this.pos.y += this.dir.y * step;
-        const rSq = ARROW_HIT_R * ARROW_HIT_R;
         monsterGrid.forEachTouching(this.pos, ARROW_HIT_R, m => {
-            if (!this.isAlive || !m.isAlive || this.hit.has(m) || distanceSq(m.pos, this.pos) > rSq + m.radius * m.radius) return;
+            if (!this.isAlive || !m.isAlive || this.hit.has(m) || distanceSq(m.pos, this.pos) > (ARROW_HIT_R + m.radius) ** 2) return;
             this.hit.add(m);
             this.strike(m);
             if (this.pierce-- <= 0) this.isAlive = false;
