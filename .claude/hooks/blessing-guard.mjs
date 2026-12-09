@@ -6,6 +6,8 @@
 //   2. 新增或拿掉一張卡（換卡）之前，這場對話開始之後要跑完過 damage-source <職業> <那一派>
 //   3. git commit 時，這次要收的每張改動的卡，要在那個檔最後一次存檔之後再跑完一次 blessing-check（對的是定稿的卡面），
 //      commit 訊息（-m、heredoc、-F 檔）要寫到每一張的代號
+//   4. 用 tools/bal.sh 量某一派（條件 m<局外>:<流派>）之前，這場對話開始之後要跑完過 death-probe <職業> <那一派>：
+//      一派輸得多時先看清楚怎麼死的（卡太弱、挨打、機器人走錯）再決定動哪裡，不看就調數字、改卡的那幾輪全白量
 // 「跑完過」看兩支工具成功跑完時留下的戳記檔（.scratch/blessing-check/、.scratch/damage/ 的 done_*）的時間，
 // 不看指令怎麼寫（輸出導到哪、後面接什麼指令、結束碼是誰的都不影響）。
 // 改檔的三種路都看：Edit（檔案是 CRLF 時照 Edit 工具的做法把換行對齊再比）、Write、cut-block（讀修改檔，照它的規則模擬套用）。
@@ -15,6 +17,7 @@
 //   - git apply / git checkout 別的版本、自己寫腳本改檔；git commit <路徑>（直接 commit 某個檔）算不出要收哪些檔
 //   - 看的是「有沒有跑完、訊息有沒有寫到卡名」，看不出跑完有沒有逐條對、結論寫得對不對
 //   - 專案層的 hook：只在這個專案開的 session 有效
+//   - 第 4 條只認指令裡直接寫的 tools/bal.sh；包在別的腳本裡跑（全職業驗收批 all_wt.sh）不看 —— 驗收批本來就不是在調一派
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, basename } from 'node:path';
@@ -30,6 +33,7 @@ const APPROVED = '#user-approved';
 // 兩支工具成功跑完時寫的戳記（檔名格式寫在 tools/blessing-check.mjs、tools/damage-source.mjs 的結尾）
 const CHECK_STAMPS = join(ROOT, '.scratch', 'blessing-check');
 const DAMAGE_STAMPS = join(ROOT, '.scratch', 'damage');
+const DEATH_STAMPS = join(ROOT, '.scratch', 'death');
 
 const norm = p => String(p || '').replace(/\\/g, '/').replace(/^\/([a-z])\//i, '$1:/').toLowerCase();
 const SRC_DIR = norm(join(ROOT, 'src')) + '/';
@@ -163,11 +167,23 @@ if (tool === 'Edit' && isSrc(ti.file_path) && existsSync(ti.file_path)) {
 const GIT = String.raw`git\b(?:\s+-[Cc](?:\s+\S+)?)*\s+`;
 const isCommit = new RegExp(String.raw`(^|[;&|({]|\bthen|\bdo)\s*${GIT}commit\b`, 'm').test(bare);
 const diffs = edits.map(e => ({ ...e, d: cardDiff(e.before, e.after) })).filter(e => e.d.added.length || e.d.removed.length || e.d.changed.length);
-if (!diffs.length && !isCommit) process.exit(0);
+const balRun = /\btools\/bal\.sh\b/.test(bare);
+if (!diffs.length && !isCommit && !balRun) process.exit(0);
 relevant = true;
 
 // 這場對話從什麼時候開始：對話紀錄檔建立的時間。之前的對話跑過的不算
 const since = transcript_path && existsSync(transcript_path) ? statSync(transcript_path).birthtimeMs : 0;
+
+// ---- 4：量一派之前 ----
+if (balRun) {
+    const cls = /\bCLS=(\w+)/.exec(bare)?.[1];
+    const schools = [...new Set([...bare.matchAll(/\bm(?:max|\d+):(\w+)/g)].map(m => m[1]))];
+    for (const s of cls ? schools : []) {
+        if (mtime(join(DEATH_STAMPS, `done_${cls}_${s}`)) < since)
+            await block(`這次要量「${cls} ${s}」，但這場對話還沒看過這一派是怎麼死的。先跑：\n  SEEDOFF=<這批的種子> node tools/death-probe.mjs ${cls} ${s}\n看輸的那幾局倒下前每一秒（被誰打、身邊幾隻、在不在走、有沒有回血），分清是卡、數值還是機器人，再決定量什麼（記憶 balance-method「一派輸得多，第一步一律跑死法探針」）。`, `bal ${cls} ${s} without death-probe`);
+    }
+}
+if (!diffs.length && !isCommit) process.exit(0);
 const checkedAt = c => Math.max(mtime(join(CHECK_STAMPS, c.id)), mtime(join(CHECK_STAMPS, `school_${c.school}`)));
 
 // ---- 1、2：動手改卡之前 ----
