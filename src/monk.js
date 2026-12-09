@@ -126,8 +126,9 @@ const DIAMOND = { time: 3, heal: 0.5, gold: '#FFD54F' };
 // 雙流派「金鐘氣場」：衝撞撞開怪時轟出的小氣功波（寬度、傷害是一般波的幾倍），最快每 every 秒一道
 const BELL_QI = { width: 0.6, power: 0.6, every: 0.6 };
 // 震腳：每走 step 重重踏一腳，身邊 r 內每一隻挨主角一拳的 per 倍（每張多 per 倍）。換掉「硬功」（衝撞、借力、羅漢陣傷害 +%）
-// r：塵土環推到的寬度（左右半徑；上下是 r × STOMP_FLAT，地上壓扁的橢圓），怪的中心在橢圓裡才挨
-const STOMP = { step: 70, per: 2, r: 70, time: 0.5 };
+// r：塵土環推到的半徑（腳下為圓心的正圓），怪的中心在圈裡才挨。
+// 環畫成正圓不壓扁：壓成 ×0.45 的橢圓、照橢圓打時同種子硬功 10/16 → 4/16（上下兩側貼著的怪都踩不到，前期清不掉史萊姆）
+const STOMP = { step: 70, per: 2, r: 66, time: 0.5 };
 
 // ---- 氣功：站著不動 delay 秒後開始蓄氣（最多 max 秒），一走動就轟出去；蓄不到 min 秒不放 ----
 const CHARGE = { delay: 0.2, max: 1.5, min: 0.3 };
@@ -729,7 +730,7 @@ function updateStomp(p) {
     k.stompDist = 0;
     const r = STOMP.r, dmg = fistDamage() * comboMult() * blessVal('stomp');
     const feet = { x: p.pos.x, y: p.pos.y + STOMP_FEET };
-    monsterGrid.forEachInEllipse(feet, r, r * STOMP_FLAT, m => {
+    monsterGrid.forEachInRadius(feet, r, m => {
         if (!m.isAlive || m.stealthed) return;
         m.takeDamage(dmg);
         addCombo(1);
@@ -1122,10 +1123,10 @@ class StompEffect extends TimedEffect {
         ctx.fillStyle = STOMP_PRINT; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(-7, -3.5); ctx.lineTo(3, -4); ctx.bezierCurveTo(9, -4, 10, -1, 10, 0.5); ctx.bezierCurveTo(10, 2.5, 8, 4, 3, 4); ctx.lineTo(-7, 3.5); ctx.bezierCurveTo(-10, 3, -10, -3, -7, -3.5); ctx.fill(); ctx.stroke();
         ctx.restore();
-        // 塵土環：壓扁的橢圓往外推，越推越淡
+        // 塵土環：一圈往外推到 R（就是踩得到的範圍），越推越淡
         ctx.globalAlpha = (1 - t) * 0.9;
         ctx.save();
-        ctx.translate(x, y); ctx.scale(1, STOMP_FLAT);
+        ctx.translate(x, y);
         for (const [c, lw] of [[SHAPE_OUTLINE, 9 * (1 - t) + 3], [STOMP_DUST, 6 * (1 - t) + 1.5]]) {
             ctx.strokeStyle = c; ctx.lineWidth = lw;
             ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
@@ -1135,7 +1136,7 @@ class StompEffect extends TimedEffect {
         ctx.globalAlpha = 1 - t;
         ctx.fillStyle = SCHOOLS.hardstyle.color; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
         for (const o of this.rocks) {
-            const d = R * 0.85, rx = x + Math.cos(o.a) * d, ry = y + Math.sin(o.a) * d * STOMP_FLAT - Math.sin(t * Math.PI) * 14 * o.s, s = 3 * o.s;
+            const d = R * 0.85, rx = x + Math.cos(o.a) * d, ry = y + Math.sin(o.a) * d - Math.sin(t * Math.PI) * 14 * o.s, s = 3 * o.s;
             ctx.beginPath(); ctx.moveTo(rx - s, ry + s * 0.6); ctx.lineTo(rx - s * 0.2, ry - s); ctx.lineTo(rx + s, ry - s * 0.2); ctx.lineTo(rx + s * 0.4, ry + s); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
         ctx.restore();
