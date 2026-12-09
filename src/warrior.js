@@ -17,7 +17,7 @@ import { CONFIG, clearedText, stageOf } from './config.js';
 import { getSurvivedWaves } from './hud.js';
 import { FALL_SHOT, FallingShotEffect, afterDelay } from './skills.js';
 import { BossMonster, dangerExit } from './bosses.js';
-import { DOT_TICK, Monster, afflictMonster } from './monsters.js';
+import { DOT_TICK, afflictMonster } from './monsters.js';
 import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { STRAGGLER_SEARCH_RADIUS, SUMMON_TELEPORT_DIST, SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -210,6 +210,10 @@ const SPEAR_PIERCE_RADIUS = 28;
 const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 0.6 };
 // 格擋：第一層每 base 秒擋一次，之後每層快 per 秒
 const BLOCK = { base: 4, per: 1 };
+// 擲盾：沒有怪在手邊（搆不到目標）的盾兵每 every 秒把盾擲向 range（每張多 rangePer）內最近的怪，飛到那裡再飛回盾兵手上；
+// 去程、回程碰到的怪各挨一次 盾兵攻擊 × share（比例固定、升級只加多遠，balance.md 第 4 條）。hit：轉著的盾（drawScutum × scale）的半徑，畫的就是打的
+const SHIELD_THROW = { every: 3, range: 150, rangePer: 40, share: 1.2, speed: 460, scale: 1.1, hit: 12, spin: 14, trail: 6, trailAlpha: 0.3 };
+function shieldThrowRange() { return SHIELD_THROW.range + SHIELD_THROW.rangePer * Math.max(0, bl('shieldThrow') - 1); }
 // 盾刃：盾兵每一下之後順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪，含打中的那隻（各吃那一下的 share）
 // share：橫掃到的每一隻（含打中的那隻，單挑首領時才不是空卡）吃那一下的幾成
 // 盾刃：reach 是新月刃外弧的半徑（正圓、圓心比盾兵腳下高 lift），刃掃過的扇形碰到的怪都挨
@@ -304,7 +308,10 @@ Object.assign(BLESSINGS, {
     wallGuard: { school: 'shieldwall', name: '護主', max: 4, per: GUARD.everyPer, desc: b => bl('wallGuard') ? `每個盾兵擋的間隔少 ${b.per} 秒`
         : `身邊的盾兵每 ${GUARD.every} 秒衝到你面前擋下一擊`,
         totalDesc: () => `你身邊的盾兵替你擋下一擊，每個盾兵每 ${guardEvery()} 秒一次` },
-    wallSpikes: { school: 'shieldwall', name: '尖刺盾', max: 4, per: 0.25, desc: b => `盾兵把近戰傷害的 ${pct(b.per)} 反彈回去` },
+    // 龜甲陣圍一圈時怪只從一邊來，另一邊整排盾兵閒著（probe_unit：活 22～23 隻、閒 11～14 隻）：擲盾讓閒著的那排也出手，碰不到怪的才擲
+    shieldThrow: { school: 'shieldwall', name: '擲盾', max: 4, per: SHIELD_THROW.rangePer, desc: b => bl('shieldThrow') ? `擲得更遠（+${b.per}）`
+        : `閒著的盾兵擲盾，來回砸穿一路的怪（${pct(SHIELD_THROW.share)}）`,
+        totalDesc: () => `閒著的盾兵每 ${SHIELD_THROW.every} 秒擲盾，飛 ${shieldThrowRange()} 遠再飛回來` },
     shieldBash: { school: 'shieldwall', name: '盾擊', max: 5, per: BASH.everyStep, desc: b => bl('shieldBash') ? `盾擊更頻繁（間隔 -${pct(b.per)}）` : `盾兵每 ${BASH.every} 秒用盾撞暈面前的怪`,
         totalDesc: () => `盾兵每 ${roundTo1(bashEvery())} 秒用盾撞面前的怪` },
     ironWall: { school: 'shieldwall', name: '格擋', max: 3, per: BLOCK.per, desc: b => bl('ironWall') ? `格擋快 ${b.per} 秒` : `盾兵每 ${BLOCK.base} 秒格擋一次攻擊`,
@@ -495,11 +502,11 @@ CLASSES.warrior = {
 };
 
 // still：戰士這一格有沒有站著不動（龜甲陣）；moving：這一格有沒有在走（挺進、方陣突擊）；
-// shots：飛行中會貫穿的直線飛彈（反射的血彈、巨弩、怒射）；stunned：被盾擊暈住的怪
+// shots：飛行中會貫穿的直線飛彈（反射的血彈、巨弩、怒射）；flyShields：擲出去還沒飛回來的盾；stunned：被盾擊暈住的怪
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [] };
+        shots: [], flyShields: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [] };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -634,6 +641,7 @@ function warriorUpdate(dt) {
     if (bl('phalanxCharge') && !w.still) { w.assaultT -= dt; if (w.assaultT <= 0 && phalanxAssault(w)) w.assaultT = ASSAULT.every; }
     if (bl('ballista')) { w.ballistaT -= dt; if (w.ballistaT <= 0 && fireBallista(p, w)) w.ballistaT = BALLISTA.every; }
     updateShots(dt);
+    updateFlyShields(dt);
     updateTars(dt);
     updateBraces(dt);
     updateScars(dt, w);
@@ -850,6 +858,7 @@ class Soldier extends SummonUnit {
         this.resting = false;
         this.slot = { x, y };
         this.blockT = 0;
+        this.shieldThrowT = 0;
         // 盾擊、投槍的計時錯開：同一種兵不會整排同一格出手
         this.bashT = Math.random() * BASH.every;
         this.throwT = Math.random() * THROW.every;
@@ -908,6 +917,7 @@ class Soldier extends SummonUnit {
             this.target = m && m.isAlive && !m.stealthed ? m : null;
         }
         if (type === 'Shieldman' && bl('shieldBash') && !this.resting) this.tryBash(deltaTime);
+        if (type === 'Shieldman' && bl('shieldThrow') && !this.resting) this.tryShieldThrow(deltaTime);
         if (type === 'Spearman' && bl('spearThrow')) this.tryThrow(deltaTime);
         // 移動：近戰走到目標身邊，其他時候回自己的位置；離位置太遠加速歸隊，遠到出了畫面直接傳送
         let gx = this.slot.x, gy = this.slot.y;
@@ -981,6 +991,19 @@ class Soldier extends SummonUnit {
         const m = best, dmg = this.attack * THROW.mult, flight = Math.sqrt(bd) / THROW.speed;
         gameState.visualEffects.push(new ThrownSpearEffect(this.pos, m, flight));
         afterDelay(flight, () => { if (m.isAlive && this.isAlive) { m.takeDamage(dmg); this.onHit(m); } });
+    }
+    // 擲盾：手邊沒有搆得到的怪，就把盾擲向最近的怪（還沒飛回來不會再擲）
+    tryShieldThrow(dt) {
+        this.shieldThrowT -= dt;
+        if (this.shieldThrowT > 0 || this.shieldOut) return;
+        const t = this.target;
+        if (t && t.isAlive && distanceSq(this.pos, t.pos) <= (this.attackRange + t.radius) ** 2) return;
+        const m = monsterGrid.nearestShared(this.pos, shieldThrowRange());
+        if (!m || !m.isAlive || m.stealthed) return;
+        this.shieldThrowT = SHIELD_THROW.every;
+        this.shieldOut = true;
+        warState().flyShields.push({ x: this.pos.x, y: this.pos.y - 4, tx: m.pos.x, ty: m.pos.y, back: false, hit: new Set(), owner: this,
+            dmg: this.attack * SHIELD_THROW.share, spin: 0, trail: [] });
     }
     // 方陣突擊：往陣型面向衝一段，撞到的怪挨打、被撞飛（每隻只撞一次）
     startDash(fx, fy) { this.dash = { t: ASSAULT.time, vx: fx * ASSAULT.speed, vy: fy * ASSAULT.speed, hit: new Set() }; }
@@ -1111,11 +1134,6 @@ class Soldier extends SummonUnit {
         if (source && source.pos) {
             const w = warState(), p = gameState.player;
             if ((source.pos.x - p.pos.x) * w.fx + (source.pos.y - p.pos.y) * w.fy < 0) k *= WARRIOR.flankMult;
-            // 尖刺盾：近戰打到盾兵的反彈回去
-            if (shield && bl('wallSpikes') && source instanceof Monster && source.isAlive) {
-                source.takeDamage(amount * blessVal('wallSpikes'));
-                if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new SpikeEffect(this.pos, source.pos));
-            }
         }
         // 鷹旗：戰士身邊的士兵受致命傷時，每波撐住一次
         if (bl('aquila') && !this.aquilaUsed && this.currentHealth - amount * k <= 0 && distanceSq(this.pos, gameState.player.pos) <= AQUILA.radius * AQUILA.radius) {
@@ -1183,6 +1201,53 @@ function updateShots(dt) {
 }
 function drawShots() {
     for (const s of warState().shots) if (inView(s)) drawShaped(s.sprite, s.x, s.y, Math.atan2(s.dy, s.dx), 0);
+}
+// 擲出去的盾：飛到擲的那一點掉頭飛回盾兵（盾兵倒了就飛回擲出的地方消失），這一格飛過的那一段碰到身體的怪挨一次；
+// 去程、回程各記一份打過的（同一程同一隻只挨一次）
+function updateFlyShields(dt) {
+    const w = warState(), S = SHIELD_THROW;
+    for (const f of w.flyShields) {
+        const o = f.owner, gx = f.back ? (o.isAlive ? o.pos.x : f.tx) : f.tx, gy = f.back ? (o.isAlive ? o.pos.y - 4 : f.ty) : f.ty;
+        const dx = gx - f.x, dy = gy - f.y, d = Math.hypot(dx, dy) || 1, step = Math.min(d, S.speed * dt), ux = dx / d, uy = dy / d, x0 = f.x, y0 = f.y;
+        f.x += ux * step; f.y += uy * step; f.spin += S.spin * dt;
+        f.trail.push({ x: f.x, y: f.y }); if (f.trail.length > S.trail) f.trail.shift();
+        monsterGrid.forEachTouching({ x: (x0 + f.x) / 2, y: (y0 + f.y) / 2 }, step / 2 + S.hit, m => {
+            if (!m.isAlive || m.stealthed || f.hit.has(m)) return;
+            const px = m.pos.x - x0, py = m.pos.y - y0, k = Math.max(0, Math.min(step, px * ux + py * uy));
+            const ex = px - ux * k, ey = py - uy * k, r = S.hit + m.radius;
+            if (ex * ex + ey * ey > r * r) return;
+            f.hit.add(m);
+            m.takeDamage(f.dmg);
+            if (o.isAlive) o.onHit(m);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, STEEL_LIGHT, 5, 90, 0.25, 2);
+        });
+        if (step >= d - 0.01) {
+            if (!f.back) { f.back = true; f.hit = new Set(); }
+            else f.done = true;
+        }
+    }
+    for (const f of w.flyShields) if (f.done) f.owner.shieldOut = false;
+    w.flyShields = w.flyShields.filter(f => !f.done);
+}
+// 轉著飛的羅馬方盾（drawScutum），身後拖一道淡淡的鋼色風痕（寬度就是掃得到的寬度 hit × 2，留最近 trail 格）
+function drawFlyShields(ctx) {
+    const S = SHIELD_THROW;
+    for (const f of warState().flyShields) {
+        if (!inView(f)) continue;
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        if (f.trail.length > 1) {
+            ctx.globalAlpha = S.trailAlpha;
+            ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = S.hit * 2;
+            ctx.beginPath(); ctx.moveTo(f.trail[0].x, f.trail[0].y);
+            for (const q of f.trail) ctx.lineTo(q.x, q.y);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        }
+        ctx.translate(f.x, f.y); ctx.rotate(f.spin);
+        drawScutum(ctx, S.scale);
+        ctx.restore();
+    }
 }
 // 反射盾：被擋下的血彈掉頭，從盾面原路飛回去
 function reflectBolt(b, blocker) {
@@ -1418,10 +1483,10 @@ function drawWarriorHud(ctx, p) {
 function drawWarriorWorld(ctx) {
     const w = warState(), p = gameState.player;
     if (rareLv('shieldwall') >= 1 && w.still) drawTestudoRoof(ctx);
-    if (bl('wallSpikes')) drawShieldSpikes(ctx);
     drawDashingSpears(ctx);
     if (p && bl('ballista')) drawBallista(ctx, p, w);
     drawShots();
+    drawFlyShields(ctx);
     drawScars(ctx, w);
 }
 // 龜甲陣：每個圍在身邊的盾兵頭頂舉著一面盾（羅馬長方盾從斜上方看），往外傾，拼成一圈殼
@@ -1451,24 +1516,6 @@ function drawTestudoRoof(ctx) {
     ctx.restore();
 }
 // 尖刺盾：盾兵身前的盾面上長出一圈鐵刺（朝陣型面向）
-function drawShieldSpikes(ctx) {
-    const w = warState();
-    ctx.save();
-    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
-    for (const s of gameState.summons) {
-        if (!s.isAlive || !(s instanceof Shieldman) || !inView(s.pos)) continue;
-        const fx = s.target ? Math.sign(s.target.pos.x - s.pos.x) || 1 : (w.fx >= 0 ? 1 : -1);
-        const cx = s.pos.x + fx * s.radius * 0.9, cy = s.pos.y + 1;
-        for (let i = -1; i <= 1; i++) {
-            const by = cy + i * 6;
-            ctx.fillStyle = STEEL_MID;
-            ctx.beginPath(); ctx.moveTo(cx, by - 2.2); ctx.lineTo(cx + fx * 6.5, by); ctx.lineTo(cx, by + 2.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = STEEL_LIGHT;
-            ctx.beginPath(); ctx.moveTo(cx, by - 2.2); ctx.lineTo(cx + fx * 6.5, by); ctx.lineTo(cx, by); ctx.closePath(); ctx.fill();
-        }
-    }
-    ctx.restore();
-}
 // 方陣突擊中的長槍兵：長槍放平朝前，槍尖拖一道白光
 function drawDashingSpears(ctx) {
     for (const s of gameState.summons) {
@@ -2024,25 +2071,6 @@ class GuardEffect extends TimedEffect {
         ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 3 * (1 - k) + 1; ctx.stroke();
         ctx.translate(x, y);
         drawScutum(ctx, k < 0.2 ? 0.6 + 3 * k : 1.2 - 0.2 * Math.min(1, (k - 0.2) / 0.3));
-        ctx.restore();
-    }
-}
-// 尖刺盾反彈：盾面猛地刺出三根鐵刺扎向打它的那隻怪
-class SpikeEffect extends TimedEffect {
-    constructor(from, to) { super(from, 0.22); this.a = Math.atan2(to.y - from.y, to.x - from.x); }
-    draw(ctx) {
-        const k = 1 - this.life / this.duration, out = Math.sin(Math.min(1, k * 2) * Math.PI / 2) * (1 - Math.max(0, k - 0.5) * 2);
-        ctx.save();
-        ctx.translate(this.pos.x, this.pos.y);
-        ctx.rotate(this.a);
-        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
-        for (const o of [-6, 0, 6]) {
-            const L = (10 + (o === 0 ? 6 : 2)) * out;
-            ctx.fillStyle = STEEL_MID;
-            ctx.beginPath(); ctx.moveTo(8, o - 2.6); ctx.lineTo(8 + L, o); ctx.lineTo(8, o + 2.6); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = STEEL_LIGHT;
-            ctx.beginPath(); ctx.moveTo(8, o - 2.6); ctx.lineTo(8 + L, o); ctx.lineTo(8, o); ctx.closePath(); ctx.fill();
-        }
         ctx.restore();
     }
 }
