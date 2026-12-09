@@ -1370,7 +1370,7 @@ class SacredOak extends SummonUnit {
             const rSq = OAK_HEAL_RADIUS * OAK_HEAL_RADIUS;
             summonGrid.forEachInRadius(this.pos, OAK_HEAL_RADIUS, s => { if (s.isAlive && s instanceof Beast && distanceSq(s.pos, this.pos) <= rSq) s.currentHealth = Math.min(s.maxHealth, s.currentHealth + s.maxHealth * heal * dt); });
         }
-        if (bl('oakAcorn')) this.dropAcorns(dt);
+        this.dropAcorns(dt);
         if (bl('oakRoots')) this.grabAttackers(dt);
         if (!this.treant) { this.pos.x = this.anchor.x; this.pos.y = this.anchor.y; return; }
         // 樹人：在自己的根附近找怪打，追太遠就走回去
