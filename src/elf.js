@@ -203,7 +203,7 @@ Object.assign(BLESSINGS, {
     boomerArrow: { school: 'windrunner', name: '回旋箭', max: 4, per: BOOMER.outPer, desc: b => bl('boomerArrow') ? `回旋箭飛遠 ${b.per} 格` : `每跑 ${BOOMER.stride} 格射出回旋箭，去回各打 ${BOOMER.share} 倍`,
         totalDesc: () => `每跑 ${BOOMER.stride} 格射出回旋箭，飛出去 ${boomerOut()} 格再飛回來，來回各打 ${BOOMER.share} 倍` },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 4, per: 1,
-        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中的箭跳旁邊 ${THUNDER_ARROW.chains} 隻，沒有就劈回（${pct(THUNDER_ARROW.share)}）`,
+        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中的箭電到旁邊 ${THUNDER_ARROW.chains} 隻，沒有就劈回（${pct(THUNDER_ARROW.share)}）`,
         totalDesc: () => `雷跳 ${thunderChains()} 隻（${pct(THUNDER_ARROW.share)} 傷害），旁邊沒有別隻就劈回目標一次` },
     // 風痕：跑出來的一條傷害帶，跑得越多割到越多（風行＝一直跑）
     windTrail: { school: 'windrunner', name: '風痕', max: 4, per: WIND_TRAIL.per, desc: b => bl('windTrail') ? `風痕多留 ${b.per} 秒` : `你跑過的地上留下一道風痕 ${WIND_TRAIL.time} 秒，碰到的怪被風割傷`,
