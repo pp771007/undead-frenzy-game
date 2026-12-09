@@ -322,9 +322,11 @@ export const ICON_BODIES = {
         + arrow(3, 6, 18, 47, STEEL, '#90caf9', 0.9)
         + duoStroke('M10 44 L6 39 M24 43 L28 38', '#8d6e63', 2.2)
         + `<path d="M6 32 Q4 36 6 38 Q8 36 6 32 Z M27 30 Q25 34 27 36 Q29 34 27 30 Z" fill="#3e2a1c" stroke-width="1.6"/>`,
-    // 護衛射擊：弩箭射中撲向戰士的小怪，戰士頭盔旁冒出綠色的回血
-    guardShot: legionHelmAt(20, 42, 0.95) + foe(46, 36, 0.48) + arrow(22, 6, 44, 30, STEEL, '#90caf9', 0.9)
-        + `<path d="${starPath(44, 31, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>` + duoStroke('M48 54 L60 54 M54 48 L54 60', '#81c784', 3.5),
+    // 游擊：左下一路往後退的靴印（走動），中間一把弩往右上射出一支箭打中小怪，左上冒出綠色的回血十字
+    skirmish: [[10, 58, -20], [22, 50, -20], [12, 42, -20]].map(([x, y, r]) => `<g transform="rotate(${r} ${x} ${y})"><ellipse cx="${x}" cy="${y - 2}" rx="3.6" ry="5" fill="#a1887f" stroke-width="1.8"/><ellipse cx="${x}" cy="${y + 5}" rx="2.8" ry="2.4" fill="#a1887f" stroke-width="1.8"/></g>`).join('')
+        + crossbow(36, 44, -35, 0.7) + arrow(40, 34, 52, 22, STEEL, '#90caf9', 0.8)
+        + foe(56, 12, 0.34) + `<path d="${starPath(52, 18, 5, 2, 5)}" fill="#fff59d" stroke-width="1.5"/>`
+        + duoStroke('M8 14 L24 14 M16 6 L16 22', '#81c784', 4),
     // 爆裂箭：左下一把弩，射出的箭在右上一隻怪身上炸開一團橘黃的火焰尖角，木屑往外飛
     blastBolt: crossbow(14, 52, -40, 0.75) + arrow(22, 42, 38, 28, STEEL, '#90caf9', 0.8)
         + foe(46, 22, 0.42)
