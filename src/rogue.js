@@ -634,17 +634,17 @@ const trailHits = new Map();
 function trailPoisonTick() {
     const r = rogueState();
     if (!r.trail.length && !r.pools.length) return;
-    const W = TRAIL.width, P = VENOM_POOL.r;
+    const P = VENOM_POOL.r;
     trailHits.clear();
     for (const o of r.pools) monsterGrid.forEachTouching(o, P, m => {
-        if (!m.isAlive || distanceSq(m.pos, o) > (P + m.radius * 0.5) ** 2) return;
+        if (!m.isAlive || distanceSq(m.pos, o) > (P + m.radius) ** 2) return;
         if (!trailHits.get(m)) trailHits.set(m, 1);
     });
     for (let i = 0; i < r.trail.length; i += 2) {
-        const pt = r.trail[i];
-        monsterGrid.forEachTouching(pt, W, m => {
+        const pt = r.trail[i], half = trailHalf(pt.lv);
+        monsterGrid.forEachTouching(pt, half, m => {
             if (!m.isAlive) return;
-            const rr = W + m.radius;
+            const rr = half + m.radius;
             if (distanceSq(m.pos, pt) > rr * rr) return;
             if ((trailHits.get(m) || 0) < pt.lv) trailHits.set(m, pt.lv);
         });
@@ -820,7 +820,7 @@ function bladeCut(p, r) {
     let hits = 0;
     monsterGrid.forEachTouching(p.pos, R, m => {
         if (!m.isAlive || m.stealthed) return;
-        const rr = R + m.radius * 0.5;
+        const rr = R + m.radius;
         if (distanceSq(m.pos, p.pos) > rr * rr) return;
         hits++;
         m.takeDamage(base * (1 + per * (m.scar || 0)) * hitMult(m));
@@ -859,7 +859,7 @@ function echoCut(r) {
     const dmg = bladeDamage() * BLADE_ECHO.share, per = scarPer();
     for (const o of r.echoes) monsterGrid.forEachTouching(o, o.R, m => {
         if (!m.isAlive || m.stealthed) return;
-        const rr = o.R + m.radius * 0.5;
+        const rr = o.R + m.radius;
         if (distanceSq(m.pos, o) > rr * rr) return;
         m.takeDamage(dmg * (1 + per * (m.scar || 0)) * hitMult(m));
         if (inView(m.pos) && Math.random() < 0.3) r.cuts.push({ m, a: Math.random() * Math.PI, life: BLADE_CUT_LIFE });
@@ -1243,13 +1243,17 @@ function chainCut(p, h, L) {
 }
 // 鏈子掃到的怪：每一格都看誰碰到鏈子，碰到就割（h.cutAt 記這條鏈下次能再割牠的時間）。
 // 每 tick 秒才看一次的話，鏈子掃得快時（跑動中、流星錘一秒轉大半圈）怪在兩次之間穿過去，整下沒割到
+// 掃鏈：照畫出來的那條垂著的鏈子（手到鐮刀、垂 CHAIN_SAG × 鬆的程度）切成幾段，碰到任一段的怪挨一下
+const CHAIN_HIT_SEGS = 6;
 function chainSweep(p, h, L) {
-    const m = h.m, dmg = chainDamage() * chainPull(p, m, L), trip = blessVal('chainTrip');
-    const x0 = p.pos.x, y0 = p.pos.y - 6, dx = m.pos.x - x0, dy = m.pos.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, W = KUSARI.width;
-    monsterGrid.forEachTouching({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + W, o => {
+    const m = h.m, pull = chainPull(p, m, L), dmg = chainDamage() * pull, trip = blessVal('chainTrip'), W = KUSARI.width;
+    const x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y, sag = CHAIN_SAG * (1 - pull);
+    const at = chainCurve(x0, y0, h.x, h.y, sag), pts = Array.from({ length: CHAIN_HIT_SEGS + 1 }, (_, i) => at(i / CHAIN_HIT_SEGS));
+    monsterGrid.forEachTouching(at(0.5), Math.hypot(h.x - x0, h.y - y0) / 2 + sag + W, o => {
         if (!o.isAlive || o === m || o.stealthed) return;
-        const rx = o.pos.x - x0, ry = o.pos.y - y0, along = rx * ux + ry * uy;
-        if (along < 0 || along > d || Math.abs(rx * uy - ry * ux) > W + o.radius) return;
+        let near = Infinity;
+        for (let i = 1; i < pts.length; i++) near = Math.min(near, segmentDistSq(o.pos, pts[i - 1], pts[i]));
+        if (near > (W + o.radius) ** 2) return;
         if (trip) tripFoe(o, trip);
         if (h.cutAt.get(o) > worldTime) return;
         h.cutAt.set(o, worldTime + KUSARI.tick);
@@ -1269,7 +1273,7 @@ function tripFoe(o, amount) {
 // 抖鏈：波走到哪割到哪（照離手多遠延後），鏈子兩邊的怪各往自己那一邊彈開
 function chainWave(p, h, L) {
     const m = h.m, W = CHAIN_WAVE, dmg = chainDamage() * chainPull(p, m, L) * blessVal('chainWave');
-    const x0 = p.pos.x, y0 = p.pos.y - 6, dx = m.pos.x - x0, dy = m.pos.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, R = KUSARI.width;
+    const x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y, dx = h.x - x0, dy = h.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, R = KUSARI.width;
     monsterGrid.forEachTouching({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + R, o => {
         if (!o.isAlive || o === m || o.stealthed) return;
         const rx = o.pos.x - x0, ry = o.pos.y - y0, along = rx * ux + ry * uy, side = rx * uy - ry * ux;
@@ -1501,7 +1505,7 @@ class ReaperSpinEffect extends TimedEffect {
 class ChainWaveEffect extends TimedEffect {
     constructor(p, h, travel) { super(p.pos, travel); this.p = p; this.h = h; }
     draw(ctx) {
-        const W = CHAIN_WAVE, x0 = this.p.pos.x + 8, y0 = this.p.pos.y - 6, dx = this.h.x - x0, dy = this.h.y - y0, d = Math.hypot(dx, dy) || 1;
+        const W = CHAIN_WAVE, x0 = this.p.pos.x + CHAIN_HAND.x, y0 = this.p.pos.y + CHAIN_HAND.y, dx = this.h.x - x0, dy = this.h.y - y0, d = Math.hypot(dx, dy) || 1;
         const ux = dx / d, uy = dy / d, nx = -uy, ny = ux, s = (1 - this.life / this.duration) * d, N = 12;
         const side = o => {
             const pts = [];
@@ -1676,7 +1680,9 @@ function drawDartFan(ctx, p, r) {
 }
 // 毒跡：一條深綠描邊、亮綠芯的毒液帶，越舊越淡；繞回去疊深的那段更粗、顏色更濃。上面冒幾顆毒泡
 const TRAIL_BUBBLE_EVERY = 4;
-const TRAIL_LV_WIDTH = [0, 1, 1.4, 1.8];
+// 毒跡的半寬（畫的外緣就是碰得到的範圍）：第 1 層 TRAIL.width，疊深一層粗一截；TRAIL_CORE 是亮綠芯占的寬度
+const TRAIL_LV_WIDTH = [0, 1, 1.4, 1.8], TRAIL_CORE = 0.37;
+function trailHalf(lv) { return TRAIL.width * TRAIL_LV_WIDTH[lv]; }
 const TRAIL_LV_CORE = [null, 'rgba(156, 204, 101, ', 'rgba(118, 255, 3, ', 'rgba(204, 255, 144, '];
 function drawTrail(ctx) {
     const r = rogueState(), T = r.trail, life = trailLife();
@@ -1688,7 +1694,7 @@ function drawTrail(ctx) {
             const a = T[i - 1], b = T[i];
             if (Math.hypot(b.x - a.x, b.y - a.y) > TRAIL.gap * 3) continue;
             const fade = Math.max(0, 1 - (worldTime - b.t) / life), lv = b.lv;
-            ctx.lineWidth = TRAIL.width * (pass ? 0.55 : 1.5) * TRAIL_LV_WIDTH[lv];
+            ctx.lineWidth = trailHalf(lv) * 2 * (pass ? TRAIL_CORE : 1);
             ctx.strokeStyle = pass ? TRAIL_LV_CORE[lv] + (0.35 * fade * (0.8 + 0.2 * lv)).toFixed(3) + ')' : 'rgba(27, 94, 32, ' + (0.45 * fade * (0.8 + 0.2 * lv)).toFixed(3) + ')';
             ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         }
@@ -1707,12 +1713,13 @@ function drawVenomPools(ctx) {
     const P = VENOM_POOL;
     for (const o of rogueState().pools) {
         if (!inView(o)) continue;
+        // 畫成正圓的一灘（不壓扁）：外緣就是碰得到的範圍 P.r
         const age = o.life - o.t, grow = Math.min(1, age / P.rise), R = P.r * (0.3 + 0.7 * grow);
         const blob = (s) => {
             ctx.beginPath();
             for (let i = 0; i <= POOL_LOBES * 2; i++) {
                 const a = i / (POOL_LOBES * 2) * Math.PI * 2, k = s * (1 + 0.14 * Math.sin(a * 3 + o.seed) + 0.08 * Math.sin(a * 5 + o.seed * 2));
-                const x = o.x + Math.cos(a) * R * k, y = o.y + Math.sin(a) * R * k * 0.55;
+                const x = o.x + Math.cos(a) * R * k, y = o.y + Math.sin(a) * R * k;
                 if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
             }
             ctx.closePath();
@@ -1724,7 +1731,7 @@ function drawVenomPools(ctx) {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.ellipse(o.x - R * 0.3, o.y - R * 0.18, R * 0.3, R * 0.1, -0.2, Math.PI * 1.1, Math.PI * 1.8); ctx.stroke();
         for (let i = 0; i < POOL_BUBBLES; i++) {
-            const ph = (worldTime * 1.1 + i / POOL_BUBBLES + o.seed) % 1, bx = o.x + Math.cos(o.seed + i * 2.1) * R * 0.5, by = o.y + Math.sin(o.seed + i * 2.1) * R * 0.25;
+            const ph = (worldTime * 1.1 + i / POOL_BUBBLES + o.seed) % 1, bx = o.x + Math.cos(o.seed + i * 2.1) * R * 0.5, by = o.y + Math.sin(o.seed + i * 2.1) * R * 0.5;
             ctx.lineWidth = 1.2; ctx.strokeStyle = POISON_BUBBLE_EDGE;
             if (ph < 0.8) { ctx.fillStyle = POISON_BUBBLE; ctx.beginPath(); ctx.arc(bx, by, 1.5 + ph * 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
             else { ctx.strokeStyle = POISON_BUBBLE; ctx.beginPath(); ctx.arc(bx, by, 5 + (ph - 0.8) * 25, 0, Math.PI * 2); ctx.stroke(); }
@@ -1884,11 +1891,20 @@ function drawCut(ctx, c) {
 }
 // 鐵鏈：一節節橢圓環，平放的和側立的輪流（側立的畫成一條短粗線），沿著一條往下垂的弧線排；sag 是垂多深
 const LINK = { gap: 9, rx: 5, ry: 2.8 };
+// 鐵鏈的形狀：手到鐮刀一條往下垂 sag 的二次曲線（畫法和掃鏈的判定共用）
+function chainCurve(x0, y0, x1, y1, sag) {
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + sag;
+    return t => ({ x: (1 - t) ** 2 * x0 + 2 * (1 - t) * t * mx + t * t * x1, y: (1 - t) ** 2 * y0 + 2 * (1 - t) * t * my + t * t * y1 });
+}
+function segmentDistSq(q, a, b) {
+    const vx = b.x - a.x, vy = b.y - a.y, len = vx * vx + vy * vy;
+    const t = len ? Math.max(0, Math.min(1, ((q.x - a.x) * vx + (q.y - a.y) * vy) / len)) : 0;
+    return (q.x - a.x - vx * t) ** 2 + (q.y - a.y - vy * t) ** 2;
+}
 function drawChain(ctx, x0, y0, x1, y1, sag, glow = 0) {
     const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
     if (d < 4) return;
-    const n = Math.max(2, Math.floor(d / LINK.gap)), mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + sag;
-    const at = t => ({ x: (1 - t) ** 2 * x0 + 2 * (1 - t) * t * mx + t * t * x1, y: (1 - t) ** 2 * y0 + 2 * (1 - t) * t * my + t * t * y1 });
+    const n = Math.max(2, Math.floor(d / LINK.gap)), mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + sag, at = chainCurve(x0, y0, x1, y1, sag);
     ctx.save();
     if (glow > 0) {
         ctx.globalAlpha = 0.35 * glow;
@@ -1929,10 +1945,10 @@ function drawChainRing(ctx, x, y, rx, ry) {
     }
     ctx.restore();
 }
-// 鎖鐮：手到鐮刀一條鐵鏈；勾住時鐮刀插在怪身上，鏈子越拉直越亮、垂得越少
-const CHAIN_SAG = 26, CHAIN_GLOW_FROM = 0.75;
+// 鎖鐮：手（CHAIN_HAND，相對主角腳下中心）到鐮刀一條鐵鏈；勾住時鐮刀插在怪身上，鏈子越拉直越亮、垂得越少
+const CHAIN_SAG = 26, CHAIN_GLOW_FROM = 0.75, CHAIN_HAND = { x: 8, y: -6 };
 function drawHooks(ctx, p, r) {
-    const L = chainLength(), hx = p.pos.x + 8, hy = p.pos.y - 6;
+    const L = chainLength(), hx = p.pos.x + CHAIN_HAND.x, hy = p.pos.y + CHAIN_HAND.y;
     for (const h of r.hooks) {
         if (h.state === 'hooked' && h.m.isAlive) {
             const pull = chainPull(p, h.m, L), glow = Math.max(0, (pull - CHAIN_GLOW_FROM) / (1 - CHAIN_GLOW_FROM));

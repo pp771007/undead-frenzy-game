@@ -88,7 +88,7 @@ const IMAGE = { gap: 46, gapStep: 0.15, minGap: 26, life: 1.6, reach: 70, interv
 const IMAGE_DASH = { speed: 520, width: 14, widthPer: 8, share: 1.2, maxTravel: 420, catch: 16 };
 // 旋風腿：每個殘影（分身也算）每出 every 拳，那一下改成一記旋風腿，踢中身邊 r 內每一隻（殘影一拳的 per 倍，每張多 per 倍）；
 // 身邊沒有怪就照常出拳。換掉「殘影」（殘影傷害 +%）
-const IMAGE_KICK = { every: 3, per: 1, r: 56, time: 0.3 };
+const IMAGE_KICK = { every: 3, per: 1, r: 46, time: 0.3 };
 // 追影：走動時每 every 秒（每張快 everyStep 秒），畫面裡「目標是你」的怪裡離你最遠的那隻（血瞳、投手、站在遠處施法的首領），
 // 身邊冒出一個殘影、馬上出拳。殘影要靠走才留得下，輕功打得到的只有走過的路旁邊；遠處盯著你的怪靠這張打。
 // 只在走動時計時：輕功的成長綁在一直走上（第 20 條）。範圍用「畫面裡」不用一個半徑：玩家看得到的就是全部（第 11 條）。
@@ -126,10 +126,9 @@ const DIAMOND = { time: 3, heal: 0.5, gold: '#FFD54F' };
 // 雙流派「金鐘氣場」：衝撞撞開怪時轟出的小氣功波（寬度、傷害是一般波的幾倍），最快每 every 秒一道
 const BELL_QI = { width: 0.6, power: 0.6, every: 0.6 };
 // 震腳：每走 step 重重踏一腳，身邊 r 內每一隻挨主角一拳的 per 倍（每張多 per 倍）。換掉「硬功」（衝撞、借力、羅漢陣傷害 +%）
-// r：塵土環推到的半徑（腳下為圓心的正圓），怪的中心在圈裡才挨。
-// 環畫成正圓不壓扁：壓成 ×0.45 的橢圓、照橢圓打時同種子硬功 10/16 → 4/16（上下兩側貼著的怪都踩不到，前期清不掉史萊姆）。
-// 半徑 78：66 時 5/16、換回舊判定（身體為圓心、55＋怪的半徑）10/16 —— 大隻的怪靠「碰到就算」多吃一截，中心在圈裡要放大才打得到一樣多
-const STOMP = { step: 70, per: 2, r: 78, time: 0.5 };
+// r：塵土環推到的半徑（腳下為圓心的正圓），環碰到的怪都挨。
+// 環畫成正圓不壓扁：壓成 ×0.45 的橢圓、照橢圓打時同種子硬功 10/16 → 4/16（上下兩側貼著的怪都踩不到，前期清不掉史萊姆）
+const STOMP = { step: 70, per: 2, r: 55, time: 0.5 };
 
 // ---- 氣功：站著不動 delay 秒後開始蓄氣（最多 max 秒），一走動就轟出去；蓄不到 min 秒不放 ----
 const CHARGE = { delay: 0.2, max: 1.5, min: 0.3 };
@@ -642,10 +641,10 @@ function imagePunch(im) {
     throwFist(im.pos, t, imageDamage() * comboMult(), 'image', IMAGE_FIST_SCALE);
 }
 const IMAGE_PUNCH_FLASH = 0.15, IMAGE_FIST_SCALE = 0.75;
-// 旋風腿：腿掃的那一圈（殘影腰間為圓心、鞋尖到 r）裡每一隻挨一腳，中心在圈裡才算；一隻都沒有就不踢（回 false，照常出拳）
+// 旋風腿：腿掃的那一圈（殘影腰間為圓心、鞋尖到 r）碰到的每一隻挨一腳；一隻都沒有就不踢（回 false，照常出拳）
 function imageKick(im) {
-    const r = IMAGE_KICK.r, hit = [];
-    monsterGrid.forEachInRadius({ x: im.pos.x, y: im.pos.y - KICK_FX.hip }, r, m => { if (m.isAlive && !m.stealthed) hit.push(m); });
+    const r = IMAGE_KICK.r, hit = [], hip = { x: im.pos.x, y: im.pos.y - KICK_FX.hip };
+    monsterGrid.forEachTouching(hip, r, m => { if (m.isAlive && !m.stealthed && Math.sqrt(distanceSq(m.pos, hip)) - m.radius <= r) hit.push(m); });
     if (!hit.length) return false;
     const dmg = imageDamage() * comboMult() * blessVal('imageKick');
     for (const m of hit) {
@@ -701,8 +700,8 @@ function updateBulldoze(p, moving) {
     const k = monkState();
     if (!bl('bulldoze') || !moving) return;
     const reach = p.radius + bulldozeReach(), front = Math.cos(BULLDOZE.arc);
-    monsterGrid.forEachInRadius(p.pos, reach, m => {
-        if (!m.isAlive || distanceSq(m.pos, p.pos) > reach * reach || (k.bullHit.get(m) || 0) > worldTime) return;
+    monsterGrid.forEachTouching(p.pos, reach, m => {
+        if (!m.isAlive || distanceSq(m.pos, p.pos) > (reach + m.radius) ** 2 || (k.bullHit.get(m) || 0) > worldTime) return;
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
         if ((ox * k.moveDir.x + oy * k.moveDir.y) / od < front) return;
         k.bullHit.set(m, worldTime + BULLDOZE.every);
@@ -731,8 +730,8 @@ function updateStomp(p) {
     k.stompDist = 0;
     const r = STOMP.r, dmg = fistDamage() * comboMult() * blessVal('stomp');
     const feet = { x: p.pos.x, y: p.pos.y + STOMP_FEET };
-    monsterGrid.forEachInRadius(feet, r, m => {
-        if (!m.isAlive || m.stealthed) return;
+    monsterGrid.forEachTouching(feet, r, m => {
+        if (!m.isAlive || m.stealthed || Math.sqrt(distanceSq(m.pos, feet)) - m.radius > r) return;
         m.takeDamage(dmg);
         addCombo(1);
     });
