@@ -52,7 +52,8 @@ const runs = [];
 const sources = [];
 let tuningOnly = false;
 for (const d of dirs) {
-    const seed = existsSync(join(d, 'seed.txt')) ? readFileSync(join(d, 'seed.txt'), 'utf-8').trim() : '沒記錄';
+    // 第一行是種子；後面幾行是程式版本（bal.sh 寫的）
+    const seed = existsSync(join(d, 'seed.txt')) ? readFileSync(join(d, 'seed.txt'), 'utf-8').split(/\r?\n/)[0].trim() : '沒記錄';
     if (!seed.startsWith(HOLDOUT_MARK)) tuningOnly = true;
     let n = 0;
     for (const f of readdirSync(d).filter(x => x.endsWith('.log'))) {
