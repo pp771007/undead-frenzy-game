@@ -126,7 +126,7 @@ const THIRST_COLOR = '#A5D6A7';
 // 蝙蝠：超音波（每咬 every 口尖叫一聲，每張少咬 per 口（4 張是 3 口）；radius 內每一隻挨那隻蝙蝠一口的 mult 倍，咬的那隻也算 —— 單挑首領時才不是空卡）、血霧（倒下時化成的霧多大、慢多少、留幾秒、每張多幾秒）、
 // 分裂（傳說：每咬幾口分出一隻、小蝙蝠活幾秒）、血線（咬一口畫一道線回到你身上的機率：四五十隻一起畫會糊成一片）
 const BAT_SONIC = { every: 6, per: 1, radius: 45, mult: 1, spark: '#EDE7F6' };
-// 超音波的外觀：三圈音波從 r0 長到 radius（打到的範圍：中心在圈裡的怪），第 i 圈晚 lag、速度 speed 倍（1 是整個特效的時間長滿）
+// 超音波的外觀：三圈音波從 r0 長到 radius（打到的範圍：碰到圈的怪），第 i 圈晚 lag、速度 speed 倍（1 是整個特效的時間長滿）
 const SONIC_FX = { time: 0.4, r0: 8, speed: 1.6, lag: 0.18, alpha: 0.95 };
 const BAT_MIST = { radius: 38, slow: 0.35, time: 1, per: 0.75, tick: 0.1, hold: 0.25 };
 const BAT_SPLIT = { every: 8, life: 8, scale: 0.72 };
@@ -1236,8 +1236,8 @@ function splitBat(b) {
 // 超音波：蝙蝠尖叫一聲，身邊每一隻怪被音波震傷
 function batSonic(b) {
     const R = BAT_SONIC.radius, dmg = b.attack * BAT_SONIC.mult, see = inView(b.pos);
-    monsterGrid.forEachInRadius(b.pos, R, m => {
-        if (!m.isAlive) return;
+    monsterGrid.forEachTouching(b.pos, R, m => {
+        if (!m.isAlive || distanceSq(m.pos, b.pos) > (R + m.radius) ** 2) return;
         m.takeDamage(dmg);
         if (see) spawnParticles(m.pos.x, m.pos.y, BAT_SONIC.spark, 2, 50, 0.25, 2);
     });
