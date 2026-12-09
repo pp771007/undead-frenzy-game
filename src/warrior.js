@@ -259,8 +259,9 @@ function tarRadius() { return TAR_BOLT.radius + TAR_BOLT.radiusPer * Math.max(0,
 const BLAST_BOLT = { radius: 28, radiusPer: 10, share: 0.4 };
 function blastRadius() { return BLAST_BOLT.radius + BLAST_BOLT.radiusPer * Math.max(0, bl('blastBolt') - 1); }
 function fireArrowTime() { return FIRE_ARROW.time + Math.max(0, bl('fireArrow') - 1) * BLESSINGS.fireArrow.per; }
-// 護衛射擊：離戰士這麼近的怪弩手先射；射倒時戰士回血（每層 per）
-const GUARD_SHOT_RADIUS = 80;
+// 游擊：你走動時，弩手的箭每射中 every 支，你回 heal 的血（每張多 healPer）。邊退邊射才回，站著不回；單挑首領照樣射中（第 16 條）
+const SKIRMISH = { every: 20, heal: 0.01, healPer: 0.005 };
+function skirmishHeal() { return SKIRMISH.heal + SKIRMISH.healPer * Math.max(0, bl('skirmish') - 1); }
 // 箭雨（稀有）：每 every 秒射程內最密的一群（radius）被所有弩手齊射，每支 = 弩手攻擊總和 × share
 const ARROW_RAIN = { every: 6, radius: 70, range: 280, share: 0.6, drops: 14, stagger: 0.15 };
 // 燕尾箭（傳說）：弩箭打中後裂成 count 支小箭，射向 range 內最近的幾隻別的怪，每支是那名弩手攻擊的 share 倍；裂出來的不再裂
@@ -322,8 +323,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `弩箭炸開半徑 ${blastRadius()}` },
     tarBolt: { school: 'crossbow', name: '瀝青箭', max: 4, per: TAR_BOLT.radiusPer, desc: b => bl('tarBolt') ? `瀝青範圍 +${b.per}` : `每 ${TAR_BOLT.every} 支弩箭灑一灘瀝青，踩到的怪變慢`,
         totalDesc: () => `每 ${TAR_BOLT.every} 支弩箭灑一灘瀝青（半徑 ${tarRadius()}）` },
-    guardShot: { school: 'crossbow', name: '護衛射擊', max: 4, per: 0.01, desc: b => bl('guardShot') ? `射倒時多回 ${pct(b.per)} 血` : `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血`,
-        totalDesc: b => `弩手先射貼近你的怪，射倒時你回 ${pct(b.per)} 血` },
+    skirmish: { school: 'crossbow', name: '游擊', max: 4, per: SKIRMISH.healPer, desc: b => bl('skirmish') ? `每次多回 ${pct(b.per)} 血` : `你走動時，弩箭每射中 ${SKIRMISH.every} 支回 ${pct(SKIRMISH.heal)} 血`,
+        totalDesc: () => `你走動時，弩箭每射中 ${SKIRMISH.every} 支回 ${pct(skirmishHeal())} 血` },
     // ---- 狂戰：衝進怪堆（招式卡是狂怒） ----
     rageGain: { school: 'berserk', name: '戰意', max: 4, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}` },
     rageCleave: { school: 'berserk', name: '巨劍', max: 5, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
@@ -491,7 +492,7 @@ CLASSES.warrior = {
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], feared: [], tars: [], tarN: 0, braces: [], braceN: 0 };
+        shots: [], feared: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0 };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -853,10 +854,7 @@ class Soldier extends SummonUnit {
         if (!this.resting && (!this.target || (frameNo + this.uid) % TARGET_SEARCH_FRAMES === 0)) {
             const from = ranged ? this.pos : this.slot;
             const r = ranged ? this.attackRange : WARRIOR.engageRadius + this.attackRange;
-            // 護衛射擊：弩手先射貼近戰士的怪（射程內才算）
-            const guard = ranged && bl('guardShot') ? monsterGrid.nearestShared(p.pos, GUARD_SHOT_RADIUS) : null;
-            const m = guard && guard.isAlive && !guard.stealthed && distanceSq(this.pos, guard.pos) <= this.attackRangeSq ? guard
-                : monsterGrid.nearestShared(from, gameState.straggling ? STRAGGLER_SEARCH_RADIUS : r);
+            const m = monsterGrid.nearestShared(from, gameState.straggling ? STRAGGLER_SEARCH_RADIUS : r);
             this.target = m && m.isAlive && !m.stealthed ? m : null;
         }
         if (type === 'Shieldman' && bl('shieldBash') && !this.resting) this.tryBash(deltaTime);
@@ -1034,17 +1032,11 @@ class Soldier extends SummonUnit {
             if (bl('fireArrow')) afflictMonster(m, 'burn', this.attack * FIRE_ARROW.dps * DOT_TICK, fireArrowTime(), FIRE_ARROW.look, true);
         }
         if (crossbow && bl('tarBolt') && ++warState().tarN % TAR_BOLT.every === 0) dropTar(m.pos);
+        if (crossbow && bl('skirmish') && !warState().still && ++warState().skirmishN % SKIRMISH.every === 0) skirmishMend();
         if (crossbow && bl('blastBolt')) blastAt(m.pos, this.attack * BLAST_BOLT.share);
         if (crossbow && !split && bl('swallowTail')) this.splitBolt(m);
         if (m.isAlive) return;
         if (this.config.type === 'Spearman' && bl('pikeShot')) pikeVolley();
-        // 護衛射擊：射倒貼近戰士的怪，戰士回血
-        const p = gameState.player;
-        if (crossbow && bl('guardShot') && p && distanceSq(m.pos, p.pos) <= GUARD_SHOT_RADIUS * GUARD_SHOT_RADIUS && p.currentHealth < p.maxHealth) {
-            const heal = Math.max(1, Math.round(p.maxHealth * blessVal('guardShot')));
-            p.heal(heal);
-            spawnFloatText(p.pos.x, p.pos.y - 26, `+${formatNumberK(heal)}`, '#81C784', 12, 0.6);
-        }
         this.kills++;
         const v = vetFromKills(this.kills);
         if (v <= this.vet) return;
@@ -1603,6 +1595,17 @@ class HeavyChopEffect extends TimedEffect {
     }
 }
 // 爆裂箭：在 pos 炸開，圈裡的怪各挨 dmg
+// 游擊：回血，戰士腳邊揚起一圈綠色的光點往上飄
+const SKIRMISH_GREEN = '#81C784';
+function skirmishMend() {
+    const p = gameState.player;
+    if (!p || p.currentHealth >= p.maxHealth) return;
+    const heal = Math.max(1, Math.round(p.maxHealth * skirmishHeal()));
+    p.heal(heal);
+    spawnFloatText(p.pos.x, p.pos.y - 26, `+${formatNumberK(heal)}`, SKIRMISH_GREEN, 12, 0.6);
+    spawnParticles(p.pos.x, p.pos.y + 10, SKIRMISH_GREEN, 6, 40, 0.5, 2.5);
+    introduceOnce('skirmish', '游擊', '邊走邊讓弩手射：箭射中得夠多就回血，站著不回', SKIRMISH_GREEN, 'skirmish');
+}
 // 拒馬：插一座（a 是橫木的方向）、每 tick 扎碰到的怪
 function plantBrace(pos, a, dps) {
     warState().braces.push({ x: pos.x, y: pos.y, a, dps, life: BRACE.life, tickT: BRACE.tick });
