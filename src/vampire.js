@@ -510,7 +510,6 @@ function updateHowlChains(dt) {
         if (c.left > 0) monsterGrid.forEachTouching(c, H.hop, o => {
             if (!o.isAlive || o === m) return;
             const d = distanceSq(o.pos, c);
-            if (d > (H.hop + o.radius) ** 2) return;
             if (!c.hit.has(o)) { if (d < bd) { bd = d; best = o; } } else if (d < ad) { ad = d; again = o; }
         });
         best = best || again || (c.left > 0 && m.isAlive ? m : null);
@@ -748,7 +747,7 @@ function burstAt(center, radius, dmg) {
     const c = { x: center.x, y: center.y }, leech = blessVal('bmLeech');
     monsterGrid.forEachTouching(c, radius, m => {
         if (!m.isAlive) return;
-        afterDelay(ringReach(Math.max(0, Math.sqrt(distanceSq(m.pos, c)) - m.radius), radius, BLOOD_BURST_TIME, 1, BLOOD_BURST_RING_START), () => {
+        afterDelay(ringReach(c, m, radius, BLOOD_BURST_TIME, 1, BLOOD_BURST_RING_START), () => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (leech) healHero(dmg * leech);
@@ -1173,7 +1172,7 @@ class BloodBat extends SummonUnit {
         const c = this.dive, D = BAT_DIVE, step = Math.min(dt, c.t) * D.dist / D.time;
         this.pos.x += c.dx * step; this.pos.y += c.dy * step;
         monsterGrid.forEachTouching(this.pos, D.hitR, m => {
-            if (!m.isAlive || c.hit.has(m) || distanceSq(m.pos, this.pos) > (D.hitR + m.radius) ** 2) return;
+            if (!m.isAlive || c.hit.has(m)) return;
             c.hit.add(m);
             m.takeDamage(this.attack);
         });

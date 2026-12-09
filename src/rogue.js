@@ -1016,7 +1016,7 @@ function dartHit(m, k) {
 function powderBlast(at, dmg) {
     const R = powderRadius();
     monsterGrid.forEachTouching(at, R, o => {
-        if (!o.isAlive || distanceSq(o.pos, at) > (R + o.radius) ** 2) return;
+        if (!o.isAlive) return;
         o.takeDamage(dmg * hitMult(o));
     });
     if (inView(at)) gameState.visualEffects.push(new PowderBlastEffect(at, R));
@@ -1215,7 +1215,7 @@ function sickleSlash(h) {
     if (!bl('chainReturn')) return;
     const dmg = chainDamage() * blessVal('chainReturn');
     monsterGrid.forEachTouching(h, SICKLE_HIT_R, o => {
-        if (!o.isAlive || h.hit.has(o) || distanceSq(o.pos, h) > (SICKLE_HIT_R + o.radius) ** 2) return;
+        if (!o.isAlive || h.hit.has(o)) return;
         h.hit.add(o);
         o.takeDamage(dmg * hitMult(o));
         addWorldFx({ kind: 'slash', x: o.pos.x, y: o.pos.y, a: Math.random() * Math.PI, arc: Math.PI * 0.8, r: 14, width: 5, life: 0.25, color: '#ECEFF1' });
@@ -1312,7 +1312,6 @@ function reaperSpin(p) {
     monsterGrid.forEachTouching(p.pos, R, m => {
         if (!m.isAlive || m.stealthed) return;
         const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y;
-        if (dx * dx + dy * dy > (R + m.radius) ** 2) return;
         const turn = ((Math.atan2(dy, dx) - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
         afterDelay(turn / (Math.PI * 2) * REAPER.time, () => { if (m.isAlive) m.takeDamage(dmg * hitMult(m)); });
     });
@@ -1326,7 +1325,7 @@ function swingFlail(h, p, L, dt) {
     m.knockVel = null;
     const dmg = chainDamage() * FLAIL.mult;
     monsterGrid.forEachTouching(m.pos, FLAIL.hit, o => {
-        if (!o.isAlive || o === m || o.stealthed || o.flailT > worldTime || distanceSq(o.pos, m.pos) > (FLAIL.hit + o.radius) ** 2) return;
+        if (!o.isAlive || o === m || o.stealthed || o.flailT > worldTime) return;
         o.flailT = worldTime + FLAIL.cd;
         o.takeDamage(dmg * hitMult(o));
         m.takeDamage(dmg * 0.5 * hitMult(m));

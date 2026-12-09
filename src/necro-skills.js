@@ -804,7 +804,7 @@ export function wailingNova(dmg) {
     for (const w of gameState.summons) {
         if (!w.isAlive || !(w instanceof Wraith)) continue;
         monsterGrid.forEachTouching(w.pos, w.slowRadius, m => {
-            if (m.isAlive) afterDelay(novaRingReach(Math.max(0, Math.sqrt(distanceSq(m.pos, w.pos)) - m.radius), w.slowRadius), () => { if (m.isAlive) m.takeDamage(dmg); });
+            if (m.isAlive) afterDelay(novaRingReach(w.pos, m, w.slowRadius), () => { if (m.isAlive) m.takeDamage(dmg); });
         });
         if (inView(w.pos)) gameState.visualEffects.push(new NovaEffect(w.pos, w.slowRadius, PULSE_EFFECT_COLORS));
     }
