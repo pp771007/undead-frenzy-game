@@ -88,7 +88,7 @@ const IMAGE = { gap: 46, gapStep: 0.15, minGap: 26, life: 1.6, reach: 70, interv
 const IMAGE_DASH = { speed: 520, width: 14, widthPer: 8, share: 1.2, maxTravel: 420, catch: 16 };
 // 旋風腿：每個殘影（分身也算）每出 every 拳，那一下改成一記旋風腿，踢中身邊 r 內每一隻（殘影一拳的 per 倍，每張多 per 倍）；
 // 身邊沒有怪就照常出拳。換掉「殘影」（殘影傷害 +%）
-const IMAGE_KICK = { every: 3, per: 1, r: 46, time: 0.3 };
+const IMAGE_KICK = { every: 3, per: 1, r: 56, time: 0.3 };
 // 追影：走動時每 every 秒（每張快 everyStep 秒），畫面裡「目標是你」的怪裡離你最遠的那隻（血瞳、投手、站在遠處施法的首領），
 // 身邊冒出一個殘影、馬上出拳。殘影要靠走才留得下，輕功打得到的只有走過的路旁邊；遠處盯著你的怪靠這張打。
 // 只在走動時計時：輕功的成長綁在一直走上（第 20 條）。範圍用「畫面裡」不用一個半徑：玩家看得到的就是全部（第 11 條）。
@@ -126,7 +126,8 @@ const DIAMOND = { time: 3, heal: 0.5, gold: '#FFD54F' };
 // 雙流派「金鐘氣場」：衝撞撞開怪時轟出的小氣功波（寬度、傷害是一般波的幾倍），最快每 every 秒一道
 const BELL_QI = { width: 0.6, power: 0.6, every: 0.6 };
 // 震腳：每走 step 重重踏一腳，身邊 r 內每一隻挨主角一拳的 per 倍（每張多 per 倍）。換掉「硬功」（衝撞、借力、羅漢陣傷害 +%）
-const STOMP = { step: 70, per: 2, r: 55, time: 0.5 };
+// r：塵土環推到的寬度（左右半徑；上下是 r × STOMP_FLAT，地上壓扁的橢圓），怪的中心在橢圓裡才挨
+const STOMP = { step: 70, per: 2, r: 70, time: 0.5 };
 
 // ---- 氣功：站著不動 delay 秒後開始蓄氣（最多 max 秒），一走動就轟出去；蓄不到 min 秒不放 ----
 const CHARGE = { delay: 0.2, max: 1.5, min: 0.3 };
@@ -639,10 +640,10 @@ function imagePunch(im) {
     throwFist(im.pos, t, imageDamage() * comboMult(), 'image', IMAGE_FIST_SCALE);
 }
 const IMAGE_PUNCH_FLASH = 0.15, IMAGE_FIST_SCALE = 0.75;
-// 旋風腿：身邊 r 內每一隻挨一腳；一隻都沒有就不踢（回 false，照常出拳）
+// 旋風腿：腿掃的那一圈（殘影腰間為圓心、鞋尖到 r）裡每一隻挨一腳，中心在圈裡才算；一隻都沒有就不踢（回 false，照常出拳）
 function imageKick(im) {
     const r = IMAGE_KICK.r, hit = [];
-    monsterGrid.forEachTouching(im.pos, r, m => { if (m.isAlive && !m.stealthed && Math.sqrt(distanceSq(m.pos, im.pos)) - m.radius <= r) hit.push(m); });
+    monsterGrid.forEachInRadius({ x: im.pos.x, y: im.pos.y - KICK_FX.hip }, r, m => { if (m.isAlive && !m.stealthed) hit.push(m); });
     if (!hit.length) return false;
     const dmg = imageDamage() * comboMult() * blessVal('imageKick');
     for (const m of hit) {
@@ -727,12 +728,13 @@ function updateStomp(p) {
     if (k.stompDist < STOMP.step) return;
     k.stompDist = 0;
     const r = STOMP.r, dmg = fistDamage() * comboMult() * blessVal('stomp');
-    monsterGrid.forEachTouching(p.pos, r, m => {
-        if (!m.isAlive || m.stealthed || Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius > r) return;
+    const feet = { x: p.pos.x, y: p.pos.y + STOMP_FEET };
+    monsterGrid.forEachInEllipse(feet, r, r * STOMP_FLAT, m => {
+        if (!m.isAlive || m.stealthed) return;
         m.takeDamage(dmg);
         addCombo(1);
     });
-    if (inView(p.pos)) gameState.visualEffects.push(new StompEffect({ x: p.pos.x, y: p.pos.y + STOMP_FEET }, r, Math.atan2(k.moveDir.y, k.moveDir.x)));
+    if (inView(p.pos)) gameState.visualEffects.push(new StompEffect(feet, r, Math.atan2(k.moveDir.y, k.moveDir.x)));
 }
 // 千斤墜：疊一塊；疊滿就砸（大秤砣落地那一刻才打）
 function crushStack(m) {
@@ -1056,12 +1058,13 @@ class FistCarryEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 旋風腿：殘影腰間伸出一條竹青的腿繞一整圈（腿尖一隻布鞋），腿掃過的地方留一道越來越淡的弧光
-const KICK_FX = { trail: 8, seg: 0.28, hip: 6 };
+// 旋風腿：殘影腰間伸出一條竹青的腿繞一整圈（腿尖一隻布鞋），腿掃過的地方留一道越來越淡的弧光。
+// 腿長 r − shoe：鞋和弧光的外緣剛好到 r（踢得到的範圍）
+const KICK_FX = { trail: 8, seg: 0.28, hip: 6, shoe: 5 };
 class ImageKickEffect extends TimedEffect {
     constructor(pos, r, face) { super({ x: pos.x, y: pos.y }, IMAGE_KICK.time); this.r = r; this.dir = face < 0 ? -1 : 1; this.a0 = Math.random() * Math.PI * 2; }
     draw(ctx) {
-        const k = 1 - this.life / this.duration, { x } = this.pos, y = this.pos.y - KICK_FX.hip, R = this.r * 0.8, d = this.dir;
+        const k = 1 - this.life / this.duration, { x } = this.pos, y = this.pos.y - KICK_FX.hip, R = this.r - KICK_FX.shoe, d = this.dir;
         const a = this.a0 + d * k * Math.PI * 2, [robe, dark, light] = FIST_COLORS.image;
         ctx.save();
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';

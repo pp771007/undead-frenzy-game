@@ -11,6 +11,9 @@ const MAX_NEAREST_RINGS = 40;
 // 格子只記單位的中心點，查詢分兩種，兩種都只交出「中心在圈裡」的（格子是方的，不篩的話範圍會變成方的、而且看站在格子哪裡）：
 // forEachInRadius(pos, r)：中心離 pos ≤ r 的。拿 r 直接當範圍可以（嘲諷、傳染這類）。
 // forEachTouching(pos, r)：身體可能碰到半徑 r 的圈的 —— 交出中心離 pos ≤ r＋「這次 rebuild 裡最胖那隻的半徑」的，呼叫端再照「距離 ≤ r＋牠的半徑」判斷。
+// forEachInEllipse(pos, rx, ry)：中心在橢圓裡的（地上畫成壓扁橢圓的範圍：震腳、毒沼、盾刃）。
+// 畫在地上的範圍（圈、弧、橢圓、帶子）一律「中心在畫的形狀裡」才算，用 forEachInRadius／forEachInEllipse 跟畫法讀同一個數；
+// forEachTouching 只給「東西撞到身體」：飛行物、衝撞、被打飛的怪撞別隻。
 // 判斷裡有加對方半徑的，一律用 forEachTouching，不要自己在搜尋半徑上加餘量：寫死的數字蓋不住首領、精英和會長大的怪
 class SpatialGrid {
     constructor(cell) { this.cell = cell; this.map = new Map(); this.pool = []; this.sharedNearest = new Map(); this.sharedAny = new Map(); this.maxRadius = 0; }
@@ -37,6 +40,12 @@ class SpatialGrid {
     cy(y) { return Math.floor(y / this.cell); }
     // fn 回傳 true 就提早結束；回傳值表示有沒有提早結束
     forEachTouching(pos, r, fn) { return this.forEachInRadius(pos, r + this.maxRadius, fn); }
+    forEachInEllipse(pos, rx, ry, fn) {
+        return this.forEachInRadius(pos, Math.max(rx, ry), it => {
+            const dx = (it.pos.x - pos.x) / rx, dy = (it.pos.y - pos.y) / ry;
+            return dx * dx + dy * dy <= 1 && fn(it);
+        });
+    }
     forEachInRadius(pos, r, fn) {
         const x0 = this.cx(pos.x - r), x1 = this.cx(pos.x + r);
         const y0 = this.cy(pos.y - r), y1 = this.cy(pos.y + r), rSq = r * r;
