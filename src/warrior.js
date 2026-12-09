@@ -212,7 +212,8 @@ const BASH = { every: 3, everyStep: 0.15, reach: 16, mult: 3, knock: 300, stun: 
 const BLOCK = { base: 4, per: 1 };
 // 盾刃：盾兵每一下之後順著盾緣橫掃，打到面前 arc 弧度（每張多 arcPer）、離盾兵 reach 內的每一隻怪，含打中的那隻（各吃那一下的 share）
 // share：橫掃到的每一隻（含打中的那隻，單挑首領時才不是空卡）吃那一下的幾成
-const SHIELD_EDGE = { arc: 1.2, arcPer: 0.5, reach: 34, time: 0.2, share: 0.8 };
+// 盾刃：reach 是新月刃外弧的左右半徑；地上畫成壓扁的弧（上下 × flat、圓心比盾兵腳下高 lift），怪的中心在那塊扇形裡才挨
+const SHIELD_EDGE = { arc: 1.2, arcPer: 0.5, reach: 40, time: 0.2, share: 0.8, flat: 0.8, lift: 4 };
 function shieldEdgeArc() { return SHIELD_EDGE.arc + SHIELD_EDGE.arcPer * Math.max(0, bl('shieldEdge') - 1); }
 function berserkDuration() { return WARRIOR.berserkTime; }
 // 護主：戰士身邊 reach 內的盾兵替他擋下一擊，每個盾兵每 every 秒一次（每多一張少 everyPer 秒）。
@@ -690,11 +691,10 @@ function warriorSwing(p, dt) {
     // 狂怒時整圈都砍；平常只砍面向前方
     const halfArc = rage ? Math.PI : WARRIOR.swingArc / 2, cosHalf = Math.cos(halfArc);
     const hits = [];
-    monsterGrid.forEachTouching(p.pos, range, m => {
+    // 刀光月牙的外緣就是 range：怪的中心在月牙那塊扇形裡才砍到
+    monsterGrid.forEachInRadius(p.pos, range, m => {
         if (!m.isAlive || m.stealthed) return;
-        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, dSq = dx * dx + dy * dy, reach = range + m.radius;
-        if (dSq > reach * reach) return;
-        const d = Math.sqrt(dSq) || 1;
+        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
         if (rage || (dx * w.fx + dy * w.fy) / d >= cosHalf) hits.push(m);
     });
     if (!hits.length) { w.chain = 0; return; }
@@ -747,10 +747,7 @@ function updateScars(dt, w) {
 }
 function scarBlast(s) {
     const R = rageScarRadius(), dmg = swordDamage() * RAGE_SCAR.share;
-    monsterGrid.forEachTouching(s, R, o => {
-        if (!o.isAlive || distanceSq(o.pos, s) > (R + o.radius) ** 2) return;
-        o.takeDamage(dmg);
-    });
+    monsterGrid.forEachInRadius(s, R, o => { if (o.isAlive) o.takeDamage(dmg); });
     if (inView(s)) {
         gameState.visualEffects.push(new ScarBlastEffect(s, R));
         spawnParticles(s.x, s.y, RAGE_SCAR.glow, RAGE_SCAR.shards, 120, 0.3, 2);
@@ -1073,12 +1070,12 @@ class Soldier extends SummonUnit {
     }
     // 盾刃：朝 t 那一邊橫掃，弧裡、reach 內的怪（含 t）各挨 dmg
     edgeSweep(t, dmg) {
-        const a = Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x), half = shieldEdgeArc() / 2, R = SHIELD_EDGE.reach;
-        monsterGrid.forEachTouching(this.pos, R, m => {
+        const E = SHIELD_EDGE, cx = this.pos.x, cy = this.pos.y - E.lift, half = shieldEdgeArc() / 2, R = E.reach;
+        // 角度在「攤平的橢圓」裡算，跟畫法的參數同一套
+        const a = Math.atan2((t.pos.y - cy) / E.flat, t.pos.x - cx);
+        monsterGrid.forEachInEllipse({ x: cx, y: cy }, R, R * E.flat, m => {
             if (!m.isAlive || m.stealthed) return;
-            const dx = m.pos.x - this.pos.x, dy = m.pos.y - this.pos.y, d = Math.hypot(dx, dy);
-            if (d > R + m.radius) return;
-            let da = Math.abs(Math.atan2(dy, dx) - a); if (da > Math.PI) da = Math.PI * 2 - da;
+            let da = Math.abs(Math.atan2((m.pos.y - cy) / E.flat, m.pos.x - cx) - a); if (da > Math.PI) da = Math.PI * 2 - da;
             if (da > half) return;
             m.takeDamage(dmg); this.onHit(m);
         });
@@ -1909,7 +1906,7 @@ class ShieldEdgeEffect extends TimedEffect {
         this.dir = Math.random() < 0.5 ? 1 : -1;
     }
     draw(ctx) {
-        const k = 1 - this.life / this.duration, s = this.soldier, x = s.pos.x, y = s.pos.y - 4;
+        const k = 1 - this.life / this.duration, s = this.soldier, x = s.pos.x, y = s.pos.y - SHIELD_EDGE.lift;
         const sweep = Math.min(1, k / 0.6), a0 = this.a - this.dir * this.arc / 2;
         const head = a0 + this.dir * this.arc * sweep, tail = a0 + this.dir * this.arc * Math.max(0, sweep - 0.55);
         const R = this.R, r = R - 9;
@@ -1917,7 +1914,7 @@ class ShieldEdgeEffect extends TimedEffect {
         ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         // 新月刃：外弧 R、內弧 r，越靠刃頭越粗
-        const pt = (t, rr) => ctx.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr * 0.8);
+        const pt = (t, rr) => ctx.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr * SHIELD_EDGE.flat);
         if (Math.abs(head - tail) > 0.05) {
             ctx.beginPath();
             for (let i = 0; i <= EDGE_STEPS; i++) pt(tail + (head - tail) * i / EDGE_STEPS, R);
