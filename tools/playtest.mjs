@@ -319,13 +319,13 @@ await page.evaluate(() => {
                     // 刀舞要站在怪堆裡讓旋風割，跟近戰職業一樣被貼身不退
                     // 同刺客：還沒學會的流派不照它的走法打（局外不點時硬功還沒拿到就衝進怪堆，第 3 波就倒）；
                     // 武僧的拳影射程（95）比怪的手長：只有扛得住的時候才站著被貼 —— 硬功練到 BOT_HARD_TANK 張（銅皮、金鐘的份量看硬功張數，
-                    // 兩三張時一層銅皮只少 2% 的傷；局外不點、硬功三張就迎上去，第 3 波就被咬死），氣功有了罡氣（蓄氣要站定，
-                    // 錄影：退開反而沒罩子又放不出波，被狼群追著咬死）。外功、輕功、還沒學會的跟遠程職業一樣被貼身就退
+                    // 兩三張時一層銅皮只少 2% 的傷；局外不點、硬功三張就迎上去，第 3 波就被咬死），氣功有了吐納（蓄氣要站定、放波打中怪才回血，
+                    // 錄影：退開反而放不出波，被狼群追著咬死）。外功、輕功、還沒學會的跟遠程職業一樣被貼身就退
                     // （錄影：局外不點硬功剛學會、只有羅漢陣就迎上去，第 2 波被三隻赤鷲咬掉六成血）
                     const monkFav = runClass() === 'monk' ? (B.focus || MONK_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
                     const monkMain = monkFav && schoolLearned(monkFav) ? monkFav : null;
                     const monkTank = monkMain === 'hardstyle' && schoolPoints('hardstyle') >= BOT_HARD_TANK;
-                    const qiHold = monkMain === 'qigong' && bl('qiGuard') > 0;
+                    const qiHold = monkMain === 'qigong' && bl('qiBreath') > 0;
                     const melee = (BOT_MELEE[runClass()] && (runClass() !== 'monk' || monkTank || qiHold)) || rogueMain === 'bladedance';
                     // 邊退邊繞：挑一個方向，離近戰怪遠、順路有經驗球（ORB_R 內的球把方向往那邊拉，最近的怪越遠越敢去撿，SAFE_NEAR～SAFE_FAR 之間線性），
                     // 再偏好沿著上一次的方向，才會繞成弧線而不是左右抖。首領的危險度算 BOSS_W 倍。near 是 KITE_R 內的近戰怪 { m, d, w }
@@ -435,7 +435,7 @@ await page.evaluate(() => {
                     // 武僧殘血、身邊又沒怪：站著不動入定回血
                     const monkRest = runClass() === 'monk' && p.currentHealth < p.maxHealth * BOT_MONK_REST && !monsterGrid.anyWithin(p.pos, BOT_MONK_SAFE);
                     // 武僧被一群貼身時先退開找空隙（所有怪都衝著他來，站著被圍會一路掉血、連擊一直斷）；硬功不退，他就是要被圍；
-                    // 氣功有罡氣也不退：罡氣只在站定蓄氣時罩著、會把貼上來的怪彈開，退開反而沒罩子又放不出波（錄影：被狼群追著咬死）
+                    // 氣功有吐納也不退：站定蓄氣、放波打中怪才回血，退開反而放不出波（錄影：被狼群追著咬死）
                     if (runClass() === 'monk' && !monkTank && !qiHold && Math.hypot(hx, hy) < 0.1) {
                         let n = 0, cx = 0, cy = 0;
                         monsterGrid.forEachInRadius(p.pos, BOT_MONK_CROWD_R, m => { if (m.isAlive && distanceSq(m.pos, p.pos) < BOT_MONK_CROWD_R * BOT_MONK_CROWD_R) { n++; cx += m.pos.x; cy += m.pos.y; } });
