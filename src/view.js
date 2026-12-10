@@ -48,6 +48,34 @@ export function spriteOnce(w, h, draw) {
     let c = null;
     return () => c || (c = paintCanvas(w, h, draw));
 }
+// 鋪滿畫面的重複圖樣（地板、星空）：圖塊先畫成「畫面上剛好幾個像素」，在螢幕座標用整數位移 1:1 鋪，不重新取樣。
+// 照鏡頭縮放鋪的話，每格整個畫面的每個像素都要內插（420×860 一格約 1 毫秒），1:1 快十倍；
+// 代價是圖樣跟著鏡頭以整數像素移動，差不到半個像素看不出來。
+// units：一塊在世界裡多大；paint(g, px)：把一塊畫進 px×px 的畫布。回傳 fill(c, sx, sy)：圖塊一角落在螢幕像素 (sx, sy)，
+// 鋪滿整個畫布（有 clip 就只鋪 clip 裡）。縮放變了、貼圖重畫了就重畫圖塊
+export function screenTiler(units, paint) {
+    let pat = null, px = 0;
+    const m = new DOMMatrix();
+    restoredListeners.push(() => { pat = null; });
+    return (c, sx, sy) => {
+        const want = Math.max(1, Math.round(units * view.zoom));
+        if (!pat || want !== px) {
+            const t = scratchCanvas();
+            t.width = t.height = want;
+            paint(t.getContext('2d'), want);
+            pat = c.createPattern(t, 'repeat');
+            px = want;
+        }
+        m.e = ((Math.round(sx) % px) + px) % px;
+        m.f = ((Math.round(sy) % px) + px) % px;
+        pat.setTransform(m);
+        c.save();
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.fillStyle = pat;
+        c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+        c.restore();
+    };
+}
 // 用一張快取圖鋪成的重複圖樣（地板）：圖樣是建立當下複製一份，來源圖重畫後圖樣要重建
 const patternResets = [];
 export function patternOnce(w, h, draw, setup) {

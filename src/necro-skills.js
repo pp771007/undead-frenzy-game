@@ -939,25 +939,36 @@ function eyeSweepOrigin(e) { return { x: e.pos.x, y: e.pos.y - e.imageHeight * E
 // 視線的樣子：從眼魔的眼睛射出一道金黃的光（深色描邊、中間白芯，根部粗、尾端細），轉過的地方留一片淡淡的扇形殘光，尾端一團光
 const EYE_SWEEP_EYE_Y = 0.08;
 const EYE_SWEEP_FX = { root: 3.6, tail: 1.2, trail: 0.3, glow: '#FFC400', core: '#FFF8E1', trailColor: 'rgba(255, 213, 79, 0.09)', end: 14 };
-function drawEyeSweep(ctx, e) {
-    const S = EYE_SWEEP, F = EYE_SWEEP_FX, n = eyeSweepCount(), c = eyeSweepOrigin(e), R = S.reach;
-    ctx.save();
-    for (let i = 0; i < n; i++) {
-        const a = e.sweepA + i * Math.PI * 2 / n;
-        ctx.fillStyle = F.trailColor;
-        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.arc(c.x, c.y, R, a - F.trail, a); ctx.closePath(); ctx.fill();
-        const ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, ex = c.x + ux * R, ey = c.y + uy * R;
-        for (const [col, k] of [[SHAPE_OUTLINE, 1.6], [F.glow, 1], [F.core, 0.4]]) {
-            ctx.fillStyle = col;
-            ctx.beginPath();
-            ctx.moveTo(c.x + nx * F.root * k, c.y + ny * F.root * k); ctx.lineTo(ex + nx * F.tail * k, ey + ny * F.tail * k);
-            ctx.lineTo(ex - nx * F.tail * k, ey - ny * F.tail * k); ctx.lineTo(c.x - nx * F.root * k, c.y - ny * F.root * k); ctx.closePath(); ctx.fill();
-        }
-        ctx.globalAlpha = 0.8;
-        ctx.drawImage(getGlowSprite(F.glow), ex - F.end / 2, ey - F.end / 2, F.end, F.end);
-        ctx.globalAlpha = 1;
+// 一道視線（朝 +x、從眼睛中心射出）連同掃過的扇形殘影、尾端光點先畫成一張圖：
+// 眼魔多、視線多的時候每格幾十片半透明大扇形加三層光束，每格重畫路徑太貴
+// 大小看 EYE_SWEEP.reach（blessings.js 比這裡晚載入），第一次畫的時候才算、才建
+const SWEEP_SPRITE_RES = 2;
+let sweepBox = null, getSweepBeamOnce = null;
+function getSweepBeam() {
+    if (!getSweepBeamOnce) {
+        const F = EYE_SWEEP_FX, R = EYE_SWEEP.reach, pad = 1;
+        const x0 = -F.root * 1.6 - pad, y0 = -R * Math.sin(F.trail) - pad, y1 = Math.max(F.root * 1.6, F.end / 2) + pad;
+        const B = sweepBox = { x0, y0, w: R + F.end / 2 + pad - x0, h: y1 - y0 };
+        // 光點那張先建好：貼圖重畫時照建立的先後順序，它得比視線那張先畫好
+        const glow = getGlowSprite(F.glow);
+        getSweepBeamOnce = spriteOnce(B.w * SWEEP_SPRITE_RES, B.h * SWEEP_SPRITE_RES, g => {
+            g.scale(SWEEP_SPRITE_RES, SWEEP_SPRITE_RES); g.translate(-B.x0, -B.y0);
+            g.fillStyle = F.trailColor;
+            g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, -F.trail, 0); g.closePath(); g.fill();
+            for (const [col, k] of [[SHAPE_OUTLINE, 1.6], [F.glow, 1], [F.core, 0.4]]) {
+                g.fillStyle = col;
+                g.beginPath(); g.moveTo(0, F.root * k); g.lineTo(R, F.tail * k); g.lineTo(R, -F.tail * k); g.lineTo(0, -F.root * k); g.closePath(); g.fill();
+            }
+            g.globalAlpha = 0.8;
+            g.drawImage(glow, R - F.end / 2, -F.end / 2, F.end, F.end);
+        });
     }
-    ctx.restore();
+    return getSweepBeamOnce();
+}
+function drawEyeSweep(ctx, e) {
+    const n = eyeSweepCount(), c = eyeSweepOrigin(e), img = getSweepBeam(), B = sweepBox, base = ctx.getTransform();
+    for (let i = 0; i < n; i++) drawImageAt(ctx, base, img, c.x, c.y, e.sweepA + i * Math.PI * 2 / n, 1, B.x0, B.y0, B.w, B.h);
+    ctx.setTransform(base);
 }
 
 // 鬼火：繞著怨靈轉（wispA），每 tick 秒燒一次碰到的怪
@@ -978,13 +989,42 @@ export function wraithWisps(w, dt) {
 }
 // 鬼火的樣子：一團青色的火苗（深色描邊、白芯，火尖朝轉的反方向甩），身後兩團越來越小越淡的殘影
 const WISP_FX = { size: 9, trail: 2, gap: 0.22, body: '#4DD0E1', core: '#E0F7FA', glow: '#7FF0F0' };
-// 一團魂火（尾巴朝 +x、大小 WISP_FX.size）先畫成小圖：每隻怨靈幾團、每團還拖兩個殘影，每格重畫路徑太貴。
-// head：有描邊、有亮芯；ghost：拖在後面的殘影，只有本體顏色
-const WISP_SPRITE_RES = 3, WISP_PAD = 1.5;
-const WISP_BOX = { x0: -WISP_FX.size * 0.7 - WISP_PAD, y0: -WISP_FX.size * 0.7 - WISP_PAD, w: WISP_FX.size * 2.7 + WISP_PAD * 2, h: WISP_FX.size * 1.4 + WISP_PAD * 2 };
+// 一團魂火（尾巴朝 +x、大小 WISP_FX.size）連同底下的光暈先畫成小圖，頭和兩個殘影各一張（透明度也畫進去）：
+// 每隻怨靈幾團、每團還拖兩個殘影，每格重畫路徑、切透明度太貴。
+// 頭：有描邊、有亮芯；殘影：只有本體顏色，越後面越淡。光暈是圓的，跟著轉看不出差別
+const WISP_SPRITE_RES = 3, WISP_PAD = 1.5, WISP_GLOW = 1.6;  // 光暈半徑是火苗大小的幾倍
+const wispGlowAlpha = j => (j ? 0.35 / j : 0.6), wispBodyAlpha = j => (j ? 0.45 / j : 1);
+const WISP_BOX = (() => {
+    const s = WISP_FX.size, x0 = -s * WISP_GLOW - WISP_PAD, y0 = x0;
+    return { x0, y0, w: Math.max(s * 2, s * WISP_GLOW) + WISP_PAD - x0, h: -y0 * 2 };
+})();
+const WISP_LEVELS = Array.from({ length: WISP_FX.trail + 1 }, (_, j) => spriteOnce(WISP_BOX.w * WISP_SPRITE_RES, WISP_BOX.h * WISP_SPRITE_RES, g => {
+    const S = WISP_FX.size * WISP_GLOW;
+    g.scale(WISP_SPRITE_RES, WISP_SPRITE_RES); g.translate(-WISP_BOX.x0, -WISP_BOX.y0);
+    g.globalAlpha = wispGlowAlpha(j);
+    g.drawImage(getGlowSprite(WISP_FX.glow), -S, -S, S * 2, S * 2);
+    g.globalAlpha = wispBodyAlpha(j);
+    paintWisp(g, j === 0);
+}));
+// 光暈那張先建好：貼圖重畫時照建立的先後順序，它得比這幾張先畫好
+function wispLevel(j) { getGlowSprite(WISP_FX.glow); return WISP_LEVELS[j](); }
+// 再事先轉好 WISP_DIRS 個方向（殘影的縮小也畫進去），畫的時候挑最近的方向直接貼，不在畫的時候旋轉：
+// 旋轉後貼圖每個像素都要重新取樣，12 隻怨靈各 7 團鬼火一格就要 3 毫秒（同魂彈的 BOLT_DIRECTIONS）
+const WISP_DIRS = 32, wispScale = j => 1 - j * 0.28;
+const WISP_REACH = Math.hypot(Math.max(-WISP_BOX.x0, WISP_BOX.x0 + WISP_BOX.w), -WISP_BOX.y0);  // 火苗中心到圖框最遠的角
+const wispDirSprites = spriteCache();
+function wispSprite(j, a) {
+    const i = ((Math.round(a / (Math.PI * 2) * WISP_DIRS) % WISP_DIRS) + WISP_DIRS) % WISP_DIRS, key = j * WISP_DIRS + i;
+    const c = wispDirSprites.get(key);
+    if (c) return c;
+    const src = wispLevel(j), k = wispScale(j), B = WISP_BOX, R = WISP_SPRITE_RES, side = Math.ceil(WISP_REACH * 2 * k * R), ang = i / WISP_DIRS * Math.PI * 2;
+    return wispDirSprites.canvas(key, side, side, g => {
+        g.translate(side / 2, side / 2); g.rotate(ang); g.scale(k, k);
+        g.drawImage(src, B.x0 * R, B.y0 * R, B.w * R, B.h * R);
+    });
+}
 function paintWisp(g, head) {
     const F = WISP_FX, s = F.size;
-    g.scale(WISP_SPRITE_RES, WISP_SPRITE_RES); g.translate(-WISP_BOX.x0, -WISP_BOX.y0);
     g.lineJoin = 'round';
     g.fillStyle = F.body; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2;
     g.beginPath();
@@ -996,24 +1036,16 @@ function paintWisp(g, head) {
     g.stroke();
     g.fillStyle = F.core; g.beginPath(); g.arc(0, 0, s * 0.32, 0, Math.PI * 2); g.fill();
 }
-const getWispHead = spriteOnce(WISP_BOX.w * WISP_SPRITE_RES, WISP_BOX.h * WISP_SPRITE_RES, g => paintWisp(g, true));
-const getWispGhost = spriteOnce(WISP_BOX.w * WISP_SPRITE_RES, WISP_BOX.h * WISP_SPRITE_RES, g => paintWisp(g, false));
 function drawWraithWisps(ctx, w) {
-    const S = WRAITH_WISP, F = WISP_FX, B = WISP_BOX, n = wraithWispCount(), R = w.slowRadius * S.ring;
-    const base = ctx.getTransform(), glow = getGlowSprite(F.glow), head = getWispHead(), ghost = getWispGhost();
+    const S = WRAITH_WISP, F = WISP_FX, n = wraithWispCount(), R = w.slowRadius * S.ring;
     for (let i = 0; i < n; i++) {
         const a0 = w.wispA + i * Math.PI * 2 / n;
         for (let j = F.trail; j >= 0; j--) {
-            const a = a0 - j * F.gap, x = w.pos.x + Math.cos(a) * R, y = w.pos.y + Math.sin(a) * R, k = 1 - j * 0.28, s = F.size * k;
-            ctx.setTransform(base);
-            ctx.globalAlpha = j ? 0.35 / j : 0.6;
-            ctx.drawImage(glow, x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
-            ctx.globalAlpha = j ? 0.45 / j : 1;
-            drawImageAt(ctx, base, j ? ghost : head, x, y, a - Math.PI / 2, k, B.x0, B.y0, B.w, B.h);
+            const a = a0 - j * F.gap, x = w.pos.x + Math.cos(a) * R, y = w.pos.y + Math.sin(a) * R;
+            const sp = wispSprite(j, a - Math.PI / 2), half = sp.width / WISP_SPRITE_RES / 2;
+            ctx.drawImage(sp, x - half, y - half, half * 2, half * 2);
         }
     }
-    ctx.globalAlpha = 1;
-    ctx.setTransform(base);
 }
 
 // ---------- 魂蝕（死靈術）：魂彈打中同一隻怪疊層，疊滿炸開 ----------

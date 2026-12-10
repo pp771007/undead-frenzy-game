@@ -9,7 +9,7 @@ import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid, touchesBand } from './spatial.js';
-import { camera, inView, spriteCache, view } from './view.js';
+import { camera, drawImageAt, inView, spriteCache, view } from './view.js';
 import { distanceSq, leadPoint, randomInRange } from './util.js';
 import { CONFIG, stageOf } from './config.js';
 import { updateUI } from './hud.js';
@@ -880,17 +880,22 @@ export function drawCaltrop(g) {
     g.strokeStyle = O; g.beginPath(); g.moveTo(0, -3.4); g.lineTo(2.8, 0); g.lineTo(0, 2.6); g.lineTo(-2.8, 0); g.closePath(); g.stroke();
     g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(-0.8, -1.6, 0.6, 0, Math.PI * 2); g.fill();
 }
+// 一顆鐵蒺藜的圖（中心在正中間、邊長 CALTROP.size）：戰士撒的鐵蒺藜也貼這張
+export function caltropSprite() { return elfSprite('caltrop', CALTROP.size, drawCaltrop); }
+export function drawCaltropAt(ctx, base, x, y, rot) {
+    const S = CALTROP.size;
+    drawImageAt(ctx, base, caltropSprite(), x, y, rot, 1, -S / 2, -S / 2, S, S);
+}
 // 地上的鐵蒺藜：快沒的時候淡掉
 function drawCaltropsGround(ctx, e) {
-    const C = CALTROP, img = elfSprite('caltrop', C.size, drawCaltrop);
+    const base = ctx.getTransform();
     for (const c of e.caltrops) {
         if (c.fly > 0 || !inView(c)) continue;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, c.life / C.fade);
-        ctx.translate(c.x, c.y); ctx.rotate(c.rot);
-        ctx.drawImage(img, -C.size / 2, -C.size / 2, C.size, C.size);
-        ctx.restore();
+        ctx.globalAlpha = Math.min(1, c.life / CALTROP.fade);
+        drawCaltropAt(ctx, base, c.x, c.y, c.rot);
     }
+    ctx.globalAlpha = 1;
+    ctx.setTransform(base);
 }
 // 飛出去的鐵蒺藜：沿小弧線、邊飛邊轉
 function drawCaltropsFlying(ctx, e) {

@@ -29,7 +29,7 @@ import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
-import { drawCaltrop } from './elf.js';
+import { drawCaltropAt } from './elf.js';
 
 // 鐵甲（狂戰的卡）：每張受傷 -per；被打中時身體泛 flash 秒鋼色（tint、strength）、迸 sparks 顆火星。
 // 換掉的嗜血是砍殺回血，0.12（三張 -36%，跟以前天生的一樣）時狂戰局外點滿專心 3/10、全倒在最後一隻首領；0.16 → 8/10
@@ -1546,20 +1546,18 @@ function dropCaltrops(pos, dmg) {
     warState().caltrops.push({ x: pos.x, y: pos.y + 6, r, dmg, life: CALTROPS.life, tickT: 0, pieces });
     introduceOnce('caltrops', '鐵蒺藜', '邊走邊撒鐵蒺藜：追在後面的怪踩上去就被扎', STEEL_LIGHT, 'caltrops');
 }
-// 一顆一顆的鐵蒺藜跟精靈捕獸夾撒出來的是同一種東西，用同一個畫法（elf.js 的 drawCaltrop）
+// 一顆一顆的鐵蒺藜跟精靈捕獸夾撒出來的是同一種東西，貼同一張圖（elf.js 的 drawCaltropAt）
 function drawCaltrops(ctx) {
     const w = warState();
     if (!w.caltrops.length) return;
+    const base = ctx.getTransform();
     for (const c of w.caltrops) {
         if (!inView(c)) continue;
-        for (const pc of c.pieces) {
-            ctx.save();
-            ctx.globalAlpha = Math.min(1, c.life / CALTROPS.fade);
-            ctx.translate(c.x + pc.dx, c.y + pc.dy); ctx.rotate(pc.rot);
-            drawCaltrop(ctx);
-            ctx.restore();
-        }
+        ctx.globalAlpha = Math.min(1, c.life / CALTROPS.fade);
+        for (const pc of c.pieces) drawCaltropAt(ctx, base, c.x + pc.dx, c.y + pc.dy, pc.rot);
     }
+    ctx.globalAlpha = 1;
+    ctx.setTransform(base);
 }
 
 // 劍氣：從戰士身上往面向斬出去的一道金色月牙，貫穿一路（打中的處理同其他貫穿的飛行物，見 updateShots）
