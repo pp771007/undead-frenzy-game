@@ -11,6 +11,7 @@ import { appScreen, buyMeta, closeBan, closeClassGuide, closeMeta, confirmAction
 import { endRunFromPause, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, tutorial, updateTutorial, updateUI } from './hud.js';
 import { pickBlessing, rerollDraft } from './draft.js';
 import { LB_ALL, closeLbCongrats, closeLeaderboard, continueEndless, endRunFromVictory, openLbDetail, openLeaderboard, renderLeaderboard, setLbTab } from './records.js';
+import { heroDownActive } from './hero-down.js';
 import { checkHeroSpeeds } from './monsters.js';
 import { tapCoffinWheel } from './relics.js';
 import { MOVE_KEYS, keysDown, loadAllImages, loadProgress, runClass, trackLoad } from './classes.js';
@@ -56,7 +57,8 @@ function gameLoop(currentTime) {
         return;
     }
     document.body.classList.toggle('world-frozen', appScreen === 'playing' && (isWorldFrozen() || gameState.isPaused || gameState.gameOver));
-    if (appScreen !== 'playing' || gameState.isPaused || gameState.gameOver) { resetDynResWindow(); return; }
+    // 真的死了之後還要演完倒下才出結算（見 hero-down.js）
+    if (appScreen !== 'playing' || gameState.isPaused || (gameState.gameOver && !heroDownActive())) { resetDynResWindow(); return; }
 
     const frozen = isWorldFrozen();
     const workStart = performance.now();
