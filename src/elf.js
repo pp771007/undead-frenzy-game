@@ -208,11 +208,13 @@ const MOON_FOLLOW = 1;
 // 一派 30 張時升級全留在本派，這張佔 5 次升級卻幾乎沒傷害；4 倍是 14/16
 const WIND_STEP = { radius: 44, radiusPer: 8, tick: 0.4, share: 4, blades: 3, spin: 6, arc: 1.3, width: 8, fadeIn: 6, color: '#80DEEA', core: '#FFFFFF' };
 function windStepR() { return WIND_STEP.radius + WIND_STEP.radiusPer * Math.max(0, bl('windStep') - 1); }
-// 絆索（陷阱）：每停下來佈一次陷阱，從這次停的地方拉一條絆索到上一次停的地方（相距 reach 以內才拉得到），留 life 秒。
-// 怪跨過絆索就被絆倒 trip 秒（首領免控照樣挨）、挨 damage；同一隻在同一條上 cd 秒才再絆一次。會飛的跨得過。升級只加拉得多遠（第 4 條）
-const TRIP_WIRE = { reach: 200, reachPer: 40, life: 12, fade: 1, tick: 0.1, hitW: 5, damage: 60, trip: 0.6, cd: 1.5, twang: 0.35, sag: 3, lift: 6,
+// 絆索（陷阱）：每停下來佈一次陷阱，從這次停的地方各拉一條絆索到前 1 次停的地方（每張多連前 1 次：拿 3 張連到前三次，地上織成一張網；
+// 相距 reach 以內才拉得到），留 life 秒。怪跨過絆索就被絆倒 trip 秒（首領免控照樣挨）、挨 damage；同一隻在同一條上 cd 秒才再絆一次。
+// 會飛的跨得過。升級只加連幾條（第 4 條）。
+// 升級加條數、不加拉多遠：只加距離的話拿滿也是一條繩子，7 種 42 張時佔 6 次升級卻幾乎沒有傷害（damage-source 0～1%，el7d 陷阱 8/16 輸的局常拿滿這張）
+const TRIP_WIRE = { links: 1, linksPer: 1, reach: 260, life: 12, fade: 1, tick: 0.1, hitW: 5, damage: 60, trip: 0.6, cd: 1.5, twang: 0.35, sag: 3, lift: 6,
     rope: '#D7CCC8', ropeDark: '#6D4C41', stake: '#8D6E63', stakeTop: '#BCAAA4' };
-function tripReach() { return TRIP_WIRE.reach + TRIP_WIRE.reachPer * Math.max(0, bl('tripWire') - 1); }
+function wireLinks() { return TRIP_WIRE.links + TRIP_WIRE.linksPer * Math.max(0, bl('tripWire') - 1); }
 // 月刃（月光）：站在月光圈裡時，圈邊轉著 blades 把銀色新月刃，刃掃過的怪（離圈心 R 那一圈、碰到身體）挨月光矛的 share 倍；同一隻 cd 秒內只挨一下。
 // 怪要走進圈裡得先穿過圈邊；首領走到圈邊一樣被掃。升級只加刃多寬（刃從圈邊往內外各多掃多少；每一下的比例固定，第 4 條）
 const MOON_BLADE = { blades: 3, spin: 2.6, arc: 0.8, width: 14, widthPer: 5, share: 1.5, cd: 0.4 };
@@ -283,8 +285,8 @@ Object.assign(BLESSINGS, {
     caltrop: { school: 'trapper', name: '鐵蒺藜', max: 6, steps: CALTROP.steps, desc: () => bl('caltrop') ? `多撒 ${stepUp('caltrop')} 顆鐵蒺藜` : `捕獸夾夾住時往四周撒 ${CALTROP.steps[0]} 顆鐵蒺藜，怪踩到被扎一下`,
         totalDesc: () => `捕獸夾夾住時撒 ${caltropCount()} 顆鐵蒺藜` },
     // 絆索：停下來的地方連成一張網，停得越多、跑得越繞，路上的絆索越多
-    tripWire: { school: 'trapper', name: '絆索', max: 6, per: TRIP_WIRE.reachPer, desc: b => bl('tripWire') ? `絆索拉得更遠（+${b.per}）` : '每停下來一次，拉一條絆索到上一次停的地方，絆倒跨過的怪',
-        totalDesc: () => `停下來時拉絆索到 ${tripReach()} 以內上一次停的地方（${TRIP_WIRE.life} 秒），跨過的怪被絆倒、挨 ${TRIP_WIRE.damage}` },
+    tripWire: { school: 'trapper', name: '絆索', max: 6, per: TRIP_WIRE.linksPer, desc: b => bl('tripWire') ? `多連 ${b.per} 次停過的地方` : '每停下來一次，拉一條絆索到上一次停的地方，絆倒跨過的怪',
+        totalDesc: () => `停下來時各拉一條絆索到前 ${wireLinks()} 次停的地方（${TRIP_WIRE.life} 秒），跨過的怪被絆倒、挨 ${TRIP_WIRE.damage}` },
     // 滾木：停下來的那一刻往怪堆滾一根，輾過一整排（松果是炸一點、絆索是攔一條線，這張是往前輾）
     rollingLog: { school: 'trapper', name: '滾木', max: 6, per: ROLL_LOG.countPer, desc: b => bl('rollingLog') ? `多滾 ${b.per} 根滾木` : '每次停下來，往怪最擠的地方滾出一根滾木，輾過一整排',
         totalDesc: () => `每次停下來往怪最擠的地方滾出 ${logCount()} 根滾木，碰到的怪每根挨 ${ROLL_LOG.damage}` },
@@ -425,7 +427,7 @@ function newElfState() {
         rainT: 0, rainTick: 0, rainKills: 0, walked: 0, stopT: 0, armed: true, pitCd: 0, nestCd: 0, shadows: [], shadowRun: 0, logs: [], scorched: [], scorchT: 0,
         traps: [], cones: [], thorns: [], pits: [], nestBows: [], sinks: [], nets: [], caltrops: [],
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, starAcc: 0, moonT: 0, beams: [], shines: [],
-        windStepT: 0, stepGlow: 0, wires: [], lastStop: null, wireT: 0, bladeA: 0, bladeHit: new WeakMap(),
+        windStepT: 0, stepGlow: 0, wires: [], stops: [], wireT: 0, bladeA: 0, bladeHit: new WeakMap(),
         tornados: [], tornadoT: 0, boomers: [], boomerRun: 0, stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0 };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
@@ -2361,13 +2363,18 @@ function drawWindStep(ctx, e, p) {
     ctx.restore();
 }
 
-// 絆索：記住上一次停在哪；這次停的地方夠近就拉一條
+// 絆索：記住前幾次停在哪（最近的在前）；這次停的地方跟前 wireLinks() 次夠近的各拉一條
 function stretchWire(e, pos) {
-    const prev = e.lastStop, at = { x: pos.x, y: pos.y }, L = tripReach();
-    e.lastStop = at;
-    if (!prev || distanceSq(prev, at) > L * L) return;
-    e.wires.push({ a: prev, b: at, life: TRIP_WIRE.life, hits: new Map(), twang: 0 });
-    introduceOnce('tripWire', '絆索', '停下來時拉一條絆索到上一次停的地方，跨過的怪被絆倒', SCHOOLS.trapper.color, 'tripWire');
+    const at = { x: pos.x, y: pos.y }, n = wireLinks(), L = TRIP_WIRE.reach;
+    let made = false;
+    for (const prev of e.stops.slice(0, n)) {
+        if (distanceSq(prev, at) > L * L) continue;
+        e.wires.push({ a: prev, b: at, life: TRIP_WIRE.life, hits: new Map(), twang: 0 });
+        made = true;
+    }
+    e.stops.unshift(at);
+    e.stops.length = Math.min(e.stops.length, n);
+    if (made) introduceOnce('tripWire', '絆索', '停下來時拉一條絆索到上一次停的地方，跨過的怪被絆倒', SCHOOLS.trapper.color, 'tripWire');
 }
 function updateWires(e, dt) {
     const T = TRIP_WIRE, check = (e.wireT -= dt) <= 0;
