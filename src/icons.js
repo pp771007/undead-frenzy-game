@@ -1447,6 +1447,30 @@ Object.assign(ICON_BODIES, {
         + `<path d="M23 41 C23 35 41 35 41 41 L39 45 L25 45 Z" fill="#f1ead6" stroke-width="3"/>`
         + duoStroke('M24 38 C18 35 16 28 21 24 M29 36 C27 31 27 27 29 23 M35 36 C37 31 37 27 35 23 M40 38 C46 35 48 28 43 24', '#f1ead6', 3.6)
         + `<path d="M20 57 L24 55 M40 56 L44 58" stroke="#3e2723" stroke-width="2"/>${shine(27, 38, 2, 1.2)}`,
+    // 骨槍（骷髏）：左下的骷髏頭往右上刺出一根長長的骨槍（一節一節的骨節、削尖的槍頭），一路刺穿排成一列的兩隻小怪
+    //（跟擲骨「拋一根短骨頭砸過去」分開）
+    boneLance: foe(30, 32, 0.4) + foe(46, 17, 0.4)
+        + placeAt(14, 48, -42, `<path d="M4 -4.5 L13 -4.5 Q16 -7.5 19 -4.5 L29 -4.5 Q32 -7.5 35 -4.5 L45 -4.5 Q48 -7.5 51 -4.5 L56 -4.5 L66 0 L56 4.5 L51 4.5 Q48 7.5 45 4.5 L35 4.5 Q32 7.5 29 4.5 L19 4.5 Q16 7.5 13 4.5 L4 4.5 Q0 0 4 -4.5 Z" fill="#f1ead6" stroke-width="2.4"/>`
+            + `<path d="M16 -3 L16 3 M32 -3 L32 3 M48 -3 L48 3" stroke="#c9b78f" stroke-width="1.6"/><path d="M6 -1.8 L60 -0.6" stroke="#fffdf5" stroke-width="1.4"/>`)
+        + [[30, 32], [46, 17]].map(([x, y]) => `<path d="${starPath(x + 6, y + 5, 6, 2.4, 5)}" fill="#ffe0b2" stroke-width="1.6"/>`).join('')
+        + skullAt(12, 50, 0.36),
+    // 掃視（眼魔）：左下一顆眼魔的眼珠射出一道金黃的視線往右上，身後兩道越來越淡的殘影（視線在轉），掃到的小怪身上迸出星光
+    eyeSweep: [[-30, 0.25], [-15, 0.5]].map(([r, o]) => `<g transform="rotate(${r} 18 46)" opacity="${o}"><path d="M18 41 L62 16 L64 22 L18 51 Z" fill="#ffc400" stroke-width="2"/></g>`).join('')
+        + foe(54, 20, 0.42)
+        + `<path d="M18 40 L61 15 L64 22 L18 52 Z" fill="#ffc400" stroke-width="2.4"/><path d="M22 45 L61 19" stroke="#fff8e1" stroke-width="2.2"/>`
+        + `<path d="${starPath(57, 19, 8, 3.2, 6)}" fill="#fff8e1" stroke-width="1.6"/>`
+        + `<circle cx="16" cy="46" r="13" fill="#f1ead6"/><circle cx="19" cy="44" r="6.5" fill="#26a69a" stroke-width="2.4"/><circle cx="20" cy="44" r="2.6" fill="${ICON_OUTLINE}" stroke="none"/>${shine(11, 41, 2.4, 1.5)}`,
+    // 鬼火（怨靈）：中間一隻怨靈，外面一圈虛線軌道，三團青色鬼火沿著軌道轉（火尖往後甩），右邊那團正燒到一隻小怪
+    wraithWisp: `<ellipse cx="32" cy="34" rx="25" ry="21" stroke="#80cbc4" stroke-width="2.2" stroke-dasharray="4 4"/>`
+        + `<g transform="translate(18 18) scale(0.44)"><path d="${GHOST_PATH}" fill="#80cbc4" stroke-width="6"/><ellipse cx="26" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="38" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/></g>`
+        + foe(58, 40, 0.32)
+        + [[32, 13, 0], [9, 42, 230], [55, 44, 110]].map(([x, y, r]) => placeAt(x, y, r, `<path d="M0 -5.5 A5.5 5.5 0 0 1 0 5.5 Q-7 4 -14 0 Q-7 -4 0 -5.5 Z" fill="#4dd0e1" stroke-width="2"/><circle cx="0.5" cy="0" r="2.2" fill="#e0f7fa" stroke="none"/>`)).join(''),
+    // 穿魂（死靈術）：一顆青色魂彈拖著光尾，一路從左下穿過第一隻小怪（身上一道青光穿過去），飛向後面那隻
+    soulPierce: duoStroke('M4 60 L38 30', '#7ff0f0', 4)
+        + foe(22, 40, 0.62) + foe(54, 13, 0.42)
+        + duoStroke('M12 52 L32 34', '#e8ffff', 2.6)
+        + `<path d="M8 46 L3 44 M26 30 L27 25 M14 54 L16 59" stroke="#7ff0f0" stroke-width="2.4"/>`
+        + `<circle cx="41" cy="27" r="7" fill="#7ff0f0" stroke-width="2.4"/><circle cx="41" cy="27" r="3" fill="#e8ffff" stroke="none"/>${shine(39, 24, 1.8, 1.2)}`,
     // 怨嚎（怨靈）：怨靈張大嘴尖嘯，兩側各三道波浪聲波往外擴，兩隻小怪被震得往外飛（身後拖速度線）
     wraithWail: `<path d="${GHOST_PATH}" fill="#e1f5fe" transform="translate(16 12) scale(0.5)" stroke-width="6"/>`
         + `<circle cx="28.5" cy="23.5" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="35.5" cy="23.5" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="32" cy="31" rx="2.6" ry="3.6" fill="${ICON_OUTLINE}" stroke="none"/>`

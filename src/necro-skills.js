@@ -13,7 +13,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, hasUlt, rareLv } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -604,6 +604,11 @@ export function drawNecroWorld(ctx) {
     if (bl('boneTaunt')) drawBoneTaunts(ctx);
     if (bl('parasiteEye')) for (const m of gameState.monsters) if (m.isAlive && m.parasiteUntil > worldTime && inView(m.pos)) drawParasiteEye(ctx, m);
     if (bl('soulRot')) for (const m of gameState.monsters) if (m.isAlive && m.rot > 0 && inView(m.pos)) drawSoulRot(ctx, m);
+    if (bl('eyeSweep') || bl('wraithWisp')) for (const s of gameState.summons) {
+        if (!s.isAlive || !inView(s.pos)) continue;
+        if (s.sweepOn && bl('eyeSweep')) drawEyeSweep(ctx, s);
+        if (s.wispA !== undefined && bl('wraithWisp')) drawWraithWisps(ctx, s);
+    }
     for (const m of gameState.turned) if (m.isAlive && inView(m.pos)) drawPossessed(ctx, m);
 }
 
@@ -866,6 +871,130 @@ class GraveHandEffect extends TimedEffect {
     }
 }
 
+// ---------- 第七種卡：骨槍（骷髏）、掃視（眼魔）、鬼火（怨靈）；穿魂（死靈術）在 Projectile.pierceFrom ----------
+export function boneLance(s, t, dmg) {
+    const L = BONE_LANCE, n = boneLanceCount(), base = Math.atan2(t.pos.y - s.pos.y, t.pos.x - s.pos.x), d = Math.round(dmg * L.mult), c = { x: s.pos.x, y: s.pos.y };
+    const see = inView(c) && gameState.visualEffects.length < ambientEffectCap();
+    for (let i = 0; i < n; i++) {
+        const a = base + Math.ceil(i / 2) * L.fan * (i % 2 ? 1 : -1), ux = Math.cos(a), uy = Math.sin(a);
+        monsterGrid.forEachTouching({ x: c.x + ux * L.reach / 2, y: c.y + uy * L.reach / 2 }, L.reach / 2 + L.half, m => {
+            if (m.isAlive && touchesBand(c, ux, uy, L.reach, L.half, m)) m.takeDamage(d);
+        });
+        if (see) gameState.visualEffects.push(new BoneLanceEffect(c, a));
+    }
+}
+// 骨槍：一根象牙白的骨頭從骷髏身前刺出去（深色描邊、一節一節的骨節鼓起、尖端削尖、上緣一道亮邊），刺到底停一下再縮回、淡掉
+const BONE_LANCE_FX = { out: 0.08, hold: 0.06, back: 0.14, from: 10, w: 3.6, joint: 18, knob: 1.8, tip: 9, bone: '#f1ead6', dark: '#c9b78f', light: '#fffdf5' };
+class BoneLanceEffect extends TimedEffect {
+    constructor(c, a) { const F = BONE_LANCE_FX; super(c, F.out + F.hold + F.back); this.a = a; }
+    draw(ctx) {
+        const F = BONE_LANCE_FX, age = this.duration - this.life;
+        const k = age < F.out ? age / F.out : age < F.out + F.hold ? 1 : 1 - (age - F.out - F.hold) / F.back;
+        const L = (BONE_LANCE.reach - F.from) * k;
+        if (L < F.tip) return;
+        ctx.save();
+        ctx.translate(this.pos.x, this.pos.y - 6); ctx.rotate(this.a);
+        ctx.globalAlpha = Math.min(1, k * 1.5);
+        const x0 = F.from, x1 = F.from + L - F.tip, w = F.w;
+        ctx.fillStyle = F.bone; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+        // 骨身＋骨節：每 joint 一節，節上下各鼓一點
+        ctx.beginPath(); ctx.moveTo(x0, -w);
+        for (let x = x0 + F.joint; x < x1; x += F.joint) { ctx.lineTo(x - 3, -w); ctx.quadraticCurveTo(x, -w - F.knob * 2, x + 3, -w); }
+        ctx.lineTo(x1, -w); ctx.lineTo(x1 + F.tip, 0); ctx.lineTo(x1, w);
+        for (let x = x1 - ((x1 - x0) % F.joint || F.joint); x > x0; x -= F.joint) { ctx.lineTo(x + 3, w); ctx.quadraticCurveTo(x, w + F.knob * 2, x - 3, w); }
+        ctx.lineTo(x0, w); ctx.quadraticCurveTo(x0 - 4, 0, x0, -w); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = F.dark; ctx.lineWidth = 1.2;
+        for (let x = x0 + F.joint; x < x1; x += F.joint) { ctx.beginPath(); ctx.moveTo(x, -w + 0.8); ctx.lineTo(x, w - 0.8); ctx.stroke(); }
+        ctx.strokeStyle = F.light; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(x0 + 2, -w * 0.4); ctx.lineTo(x1 + F.tip * 0.5, -w * 0.15); ctx.stroke();
+        ctx.restore();
+    }
+}
+
+// 掃視：視線繞著眼魔轉；身邊有怪才睜開（sweepOn，畫的時候讀）
+export function eyeSweep(e, dt) {
+    const S = EYE_SWEEP;
+    e.sweepA = (e.sweepA ?? Math.random() * Math.PI * 2) + S.spin * dt;
+    if ((e.sweepT = (e.sweepT ?? Math.random() * S.tick) - dt) > 0) return;
+    e.sweepT += S.tick;
+    e.sweepOn = monsterGrid.anyWithinShared(e.pos, S.reach);
+    if (!e.sweepOn) return;
+    const n = eyeSweepCount(), dmg = Math.round(e.attack * S.share), c = eyeSweepOrigin(e);
+    for (let i = 0; i < n; i++) {
+        const a = e.sweepA + i * Math.PI * 2 / n, ux = Math.cos(a), uy = Math.sin(a);
+        monsterGrid.forEachTouching({ x: c.x + ux * S.reach / 2, y: c.y + uy * S.reach / 2 }, S.reach / 2 + S.half, m => {
+            if (m.isAlive && touchesBand(c, ux, uy, S.reach, S.half, m)) m.takeDamage(dmg);
+        });
+    }
+}
+function eyeSweepOrigin(e) { return { x: e.pos.x, y: e.pos.y - e.imageHeight * EYE_SWEEP_EYE_Y }; }
+// 視線的樣子：從眼魔的眼睛射出一道金黃的光（深色描邊、中間白芯，根部粗、尾端細），轉過的地方留一片淡淡的扇形殘光，尾端一團光
+const EYE_SWEEP_EYE_Y = 0.08;
+const EYE_SWEEP_FX = { root: 3.6, tail: 1.2, trail: 0.3, glow: '#FFC400', core: '#FFF8E1', trailColor: 'rgba(255, 213, 79, 0.09)', end: 14 };
+function drawEyeSweep(ctx, e) {
+    const S = EYE_SWEEP, F = EYE_SWEEP_FX, n = eyeSweepCount(), c = eyeSweepOrigin(e), R = S.reach;
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+        const a = e.sweepA + i * Math.PI * 2 / n;
+        ctx.fillStyle = F.trailColor;
+        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.arc(c.x, c.y, R, a - F.trail, a); ctx.closePath(); ctx.fill();
+        const ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, ex = c.x + ux * R, ey = c.y + uy * R;
+        for (const [col, k] of [[SHAPE_OUTLINE, 1.6], [F.glow, 1], [F.core, 0.4]]) {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(c.x + nx * F.root * k, c.y + ny * F.root * k); ctx.lineTo(ex + nx * F.tail * k, ey + ny * F.tail * k);
+            ctx.lineTo(ex - nx * F.tail * k, ey - ny * F.tail * k); ctx.lineTo(c.x - nx * F.root * k, c.y - ny * F.root * k); ctx.closePath(); ctx.fill();
+        }
+        ctx.globalAlpha = 0.8;
+        ctx.drawImage(getGlowSprite(F.glow), ex - F.end / 2, ey - F.end / 2, F.end, F.end);
+        ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+}
+
+// 鬼火：繞著怨靈轉（wispA），每 tick 秒燒一次碰到的怪
+export function wraithWisps(w, dt) {
+    const S = WRAITH_WISP;
+    w.wispA = (w.wispA ?? Math.random() * Math.PI * 2) + S.spin * dt;
+    if ((w.wispT = (w.wispT ?? Math.random() * S.tick) - dt) > 0) return;
+    w.wispT += S.tick;
+    const n = wraithWispCount(), R = w.slowRadius * S.ring, dmg = Math.round(w.auraDamage() * S.mult);
+    for (let i = 0; i < n; i++) {
+        const a = w.wispA + i * Math.PI * 2 / n;
+        monsterGrid.forEachTouching({ x: w.pos.x + Math.cos(a) * R, y: w.pos.y + Math.sin(a) * R }, S.r, m => {
+            if (!m.isAlive) return;
+            markPyre(m);
+            m.takeDamage(dmg);
+        });
+    }
+}
+// 鬼火的樣子：一團青色的火苗（深色描邊、白芯，火尖朝轉的反方向甩），身後兩團越來越小越淡的殘影
+const WISP_FX = { size: 9, trail: 2, gap: 0.22, body: '#4DD0E1', core: '#E0F7FA', glow: '#7FF0F0' };
+function drawWraithWisps(ctx, w) {
+    const S = WRAITH_WISP, F = WISP_FX, n = wraithWispCount(), R = w.slowRadius * S.ring;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < n; i++) {
+        const a0 = w.wispA + i * Math.PI * 2 / n;
+        for (let j = F.trail; j >= 0; j--) {
+            const a = a0 - j * F.gap, x = w.pos.x + Math.cos(a) * R, y = w.pos.y + Math.sin(a) * R, s = F.size * (1 - j * 0.28);
+            const back = a - Math.PI / 2, bx = Math.cos(back), by = Math.sin(back);
+            ctx.globalAlpha = j ? 0.35 / j : 0.6;
+            ctx.drawImage(getGlowSprite(F.glow), x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
+            ctx.globalAlpha = j ? 0.45 / j : 1;
+            ctx.fillStyle = F.body; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = j ? 0 : 2;
+            ctx.beginPath();
+            ctx.arc(x, y, s * 0.7, Math.atan2(by, bx) + Math.PI / 2, Math.atan2(by, bx) - Math.PI / 2);
+            ctx.quadraticCurveTo(x + bx * s * 1.2 + by * s * 0.4, y + by * s * 1.2 - bx * s * 0.4, x + bx * s * 2, y + by * s * 2);
+            ctx.closePath();
+            ctx.fill(); if (!j) ctx.stroke();
+            if (!j) { ctx.fillStyle = F.core; ctx.beginPath(); ctx.arc(x, y, s * 0.32, 0, Math.PI * 2); ctx.fill(); }
+        }
+    }
+    ctx.restore();
+}
+
 // ---------- 魂蝕（死靈術）：魂彈打中同一隻怪疊層，疊滿炸開 ----------
 // 層數畫成怪腳下一圈青色的格子（一格一格亮，數得出還差幾層），滿了整隻怪炸出一團魂火
 const SOUL_ROT_RING = { pad: 5, squash: 0.45, gap: 0.35, width: 3, dim: 'rgba(0, 96, 100, 0.55)', lit: '#7FF0F0' };
@@ -1087,6 +1216,8 @@ export class Projectile {
         this.bounces = bounces;
         this.reboundLeft = 0;
         this.blast = blast;
+        this.pierceLeft = -1;
+        this.pierced = null;
         this.pos = { x: startX, y: startY };
         this.radius = shooterConfig.projectileRadius;
         this.color = shooterConfig.projectileColor;
@@ -1131,6 +1262,7 @@ export class Projectile {
                 if (this.mage && bl('soulRot') && hit.isAlive) soulRotHit(hit, this.damage);
                 if (this.owner && this.owner.onHit) this.owner.onHit(hit);
                 if (this.blast) this.explodeAt(hit);
+                if (this.mage && bl('soulPierce') && this.pierceFrom(hit)) return;
                 if (this.bounces > 0 && this.bounceFrom(hit)) return;
                 this.isAlive = false;
                 return;
@@ -1172,6 +1304,38 @@ export class Projectile {
         if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new EyeBlastEffect(c, R));
     }
 
+    // 穿魂：往前找下一隻（規則見 SOUL_PIERCE）。回 true = 繼續飛
+    pierceFrom(hit) {
+        const P = SOUL_PIERCE;
+        if (this.pierceLeft < 0) { this.pierceLeft = soulPierceCount(); this.pierced = [hit]; } else this.pierced.push(hit);
+        if (this.pierceLeft <= 0) return false;
+        this.pierceLeft--;
+        const d0 = this.direction, rSq = P.reach * P.reach;
+        let next = null, bd = Infinity;
+        monsterGrid.forEachInRadius(hit.pos, P.reach, m => {
+            if (!m.isAlive || m.stealthed || this.pierced.includes(m)) return;
+            const dx = m.pos.x - hit.pos.x, dy = m.pos.y - hit.pos.y, d = dx * dx + dy * dy;
+            if (d > rSq || d < 1 || (dx * d0.x + dy * d0.y) / Math.sqrt(d) < P.cone) return;
+            if (d < bd) { bd = d; next = m; }
+        });
+        this.damage *= P.share;
+        if (inView(hit.pos)) addWorldFx({ kind: 'beam', x: hit.pos.x - d0.x * hit.radius, y: hit.pos.y - d0.y * hit.radius, dx: d0.x, dy: d0.y, len: hit.radius * 2 + SOUL_PIERCE_STREAK, w: 3, life: 0.22, color: SOUL_BOLT_GLOW });
+        if (!next) {
+            // 前面沒有怪（單挑首領）：回頭再咬牠一下就散掉
+            this.pierceLeft = 0;
+            if (!hit.isAlive) return false;
+            hit.takeDamage(this.damage);
+            if (bl('soulRot') && hit.isAlive) soulRotHit(hit, this.damage);
+            soulBoltBurst(hit.pos);
+            return false;
+        }
+        this.target = next;
+        this.targetPos = { ...next.pos };
+        this.age = 0;
+        if (!this.homing) this.direction = normalizeVector({ x: next.pos.x - this.pos.x, y: next.pos.y - this.pos.y });
+        return true;
+    }
+
     bounceFrom(hit) {
         let next = null, best = BOLT_BOUNCE_RANGE * BOLT_BOUNCE_RANGE;
         monsterGrid.forEachInRadius(hit.pos, BOLT_BOUNCE_RANGE, m => {
@@ -1203,6 +1367,8 @@ export class Projectile {
     }
 }
 
+// 穿魂穿過去時那道青光比怪的身體長多少
+const SOUL_PIERCE_STREAK = 18;
 // 跳彈魔眼單挑時，從撞到的點往外彈多遠再撞回來；往外的方向最多偏離「中心 → 撞到的點」多少弧度（約 60°）
 const BOLT_REBOUND = 36, BOLT_REBOUND_SPREAD = 1.05;
 // 彗星圖事先轉好 BOLT_DIRECTIONS 個方向，每張只裁到剛好包住彗星；畫的時候挑最近的方向直接貼。
