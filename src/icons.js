@@ -194,6 +194,23 @@ export function foe(x, y, s, fill = '#b39ddb') {
 const FIST_BODY = `<path d="M12 24 C12 16 18 12 24 12 L40 12 C46 12 50 16 50 22 L50 38 C50 48 42 54 32 54 L22 54 C14 54 10 48 10 40 Z" fill="#ffcc80"/><path d="M20 12 L20 28 M30 12 L30 28 M40 12 L40 28" stroke-width="3"/>
         <path d="M14 38 C20 40 34 40 40 36" stroke="#8d6e63" stroke-width="3"/>`;
 function fistAt(x, y, s, opacity = 1, fill = '#ffcc80') { return `<g transform="translate(${x} ${y}) scale(${s}) translate(-30 -33)" opacity="${opacity}">${FIST_BODY.replace('#ffcc80', fill)}</g>`; }
+// 精靈弓箭手小人（風影那張）：兜帽斗篷、尖耳朵、手上一把弓；fill 是斗篷色，opacity 給風影的半透明
+function elfArcherAt(x, y, s, cloak = '#66bb6a', hood = '#43a047', opacity = 1) {
+    return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${opacity}">`
+        + `<path d="M-12 22 L-6 -2 C-5 -6 5 -6 6 -2 L12 22 Z" fill="${cloak}" stroke-width="${(2.6 / s).toFixed(1)}"/>`
+        + `<circle cx="0" cy="-10" r="6" fill="#ffe0b2" stroke-width="${(2.4 / s).toFixed(1)}"/>`
+        + `<path d="M5 -12 L13 -16 L6 -7 Z" fill="#ffe0b2" stroke-width="${(2 / s).toFixed(1)}"/>`
+        + `<path d="M-8 -6 C-10 -18 -4 -22 1 -22 C6 -22 9 -18 8 -12 C4 -16 -3 -16 -8 -6 Z" fill="${hood}" stroke-width="${(2.4 / s).toFixed(1)}"/>`
+        + `<path d="M10 -14 C20 -6 20 10 10 18" stroke-width="${(4.6 / s).toFixed(1)}"/><path d="M10 -14 C20 -6 20 10 10 18" stroke="#8d6e63" stroke-width="${(2.4 / s).toFixed(1)}"/>`
+        + `<path d="M10 -14 L10 18" stroke="#efebe9" stroke-width="${(1 / s).toFixed(1)}"/></g>`;
+}
+// 靈狐的頭（掃尾、竄咬共用；同遊戲裡的靈狐：白毛、青色耳內、淡青腮），(x, y) 是 64 格頭像縮放後的左上角
+function foxHeadAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M10 22 L14 4 L26 16 L38 16 L50 4 L54 22 C56 34 46 46 32 50 C18 46 8 34 10 22 Z" fill="#f1fbff" stroke-width="6"/>`
+        + `<path d="M14 8 L16 16 L22 15 Z M50 8 L48 16 L42 15 Z" fill="#4dd0e1" stroke="none"/>`
+        + `<path d="M12 26 C18 36 26 40 32 48 C38 40 46 36 52 26 C46 30 40 32 32 32 C24 32 18 30 12 26 Z" fill="#b2ebf2" stroke-width="5"/>`
+        + `<path d="M20 22 C22 20 26 20 28 23 M36 23 C38 20 42 20 44 22" stroke-width="5"/><circle cx="32" cy="38" r="4" fill="${ICON_OUTLINE}" stroke="none"/></g>`;
+}
 // 武僧小人（輕功、內功那幾張的同一個人）
 function monkAt(x, y, s, opacity = 1) { return `<g transform="translate(${x} ${y}) scale(${s})" opacity="${opacity}"><path d="M-9 14 L-9 1 C-9 -6 9 -6 9 1 L9 14 Z" fill="#ffa726"/><circle cx="0" cy="-11" r="6.5" fill="#ffcc80"/></g>`; }
 // 殘影、分身：同一個武僧小人，染成輕功的竹青色（分身比殘影深、而且是實心的）
@@ -681,6 +698,15 @@ export const ICON_BODIES = {
             const core = [0.12, 0.7].map(t => `${(cx + Math.cos(a - arc * t) * r).toFixed(1)} ${(cy + Math.sin(a - arc * t) * r).toFixed(1)}`);
             return `<path d="M${outer.join(' L')} L${inner.join(' L')} Z" fill="#80deea" stroke-width="2.2"/><path d="M${core[0]} A${r} ${r} 0 0 0 ${core[1]}" stroke="#ffffff" stroke-width="1.5"/>`;
         }).join(''),
+    // 風影：右下是精靈本人往右跑（實心綠斗篷），身後左上留著兩道淡青半透明的自己（風影），前面那道正拉弓朝右上的小怪射出一支青箭；
+    // 風影腳下幾道往後流的風紋
+    windShadow: foe(55, 11, 0.32)
+        + duoStroke('M2 40 C8 38 12 40 18 38 M4 62 C12 59 18 61 26 58', '#b2ebf2', 2)
+        + elfArcherAt(14, 26, 0.62, '#b2ebf2', '#80deea', 0.55)
+        + elfArcherAt(26, 34, 0.72, '#b2ebf2', '#80deea', 0.8)
+        + arrow(36, 30, 52, 14, '#e0f7fa', '#4dd0e1', 0.7)
+        + elfArcherAt(46, 46, 0.62)
+        + duoStroke('M26 54 L34 54 M24 48 L30 48', '#e0f7fa', 1.8),
     // 回旋箭：淡綠風帶從左下飛出去、在右上繞一個彎折回來，一支綠箭羽的大箭箭頭朝回程（左下）飛，旁邊兩道弧線表示箭在翻轉
     boomerArrow: duoStroke('M6 58 C8 34 24 10 44 8 C60 6 63 22 55 30', '#c5e1a5', 5)
         + arrow(57, 27, 24, 47, STEEL, '#aed581', 1.05)
@@ -696,6 +722,16 @@ export const ICON_BODIES = {
         + duoStroke('M9 40 Q32 46 55 42', '#d7ccc8', 4) + `<path d="M9 40 Q32 46 55 42" stroke="#6d4c41" stroke-width="1.2" stroke-dasharray="1.5 3.5"/>`
         + [[9, 40], [55, 42]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#d7ccc8" stroke-width="1.6"/>`).join('')
         + `<g transform="rotate(48 30 30)">${foe(30, 30, 0.5)}</g>` + dazeStars([[20, 12, 4.5], [36, 8, 3.6]]),
+    // 滾木：一根粗圓木斜斜地往右上滾（深褐樹皮、亮暗兩面、幾道樹皮紋，前面那頭的切面看得到年輪），身後幾道滾動的速度線和揚起的土，
+    // 前面一隻小怪被輾得扁扁的、頭上冒暈星
+    rollingLog: duoStroke('M4 50 L14 44 M6 60 L18 54 M14 62 L24 58', '#d7ccc8', 2)
+        + `<ellipse cx="34" cy="52" rx="22" ry="5" fill="rgba(0,0,0,0.25)" stroke="none"/>`
+        + `<g transform="rotate(-28 30 40)"><rect x="10" y="30" width="38" height="20" rx="3" fill="#6d4c41" stroke-width="2.6"/>`
+        + `<rect x="12" y="32" width="34" height="5" fill="#8d6e63" stroke="none"/><rect x="12" y="44" width="34" height="4" fill="#4e342e" stroke="none"/>`
+        + `<path d="M18 33 L20 40 L19 47 M28 32 L27 39 L29 48 M38 33 L39 41 L37 47" stroke="#4e342e" stroke-width="1.6"/>`
+        + `<ellipse cx="48" cy="40" rx="5" ry="10" fill="#d7b98e" stroke-width="2.4"/><ellipse cx="48" cy="40" rx="3" ry="6.2" stroke="#a1887f" stroke-width="1.2"/>`
+        + `<ellipse cx="48" cy="40" rx="1.3" ry="2.6" fill="#a1887f" stroke="none"/></g>`
+        + `<g transform="translate(53 52) scale(1 0.5) translate(-53 -52)">${foe(53, 50, 0.36)}</g>` + dazeStars([[48, 36, 3.4], [58, 34, 2.8]]),
     // 鐵蒺藜：左下角一個小捕獸夾，三顆大鐵蒺藜往右上撒出去（每顆後面一小段飛行線）
     caltrop: smallTrap(13, 52, 0.7)
         + duoStroke('M14 38 L20 28 M26 46 L34 42 M24 56 L30 58', '#d7ccc8', 2)
@@ -723,12 +759,15 @@ export const ICON_BODIES = {
             return `<path d="${side(0, 1)}" fill="#f1fbff" stroke-width="2.6"/><path d="${side(TIP, 1)}" fill="#4dd0e1" stroke-width="2.2"/>`
                 + [0.3, 0.45, 0.6].map(t => { const [x, y] = P(t); return `<path d="M${(x - 4).toFixed(1)} ${(y + 3).toFixed(1)} Q${x.toFixed(1)} ${y.toFixed(1)} ${(x + 5).toFixed(1)} ${(y + 1).toFixed(1)}" stroke="#b2ebf2" stroke-width="1.6"/>`; }).join('');
         })()
-        + `<g transform="translate(4 40) scale(0.36)"><path d="M10 22 L14 4 L26 16 L38 16 L50 4 L54 22 C56 34 46 46 32 50 C18 46 8 34 10 22 Z" fill="#f1fbff" stroke-width="6"/>`
-        + `<path d="M14 8 L16 16 L22 15 Z M50 8 L48 16 L42 15 Z" fill="#4dd0e1" stroke="none"/>`
-        + `<path d="M12 26 C18 36 26 40 32 48 C38 40 46 36 52 26 C46 30 40 32 32 32 C24 32 18 30 12 26 Z" fill="#b2ebf2" stroke-width="5"/>`
-        + `<path d="M20 22 C22 20 26 20 28 23 M36 23 C38 20 42 20 44 22" stroke-width="5"/><circle cx="32" cy="38" r="4" fill="${ICON_OUTLINE}" stroke="none"/></g>`
+        + foxHeadAt(4, 40, 0.36)
         + foe(56, 50, 0.34) + `<path d="M46 42 L50 46 M44 48 L49 50" stroke="#b2ebf2" stroke-width="1.6"/>`
         + foe(54, 8, 0.28),
+    // 竄咬：左下是靈狐原本的位置，一道淡青光痕往右上竄過去（中間白芯），沿路兩個半透明的靈狐殘影，路上一隻小怪被咬出一道白痕，
+    // 光痕盡頭一顆實心的靈狐頭咬住右上那隻小怪
+    foxDart: duoStroke('M6 56 L50 14', '#b2ebf2', 5) + `<path d="M6 56 L50 14" stroke="#ffffff" stroke-width="1.6"/>`
+        + foe(30, 40, 0.34) + duoStroke('M24 32 L36 42', '#ffffff', 2)
+        + `<g opacity="0.45">${foxHeadAt(10, 50, 0.26)}</g><g opacity="0.65">${foxHeadAt(20, 40, 0.28)}</g>`
+        + foe(54, 10, 0.32) + foxHeadAt(44, 18, 0.36),
     compSync: `<circle cx="22" cy="34" r="14" fill="#a5d6a7"/><circle cx="42" cy="34" r="14" fill="#ffcc80" opacity="0.9"/><path d="M14 54 C24 60 40 60 50 54" stroke="#80cbc4" stroke-width="3"/>
         <path d="M24 28 L28 34 L22 40 M40 28 L36 34 L42 40" stroke-width="2.5"/>`,
     compHeal: `<ellipse cx="28" cy="40" rx="18" ry="12" fill="#ffcc80"/><path d="M14 34 L12 20 L22 30 M40 32 L42 18 L34 28" fill="#ffcc80"/>
@@ -2182,6 +2221,14 @@ Object.assign(ICON_BODIES, {
             const edge = [0.2, 0.8].map(t => `${(cx + Math.cos(a - arc * t) * (r + 2)).toFixed(1)} ${(cy + Math.sin(a - arc * t) * (r + 2)).toFixed(1)}`);
             return `<path d="M${outer.join(' L')} L${inner.join(' L')} Z" fill="${MOON_SILVER}" stroke-width="2.2"/><path d="M${edge[0]} A${r + 2} ${r + 2} 0 0 0 ${edge[1]}" stroke="#ffffff" stroke-width="1.4"/>`;
         }).join(''),
+    // 月灼：左邊一段月光圈的邊（淡藍的光、銀色虛線），右邊一隻小怪已經走出圈外，身上一團淡藍的光、胸口烙著一彎發亮的銀色新月，頭上飄著幾點火星
+    moonScorch: `<path d="M2 6 A30 30 0 0 1 2 62 L-4 62 L-4 6 Z" fill="${MOON_GLOW}" stroke="none"/>`
+        + `<path d="M2 6 A30 30 0 0 1 2 62" stroke="${MOON_BLUE}" stroke-width="2.6"/><path d="M2 14 A22 22 0 0 1 2 54" stroke="${MOON_SILVER}" stroke-width="1.4" stroke-dasharray="3 4"/>`
+        + duoStroke('M24 44 L30 44 M22 50 L28 50', MOON_SILVER, 1.6)
+        + `<ellipse cx="44" cy="40" rx="21" ry="22" stroke="rgba(79,195,247,0.55)" stroke-width="5"/>`
+        + foe(44, 42, 0.56)
+        + crescentAt(50, 47, 13, 0, '#ffffff')
+        + [[36, 14, 2.4], [48, 8, 2], [55, 18, 1.8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${MOON_SILVER}" stroke-width="1.2"/>`).join(''),
     // 追月：靴印往右走，月光圈拖著一道虛線跟在後面漂
     moonFollow: moonRing(18, 44, 15, 6) + crescentAt(18, 22, 8, -20)
         + `<path d="M34 44 C40 42 44 40 48 38" stroke="${MOON_BLUE}" stroke-width="2.4" stroke-dasharray="3 3"/>`
