@@ -1772,6 +1772,36 @@ Object.assign(ICON_BODIES, {
     batDive: foe(42, 10, 0.4) + foe(10, 42, 0.4)
         + ['M33.3 1.3 Q46.2 9.8 56.9 20.4 L52.7 24.6 Q43.3 12.6 33.3 1.3 Z', 'M1.3 33.3 Q9.8 46.2 20.4 56.9 L24.6 52.7 Q12.6 43.3 1.3 33.3 Z'].map(d => `<path d="${d}" fill="#ede7f6" stroke-width="2"/>`).join('')
         + `<g transform="rotate(-45 40 40)">${batAt(40, 40, 0.95)}</g>`,
+    // 血濺：左下一圈血爆（深紫圈、中間一顆炸開的血滴），兩道虛線弧從圈裡往右上拋出去，弧上各飛著一顆夜紫血珠，
+    // 落在兩隻怪身上濺成一圈小血滴（跟血沼「落進地上一灘」、血湧「當場炸開一圈刺」分開）
+    bmSplash: `<ellipse cx="17" cy="52" rx="15" ry="6" fill="#311b92" fill-opacity="0.55" stroke-width="2.4"/><ellipse cx="17" cy="52" rx="15" ry="6" stroke="#7c4dff" stroke-width="2.6"/>`
+        + `<path d="M17 36 C21 42 23 45 23 48 C23 52 20 54 17 54 C14 54 11 52 11 48 C11 45 13 42 17 36 Z" fill="#7c4dff" stroke-width="2.2"/>${shine(14.5, 47, 1.4, 2.4, 20)}`
+        + `<path d="M22 40 Q30 12 44 18 M24 46 Q42 30 52 44" stroke="#d1c4e9" stroke-width="2.2" stroke-dasharray="3 3.5"/>`
+        + foe(47, 22, 0.42) + foe(54, 48, 0.42)
+        + [[33, 20, -40], [42, 35, 10]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M5 0 A5 5 0 0 1 0 5 Q-5 4 -11 0 Q-5 -4 0 -5 A5 5 0 0 1 5 0 Z" fill="#7c4dff" stroke-width="2"/><ellipse cx="1" cy="-2" rx="1.8" ry="1" fill="#d1c4e9" stroke="none"/></g>`).join('')
+        + [[47, 16], [54, 42]].map(([x, y]) => [0, 1, 2, 3, 4].map(j => { const a = -Math.PI * (0.1 + 0.2 * j); return `<circle cx="${(x + Math.cos(a) * 11).toFixed(1)}" cy="${(y + Math.sin(a) * 7).toFixed(1)}" r="2.1" fill="${j % 2 ? '#d1c4e9' : '#7c4dff'}" stroke-width="1.3"/>`; }).join('')).join(''),
+    // 血鏈：左下、右上兩隻淡紫眷屬，中間牽一道深紫描邊的血線，三顆血珠順著線流；線正好穿過中間那隻怪，怪身上一道白色割痕、兩點火花
+    kinChain: `<path d="M17 47 L47 17" stroke="#4a148c" stroke-width="7"/><path d="M17 47 L47 17" stroke="#ce93d8" stroke-width="3.4"/><path d="M17 47 L47 17" stroke="#f3e5f5" stroke-width="1.2"/>`
+        + foe(33, 36, 0.56)
+        + `<path d="M22 40 L44 30" stroke="#eceff1" stroke-width="3.4" stroke-linecap="round"/>`
+        + [[23, 41], [37.5, 26.5], [43, 21]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#ce93d8" stroke-width="1.6"/>`).join('')
+        + duoStroke('M44 34 L49 36 M42 39 L45 43', '#f3e5f5', 1.8)
+        + ghostAt(11, 52, 0.5, '#ce93d8') + ghostAt(53, 12, 0.5, '#ce93d8'),
+    // 連咬：三隻怪排成之字形，一隻蝙蝠從最左下那隻開始沿著拱起來的虛線一隻跳一隻，每隻怪身上兩個白色牙洞，蝙蝠停在最右上那隻頭上
+    batLeap: foe(12, 50, 0.4) + foe(34, 38, 0.4) + foe(52, 52, 0.4)
+        + `<path d="M14 42 Q20 22 32 30 M36 30 Q46 22 50 44" stroke="#b39ddb" stroke-width="2.4" stroke-dasharray="3 3"/>`
+        + [[12, 49], [34, 37], [52, 51]].map(([x, y]) => `<path d="M${x - 4} ${y - 3} L${x - 1.5} ${y - 3} L${x - 2.8} ${y + 2} Z M${x + 1.5} ${y - 3} L${x + 4} ${y - 3} L${x + 2.8} ${y + 2} Z" fill="#ede7f6" stroke-width="1.2"/>`).join('')
+        + `<g transform="rotate(20 50 22)">${batAt(50, 22, 0.78)}</g>`,
+    // 裂爪：左上一彎淺月，左下吸血鬼本人往右上撕出三道長長的淡紫爪痕（中間一條白芯），一路劃過兩隻排成一列的怪
+    //（跟血湧「三道灰色短爪痕抓過來」、撲殺「落地三道交叉的小爪痕」分開）
+    nightClaw: `<path d="M15 3 C8 3 3 8 3 15 C3 22 8 27 15 27 C11 24 9 20 9 15 C9 10 11 6 15 3 Z" fill="#fff3c4" stroke-width="2.4"/>`
+        + foe(34, 32, 0.4) + foe(50, 16, 0.4)
+        + [[-8, 0.85], [0, 1], [8, 0.85]].map(([o, s]) => {
+            const ux = 0.7071, uy = -0.7071, nx = 0.7071, ny = 0.7071, x0 = 20 + nx * o, y0 = 46 + ny * o, x1 = x0 + ux * 44, y1 = y0 + uy * 44, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, w = 7 * s;
+            return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} Q${(mx - nx * w * 2).toFixed(1)} ${(my - ny * w * 2).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)} Q${(mx + nx * w * 0.5).toFixed(1)} ${(my + ny * w * 0.5).toFixed(1)} ${x0.toFixed(1)} ${y0.toFixed(1)} Z" fill="#b39ddb" stroke-width="2"/>`
+                + `<path d="M${(x0 + ux * 6).toFixed(1)} ${(y0 + uy * 6).toFixed(1)} Q${(mx - nx * w).toFixed(1)} ${(my - ny * w).toFixed(1)} ${(x1 - ux * 6).toFixed(1)} ${(y1 - uy * 6).toFixed(1)}" stroke="#f3e5f5" stroke-width="1.4"/>`;
+        }).join('')
+        + vampCapeAt(15, 48, 0.58, '#4527a0'),
     // 分裂：一隻大蝙蝠，旁邊一閃金光，分出兩隻小蝙蝠
     batSplit: batAt(22, 36, 1) + batAt(50, 16, 0.5) + batAt(51, 50, 0.5)
         + `<path d="M36 29 C39 24 41 22 44 21 M36 41 C39 46 41 48 44 49" stroke="#d1c4e9" stroke-width="2.4" stroke-dasharray="2.5 3"/>`
