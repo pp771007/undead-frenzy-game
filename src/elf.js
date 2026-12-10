@@ -1662,7 +1662,7 @@ class HawkGustEffect extends TimedEffect {
         }
         for (const t of W.ghosts) {
             ctx.globalAlpha = W.ghostAlpha * (0.5 + 0.5 * t) * (1 - k);
-            ctx.drawImage(this.sprite, a.x + dx * t - this.w / 2, a.y + dy * t - this.h / 2, this.w, this.h);
+            if (this.sprite) ctx.drawImage(this.sprite, a.x + dx * t - this.w / 2, a.y + dy * t - this.h / 2, this.w, this.h);
         }
         ctx.restore();
     }
@@ -1868,7 +1868,7 @@ class FoxDartEffect extends TimedEffect {
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4; ctx.stroke();
         for (const t of F.ghosts) {
             ctx.globalAlpha = F.ghostAlpha * (0.4 + 0.6 * t) * (1 - k);
-            ctx.drawImage(this.sprite, a.x + (b.x - a.x) * t - this.w / 2, a.y + (b.y - a.y) * t - this.h / 2, this.w, this.h);
+            if (this.sprite) ctx.drawImage(this.sprite, a.x + (b.x - a.x) * t - this.w / 2, a.y + (b.y - a.y) * t - this.h / 2, this.w, this.h);
         }
         ctx.restore();
     }
@@ -2857,6 +2857,7 @@ function flockSpot(h, i) {
 }
 // 小鷹繞著鷹飛（上下輕輕拍動），往右繞的那半圈臉朝右；撲出去的那隻不畫，等牠回來
 function drawFlock(ctx, h) {
+    if (!h.image) return;
     const F = HAWK_FLOCK, w = h.imageWidth * F.size, ht = h.imageHeight * F.size;
     for (let i = 0; i < F.n; i++) {
         if (h.flockAway[i] > worldTime) continue;
@@ -2897,7 +2898,7 @@ class FlockDiveEffect extends TimedEffect {
         ctx.globalAlpha = 0.5; ctx.strokeStyle = '#EFEBE9'; ctx.lineWidth = 2; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(this.from.x + (this.to.x - this.from.x) * t0, this.from.y + (this.to.y - this.from.y) * t0); ctx.lineTo(this.pos.x, this.pos.y); ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.drawImage(h.getCachedSprite(this.to.x < this.from.x), this.pos.x - w / 2, this.pos.y - ht / 2, w, ht);
+        if (h.image) ctx.drawImage(h.getCachedSprite(this.to.x < this.from.x), this.pos.x - w / 2, this.pos.y - ht / 2, w, ht);
     }
 }
 class Companion extends SummonUnit {

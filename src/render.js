@@ -234,7 +234,7 @@ function drawOffscreenPointers() {
         const d = distanceSq(p, m.pos);
         if (d < nearestD) { nearestD = d; nearest = m; }
     }
-    if (anyVisible || !nearest || gameState.betweenWaves) return;
+    if (anyVisible || !nearest || !nearest.image || gameState.betweenWaves) return;
     // 圈裡畫那隻怪本人的小頭像：看得出那個方向來的是什麼
     const sprite = nearest.getCachedSprite(false);
     const k = POINTER_PORTRAIT_BOX / Math.max(nearest.imageWidth, nearest.imageHeight);
@@ -382,6 +382,7 @@ function drawSummonsBatched() {
         }
         visibleSummons.push(s);
         const spr = s.getCachedSprite(s.facingDirection < 0);
+        if (!spr) continue;
         let arr = summonBuckets.get(spr);
         if (!arr) { arr = summonBucketPool.pop() || []; summonBuckets.set(spr, arr); }
         arr.push(s);

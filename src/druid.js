@@ -2964,7 +2964,7 @@ class LeapEffect extends TimedEffect {
             if (t <= k) continue;
             const p = at(t);
             ctx.globalAlpha = L.ghostAlpha * (0.4 + 0.6 * t) * (1 - k);
-            ctx.drawImage(this.sprite, p.x - this.w / 2, p.y - this.h / 2, this.w, this.h);
+            if (this.sprite) ctx.drawImage(this.sprite, p.x - this.w / 2, p.y - this.h / 2, this.w, this.h);
         }
         ctx.restore();
     }

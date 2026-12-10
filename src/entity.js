@@ -74,7 +74,9 @@ export class GameObject {
     update() { }
 
     // 上千隻每格都會呼叫：直接比對欄位，不要每次組字串當鍵
+    // 圖還沒載入（或載入失敗）時回 null：殘影、衝刺這類在更新時就抓貼圖的特效，拿到 null 就只畫光痕不畫身影
     getCachedSprite(flipped) {
+        if (!this.image) return null;
         if (this._spriteTint !== this.tint || this._spriteStrength !== this.tintStrength || this._spriteW !== this.imageWidth) {
             this._sprites = [
                 getSprite(this.image, this.imageWidth, this.imageHeight, this.tint, this.tintStrength || 0.45, false),
