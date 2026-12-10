@@ -413,7 +413,7 @@ export const SCHOOL_KINDS = 7, SCHOOL_SLOTS = 42;
 // 照首領的抽法模擬，一個職業能抽的傳說 8 張時兩局拿到的 4 張重疊約 31%，16 張時約 16%。所以一派 4 張、一個職業 16 張。
 // 還沒補完的職業列在 LEGEND_PENDING（補完一個拿掉一個，全部補完連這個清單一起拿掉）
 export const SCHOOL_LEGENDS = 4;
-const LEGEND_PENDING = ['warrior', 'druid', 'vampire', 'rogue', 'monk'];
+const LEGEND_PENDING = ['druid', 'vampire', 'rogue', 'monk'];
 export function checkSchoolSlots() {
     for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);
     for (const cls in CLASSES) {

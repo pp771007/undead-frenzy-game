@@ -341,6 +341,25 @@ function fanShotCount() { return bl('fanShot') ? FAN_SHOT.count + (bl('fanShot')
 // 平常只砍前面，這張讓背後的怪也挨刀；狂怒時本來就砍整圈，多轉的圈照樣多砍
 const WHIRLWIND = { every: 4, count: 1, countPer: 1, spin: 0.2, share: 0.5 };
 function whirlCount() { return bl('whirlwind') ? WHIRLWIND.count + (bl('whirlwind') - 1) * WHIRLWIND.countPer : 0; }
+// 盾潮：主角站定時盾兵挨的每一下（含格擋、擋血彈那一下，算扣減前的數字）存進盾裡；主角一走動，每個有存的盾兵朝自己所在的那一側
+// （主角 → 盾兵的方向）轟出一道扇形衝擊，扇形 half 弧度、reach 遠，傷害 = 存的 × mult，把怪往外推 knock；存到盾兵最大血量的 glowAt 倍時盾光最亮
+const SHIELD_SURGE = { mult: 2, reach: 95, half: 0.75, knock: 320, glowAt: 1, time: 0.4 };
+// 援軍：主角站定時每 every 秒，一名盾兵從主角背後 from 遠（畫面外）以 speed 衝進陣裡，路上撞到的怪各挨盾兵攻擊的 mult 倍、被撞開 knock；
+// 撐 life 秒後退場，不佔盾兵人數（陣亡、退場都不算折損）。最後 blink 秒腳下的金圈閃爍
+const REINFORCE = { every: 8, life: 16, from: 420, speed: 380, mult: 3, knock: 260, arrive: 60, blink: 2, ringR: 15 };
+// 橫掃千軍：走動中轉向超過 turn 弧度（cd 秒一次），每個長槍兵朝新的方向半圈橫掃 attackRange × reach、傷害是長槍攻擊的 mult 倍
+const PIKE_SWING = { turn: 1.2, cd: 1.2, reach: 1.6, mult: 2, time: 0.24 };
+// 槍芒：主角走動時，每個長槍兵槍尖（身前 tip）拖一道槍芒，碰到 radius 內的怪扎長槍攻擊的 mult 倍；同一隻每 every 秒最多被扎一次；槍芒留 trail 秒
+const LANCE_GLEAM = { tip: 34, radius: 14, every: 0.35, mult: 0.7, trail: 0.28 };
+// 神射手：陣裡最老的弩手每 every 秒瞄準畫面上血最多的怪 aim 秒（金色瞄準線），一箭打出弩手攻擊的 mult 倍（照樣點火、炸開、裂箭）
+const MARKSMAN = { every: 6, aim: 0.8, mult: 14, cross: 26, crossEnd: 11, streak: 0.25 };
+// 一窩蜂：主角走動時每 every 秒，弩手輪流點燃 count 支火箭（一支隔 stagger 秒），射向 range 內最近的幾隻怪（最多 pool 隻輪流分），
+// 每支是弩手平均攻擊的 share 倍、炸 radius 一圈；火箭邊飛邊轉向目標（每秒 turn 弧度），最多飛 life 秒
+const ROCKET_NEST = { every: 7, count: 16, range: 260, pool: 10, speed: 300, turn: 5, life: 1.6, radius: 26, share: 1.2, stagger: 0.06, spread: 0.9, scatter: 14 };
+// 狂吼：狂怒爆發那一下大吼，radius 內的怪各挨大劍的 mult 倍、被震開 knock
+const WAR_CRY = { radius: 140, mult: 6, knock: 380, time: 0.6, rings: 3 };
+// 燎原：主角狂怒時，身邊 radius 內的士兵也狂怒，出手快 rate 倍（腳下一圈金色怒焰）
+const RAGE_SPREAD = { radius: 160, rate: 2, glow: 44 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -447,6 +466,22 @@ Object.assign(BLESSINGS, {
     // 延長的話跟戰意、血怒、連斬疊在一起幾乎整局無敵
     unbreakable: { school: 'berserk', name: '刀槍不入', legendary: true, max: 1, per: 1, desc: () => '狂怒中血量不會掉到 1 以下（狂怒結束時剩多少就是多少）' },
     giantBlood: { school: 'berserk', name: '巨人之血', legendary: true, max: 1, per: GIANT.range, desc: () => '狂怒時身體變大，大劍跟著變長' },
+    // 盾潮：盾牆站著挨打的那些傷害有地方去 —— 站多久、被打多兇，走的那一刻就轟多大；什麼時候放由玩家決定（第 8 條）
+    shieldSurge: { school: 'shieldwall', name: '盾潮', legendary: true, max: 1, per: SHIELD_SURGE.mult, desc: () => '站定時盾兵挨的打都存進盾裡，你一走動就整排轟出去' },
+    // 援軍：站定守陣，人從外面補進來（數量突破上限，第 19 條）；衝進來的那一路也撞怪
+    reinforce: { school: 'shieldwall', name: '援軍', legendary: true, max: 1, per: REINFORCE.every, desc: () => `站定時每${secText(REINFORCE.every)}一名援軍盾兵從畫面外衝進陣裡` },
+    // 橫掃千軍：推進的陣型最怕側面 —— 轉身的那一下整排槍跟著掃過去；閃躲本來就要轉向（第 7 條）
+    pikeSwing: { school: 'phalanx', name: '橫掃千軍', legendary: true, max: 1, per: PIKE_SWING.mult, desc: () => '你轉向時，長槍兵整排橫掃過去' },
+    // 槍芒：推進時槍尖本身就是武器，走到哪掃到哪
+    lanceGleam: { school: 'phalanx', name: '槍芒', legendary: true, max: 1, per: LANCE_GLEAM.mult, desc: () => '你走動時，長槍兵的槍尖拖出槍芒，掃到的怪都受傷' },
+    // 神射手：弩陣的箭雨散給一群，這張專打最硬的那一隻（首領、精英）
+    marksman: { school: 'crossbow', name: '神射手', legendary: true, max: 1, per: MARKSMAN.every, desc: () => `一名弩手每${secText(MARKSMAN.every)}瞄準畫面上血最多的怪，一箭重創` },
+    // 一窩蜂：明朝的火箭車。邊退邊射時整窩火箭撒向追兵
+    rocketNest: { school: 'crossbow', name: '一窩蜂', legendary: true, max: 1, per: ROCKET_NEST.every, desc: () => `你走動時，每${secText(ROCKET_NEST.every)}弩手齊放一窩火箭` },
+    // 狂吼：狂怒從「開始變強」變成一個爆點 —— 怒氣攢滿那一刻把貼身的整圈震開
+    warCry: { school: 'berserk', name: '狂吼', legendary: true, max: 1, per: WAR_CRY.mult, desc: () => '狂怒爆發時大吼一聲，震傷、震飛身邊的怪' },
+    // 燎原：狂戰帶著軍團一起瘋（狂戰和帶兵的派接在一起，第 20 條）
+    rageSpread: { school: 'berserk', name: '燎原', legendary: true, max: 1, per: RAGE_SPREAD.rate, desc: () => '你狂怒時，身邊的士兵也跟著狂怒，出手快一倍' },
     // ---- 雙流派傳說（兩派都學會才出） ----
     shieldFury: { school: DUO_SCHOOL, duo: ['shieldwall', 'berserk'], name: '盾怒', legendary: true, max: 1, per: 4, desc: b => `盾兵每擋下一次攻擊，你的怒氣 +${b.per}` },
     // 怒射：狂怒時弩箭貫穿整排（弩陣打怪海、狂戰打近身，兩邊接在一起）
@@ -540,7 +575,7 @@ CLASSES.warrior = {
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
     drawHeroOver: (ctx, p) => drawIronHideFlash(ctx, p),
     drawWorld: (ctx) => drawWarriorWorld(ctx),
-    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); },
+    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); drawSoldierRings(ctx); },
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
@@ -557,7 +592,7 @@ CLASSES.warrior = {
     // 老兵的擊殺數要跟著存檔：讀檔重建士兵時照兵種、依序把擊殺數還回去
     saveExtra: () => {
         const kills = {};
-        for (const s of gameState.summons) if (s.isAlive && s instanceof Soldier) (kills[s.config.type] = kills[s.config.type] || []).push(s.kills);
+        for (const s of gameState.summons) if (s.isAlive && s instanceof Soldier && !s.temp) (kills[s.config.type] = kills[s.config.type] || []).push(s.kills);
         return { kills, rage: warState().rage };
     },
     loadExtra: (data) => {
@@ -584,7 +619,8 @@ CLASSES.warrior = {
 function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
-        shots: [], flyShields: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [], caltrops: [], caltropT: 0 };
+        shots: [], flyShields: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [], caltrops: [], caltropT: 0,
+        reinT: 0, swingRefA: null, pikeT: 0, gleamHit: new WeakMap(), snipeT: MARKSMAN.every, snipe: null, rocketT: 0, rockets: [] };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -676,6 +712,7 @@ function addRage(amount) {
     spawnParticles(p.pos.x, p.pos.y, BERSERK_COLOR, 36, 200, 0.7, 3);
     spawnFloatText(p.pos.x, p.pos.y - 40, '狂怒！', '#FFAB40', 20, 1.2, 'rage');
     addShake(8);
+    if (bl('warCry')) warCry(p);
     Sfx.play('boss');
 }
 
@@ -703,7 +740,10 @@ function warriorUpdate(dt) {
     }
     // 面向慢慢轉向移動方向
     const mv = getMoveVector();
+    const wasStill = w.still;
     w.still = Math.hypot(mv.x, mv.y) <= 0.1;
+    if (wasStill && !w.still && bl('shieldSurge')) releaseSurge(p);
+    if (!w.still && bl('pikeSwing')) checkPikeSwing(w, Math.atan2(mv.y, mv.x), dt);
     w.coverN = bl('phalanxCover') ? countCover(p) : 0;
     if (w.coverN >= PHALANX_COVER.introAt) introduceOnce('phalanxCover', '並肩', '你身邊的長槍兵越多，你和他們受的傷越少', '#CFD8DC', 'phalanx');
     if (!w.still) {
@@ -718,6 +758,11 @@ function warriorUpdate(dt) {
     if (rareLv('crossbow') >= 1) { w.rainT -= dt; if (w.rainT <= 0) { w.rainT = ARROW_RAIN.every; arrowRain(p); } }
     if (bl('phalanxCharge') && !w.still) { w.assaultT -= dt; if (w.assaultT <= 0 && phalanxAssault(w)) w.assaultT = ASSAULT.every; }
     if (bl('ballista')) { w.ballistaT -= dt; if (w.ballistaT <= 0 && fireBallista(p, w)) w.ballistaT = BALLISTA.every; }
+    if (bl('reinforce') && w.still) { w.reinT -= dt; if (w.reinT <= 0) { w.reinT = REINFORCE.every; callReinforcement(p, w); } }
+    if (bl('marksman')) updateMarksman(dt, w);
+    if (bl('rocketNest') && !w.still) { w.rocketT -= dt; if (w.rocketT <= 0 && launchRockets(p, w)) w.rocketT = ROCKET_NEST.every; }
+    if (bl('lanceGleam')) updateLanceGleam(w);
+    updateRockets(dt, w);
     updateShots(dt);
     updateFlyShields(dt);
     updateTars(dt);
@@ -971,10 +1016,13 @@ class Soldier extends SummonUnit {
     update(deltaTime) {
         if (!this.isAlive) return;
         this.tickFlash(deltaTime);
+        // 援軍：時間到退場；剛來的那一段先衝進陣裡
+        if (this.temp && worldTime >= this.temp) { this.leave(); return; }
+        if (this.charge) { this.updateCharge(deltaTime); return; }
         const w = warState(), p = this.playerTransform, type = this.config.type;
         // 挺進：戰士在走的時候長槍出得快
         const advance = type === 'Spearman' && !w.still ? 1 + blessVal('spearAdvance') : 1;
-        this.attackCooldown -= deltaTime * (gameState.frenzyTimer > 0 ? CONFIG.nova.frenzyAttackRate : 1) * advance;
+        this.attackCooldown -= deltaTime * (gameState.frenzyTimer > 0 ? CONFIG.nova.frenzyAttackRate : 1) * advance * (raging(this) ? RAGE_SPREAD.rate : 1);
         if (this.blockT > 0) this.blockT -= deltaTime;
         // 方陣突擊：衝刺中只管往前撞
         if (this.dash) { this.updateDash(deltaTime); return; }
@@ -1228,9 +1276,37 @@ class Soldier extends SummonUnit {
         this.refreshStats();
         spawnFloatText(this.pos.x, this.pos.y - 22, WARRIOR.vetNames[v - 1], '#FFD54F', 12, 1.0, 'star');
     }
+    // 援軍衝進陣裡：朝主角直衝，路上撞到的怪各撞一次
+    updateCharge(dt) {
+        const c = this.charge, p = gameState.player;
+        const dx = p.pos.x - this.pos.x, dy = p.pos.y - this.pos.y, d = Math.hypot(dx, dy) || 1;
+        if (d <= REINFORCE.arrive) { this.charge = null; return; }
+        const step = Math.min(d, REINFORCE.speed * dt);
+        this.pos.x += dx / d * step; this.pos.y += dy / d * step;
+        this.facingDirection = dx >= 0 ? 1 : -1;
+        const reach = this.radius + ASSAULT.hitPad;
+        monsterGrid.forEachTouching(this.pos, reach, m => {
+            if (!m.isAlive || c.hit.has(m)) return;
+            if (distanceSq(this.pos, m.pos) > (reach + m.radius) ** 2) return;
+            c.hit.add(m);
+            m.takeDamage(this.attack * REINFORCE.mult);
+            this.onHit(m);
+            // 往兩旁撞開（撞的方向偏向牠在衝刺線的哪一側）
+            const side = (m.pos.x - this.pos.x) * -dy + (m.pos.y - this.pos.y) * dx >= 0 ? 1 : -1;
+            shove(m, -dy * side + dx * 0.5, dx * side + dy * 0.5, REINFORCE.knock);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, STEEL_LIGHT, 5, 80, 0.3, 2.5);
+        });
+        if (gameState.particles.length < particleCap() && Math.random() < 0.7) spawnParticles(this.pos.x - dx / d * 8, this.pos.y + 8, CHARGE_DUST, 1, 30, 0.45, 4);
+    }
+    // 援軍退場：一圈金光散掉（不算陣亡）
+    leave() {
+        this.isAlive = false;
+        if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y, LEGION_GOLD, 12, 70, 0.5, 2.5);
+    }
     takeDamage(amount, source = null) {
         if (!this.isAlive) return;
         const shield = this.config.type === 'Shieldman';
+        if (shield && bl('shieldSurge') && warState().still && !this.resting) this.surge = (this.surge || 0) + amount;
         if (shield && source && bl('shieldSpike') && !this.resting && source.isAlive) shieldSpike(this, source);
         // 盾震：挨打（含被格擋下來的那一下）就震，每個盾兵每 every 秒一次
         if (shield && bl('shieldQuake') && !this.resting && (this.quakeAt || 0) <= worldTime) { this.quakeAt = worldTime + SHIELD_QUAKE.every; shieldQuake(this); }
@@ -1261,6 +1337,7 @@ class Soldier extends SummonUnit {
     }
     die() {
         if (!this.isAlive) return;
+        if (this.temp) { this.leave(); return; }
         this.isAlive = false;
         gameState.units[this.config.type].count--;
         warState().waveLosses++;
@@ -1839,6 +1916,444 @@ function drawUnbreakableRunes(ctx, p) {
     ctx.restore();
 }
 
+// ---------- 傳說「盾潮」：主角一走動，存了力道的盾兵各朝自己那一側轟出去 ----------
+function releaseSurge(p) {
+    let any = false;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Shieldman) || !(s.surge > 0)) continue;
+        const S = SHIELD_SURGE, dmg = s.surge * S.mult;
+        s.surge = 0;
+        let dx = s.pos.x - p.pos.x, dy = s.pos.y - p.pos.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 4) { dx = warState().fx; dy = warState().fy; } else { dx /= d; dy /= d; }
+        monsterGrid.forEachTouching(s.pos, S.reach, m => {
+            if (!m.isAlive || m.stealthed || !touchesSector(s.pos, dx, dy, S.half, S.reach, m)) return;
+            m.takeDamage(dmg);
+            s.onHit(m);
+            shove(m, m.pos.x - s.pos.x, m.pos.y - s.pos.y, S.knock);
+        });
+        if (inView(s.pos)) gameState.visualEffects.push(new SurgeWaveEffect(s.pos, Math.atan2(dy, dx)));
+        any = true;
+    }
+    if (!any) return;
+    addShake(4);
+    Sfx.play('slam');
+    introduceOnce('shieldSurge', '盾潮', '站定時盾兵挨的打存進盾裡，你一走動就轟出去', LEGION_GOLD, 'shieldSurge');
+}
+// 存了力道的盾兵：盾上一團金光，存得越多越亮（同時最多十來個盾兵，直接貼光暈圖）
+function drawSurgeGlow(ctx) {
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s.surge > 0) || !inView(s.pos)) continue;
+        const k = Math.min(1, s.surge / (s.maxHealth * SHIELD_SURGE.glowAt)), g = 18 + 22 * k;
+        ctx.globalAlpha = 0.35 + 0.55 * k * (0.85 + 0.15 * Math.sin(worldTime * 9 + s.uid));
+        ctx.drawImage(getGlowSprite(LEGION_GOLD), s.pos.x + s.facingDirection * 7 - g / 2, s.pos.y - 4 - g / 2, g, g);
+    }
+    ctx.globalAlpha = 1;
+}
+// 盾潮的衝擊：盾牌往前一頂（金邊方盾放大），一道金色的弧形氣浪往外推，弧後拖塵土
+class SurgeWaveEffect extends TimedEffect {
+    constructor(pos, a) {
+        super({ x: pos.x, y: pos.y }, SHIELD_SURGE.time);
+        this.a = a;
+        const S = SHIELD_SURGE;
+        for (let i = 0; i < 6; i++) {
+            const t = a + (i / 5 - 0.5) * S.half * 1.6;
+            spawnParticles(pos.x + Math.cos(t) * S.reach * 0.6, pos.y + Math.sin(t) * S.reach * 0.6, CHARGE_DUST, 2, 60, 0.45, 3.5);
+        }
+    }
+    draw(ctx) {
+        const S = SHIELD_SURGE, k = 1 - this.life / this.duration, e = 1 - (1 - k) ** 2, r = 14 + (S.reach - 14) * e;
+        const { x, y } = this.pos;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 1 - k;
+        for (const [col, lw] of [[SHAPE_OUTLINE, 11 * (1 - k) + 4], [LEGION_GOLD, 8 * (1 - k) + 2], ['#FFFDE7', 3 * (1 - k) + 1]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.arc(x, y - 4, r, this.a - S.half, this.a + S.half); ctx.stroke();
+        }
+        // 弧後面幾道往外的氣流線
+        ctx.strokeStyle = 'rgba(255, 236, 179, 0.7)'; ctx.lineWidth = 2;
+        for (let i = 0; i < 5; i++) {
+            const t = this.a + (i / 4 - 0.5) * S.half * 1.5;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(t) * r * 0.55, y - 4 + Math.sin(t) * r * 0.55); ctx.lineTo(x + Math.cos(t) * r * 0.9, y - 4 + Math.sin(t) * r * 0.9); ctx.stroke();
+        }
+        ctx.globalAlpha = k < 0.5 ? 1 : 1 - (k - 0.5) * 2;
+        ctx.translate(x + Math.cos(this.a) * (8 + 10 * e), y - 4 + Math.sin(this.a) * (8 + 10 * e));
+        drawScutum(ctx, 1 + 0.5 * Math.sin(Math.min(1, k * 3) * Math.PI));
+        ctx.restore();
+    }
+}
+// ---------- 傳說「援軍」：一名盾兵從主角背後的畫面外衝進陣裡，撐一陣子退場 ----------
+function callReinforcement(p, w) {
+    const U = gameState.units.Shieldman, R = REINFORCE;
+    const s = new Shieldman(p.pos.x - w.fx * R.from, p.pos.y - w.fy * R.from, U.level, p);
+    s.temp = worldTime + R.life;
+    s.charge = { hit: new Set() };
+    gameState.summons.push(s);
+    Sfx.play('dash');
+    introduceOnce('reinforce', '援軍', '站著不動時，援軍盾兵從畫面外衝進陣裡', LEGION_GOLD, 'reinforce');
+}
+// 地上的圈：援軍腳下一圈金環（快退場時閃），燎原中的士兵腳下一團金色怒焰
+function drawSoldierRings(ctx) {
+    const rage = bl('rageSpread') && warState().berserkT > 0;
+    if (!rage && !bl('reinforce')) return;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Soldier) || !inView(s.pos)) continue;
+        const fy = s.pos.y + s.imageHeight * 0.3 * (s.drawScale || 1);
+        if (rage && raging(s)) {
+            const g = RAGE_SPREAD.glow * (0.9 + 0.1 * Math.sin(worldTime * 14 + s.uid));
+            ctx.globalAlpha = 0.75;
+            ctx.drawImage(getGlowSprite(BERSERK_COLOR), s.pos.x - g / 2, fy - g * 0.35, g, g * 0.7);
+            if (Math.random() < 0.08 && gameState.particles.length < particleCap()) spawnParticles(s.pos.x + randomInRange(-6, 6), fy, CHARGE_ORANGE, 1, 40, 0.4, 2.5);
+        }
+        if (s.temp) {
+            const left = s.temp - worldTime;
+            ctx.globalAlpha = left < REINFORCE.blink && Math.floor(left * 6) % 2 ? 0.25 : 0.9;
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(s.pos.x, fy, REINFORCE.ringR, REINFORCE.ringR * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+    }
+    ctx.globalAlpha = 1;
+}
+// ---------- 傳說「燎原」：主角狂怒時，身邊的士兵出手快 ----------
+function raging(s) {
+    const p = gameState.player;
+    return bl('rageSpread') && warState().berserkT > 0 && !!p && distanceSq(s.pos, p.pos) <= RAGE_SPREAD.radius * RAGE_SPREAD.radius;
+}
+// ---------- 傳說「橫掃千軍」：走動中轉向超過門檻，長槍兵整排朝新方向掃半圈 ----------
+function checkPikeSwing(w, a, dt) {
+    w.pikeT = Math.max(0, w.pikeT - dt);
+    if (w.swingRefA === null) { w.swingRefA = a; return; }
+    let d = a - w.swingRefA;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    if (Math.abs(d) < PIKE_SWING.turn) return;
+    w.swingRefA = a;
+    if (w.pikeT > 0) return;
+    let any = false;
+    const ux = Math.cos(a), uy = Math.sin(a), half = Math.PI / 2;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Spearman) || s.dash) continue;
+        const R = s.attackRange * PIKE_SWING.reach, dmg = s.attack * PIKE_SWING.mult;
+        monsterGrid.forEachTouching(s.pos, R, m => {
+            if (!m.isAlive || m.stealthed || !touchesSector(s.pos, ux, uy, half, R, m)) return;
+            m.takeDamage(dmg);
+            s.onHit(m);
+        });
+        if (inView(s.pos)) gameState.visualEffects.push(new PikeSwingEffect(s, a, d > 0 ? 1 : -1, R));
+        any = true;
+    }
+    if (!any) return;
+    w.pikeT = PIKE_SWING.cd;
+    Sfx.play('hit');
+}
+// 橫掃：長槍從新方向的一邊掃到另一邊（順著轉的方向），掃過的地方留一片淡金色扇面
+class PikeSwingEffect extends TimedEffect {
+    constructor(s, a, dir, R) {
+        super(s.pos, PIKE_SWING.time);
+        this.s = s; this.a = a; this.dir = dir; this.R = R;
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, e = Math.sin(Math.min(1, k * 1.3) * Math.PI / 2);
+        const half = Math.PI / 2, a0 = this.a - this.dir * half, cur = a0 + this.dir * 2 * half * e;
+        const x = this.s.pos.x, y = this.s.pos.y - 4, R = this.R;
+        const lo = Math.min(a0, cur), hi = Math.max(a0, cur);
+        ctx.save();
+        ctx.globalAlpha = 0.5 * (1 - k * 0.7);
+        ctx.fillStyle = 'rgba(255, 236, 179, 0.55)';
+        ctx.beginPath(); ctx.arc(x, y, R, lo, hi); ctx.arc(x, y, R * 0.45, hi, lo, true); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1 - k * 0.8;
+        ctx.strokeStyle = '#FFFDE7'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(x, y, R * 0.95, lo, hi); ctx.stroke();
+        ctx.restore();
+        const halfLen = SHAPE_SPRITES.longSpear.len / 2;
+        drawShaped('longSpear', x + Math.cos(cur) * (R - halfLen + 4), y + Math.sin(cur) * (R - halfLen + 4), cur, 0);
+    }
+}
+// ---------- 傳說「槍芒」：主角走動時，每個長槍兵槍尖一路扎 ----------
+// 槍尖朝陣型面向（不跟著各自的目標轉）：整排槍芒平行地往前拖，看得出是一個方陣在推進
+function spearTip(s, w) { return { x: s.pos.x + w.fx * LANCE_GLEAM.tip, y: s.pos.y - 4 + w.fy * LANCE_GLEAM.tip }; }
+function updateLanceGleam(w) {
+    const L = LANCE_GLEAM;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Spearman)) continue;
+        const tr = s.gleam || (s.gleam = []);
+        while (tr.length && worldTime - tr[0].t > L.trail) tr.shift();
+        if (w.still) continue;
+        const tip = spearTip(s, w);
+        tr.push({ x: tip.x, y: tip.y, t: worldTime });
+        monsterGrid.forEachTouching(tip, L.radius, m => {
+            if (!m.isAlive || m.stealthed || (w.gleamHit.get(m) || 0) > worldTime) return;
+            if (distanceSq(tip, m.pos) > (L.radius + m.radius) ** 2) return;
+            w.gleamHit.set(m, worldTime + L.every);
+            m.takeDamage(s.attack * L.mult);
+            s.onHit(m);
+            if (inView(m.pos) && gameState.particles.length < particleCap()) spawnParticles(tip.x, tip.y, '#FFFDE7', 2, 60, 0.2, 2);
+        });
+    }
+}
+// 槍芒：槍尖走過的路拖一道金色的光、中間一線白芯，越舊越細越淡；槍尖本身一顆小亮點（同時最多十來個長槍兵，每個一條折線）
+function drawLanceGleam(ctx) {
+    const L = LANCE_GLEAM;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const s of gameState.summons) {
+        const tr = s.gleam;
+        if (!s.isAlive || !tr || tr.length < 2 || !inView(s.pos)) continue;
+        for (let i = 1; i < tr.length; i++) {
+            const k = 1 - (worldTime - tr[i].t) / L.trail;
+            if (k <= 0) continue;
+            ctx.globalAlpha = 0.55 * k;
+            ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 4.5 * k + 1;
+            ctx.beginPath(); ctx.moveTo(tr[i - 1].x, tr[i - 1].y); ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke();
+            ctx.globalAlpha = 0.9 * k;
+            ctx.strokeStyle = '#FFFDE7'; ctx.lineWidth = 1.4 * k + 0.4;
+            ctx.stroke();
+        }
+        const tip = tr[tr.length - 1];
+        if (worldTime - tip.t < 0.05) { ctx.globalAlpha = 0.9; ctx.drawImage(getGlowSprite(LEGION_GOLD), tip.x - 8, tip.y - 8, 16, 16); }
+    }
+    ctx.restore();
+}
+// ---------- 傳說「神射手」：最老的弩手瞄準畫面上血最多的怪，瞄好一箭重創 ----------
+function marksmanOf() {
+    let best = null;
+    for (const s of gameState.summons) if (s.isAlive && s instanceof Crossbowman && !s.temp && (!best || s.uid < best.uid)) best = s;
+    return best;
+}
+function updateMarksman(dt, w) {
+    const M = MARKSMAN;
+    if (w.snipe) {
+        const c = w.snipe;
+        c.t -= dt;
+        if (!c.s.isAlive) { w.snipe = null; return; }
+        if (!c.m.isAlive) { const m = snipeTarget(); if (!m) { w.snipe = null; return; } c.m = m; }
+        if (c.t > 0) return;
+        const dmg = c.s.attack * M.mult;
+        c.m.takeDamage(dmg);
+        c.s.onHit(c.m);
+        gameState.visualEffects.push(new SnipeEffect(c.s.pos, c.m.pos));
+        Sfx.play('enemyShot');
+        w.snipe = null;
+        return;
+    }
+    w.snipeT -= dt;
+    if (w.snipeT > 0) return;
+    const s = marksmanOf(), m = s && snipeTarget();
+    if (!m) return;
+    w.snipeT = M.every;
+    w.snipe = { s, m, t: M.aim };
+    introduceOnce('marksman', '神射手', '一名弩手瞄準畫面上血最多的怪，金線瞄好就一箭重創', LEGION_GOLD, 'marksman');
+}
+function snipeTarget() {
+    let best = null;
+    for (const m of gameState.monsters) if (m.isAlive && !m.stealthed && inView(m.pos) && (!best || m.currentHealth > best.currentHealth)) best = m;
+    return best;
+}
+// 瞄準中：弩手頭上一點金光、一條往目標的金色虛線、目標身上一個往內收的準星；神射手平常頭上也有一顆小金星，看得出是哪一個
+function drawMarksman(ctx, w) {
+    const s = w.snipe ? w.snipe.s : marksmanOf();
+    if (!s) return;
+    const sy = s.pos.y - s.imageHeight * 0.5 * (s.drawScale || 1) - 6;
+    ctx.save();
+    ctx.globalAlpha = 0.8 + 0.2 * Math.sin(worldTime * 6);
+    ctx.drawImage(getGlowSprite(LEGION_GOLD), s.pos.x - 9, sy - 9, 18, 18);
+    ctx.fillStyle = '#FFFDE7'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + i * Math.PI / 4, r = i % 2 ? 1.6 : 4.2; ctx[i ? 'lineTo' : 'moveTo'](s.pos.x + Math.cos(a) * r, sy + Math.sin(a) * r); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (w.snipe) {
+        const M = MARKSMAN, c = w.snipe, k = 1 - Math.max(0, c.t) / M.aim, m = c.m;
+        ctx.globalAlpha = 0.5 + 0.4 * k;
+        ctx.setLineDash([6, 5]); ctx.lineDashOffset = -worldTime * 40;
+        ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 1.5 + k;
+        ctx.beginPath(); ctx.moveTo(s.pos.x, s.pos.y - 6); ctx.lineTo(m.pos.x, m.pos.y); ctx.stroke();
+        ctx.setLineDash([]);
+        const r = M.cross + (M.crossEnd - M.cross) * k + (m.radius || 0) * 0.5;
+        ctx.save();
+        ctx.translate(m.pos.x, m.pos.y);
+        ctx.rotate(k * Math.PI / 2);
+        for (const [col, lw] of [[SHAPE_OUTLINE, 4.5], [LEGION_GOLD, 2]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.moveTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); ctx.lineTo(Math.cos(a) * r * 1.35, Math.sin(a) * r * 1.35); }
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+    ctx.restore();
+}
+// 狙擊那一箭：一道金白色的直線閃過去，目標身上一圈金光、迸出碎片
+class SnipeEffect extends TimedEffect {
+    constructor(from, to) {
+        super({ x: to.x, y: to.y }, MARKSMAN.streak);
+        this.from = { x: from.x, y: from.y - 6 };
+        spawnParticles(to.x, to.y, LEGION_GOLD, 12, 140, 0.35, 2.5);
+        spawnParticles(to.x, to.y, STEEL_LIGHT, 6, 100, 0.3, 2);
+        addShake(3);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.lineCap = 'round';
+        for (const [col, lw] of [[LEGION_GOLD, 7], ['#FFFFFF', 2.5]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw * (1 - k * 0.6);
+            ctx.beginPath(); ctx.moveTo(this.from.x, this.from.y); ctx.lineTo(x, y); ctx.stroke();
+        }
+        ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 3 * (1 - k) + 1;
+        ctx.beginPath(); ctx.arc(x, y, 8 + 26 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+// ---------- 傳說「一窩蜂」：弩手輪流點燃一窩火箭，撒向附近的怪 ----------
+function launchRockets(p, w) {
+    const R = ROCKET_NEST;
+    const bows = gameState.summons.filter(s => s.isAlive && s instanceof Crossbowman);
+    if (!bows.length) return false;
+    const near = [];
+    monsterGrid.forEachInRadius(p.pos, R.range, m => { if (m.isAlive && !m.stealthed) near.push(m); });
+    if (!near.length) return false;
+    near.sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos));
+    const pool = near.slice(0, R.pool), dmg = bows.reduce((a, s) => a + s.attack, 0) / bows.length * R.share;
+    for (let i = 0; i < R.count; i++) {
+        const s = bows[i % bows.length], m = pool[i % pool.length];
+        afterDelay(i * R.stagger, () => {
+            if (!s.isAlive) return;
+            const a = Math.atan2(m.pos.y - s.pos.y, m.pos.x - s.pos.x) + randomInRange(-R.spread, R.spread);
+            w.rockets.push({ x: s.pos.x, y: s.pos.y - 8, a, m, tx: m.pos.x + randomInRange(-R.scatter, R.scatter), ty: m.pos.y + randomInRange(-R.scatter, R.scatter), life: R.life, dmg });
+            if (inView(s.pos)) spawnParticles(s.pos.x, s.pos.y - 8, '#FFE0B2', 3, 50, 0.25, 2);
+        });
+    }
+    Sfx.play('fwBurst');
+    introduceOnce('rocketNest', '一窩蜂', '走動中弩手齊放一窩火箭，撒向附近的怪', CHARGE_ORANGE, 'rocketNest');
+    return true;
+}
+function updateRockets(dt, w) {
+    const R = ROCKET_NEST;
+    for (let i = w.rockets.length - 1; i >= 0; i--) {
+        const r = w.rockets[i];
+        if (r.m.isAlive) { r.tx += (r.m.pos.x - r.tx) * Math.min(1, dt * 4); r.ty += (r.m.pos.y - r.ty) * Math.min(1, dt * 4); }
+        let d = Math.atan2(r.ty - r.y, r.tx - r.x) - r.a;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        r.a += Math.sign(d) * Math.min(Math.abs(d), R.turn * dt);
+        r.x += Math.cos(r.a) * R.speed * dt; r.y += Math.sin(r.a) * R.speed * dt;
+        r.life -= dt;
+        // 尾巴冒煙
+        if (inView(r) && gameState.particles.length < particleCap() && Math.random() < 0.5) spawnParticles(r.x - Math.cos(r.a) * 9, r.y - Math.sin(r.a) * 9, '#9E9E9E', 1, 15, 0.5, 3);
+        if (r.life > 0 && (r.x - r.tx) ** 2 + (r.y - r.ty) ** 2 > 100) continue;
+        w.rockets.splice(i, 1);
+        const at = { x: r.x, y: r.y };
+        monsterGrid.forEachTouching(at, R.radius, m => {
+            if (!m.isAlive || distanceSq(at, m.pos) > (R.radius + m.radius) ** 2) return;
+            m.takeDamage(r.dmg);
+        });
+        if (inView(at)) gameState.visualEffects.push(new RocketBurstEffect(at));
+    }
+}
+function drawRockets(ctx, w) {
+    for (const r of w.rockets) {
+        if (!inView(r)) continue;
+        const fx = r.x - Math.cos(r.a) * 11, fy = r.y - Math.sin(r.a) * 11, g = 14 + Math.random() * 4;
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(getGlowSprite(CHARGE_ORANGE), fx - g / 2, fy - g / 2, g, g);
+        ctx.globalAlpha = 1;
+        drawShaped('warRocket', r.x, r.y, r.a, 0);
+    }
+}
+// 火箭：竹筒火藥管綁在細竹桿上，前面一個鐵箭頭、後面兩片尾翼（明朝的「一窩蜂」火箭）
+SHAPE_SPRITES.warRocket = {
+    len: 26, wid: 9, spin: 0,
+    draw(g) {
+        g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE;
+        g.fillStyle = '#A1887F';
+        g.beginPath(); g.rect(-12, -0.9, 18, 1.8); g.fill(); g.stroke();
+        g.fillStyle = LEGION_BLUE;
+        g.beginPath(); g.moveTo(-12, -0.8); g.lineTo(-8, -0.8); g.lineTo(-10, -3.6); g.lineTo(-12.5, -3.6); g.closePath(); g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(-12, 0.8); g.lineTo(-8, 0.8); g.lineTo(-10, 3.6); g.lineTo(-12.5, 3.6); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#C5A15A';
+        g.beginPath(); g.rect(-3, -2.6, 9, 5.2); g.fill(); g.stroke();
+        g.strokeStyle = '#6D4C41'; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(0, -2.6); g.lineTo(0, 2.6); g.moveTo(3, -2.6); g.lineTo(3, 2.6); g.stroke();
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+        g.fillStyle = STEEL_MID;
+        g.beginPath(); g.moveTo(6, -2.4); g.lineTo(12.5, 0); g.lineTo(6, 2.4); g.closePath(); g.fill(); g.stroke();
+    },
+};
+// 火箭炸開：一團橘黃火光、一圈往外的星火、幾縷灰煙（我方不用紅）
+const ROCKET_BURST_TIME = 0.32;
+class RocketBurstEffect extends TimedEffect {
+    constructor(at) {
+        super({ x: at.x, y: at.y }, ROCKET_BURST_TIME);
+        spawnParticles(at.x, at.y, '#FFD54F', 6, 110, 0.3, 2.2);
+        spawnParticles(at.x, at.y, '#BDBDBD', 2, 30, 0.6, 4);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = ROCKET_NEST.radius;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        const g = R * 2.4 * (0.6 + 0.6 * k);
+        ctx.drawImage(getGlowSprite(CHARGE_ORANGE), x - g / 2, y - g / 2, g, g);
+        ctx.fillStyle = '#FFF8E1';
+        ctx.beginPath(); ctx.arc(x, y, R * 0.45 * (1 - k), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFD54F'; ctx.lineWidth = 2.5 * (1 - k) + 0.5;
+        ctx.beginPath(); ctx.arc(x, y, R * (0.4 + 0.7 * k), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+// ---------- 傳說「狂吼」：狂怒爆發那一下，整圈的怪挨震、被震開 ----------
+function warCry(p) {
+    const C = WAR_CRY, dmg = swordDamage() * C.mult;
+    monsterGrid.forEachTouching(p.pos, C.radius, m => {
+        if (!m.isAlive || distanceSq(p.pos, m.pos) > (C.radius + m.radius) ** 2) return;
+        m.takeDamage(dmg);
+        shove(m, m.pos.x - p.pos.x, m.pos.y - p.pos.y, C.knock);
+    });
+    gameState.visualEffects.push(new WarCryEffect(p.pos));
+    addShake(6);
+    Sfx.play('slam');
+}
+// 狂吼：主角身上一圈圈金橘色的聲浪往外擴（扁圓，貼著地面），聲浪上一道道往外噴的短線，地上揚起一圈塵土
+class WarCryEffect extends TimedEffect {
+    constructor(at) {
+        super({ x: at.x, y: at.y }, WAR_CRY.time);
+        for (let i = 0; i < 14; i++) {
+            const a = i * Math.PI * 2 / 14;
+            spawnParticles(at.x + Math.cos(a) * WAR_CRY.radius * 0.7, at.y + Math.sin(a) * WAR_CRY.radius * 0.5, CHARGE_DUST, 1, 70, 0.5, 4);
+        }
+    }
+    draw(ctx) {
+        const C = WAR_CRY, k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < C.rings; i++) {
+            const t = k * 1.4 - i * 0.18;
+            if (t <= 0 || t >= 1) continue;
+            const r = C.radius * (0.15 + 0.85 * (1 - (1 - t) ** 2));
+            ctx.globalAlpha = (1 - t) * 0.9;
+            for (const [col, lw] of [[SHAPE_OUTLINE, 9 * (1 - t) + 3], [i % 2 ? BERSERK_COLOR : CHARGE_ORANGE, 6 * (1 - t) + 1.5]]) {
+                ctx.strokeStyle = col; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+            }
+        }
+        ctx.globalAlpha = Math.max(0, 1 - k * 1.3);
+        ctx.strokeStyle = '#FFF8E1'; ctx.lineWidth = 2.5;
+        const r0 = C.radius * (0.25 + 0.6 * k);
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+            const a = i * Math.PI / 8 + 0.2;
+            ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.6);
+            ctx.lineTo(x + Math.cos(a) * (r0 + 16), y + Math.sin(a) * (r0 + 16) * 0.6);
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
 // ---------- 畫面：戰士頭上的怒氣條、世界上的龜甲、鷹旗、巨弩、被嚇跑的怪 ----------
 // 狂怒用金黃不用紅：紅色是警示色，主角身上發紅光會讓人以為自己有危險
 const RAGE_BAR_W = 38, RAGE_BAR_H = 4;
@@ -1867,6 +2382,10 @@ function drawWarriorWorld(ctx) {
     drawShots(ctx);
     drawFlyShields(ctx);
     drawScars(ctx, w);
+    if (bl('shieldSurge')) drawSurgeGlow(ctx);
+    if (bl('lanceGleam')) drawLanceGleam(ctx);
+    drawRockets(ctx, w);
+    if (bl('marksman')) drawMarksman(ctx, w);
 }
 // 龜甲陣：每個圍在身邊的盾兵頭頂舉著一面盾（羅馬長方盾從斜上方看），往外傾，拼成一圈殼
 const TESTUDO_SHIELD = '#1E88E5', TESTUDO_RIM = '#FFD54F';
