@@ -189,7 +189,8 @@ await page.evaluate(() => {
         // 刀舞站在旋風邊上（最近的怪落在旋風半徑 × BOT_BLADE_EDGE 那一圈）；袖箭站著裝滿、裝滿了或最近的怪貼到 BOT_SLEEVE_NEAR 內（手上至少 BOT_SLEEVE_MIN 支）才邁一步（往遠離怪的那側）；
         // 鎖鐮勾住了就往反方向跑、把鐵鏈拉到 BOT_CHAIN_TAUT 倍長再繞著牠轉，勾著而身邊 KITE_R 內有怪就邊退邊繞、夠安全就回頭撿成堆的經驗（safePile／bestPile）；沒勾住時跟其他派一樣追目標、走到離牠 BOT_ROGUE_HUNT 內。
         const ROGUE_SCHOOLS = ['venomschool', 'bladedance', 'sleevebow', 'kusarigama'];
-        const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70;
+        // BOT_VENOM_PULL：繞圈方向的拉力，跟 kiteDir 的避怪分數比（一隻貼身的怪約 1.3）
+        const BOT_ROGUE_HUNT = 150, BOT_VENOM_SEEK = 220, BOT_VENOM_ORBIT = 70, BOT_VENOM_PULL = 1;
         // 飛彈（血彈、首領彈幕）離彈道多近算會被打到、要往旁邊閃
         const BOT_BOLT_W = 30;
         const BOT_BLADE_SEEK = 220, BOT_BLADE_EDGE = 0.85, BOT_SLEEVE_NEAR = 60, BOT_SLEEVE_PILE_SAFE = 80, BOT_SLEEVE_MIN = 3, BOT_SLEEVE_CLOSE = 0.8, BOT_SLEEVE_STRIDE = 0.8, BOT_CHAIN_TAUT = 0.9;
@@ -686,6 +687,15 @@ await page.evaluate(() => {
                             if (n > 0) {
                                 const dx = p.pos.x - cx / n, dy = p.pos.y - cy / n, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, pull = (BOT_VENOM_ORBIT - d) / BOT_VENOM_ORBIT;
                                 hx = -uy + ux * pull; hy = ux + uy * pull;
+                                // 繞圈的方向當成拉力交給 kiteDir，一樣避開擋在前面的怪：只照中心轉圈的話一路穿過怪群，
+                                // 火力跟刀舞一樣（damage-source 每段每秒點數相當），一局被小怪打掉的血卻是別派的五倍（rg7b：中位 4.6 條 vs 0.8～1.2 條）
+                                const near = [];
+                                for (const m of gameState.monsters) {
+                                    if (!m.isAlive || m.stealthed || m instanceof BossMonster) continue;
+                                    const q = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
+                                    if (q < KITE_R) near.push({ m, d: q, w: 1 });
+                                }
+                                if (near.length) { const l = Math.hypot(hx, hy) || 1; [hx, hy] = kiteDir(near, { x: hx / l, y: hy / l, w: BOT_VENOM_PULL }); }
                             }
                         } else {
                             // 鎖鐮沒勾住時：身邊 KITE_R 內有怪就照勾住時那樣邊退邊繞、順路撿經驗；沒有才去追標記的目標，走到飛刀射程內（鐮刀也優先勾牠）。
