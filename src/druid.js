@@ -22,11 +22,11 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, stepUp } from './blessings.js';
 import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
-import { getGlowSprite } from './sprites.js';
+import { getGlowSprite, getSprite } from './sprites.js';
 import { DOT_TICK, afflictMonster, registerDot, segmentDistSq } from './monsters.js';
 
 const DRUID = {
@@ -179,7 +179,7 @@ const BEAR_SLEEP = { hp: 0.3, time: 3, taken: 0.2, every: 30, everyPer: 3.75 };
 // 熊衝：熊每 every 秒（每多一張少 per）朝 min～range 外最近的怪衝過去（速度 speed、衝過頭 overshoot），
 // 沿路身邊 hit 內的怪各挨一掌（熊的一掌 × mult）。不推怪：往哪推都可能推向主角。換掉「蠻力」（熊的傷害 +%、熊變大）
 const BEAR_CHARGE = { every: 6, per: 1, min: 70, range: 220, speed: 480, overshoot: 30, hit: 14, mult: 1, dust: '#A1887F', dustFrames: 2 };
-function bearChargeEvery() { return BEAR_CHARGE.every - Math.max(0, bl('bearCharge') - 1) * BEAR_CHARGE.per; }
+function bearChargeEvery() { return BEAR_CHARGE.every - blessVal('bearCharge'); }
 // 藤籬（聖林）：整片橡樹林外圍（離最近的橡樹 radius 遠的那一圈）長一圈荊棘籬，每 tick 秒扎一下碰到籬笆的怪（最近那棵橡實的 share）。
 // 橡樹一棵 34 格擠成一叢，樹與樹之間的東西全被樹冠蓋住，所以籬笆長在林子外緣；怪要穿過籬笆才進得了林子，首領追進來一樣挨扎。
 // 會飛的碰不到。升級只加籬笆往外圍多遠（第 4 條）
@@ -197,6 +197,37 @@ function beeRadius() { return BEAR_BEES.radius + BEAR_BEES.radiusPer * Math.max(
 const MUSHROOM = { every: 3, life: 8, grow: 0.35, touch: 10, radius: 36, radiusPer: 10, mult: 1.5, fade: 0.6, puff: 0.55,
     cap: '#9C6B48', capDark: '#5D4037', gill: '#D7CCC8', spot: '#FFF8E1', stem: '#EFEBE9', spore: '#DCE775', sporeDark: '#827717' };
 function shroomRadius() { return MUSHROOM.radius + MUSHROOM.radiusPer * Math.max(0, bl('mushroom') - 1); }
+// ---------- 四派的第七種卡：林鴞（聖林）、靈狼（狼群）、擲石（巨熊）、爬藤（荒野） ----------
+// 林鴞：每棵橡樹每 every 秒放出 count 隻貓頭鷹（每張多 countPer 隻），飛去啄 reach 內的怪（挑不同隻、先挑遠的；只剩一隻就都啄牠），
+// 飛 fly 秒、啄一下是橡樹攻擊的 mult 倍。橡實砸樹下、飛葉割一排、藤籬圍外圈；這張是林子搆到遠處的怪
+const OAK_OWL = { every: 3, count: 1, countPer: 1, reach: 240, fly: 0.4, arc: 46, back: 0.35, stagger: 0.12, mult: 1.2 };
+function owlCount() { return bl('oakOwl') ? OAK_OWL.count + (bl('oakOwl') - 1) * OAK_OWL.countPer : 0; }
+// 靈狼：每隻狼每咬 every 口，身上撲出 count 隻靈狼（每張多 countPer 隻），撲向那隻狼 reach 內、離得比 min 遠的怪（挑不同隻；沒有就撲咬的那隻），
+// 撲 time 秒、咬一口是這一口的 mult 倍。狼一口一隻、連撲要咬死才跳、撕裂撕身後一排；這張讓狼群搆到外圍的怪
+const SPIRIT_WOLF = { every: 5, count: 1, countPer: 1, reach: 180, min: 60, time: 0.3, hop: 16, fade: 0.25, mult: 1.2, tint: '#E1F5FE', strength: 0.6, alpha: 0.65, trail: 2 };
+function spiritCount() { return bl('spiritWolf') ? SPIRIT_WOLF.count + (bl('spiritWolf') - 1) * SPIRIT_WOLF.countPer : 0; }
+// 擲石：每隻熊每拍中 every 下，搬起 count 塊大石頭（每張多 countPer 塊）丟向 reach 內、離熊比 min 遠的怪（挑不同隻；沒有就丟拍中的那隻），
+// 飛 flight 秒落地，砸傷半徑 radius 內的怪，一下是那一掌的 mult 倍。熊拍眼前、熊衝撞一路、蜂群叮一隻；這張是熊砸遠處的一堆
+const BEAR_BOULDER = { every: 4, count: 1, countPer: 1, reach: 240, min: 70, flight: 0.55, arc: 70, radius: 40, mult: 1.5, stagger: 0.1, settle: 0.4 };
+function boulderCount() { return bl('bearBoulder') ? BEAR_BOULDER.count + (bl('bearBoulder') - 1) * BEAR_BOULDER.countPer : 0; }
+// 爬藤：每 every 顆種子落地，從落點朝 reach 內最近、這顆種子沒砸到的 count 隻怪（每張多 countPer 隻；只剩砸到的就朝砸到的）各爬出一條藤，每秒長 speed，長到那隻怪身後 over 為止，
+// 碰到的怪各被抽一下（那顆種子的 mult 倍，每條藤每隻只抽一次）。刺花朝四周射、毒菇等怪踩、彈種跳一隻；這張是一條爬過去的線（單挑首領照樣爬到牠身上，第 16 條）
+// every 3、mult 0.7：每 2 顆、1 倍時（damage-source 第 3～5 大波）爬藤佔荒野 22～49%，蓋過種子本身，成了這派的主角
+const CREEP_VINE = { every: 3, count: 1, countPer: 1, reach: 170, over: 30, speed: 320, half: 8, mult: 0.7, hold: 0.5, fade: 0.4,
+    stem: '#689F38', stemDark: '#33691E', leaf: '#9CCC65', leafDark: '#558B2F', thorn: '#EFEBE9', amp: 4, waveLen: 26, step: 6, leafGap: 20 };
+function vineCount() { return bl('creepVine') ? CREEP_VINE.count + (bl('creepVine') - 1) * CREEP_VINE.countPer : 0; }
+// 林鴞、靈狼、擲石挑目標：from 身邊 reach 內、離 from 比 min 遠的怪，先挑遠的、不重複；不夠就從頭再輪（只剩一隻就都打牠），一隻都沒有就打 fallback
+function pickFar(from, reach, min, n, fallback) {
+    const far = [], rSq = reach * reach, mSq = min * min;
+    monsterGrid.forEachInRadius(from, reach, m => {
+        if (!m.isAlive || m.stealthed) return;
+        const d = distanceSq(m.pos, from);
+        if (d <= rSq && d >= mSq) far.push({ m, d });
+    });
+    far.sort((a, b) => b.d - a.d);
+    if (!far.length) return fallback && fallback.isAlive ? Array(n).fill(fallback) : [];
+    return Array.from({ length: n }, (_, i) => far[i % far.length].m);
+}
 // 彈種：種子落地後彈向 reach 內最近的另一隻怪，每多一張多彈一次
 const SEED_BOUNCE_REACH = 110;
 // 餓狼：狼咬到血量低於這個比例的怪直接咬死（首領只有最後一階段的血會低到門檻，護甲還在時咬不穿）
@@ -204,7 +235,7 @@ const HUNGRY_WOLF = 0.25;
 // 稀有「狼王」：每幾隻狼出一隻、攻擊血量倍率、叫多遠的狼跟著咬、體型
 const RES_KING_EVERY = 6, RES_KING_MULT = 2, RES_KING_RADIUS = 120, RES_KING_SCALE = 1.35;
 
-// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 schoolShape，加一張稀有祝福（blessings.js 從 rareFx 產生）。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS，加一張稀有祝福（blessings.js 從 rareFx 產生）。圖示名稱 = 祝福 id（icons.js） ----------
 // 四大節（每波輪一個節氣）是德魯伊本來就會的，不是一個流派：只走節氣的話沒有東西在打，是陷阱。
 // 節氣的卡收進聖林（德魯伊在聖林裡過節）
 Object.assign(SCHOOLS, {
@@ -218,58 +249,73 @@ function wolfTripBites() { return WOLF_TRIP.bites - Math.max(0, bl('wolfTrip') -
 function bearHugTime() { return BEAR_HUG.base + BEAR_HUG.per * Math.max(0, bl('bearHug') - 1); }
 function bearSleepEvery() { return BEAR_SLEEP.every - BEAR_SLEEP.everyPer * Math.max(0, bl('bearSleep') - 1); }
 Object.assign(BLESSINGS, {
-    oakAcorn: { school: 'grove', name: '落橡', max: 5, per: 1, desc: b => `每棵橡樹每次多掉 ${b.per} 顆橡實`,
+    oakAcorn: { school: 'grove', name: '落橡', max: 6, per: 1, desc: b => `每棵橡樹每次多掉 ${b.per} 顆橡實`,
         totalDesc: () => `橡樹每 ${OAK_ACORN.every} 秒朝樹下的怪掉 ${acornCount()} 顆橡實` },
-    oakRoots: { school: 'grove', name: '盤根', max: 5, per: OAK_ROOTS.per, desc: b => bl('oakRoots') ? `纏住的時間多 ${b.per} 秒` : `打橡樹的怪被樹根纏住 ${OAK_ROOTS.base} 秒（不能動、不能打）`,
+    oakRoots: { school: 'grove', name: '盤根', max: 6, per: OAK_ROOTS.per, desc: b => bl('oakRoots') ? `纏住的時間多 ${b.per} 秒` : `打橡樹的怪被樹根纏住 ${OAK_ROOTS.base} 秒（不能動、不能打）`,
         totalDesc: () => `打橡樹的怪被樹根纏住 ${oakRootTime().toFixed(1)} 秒` },
     // 樹皮：沒有它時林子在第 20 波後被砍光、四百血的德魯伊被打死（點滿專心聖林 2/8）
-    // 每張 7%：5 張 -35%，跟原本 4 張 × 9% 差不多
-    barkGuard: { school: 'grove', name: '樹皮', max: 5, per: 0.07, desc: b => bl('barkGuard') ? `站在橡樹旁受傷再 -${pct(b.per)}` : `站在橡樹旁時樹皮護住你，受傷 -${pct(b.per)}`,
+    // 每張 7%，第 6 張只補到 -39%：照 7% 加的話站在林子裡受傷少四成多，林子變成躲著不會死的地方
+    barkGuard: { school: 'grove', name: '樹皮', max: 6, per: 0.07, steps: [0.07, 0.14, 0.21, 0.28, 0.35, 0.39], desc: () => bl('barkGuard') ? `站在橡樹旁受傷再 -${pct(stepUp('barkGuard'))}` : `站在橡樹旁時樹皮護住你，受傷 -${pct(stepUp('barkGuard'))}`,
         totalDesc: () => `站在橡樹旁受傷 -${pct(blessVal('barkGuard'))}` },
-    // 每張每秒 0.8%：5 張 4%，跟原本 4 張 × 1% 一樣
-    oakHeal: { school: 'grove', name: '樹蔭', max: 5, per: 0.008, desc: b => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(b.per)} 血` },
-    leafBlade: { school: 'grove', name: '飛葉', max: 5, per: LEAF_BLADE.lenPer, desc: b => bl('leafBlade') ? `飛葉飛得更遠（+${b.per}）` : `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，割穿一整排怪`,
+    // 每張每秒 0.8%，第 6 張只補到 4.4%：照 0.8% 加的話林子裡每秒回快 5%，站著不動幾乎打不死
+    oakHeal: { school: 'grove', name: '樹蔭', max: 6, per: 0.008, steps: [0.008, 0.016, 0.024, 0.032, 0.04, 0.044], desc: () => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(stepUp('oakHeal'))} 血`,
+        totalDesc: () => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(blessVal('oakHeal'))} 血` },
+    leafBlade: { school: 'grove', name: '飛葉', max: 6, per: LEAF_BLADE.lenPer, desc: b => bl('leafBlade') ? `飛葉飛得更遠（+${b.per}）` : `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，割穿一整排怪`,
         totalDesc: () => `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，飛 ${leafBladeLen()} 格，每隻挨橡實的 ${pct(LEAF_BLADE.mult)}` },
     // 藤籬：林子不只是站的地方，外圍圍一圈荊棘籬笆 —— 怪要穿過籬笆才追得到站在林子裡的你；林子種得越大，籬笆圍得越長
-    vineHedge: { school: 'grove', name: '藤籬', max: 5, per: VINE_HEDGE.radiusPer, desc: b => bl('vineHedge') ? `籬笆往外圍 +${b.per}` : '橡樹林外圍長出一圈荊棘籬，扎穿過的怪',
+    vineHedge: { school: 'grove', name: '藤籬', max: 6, per: VINE_HEDGE.radiusPer, desc: b => bl('vineHedge') ? `籬笆往外圍 +${b.per}` : '橡樹林外圍長出一圈荊棘籬，扎穿過的怪',
         totalDesc: () => `橡樹林外圍 ${hedgeRadius()} 長一圈荊棘籬，扎穿過的怪` },
-    wolfChain: { school: 'pack', name: '連撲', max: 5, per: 1, desc: b => bl('wolfChain') ? `連撲多連 ${b.per} 次` : `狼咬死怪時立刻撲向旁邊一隻再咬一口（最多連 ${b.per} 次）`,
+    // 林鴞：橡樹只打得到樹冠底下，林子裡飛出貓頭鷹去啄外面的怪 —— 樹越多、飛出去的越多
+    oakOwl: { school: 'grove', name: '林鴞', max: 6, per: OAK_OWL.countPer, desc: b => bl('oakOwl') ? `每棵樹多飛出 ${b.per} 隻` : `每棵橡樹每 ${OAK_OWL.every} 秒飛出一隻貓頭鷹，去啄遠處的怪`,
+        totalDesc: () => `每棵橡樹每 ${OAK_OWL.every} 秒飛出 ${owlCount()} 隻貓頭鷹，去啄遠處的怪` },
+    wolfChain: { school: 'pack', name: '連撲', max: 6, per: 1, desc: b => bl('wolfChain') ? `連撲多連 ${b.per} 次` : `狼咬死怪時立刻撲向旁邊一隻再咬一口（最多連 ${b.per} 次）`,
         totalDesc: () => `狼咬死怪時立刻撲向旁邊一隻再咬一口（最多連 ${bl('wolfChain')} 次）` },
-    wolfPounce: { school: 'pack', name: '撲咬', max: 5, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向附近還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
+    wolfPounce: { school: 'pack', name: '撲咬', max: 6, per: 0.5, desc: b => bl('wolfPounce') ? `撲到的第一口傷害再 +${pct(b.per)}` : `狼撲向附近還沒咬過的怪，第一口傷害 +${pct(b.per)}`,
         totalDesc: () => `狼撲向新目標，第一口傷害 +${pct(blessVal('wolfPounce'))}` },
-    wolfClaw: { school: 'pack', name: '爪痕', max: 5, per: 0.5, desc: b => bl('wolfClaw') ? `爪痕每秒多掉一口的 ${pct(b.per)}` : `狼咬過的怪留下爪痕，${WOLF_CLAW.time} 秒內每秒掉一口的 ${pct(b.per)}`,
+    wolfClaw: { school: 'pack', name: '爪痕', max: 6, per: 0.5, desc: b => bl('wolfClaw') ? `爪痕每秒多掉一口的 ${pct(b.per)}` : `狼咬過的怪留下爪痕，${WOLF_CLAW.time} 秒內每秒掉一口的 ${pct(b.per)}`,
         totalDesc: () => `狼咬過的怪留下爪痕，${WOLF_CLAW.time} 秒內每秒掉一口的 ${pct(blessVal('wolfClaw'))}` },
-    wolfTrip: { school: 'pack', name: '撲倒', max: 5, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把怪撲倒 ${WOLF_TRIP.time} 秒`,
+    wolfTrip: { school: 'pack', name: '撲倒', max: 6, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把怪撲倒 ${WOLF_TRIP.time} 秒`,
         totalDesc: () => `狼每咬 ${wolfTripBites()} 口把怪撲倒 ${WOLF_TRIP.time} 秒` },
-    wolfMark: { school: 'pack', name: '獵物', max: 5, per: 0.2, desc: b => bl('wolfMark') ? `狼咬獵物的傷害再 +${pct(b.per)}` : `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物：身邊的狼改咬牠，傷害 +${pct(b.per)}`,
+    wolfMark: { school: 'pack', name: '獵物', max: 6, per: 0.2, desc: b => bl('wolfMark') ? `狼咬獵物的傷害再 +${pct(b.per)}` : `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物：身邊的狼改咬牠，傷害 +${pct(b.per)}`,
         totalDesc: () => `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物，狼咬牠傷害 +${pct(blessVal('wolfMark'))}` },
     // 撕裂：狼群從「一口一隻」多了「一爪一排」—— 狼越多、咬得越快（狼王帶著一起咬），撕開的線越多
-    wolfRend: { school: 'pack', name: '撕裂', max: 5, per: WOLF_REND.lenPer, desc: b => bl('wolfRend') ? `撕得更長（+${b.per}）` : `狼每咬 ${WOLF_REND.every} 口一爪撕穿那隻怪，傷到牠身後一排`,
+    wolfRend: { school: 'pack', name: '撕裂', max: 6, per: WOLF_REND.lenPer, desc: b => bl('wolfRend') ? `撕得更長（+${b.per}）` : `狼每咬 ${WOLF_REND.every} 口一爪撕穿那隻怪，傷到牠身後一排`,
         totalDesc: () => `狼每咬 ${WOLF_REND.every} 口一爪撕穿那隻怪，撕 ${wolfRendLen()} 長` },
-    bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 5, per: 0.3, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
-    bearCharge: { school: 'bear', name: '熊衝', max: 5, per: BEAR_CHARGE.per, desc: b => bl('bearCharge') ? `熊衝的間隔少 ${b.per} 秒` : `熊每 ${BEAR_CHARGE.every} 秒朝遠處的怪衝過去，沿路撞到的怪都挨一掌`,
+    // 靈狼：狼咬一隻是一隻，外圍的怪要等狼走過去 —— 咬幾口就撲出一隻靈狼去咬外面的
+    spiritWolf: { school: 'pack', name: '靈狼', max: 6, per: SPIRIT_WOLF.countPer, desc: b => bl('spiritWolf') ? `多撲出 ${b.per} 隻靈狼` : `狼每咬 ${SPIRIT_WOLF.every} 口，身上撲出一隻靈狼去咬遠一點的怪`,
+        totalDesc: () => `狼每咬 ${SPIRIT_WOLF.every} 口，撲出 ${spiritCount()} 隻靈狼去咬遠一點的怪` },
+    bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 6, per: 0.3, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
+    // 第 2～5 張每張快 1 秒，第 6 張只快 0.5 秒（每 1.5 秒）：照 1 秒加的話熊每秒衝一次，一直在衝、沒在拍
+    bearCharge: { school: 'bear', name: '熊衝', max: 6, per: BEAR_CHARGE.per, steps: [0, 1, 2, 3, 4, 4.5], desc: () => bl('bearCharge') ? `熊衝的間隔少 ${stepUp('bearCharge')} 秒` : `熊每 ${BEAR_CHARGE.every} 秒朝遠處的怪衝過去，沿路撞到的怪都挨一掌`,
         totalDesc: () => `熊每 ${bearChargeEvery()} 秒朝遠處的怪衝過去，沿路撞到的怪都挨一掌` },
     // 蜂蜜：換掉「碎甲」（只削首領護甲的卡）
     // 每張 8%：5 張 40%，跟原本 4 張 × 10% 一樣
-    bearHoney: { school: 'bear', name: '蜂蜜', max: 5, per: 0.08, desc: b => `熊打倒怪時回 ${pct(b.per)} 血` },
-    bearHug: { school: 'bear', name: '熊抱', max: 5, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒`,
+    bearHoney: { school: 'bear', name: '蜂蜜', max: 6, per: 0.08, desc: b => `熊打倒怪時回 ${pct(b.per)} 血` },
+    bearHug: { school: 'bear', name: '熊抱', max: 6, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒`,
         totalDesc: () => `熊拍到的怪被按在地上 ${bearHugTime().toFixed(1)} 秒` },
-    bearSleep: { school: 'bear', name: '冬眠', max: 5, per: BEAR_SLEEP.everyPer, desc: b => bl('bearSleep') ? `冬眠的間隔少 ${b.per} 秒`
+    bearSleep: { school: 'bear', name: '冬眠', max: 6, per: BEAR_SLEEP.everyPer, desc: b => bl('bearSleep') ? `冬眠的間隔少 ${b.per} 秒`
         : `熊剩 ${pct(BEAR_SLEEP.hp)} 血時睡一覺，醒來回滿（每 ${BEAR_SLEEP.every} 秒一次）`,
         totalDesc: () => `熊掉到 ${pct(BEAR_SLEEP.hp)} 血時睡 ${BEAR_SLEEP.time} 秒回滿，每隻 ${bearSleepEvery()} 秒一次` },
     // 蜂群：熊不只拍眼前那隻 —— 拍過的怪被蜂群追著叮，叮死了蜂群自己找下一隻；熊抱按住的怪站著挨叮
-    bearBees: { school: 'bear', name: '蜂群', max: 5, per: BEAR_BEES.radiusPer, desc: b => bl('bearBees') ? `蜂群叮的範圍 +${b.per}` : `熊每拍中 ${BEAR_BEES.every} 下，放出一群蜜蜂圍著那隻怪叮`,
+    bearBees: { school: 'bear', name: '蜂群', max: 6, per: BEAR_BEES.radiusPer, desc: b => bl('bearBees') ? `蜂群叮的範圍 +${b.per}` : `熊每拍中 ${BEAR_BEES.every} 下，放出一群蜜蜂圍著那隻怪叮`,
         totalDesc: () => `熊每拍中 ${BEAR_BEES.every} 下放出蜂群，叮半徑 ${beeRadius()} 內的怪 ${BEAR_BEES.time} 秒` },
-    seedRoot: { school: 'wild', name: '纏根', max: 5, per: 0.3, desc: b => `種子纏住怪的時間 +${b.per} 秒` },
-    seedCount: { school: 'wild', name: '撒種', max: 5, per: 1, desc: b => `每次多丟 ${b.per} 顆種子` },
-    // 每張 8%：5 張 -40%，跟原本 4 張 × 10% 一樣（照 10% 算 5 張間隔砍半，種子量翻倍）
-    seedRate: { school: 'wild', name: '疾播', max: 5, per: 0.08, desc: b => `丟種子的間隔 -${pct(b.per)}` },
-    thornBloom: { school: 'wild', name: '刺花', max: 5, per: THORN_BLOOM.per, desc: b => bl('thornBloom') ? `刺花多射 ${b.per} 根刺` : `種子落地開一朵刺花，朝四周射出 ${THORN_BLOOM.base} 根刺`,
+    // 擲石：熊只拍得到眼前那隻，遠處那堆要等牠衝過去 —— 拍幾下就搬石頭砸過去
+    bearBoulder: { school: 'bear', name: '擲石', max: 6, per: BEAR_BOULDER.countPer, desc: b => bl('bearBoulder') ? `多丟 ${b.per} 塊石頭` : `熊每拍中 ${BEAR_BOULDER.every} 下，搬起大石頭砸向遠處的怪`,
+        totalDesc: () => `熊每拍中 ${BEAR_BOULDER.every} 下，搬起 ${boulderCount()} 塊大石頭砸向遠處的怪` },
+    seedRoot: { school: 'wild', name: '纏根', max: 6, per: 0.3, desc: b => `種子纏住怪的時間 +${b.per} 秒` },
+    seedCount: { school: 'wild', name: '撒種', max: 6, per: 1, desc: b => `每次多丟 ${b.per} 顆種子` },
+    // 每張 8%，第 6 張只補到 -44%（照 8% 算間隔快砍半，種子量快翻倍）
+    seedRate: { school: 'wild', name: '疾播', max: 6, per: 0.08, steps: [0.08, 0.16, 0.24, 0.32, 0.4, 0.44], desc: () => `丟種子的間隔 -${pct(stepUp('seedRate'))}`,
+        totalDesc: () => `丟種子的間隔 -${pct(blessVal('seedRate'))}` },
+    thornBloom: { school: 'wild', name: '刺花', max: 6, per: THORN_BLOOM.per, desc: b => bl('thornBloom') ? `刺花多射 ${b.per} 根刺` : `種子落地開一朵刺花，朝四周射出 ${THORN_BLOOM.base} 根刺`,
         totalDesc: () => `種子落地開一朵刺花，朝四周射出 ${thornBloomCount()} 根刺` },
-    seedBounce: { school: 'wild', name: '彈種', max: 5, per: 1, desc: b => `種子落地後再彈向旁邊 ${b.per} 隻怪` },
+    seedBounce: { school: 'wild', name: '彈種', max: 6, per: 1, desc: b => `種子落地後再彈向旁邊 ${b.per} 隻怪` },
     // 毒菇：種子落過的地方留下會爆的東西 —— 撒得越多（撒種、疾播、彈種）長得越多，纏根定住的怪就站在蘑菇上
-    mushroom: { school: 'wild', name: '毒菇', max: 5, per: MUSHROOM.radiusPer, desc: b => bl('mushroom') ? `孢子範圍 +${b.per}` : `每 ${MUSHROOM.every} 顆種子落地長一朵蘑菇，怪碰到就噴孢子`,
+    mushroom: { school: 'wild', name: '毒菇', max: 6, per: MUSHROOM.radiusPer, desc: b => bl('mushroom') ? `孢子範圍 +${b.per}` : `每 ${MUSHROOM.every} 顆種子落地長一朵蘑菇，怪碰到就噴孢子`,
         totalDesc: () => `每 ${MUSHROOM.every} 顆種子落地長一朵蘑菇，噴出半徑 ${shroomRadius()} 的孢子` },
+    // 爬藤：種子砸在哪就纏在哪，這張讓落點朝怪爬出藤去 —— 撒得越多（撒種、疾播）爬得越多
+    creepVine: { school: 'wild', name: '爬藤', max: 6, per: CREEP_VINE.countPer, desc: b => bl('creepVine') ? `多爬出 ${b.per} 條藤` : `每 ${CREEP_VINE.every} 顆種子落地，朝最近的怪爬出一條藤抽過去`,
+        totalDesc: () => `每 ${CREEP_VINE.every} 顆種子落地，朝最近的 ${vineCount()} 隻怪各爬出一條藤` },
     goldenSickle: { school: 'grove', name: '金鐮', legendary: true, max: 1, per: 0.1, desc: b => `每段怪海第 3 階的橡樹結出槲寄生，撿到回 ${pct(b.per)} 血、全軍狂暴` },
     yggdrasil: { school: 'grove', name: '世界樹', legendary: true, max: 1, per: 1, desc: () => '最老的那棵橡樹不會死：倒下時在你腳邊重新長成樹苗' },
     // 巨石陣：節氣原本整片地圖都吃，這張把它綁在一個位置上，跟德魯伊「選地方打這一仗」同一個方向
@@ -416,7 +462,7 @@ CLASSES.druid = {
 function newDruidState() {
     return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, hugged: [],
         patches: [], sickles: [], boostWave: -1, evergreen: 0, oakLostThisWave: false, planted: 0, oakSeq: 0, henge: null, greenLive: 0,
-        hedgeT: 0, swarms: [], shrooms: [], seedN: 0 };
+        hedgeT: 0, swarms: [], shrooms: [], seedN: 0, vines: [], vineN: 0 };
 }
 function druidState() { return gameState.druid || (gameState.druid = newDruidState()); }
 
@@ -565,6 +611,7 @@ function druidUpdate(dt) {
     updateHedge(dt, d);
     updateSwarms(dt, d);
     updateShrooms(dt, d);
+    if (d.vines.length) updateVines(dt, d);
     // 槲寄生：走過去撿
     for (let i = d.sickles.length - 1; i >= 0; i--) {
         const k = d.sickles[i];
@@ -655,6 +702,7 @@ class SeedEffect extends TimedEffect {
         if (this.bounces > 0) this.bounce(first, hit);
         if (bl('thornBloom')) gameState.visualEffects.push(new ThornBloomEffect(this.to, this.dmg * THORN_BLOOM.share, hit));
         if (bl('mushroom') && ++druidState().seedN % MUSHROOM.every === 0) growShroom(this.to, this.dmg);
+        if (bl('creepVine') && ++druidState().vineN % CREEP_VINE.every === 0) growVines(this.to, this.dmg, hit);
         if (rareLv('wild') >= 1) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
         spawnParticles(this.to.x, this.to.y, '#9CCC65', 6, 50, 0.4, 2);
     }
@@ -914,6 +962,221 @@ function drawDruidGround(ctx) {
     if (d.patches.length) drawThornPatches(ctx, d.patches);
     if (bl('vineHedge')) drawHedge(ctx);
     if (d.shrooms.length) drawShrooms(ctx, d.shrooms);
+    if (d.vines.length) drawVines(ctx, d.vines);
+}
+
+// ---------- 第七種卡的效果（規則在檔頭 OAK_OWL 那一段） ----------
+// 林鴞的樣子：正面的貓頭鷹（褐色羽翼拍動、羽尖一根根分開、淺色心形臉盤、黃眼黑瞳、橘色鉤喙、兩撮耳羽、肚子上幾點斑紋），
+// 從樹冠沿弧線俯衝過去，啄完往上飛走淡掉
+const OWL_FX = { size: 0.95, flapRate: 18, rise: 40, wing: '#6D4C41', wingLight: '#8D6E63', body: '#A1887F', face: '#EFEBE9', eye: '#FFCA28', beak: '#FFA000', speck: '#5D4037' };
+class OwlSwoopEffect extends TimedEffect {
+    constructor(from, m, dmg, delay) {
+        super({ x: from.x, y: from.y }, delay + OAK_OWL.fly + OAK_OWL.back);
+        this.from = { x: from.x, y: from.y }; this.m = m; this.to = { x: m.pos.x, y: m.pos.y - m.imageHeight * 0.4 }; this.dmg = dmg; this.delay = delay; this.hit = false;
+    }
+    update(dt) {
+        super.update(dt);
+        const t = this.duration - this.life - this.delay;
+        if (!this.hit && this.m.isAlive) { this.to.x = this.m.pos.x; this.to.y = this.m.pos.y - this.m.imageHeight * 0.4; }
+        if (this.hit || t < OAK_OWL.fly) return;
+        this.hit = true;
+        if (this.m.isAlive) this.m.takeDamage(this.dmg);
+        if (inView(this.to)) spawnParticles(this.to.x, this.to.y, OWL_FX.wingLight, 5, 60, 0.35, 2);
+    }
+    draw(ctx) {
+        const t = this.duration - this.life - this.delay;
+        if (t < 0) return;
+        let x, y, a = 1, flap;
+        if (t < OAK_OWL.fly) {
+            const k = t / OAK_OWL.fly;
+            x = this.from.x + (this.to.x - this.from.x) * k; y = this.from.y + (this.to.y - this.from.y) * k - Math.sin(k * Math.PI) * OAK_OWL.arc;
+            flap = k > 0.6 ? -0.8 : Math.sin(t * OWL_FX.flapRate);
+        } else {
+            const k = (t - OAK_OWL.fly) / OAK_OWL.back;
+            x = this.to.x; y = this.to.y - k * OWL_FX.rise; a = 1 - k; flap = Math.sin(t * OWL_FX.flapRate);
+        }
+        if (!inView({ x, y })) return;
+        ctx.save(); ctx.globalAlpha = a;
+        drawOwl(ctx, x, y, OWL_FX.size, flap);
+        ctx.restore();
+    }
+}
+function drawOwl(ctx, x, y, s, flap) {
+    const F = OWL_FX;
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s, s);
+    ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+    for (const sd of [-1, 1]) {
+        const up = flap * 6;
+        ctx.fillStyle = F.wing;
+        ctx.beginPath();
+        ctx.moveTo(sd * 3, -3);
+        ctx.quadraticCurveTo(sd * 10, -8 - up, sd * 16, -4 - up);
+        ctx.lineTo(sd * 14, -1 - up * 0.6); ctx.lineTo(sd * 15, 1 - up * 0.5); ctx.lineTo(sd * 12, 1.5 - up * 0.4); ctx.lineTo(sd * 12.5, 4 - up * 0.3); ctx.lineTo(sd * 9, 3.5 - up * 0.2);
+        ctx.quadraticCurveTo(sd * 5, 5, sd * 3, 3);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = F.wingLight; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(sd * 5, -3 - up * 0.3); ctx.quadraticCurveTo(sd * 10, -5 - up * 0.8, sd * 14, -3 - up); ctx.stroke();
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+    }
+    ctx.fillStyle = F.body;
+    ctx.beginPath(); ctx.ellipse(0, 1, 5.5, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(-4.5, -10); ctx.lineTo(-2, -6.5); ctx.moveTo(5, -5); ctx.lineTo(4.5, -10); ctx.lineTo(2, -6.5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = F.speck;
+    for (const [sx, sy] of [[-2, 3], [1.5, 4], [-0.5, 6], [2.5, 1.5]]) { ctx.beginPath(); ctx.arc(sx, sy, 0.7, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = F.face; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(-2.3, -3, 2.8, 0, Math.PI * 2); ctx.arc(2.3, -3, 2.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = F.eye;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 2.3, -3.2, 1.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = SHAPE_OUTLINE;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 2.3, -3.2, 0.8, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = F.beak;
+    ctx.beginPath(); ctx.moveTo(-1, -1.6); ctx.lineTo(1, -1.6); ctx.lineTo(0, 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+}
+// 靈狼的樣子：那隻狼的立繪染成淡藍白、半透明，從狼身上一跳撲過去（身後兩道越來越淡的殘影），咬中時迸一圈白光，咬完淡掉
+class SpiritWolfEffect extends TimedEffect {
+    constructor(w, m, dmg) {
+        super({ x: w.pos.x, y: w.pos.y }, SPIRIT_WOLF.time + SPIRIT_WOLF.fade);
+        this.from = { x: w.pos.x, y: w.pos.y }; this.m = m; this.to = { x: m.pos.x, y: m.pos.y }; this.dmg = dmg; this.hit = false;
+        this.img = w.image; this.w = w.imageWidth; this.h = w.imageHeight;
+    }
+    update(dt) {
+        super.update(dt);
+        if (!this.hit && this.m.isAlive) { this.to.x = this.m.pos.x; this.to.y = this.m.pos.y; }
+        if (this.hit || this.duration - this.life < SPIRIT_WOLF.time) return;
+        this.hit = true;
+        if (this.m.isAlive) this.m.takeDamage(this.dmg);
+        if (inView(this.to)) spawnParticles(this.to.x, this.to.y - this.h * 0.3, SPIRIT_WOLF.tint, 6, 70, 0.3, 2.5);
+    }
+    draw(ctx) {
+        const S = SPIRIT_WOLF, t = this.duration - this.life;
+        if (!this.img || !inView(this.to)) return;
+        const flip = this.to.x < this.from.x, spr = getSprite(this.img, this.w, this.h, S.tint, S.strength, flip);
+        const at = k => ({ x: this.from.x + (this.to.x - this.from.x) * k, y: this.from.y + (this.to.y - this.from.y) * k - Math.sin(k * Math.PI) * S.hop });
+        ctx.save();
+        if (t < S.time) {
+            const k = t / S.time;
+            for (let j = S.trail; j >= 0; j--) {
+                const p = at(Math.max(0, k - j * 0.18));
+                ctx.globalAlpha = S.alpha * (j ? 0.35 / j : 1);
+                ctx.drawImage(spr, p.x - this.w / 2, p.y - this.h, this.w, this.h);
+            }
+        } else {
+            const k = (t - S.time) / S.fade;
+            ctx.globalAlpha = S.alpha * (1 - k);
+            ctx.drawImage(spr, this.to.x - this.w / 2, this.to.y - this.h, this.w, this.h);
+        }
+        ctx.restore();
+    }
+}
+// 擲石的樣子：一塊不規則的灰色大石頭（深色描邊、暗面、亮邊、幾道裂紋、兩塊青苔）邊轉邊拋過去，地上跟著一個影子；
+// 落地震起一圈塵土、碎石往外噴，石頭在原地停一下再淡掉
+const BOULDER_FX = { lift: 0.7, size: 13, spin: 7, stone: '#9E9E9E', dark: '#616161', light: '#E0E0E0', moss: '#7CB342', crack: '#424242', dust: '#BCAAA4', chips: 7, shadow: 'rgba(0, 0, 0, 0.3)' };
+const BOULDER_SHAPE = [[1, 0], [0.75, 0.62], [0.12, 0.95], [-0.55, 0.8], [-1, 0.2], [-0.85, -0.55], [-0.25, -0.98], [0.5, -0.82]];
+class BoulderEffect extends TimedEffect {
+    constructor(from, to, dmg, delay) {
+        super({ x: to.x, y: to.y }, delay + BEAR_BOULDER.flight + BEAR_BOULDER.settle);
+        this.from = { x: from.x, y: from.y }; this.to = { x: to.x, y: to.y }; this.dmg = dmg; this.delay = delay; this.hit = false; this.spin = Math.random() * Math.PI * 2;
+    }
+    update(dt) {
+        super.update(dt);
+        if (this.hit || this.duration - this.life - this.delay < BEAR_BOULDER.flight) return;
+        this.hit = true;
+        monsterGrid.forEachTouching(this.to, BEAR_BOULDER.radius, m => { if (m.isAlive) m.takeDamage(this.dmg); });
+        if (!inView(this.to)) return;
+        addWorldFx({ kind: 'ring', x: this.to.x, y: this.to.y, r: BEAR_BOULDER.radius, life: 0.35, color: BOULDER_FX.dust });
+        spawnParticles(this.to.x, this.to.y, BOULDER_FX.stone, BOULDER_FX.chips, 110, 0.4, 2.5);
+        spawnParticles(this.to.x, this.to.y, BOULDER_FX.dust, BOULDER_FX.chips, 60, 0.5, 4);
+        addShake(1.5);
+    }
+    draw(ctx) {
+        const B = BEAR_BOULDER, F = BOULDER_FX, t = this.duration - this.life - this.delay;
+        if (t < 0 || !inView(this.to)) return;
+        const k = Math.min(1, t / B.flight), gx = this.from.x + (this.to.x - this.from.x) * k, gy = this.from.y + (this.to.y - this.from.y) * k;
+        const y = gy - Math.sin(k * Math.PI) * B.arc, a = t < B.flight ? 1 : 1 - (t - B.flight) / B.settle;
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (t < B.flight) { ctx.fillStyle = F.shadow; ctx.beginPath(); ctx.ellipse(gx, gy + 4, F.size * 0.9, F.size * 0.35, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.translate(gx, y - F.size * 0.6); ctx.rotate(this.spin + Math.min(t, B.flight) * F.spin);
+        const r = F.size, path = () => { ctx.beginPath(); BOULDER_SHAPE.forEach(([px, py], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, px * r, py * r)); ctx.closePath(); };
+        ctx.lineJoin = 'round';
+        ctx.fillStyle = F.stone; path(); ctx.fill();
+        ctx.fillStyle = F.dark; ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(0.75 * r, 0.62 * r); ctx.lineTo(0.12 * r, 0.95 * r); ctx.lineTo(-0.55 * r, 0.8 * r); ctx.lineTo(-r, 0.2 * r); ctx.quadraticCurveTo(0, -0.05 * r, r, 0); ctx.fill();
+        ctx.strokeStyle = F.light; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-0.85 * r, -0.4 * r); ctx.lineTo(-0.25 * r, -0.85 * r); ctx.lineTo(0.45 * r, -0.72 * r); ctx.stroke();
+        ctx.fillStyle = F.moss; ctx.beginPath(); ctx.ellipse(-0.4 * r, -0.2 * r, 0.25 * r, 0.16 * r, 0.4, 0, Math.PI * 2); ctx.ellipse(0.3 * r, 0.35 * r, 0.18 * r, 0.12 * r, -0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = F.crack; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(0.1 * r, -0.5 * r); ctx.lineTo(0.25 * r, -0.05 * r); ctx.lineTo(0.05 * r, 0.25 * r); ctx.moveTo(0.25 * r, -0.05 * r); ctx.lineTo(0.6 * r, 0.1 * r); ctx.stroke();
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2; path(); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 爬藤：從落點朝目標爬，長出來的那一段碰到的怪各抽一下（規則見 CREEP_VINE）
+function growVines(from, dmg, hit) {
+    const C = CREEP_VINE, rSq = C.reach * C.reach;
+    let near = [];
+    monsterGrid.forEachInRadius(from, C.reach, m => { if (m.isAlive && !m.stealthed) { const d = distanceSq(m.pos, from); if (d <= rSq) near.push({ m, d }); } });
+    if (near.some(e => !hit.has(e.m))) near = near.filter(e => !hit.has(e.m));
+    if (!near.length) return;
+    near.sort((a, b) => a.d - b.d);
+    for (let i = 0, n = vineCount(); i < n; i++) {
+        const m = near[i % near.length].m, dx = m.pos.x - from.x, dy = m.pos.y - from.y, d = Math.hypot(dx, dy) || 1;
+        druidState().vines.push({ x: from.x, y: from.y, ux: dx / d, uy: dy / d, len: d + C.over, grown: 0, t: 0, hit: new Set(), dmg: dmg * C.mult, phase: Math.random() * Math.PI * 2 });
+    }
+}
+function updateVines(dt, d) {
+    const C = CREEP_VINE;
+    for (const v of d.vines) {
+        if (v.grown >= v.len) { v.t += dt; continue; }
+        const g0 = v.grown, g1 = Math.min(v.len, g0 + C.speed * dt);
+        v.grown = g1;
+        const x0 = v.x + v.ux * g0, y0 = v.y + v.uy * g0, x1 = v.x + v.ux * g1, y1 = v.y + v.uy * g1;
+        monsterGrid.forEachTouching({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, (g1 - g0) / 2 + C.half, m => {
+            if (!m.isAlive || v.hit.has(m)) return;
+            const r = C.half + m.radius;
+            if (segmentDistSq(x0, y0, x1, y1, m.pos) > r * r) return;
+            v.hit.add(m);
+            m.takeDamage(v.dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, C.leaf, 4, 60, 0.3, 2);
+        });
+    }
+    d.vines = d.vines.filter(v => v.t < C.hold + C.fade);
+}
+// 爬藤的樣子：一條彎彎曲曲貼地爬的綠藤（深色描邊、暗綠底、亮綠面），兩邊交錯長出葉子、幾根白刺，正在長的那一頭捲成一個小芽；長完停一下淡掉
+function drawVines(ctx, vines) {
+    const C = CREEP_VINE;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const v of vines) {
+        const tipX = v.x + v.ux * v.grown, tipY = v.y + v.uy * v.grown;
+        if (!inView(v) && !inView({ x: tipX, y: tipY })) continue;
+        ctx.globalAlpha = v.t > C.hold ? 1 - (v.t - C.hold) / C.fade : 1;
+        const nx = -v.uy, ny = v.ux, pt = s => { const o = Math.sin(s / C.waveLen * Math.PI * 2 + v.phase) * C.amp * Math.min(1, s / C.waveLen); return [v.x + v.ux * s + nx * o, v.y + v.uy * s + ny * o]; };
+        const pts = [];
+        for (let s = 0; s < v.grown; s += C.step) pts.push(pt(s));
+        pts.push(pt(v.grown));
+        for (const [col, w] of [[SHAPE_OUTLINE, 6], [C.stemDark, 4.4], [C.stem, 2.4]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = w;
+            ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, x, y)); ctx.stroke();
+        }
+        const a = Math.atan2(v.uy, v.ux);
+        for (let s = C.leafGap * 0.6, i = 0; s < v.grown - 4; s += C.leafGap, i++) {
+            const [x, y] = pt(s), sd = i % 2 ? 1 : -1;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(a + sd * 0.9);
+            ctx.fillStyle = C.leaf; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(4, -3.2, 9, 0); ctx.quadraticCurveTo(4, 3.2, 0, 0); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = C.leafDark; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(1, 0); ctx.lineTo(7.5, 0); ctx.stroke();
+            ctx.restore();
+            const [tx, ty] = pt(s + C.leafGap / 2);
+            ctx.fillStyle = C.thorn; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.moveTo(tx + nx * 2 * -sd, ty + ny * 2 * -sd); ctx.lineTo(tx + nx * 5.5 * -sd + v.ux * 1.5, ty + ny * 5.5 * -sd + v.uy * 1.5); ctx.lineTo(tx + v.ux * 2.5, ty + v.uy * 2.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        if (v.grown < v.len) {
+            const [x, y] = pt(v.grown);
+            ctx.strokeStyle = C.stem; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(x + nx * 3, y + ny * 3, 3, a, a + Math.PI * 1.5); ctx.stroke();
+        }
+    }
+    ctx.restore();
 }
 
 // ---------- 四派的第六種卡：藤籬（聖林）、撕裂（狼群）、蜂群（巨熊）、毒菇（荒野） ----------
@@ -1757,6 +2020,7 @@ class SacredOak extends SummonUnit {
         }
         this.dropAcorns(dt);
         if (bl('leafBlade')) this.throwLeaf(dt);
+        if (bl('oakOwl')) this.sendOwls(dt);
         if (bl('oakRoots')) this.grabAttackers(dt);
         if (!this.treant) { this.pos.x = this.anchor.x; this.pos.y = this.anchor.y; return; }
         // 樹人：在自己的根附近找怪打，追太遠就走回去
@@ -1792,6 +2056,14 @@ class SacredOak extends SummonUnit {
         near.sort((a, b) => a.dd - b.dd);
         // 只剩一隻（首領）時每顆都砸牠
         for (let i = 0, n = acornCount(); i < n; i++) gameState.visualEffects.push(new AcornDropEffect(near[i % near.length].m, this.attack, i * ACORN_STAGGER));
+    }
+    // 林鴞：規則見 OAK_OWL；沒有怪就等，有怪馬上飛
+    sendOwls(dt) {
+        if ((this.owlT = (this.owlT || 0) - dt) > 0) return;
+        const from = { x: this.pos.x, y: this.pos.y - this.imageHeight * LEAF_FX.launch }, ms = pickFar(this.pos, OAK_OWL.reach, 0, owlCount(), null);
+        if (!ms.length) { this.owlT = 0; return; }
+        this.owlT = OAK_OWL.every;
+        ms.forEach((m, i) => gameState.visualEffects.push(new OwlSwoopEffect(from, m, this.attack * OAK_OWL.mult, i * OAK_OWL.stagger)));
     }
     // 飛葉：樹冠底下最近的那隻，朝牠甩一片；沒有怪就等，有怪馬上甩
     throwLeaf(dt) {
@@ -2043,6 +2315,9 @@ class Beast extends SummonUnit {
         if (type === 'Wolf') {
             this.bites++;
             if (bl('wolfRend') && this.bites % WOLF_REND.every === 0) wolfRend(this, t, dmg);
+            if (bl('spiritWolf') && this.bites % SPIRIT_WOLF.every === 0) {
+                for (const m of pickFar(this.pos, SPIRIT_WOLF.reach, SPIRIT_WOLF.min, spiritCount(), t)) gameState.visualEffects.push(new SpiritWolfEffect(this, m, dmg * SPIRIT_WOLF.mult));
+            }
             // 撲倒：每咬幾口撲倒一次
             if (bl('wolfTrip') && t.isAlive && this.bites % wolfTripBites() === 0) t.stun(WOLF_TRIP.time);
             // 狼王咬誰，身邊的狼都跟著咬
@@ -2055,6 +2330,10 @@ class Beast extends SummonUnit {
             if (inView(t.pos)) gameState.visualEffects.push(new BearSwipeEffect(t.pos, this.facingDirection));
         }
         if (type === 'Bear' && bl('bearBees') && (this.beeN = (this.beeN || 0) + 1) % BEAR_BEES.every === 0) releaseBees(t, dmg * BEAR_BEES.share);
+        if (type === 'Bear' && bl('bearBoulder') && (this.rockN = (this.rockN || 0) + 1) % BEAR_BOULDER.every === 0) {
+            const from = { x: this.pos.x, y: this.pos.y - this.imageHeight * BOULDER_FX.lift };
+            pickFar(this.pos, BEAR_BOULDER.reach, BEAR_BOULDER.min, boulderCount(), t).forEach((m, i) => gameState.visualEffects.push(new BoulderEffect(from, m.pos, dmg * BEAR_BOULDER.mult, i * BEAR_BOULDER.stagger)));
+        }
         if (festivalStrength('beltane') > 0 && Math.random() < 0.3) spawnParticles(t.pos.x, t.pos.y, '#FF7043', 3, 40, 0.35, 2);
         const fx = getVisualEffectFromPool(SlashEffect);
         if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
