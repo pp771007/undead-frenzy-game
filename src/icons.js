@@ -2388,6 +2388,60 @@ Object.assign(ICON_BODIES, {
         + crescentAt(18, 40, 7, -20)
         + [[46, 30], [36, 12]].map(([x, y]) => `<path d="${starPath(x, y, 4, 1.6, 4)}" fill="#ffffff" stroke-width="1.2"/>`).join(''),
 });
+// ---- 精靈補的傳說（elf.js）：截彈箭、活夾、火藥夾、月晶、月蝕、同仇、巨狐、群鷹 ----
+// 活夾的腳（同遊戲裡 drawBearLegs）：細鐵腳、膝蓋和腳尖各一顆鉚釘
+function trapLeg(x0, y0, x1, y1, x2, y2) {
+    const d = `M${x0} ${y0} L${x1} ${y1} L${x2} ${y2}`;
+    return duoStroke(d, '#90a4ae', 2.4) + `<circle cx="${x1}" cy="${y1}" r="2" fill="#546e7a" stroke-width="1.5"/><circle cx="${x2}" cy="${y2}" r="1.8" fill="#546e7a" stroke-width="1.5"/>`;
+}
+// 一叢月晶（同遊戲裡 drawMoonCrystal）：(x, y) 是底部中心、s 倍大
+function crystalAt(x, y, s) {
+    const prism = (px, py, w, h, rot) => {
+        const tip = w * 1.1;
+        return `<g transform="translate(${px} ${py}) rotate(${rot})"><path d="M${-w} 0 L${-w} ${-h + tip} L0 ${-h} L${w} ${-h + tip} L${w} 0 Z" fill="#81d4fa" stroke-width="2"/>`
+            + `<path d="M${-w + 1} -1 L${-w + 1} ${-h + tip} L0 ${-h + 1.5} L0 -1 Z" fill="${MOON_SILVER}" stroke="none"/>`
+            + `<path d="M0 0 L0 ${-h}" stroke-width="1.5"/><path d="M${-w * 0.5} -3 L${-w * 0.5} ${-h + tip + 2}" stroke="#ffffff" stroke-width="1.4"/></g>`;
+    };
+    return `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="0" rx="17" ry="4.5" fill="${MOON_GLOW}" stroke="none"/>`
+        + prism(-9, 0, 6, 24, -28) + prism(10, 0, 5.5, 20, 26) + prism(0, 1, 7.5, 40, 0) + '</g>';
+}
+Object.assign(ICON_BODIES, {
+    // 截彈箭：一支青色的箭從左下射穿一顆敵人的子彈，子彈裂成兩半往兩側飛開
+    interceptArrow: `<g transform="translate(-4 -4)"><path d="M47.8 16.2 A11 11 0 0 0 32.2 31.8 Z" fill="#ab47bc" stroke-width="3"/><path d="M44 18 A6 6 0 0 0 36 26 Z" fill="#f3e5f5" stroke="none"/></g>`
+        + `<g transform="translate(4 4)"><path d="M47.8 16.2 A11 11 0 0 1 32.2 31.8 Z" fill="#ab47bc" stroke-width="3"/><path d="M44 18 A6 6 0 0 1 36 26 Z" fill="#f3e5f5" stroke="none"/></g>`
+        + duoStroke('M28 36 L52 12', '#e0f7fa', 2.5)
+        + arrow(4, 60, 60, 4, '#e0f7fa', '#b2ebf2', 0.95)
+        + [[54, 30, 0], [30, 10, 45], [58, 18, 20]].map(([x, y, r]) => `<path d="M${x} ${y - 4} L${x + 2.5} ${y} L${x} ${y + 4} L${x - 2.5} ${y} Z" transform="rotate(${r} ${x} ${y})" fill="#ce93d8" stroke-width="1.6"/>`).join(''),
+    // 活夾：捕獸夾長出六隻鐵腳往右爬，身後兩道揚起的塵
+    crawlTrap: trapLeg(20, 44, 12, 34, 6, 44) + trapLeg(28, 46, 24, 56, 16, 60) + trapLeg(36, 46, 40, 56, 34, 61)
+        + trapLeg(44, 44, 52, 34, 58, 42) + trapLeg(26, 34, 18, 22, 12, 26) + trapLeg(38, 34, 46, 22, 52, 25)
+        + smallTrap(32, 36, 1.05)
+        + `<circle cx="6" cy="56" r="3.5" fill="#bcaaa4" stroke-width="2"/><circle cx="3" cy="49" r="2.5" fill="#bcaaa4" stroke-width="1.8"/>`,
+    // 火藥夾：捕獸夾的鐵顎彈開，底板炸出一團琥珀色的火光，四周飄著灰煙
+    powderTrap: `<path d="${starPath(32, 32, 30, 15, 10)}" fill="#ffb300" stroke-width="3"/><path d="${starPath(32, 33, 18, 9, 8)}" fill="#fff59d" stroke-width="2"/>`
+        + [[9, 12, 6], [55, 11, 5], [6, 50, 5], [58, 50, 6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#9e9e9e" stroke-width="2.2"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${r * 0.35}" fill="#e0e0e0" stroke="none"/>`).join('')
+        + smallTrap(32, 44, 0.95),
+    // 月晶：一叢銀藍的月晶，往三個方向射出月光矛
+    moonCrystal: [-150, -90, -30].map(d => placeAt(32, 34, d, moonSpearL(30))).join('') + crystalAt(32, 56, 0.95),
+    // 月蝕：一顆深紫的暗月遮住銀月，只剩右邊一彎月牙，外面一圈白色的日冕
+    eclipse: moonRing(32, 54, 28, 7)
+        + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); return `<path d="M${(32 + c * 21).toFixed(1)} ${(26 + s * 21).toFixed(1)} L${(32 + c * 27).toFixed(1)} ${(26 + s * 27).toFixed(1)}" stroke="${MOON_SILVER}" stroke-width="2.5"/>`; }).join('')
+        + `<circle cx="32" cy="26" r="18" fill="${MOON_GLOW}" stroke="${MOON_SILVER}" stroke-width="3"/>`
+        + `<circle cx="35" cy="25" r="15" fill="${MOON_SILVER}" stroke-width="2.5"/><circle cx="30" cy="26" r="15" fill="#311b92" stroke-width="2.5"/>`
+        + `<path d="M24 18 Q21 24 24 31" stroke="#5e35b1" stroke-width="2"/>`,
+    // 同仇：靈狐從左下、鷹從左上一起撲向右邊那隻怪，怪頭上一顆撞擊星
+    packVengeance: foe(48, 40, 0.48)
+        + duoStroke('M4 40 L16 40 M6 48 L18 48', '#ffe082', 2) + foxHeadAt(10, 32, 0.42)
+        + `<g transform="translate(18 12) rotate(-48) scale(0.68)">${hawkDiveL()}</g>`
+        + `<path d="${starPath(46, 18, 7, 3, 5)}" fill="#ffe082" stroke-width="1.8"/>`,
+    // 巨狐：一顆大狐頭張嘴露出兩排大白牙，旁邊一隻原本大小的小靈狐
+    giantFox: foxHeadAt(16, 0, 0.75)
+        + `<path d="M28 34 L31 41 L34 34 Z M38 34 L41 41 L44 34 Z M46 33 L48 39 L51 32 Z M21 32 L24 39 L26 33 Z" fill="#ffffff" stroke-width="1.8"/>`
+        + foxHeadAt(0, 40, 0.34),
+    // 群鷹：一隻大鷹俯衝，兩側各跟著一隻小鷹
+    hawkFlock: `<g transform="translate(13 20) scale(0.52)">${hawkDiveL()}</g><g transform="translate(51 20) scale(0.52)">${hawkDiveL()}</g>`
+        + `<g transform="translate(32 34) scale(0.95)">${hawkDiveL()}</g>`,
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）
