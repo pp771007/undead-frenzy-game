@@ -186,7 +186,7 @@ const RES_REBORN_HP = 0.5;
 // 伯爵夫人：溢出轉最大血量的上限（基礎血量的幾倍）
 const COUNTESS_MAX = 2;
 
-// ---------- 四個流派：各 6 種 30 張（blessings.js 的 SCHOOL_SLOTS），一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 schoolShape，一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 // 血魔法＝站在怪堆裡掉血換傷害；眷屬＝這局遇到什麼怪就帶什麼兵；蝠群＝一大群吸血的小兵；月夜＝等天黑、天黑就是你的
 Object.assign(SCHOOLS, {
     bloodmagic: { name: '血魔法', icon: 'bloodmagic', color: '#B388FF', rareFx: [{ name: '血崩', desc: '血爆炸死的怪原地再炸開一圈，一圈接一圈' }] },

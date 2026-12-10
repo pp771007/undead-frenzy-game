@@ -204,7 +204,7 @@ const HUNGRY_WOLF = 0.25;
 // 稀有「狼王」：每幾隻狼出一隻、攻擊血量倍率、叫多遠的狼跟著咬、體型
 const RES_KING_EVERY = 6, RES_KING_MULT = 2, RES_KING_RADIUS = 120, RES_KING_SCALE = 1.35;
 
-// ---------- 四個流派：各 6 種 30 張（blessings.js 的 SCHOOL_SLOTS），加一張稀有祝福（blessings.js 從 rareFx 產生）。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 schoolShape，加一張稀有祝福（blessings.js 從 rareFx 產生）。圖示名稱 = 祝福 id（icons.js） ----------
 // 四大節（每波輪一個節氣）是德魯伊本來就會的，不是一個流派：只走節氣的話沒有東西在打，是陷阱。
 // 節氣的卡收進聖林（德魯伊在聖林裡過節）
 Object.assign(SCHOOLS, {
