@@ -771,7 +771,10 @@ body.world-frozen #hud * {
     align-items: center;
     justify-content: center;
     padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);
-    background: radial-gradient(ellipse at center, rgba(20, 12, 30, 0.75), rgba(8, 5, 12, 0.92));
+    /* 壓暗後面戰場的暗幕。單一畫面要加一層光就疊在它上面（background-image: 光, var(--overlay-dim)），
+       直接寫 background-image 會把暗幕整個換掉、戰場亮出來 */
+    --overlay-dim: radial-gradient(ellipse at center, rgba(20, 12, 30, 0.75), rgba(8, 5, 12, 0.92));
+    background: var(--overlay-dim);
     text-align: center;
 }
 
@@ -1826,7 +1829,7 @@ body.world-frozen #hud * {
     text-shadow: 0 2px 0 var(--ink), 0 0 22px rgba(255, 213, 79, 0.75);
 }
 #draft-screen.boss-reward {
-    background-image: radial-gradient(ellipse at 50% 38%, rgba(255, 213, 79, 0.22), rgba(255, 213, 79, 0) 62%);
+    background-image: radial-gradient(ellipse at 50% 38%, rgba(255, 213, 79, 0.22), rgba(255, 213, 79, 0) 62%), var(--overlay-dim);
 }
 #draft-screen:has(#draft-cards.four) .title-text {
     margin-bottom: 8px;
