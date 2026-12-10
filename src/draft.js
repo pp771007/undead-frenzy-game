@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, blessTotalText, hasUlt, isClassSchool, noSchoolLearned, refreshRareTiers, schoolLearned, schoolSkillPending, skillId, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, blessTotalText, hasUlt, isClassSchool, noSchoolLearned, schoolLearned, schoolSkillPending, skillId, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -213,7 +213,6 @@ export function pickBlessing(id) {
     const picks = stats().picks[runClass()] || (stats().picks[runClass()] = {});
     picks[id] = (picks[id] || 0) + 1;
     if (BLESSINGS[id].legendary) stats().legends[id] = true;
-    refreshRareTiers();
     gameState.summons.forEach(s => { if (s.isAlive) s.refreshStats(); });
     if (gameState.player) showPickFeedback(id);
     closeDraft();

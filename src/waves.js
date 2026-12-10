@@ -19,7 +19,7 @@ import { ORB_HINT_MIN } from './projectiles.js';
 import { ALTAR_EFFECTS, introduceOnce, scheduleRelic, settleRelicsAtWaveEnd, showBanner } from './relics.js';
 import { BATS_EARLY_WAVE, getWaveEvent, isFinalWave, runMods } from './rules.js';
 import { classDef, currencyIcon, getRandomPositionOutsideView, returnProjectileToPool, returnVisualEffectToPool } from './classes.js';
-import { rareLv } from './blessings.js';
+import { bl } from './blessings.js';
 import { ACHV_BOSS_CHALLENGE_WAVE, ACHV_LAST_STAND, ACHV_SPEED_SECONDS, ACHV_SPEED_WAVE, checkAchievements, saveMeta } from './meta.js';
 
 // 進行中的限時效果：圖示＋倒數圈，排在狀態列底下左邊。效果在身上時一直看得到，不只開頭那一下飄字
@@ -339,7 +339,7 @@ function settleSegment() {
     if (classDef().onWaveEnd) classDef().onWaveEnd();
     // 稀有祝福「魂潮」：每段怪海結束（畫面上的波數 % 跳一次）地上的經驗全部飛過來。
     // 掛在大波結束的話一局只有 5 次、而且都在首領打完之後，拿了好幾分鐘看不到它發生
-    if (rareLv('soul') >= 1) for (const o of gameState.orbs) o.attracted = true;
+    if (bl('soulTide')) for (const o of gameState.orbs) o.attracted = true;
     checkAchievements();
     queueDraftIfDue();
     settleRelicsAtWaveEnd();

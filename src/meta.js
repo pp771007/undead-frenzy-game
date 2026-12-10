@@ -13,7 +13,9 @@ import { monsterLook } from './monsters.js';
 import { RELIC_TYPES } from './relics.js';
 import { CURSES, runMods } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, images, runClass, selectedClass } from './classes.js';
-import { BLESSINGS, bl, blessVal, pct, rareId, unitOfSchool, unitStacks } from './blessings.js';
+import { BLESSINGS, bl, blessVal, pct, unitOfSchool, unitStacks } from './blessings.js';
+// 「拿到稀有祝福」成就綁的是那一派原本那張稀有（卡圖跟成就同一張的那張）
+function achvRare(icon) { return Object.keys(BLESSINGS).find(id => BLESSINGS[id].achvIcon === icon); }
 import { uiElements } from './camera.js';
 import { SPRITE_RES, getSprite } from './sprites.js';
 
@@ -312,7 +314,7 @@ function buildAchievements() {
         const name = `${UNIT_TYPES[type].name} ×${n}`;
         add('army', `evo_${type}_${t + 1}`, name, `${UNIT_TYPES[type].name}的卡拿到 ${n} 張`, 15 + t * 20, () => unitStacks(type) >= n);
     });
-    for (const s of CLASSES.necro.schools) add('rare', `res_${s}`, BLESSINGS[rareId(s)].name, `拿到稀有祝福「${BLESSINGS[rareId(s)].name}」`, 40, () => bl(rareId(s)) > 0);
+    for (const s of CLASSES.necro.schools) { const r = achvRare(`res_${s}`); add('rare', `res_${s}`, BLESSINGS[r].name, `拿到稀有祝福「${BLESSINGS[r].name}」`, 40, () => bl(r) > 0); }
     for (const id of Object.keys(BLESSINGS).filter(b => BLESSINGS[b].legendary && legendAchvIcon(b))) add('legend', `leg_${id}`, BLESSINGS[id].name, `拿到傳說祝福「${BLESSINGS[id].name}」`, 15, () => !!S().legends[id]);
     add('legend', 'legends', '傳說加身', `一局拿到 ${ACHV_LEGENDS} 張傳說祝福`, 40, () => countTaken(b => b.legendary) >= ACHV_LEGENDS);
     add('legend', 'legendAll', '萬古傳說', '每一張傳說祝福都拿過', 120, () => Object.keys(BLESSINGS).filter(b => BLESSINGS[b].legendary).every(b => S().legends[b]));
@@ -340,7 +342,7 @@ function buildAchievements() {
         add('class', `${cid}_win`, A.win, `以${c.name}通關`, ACHV_CLASS_WIN, () => mine() && gameState.endless, null, cid);
         ACHV_SPEED.forEach(([min, sid, , r], i) => add('class', `${cid}_${sid}`, A.speed[i], `以${c.name}在 ${min} 分鐘內通關`, r,
             () => mine() && gameState.endless && gameState.run.clearTime > 0 && gameState.run.clearTime <= min * 60, null, cid));
-        for (const s of c.schools) if (s !== 'soul') add('class', `${cid}_res_${s}`, BLESSINGS[rareId(s)].name, `以${c.name}拿到稀有祝福「${BLESSINGS[rareId(s)].name}」`, ACHV_CLASS_RES, () => mine() && bl(rareId(s)) > 0, null, cid);
+        for (const s of c.schools) if (s !== 'soul') { const r = achvRare(`${cid}_res_${s}`); add('class', `${cid}_res_${s}`, BLESSINGS[r].name, `以${c.name}拿到稀有祝福「${BLESSINGS[r].name}」`, ACHV_CLASS_RES, () => mine() && bl(r) > 0, null, cid); }
         for (const [id, name, desc, r, test] of A.feats) add('class', `${cid}_${id}`, name, desc, r, () => mine() && test(), null, cid);
     }
     add('legacy', 'metaFirst', '傳承之始', '買下第一個永久強化', 10, () => Object.values(meta.upgrades).some(v => v > 0));

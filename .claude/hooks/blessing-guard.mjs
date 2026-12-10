@@ -13,7 +13,7 @@
 // 改檔的三種路都看：Edit（檔案是 CRLF 時照 Edit 工具的做法把換行對齊再比）、Write、cut-block（讀修改檔，照它的規則模擬套用）。
 // 擋不住的：
 //   - 只看卡片宣告那一段（卡面、張數、數字）。卡的效果寫在常數（SUTRA、BLAST_BOLT…）和效果函式裡，改那些不會被擋
-//   - 稀有（rareFx）和招式卡（buildSkillBlessings 產生的）不是這種宣告，不在範圍
+//   - 招式卡（buildSkillBlessings 產生的）不是這種宣告，不在範圍
 //   - git apply / git checkout 別的版本、自己寫腳本改檔；git commit <路徑>（直接 commit 某個檔）算不出要收哪些檔
 //   - 看的是「有沒有跑完、訊息有沒有寫到卡名」，看不出跑完有沒有逐條對、結論寫得對不對
 //   - 專案層的 hook：只在這個專案開的 session 有效

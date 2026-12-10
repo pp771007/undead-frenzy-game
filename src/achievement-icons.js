@@ -182,7 +182,7 @@ const ACHV_ICON_BODIES = {
     evo_Wraith_2: `<circle cx="32" cy="32" r="28" stroke="#4db6ac" stroke-width="3"/><circle cx="32" cy="32" r="21" stroke="#80cbc4" stroke-width="3"/>${at(32, 34, 0.75, P.ghost('#b2dfdb'))}`,
     evo_Wraith_3: `<path d="${starPath(32, 34, 30, 14, 9)}" fill="${C.red}"/>${at(32, 32, 0.8, P.ghost('#ffcdd2'))}<ellipse cx="28" cy="29" rx="2.5" ry="3.2" fill="${C.red}" stroke="none"/><ellipse cx="36" cy="29" rx="2.5" ry="3.2" fill="${C.red}" stroke="none"/>`,
 
-    // ---- 稀有祝福：每個流派一張，畫的就是它的效果（祝福卡片上也用這張，見 src/blessings.js 的 buildRareBlessings）----
+    // ---- 稀有祝福：每個流派原本那張，畫的就是它的效果（祝福卡片上也用這張，見 src/blessings.js 的 adoptAchvIcons）----
     // 斬首：骨柄的鐮刀斜斜劈下，刀鋒後面拖一道新月形的刀光
     res_skel: `<path d="M10 12 C30 14 50 28 58 50 C46 36 30 26 10 24 Z" fill="#f6f1e2" opacity="0.9"/>
         <path d="M14 58 L40 16" stroke-width="7"/><path d="M14 58 L40 16" stroke="${C.bone}" stroke-width="3.5"/>

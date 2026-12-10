@@ -22,7 +22,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, secText, stepUp, timesText } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, secText, stepUp, timesText } from './blessings.js';
 // 樹蔭的卡面寫成「每 OAK_HEAL_TEXT_EVERY 秒回幾 %」：每秒 0.8% 是小數，卡面不寫小數
 const OAK_HEAL_TEXT_EVERY = 5;
 import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
@@ -258,20 +258,25 @@ const SPROUT = { grow: 2.5, mult: 1.5, reach: 170, max: 12, pop: 0.35, stem: '#7
 // 風滾草（荒野）：每 every 秒從你身邊朝最近的怪滾出一團荊棘風滾草，滾 dist 遠；碾過的怪各挨一下（種子傷害 × mult）、纏住 root 秒（首領不吃纏）
 const TUMBLE = { every: 7, dist: 380, speed: 230, radius: 22, mult: 5, root: 1.2, hop: 7, hopRate: 9, spin: 6, fade: 0.3, dust: '#BCAAA4' };
 
-// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS，加一張稀有祝福（blessings.js 從 rareFx 產生）。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS / SCHOOL_RARES。圖示名稱 = 祝福 id（icons.js） ----------
 // 四大節（每波輪一個節氣）是德魯伊本來就會的，不是一個流派：只走節氣的話沒有東西在打，是陷阱。
 // 節氣的卡收進聖林（德魯伊在聖林裡過節）
 Object.assign(SCHOOLS, {
-    grove: { name: '聖林', img: 'sacred_oak.webp', color: '#AED581', rareFx: [{ name: '森林覺醒', desc: '第 3 階的橡樹拔根成為樹人，會走過去打' }] },
-    pack: { name: '狼群', img: 'druid_wolf.webp', color: '#B0BEC5', rareFx: [{ name: '狼王', desc: `每 ${RES_KING_EVERY} 隻狼出一隻狼王（大一號、攻擊和血量${timesText(RES_KING_MULT)}）：狼王咬誰，身邊的狼都跟著咬` }] },
-    bear: { name: '巨熊', img: 'druid_bear.webp', color: '#BCAAA4', rareFx: [{ name: '熊皮', desc: '熊會嘲諷身邊的怪' }] },
-    wild: { name: '荒野', icon: 'thorns', color: '#9CCC65', rareFx: [{ name: '荊棘之地', desc: '種子落地留下一片荊棘，持續刺傷' }] },
+    grove: { name: '聖林', img: 'sacred_oak.webp', color: '#AED581' },
+    pack: { name: '狼群', img: 'druid_wolf.webp', color: '#B0BEC5' },
+    bear: { name: '巨熊', img: 'druid_bear.webp', color: '#BCAAA4' },
+    wild: { name: '荒野', icon: 'thorns', color: '#9CCC65' },
 });
 function oakRootTime() { return OAK_ROOTS.base + OAK_ROOTS.per * Math.max(0, bl('oakRoots') - 1); }
 function wolfTripBites() { return WOLF_TRIP.bites - Math.max(0, bl('wolfTrip') - 1); }
 function bearHugTime() { return BEAR_HUG.base + BEAR_HUG.per * Math.max(0, bl('bearHug') - 1); }
 function bearSleepEvery() { return BEAR_SLEEP.every - BEAR_SLEEP.everyPer * Math.max(0, bl('bearSleep') - 1); }
 Object.assign(BLESSINGS, {
+    // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    forestAwaken: { school: 'grove', name: '森林覺醒', rare: true, max: 1, achvIcon: 'druid_res_grove', desc: () => '第 3 階的橡樹拔根成為樹人，會走過去打' },
+    wolfKing: { school: 'pack', name: '狼王', rare: true, max: 1, achvIcon: 'druid_res_pack', desc: () => `每 ${RES_KING_EVERY} 隻狼出一隻狼王（大一號、攻擊和血量${timesText(RES_KING_MULT)}）：狼王咬誰，身邊的狼都跟著咬` },
+    bearHide: { school: 'bear', name: '熊皮', rare: true, max: 1, achvIcon: 'druid_res_bear', desc: () => '熊會嘲諷身邊的怪' },
+    thornLand: { school: 'wild', name: '荊棘之地', rare: true, max: 1, achvIcon: 'druid_res_wild', desc: () => '種子落地留下一片荊棘，持續刺傷' },
     oakAcorn: { school: 'grove', name: '落橡', max: 6, per: 1, desc: b => `每棵橡樹每次多掉 ${b.per} 顆橡實`,
         totalDesc: () => `橡樹朝樹下的怪掉 ${acornCount()} 顆橡實` },
     oakRoots: { school: 'grove', name: '盤根', max: 6, per: OAK_ROOTS.per, desc: () => bl('oakRoots') ? '纏得更久' : '打橡樹的怪被樹根纏住，不能動、不能打',
@@ -621,14 +626,14 @@ function druidUpdate(dt) {
     if (d.kingT <= 0) {
         d.kingT = 1;
         const wolves = gameState.summons.filter(s => s.isAlive && s instanceof Wolf).sort((a, b) => a.uid - b.uid);
-        const kings = rareLv('pack') >= 1 ? Math.floor(wolves.length / RES_KING_EVERY) : 0;
+        const kings = bl('wolfKing') ? Math.floor(wolves.length / RES_KING_EVERY) : 0;
         wolves.forEach((w, i) => { const k = i < kings; if (w.king !== k) { w.king = k; w.refreshStats(); } });
         // 狼母：長到第 3 階的成狼各生一隻小狼（小狼自己不會再生）
         if (bl('wolfMother')) for (const w of wolves) if (w.stage >= DRUID.maxStage && !w.pup && !w.birthed) birthPup(w);
     }
     // 熊皮：熊嘲諷身邊的怪
     d.tauntT -= dt;
-    const taunt = rareLv('bear') >= 1 && d.tauntT <= 0;
+    const taunt = bl('bearHide') && d.tauntT <= 0;
     if (taunt) d.tauntT = RES_BEARHIDE_EVERY;
     const springs = gameState.relics.filter(r => r.kind === 'spring' && !r.done);
     for (const s of gameState.summons) {
@@ -755,7 +760,7 @@ class SeedEffect extends TimedEffect {
         if (bl('thornBloom')) gameState.visualEffects.push(new ThornBloomEffect(this.to, this.dmg * THORN_BLOOM.share, hit));
         if (bl('mushroom') && ++druidState().seedN % MUSHROOM.every === 0) growShroom(this.to, this.dmg);
         if (bl('creepVine') && ++druidState().vineN % CREEP_VINE.every === 0) growVines(this.to, this.dmg, hit);
-        if (rareLv('wild') >= 1) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
+        if (bl('thornLand')) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
         spawnParticles(this.to.x, this.to.y, '#9CCC65', 6, 50, 0.4, 2);
     }
     // 彈向落點旁邊最近、這一下沒砸到的怪；旁邊沒別隻（單挑首領）就再砸一次剛砸到的那隻
@@ -2508,7 +2513,7 @@ class SacredOak extends SummonUnit {
         this.refreshStats();
         if (up && gameState.player) spawnParticles(this.pos.x, this.pos.y - 10, '#C5E1A5', 14, 70, 0.6, 3);
     }
-    get treant() { return rareLv('grove') >= 2 && this.stage >= DRUID.maxStage; }
+    get treant() { return bl('forestAwaken') && this.stage >= DRUID.maxStage; }
     computeStats() {
         super.computeStats();
         const k = 1 + (this.stage || 0) * DRUID.stageBonus;
