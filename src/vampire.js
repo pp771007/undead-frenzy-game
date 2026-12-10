@@ -10,7 +10,7 @@ import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid, summonGrid, touchesBand, touchesBlob, touchesSector, wavyEdge } from './spatial.js';
-import { inView, view } from './view.js';
+import { drawImageAt, inView, spriteOnce, view } from './view.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
@@ -23,7 +23,7 @@ import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
-import { OPTIONAL_ART, SWARM_REFILL, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
+import { OPTIONAL_ART, SWARM_REFILL, UNIT_TYPES, getMoveVector, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, secText, stepUp, summonCap, timesText, unitStacks } from './blessings.js';
 // 卡面不寫小數：饗宴（每隻回 0.4%）寫成「每打倒 KIN_FEAST_TEXT_KILLS 隻回幾 %」，長夜（每隻晚 0.15 秒）寫成「每打倒 LONG_NIGHT_TEXT_KILLS 隻晚幾秒」
 const KIN_FEAST_TEXT_KILLS = 5;
@@ -211,6 +211,41 @@ const RES_REBORN_HP = 0.5;
 // 伯爵夫人：溢出轉最大血量的上限（基礎血量的幾倍）
 const COUNTESS_MAX = 2;
 
+// ---------- 每派補到 4 張的傳說 ----------
+// 穿刺公（血魔法）：每次血爆，reach 內血最多的那隻怪腳下竄出一根血樁，扣那一發血爆的 mult 倍。
+// 血爆打身邊一圈、血濺落在外圈的怪堆、血影在原地再炸；這張專挑最壯的那隻（單挑首領時每一發都刺在牠身上）。
+// 外觀：地面先裂開（warn 秒），木樁從地底竄出（rise 秒、高 h、底寬 w），停 hold 秒再縮回地下（sink 秒）；上段沾滿夜紫的血、往下滴
+const IMPALE = { reach: 230, mult: 3, warn: 0.12, rise: 0.08, hold: 0.45, sink: 0.22, h: 74, w: 15,
+    wood: '#5D4037', woodLight: '#8D6E63', blood: '#7C4DFF', bloodDark: '#4527A0', light: '#D1C4E9', crack: '#1A0F3D' };
+// 血繭（血魔法）：你每掉滿一整條血（挨打、血爆花的血都算，跟蓄力同一筆），血凝成繭包住你 wind 秒，破繭時炸開整個畫面：
+// 畫面上每一隻怪挨一發血爆（burstAt：血印、血債、回流、血崩照樣吃），傷害是當下血爆的 mult 倍。
+// 看「掉了多少」不看「剩多少」：吸血鬼補血很快，看剩多少的話永遠不會發生；站在怪堆裡挨打、一直血爆，就一直會來。
+// 繭不擋傷害（只是蓄力的外觀，第 14 條）。外觀：threads 條血絲一圈圈纏上來（rx×ry 的橢圓），快破時裂出亮縫；破繭時 shards 片繭殼往外飛
+const COCOON = { wind: 0.7, mult: 2.5, pad: 40, threads: 9, rx: 22, ry: 32, shards: 10, shake: 9, shell: '#4527A0', thread: '#9575CD', light: '#EDE7F6' };
+// 君臨（眷屬）：每 every 秒，所有眷屬（血疫站起來的也算）同時拋一道弧跳回你身邊，落在你四周 ring 遠的一圈上，
+// 落地各撕開身邊 radius 一圈，每隻挨牠攻擊的 mult 倍（算牠打的：饗宴、嗜血、血疫認）。
+// 撲殺是各自撲向附近的怪；這張是全軍一起回來護駕：被圍住時，你身邊整圈的怪一起挨。
+// 跳的時間照距離（time 秒起、每 100 遠多 per 秒），撲跳與落地同撲殺（同一個動作）；你腳下亮起伯爵紋章 sigil 秒
+const LORD_CALL = { every: 10, ring: 46, time: 0.3, per: 0.07, hop: 44, radius: 46, mult: 3, sigil: 0.9, retry: 0.5, ink: '#CE93D8', gold: '#FFD54F' };
+// 血肉巨像（眷屬）：同一種怪變的眷屬湊滿 need 隻，就合成一隻巨像：血量、攻擊 mult 倍，身體放大 scale 倍，名額只佔一個（空出來的再轉化）。
+// 巨像不再合（不然越滾越大）；血疫站起來的、首領變的不合；精英在裡面就留精英。每 check 秒看一次。
+// 外觀：另外兩隻化成兩道血流湧進留下來的那隻（flow 秒），那隻腳下多一圈粗的血環
+const COLOSSUS = { need: 3, mult: 3, scale: 1.7, check: 0.5, flow: 0.4, rise: 0.6 };
+// 吸乾（蝠群）：蝙蝠咬下去之後，那隻怪的血剩不到 below 就被吸乾、化成乾屍（首領也一樣，門檻統一：第 15 條；首領的階段門擋得住，所以只在最後一階有用）。
+// 外觀：血被抽成一串夜紫血珠往上飄（drops 顆），怪縮瘦成一具褐灰的乾屍（shrink 秒），站一下（hold），碎成一地灰（crumble 秒）
+const DRAIN_DRY = { below: 0.1, overkill: 100, shrink: 0.22, hold: 0.3, crumble: 0.35, tint: '#5D4E44', strength: 0.62, thin: 0.42, drops: 5, rise: 46, dust: '#A1887F', dustDark: '#6D4C41' };
+// 巨蝠（蝠群）：每 every 秒，蝠群的影子聚成一隻巨蝠，從你身後橫衝過整個畫面，穿過 reach 內最近的那隻怪（附近沒怪就等 retry 秒再找）；
+// 一路上碰到（半寬 half）的怪各挨「每隻蝙蝠咬一口」的 share 倍：蝙蝠越多越痛，蝠群的成長就是數量。飛完整段要 time 秒。
+// 外觀：深紫剪影的大蝙蝠（蝙蝠的圖放大到 size、染深）邊飛邊振翅，地上一片影子，身後拖 ghosts 個越來越淡的殘影
+const GIANT_BAT = { every: 10, retry: 0.5, reach: 260, share: 0.5, time: 0.9, half: 40, size: 150, flap: 26, ghosts: 4, ghostGap: 34, tint: '#311B92', strength: 0.55 };
+// 月墜（月夜）：血月結束的那一刻，月亮墜下來砸在你剛才站的地方：radius 內每一隻怪挨飛刃基礎傷害的 mult 倍（吃晝夜的倍率，算你親手打的）。
+// 外觀：一輪淡紫的月亮從上方 drop 高處落下（fall 秒，越落越大：size0 → size1），地上的影子跟著變大；砸地一圈衝擊波、碎月片、震畫面
+const MOON_FALL = { radius: 170, mult: 60, fall: 0.55, after: 0.6, drop: 300, size0: 40, size1: 120, shards: 9, shake: 10, face: '#EDE7F6', crater: '#B39DDB', edge: '#7E57C2' };
+// 夜行者（月夜）：入夜後你走路時，身體擦過（reach 內）的怪各被劃一刀，扣撕咬的 mult 倍（吃夜裡和血月的倍率，算你親手打的：長夜、狼群初擁認）；
+// 同一隻 gap 秒內只劃一次。撕咬是站著咬貼身的、影噬撲咬單隻；這張是夜裡衝過怪堆，走到哪劃到哪。搖桿推到 minMove 以上才算在走。
+// 外觀：身後每 ghostGap 秒留一個夜紫的殘影（留 ghostLife 秒），被劃到的怪身上一道爪痕
+const NIGHT_WALK = { reach: 36, gap: 0.5, mult: 1, minMove: 0.5, ghostGap: 0.07, ghostLife: 0.32, tint: '#4527A0', strength: 0.7, cut: 0.26 };
+
 // ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS，一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
 // 血魔法＝站在怪堆裡掉血換傷害；眷屬＝這局遇到什麼怪就帶什麼兵；蝠群＝一大群吸血的小兵；月夜＝等天黑、天黑就是你的
 Object.assign(SCHOOLS, {
@@ -295,6 +330,14 @@ Object.assign(BLESSINGS, {
     batSplit: { school: 'bats', name: '分裂', legendary: true, max: 1, per: BAT_SPLIT.every, desc: b => `蝙蝠每咬 ${b.per} 口分裂出一隻小蝙蝠（活 ${BAT_SPLIT.life} 秒，不佔上限）` },
     // 月狼：夜裡從遠程換成近戰，月夜「天黑就是你的」推到底
     moonWolf: { school: 'night', name: '月狼', legendary: true, max: 1, per: MOONWOLF_LEECH, desc: b => `入夜時飛刃換成扇形爪擊，吸血${timesText(b.per)}、移速 +${pct(MOONWOLF_SPEED - 1)}` },
+    impaler: { school: 'bloodmagic', name: '穿刺公', legendary: true, max: 1, per: IMPALE.mult, desc: () => '每次血爆，地底竄出一根血樁刺穿附近最壯的怪' },
+    bloodCocoon: { school: 'bloodmagic', name: '血繭', legendary: true, max: 1, per: COCOON.mult, desc: () => '每掉滿一整條血，血凝成繭，破繭時炸開整個畫面' },
+    lordCall: { school: 'kin', name: '君臨', legendary: true, max: 1, per: LORD_CALL.every, desc: b => `每${secText(b.per)}所有眷屬跳回你身邊，落地一起撕開一圈` },
+    fleshColossus: { school: 'kin', name: '血肉巨像', legendary: true, max: 1, per: COLOSSUS.need, desc: b => `${b.per} 隻同種的眷屬合成一隻巨像，空出的名額再轉化` },
+    drainDry: { school: 'bats', name: '吸乾', legendary: true, max: 1, per: DRAIN_DRY.below, desc: b => `蝙蝠咬到血剩 ${pct(b.per)} 以下的怪，直接吸成乾屍` },
+    giantBat: { school: 'bats', name: '巨蝠', legendary: true, max: 1, per: GIANT_BAT.every, desc: b => `每${secText(b.per)}蝠群聚成一隻巨蝠，衝過整個畫面` },
+    moonFall: { school: 'night', name: '月墜', legendary: true, max: 1, per: MOON_FALL.mult, desc: () => '血月結束時，月亮墜下來砸碎你身邊的怪' },
+    nightWalker: { school: 'night', name: '夜行者', legendary: true, max: 1, per: NIGHT_WALK.mult, desc: () => '入夜後你走路時，擦身而過的怪都被劃一刀' },
     // ---- 雙流派傳說 ----
     bloodRite: { school: DUO_SCHOOL, duo: ['bloodmagic', 'kin'], name: '血祭', legendary: true, max: 1, per: BLOOD_RITE.share, desc: () => '你血爆時，每隻眷屬也花自己的血炸一圈' },
     batTide: { school: DUO_SCHOOL, duo: ['bats', 'night'], name: '蝠潮', legendary: true, max: 1, per: BAT_TIDE.mult, desc: b => `入夜後蝙蝠的上限${timesText(b.per)}，天亮時多的飛走` },
@@ -376,6 +419,7 @@ CLASSES.vampire = {
         const v = vampState();
         if (!schoolLearned('bloodmagic')) return;
         v.bloodLost += lostFrac;
+        cocoonCharge(lostFrac);
         payBloodDebt(lostFrac);
         if (!bl('bmSurge') || v.surgeCd > 0 || Math.random() >= blessVal('bmSurge')) return;
         v.surgeCd = BLOOD_SURGE_CD;
@@ -423,19 +467,19 @@ CLASSES.vampire = {
         updateUI();
         return true;
     },
-    drawHero: (ctx, p) => drawVampHud(ctx, p),
-    drawHeroUnder: (ctx, p) => { drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
-    drawWorld: (ctx) => { drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); drawKinChains(ctx); },
+    drawHero: (ctx, p) => { drawCocoon(ctx, p); drawVampHud(ctx, p); },
+    drawHeroUnder: (ctx, p) => { drawNightGhosts(ctx, p); drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
+    drawWorld: (ctx) => { drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); drawKinChains(ctx); drawGiantBats(ctx); },
     drawGround: (ctx) => drawVampGround(ctx),
     drawScreen: (ctx) => drawVampSky(ctx),
     saveExtra: () => {
         const v = vampState();
-        return { thralls: gameState.summons.filter(s => s.isAlive && s instanceof Thrall).map(s => [s.config.srcType, s.elite ? 1 : 0, s.isBoss ? 1 : 0]),
+        return { thralls: gameState.summons.filter(s => s.isAlive && s instanceof Thrall).map(s => [s.config.srcType, s.elite ? 1 : 0, s.isBoss ? 1 : 0, s.colossus ? 1 : 0]),
             cycle: v.cycle, reborn: v.reborn, bonusHp: v.bonusHp };
     },
     loadExtra: (data) => {
         const list = (data.thralls || []).slice();
-        for (const s of gameState.summons) if (s instanceof Thrall && list.length) { const [type, elite, boss] = list.shift(); s.setSource(type, !!elite, !!boss); s.currentHealth = s.maxHealth; }
+        for (const s of gameState.summons) if (s instanceof Thrall && list.length) { const [type, elite, boss, colossus] = list.shift(); s.colossus = !!colossus; s.setSource(type, !!elite, !!boss); s.currentHealth = s.maxHealth; }
         const v = vampState();
         v.cycle = data.cycle || 0; v.reborn = !!data.reborn; v.bonusHp = data.bonusHp || 0;
     },
@@ -462,7 +506,8 @@ const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageNa
 // pools：地上的血沼；mists：蝙蝠倒下化成的血霧；surgeCd：血湧還要等幾秒
 function newVampState() {
     return { cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, bloodLost: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], debtors: [], mists: [], fallen: [],
-        echoes: [], bleeders: [], shadeT: 0, shades: [], chainT: 0, chains: [], chainFlash: 0 };
+        echoes: [], bleeders: [], shadeT: 0, shades: [], chainT: 0, chains: [], chainFlash: 0,
+        cocoonLost: 0, cocoonT: 0, lordT: LORD_CALL.every, colossusT: 0, giantBatT: GIANT_BAT.every, giantBats: [], ghostT: 0, ghosts: [] };
 }
 function vampState() { return gameState.vamp || (gameState.vamp = newVampState()); }
 function thrallCap() { return summonCap('Thrall', unitStacks('Thrall')); }
@@ -504,7 +549,9 @@ function vampUpdate(dt) {
     if (!p) return;
     const fighting = !gameState.betweenWaves;
     if (fighting) v.cycle = (v.cycle + dt) % (VAMPIRE.dayTime + nightTime());
+    const hadMoon = v.moonT > 0;
     v.moonT = Math.max(0, v.moonT - dt);
+    if (hadMoon && v.moonT <= 0 && fighting && bl('moonFall')) moonFall(p);
     const wasNight = v.night;
     v.night = v.moonT > 0 || !fighting || v.cycle >= VAMPIRE.dayTime;
     if (wasNight !== v.night && fighting) spawnFloatText(p.pos.x, p.pos.y - 44, v.night ? '入夜' : '天亮了', v.night ? '#B39DDB' : '#FFE082', 15, 1.2, v.night ? 'moon' : 'sun');
@@ -535,6 +582,12 @@ function vampUpdate(dt) {
     if (bl('kinChain')) updateKinChains(dt);
     if (bl('vwBite')) vampBite(p, dt);
     if (fighting && v.night && bl('nightShade')) nightShade(p, dt);
+    updateCocoon(dt, p);
+    if (fighting && bl('lordCall') && (v.lordT -= dt) <= 0) v.lordT = lordCall(p) ? LORD_CALL.every : LORD_CALL.retry;
+    if (bl('fleshColossus')) updateColossus(dt);
+    updateGiantBats(dt, p, fighting);
+    if (fighting && v.night && bl('nightWalker')) nightWalk(p, dt);
+    updateNightGhosts(dt);
 }
 // 影噬：每 every 秒撲咬最近的幾隻（附近沒怪就等到有）
 const shadeTargets = [];
@@ -947,6 +1000,7 @@ function bloodBurst(p, dt) {
     p.currentHealth = Math.max(1, hp0 - hp0 * BLOOD_BURST.hpCost);
     const lost = (hp0 - p.currentHealth) / p.maxHealth;
     v.bloodLost += lost;
+    cocoonCharge(lost);
     payBloodDebt(lost);
     // 無償血祭：花掉的血過一下全部補回來（掉的那一下照樣蓄力、付血債）
     if (bl('freeBlood')) { const back = hp0 - p.currentHealth; afterDelay(FREE_BLOOD_BACK, () => healHero(back)); }
@@ -957,6 +1011,7 @@ function heroBurst(p, radius) {
     const dmg = burstDamage();
     vampState().bloodLost = 0;
     burstAt(p.pos, radius, dmg);
+    if (bl('impaler')) impale(p, dmg);
     if (bl('bmSplash')) bloodSplash(p, dmg * BLOOD_SPLASH.share);
     if (bl('bmEcho')) vampState().echoes.push({ x: p.pos.x, y: p.pos.y, face: p.facingDirection || 1, left: bl('bmEcho'), t: BLOOD_ECHO.gap, dmg: dmg * BLOOD_ECHO.share, r: radius, fade: BLOOD_ECHO.fade });
     // 雙流派「血祭」：每隻眷屬花一點自己的血，在身邊跟著炸（扣不死）
@@ -1129,14 +1184,14 @@ class BloodBurstEffect extends TimedEffect {
 
 // 撲殺起跳：從起跳點到落點一道拋物線的虛線殘影（三個越來越淡的眷屬輪廓位置用小圈代替），淡紫
 class PounceTrailEffect extends TimedEffect {
-    constructor(s) { super({ x: s.pos.x, y: s.pos.y }, KIN_POUNCE.time + 0.15); this.L = { ...s.leap }; this.lift = s.imageHeight * 0.1; }
+    constructor(s) { const P = s.leap.cfg || KIN_POUNCE; super({ x: s.pos.x, y: s.pos.y }, P.time + 0.15); this.L = { ...s.leap }; this.P = P; this.lift = s.imageHeight * 0.1; }
     draw(ctx) {
-        const L = this.L, P = KIN_POUNCE, age = this.duration - this.life, head = Math.min(1, age / P.time), tail = Math.max(0, (age - 0.12) / P.time);
+        const L = this.L, P = this.P, age = this.duration - this.life, head = Math.min(1, age / P.time), tail = Math.max(0, (age - 0.12) / P.time);
         if (head <= tail) return;
         const at = k => ({ x: L.x0 + (L.x1 - L.x0) * k, y: L.y0 + (L.y1 - L.y0) * k - Math.sin(Math.PI * k) * P.hop - this.lift });
         ctx.save();
         ctx.lineCap = 'round';
-        for (const [c, lw] of [[SHAPE_OUTLINE, 5], [P.dust, 2.6]]) {
+        for (const [c, lw] of [[SHAPE_OUTLINE, 5], [KIN_POUNCE.dust, 2.6]]) {
             ctx.strokeStyle = c; ctx.lineWidth = lw;
             ctx.beginPath();
             for (let i = 0; i <= 8; i++) { const q = at(tail + (head - tail) * i / 8); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
@@ -1488,7 +1543,7 @@ class Thrall extends SummonUnit {
         return true;
     }
     leapOn(dt) {
-        const L = this.leap, P = KIN_POUNCE, k = Math.min(1, (L.t += dt) / P.time);
+        const L = this.leap, P = L.cfg || KIN_POUNCE, k = Math.min(1, (L.t += dt) / P.time);
         this.pos.x = L.x0 + (L.x1 - L.x0) * k; this.pos.y = L.y0 + (L.y1 - L.y0) * k;
         L.h = Math.sin(Math.PI * k) * P.hop;
         if (k < 1) return;
@@ -1508,7 +1563,7 @@ class Thrall extends SummonUnit {
         const y = this.pos.y, s = this.drawScale || 1;
         ctx.save();
         ctx.globalAlpha = 0.35; ctx.fillStyle = '#1A0F3D';
-        ctx.beginPath(); ctx.ellipse(this.pos.x, y + this.imageHeight * 0.38 * s, this.radius * (1.1 - L.h / KIN_POUNCE.hop * 0.4), this.radius * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(this.pos.x, y + this.imageHeight * 0.38 * s, this.radius * (1.1 - L.h / (L.cfg || KIN_POUNCE).hop * 0.4), this.radius * 0.4, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
         this.pos.y = y - L.h;
         super.draw(ctx);
@@ -1536,6 +1591,8 @@ class Thrall extends SummonUnit {
         // 狼伴不是怪變的、圖本來就是我方的紫色配色，不染（染了整隻變粉紫，細節被洗掉）
         if (this.config.srcType !== 'wolf') { this.tint = THRALL_TINT; this.tintStrength = THRALL_TINT_STRENGTH; }
         if (this.elite) this.drawScale *= CONFIG.elite.sizeMult;
+        // 旗標不叫 giant：SummonUnit 的 giant 是亡靈法師「巨骨」的巨人（會換成巨人的圖）
+        if (this.colossus) { this.maxHealth = Math.round(this.maxHealth * COLOSSUS.mult); this.attack *= COLOSSUS.mult; this.drawScale *= COLOSSUS.scale; }
     }
     attackTarget() {
         const t = this.target;
@@ -1607,6 +1664,12 @@ class Thrall extends SummonUnit {
             ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4;
             ctx.beginPath(); ctx.ellipse(this.pos.x, fy, this.radius * 1.2, this.radius * 0.45, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
             ctx.strokeStyle = KIN_PLAGUE.color; ctx.lineWidth = 2.2; ctx.stroke();
+        } else if (this.colossus) {
+            // 巨像：腳下一圈粗的血環（深紫描邊＋淡紫），比一般眷屬那一圈大
+            const rx = this.radius * 1.1 * COLOSSUS.scale;
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.ellipse(this.pos.x, fy, rx, rx * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = '#B388FF'; ctx.lineWidth = 2.6; ctx.stroke();
         } else {
             ctx.strokeStyle = 'rgba(124, 77, 255, 0.75)'; ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.ellipse(this.pos.x, fy, this.radius * 1.1, this.radius * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
@@ -1726,6 +1789,7 @@ class BloodBat extends SummonUnit {
         const t = this.target;
         if (!t || !t.isAlive) return;
         t.takeDamage(this.attack);
+        if (bl('drainDry') && t.isAlive && t.currentHealth <= t.maxHealth * DRAIN_DRY.below) drainDry(t);
         const drain = this.attack * (BAT_DRAIN + blessVal('batDrain'));
         healHero(drain);
         if (bl('batDrain') && Math.random() < BAT_THREAD_CHANCE && inView(this.pos)) bloodThread(this);
@@ -1994,3 +2058,509 @@ function drawVampSky(ctx) {
 }
 // 血月降臨時四散飛出幾隻蝙蝠
 const MOON_BATS = 12;
+
+// ========== 每派補到 4 張的傳說（數值、外觀的規則寫在檔頭的常數旁） ==========
+// ---------- 穿刺公：血爆時，最壯的那隻怪腳下竄出血樁 ----------
+function impale(p, dmg) {
+    const I = IMPALE, rSq = I.reach * I.reach;
+    let best = null, hp = -1;
+    monsterGrid.forEachInRadius(p.pos, I.reach, m => { if (m.isAlive && !m.stealthed && m.currentHealth > hp && distanceSq(m.pos, p.pos) <= rSq) { hp = m.currentHealth; best = m; } });
+    if (!best) return;
+    const m = best;
+    gameState.visualEffects.push(new ImpaleEffect(m.pos));
+    afterDelay(I.warn, () => {
+        if (!m.isAlive) return;
+        m.takeDamage(dmg * I.mult);
+        if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - 10, I.blood, 10, 110, 0.45, 3);
+    });
+}
+// 樁身在高度比例 k（0 底、1 尖）的半寬：底下 0.72 是直身微收，上面收成尖
+function stakeHalf(k) { const w = IMPALE.w; return k <= 0.72 ? w / 2 - w * 0.14 * (k / 0.72) : w * 0.36 * (1 - k) / 0.28; }
+class ImpaleEffect extends TimedEffect {
+    constructor(pos) { super({ x: pos.x, y: pos.y + 6 }, IMPALE.warn + IMPALE.rise + IMPALE.hold + IMPALE.sink); this.lean = randomInRange(-0.12, 0.12); }
+    draw(ctx) {
+        const I = IMPALE, age = this.duration - this.life, { x, y } = this.pos;
+        const open = Math.min(1, age / I.warn), fade = Math.min(1, this.life / I.sink);
+        ctx.save();
+        // 地面裂開：一個深色的洞、四道裂縫往外爬
+        ctx.globalAlpha = 0.85 * fade;
+        ctx.fillStyle = I.crack;
+        ctx.beginPath(); ctx.ellipse(x, y, I.w * 0.9 * open, I.w * 0.32 * open, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = I.crack; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+            const a = i * Math.PI / 2 + 0.5, r0 = I.w * 0.8, r1 = I.w * (0.8 + open);
+            ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.35); ctx.lineTo(x + Math.cos(a + 0.25) * r1, y + Math.sin(a + 0.25) * r1 * 0.35);
+        }
+        ctx.stroke();
+        const t = age - I.warn;
+        if (t > 0) {
+            const up = Math.min(1, t / I.rise), down = Math.max(0, (t - I.rise - I.hold) / I.sink), H = I.h * up * (1 - down);
+            ctx.globalAlpha = 1;
+            if (H > 1) this.drawStake(ctx, x, y, H, t);
+        }
+        ctx.restore();
+    }
+    drawStake(ctx, x, y, H, t) {
+        const I = IMPALE, X = k => x + this.lean * H * k, Y = k => y - H * k;
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        // 木樁
+        ctx.fillStyle = I.wood; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(X(0) - stakeHalf(0), Y(0)); ctx.lineTo(X(0.72) - stakeHalf(0.72), Y(0.72)); ctx.lineTo(X(1), Y(1));
+        ctx.lineTo(X(0.72) + stakeHalf(0.72), Y(0.72)); ctx.lineTo(X(0) + stakeHalf(0), Y(0));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        // 左邊一道亮面、中間兩道木紋
+        ctx.strokeStyle = I.woodLight; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(X(0.04) - stakeHalf(0.04) * 0.55, Y(0.04)); ctx.lineTo(X(0.6) - stakeHalf(0.6) * 0.55, Y(0.6)); ctx.stroke();
+        ctx.strokeStyle = '#3E2723'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(X(0.08) + 2, Y(0.08)); ctx.lineTo(X(0.48) + 1, Y(0.48)); ctx.moveTo(X(0.22) - 1, Y(0.22)); ctx.lineTo(X(0.4) - 2, Y(0.4)); ctx.stroke();
+        // 上段沾滿夜紫的血：下緣不規則、掛著兩滴
+        const b = 0.58, hw = stakeHalf(b);
+        ctx.fillStyle = I.blood; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(X(1), Y(1)); ctx.lineTo(X(b) + hw, Y(b));
+        ctx.lineTo(X(b) + hw * 0.45, Y(b) + 8); ctx.lineTo(X(b) + hw * 0.1, Y(b) - 1);
+        ctx.lineTo(X(b) - hw * 0.35, Y(b) + 5); ctx.lineTo(X(b) - hw, Y(b));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = I.light; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(X(0.95) - 1, Y(0.95)); ctx.lineTo(X(0.66) - stakeHalf(0.66) * 0.5, Y(0.66)); ctx.stroke();
+        // 往下滴的血
+        ctx.fillStyle = I.bloodDark;
+        for (let i = 0; i < 2; i++) {
+            const k = (t * 1.6 + i * 0.5) % 1;
+            ctx.globalAlpha = 1 - k;
+            ctx.beginPath(); ctx.arc(X(b) + (i ? -hw * 0.35 : hw * 0.45), Y(b) + 8 + k * H * b * 0.9, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+    }
+}
+
+// ---------- 血繭：每掉滿一整條血，凝成繭、破繭炸開整個畫面 ----------
+function cocoonCharge(frac) {
+    if (!bl('bloodCocoon') || frac <= 0) return;
+    const v = vampState();
+    if (v.cocoonT > 0) return;
+    v.cocoonLost += frac;
+    if (v.cocoonLost < 1) return;
+    v.cocoonLost -= 1;
+    v.cocoonT = COCOON.wind;
+    const p = gameState.player;
+    spawnFloatText(p.pos.x, p.pos.y - 54, '血繭', COCOON.light, 15, 1.1, 'bloodCocoon');
+}
+function cocoonY(p) { return p.pos.y - p.imageHeight * 0.12; }
+function updateCocoon(dt, p) {
+    const v = vampState();
+    if (v.cocoonT <= 0 || (v.cocoonT -= dt) > 0) return;
+    v.cocoonT = 0;
+    burstAt(p.pos, Math.hypot(view.w, view.h) / 2 + COCOON.pad, burstDamage() * COCOON.mult);
+    gameState.visualEffects.push(new CocoonBreakEffect({ x: p.pos.x, y: cocoonY(p) }));
+    addShake(COCOON.shake);
+    Sfx.play('boss');
+}
+function drawCocoon(ctx, p) {
+    const v = vampState();
+    if (v.cocoonT <= 0) return;
+    const C = COCOON, k = 1 - v.cocoonT / C.wind, x = p.pos.x, y = cocoonY(p);
+    const pulse = 1 + 0.05 * Math.sin(worldTime * 30) * k, rx = C.rx * pulse, ry = C.ry * pulse;
+    ctx.save();
+    // 繭殼：深紫，越纏越實
+    ctx.globalAlpha = 0.35 + 0.5 * k;
+    ctx.fillStyle = C.shell;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3; ctx.stroke();
+    // 血絲一條條纏上來，左右交錯斜著繞過繭身
+    const n = Math.ceil(C.threads * Math.min(1, k * 1.4));
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+        const yy = y - ry * 0.8 + i / (C.threads - 1) * ry * 1.6, tilt = (i % 2 ? 1 : -1) * 6;
+        const half = rx * Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2));
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4], [C.thread, 2]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.moveTo(x - half, yy - tilt); ctx.quadraticCurveTo(x, yy + tilt + 5, x + half, yy + tilt); ctx.stroke();
+        }
+    }
+    // 快破了：裂出幾道亮縫、透出光
+    if (k > 0.6) {
+        const c = (k - 0.6) / 0.4;
+        ctx.globalAlpha = c * 0.5;
+        ctx.drawImage(getGlowSprite('#B388FF'), x - rx * 2, y - ry * 1.6, rx * 4, ry * 3.2);
+        ctx.globalAlpha = c;
+        ctx.strokeStyle = C.light; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, y - ry * 0.7); ctx.lineTo(x + 3, y - ry * 0.3); ctx.lineTo(x - 2, y + ry * 0.1); ctx.lineTo(x + 5, y + ry * 0.5);
+        ctx.moveTo(x - rx * 0.6, y - 4); ctx.lineTo(x - rx * 0.25, y + 3);
+        ctx.moveTo(x + rx * 0.6, y - 8); ctx.lineTo(x + rx * 0.2, y - 2);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+// 破繭：一團白光，繭殼碎成幾片弧形的殼往外飛、往下掉
+class CocoonBreakEffect extends TimedEffect {
+    constructor(pos) {
+        super(pos, 0.6);
+        this.shards = Array.from({ length: COCOON.shards }, (_, i) => ({ a: i / COCOON.shards * Math.PI * 2 + randomInRange(-0.2, 0.2), v: randomInRange(160, 260), spin: randomInRange(-9, 9), s: randomInRange(6, 10) }));
+    }
+    draw(ctx) {
+        const C = COCOON, k = 1 - this.life / this.duration, t = this.duration - this.life, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - k * 2.5);
+        ctx.drawImage(getGlowSprite(C.light), x - 70, y - 70, 140, 140);
+        ctx.globalAlpha = 1 - k;
+        ctx.lineJoin = 'round';
+        for (const s of this.shards) {
+            const d = s.v * t * (1 - k * 0.4);
+            ctx.save();
+            ctx.translate(x + Math.cos(s.a) * d, y + Math.sin(s.a) * d * 0.8 + 120 * t * t);
+            ctx.rotate(s.a + s.spin * t);
+            ctx.fillStyle = C.shell; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(-s.s, 0); ctx.quadraticCurveTo(0, -s.s * 0.9, s.s, 0); ctx.quadraticCurveTo(0, -s.s * 0.35, -s.s, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = C.thread; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(-s.s * 0.6, -s.s * 0.15); ctx.quadraticCurveTo(0, -s.s * 0.6, s.s * 0.6, -s.s * 0.15); ctx.stroke();
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+}
+
+// ---------- 君臨：所有眷屬跳回你身邊，落地一起撕開一圈 ----------
+function lordCall(p) {
+    const ts = gameState.summons.filter(s => s.isAlive && s instanceof Thrall && !s.leap);
+    if (!ts.length) return false;
+    const L = LORD_CALL, off = Math.random() * Math.PI * 2;
+    ts.forEach((s, i) => {
+        const a = off + i / ts.length * Math.PI * 2, x1 = p.pos.x + Math.cos(a) * L.ring, y1 = p.pos.y + Math.sin(a) * L.ring * 0.7;
+        const d = Math.hypot(x1 - s.pos.x, y1 - s.pos.y);
+        s.leap = { t: 0, x0: s.pos.x, y0: s.pos.y, x1, y1, h: 0, cfg: { time: L.time + d / 100 * L.per, hop: L.hop, radius: L.radius, mult: L.mult } };
+        s.facingDirection = x1 < s.pos.x ? -1 : 1;
+        if (inView(s.pos) || inView({ x: x1, y: y1 })) gameState.visualEffects.push(new PounceTrailEffect(s));
+    });
+    gameState.visualEffects.push(new LordSigilEffect(p.pos));
+    spawnFloatText(p.pos.x, p.pos.y - 58, '君臨', L.ink, 15, 1.1, 'lordCall');
+    return true;
+}
+// 伯爵紋章：你腳下兩圈（淡紫、金）之間一圈尖角，從小張開、慢慢轉、淡掉
+class LordSigilEffect extends TimedEffect {
+    constructor(pos) { super(pos, LORD_CALL.sigil); }
+    draw(ctx) {
+        const L = LORD_CALL, k = 1 - this.life / this.duration, p = gameState.player, x = p ? p.pos.x : this.pos.x, y = (p ? p.pos.y : this.pos.y) + 10;
+        const R = (L.ring + 14) * (0.55 + 0.45 * Math.min(1, k * 3));
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+        ctx.lineCap = 'round';
+        for (const [c, lw] of [[SHAPE_OUTLINE, 6], [L.ink, 3]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(x, y, R, R * 0.38, 0, 0, Math.PI * 2); ctx.stroke(); }
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4], [L.gold, 2]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(x, y, R * 0.72, R * 0.72 * 0.38, 0, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.fillStyle = L.ink; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+        for (let i = 0; i < 8; i++) {
+            const t = i / 8 * Math.PI * 2 + k * 1.2, c = Math.cos(t), s = Math.sin(t);
+            ctx.beginPath();
+            ctx.moveTo(x + c * R * 0.74 - s * 4, y + (s * R * 0.74 + c * 4) * 0.38);
+            ctx.lineTo(x + c * R * 0.98, y + s * R * 0.98 * 0.38);
+            ctx.lineTo(x + c * R * 0.74 + s * 4, y + (s * R * 0.74 - c * 4) * 0.38);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// ---------- 血肉巨像：三隻同種的眷屬合成一隻 ----------
+function updateColossus(dt) {
+    const v = vampState();
+    if ((v.colossusT -= dt) > 0) return;
+    v.colossusT = COLOSSUS.check;
+    const groups = new Map();
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Thrall) || s.colossus || s.plagueUntil || s.isBoss || s.leap) continue;
+        const g = groups.get(s.src) || [];
+        g.push(s);
+        if (g.length >= COLOSSUS.need) { mergeColossus(g); groups.delete(s.src); } else groups.set(s.src, g);
+    }
+}
+function mergeColossus(g) {
+    g.sort((a, b) => (b.elite ? 1 : 0) - (a.elite ? 1 : 0) || b.currentHealth / b.maxHealth - a.currentHealth / a.maxHealth);
+    const keep = g[0];
+    for (const s of g.slice(1)) {
+        s.isAlive = false;
+        gameState.units.Thrall.count--;
+        if (inView(s.pos) || inView(keep.pos)) gameState.visualEffects.push(new ColossusFlowEffect(s.pos, keep));
+    }
+    keep.colossus = true;
+    keep.refreshStats();
+    keep.currentHealth = keep.maxHealth;
+    if (inView(keep.pos)) {
+        gameState.visualEffects.push(new ColossusRiseEffect(keep));
+        spawnFloatText(keep.pos.x, keep.pos.y - keep.imageHeight * 0.9, '血肉巨像', '#E1BEE7', 13, 1.1, 'fleshColossus');
+    }
+    updateUI();
+}
+// 合體：被吞掉的那隻化成一串血珠，拋一道弧流進巨像
+class ColossusFlowEffect extends TimedEffect {
+    constructor(from, to) { super({ x: from.x, y: from.y }, COLOSSUS.flow); this.to = to; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, tx = this.to.pos.x, ty = this.to.pos.y - this.to.imageHeight * 0.3;
+        const mx = (x + tx) / 2, my = Math.min(y, ty) - 30;
+        ctx.save();
+        for (let i = 0; i < 7; i++) {
+            const q = k * 1.3 - i * 0.07;
+            if (q <= 0 || q >= 1) continue;
+            const px = (1 - q) * (1 - q) * x + 2 * (1 - q) * q * mx + q * q * tx, py = (1 - q) * (1 - q) * (y - 8) + 2 * (1 - q) * q * my + q * q * ty, r = 4.5 - i * 0.4;
+            ctx.fillStyle = SHAPE_OUTLINE; ctx.beginPath(); ctx.arc(px, py, r + 1.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = i % 2 ? '#B388FF' : VAMP_ATTACK_COLOR; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+// 巨像站起來：腳下一圈血環往外擴、身上一團淡紫光
+class ColossusRiseEffect extends TimedEffect {
+    constructor(s) { super(s.pos, COLOSSUS.rise); this.s = s; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, s = this.s, x = s.pos.x, y = s.pos.y + s.imageHeight * 0.38 * (s.drawScale || 1);
+        const r = s.radius * COLOSSUS.scale * (1 + k * 1.6);
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 6], ['#B388FF', 3]]) { ctx.strokeStyle = c; ctx.lineWidth = lw * (1 - k * 0.5); ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.36, 0, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.globalAlpha = (1 - k) * 0.6;
+        ctx.drawImage(getGlowSprite('#B388FF'), x - r, s.pos.y - r, r * 2, r * 2);
+        ctx.restore();
+    }
+}
+
+// ---------- 吸乾：血剩一成以下的怪被蝙蝠吸成乾屍 ----------
+function drainDry(m) {
+    if (m.invulnerable) return;
+    const fx = !(m instanceof BossMonster) && m.image && inView(m.pos) ? new HuskEffect(m) : null;
+    m.noDeathFade = !!fx;
+    m.takeDamage(m.currentHealth * DRAIN_DRY.overkill + 1);
+    if (m.isAlive) { m.noDeathFade = false; return; }
+    if (fx) gameState.visualEffects.push(fx);
+}
+// 乾屍：那隻怪的圖染成褐灰，縮瘦一圈、站一下，往下垮成一地灰
+class HuskEffect extends TimedEffect {
+    constructor(m) {
+        const D = DRAIN_DRY, s = m.drawScale || 1;
+        super(m.pos, D.shrink + D.hold + D.crumble);
+        this.w = m.imageWidth * s; this.h = m.imageHeight * s;
+        this.img = getSprite(m.image, m.imageWidth, m.imageHeight, D.tint, D.strength, (m.facingDirection || 1) < 0);
+        this.dusted = false;
+    }
+    update(dt) {
+        super.update(dt);
+        const D = DRAIN_DRY;
+        if (this.dusted || this.duration - this.life < D.shrink + D.hold) return;
+        this.dusted = true;
+        spawnParticles(this.pos.x, this.pos.y + this.h * 0.2, D.dust, 10, 50, 0.6, 3);
+        spawnParticles(this.pos.x, this.pos.y + this.h * 0.3, D.dustDark, 6, 30, 0.5, 2.5);
+    }
+    draw(ctx) {
+        const D = DRAIN_DRY, t = this.duration - this.life;
+        const sh = Math.min(1, t / D.shrink), cr = Math.max(0, (t - D.shrink - D.hold) / D.crumble);
+        const w = this.w * (1 - D.thin * sh), h = this.h * (1 - 0.12 * sh) * (1 - 0.7 * cr), foot = this.pos.y + this.h / 2;
+        ctx.globalAlpha = 1 - cr;
+        ctx.drawImage(this.img, this.pos.x - w / 2, foot - h, w, h);
+        // 被抽走的血：一串血珠從身體往上飄、越飄越淡
+        const flow = t / (D.shrink + D.hold), top = foot - this.h * 0.55;
+        if (flow < 1) {
+            const drop = getDrainDrop();
+            for (let i = 0; i < D.drops; i++) {
+                const q = flow * 1.4 - i * 0.12;
+                if (q <= 0 || q >= 1) continue;
+                ctx.globalAlpha = 1 - q;
+                ctx.drawImage(drop, this.pos.x - DROP_PX / 2 + Math.sin(i * 2.1 + q * 6) * 5, top - q * D.rise - DROP_PX / 2, DROP_PX, DROP_PX);
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+}
+// 血珠：夜紫的一滴（深色描邊、一點亮部），一次畫好貼上去
+const DROP_PX = 12;
+const getDrainDrop = spriteOnce(DROP_PX, DROP_PX, g => {
+    g.beginPath(); g.moveTo(6, 1.2); g.quadraticCurveTo(10.6, 7, 9.6, 8.4); g.arc(6, 8, 3.6, 0.1, Math.PI - 0.1); g.quadraticCurveTo(1.4, 7, 6, 1.2); g.closePath();
+    g.fillStyle = VAMP_ATTACK_COLOR; g.fill();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4; g.stroke();
+    g.fillStyle = '#E1BEE7'; g.beginPath(); g.arc(4.8, 7.4, 1, 0, Math.PI * 2); g.fill();
+});
+
+// ---------- 巨蝠：蝠群聚成一隻巨蝠衝過整個畫面 ----------
+function updateGiantBats(dt, p, fighting) {
+    const v = vampState(), G = GIANT_BAT;
+    for (let i = v.giantBats.length - 1; i >= 0; i--) {
+        const b = v.giantBats[i], k = Math.min(1, (b.t += dt) / G.time);
+        b.x = b.x0 + b.dx * b.len * k; b.y = b.y0 + b.dy * b.len * k;
+        monsterGrid.forEachTouching(b, G.half, m => {
+            if (!m.isAlive || b.hit.has(m)) return;
+            b.hit.add(m);
+            m.takeDamage(b.dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, VAMP_ATTACK_COLOR, 3, 60, 0.3, 2);
+        });
+        if (k >= 1) v.giantBats.splice(i, 1);
+    }
+    if (!fighting || !bl('giantBat') || (v.giantBatT -= dt) > 0) return;
+    let power = 0;
+    for (const s of gameState.summons) if (s.isAlive && s instanceof BloodBat && !s.leaving) power += s.attack;
+    const t = power > 0 ? monsterGrid.nearest(p.pos, G.reach) : null;
+    if (!t || !t.isAlive) { v.giantBatT = G.retry; return; }
+    v.giantBatT = G.every;
+    let d = normalizeVector({ x: t.pos.x - p.pos.x, y: t.pos.y - p.pos.y });
+    if (!d.x && !d.y) d = { x: 1, y: 0 };
+    const L = Math.hypot(view.w, view.h) * 0.6, x0 = t.pos.x - d.x * L, y0 = t.pos.y - d.y * L;
+    v.giantBats.push({ x0, y0, x: x0, y: y0, dx: d.x, dy: d.y, len: L * 2, t: 0, hit: new Set(), dmg: power * G.share });
+    spawnFloatText(p.pos.x, p.pos.y - 60, '巨蝠', '#D1C4E9', 15, 1.1, 'giantBat');
+}
+function drawGiantBats(ctx) {
+    const v = vampState(), img = images.blood_bat, G = GIANT_BAT;
+    if (!v.giantBats.length || !img) return;
+    const w = G.size, h = w * img.naturalHeight / img.naturalWidth;
+    ctx.save();
+    for (const b of v.giantBats) {
+        const flipped = b.dx < 0, ang = flipped ? Math.atan2(-b.dy, -b.dx) : Math.atan2(b.dy, b.dx);
+        const spr = getSprite(img, w, h, G.tint, G.strength, flipped), k = b.t / G.time, fade = Math.min(1, k / 0.12, (1 - k) / 0.12);
+        // 地上一片影子
+        ctx.globalAlpha = 0.3 * fade; ctx.fillStyle = '#0D0820';
+        ctx.beginPath(); ctx.ellipse(b.x, b.y + h * 0.7, w * 0.4, w * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+        // 身後的殘影：越後面越淡、越小
+        const base = ctx.getTransform();
+        for (let i = G.ghosts; i >= 1; i--) {
+            ctx.globalAlpha = fade * (0.32 - i * 0.06);
+            drawImageAt(ctx, base, spr, b.x - b.dx * G.ghostGap * i, b.y - b.dy * G.ghostGap * i, ang, 1 - i * 0.06, -w / 2, -h / 2, w, h);
+        }
+        ctx.setTransform(base);
+        // 本體：邊飛邊振翅（上下壓扁、拉長）
+        ctx.globalAlpha = fade;
+        ctx.save();
+        ctx.translate(b.x, b.y); ctx.rotate(ang); ctx.scale(1, 1 + 0.2 * Math.sin(b.t * G.flap));
+        ctx.drawImage(spr, -w / 2, -h / 2, w, h);
+        ctx.restore();
+    }
+    ctx.restore();
+}
+
+// ---------- 月墜：血月結束時月亮墜下來 ----------
+function moonFall(p) {
+    const at = { x: p.pos.x, y: p.pos.y }, M = MOON_FALL;
+    gameState.visualEffects.push(new MoonFallEffect(at));
+    spawnFloatText(p.pos.x, p.pos.y - 60, '月墜', M.face, 16, 1.2, 'moonFall');
+    afterDelay(M.fall, () => {
+        const dmg = heroStrike(VAMPIRE.blade.damage) * M.mult * nightMult();
+        monsterGrid.forEachTouching(at, M.radius, m => { if (!m.isAlive) return; m.heroBlowAt = worldTime; m.takeDamage(dmg); });
+        addShake(M.shake);
+        Sfx.play('boss');
+        if (inView(at)) { spawnParticles(at.x, at.y, M.face, 24, 240, 0.7, 3); spawnParticles(at.x, at.y, M.crater, 16, 160, 0.6, 3); }
+    });
+}
+// 月亮：淡紫的圓、右下一彎暗面、幾個坑洞（坑邊深紫、左上亮一點）、深色描邊、一點亮部
+const MOON_PX = 128;
+const getMoonSprite = spriteOnce(MOON_PX, MOON_PX, g => {
+    const M = MOON_FALL, c = MOON_PX / 2, r = c - 4;
+    g.fillStyle = M.face;
+    g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.fill();
+    g.save();
+    g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.clip();
+    g.fillStyle = 'rgba(126, 87, 194, 0.45)';
+    g.beginPath(); g.arc(c + r * 0.5, c + r * 0.45, r * 1.05, 0, Math.PI * 2); g.fill();
+    for (const [x, y, rr] of [[-0.35, -0.3, 0.2], [0.2, -0.45, 0.12], [0.3, 0.15, 0.22], [-0.25, 0.35, 0.14], [-0.55, 0.05, 0.09]]) {
+        g.fillStyle = M.crater; g.strokeStyle = M.edge; g.lineWidth = 2;
+        g.beginPath(); g.arc(c + x * r, c + y * r, rr * r, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        g.beginPath(); g.arc(c + (x - rr * 0.3) * r, c + (y - rr * 0.3) * r, rr * r * 0.35, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 5;
+    g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    g.beginPath(); g.ellipse(c - r * 0.45, c - r * 0.5, r * 0.18, r * 0.09, -0.7, 0, Math.PI * 2); g.fill();
+});
+class MoonFallEffect extends TimedEffect {
+    constructor(at) {
+        super(at, MOON_FALL.fall + MOON_FALL.after);
+        this.shards = Array.from({ length: MOON_FALL.shards }, (_, i) => ({ a: i / MOON_FALL.shards * Math.PI * 2 + randomInRange(-0.25, 0.25), v: randomInRange(150, 260), s: randomInRange(7, 12), spin: randomInRange(-8, 8) }));
+    }
+    draw(ctx) {
+        const M = MOON_FALL, t = this.duration - this.life, { x, y } = this.pos;
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        if (t < M.fall) {
+            // 落下：越落越快、越落越大；地上的影子跟著變大變深，上方拖幾道速度線
+            const e = (t / M.fall) ** 2, size = M.size0 + (M.size1 - M.size0) * e, my = y - M.drop * (1 - e) - size * 0.3, sr = M.radius * (0.3 + 0.7 * e);
+            ctx.globalAlpha = 0.15 + 0.35 * e; ctx.fillStyle = '#1A0F3D';
+            ctx.beginPath(); ctx.ellipse(x, y, sr, sr * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 0.6; ctx.strokeStyle = M.crater; ctx.lineWidth = 3;
+            ctx.beginPath();
+            for (const o of [-0.35, 0, 0.35]) { ctx.moveTo(x + o * size, my - size * 0.55); ctx.lineTo(x + o * size * 0.8, my - size * 0.55 - 30 - 60 * (1 - e)); }
+            ctx.stroke();
+            ctx.globalAlpha = 0.5; ctx.drawImage(getGlowSprite('#D1C4E9'), x - size, my - size, size * 2, size * 2);
+            ctx.globalAlpha = 1; ctx.drawImage(getMoonSprite(), x - size / 2, my - size / 2, size, size);
+        } else {
+            // 砸地：一圈衝擊波、一個坑、碎月片往外噴再落下
+            const a = t - M.fall, k = a / M.after, r = M.radius * (0.4 + 0.6 * Math.sqrt(k));
+            ctx.globalAlpha = 1 - k;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 9], [M.face, 5]]) { ctx.strokeStyle = c; ctx.lineWidth = lw * (1 - k * 0.6); ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.38, 0, 0, Math.PI * 2); ctx.stroke(); }
+            ctx.globalAlpha = 0.6 * (1 - k); ctx.fillStyle = '#1A0F3D';
+            ctx.beginPath(); ctx.ellipse(x, y, M.radius * 0.35, M.radius * 0.35 * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1 - k;
+            for (const s of this.shards) {
+                const d = s.v * a;
+                ctx.save();
+                ctx.translate(x + Math.cos(s.a) * d, y - 20 + Math.sin(s.a) * d * 0.5 - 160 * a + 380 * a * a);
+                ctx.rotate(s.spin * a);
+                ctx.fillStyle = M.face; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.moveTo(-s.s, -s.s * 0.3); ctx.lineTo(s.s * 0.2, -s.s * 0.6); ctx.lineTo(s.s, s.s * 0.2); ctx.lineTo(-s.s * 0.3, s.s * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = M.crater; ctx.beginPath(); ctx.arc(0, 0, s.s * 0.22, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+        }
+        ctx.restore();
+    }
+}
+
+// ---------- 夜行者：入夜後走過的怪都被劃一刀 ----------
+function nightWalk(p, dt) {
+    const mv = getMoveVector(), W = NIGHT_WALK;
+    if (Math.hypot(mv.x, mv.y) < W.minMove) return;
+    const v = vampState();
+    if ((v.ghostT -= dt) <= 0) { v.ghostT = W.ghostGap; v.ghosts.push({ x: p.pos.x, y: p.pos.y, face: p.facingDirection || 1, t: W.ghostLife }); }
+    const dmg = VW_BITE_DAMAGE * W.mult * heroNightMult(), ang = Math.atan2(mv.y, mv.x);
+    monsterGrid.forEachTouching(p.pos, W.reach, m => {
+        if (!m.isAlive || m.stealthed || worldTime - (m.nightCutAt || -1e9) < W.gap) return;
+        m.nightCutAt = worldTime;
+        m.heroBlowAt = worldTime;
+        m.takeDamage(dmg);
+        if (inView(m.pos)) gameState.visualEffects.push(new NightCutEffect(m.pos, ang));
+    });
+}
+function updateNightGhosts(dt) {
+    const g = vampState().ghosts;
+    for (let i = g.length - 1; i >= 0; i--) if ((g[i].t -= dt) <= 0) g.splice(i, 1);
+}
+// 殘影：主角的圖染成深夜紫，越舊越淡（同時只有四五個，各切一次透明度）
+function drawNightGhosts(ctx, p) {
+    const g = vampState().ghosts;
+    if (!g.length || !p.image) return;
+    const W = NIGHT_WALK, w = p.imageWidth, h = p.imageHeight;
+    for (const o of g) {
+        ctx.globalAlpha = 0.5 * o.t / W.ghostLife;
+        ctx.drawImage(getSprite(p.image, w, h, W.tint, W.strength, o.face < 0), o.x - w / 2, o.y - h / 2, w, h);
+    }
+    ctx.globalAlpha = 1;
+}
+// 爪痕：三道平行、微彎的淡紫爪痕（深色描邊、白芯），一次畫好貼上去
+const CUT_PX = 40;
+const getNightCut = spriteOnce(CUT_PX, CUT_PX, g => {
+    g.lineCap = 'round';
+    for (const [c, lw] of [[SHAPE_OUTLINE, 6], ['#B39DDB', 3.6], ['#F3E5F5', 1.4]]) {
+        g.strokeStyle = c; g.lineWidth = lw;
+        g.beginPath();
+        for (let i = -1; i <= 1; i++) { g.moveTo(8, 16 + i * 8); g.quadraticCurveTo(20, 23 + i * 8, 32, 16 + i * 8); }
+        g.stroke();
+    }
+});
+class NightCutEffect extends TimedEffect {
+    constructor(pos, ang) { super({ x: pos.x, y: pos.y - 8 }, NIGHT_WALK.cut); this.rot = ang + Math.PI / 2 + randomInRange(-0.3, 0.3); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, base = ctx.getTransform();
+        ctx.globalAlpha = k < 0.3 ? 1 : (1 - k) / 0.7;
+        drawImageAt(ctx, base, getNightCut(), this.pos.x, this.pos.y, this.rot, 0.7 + 0.3 * Math.min(1, k * 4), -CUT_PX / 2, -CUT_PX / 2, CUT_PX, CUT_PX);
+        ctx.setTransform(base);
+        ctx.globalAlpha = 1;
+    }
+}

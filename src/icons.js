@@ -2646,6 +2646,75 @@ Object.assign(ICON_BODIES, {
         + Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2 + 0.2, c = Math.cos(a), n = Math.sin(a); return `<path d="M${(34 + c * 16 - n * 2).toFixed(1)} ${(38 + n * 16 + c * 2).toFixed(1)} L${(34 + c * 22).toFixed(1)} ${(38 + n * 22).toFixed(1)} L${(34 + c * 16 + n * 2).toFixed(1)} ${(38 + n * 16 - c * 2).toFixed(1)} Z" fill="#f1ead6" stroke-width="1.4"/>`; }).join('')
         + shine(28, 30, 4, 2),
 });
+// 小蝙蝠（展翅、正面）：以 (0, 0) 為中心、翼展約 48
+const VAMP_BAT = 'M0 -4 C-8 -14 -22 -12 -24 -2 C-18 -6 -14 -2 -12 2 C-8 -2 -4 0 0 6 C4 0 8 -2 12 2 C14 -2 18 -6 24 -2 C22 -12 8 -14 0 -4 Z';
+function vampBatAt(x, y, s, fill = '#4527a0', rot = 0) {
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="${VAMP_BAT}" fill="${fill}" stroke-width="${(3 / s).toFixed(1)}"/><path d="M-4 -6 L-3 -11 L-1 -6 M4 -6 L3 -11 L1 -6" fill="${fill}" stroke-width="${(2 / s).toFixed(1)}"/>`
+        + `<circle cx="-2.5" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/><circle cx="2.5" cy="-2" r="1.6" fill="#ffd54f" stroke="none"/></g>`;
+}
+// 眷屬的頭（淡紫、兩顆深紫的眼）
+function kinHeadAt(x, y, r, fill = '#ce93d8') {
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke-width="2.5"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.1}" r="${(r * 0.2).toFixed(1)}" fill="#4a148c" stroke="none"/><circle cx="${x + r * 0.35}" cy="${y - r * 0.1}" r="${(r * 0.2).toFixed(1)}" fill="#4a148c" stroke="none"/>`;
+}
+// 吸血鬼的剪影（往右跑：蒼白的臉、往後翻飛的斗篷）
+function vampRunner(dx, fill, face, alpha = 1) {
+    return `<g transform="translate(${dx} 0)" opacity="${alpha}"><path d="M34 22 L46 22 L50 40 L46 58 L40 50 L32 58 L28 44 L18 52 L24 34 Z" fill="${fill}"/>`
+        + `<circle cx="41" cy="15" r="6.5" fill="${face}" stroke-width="3"/><path d="M35 13 C36 6 46 6 47 12 L41 10 Z" fill="${ICON_OUTLINE}" stroke-width="2"/></g>`;
+}
+Object.assign(ICON_BODIES, {
+    // ---- 吸血鬼每派補到 4 張的傳說 ----
+    // 穿刺公（血魔法）：一根削尖的木樁從裂開的地面竄出，上半截沾滿夜紫的血、往下滴
+    impaler: `<path d="M4 61 C12 51 52 51 60 61 Z" fill="#4e342e"/><path d="M12 58 L19 54 M52 58 L45 54 M30 61 L32 56" stroke-width="2.4"/>`
+        + `<path d="M24 58 L26 22 L32 4 L38 22 L40 58 Z" fill="#6d4c41"/><path d="M28.5 54 L29.5 30 M35 52 L35.5 34" stroke="#3e2723" stroke-width="1.8"/><path d="M27 50 L28 30" stroke="#8d6e63" stroke-width="2"/>`
+        + `<path d="M32 4 L38 22 L38.3 27 L35.2 31.5 L33.5 26.5 L31 34 L28.4 26.5 L25.8 27.5 L26 22 Z" fill="#7c4dff" stroke-width="2.5"/>`
+        + `<ellipse cx="35.5" cy="38" rx="1.9" ry="2.7" fill="#7c4dff" stroke-width="1.5"/><ellipse cx="29.5" cy="43" rx="1.7" ry="2.4" fill="#7c4dff" stroke-width="1.5"/>`
+        + shine(29.5, 15, 1.4, 4.5, 20),
+    // 血繭（血魔法）：一顆吊著的深紫血繭，一圈圈血絲纏住，中間裂出一道亮縫，四周飛出殼片
+    bloodCocoon: `<path d="M32 2 L32 10" stroke-width="3"/>`
+        + `<ellipse cx="32" cy="34" rx="16" ry="24" fill="#4527a0"/>`
+        + [16, 24, 32, 40, 48].map((y, i) => { const h = (16 * Math.sqrt(Math.max(0, 1 - ((y - 34) / 24) ** 2)) - 1).toFixed(1), t = i % 2 ? 3 : -3; return `<path d="M${32 - h} ${y + t} Q32 ${y + 6} ${32 + +h} ${y - t}" stroke="#9575cd" stroke-width="2.6"/>`; }).join('')
+        + `<ellipse cx="32" cy="29" rx="6" ry="13" fill="#b388ff" opacity="0.55" stroke="none"/><path d="M30 13 L35 22 L29 30 L36 40 L32 46" stroke="#ede7f6" stroke-width="2.8"/>`
+        + [[9, 14, -30], [55, 12, 40], [8, 50, 200], [56, 52, 150]].map(([x, y, r]) => `<path d="M${x - 5} ${y} Q${x} ${y - 5} ${x + 5} ${y} Q${x} ${y - 2} ${x - 5} ${y} Z" transform="rotate(${r} ${x} ${y})" fill="#4527a0" stroke-width="2"/>`).join('')
+        + shine(24, 22, 2.4, 6, 15),
+    // 君臨（眷屬）：腳下一圈伯爵紋章（淡紫、金兩圈），上面一頂金冠；兩隻眷屬從左右兩邊拋一道弧跳回來
+    lordCall: `<ellipse cx="32" cy="49" rx="27" ry="10" stroke-width="6"/><ellipse cx="32" cy="49" rx="27" ry="10" stroke="#ce93d8" stroke-width="3"/><ellipse cx="32" cy="49" rx="18" ry="6.5" stroke="#ffd54f" stroke-width="2.4"/>`
+        + `<path d="M20 38 L22 24 L28 31 L32 20 L36 31 L42 24 L44 38 Z" fill="#ffd54f"/><circle cx="32" cy="34" r="2.6" fill="#7c4dff" stroke-width="1.6"/>${shine(25, 30, 1.4, 3, 20)}`
+        + `<path d="M8 40 C4 26 6 14 12 10" stroke="#e1bee7" stroke-width="2.4" stroke-dasharray="3 3"/><path d="M56 40 C60 26 58 14 52 10" stroke="#e1bee7" stroke-width="2.4" stroke-dasharray="3 3"/>`
+        + kinHeadAt(12, 9, 6) + kinHeadAt(52, 9, 6, '#ab47bc')
+        + `<path d="M5 44 L8 41 L11 44 M53 44 L56 41 L59 44" stroke-width="2.4"/>`,
+    // 血肉巨像（眷屬）：一隻寬肩大手的淡紫巨像，左右兩隻小眷屬化成血珠流進牠身體
+    fleshColossus: `<path d="M14 61 C12 46 16 32 24 28 C21 20 25 12 32 12 C39 12 43 20 40 28 C48 32 52 46 50 61 Z" fill="#ba68c8"/>`
+        + `<ellipse cx="13" cy="44" rx="6" ry="11" fill="#ab47bc" stroke-width="3"/><ellipse cx="51" cy="44" rx="6" ry="11" fill="#ab47bc" stroke-width="3"/>`
+        + `<path d="M24 40 C28 44 36 44 40 40 M26 50 C30 53 34 53 38 50" stroke="#8e24aa" stroke-width="2.2"/><path d="M27 18 L30 20 M37 18 L34 20" stroke-width="2"/>`
+        + `<circle cx="28.5" cy="22" r="2" fill="#ffd54f" stroke="none"/><circle cx="35.5" cy="22" r="2" fill="#ffd54f" stroke="none"/><path d="M28 27 L30 25 L32 27 L34 25 L36 27" stroke-width="1.8"/>`
+        + kinHeadAt(6, 12, 4.5) + kinHeadAt(58, 12, 4.5, '#ab47bc')
+        + [[10, 18, 1], [14, 23, 0], [18, 26, 1], [54, 18, 1], [50, 23, 0], [46, 26, 1]].map(([x, y, d]) => `<circle cx="${x}" cy="${y}" r="${d ? 2.2 : 2.6}" fill="${d ? '#b388ff' : '#7c4dff'}" stroke-width="1.4"/>`).join('')
+        + shine(22, 36, 2.5, 6, 20),
+    // 吸乾（蝠群）：一顆乾癟的褐灰頭（凹陷的眼窩、皺裂的皮、張著嘴），脖子兩個牙洞滴著夜紫的血，右上一隻蝙蝠
+    drainDry: `<path d="M18 60 L22 44 L42 44 L46 60 Z" fill="#6d5d52"/>`
+        + `<path d="M32 8 C20 8 14 18 15 30 C16 40 22 48 32 48 C42 48 48 40 49 30 C50 18 44 8 32 8 Z" fill="#8d7b6e"/>`
+        + `<ellipse cx="25" cy="27" rx="5" ry="6" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="39" cy="27" rx="5" ry="6" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="25" cy="28" r="1.4" fill="#ffd54f" stroke="none"/><circle cx="39" cy="28" r="1.4" fill="#ffd54f" stroke="none"/>`
+        + `<path d="M26 39 C28 43 36 43 38 39 C36 37 28 37 26 39 Z" fill="#3e2723" stroke-width="2"/><path d="M20 16 L24 20 M44 16 L40 21 M18 34 L22 36 M46 34 L42 36 M30 12 L32 17 L34 12" stroke="#5d4e44" stroke-width="1.8"/>`
+        + `<circle cx="27" cy="53" r="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="36" cy="53" r="2" fill="${ICON_OUTLINE}" stroke="none"/><path d="M27 55 L27 60 M36 55 L36 59" stroke="#7c4dff" stroke-width="2.4"/>`
+        + vampBatAt(52, 9, 0.42) + shine(23, 15, 2.2, 4.5, 30),
+    // 巨蝠（蝠群）：一隻大大的深紫蝙蝠橫衝過去，身後幾道速度線、兩隻小蝙蝠跟著
+    giantBat: duoStroke('M2 22 L14 22 M4 32 L12 32 M2 42 L14 42', '#b39ddb', 2.4)
+        + vampBatAt(10, 54, 0.3, '#7e57c2', -10) + vampBatAt(4, 10, 0.26, '#7e57c2', 10)
+        + `<g transform="translate(38 32) scale(1.08)"><path d="${VAMP_BAT}" fill="#311b92" stroke-width="3.6"/><path d="M-5 -6 L-4 -13 L-1 -6 M5 -6 L4 -13 L1 -6" fill="#311b92" stroke-width="2.4"/>`
+        + `<path d="M-20 -6 C-14 -9 -8 -8 -6 -4 M20 -6 C14 -9 8 -8 6 -4" stroke="#7e57c2" stroke-width="1.6"/><circle cx="-2.5" cy="-2" r="1.8" fill="#ffd54f" stroke="none"/><circle cx="2.5" cy="-2" r="1.8" fill="#ffd54f" stroke="none"/>`
+        + `<path d="M-2 2 L-1 4.5 L0 2 L1 4.5 L2 2" fill="#fff" stroke-width="0.8"/></g>${shine(26, 26, 1.8, 4, 60)}`,
+    // 月墜（月夜）：一輪帶坑洞的淡紫月亮往左下砸，身後拖幾道光，地上一圈裂開的撞擊坑
+    moonFall: `<path d="M2 60 L62 60" stroke-width="3"/><ellipse cx="22" cy="58" rx="16" ry="4.5" fill="#311b92" stroke-width="2.5"/>`
+        + `<path d="M8 52 L4 46 M14 50 L13 44 M32 52 L36 47 M38 56 L44 53" stroke="#b39ddb" stroke-width="2.4"/>`
+        + duoStroke('M46 8 L58 -4 M54 16 L64 6 M38 4 L46 -6', '#d1c4e9', 2.4)
+        + `<circle cx="34" cy="30" r="17" fill="#ede7f6"/><path d="M47 19 C52 30 46 44 33 47 C44 41 47 30 47 19 Z" fill="#b39ddb" stroke="none"/>`
+        + [[28, 24, 4], [38, 33, 5], [29, 38, 3], [40, 22, 2.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#b39ddb" stroke="#7e57c2" stroke-width="1.6"/>`).join('')
+        + `<circle cx="34" cy="30" r="17" stroke-width="3.5"/>${shine(26, 19, 2.4, 5, 40)}`,
+    // 夜行者（月夜）：吸血鬼往右疾走，身後兩個越來越淡的夜紫殘影，前面三道淡紫爪痕
+    nightWalker: vampRunner(-22, '#7e57c2', '#b39ddb', 0.3) + vampRunner(-11, '#5e35b1', '#d1c4e9', 0.55) + vampRunner(0, '#311b92', '#eceff1')
+        + `<path d="M38 24 L44 24 L42 30 Z" fill="#7c4dff" stroke-width="1.6"/>`
+        + [0, 1, 2].map(i => duoStroke(`M${52 + i * 4} ${28 + i * 7} Q${57 + i * 3} ${34 + i * 7} ${55 + i * 4} ${42 + i * 7}`, '#d1c4e9', 2.4)).join(''),
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）

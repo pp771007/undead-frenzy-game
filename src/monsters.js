@@ -411,7 +411,8 @@ export class Monster extends GameObject {
             }
             spawnParticles(this.pos.x, this.pos.y, S.color, 18, 110, 0.5, 3);
         }
-        gameState.visualEffects.push(new DeathFadeEffect(this));
+        // 吸乾（吸血鬼的傳說）自己畫乾屍，不再疊一層淡出
+        if (!this.noDeathFade) gameState.visualEffects.push(new DeathFadeEffect(this));
         Sfx.play('kill');
         // 每種怪都記：結算的「擊殺」是全部加總，只記固定幾種的話新怪物會被漏算
         gameState.totalKills[this.config.type] = (gameState.totalKills[this.config.type] || 0) + 1;
