@@ -405,6 +405,25 @@ export const ICON_BODIES = {
     caltrops: [[50, 16], [58, 26]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="3.2" ry="4.6" fill="#8d6e63" stroke-width="2"/>`).join('')
         + caltropAt(38, 34, 1.15, 10) + caltropAt(24, 44, 1.3, -20) + caltropAt(44, 52, 1.2, 40) + caltropAt(12, 56, 1.1, 5)
         + foe(17, 22, 0.55) + `<path d="${starPath(20, 36, 6, 2.5, 6)}" fill="#ffe0b2" stroke-width="1.6"/>`,
+    // 盾刺（盾牆）：右邊一隻小怪撲上來抓盾（爪痕），左邊的長盾面上冒出三根鐵刺（鉚釘座、一半亮一半暗）扎回牠身上，扎中處迸出星光
+    shieldSpike: foe(55, 33, 0.46)
+        + scutumAt(14, 34, 0.82)
+        + [[-30, 0.8], [0, 1], [30, 0.8]].map(([r, k]) => placeAt(24, 34, r, `<path d="M0 -6 L${(26 * k).toFixed(1)} 0 L0 6 Z" fill="#78909c" stroke-width="2.2"/><path d="M1 -4.6 L${(24 * k).toFixed(1)} -0.5 L1 -0.5 Z" fill="#eceff1" stroke="none"/><circle cx="0" cy="0" r="4" fill="#ffd54f" stroke-width="2"/>`)).join('')
+        + `<path d="${starPath(48, 33, 7, 2.8, 6)}" fill="#fff59d" stroke-width="1.6"/>`,
+    // 連刺（長槍方陣）：三支長槍一前一後錯開，接連刺向右上同一隻小怪（後兩支半透明，是剛刺完收回的殘影），小怪身上一串星光
+    spearFlurry: foe(52, 16, 0.48)
+        + `<g opacity="0.45">${spear(10, 62, 46, 30, 14)}${spear(0, 52, 38, 20, 14)}</g>`
+        + spear(2, 60, 46, 22, 15)
+        + duoStroke('M4 44 L14 36 M14 62 L24 54', '#eceff1', 2.2)
+        + [[44, 22, 6], [50, 28, 4.4], [40, 15, 4]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.4, 5)}" fill="#ffd54f" stroke-width="1.5"/>`).join(''),
+    // 扇射（弩陣）：左下一把弩，弩口前一片淡金的扇形，四支弩箭呈扇形散開飛出去（連弩是平行的一排）
+    fanShot: [-98, -68, -38, -8].map(d => { const a = d * Math.PI / 180; return duoStroke(`M${(20 + Math.cos(a) * 16).toFixed(1)} ${(46 + Math.sin(a) * 16).toFixed(1)} L${(20 + Math.cos(a) * 24).toFixed(1)} ${(46 + Math.sin(a) * 24).toFixed(1)}`, '#ffe082', 2)
+        + arrow(20 + Math.cos(a) * 22, 46 + Math.sin(a) * 22, 20 + Math.cos(a) * 42, 46 + Math.sin(a) * 42, STEEL, '#90caf9', 0.8); }).join('')
+        + crossbow(13, 53, -45, 0.7),
+    // 旋風斬（狂戰）：大劍橫在中間，外面三段鋼白的弧形刀光繞成一整圈（帶箭頭，轉的方向），左上、右下兩隻小怪被掃中
+    whirlwind: foe(9, 11, 0.36) + foe(55, 53, 0.36)
+        + [0, 120, 240].map(b => duoStroke(arcD(32, 32, 25, b + 10, b + 95), '#eceff1', 3.2) + `<path d="${arrowHeadAt(32 + 25 * Math.cos((b + 100) * Math.PI / 180), 32 + 25 * Math.sin((b + 100) * Math.PI / 180), b + 190, 8, 5)}" fill="#eceff1" stroke-width="1.6"/>`).join('')
+        + placeAt(14, 44, -34, greatswordL(42)),
     // 劍氣（狂戰）：大劍斜斜揮過，劍尖前飛出一道金黃的月牙劍氣，穿過一隻小怪
     swordWave: placeAt(4, 60, -42, greatswordL(36))
         + `<path d="M30 8 C46 12 56 22 58 38 C50 28 40 20 26 18 Z" fill="#ffd600" stroke-width="3"/>`
