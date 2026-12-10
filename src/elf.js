@@ -93,7 +93,7 @@ const HAWK_DIVE = { time: 0.5, per: 0.15 };
 const FEATHER = { count: 2, per: 1, reach: 160, share: 0.5, speed: 420, turn: 9, spread: 0.9, life: 0.9, size: 24, hit: 10 };
 function featherCount() { return FEATHER.count + Math.max(0, bl('hawkFeather') - 1) * FEATHER.per; }
 
-// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 schoolShape，一段稀有（blessings.js 從 rareFx 產生），傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS，一段稀有（blessings.js 從 rareFx 產生），傳說。圖示名稱 = 祝福 id（icons.js） ----------
 // 每派綁一種走法，成長只在照那派走法時生效（見 docs/characters.md 第 7 節）：
 // 風行＝一直跑（只有跑著射的青箭會長）；陷阱＝停一下、再跑開（每停下來一次佈一次）；月光＝帶著月光圈慢慢走（圈以你一半的走速跟在後面，跑太快就出圈、沒傷害）；森林之友＝靈狐、鷹、鹿群幫你打
 Object.assign(SCHOOLS, {

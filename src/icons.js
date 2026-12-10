@@ -566,6 +566,22 @@ export const ICON_BODIES = {
         + foe(17, 22, 0.5) + `<path d="${starPath(21, 18, 7, 2.8, 6)}" fill="#fff3c4" stroke-width="1.6"/>`
         + foe(55, 57, 0.34)
         + bladeLeaf(38, 38, 50, 45),
+    // 林鴞（聖林）：一隻正面的貓頭鷹張開褐色翅膀（羽尖分開、淺色心形臉盤、黃眼、橘喙、耳羽）往右下俯衝，爪下一隻小怪冒星；左上一截橡樹枝和葉子是牠飛出來的地方
+    oakOwl: `<path d="M0 10 C10 8 18 10 26 6" stroke-width="5"/><path d="M0 10 C10 8 18 10 26 6" stroke="#795548" stroke-width="3"/>` + leafAt(8, 10, 9, -70, '#7cb342') + leafAt(18, 9, 8, 60, '#9ccc65')
+        + foe(52, 52, 0.4) + `<path d="${starPath(48, 46, 7, 2.8, 6)}" fill="#fff59d" stroke-width="1.6"/>`
+        + `<g transform="translate(34 32) rotate(18)">`
+        + [-1, 1].map(sd => `<path d="M${sd * 4} -4 Q${sd * 14} -14 ${sd * 24} -10 L${sd * 21} -5 L${sd * 23} -1 L${sd * 18} 0 L${sd * 19} 4 L${sd * 13} 3 Q${sd * 7} 6 ${sd * 4} 4 Z" fill="#6d4c41" stroke-width="2.2"/><path d="M${sd * 7} -5 Q${sd * 14} -9 ${sd * 21} -8" stroke="#8d6e63" stroke-width="1.4"/>`).join('')
+        + `<ellipse cx="0" cy="2" rx="8" ry="11" fill="#a1887f" stroke-width="2.4"/><path d="M-7 -6 L-6.5 -14 L-2.5 -9 Z M7 -6 L6.5 -14 L2.5 -9 Z" fill="#a1887f" stroke-width="2"/>`
+        + `<circle cx="-3.4" cy="-4" r="4" fill="#efebe9" stroke="none"/><circle cx="3.4" cy="-4" r="4" fill="#efebe9" stroke="none"/>`
+        + `<circle cx="-3.4" cy="-4.3" r="2.6" fill="#ffca28" stroke-width="1.4"/><circle cx="3.4" cy="-4.3" r="2.6" fill="#ffca28" stroke-width="1.4"/><circle cx="-3.4" cy="-4.3" r="1.2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="3.4" cy="-4.3" r="1.2" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<path d="M-1.5 -1.5 L1.5 -1.5 L0 2 Z" fill="#ffa000" stroke-width="1.2"/>${[[-3, 5], [2, 6.5], [-0.5, 9], [3.5, 3.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#5d4037" stroke="none"/>`).join('')}</g>`,
+    // 爬藤（荒野）：左下一顆落地的種子，冒出一條彎彎曲曲的綠藤（兩邊交錯長葉、幾根白刺）一路爬到右上，藤尖捲住一隻小怪的腳，小怪冒星
+    creepVine: foe(52, 18, 0.46) + `<path d="${starPath(46, 22, 7, 2.8, 6)}" fill="#fff59d" stroke-width="1.6"/>`
+        + duoStroke('M10 54 C18 44 14 38 24 36 C34 34 30 26 40 26 C46 26 48 32 54 28', '#689f38', 4)
+        + `<path d="M54 28 C60 24 58 18 53 20" stroke="#689f38" stroke-width="2.6"/>`
+        + leafAt(17, 45, 8, 200, '#9ccc65') + leafAt(26, 35, 8, -60, '#9ccc65') + leafAt(36, 28, 8, 150, '#9ccc65')
+        + [[20, 40, 30], [31, 32, -40], [44, 27, 20]].map(([x, y, r]) => `<path d="M${x} ${y} l${(Math.cos(r * Math.PI / 180) * 2.4).toFixed(1)} ${(-4.5).toFixed(1)} l2.4 3.4 Z" fill="#efebe9" stroke-width="1.1"/>`).join('')
+        + burrAt(10, 55, 0.7),
     // 傳說
     goldenSickle: `<path d="M44 14 C26 8 10 22 14 40 C20 28 32 22 46 24 Z" fill="#ffd54f"/><path d="M44 14 C26 8 10 22 14 40" stroke-width="3"/><path d="M46 24 L54 52" stroke-width="5"/><path d="M46 24 L54 52" stroke="#8d6e63" stroke-width="2.5"/>
         ${[[28, 46], [34, 52], [24, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#f1f8e9" stroke-width="2"/>`).join('')}<path d="M20 50 C24 44 30 42 36 44" stroke="#7cb342" stroke-width="3"/>${shine(26, 18, 4, 2)}`,
@@ -1608,6 +1624,13 @@ Object.assign(ICON_BODIES, {
     wolfRend: foe(30, 32, 0.66) + foe(52, 14, 0.5)
         + [[20, 44, 62, 4], [26, 50, 64, 14], [16, 38, 54, -2]].map(([x1, y1, x2, y2]) => clawSlash(x1, y1, x2, y2, 2.8)).join('')
         + wolfHeadAt(13, 51, 0.9),
+    // 靈狼（狼群）：左下一顆實心的狼頭，身上撲出一顆淡藍白、半透明的靈狼頭（外面一圈藍白光、幾點星光），拖著速度線撲向右上的小怪
+    spiritWolf: foe(54, 14, 0.42)
+        + wolfHeadAt(15, 50, 0.85)
+        + duoStroke('M20 34 L28 26 M28 42 L36 34', '#e1f5fe', 2.4)
+        + `<circle cx="37" cy="26" r="15" fill="#e1f5fe" fill-opacity="0.22" stroke="none"/>`
+        + `<g opacity="0.7">${wolfHeadAt(37, 27, 1.05, '#e1f5fe', '#80deea')}</g>`
+        + [[24, 14, 3], [52, 34, 2.6], [46, 8, 2.2]].map(([x, y, r]) => `<path d="${starPath(x, y, r * 1.6, r * 0.6, 4)}" fill="#e1f5fe" stroke-width="1.2"/>`).join(''),
     // 撲咬：狼頭往前撲，身後拖速度線，嘴邊一顆金色火花
     wolfPounce: duoStroke('M2 20 L14 20 M4 32 L16 32 M2 44 L14 44', '#cfd8dc', 3) + wolfHeadAt(36, 32, 1.75) + `<path d="${starPath(54, 50, 9, 3.5, 4)}" fill="#ffe0b2" stroke-width="2.2"/>`,
     // 連撲：左下一隻被咬死的小怪（打叉的眼睛），狼頭沿著一道虛線弧跳到右邊下一隻怪身上
@@ -1656,6 +1679,15 @@ Object.assign(ICON_BODIES, {
             + `<path d="M-6 0 L-8.5 0" stroke-width="1.8"/><ellipse cx="0" cy="0" rx="6" ry="4" fill="#ffd54f" stroke-width="1.8"/>`
             + `<path d="M-2 -3.6 L-2 3.6 M1.6 -3.9 L1.6 3.9" stroke="#3e2723" stroke-width="1.8"/></g>`).join('')
         + `<g transform="rotate(-20 12 56)">${bearPawAt(12, 56, 0.55)}</g>`,
+    // 擲石（巨熊）：左下一隻熊掌往上甩，一塊灰色大石頭（暗面、亮邊、裂紋、青苔）沿虛線弧飛到右下，砸在兩隻小怪中間，塵土和碎石往外噴
+    bearBoulder: foe(42, 54, 0.36) + foe(60, 50, 0.34)
+        + `<path d="M14 40 Q22 6 48 22" stroke="#d7ccc8" stroke-width="2.6" stroke-dasharray="4 4"/>`
+        + bearPawAt(12, 50, 0.72)
+        + `<g transform="translate(48 30)"><path d="M11 0 L8 7 L1 10.5 L-6 9 L-11 2 L-9 -6 L-3 -11 L5.5 -9 Z" fill="#9e9e9e" stroke-width="2.4"/>`
+        + `<path d="M11 0 L8 7 L1 10.5 L-6 9 Q1 3 11 0 Z" fill="#616161" stroke="none"/><path d="M-9 -4.5 L-3 -9.5 L5 -8" stroke="#e0e0e0" stroke-width="1.8"/>`
+        + `<ellipse cx="-4" cy="-1" rx="3" ry="1.8" fill="#7cb342" stroke="none"/><path d="M1 -6 L3 -1 L0 3 M3 -1 L7 1" stroke="#424242" stroke-width="1.3"/></g>`
+        + duoStroke('M42 44 L38 40 M52 44 L54 39 M47 46 L47 41', '#d7ccc8', 2)
+        + [[36, 46, 2.2], [57, 43, 2], [50, 40, 1.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#9e9e9e" stroke-width="1.3"/>`).join(''),
     // 熊抱（巨熊）：一隻熊掌從上面按住怪的頭，怪被壓扁、轉著星星
     bearHug: `<ellipse cx="32" cy="58" rx="22" ry="4" fill="#5d4037" stroke-width="2.5"/><g transform="translate(0 8) scale(1 0.86)">${foe(32, 48, 0.72)}</g>`
         + `<g transform="rotate(180 32 20)">${bearPawAt(32, 20, 1.25)}</g>` + [22, 29, 35, 42].map(x => `<path d="M${x - 1.8} 30 Q${x} 36 ${x + 1.2} 37 Q${x + 1} 33 ${x + 1.8} 30 Z" fill="#f5f0e6" stroke-width="1.4"/>`).join('')

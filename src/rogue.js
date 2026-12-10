@@ -215,7 +215,7 @@ const BLADE_WAVE = { every: 20, per: 4, speed: 460, range: 300, hitR: 26, fan: 0
 const RETURN_DART = { per: 1, near: 20 };
 // 猛扯：鐵鏈拉到夠直時每 every 秒猛扯一下，被勾的那隻挨 per 倍（只打被勾的那隻：勾大怪、打單獨一隻首領都有用）
 const CHAIN_YANK = { every: 2, taut: 0.75, per: 8, time: 0.25 };
-// 每派幾種卡、上限合計幾張照 blessings.js 的 schoolShape（開頁面時檢查）。
+// 每派幾種卡、上限合計幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS（開頁面時檢查）。
 // 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、絆鏈緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心、絞殺疊太多只剩秒殺），核心傷害卡、數量型的補足
 Object.assign(BLESSINGS, {
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
