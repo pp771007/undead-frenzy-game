@@ -204,7 +204,9 @@ const MOON_FOLLOW = 1;
 // ---- 四派的第六種卡：旋風步（風行）、絆索（陷阱）、月刃（月光）、掃尾（森林之友） ----
 // 旋風步（風行）：跑動中身邊繞著 blades 道風刃，每 tick 秒割一下碰到風刃圈的怪（離你 radius 以內、碰到身體就算），每下弓箭的 share 倍。
 // 停下來風就散（風行＝一直跑）；被圍的時候一樣在割，首領追到身邊照樣挨。升級只加圈多大（第 4 條）
-const WIND_STEP = { radius: 44, radiusPer: 8, tick: 0.4, share: 0.8, blades: 3, spin: 6, arc: 1.3, width: 8, fadeIn: 6, color: '#80DEEA', core: '#FFFFFF' };
+// 風行是邊跑邊射的派，這是唯一打貼身怪的卡：被追上、被圍住時才補得上。0.8 倍時專心風行 15→9（拿掉這張 13）：
+// 一派 30 張時升級全留在本派，這張佔 5 次升級卻幾乎沒傷害；4 倍是 14/16
+const WIND_STEP = { radius: 44, radiusPer: 8, tick: 0.4, share: 4, blades: 3, spin: 6, arc: 1.3, width: 8, fadeIn: 6, color: '#80DEEA', core: '#FFFFFF' };
 function windStepR() { return WIND_STEP.radius + WIND_STEP.radiusPer * Math.max(0, bl('windStep') - 1); }
 // 絆索（陷阱）：每停下來佈一次陷阱，從這次停的地方拉一條絆索到上一次停的地方（相距 reach 以內才拉得到），留 life 秒。
 // 怪跨過絆索就被絆倒 trip 秒（首領免控照樣挨）、挨 damage；同一隻在同一條上 cd 秒才再絆一次。會飛的跨得過。升級只加拉得多遠（第 4 條）
