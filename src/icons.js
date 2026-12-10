@@ -2715,6 +2715,69 @@ Object.assign(ICON_BODIES, {
         + `<path d="M38 24 L44 24 L42 30 Z" fill="#7c4dff" stroke-width="1.6"/>`
         + [0, 1, 2].map(i => duoStroke(`M${52 + i * 4} ${28 + i * 7} Q${57 + i * 3} ${34 + i * 7} ${55 + i * 4} ${42 + i * 7}`, '#d1c4e9', 2.4)).join(''),
 });
+// 環刃（輪刃）：六個往同一個方向彎的銀刃齒、中間金色握環
+function chakramAt(x, y, r) {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3, b = a + Math.PI / 3, p = (k, t) => `${(x + Math.cos(t) * r * k).toFixed(1)} ${(y + Math.sin(t) * r * k).toFixed(1)}`;
+        pts.push(`${i ? 'L' : 'M'}${p(0.62, a)} Q${p(1.05, a + 0.35)} ${p(0.97, a + 0.62)} L${p(0.62, b)}`);
+    }
+    return `<path d="${pts.join(' ')} Z" fill="#cfd8dc" stroke-width="2.2"/><circle cx="${x}" cy="${y}" r="${(r * 0.45).toFixed(1)}" fill="#ffca28" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${(r * 0.22).toFixed(1)}" fill="#1b1424" stroke="none"/>`;
+}
+Object.assign(ICON_BODIES, {
+    // ---- 刺客每派補到 4 張的傳說 ----
+    // 百足（劇毒）：一條深褐的大蜈蚣（一節節、淡橙色的腳、背上一點毒綠）順著毒綠的毒跡蜿蜒爬過來，張開淡黃大顎咬向右上的怪
+    centipede: `<path d="M4 58 C14 44 30 52 34 38 C38 26 44 26 50 20" stroke="#33691e" stroke-width="13"/><path d="M4 58 C14 44 30 52 34 38 C38 26 44 26 50 20" stroke="#9ccc65" stroke-width="6" opacity="0.7"/>`
+        + [[7, 55], [12, 50], [18, 49], [24, 48], [30, 45], [33, 39], [35, 33], [39, 28], [44, 25]].map(([x, y], i) => `<path d="M${x - 4} ${y - 5} L${x - 6} ${y - 9} M${x + 4} ${y + 5} L${x + 6} ${y + 9}" stroke-width="3.4"/><path d="M${x - 4} ${y - 5} L${x - 6} ${y - 9} M${x + 4} ${y + 5} L${x + 6} ${y + 9}" stroke="#ffcc80" stroke-width="1.6"/>`
+            + `<ellipse cx="${x}" cy="${y}" rx="${4.6 - i * 0.05}" ry="4.2" fill="#5d4037" stroke-width="2"/><circle cx="${x + 0.6}" cy="${y - 0.6}" r="1.3" fill="#76ff03" stroke="none"/>`).join('')
+        + `<path d="M46 14 C46 6 40 3 35 4 M52 22 C58 24 62 20 62 15" stroke-width="2.2"/>`
+        + `<path d="M52 13 C58 6 63 9 61 14 C59 12 56 12 54 16 Z" fill="#fff59d" stroke-width="2"/><path d="M55 20 C62 20 63 26 58 27 C58 25 56 23 53 23 Z" fill="#fff59d" stroke-width="2"/>`
+        + `<ellipse cx="50" cy="19" rx="7" ry="6.4" fill="#5d4037" stroke-width="2.4"/><circle cx="52.5" cy="16.5" r="1.7" fill="#76ff03" stroke="none"/><circle cx="53.5" cy="21" r="1.7" fill="#76ff03" stroke="none"/>`
+        + shine(47, 16, 1.2, 2.4, 30),
+    // 毒影（劇毒）：刺客往右走，左後方跟著一道半透明的毒綠身影，兩個腳下都拖著一條毒跡
+    venomShade: `<path d="M2 58 L62 58" stroke="#33691e" stroke-width="9"/><path d="M2 58 L62 58" stroke="#9ccc65" stroke-width="4" opacity="0.8"/>`
+        + `<g opacity="0.6">${shadeAt(20, 34, 0.86, '#2e7d32')}</g>` + `<ellipse cx="20" cy="34" rx="16" ry="22" fill="#76ff03" opacity="0.15" stroke="none"/>`
+        + shadeAt(42, 32, 0.92, '#37474f')
+        + [[12, 50], [22, 46], [30, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#ccff90" stroke-width="1.2"/>`).join(''),
+    // 反刃（刀舞）：一隻怪張口咬過來，一道銀白彎刀光從牠身上回砍過去，刀尖迸出金色火花
+    riposte: foe(40, 34, 0.62, '#9e9e9e') + `<path d="M28 30 L33 34 L28 38" fill="#fff" stroke-width="1.6"/>`
+        + duoStroke('M8 50 C18 14 50 6 60 30', '#b0bec5', 6) + `<path d="M12 42 C22 16 46 10 56 28" stroke="#ffffff" stroke-width="2.2"/>`
+        + `<path d="${starPath(58, 30, 9, 3.4, 8)}" fill="#fff59d" stroke-width="1.8"/>`
+        + scimitarOn(14, 52, 0, 200, 22),
+    // 輪刃（刀舞）：中間的刺客、一圈淡淡的旋風，外面三個環刃沿著虛線圓繞著轉
+    wheelBlades: `<circle cx="32" cy="34" r="24" stroke="#eceff1" stroke-width="2" stroke-dasharray="4 4"/>` + whirlArc(32, 34, 13, 30, 300, '#eceff1', 2.6)
+        + shadeAt(32, 38, 0.5, '#37474f')
+        + chakramAt(32, 10, 9) + chakramAt(53, 46, 9) + chakramAt(11, 46, 9),
+    // 機關匣（袖箭）：地上一個金色包角的木匣，匣蓋彈開，袖箭往四面八方射出去
+    dartBox: dart(30, 30, 10, 8) + dart(34, 30, 54, 8) + dart(26, 38, 4, 40) + dart(38, 38, 60, 40) + dart(32, 28, 32, 4)
+        + `<path d="M18 40 L46 40 L46 58 L18 58 Z" fill="#795548" stroke-width="2.5"/><path d="M46 40 L52 35 L52 53 L46 58 Z" fill="#5d4037" stroke-width="2.5"/>`
+        + `<path d="M18 40 L24 35 L52 35 L46 40 Z" fill="#a1887f" stroke-width="2.5"/>`
+        + `<rect x="18" y="40" width="4" height="18" fill="#ffca28" stroke-width="2"/><rect x="42" y="40" width="4" height="18" fill="#ffca28" stroke-width="2"/>`
+        + `<rect x="26" y="46" width="12" height="3" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="32" cy="53" r="2.2" fill="#80deea" stroke-width="1.5"/>`
+        + `<path d="M16 32 L38 22" stroke-width="5"/><path d="M16 32 L38 22" stroke="#a1887f" stroke-width="2.4"/>`,
+    // 刺王箭（袖箭）：一支發金光的金針斜斜貫穿一頂王冠，身後拖一道長長的金線
+    regicide: `<circle cx="38" cy="30" r="20" fill="#ffd740" opacity="0.18" stroke="none"/>`
+        + `<path d="M24 44 L22 26 L30 33 L36 20 L42 33 L50 26 L48 44 Z" fill="#ffd740" stroke-width="2.5"/><path d="M24 44 L48 44 L48 50 L24 50 Z" fill="#ffb300" stroke-width="2.5"/>`
+        + `<circle cx="36" cy="40" r="2.6" fill="#80deea" stroke-width="1.6"/><circle cx="29" cy="47" r="1.6" fill="#fff8e1" stroke="none"/><circle cx="43" cy="47" r="1.6" fill="#fff8e1" stroke="none"/>`
+        + duoStroke('M2 60 L18 48', '#ffd740', 3)
+        + placeAt(12, 54, -38, `<path d="M5 0 C2 -4 -2 -5 -5 -4 L-3 0 L-5 4 C-2 5 2 4 5 0 Z" fill="#ffb300" stroke-width="2"/><rect x="4" y="-1.6" width="44" height="3.2" rx="1.2" fill="#ffd740" stroke-width="2"/><path d="M46 -4 L58 0 L46 4 L48 0 Z" fill="#fff8e1" stroke-width="2"/>`)
+        + shine(30, 30, 1.2, 3, 30),
+    // 天網（鎖鐮）：一張圓形的鐵網（三圈鐵索、放射的索、邊上一圈鉛墜）罩住一隻怪
+    heavenNet: foe(32, 36, 0.62, '#9e9e9e')
+        + [0, 1].map(pass => {
+            const c = pass ? `stroke="#b0bec5" stroke-width="1.8"` : `stroke-width="4"`;
+            let d = '';
+            for (const rr of [9, 18, 27]) d += `M${32 + rr} 34 ` + Array.from({ length: 10 }, (_, i) => { const a = (i + 1) * Math.PI / 5; return `L${(32 + Math.cos(a) * rr).toFixed(1)} ${(34 + Math.sin(a) * rr).toFixed(1)}`; }).join(' ') + ' ';
+            for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; d += `M32 34 L${(32 + Math.cos(a) * 27).toFixed(1)} ${(34 + Math.sin(a) * 27).toFixed(1)} `; }
+            return `<path d="${d}" ${c}/>`;
+        }).join('')
+        + Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<circle cx="${(32 + Math.cos(a) * 27).toFixed(1)}" cy="${(34 + Math.sin(a) * 27).toFixed(1)}" r="3" fill="#546e7a" stroke-width="1.6"/>`; }).join(''),
+    // 碎鏈（鎖鐮）：一條拉直的鐵鏈從左下拉到右上的鐮刀，鏈上崩出三節鏈環飛向旁邊的兩隻怪
+    shatterLinks: chainCurve(6, 58, 26, 40, 48, 18, 7) + placeAt(48, 18, -45, sickleL(0.7))
+        + foe(14, 22, 0.34, '#9e9e9e') + foe(54, 54, 0.34, '#9e9e9e')
+        + [[22, 30, -30], [40, 44, 30], [30, 26, 60]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.4" ry="2.6" transform="rotate(${r} ${x} ${y})" stroke-width="4"/><ellipse cx="${x}" cy="${y}" rx="4.4" ry="2.6" transform="rotate(${r} ${x} ${y})" stroke="#b0bec5" stroke-width="1.8"/>`).join('')
+        + duoStroke('M26 36 L22 32 M34 40 L39 43 M30 34 L30 28', '#eceff1', 1.8),
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）
