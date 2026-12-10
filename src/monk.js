@@ -90,8 +90,8 @@ const METEOR = { radius: 34, radiusPer: 10 };
 
 // ---- 輕功：走動時每走 gap 留下一個殘影，殘影留 life 秒、每 interval 秒對 reach 內最近的怪出一拳（damage） ----
 const IMAGE = { gap: 46, life: 1.6, reach: 70, interval: 0.55, damage: 6 };
-// 幻影：每一級間距累計少幾成（46 → 40 → 35 → 31 → 27 → 24 → 21）。每一級都要變密：舊的每層 -15% 配「最密 26」第 3 級就到底，第 4、5 級沒有效果（隱形上限）
-const MORE_IMAGES_STEPS = [0.13, 0.24, 0.33, 0.41, 0.48, 0.54];
+// 幻影：每一級間距累計少幾成（46 → 40 → 35 → 31 → 27 → 24 → 21 → 19）。每一級都要變密：舊的每層 -15% 配「最密 26」第 3 級就到底，第 4、5 級沒有效果（隱形上限）
+const MORE_IMAGES_STEPS = [0.13, 0.24, 0.33, 0.41, 0.48, 0.54, 0.59];
 // 燕子三抄：殘影消失時往主角衝回來，路上的怪吃 share 倍殘影的拳；碰到的寬度第一層 width、之後每層 +widthPer
 const IMAGE_DASH = { speed: 520, width: 14, widthPer: 8, share: 1.2, maxTravel: 420, catch: 16 };
 // 旋風腿：每個殘影（分身也算）每出 every 拳，那一下改成一記旋風腿，踢中身邊 r 內每一隻（殘影一拳的 per 倍，每張多 per 倍）；
@@ -130,7 +130,8 @@ const GOLD_BELL_REGROW = 10;
 // （docs/characters.md「硬功（走進怪群）」），停下不是這一派會做的事。
 // 不做打中後震開一圈（崩拳是拳影打中震開一圈）、主角身邊一圈（震腳）：第 5 條。單挑首領時首領頭上照樣疊（第 16 條）
 // 外觀：頭上每一塊是一個小石秤砣（w×h，一塊比一塊往上疊 gap）；砸下時一個大秤砣（big 倍）從 drop 高處落下（fall 秒）、落地塵土和裂痕（time 秒）
-const CRUSH = { stacks: 5, mult: 8, w: 14, h: 9, gap: 8, lift: 6, big: 2.4, drop: 90, fall: 0.12, time: 0.5, cracks: 6, crack: 22 };
+// stacks 從 6 起（每張少一塊）：7 種 42 張時千斤墜上限 5，從 5 起的話第 5 級變成「每打中一下就砸」，鐵牛每 0.25 秒撞一群，每一撞都是 8 倍拳
+const CRUSH = { stacks: 6, mult: 8, w: 14, h: 9, gap: 8, lift: 6, big: 2.4, drop: 90, fall: 0.12, time: 0.5, cracks: 6, crack: 22 };
 // 借力：近身（reach 內）打中主角的怪被震飛（knock），勁道穿過牠：從主角往牠的方向一道窄扇形（半角 half、長 range），
 // 碰到的怪每一隻都挨 base 倍的拳（之後每層 +1 倍）。只打那一隻時怪海裡貢獻 0%（damage-source），被圍住時才是硬功「站在怪堆硬吃」的回報
 const COUNTER = { base: 2, knock: 320, reach: 60, range: 130, half: 0.3 };
@@ -159,6 +160,26 @@ const QI_BREATH = { perSec: 0.01 };
 // 同一隻每 every 秒最多被同一道牆彈一次。牆寬是波的 widthShare（排山變寬、蓄勁蓄滿更粗都跟著寬），雙掌每道波各留一道。
 // 氣功站著蓄氣時最怕被湧上來的近戰圍住：牆擋在波打過的那條路上。首領不吃擊退（跳「免疫」），傷害照算
 const QI_WALL = { time: 1, timePer: 0.5, share: 0.3, knock: 260, every: 0.5, widthShare: 0.7 };
+// 裂地（外功）：主角的拳影每打中 every 下，被打的那隻腳下往外裂出 1 道地縫（每張多 1 道，平均散開、整組轉一個隨機角度），
+// 地縫 grow 秒竄到 len 格，碰到的怪（離地縫 hitW 以內、碰到身體就算）各挨那一拳的 share 倍；被打的那隻站在裂口上，每道地縫都算牠一下 ——
+// 單挑首領時地縫越多、首領挨得越多（第 16 條）。跟崩拳（震一圈）、流星（打飛落地砸）都長在拳影上，效果疊效果（第 4 條）。升級只加道數
+const GROUND_CRACK = { every: 3, count: 1, countPer: 1, len: 110, grow: 0.15, hold: 0.25, fade: 0.4, hitW: 10, share: 1, segs: 6, jag: 8,
+    glow: '#FFB74D', core: '#FFF3E0', lip: '#3E2723', shade: 'rgba(0, 0, 0, 0.35)', rock: '#8D6E63', rockLight: '#BCAAA4', rocks: 3 };
+function crackCount() { return GROUND_CRACK.count + GROUND_CRACK.countPer * Math.max(0, bl('groundCrack') - 1); }
+// 飛踢（輕功）：殘影散去時往最近的 1 隻怪飛出一道腿影（每張多 1 道，先踢不同的怪），追著目標飛、打中挨殘影一拳的 share 倍（身法走滿一樣加倍）。
+// 殘影一直在散：一直走就一直踢，單挑首領全踢首領。跟燕子三抄（散了衝回你身邊）、步步生蓮（散了開蓮花）同一個時機，三張搭起來一散就三件事。升級只加道數
+const FLY_KICK = { count: 1, countPer: 1, reach: 220, speed: 560, share: 2.5, size: 24, trail: 6, color: '#C5E1A5', shoe: '#AED581', light: '#F1F8E9', deep: '#558B2F' };
+function kickCount() { return FLY_KICK.count + FLY_KICK.countPer * Math.max(0, bl('flyKick') - 1); }
+// 金剛掌（硬功）：身邊 near 內有怪時，每 every 秒從天上拍下 1 隻金色巨掌（每張多 1 隻），落在身邊 reach 內怪最擠的幾處（隔開 r 挑不同的地方），
+// 半徑 r 內的怪各挨鐵牛一撞的 mult 倍（吃連擊）。走進怪群才有（硬功的走法），單挑首領就拍首領。升級只加掌數
+const VAJRA_PALM = { count: 1, countPer: 1, every: 1.5, near: 90, reach: 150, r: 40, mult: 1.5, fall: 0.22, hold: 0.12, fade: 0.35, height: 120, size: 30,
+    gold: '#FFD54F', goldLight: '#FFF8E1', goldDeep: '#C79100', candidates: 12 };
+function palmCount() { return VAJRA_PALM.count + VAJRA_PALM.countPer * Math.max(0, bl('vajraPalm') - 1); }
+// 氣珠（氣功）：站著蓄氣時每蓄 every 秒凝出一顆氣珠繞著身子轉，最多 1 顆（每張多 1 顆）；放出氣功波時氣珠一起射向最近的怪（先射不同的），
+// 打中炸開 r，圈裡各挨氣功波的 share 倍。站得越久珠越多：蓄勁（蓄更久）、聚氣（替你蓄）都會多凝珠。升級只加最多幾顆
+const QI_PEARL = { count: 1, countPer: 1, every: 0.4, orbit: 24, spin: 3, size: 5.5, speed: 520, reach: 260, r: 34, share: 0.5, trail: 5 };
+function pearlMax() { return QI_PEARL.count + QI_PEARL.countPer * Math.max(0, bl('qiPearl') - 1); }
+function pearlsHeld() { return Math.min(pearlMax(), Math.floor(monkState().charge / QI_PEARL.every)); }
 // 瞄準：拿最近 aimCandidates 隻怪的方向當候選，挑打得到最多隻的那一個
 const QI_AIM_CANDIDATES = 16;
 // 氣旋（稀有）：蓄氣時每 every 秒把 radius 內的怪彈開（knock）、吃氣功波 share 的傷害
@@ -187,59 +208,67 @@ const FLOW = { time: 3, bonus: 1, decay: 4 };
 const FLOW_STREAKS = [-0.22, 0.02, 0.26], FLOW_LEN = 56, FLOW_WIDTH = 3.2, FLOW_SAMPLES = 8, FLOW_COLOR = '#F1F8E9', FLOW_EDGE = '#33691E';
 Object.assign(BLESSINGS, {
     // ---- 外功：找角度，把怪往怪堆裡打 ----
-    heavyFist: { school: 'external', name: '崩拳', max: 6, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，圈裡的怪再挨一下（${pct(HEAVY_FIST.share)} 傷害）`,
+    heavyFist: { school: 'external', name: '崩拳', max: 7, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，圈裡的怪再挨一下（${pct(HEAVY_FIST.share)} 傷害）`,
         totalDesc: () => `拳影打中時震開半徑 ${heavyFistRadius()} 的一圈` },
-    flurry: { school: 'external', name: '連珠拳', max: 4, steps: [2, 4, 6, 8], desc: () => `每次多打出 ${stepUp('flurry')} 記拳影，先打不同的怪` },
+    flurry: { school: 'external', name: '連珠拳', max: 5, steps: [2, 4, 6, 8, 10], desc: () => `每次多打出 ${stepUp('flurry')} 記拳影，先打不同的怪` },
     // 餘勁：打倒一隻、拳勁接著打下一隻（外功＝把怪打進怪堆，越打越順）
-    fistCarry: { school: 'external', name: '餘勁', max: 6, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
+    fistCarry: { school: 'external', name: '餘勁', max: 7, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
         totalDesc: () => `拳影打倒怪後再傳 ${bl('fistCarry')} 隻` },
-    pressurePoint: { school: 'external', name: '點穴', max: 5, per: PRESSURE_POINT.slowPer, desc: b => bl('pressurePoint') ? `被點的怪再慢 ${pct(b.per)}` : `拳點中穴道，被打的怪變慢 ${pct(PRESSURE_POINT.slow)}`,
+    pressurePoint: { school: 'external', name: '點穴', max: 6, per: PRESSURE_POINT.slowPer, desc: b => bl('pressurePoint') ? `被點的怪再慢 ${pct(b.per)}` : `拳點中穴道，被打的怪變慢 ${pct(PRESSURE_POINT.slow)}`,
         totalDesc: () => `拳點中的怪變慢 ${pct(pressureSlow())}` },
-    sutra: { school: 'external', name: '易筋經', max: 4, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血`,
+    sutra: { school: 'external', name: '易筋經', max: 5, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血`,
         totalDesc: () => `拳每打中 ${SUTRA.every} 下回 ${pct(blessVal('sutra'))} 血` },
     // 流星：打飛的怪變成流星砸進怪堆（外功＝把怪往怪堆裡打）
-    meteor: { school: 'external', name: '流星', max: 5, per: METEOR.radiusPer, desc: b => bl('meteor') ? `砸出的範圍 +${b.per}` : '打飛的怪落地時砸出一圈衝擊',
+    meteor: { school: 'external', name: '流星', max: 6, per: METEOR.radiusPer, desc: b => bl('meteor') ? `砸出的範圍 +${b.per}` : '打飛的怪落地時砸出一圈衝擊',
         totalDesc: () => `打飛的怪落地時砸出半徑 ${meteorRadius()} 的衝擊` },
+    groundCrack: { school: 'external', name: '裂地', max: 6, per: GROUND_CRACK.countPer, desc: b => bl('groundCrack') ? `多裂 ${b.per} 道地縫` : `拳影每打中 ${GROUND_CRACK.every} 下，被打的怪腳下裂出一道地縫往外竄`,
+        totalDesc: () => `拳影每打中 ${GROUND_CRACK.every} 下，裂出 ${crackCount()} 道地縫` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
-    moreImages: { school: 'lightfoot', name: '幻影', max: 6, steps: MORE_IMAGES_STEPS, desc: () => `殘影留得更密（間距 -${pct(stepUp('moreImages'))}）`,
+    moreImages: { school: 'lightfoot', name: '幻影', max: 7, steps: MORE_IMAGES_STEPS, desc: () => `殘影留得更密（間距 -${pct(stepUp('moreImages'))}）`,
         totalDesc: () => `殘影間距 ${Math.round(imageGap())}` },
-    imageZen: { school: 'lightfoot', name: '步步生蓮', max: 4, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，替你回 ${pct(b.per)} 血` },
-    imageDash: { school: 'lightfoot', name: '燕子三抄', max: 4, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳',
+    imageZen: { school: 'lightfoot', name: '步步生蓮', max: 5, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，替你回 ${pct(b.per)} 血` },
+    imageDash: { school: 'lightfoot', name: '燕子三抄', max: 5, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳',
         totalDesc: () => `殘影消失時衝回你身邊，碰到的範圍 ${dashWidth()}` },
     // 旋風腿：殘影不只會出拳，隔幾拳掃一圈（輕功＝一直走，殘影排在怪堆裡）
-    imageKick: { school: 'lightfoot', name: '旋風腿', max: 6, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
+    imageKick: { school: 'lightfoot', name: '旋風腿', max: 7, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
         totalDesc: () => `殘影每 ${IMAGE_KICK.every} 拳一記旋風腿，${blessVal('imageKick')} 倍` },
-    shadowChase: { school: 'lightfoot', name: '追影', max: 5, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快 ${b.per} 秒` : `走動時每 ${CHASE.every} 秒，畫面裡最遠的追兵旁冒出殘影`,
+    shadowChase: { school: 'lightfoot', name: '追影', max: 6, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快 ${b.per} 秒` : `走動時每 ${CHASE.every} 秒，畫面裡最遠的追兵旁冒出殘影`,
         totalDesc: () => `走動時每 ${chaseEvery()} 秒，畫面裡最遠的追兵旁冒出殘影` },
     // 移形換影：殘影一路往怪堆裡換過去（輕功＝一直走，殘影排在怪堆裡）
-    imageSwap: { school: 'lightfoot', name: '移形換影', max: 5, per: IMAGE_SWAP.lifePer, desc: b => bl('imageSwap') ? `換出來的殘影多留 ${b.per} 秒` : '殘影打倒怪時，原地換出一個新殘影',
+    imageSwap: { school: 'lightfoot', name: '移形換影', max: 6, per: IMAGE_SWAP.lifePer, desc: b => bl('imageSwap') ? `換出來的殘影多留 ${b.per} 秒` : '殘影打倒怪時，原地換出一個新殘影',
         totalDesc: () => `殘影打倒怪時換出新殘影，留 ${+swapLife().toFixed(1)} 秒` },
+    flyKick: { school: 'lightfoot', name: '飛踢', max: 6, per: FLY_KICK.countPer, desc: b => bl('flyKick') ? `多踢出 ${b.per} 道腿影` : '殘影散去時，朝最近的怪飛踢出一道腿影',
+        totalDesc: () => `殘影散去時飛踢出 ${kickCount()} 道腿影` },
     // ---- 硬功：不用閃，直接走進怪群 ----
-    bulldoze: { school: 'hardstyle', name: '鐵牛', max: 6, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷',
+    bulldoze: { school: 'hardstyle', name: '鐵牛', max: 7, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷',
         totalDesc: () => `走進怪群時把擋路的怪撞開、撞傷，範圍 ${bulldozeReach()}` },
-    goldBell: { school: 'hardstyle', name: '金鐘罩', max: 4, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
-    crushDrop: { school: 'hardstyle', name: '千斤墜', max: 4, per: 1, desc: b => bl('crushDrop') ? `少疊 ${b.per} 塊就砸下` : `衝撞、羅漢陣打中就疊秤砣，${CRUSH.stacks} 塊砸下`,
+    goldBell: { school: 'hardstyle', name: '金鐘罩', max: 5, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
+    crushDrop: { school: 'hardstyle', name: '千斤墜', max: 5, per: 1, desc: b => bl('crushDrop') ? `少疊 ${b.per} 塊就砸下` : `衝撞、羅漢陣打中就疊秤砣，${CRUSH.stacks} 塊砸下`,
         totalDesc: () => `衝撞、羅漢陣打中就疊秤砣，${crushStacks()} 塊砸下（${CRUSH.mult} 倍拳）` },
     // 震腳：走進怪群，每一步都踩在怪堆裡（硬功＝不閃，直接走進去）
-    stomp: { school: 'hardstyle', name: '震腳', max: 6, per: STOMP.per, desc: b => bl('stomp') ? `震腳多 ${b.per} 倍` : `每走一段重重踏一腳，震傷身邊一圈的怪（${b.per} 倍拳）`,
+    stomp: { school: 'hardstyle', name: '震腳', max: 7, per: STOMP.per, desc: b => bl('stomp') ? `震腳多 ${b.per} 倍` : `每走一段重重踏一腳，震傷身邊一圈的怪（${b.per} 倍拳）`,
         totalDesc: () => `每走一段踏一腳，${blessVal('stomp')} 倍拳` },
-    counter: { school: 'hardstyle', name: '借力', max: 5, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `打你的怪被震飛，連身後一排都挨 ${COUNTER.base} 倍的拳`,
+    counter: { school: 'hardstyle', name: '借力', max: 6, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `打你的怪被震飛，連身後一排都挨 ${COUNTER.base} 倍的拳`,
         totalDesc: () => `打你的怪被震飛，連身後一排都挨 ${counterMult()} 倍的拳` },
     // 行陣：硬功走進怪群，陣跟著走進去
-    marchArray: { school: 'hardstyle', name: '行陣', max: 5, per: MARCH_ARRAY.speedPer, desc: b => bl('marchArray') ? `陣跟得快 ${b.per}` : `羅漢陣跟著你走（每秒 ${MARCH_ARRAY.speed}）`,
+    marchArray: { school: 'hardstyle', name: '行陣', max: 6, per: MARCH_ARRAY.speedPer, desc: b => bl('marchArray') ? `陣跟得快 ${b.per}` : `羅漢陣跟著你走（每秒 ${MARCH_ARRAY.speed}）`,
         totalDesc: () => `羅漢陣跟著你走，每秒 ${marchSpeed()}` },
+    vajraPalm: { school: 'hardstyle', name: '金剛掌', max: 6, per: VAJRA_PALM.countPer, desc: b => bl('vajraPalm') ? `多拍下 ${b.per} 隻金剛掌` : `身邊有怪時，每 ${VAJRA_PALM.every} 秒拍下一隻金剛掌砸向怪堆`,
+        totalDesc: () => `身邊有怪時，每 ${VAJRA_PALM.every} 秒拍下 ${palmCount()} 隻金剛掌` },
     // ---- 氣功：站定蓄氣，一走動轟出去 ----
-    qiWidth: { school: 'qigong', name: '排山', max: 6, per: 0.3, desc: b => `氣功波變寬 ${pct(b.per)}` },
-    qiCount: { school: 'qigong', name: '雙掌', max: 3, per: 1, desc: b => `多轟出 ${b.per} 道氣功波` },
-    qiBreath: { school: 'qigong', name: '吐納', max: 6, per: QI_BREATH.perSec, desc: b => bl('qiBreath') ? `每蓄 1 秒多回 ${pct(b.per)} 血` : `放出氣功波時，每蓄 1 秒回 ${pct(b.per)} 血`,
+    qiWidth: { school: 'qigong', name: '排山', max: 7, per: 0.3, desc: b => `氣功波變寬 ${pct(b.per)}` },
+    qiCount: { school: 'qigong', name: '雙掌', max: 4, per: 1, desc: b => `多轟出 ${b.per} 道氣功波` },
+    qiBreath: { school: 'qigong', name: '吐納', max: 7, per: QI_BREATH.perSec, desc: b => bl('qiBreath') ? `每蓄 1 秒多回 ${pct(b.per)} 血` : `放出氣功波時，每蓄 1 秒回 ${pct(b.per)} 血`,
         totalDesc: () => `放出氣功波時，每蓄 1 秒回 ${pct(blessVal('qiBreath'))} 血` },
-    zenCharge: { school: 'qigong', name: '蓄勁', max: 5, per: 1, desc: b => `最多多蓄 ${b.per} 秒的氣，蓄滿的波更粗更痛` },
+    zenCharge: { school: 'qigong', name: '蓄勁', max: 6, per: 1, desc: b => `最多多蓄 ${b.per} 秒的氣，蓄滿的波更粗更痛` },
     // 聚氣：一波打倒一排，下一波馬上蓄好（氣功＝站定蓄氣、一走動轟出去）
-    qiGather: { school: 'qigong', name: '聚氣', max: 5, per: QI_GATHER.per, desc: b => bl('qiGather') ? `每縷真氣多蓄 ${b.per} 秒` : `氣功波打倒的怪化成一縷真氣飛回來，替你蓄 ${b.per} 秒的氣`,
+    qiGather: { school: 'qigong', name: '聚氣', max: 6, per: QI_GATHER.per, desc: b => bl('qiGather') ? `每縷真氣多蓄 ${b.per} 秒` : `氣功波打倒的怪化成一縷真氣飛回來，替你蓄 ${b.per} 秒的氣`,
         totalDesc: () => `每縷真氣替你蓄 ${+blessVal('qiGather').toFixed(2)} 秒的氣` },
     // 氣牆：一波打過去，那條路就是一道牆（氣功＝站定蓄氣，最怕被圍）
-    qiWall: { school: 'qigong', name: '氣牆', max: 5, per: QI_WALL.timePer, desc: b => bl('qiWall') ? `氣牆多留 ${b.per} 秒` : `氣功波飛過的路留下氣牆 ${QI_WALL.time} 秒，碰到的怪被彈開`,
+    qiWall: { school: 'qigong', name: '氣牆', max: 6, per: QI_WALL.timePer, desc: b => bl('qiWall') ? `氣牆多留 ${b.per} 秒` : `氣功波飛過的路留下氣牆 ${QI_WALL.time} 秒，碰到的怪被彈開`,
         totalDesc: () => `氣功波飛過的路留下氣牆 ${qiWallTime()} 秒` },
+    qiPearl: { school: 'qigong', name: '氣珠', max: 6, per: QI_PEARL.countPer, desc: b => bl('qiPearl') ? `最多多凝 ${b.per} 顆氣珠` : `蓄氣時凝出氣珠繞著你轉，放波時一起射向怪`,
+        totalDesc: () => `蓄氣時每 ${QI_PEARL.every} 秒凝一顆氣珠（最多 ${pearlMax()} 顆），放波時一起射出` },
     // ---- 傳說 ----
     dragonFist: { school: 'external', name: '龍拳', legendary: true, max: 1, per: DRAGON.every, desc: b => `每 ${b.per} 拳放出一條金龍往前衝，路上的怪全被打飛` },
     // 沒有手下的職業突然來一群助陣：打法整個變掉
@@ -377,6 +406,7 @@ CLASSES.monk = {
 function newMonkState() {
     return { combo: 0, bestCombo: 0, sutraHits: 0, punchT: 0, punches: 0, stillT: 0, zenT: 0, bestZen: 0, charge: 0, chargeT: 0, swirlT: 0, bells: 0, bellMax: 0, bellGrow: [], bellQiT: 0,
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
+        cracks: [], crackN: 0, kicks: [], palms: [], palmT: 0, pearls: [],
         fists: [], flying: [], points: [], walls: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
 }
@@ -450,7 +480,310 @@ function monkUpdate(dt) {
     updateQiWaves(dt);
     updateQiWalls(dt);
     updateQiWisps(dt, p);
+    if (k.cracks.length) updateCracks(dt);
+    if (k.kicks.length) updateFlyKicks(dt);
+    if (bl('vajraPalm')) updateVajraPalms(dt, p);
+    if (k.palms.length) updatePalmFx(dt);
+    if (k.pearls.length) updatePearls(dt);
     k.lastX = p.pos.x; k.lastY = p.pos.y;
+}
+
+// ---------- 裂地（外功）：拳影打中幾下，被打的怪腳下裂出地縫往外竄 ----------
+function groundCrack(m, dmg) {
+    const G = GROUND_CRACK, n = crackCount(), a0 = Math.random() * Math.PI * 2, o = { x: m.pos.x, y: m.pos.y };
+    for (let i = 0; i < n; i++) {
+        const a = a0 + i / n * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
+        // 鋸齒折線：每一節往兩側偏一點，頭尾在中線上；中間岔出一小道支縫
+        const pts = [];
+        for (let j = 0; j <= G.segs; j++) {
+            const t = j / G.segs, off = j === 0 || j === G.segs ? 0 : (Math.random() * 2 - 1) * G.jag;
+            pts.push({ x: o.x + ux * G.len * t - uy * off, y: o.y + uy * G.len * t + ux * off });
+        }
+        const fj = 2 + Math.floor(Math.random() * (G.segs - 3)), fa = a + (Math.random() < 0.5 ? -1 : 1) * 0.7, fl = G.len * 0.28;
+        const fork = [pts[fj], { x: pts[fj].x + Math.cos(fa) * fl * 0.55 + (Math.random() - 0.5) * 6, y: pts[fj].y + Math.sin(fa) * fl * 0.55 }, { x: pts[fj].x + Math.cos(fa) * fl, y: pts[fj].y + Math.sin(fa) * fl }];
+        const c = { x: o.x + ux * G.len / 2, y: o.y + uy * G.len / 2 };
+        monsterGrid.forEachTouching(c, G.len / 2 + G.hitW, t => {
+            if (t.isAlive && touchesBand(o, ux, uy, G.len, G.hitW, t)) t.takeDamage(dmg * G.share);
+        });
+        monkState().cracks.push({ pts, fork, fj, age: 0, rocks: Array.from({ length: G.rocks }, (_, r) => ({ at: (r + 1) / (G.rocks + 1), side: Math.random() < 0.5 ? -1 : 1, spin: Math.random() * 6 })) });
+    }
+    if (inView(o)) spawnParticles(o.x, o.y, G.rock, 6, 70, 0.35, 2.4);
+}
+function updateCracks(dt) {
+    const k = monkState(), G = GROUND_CRACK, end = G.grow + G.hold + G.fade;
+    for (let i = k.cracks.length - 1; i >= 0; i--) if ((k.cracks[i].age += dt) >= end) k.cracks.splice(i, 1);
+}
+// 地縫的樣子：一道往外竄的鋸齒裂口 —— 外層深褐的裂唇、中間透出金橘的光、最裡面一條白芯，越往尾端越細；
+// 中間岔出一小道支縫；裂口竄過的地方蹦起幾塊碎石（上緣亮、深色描邊），裂口起點一團金光
+function drawCrack(ctx, c) {
+    const G = GROUND_CRACK, pts = c.pts, grow = Math.min(1, c.age / G.grow), end = G.grow + G.hold;
+    if (!inView(pts[0]) && !inView(pts[G.segs])) return;
+    const alpha = c.age < end ? 1 : Math.max(0, 1 - (c.age - end) / G.fade), front = grow * G.segs;
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.8 * (1 - grow * 0.5);
+    ctx.drawImage(getGlowSprite(G.glow), pts[0].x - 20, pts[0].y - 20, 40, 40);
+    ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const seg = (a, b, w) => { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
+    // 一道淡淡的地面陰影、深褐寬裂口、裡面窄窄透出的金光、最裡一條白芯：讀起來是「地裂開、裡面在發光」，不是一道閃電
+    for (const [col, w0] of [[G.shade, 15], [G.lip, 9], [G.glow, 3.4], [G.core, 1.2]]) {
+        ctx.strokeStyle = col;
+        for (let j = 0; j < Math.ceil(front); j++) {
+            const f = Math.min(1, front - j), a = pts[j], b = { x: a.x + (pts[j + 1].x - a.x) * f, y: a.y + (pts[j + 1].y - a.y) * f };
+            seg(a, b, Math.max(0.8, w0 * (1 - j / G.segs * 0.65)));
+        }
+        if (front > c.fj + 0.5) for (let j = 0; j < 2; j++) seg(c.fork[j], c.fork[j + 1], Math.max(0.6, w0 * 0.45 * (1 - j * 0.4)));
+    }
+    // 碎石：裂口竄過那一點時蹦起來、落回去
+    for (const r of c.rocks) {
+        const ph = (c.age - r.at * G.grow) / (G.grow + G.hold);
+        if (ph < 0 || ph > 1) continue;
+        const j = Math.min(G.segs - 1, Math.floor(r.at * G.segs)), f = r.at * G.segs - j, a = pts[j], b = pts[j + 1];
+        const x = a.x + (b.x - a.x) * f + r.side * 6 * ph, y = a.y + (b.y - a.y) * f - Math.sin(ph * Math.PI) * 14;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(r.spin + ph * 5);
+        ctx.fillStyle = G.rock; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(-3.5, -1.5); ctx.lineTo(-0.5, -3.5); ctx.lineTo(3.5, -1); ctx.lineTo(2.5, 2.5); ctx.lineTo(-2.5, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = G.rockLight; ctx.beginPath(); ctx.moveTo(-2.5, -1.4); ctx.lineTo(-0.5, -2.6); ctx.lineTo(2, -0.9); ctx.closePath(); ctx.fill();
+        ctx.restore();
+    }
+    ctx.restore();
+}
+
+// ---------- 飛踢（輕功）：殘影散去時朝最近的怪飛踢出腿影 ----------
+function flyKicks(im) {
+    const n = kickCount(), list = nearestMonsters(im.pos, FLY_KICK.reach, n);
+    if (!list.length) return;
+    const dmg = imageDamage() * FLY_KICK.share;
+    for (let i = 0; i < n; i++) {
+        const t = list[i % list.length];
+        monkState().kicks.push({ x: im.pos.x, y: im.pos.y - 6, t, tx: t.pos.x, ty: t.pos.y, a: Math.atan2(t.pos.y - im.pos.y, t.pos.x - im.pos.x), dmg, trail: [] });
+    }
+}
+function updateFlyKicks(dt) {
+    const k = monkState(), F = FLY_KICK;
+    for (let i = k.kicks.length - 1; i >= 0; i--) {
+        const q = k.kicks[i];
+        if (q.t.isAlive) { q.tx = q.t.pos.x; q.ty = q.t.pos.y; }
+        const dx = q.tx - q.x, dy = q.ty - q.y, d = Math.hypot(dx, dy), step = F.speed * dt;
+        q.a = Math.atan2(dy, dx);
+        q.trail.unshift({ x: q.x, y: q.y });
+        if (q.trail.length > F.trail) q.trail.pop();
+        if (d > step + (q.t.isAlive ? q.t.radius : 0)) { q.x += dx / d * step; q.y += dy / d * step; continue; }
+        k.kicks.splice(i, 1);
+        if (q.t.isAlive) q.t.takeDamage(q.dmg);
+        if (inView(q)) gameState.visualEffects.push(new KickImpactEffect({ x: q.tx, y: q.ty }, q.a));
+    }
+}
+// 腿影（同圖示 flyKick）：一條往前蹬直的竹青褲管（深色描邊、上緣一道亮邊）、白色綁腿、往上翹的布鞋、深綠鞋底；
+// 身後一道寬寬的、越來越淡的竹青風（不畫細線：細白線拖在後面會看成針筒）和一團青光
+function drawFlyKick(ctx, q) {
+    const F = FLY_KICK, s = F.size / 24;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < q.trail.length; i++) {
+        const t = q.trail[i], n = q.trail[i - 1] || q, k = 1 - i / F.trail;
+        ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = F.color; ctx.lineWidth = 12 * s * k + 2;
+        ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.6;
+    ctx.drawImage(getGlowSprite(F.color), q.x - 20 * s, q.y - 20 * s, 40 * s, 40 * s);
+    ctx.globalAlpha = 0.95;
+    ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.scale(s, s);
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+    // 褲管：後寬前窄
+    ctx.fillStyle = F.color;
+    ctx.beginPath(); ctx.moveTo(-22, -7); ctx.lineTo(0, -5); ctx.lineTo(0, 5); ctx.lineTo(-22, 8); ctx.quadraticCurveTo(-25.5, 0.5, -22, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = F.light; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-20, -4); ctx.lineTo(-2, -2.8); ctx.stroke();
+    // 綁腿
+    ctx.fillStyle = F.light; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(4.5, -4.5); ctx.lineTo(4.5, 4.5); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(2.2, -4.8); ctx.lineTo(2.2, 4.8); ctx.stroke();
+    // 布鞋：腳背往上翹，鞋底朝前
+    ctx.fillStyle = F.shoe; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(4.5, -4.5); ctx.quadraticCurveTo(7, -11, 12, -10.5); ctx.quadraticCurveTo(14.5, -10, 14.5, -6); ctx.lineTo(14.5, 5); ctx.lineTo(4.5, 4.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = F.deep;
+    ctx.beginPath(); ctx.moveTo(12, -9.5); ctx.lineTo(14.5, -6); ctx.lineTo(14.5, 5); ctx.lineTo(12, 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+}
+// 腿影踢中：一彎往踢的方向張開的白弧（腳背掃過的那一下）和幾點竹青的碎光
+class KickImpactEffect extends TimedEffect {
+    constructor(pos, a) { super(pos, 0.25); this.a = a; spawnParticles(pos.x, pos.y, FLY_KICK.color, 5, 60, 0.3, 2); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, r = 8 + 12 * k;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [col, lw] of [[SHAPE_OUTLINE, 5], [FLY_KICK.light, 2.6]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw * (1 - k * 0.5);
+            ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y, r, this.a - 1.1, this.a + 1.1); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// ---------- 金剛掌（硬功）：身邊有怪時，天上拍下金色巨掌 ----------
+function updateVajraPalms(dt, p) {
+    const k = monkState(), V = VAJRA_PALM;
+    if ((k.palmT -= dt) > 0 || gameState.betweenWaves || !monsterGrid.anyWithin(p.pos, V.near)) return;
+    k.palmT = V.every;
+    const dmg = BULLDOZE.damage * comboMult() * V.mult;
+    for (const s of palmSpots(p.pos, palmCount())) k.palms.push({ x: s.x, y: s.y, age: 0, hit: false, dmg, tilt: (Math.random() - 0.5) * 0.4 });
+}
+// 怪最擠的幾處：拿最近幾隻怪當候選、數各自 r 內有幾隻，從最擠的挑起、彼此隔開 r；挑不出那麼多處就疊在最擠的地方（單挑首領全拍首領）
+function palmSpots(pos, n) {
+    const V = VAJRA_PALM, cands = nearestMonsters(pos, V.reach, V.candidates).map(m => {
+        let c = 0;
+        monsterGrid.forEachTouching(m.pos, V.r, o => { if (o.isAlive) c++; });
+        return { x: m.pos.x, y: m.pos.y, c };
+    });
+    cands.sort((a, b) => b.c - a.c);
+    const out = [];
+    for (const s of cands) if (out.length < n && out.every(o => distanceSq(o, s) > V.r * V.r)) out.push(s);
+    for (let i = 0; out.length < n && cands.length; i++) out.push(cands[i % cands.length]);
+    return out;
+}
+function updatePalmFx(dt) {
+    const k = monkState(), V = VAJRA_PALM;
+    for (let i = k.palms.length - 1; i >= 0; i--) {
+        const pm = k.palms[i];
+        pm.age += dt;
+        if (!pm.hit && pm.age >= V.fall) {
+            pm.hit = true;
+            monsterGrid.forEachTouching(pm, V.r, m => { if (m.isAlive) m.takeDamage(pm.dmg); });
+            if (inView(pm)) { spawnParticles(pm.x, pm.y, V.gold, 8, 90, 0.35, 2.4); addShake(1.2); }
+        }
+        if (pm.age >= V.fall + V.hold + V.fade) k.palms.splice(i, 1);
+    }
+}
+// 金剛掌的樣子：天上落下一隻五指張開、掌心朝下拍的金色巨掌（深色描邊、亮金掌心、深金指縫），地上先出現越來越濃的掌影；
+// 拍下去那一刻地上一圈金色的衝擊環往外擴、掌慢慢淡掉
+function drawVajraPalm(ctx, pm) {
+    const V = VAJRA_PALM, fall = Math.min(1, pm.age / V.fall), after = Math.max(0, pm.age - V.fall), out = Math.min(1, after / (V.hold + V.fade));
+    ctx.save();
+    // 地上的掌影／衝擊環
+    ctx.globalAlpha = pm.hit ? 0.35 * (1 - out) : 0.15 + 0.3 * fall;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath(); ctx.ellipse(pm.x, pm.y, V.r * (0.5 + 0.5 * fall), V.r * 0.42 * (0.5 + 0.5 * fall), 0, 0, Math.PI * 2); ctx.fill();
+    if (pm.hit) {
+        const rr = V.r * (0.8 + out * 0.7);
+        ctx.globalAlpha = 1 - out;
+        for (const [col, lw] of [[SHAPE_OUTLINE, 6], [V.gold, 3.4], [V.goldLight, 1.2]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw * (1 - out * 0.6);
+            ctx.beginPath(); ctx.ellipse(pm.x, pm.y, rr, rr * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+    }
+    // 掌：落下時從 height 高處往下，拍下後停一下再淡掉
+    const y = pm.y - V.height * (1 - fall) * (1 - fall) - V.size * 0.55, a = pm.hit ? 1 - Math.max(0, (after - V.hold) / V.fade) : Math.min(1, fall * 2.5);
+    ctx.globalAlpha = Math.max(0, a) * 0.55;
+    ctx.drawImage(getGlowSprite(V.gold), pm.x - V.size * 1.1, y - V.size * 1.1, V.size * 2.2, V.size * 2.2);
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.translate(pm.x, y); ctx.rotate(pm.tilt);
+    const s = V.size / 30 * (pm.hit ? 1 + 0.08 * (1 - out) : 1);
+    ctx.scale(s, pm.hit ? s * (1 - 0.12 * (1 - out)) : s);
+    drawPalmShape(ctx);
+    ctx.restore();
+}
+// 一隻張開的手掌（掌心朝外、指頭朝上），原點在掌心中間，約 30 寬
+function drawPalmShape(ctx) {
+    const V = VAJRA_PALM;
+    ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2.2;
+    // 四根指頭（中指最長）：圓頭的長條
+    const fingers = [[-9, 13], [-3, 16], [3, 15], [9, 12]];
+    for (const [fx, len] of fingers) {
+        ctx.fillStyle = V.gold;
+        ctx.beginPath(); ctx.moveTo(fx - 2.8, 0); ctx.lineTo(fx - 2.8, -len); ctx.arc(fx, -len, 2.8, Math.PI, 0); ctx.lineTo(fx + 2.8, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+    }
+    // 大拇指：往左下斜出去
+    ctx.beginPath(); ctx.moveTo(-10, 4); ctx.lineTo(-16, -3); ctx.arc(-14, -5.5, 3, Math.PI * 1.1, Math.PI * 0.05, false); ctx.lineTo(-6, 0); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // 掌心
+    ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(12, -2); ctx.quadraticCurveTo(13, 9, 8, 13); ctx.lineTo(-8, 13); ctx.quadraticCurveTo(-13, 9, -12, -2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = V.goldLight;
+    ctx.beginPath(); ctx.ellipse(-2, 4, 6, 4.5, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = V.goldDeep; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-8, 7); ctx.quadraticCurveTo(0, 10, 7, 5); ctx.stroke();
+    for (const fx of [-6, 0, 6]) { ctx.beginPath(); ctx.moveTo(fx, -2); ctx.lineTo(fx, -6); ctx.stroke(); }
+}
+
+// ---------- 氣珠（氣功）：蓄氣時凝出氣珠繞身，放波時一起射出 ----------
+function heldPearlPos(p, i, n) {
+    const P = QI_PEARL, a = worldTime * P.spin + i / n * Math.PI * 2;
+    return { x: p.pos.x + Math.cos(a) * P.orbit, y: p.pos.y - 6 + Math.sin(a) * P.orbit * 0.5 };
+}
+function shootPearls(p) {
+    const n = pearlsHeld();
+    if (!n) return;
+    const list = nearestMonsters(p.pos, QI_PEARL.reach, n);
+    if (!list.length) return;
+    const dmg = qiDamage() * QI_PEARL.share;
+    for (let i = 0; i < n; i++) {
+        const t = list[i % list.length], at = heldPearlPos(p, i, n);
+        monkState().pearls.push({ x: at.x, y: at.y, t, tx: t.pos.x, ty: t.pos.y, dmg, trail: [] });
+    }
+}
+function updatePearls(dt) {
+    const k = monkState(), P = QI_PEARL;
+    for (let i = k.pearls.length - 1; i >= 0; i--) {
+        const q = k.pearls[i];
+        if (q.t.isAlive) { q.tx = q.t.pos.x; q.ty = q.t.pos.y; }
+        const dx = q.tx - q.x, dy = q.ty - q.y, d = Math.hypot(dx, dy), step = P.speed * dt;
+        q.trail.unshift({ x: q.x, y: q.y });
+        if (q.trail.length > P.trail) q.trail.pop();
+        if (d > step + (q.t.isAlive ? q.t.radius * 0.5 : 0)) { q.x += dx / d * step; q.y += dy / d * step; continue; }
+        k.pearls.splice(i, 1);
+        monsterGrid.forEachTouching({ x: q.tx, y: q.ty }, P.r, m => { if (m.isAlive) m.takeDamage(q.dmg); });
+        if (inView(q)) gameState.visualEffects.push(new PearlBurstEffect({ x: q.tx, y: q.ty }));
+    }
+}
+// 氣珠：一顆珍珠白的珠子（深色描邊、淡青的珠光、左上一點白亮），裡面一道青色的雲紋，外面一團青光；飛的時候拖一條漸細的青色尾巴
+function drawPearl(ctx, x, y, trail) {
+    const P = QI_PEARL, r = P.size;
+    ctx.save();
+    if (trail) {
+        ctx.lineCap = 'round';
+        trail.forEach((t, i) => {
+            const n = trail[i - 1] || { x, y };
+            ctx.globalAlpha = 0.7 * (1 - i / P.trail); ctx.strokeStyle = QI_COLOR; ctx.lineWidth = r * 1.4 * (1 - i / P.trail) + 1;
+            ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+        });
+    }
+    ctx.globalAlpha = 0.75;
+    ctx.drawImage(getGlowSprite(QI_COLOR), x - r * 3, y - r * 3, r * 6, r * 6);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = QI_LIGHT; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = QI_MID; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(x + r * 0.1, y + r * 0.1, r * 0.5, 0.3, Math.PI * 1.4); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.4, r * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+// 蓄氣時繞著身子轉的氣珠：轉到身後的那幾顆淡一點
+function drawHeldPearls(ctx, p) {
+    const n = pearlsHeld();
+    for (let i = 0; i < n; i++) {
+        const at = heldPearlPos(p, i, n), behind = at.y < p.pos.y - 6;
+        ctx.save(); ctx.globalAlpha = behind ? 0.55 : 1;
+        drawPearl(ctx, at.x, at.y, null);
+        ctx.restore();
+    }
+}
+// 氣珠打中：一圈青白的氣往外散（兩道雲紋捲開）、一團青光
+class PearlBurstEffect extends TimedEffect {
+    constructor(pos) { super(pos, 0.3); spawnParticles(pos.x, pos.y, QI_LIGHT, 5, 70, 0.3, 2); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, r = QI_PEARL.r * (0.4 + 0.6 * k), { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 0.6 * (1 - k);
+        ctx.drawImage(getGlowSprite(QI_COLOR), x - r, y - r, r * 2, r * 2);
+        ctx.globalAlpha = 1 - k;
+        for (const [col, lw] of [[SHAPE_OUTLINE, 4.4], [QI_LIGHT, 2]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw * (1 - k * 0.5);
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
 }
 
 // ---------- 入定：不動、沒被打一陣子，而且身邊沒有怪 ----------
@@ -538,6 +871,7 @@ function fistHit(f) {
         monsterGrid.forEachTouching(m.pos, r, o => { if (o.isAlive) o.takeDamage(f.dmg * HEAVY_FIST.share); });
         gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
+    if (f.kind === 'hero' && bl('groundCrack') && ++monkState().crackN % GROUND_CRACK.every === 0) groundCrack(m, f.dmg);
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;
     if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), LAUNCH.speed, f.dmg * LAUNCH.impactShare, null, f.kind === 'hero');
 }
@@ -654,6 +988,7 @@ function updateImages(dt, p) {
             im.isAlive = false;
             k.images.splice(i, 1);
             if (bl('imageDash')) k.dashes.push({ x: im.pos.x, y: im.pos.y, face: im.face, travel: 0, hit: new Set(), trail: [] });
+            if (bl('flyKick')) flyKicks(im);
             if (bl('imageZen')) {
                 healHero(p.maxHealth * blessVal('imageZen') * (1 + classMeta('zenHeal')));
                 if (inView(im.pos)) gameState.visualEffects.push(new ImageZenEffect(im, p));
@@ -1032,6 +1367,7 @@ function updateCharge(dt, p, moving) {
 function releaseQi(p) {
     const k = monkState(), c = k.charge, dir = qiAimDir(p) || k.moveDir;
     fireQi(p, dir.x, dir.y, 1 + c * QI.widthPerCharge, 1 + c);
+    if (bl('qiPearl')) shootPearls(p);
     if (bl('qiBreath')) runBreath(p, c);
     gameState.visualEffects.push(new QiReleaseEffect(p.pos, Math.atan2(dir.y, dir.x), c));
     addShake(2 + c * 1.5);
@@ -1869,6 +2205,7 @@ function drawMonkGround(ctx) {
         drawDharmaWheel(ctx, k.arhatPos, MONK.arhats.radius, Math.min(1, k.arhatT * 2));
     }
     for (const wl of k.walls) drawQiWall(ctx, wl);
+    for (const c of k.cracks) drawCrack(ctx, c);
     // 燕子三抄：殘影化成一道竹青色的風衝回來，後面拖著越來越淡的身影
     for (const d of k.dashes) {
         const w = dashWidth();
@@ -2334,6 +2671,10 @@ function drawMonkWorld(ctx) {
     if (p && p.isAlive && bl('bulldoze') && k.moving) drawBullHead(ctx, k, p);
     for (const d of k.dragons) drawDragon(ctx, d);
     for (const f of k.fists) if (inView(f)) drawFist(ctx, f);
+    for (const q of k.kicks) if (inView(q)) drawFlyKick(ctx, q);
+    for (const q of k.pearls) if (inView(q)) drawPearl(ctx, q.x, q.y, q.trail);
+    if (p && p.isAlive && bl('qiPearl') && k.charge > 0) drawHeldPearls(ctx, p);
+    for (const pm of k.palms) if (inView(pm)) drawVajraPalm(ctx, pm);
     // 十八羅漢：圍成一圈，每一輪一起往圈裡出拳（往中間探一下）
     if (k.arhatT > 0 && images.arhat) {
         const A = MONK.arhats, img = images.arhat, w = 26, h = w * img.naturalHeight / img.naturalWidth;
