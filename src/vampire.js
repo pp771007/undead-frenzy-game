@@ -24,7 +24,10 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, SWARM_REFILL, UNIT_TYPES, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp, summonCap, unitStacks } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, secText, stepUp, summonCap, timesText, unitStacks } from './blessings.js';
+// 卡面不寫小數：饗宴（每隻回 0.4%）寫成「每打倒 KIN_FEAST_TEXT_KILLS 隻回幾 %」，長夜（每隻晚 0.15 秒）寫成「每打倒 LONG_NIGHT_TEXT_KILLS 隻晚幾秒」
+const KIN_FEAST_TEXT_KILLS = 5;
+const LONG_NIGHT_TEXT_KILLS = 20;
 import { META_SUMMON_HP, classMeta, heroHpScale, heroStrike, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -217,34 +220,34 @@ Object.assign(SCHOOLS, {
     night: { name: '月夜', icon: 'moon', color: '#B39DDB', rareFx: [{ name: '永生', desc: '每局可以從棺木復活一次' }] },
 });
 Object.assign(BLESSINGS, {
-    bmMark: { school: 'bloodmagic', name: '血印', max: 6, per: 0.5, desc: b => bl('bmMark') ? `血印炸開的傷害再多血爆的 ${pct(b.per)}` : `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(b.per)} 的傷害）`,
-        totalDesc: () => `血爆打中的怪留下血印，被飛刃打中時炸開（血爆 ${pct(blessVal('bmMark'))} 的傷害）` },
+    bmMark: { school: 'bloodmagic', name: '血印', max: 6, per: 0.5, desc: () => bl('bmMark') ? '血印炸得更痛' : '血爆打中的怪留下血印，被飛刃打中時炸開',
+        totalDesc: () => '血爆打中的怪留下血印，被飛刃打中時炸開' },
     bmLeech: { school: 'bloodmagic', name: '回流', max: 6, per: 0.05, desc: b => `血爆傷害的 ${pct(b.per)} 回到你身上` },
     bmDebt: { school: 'bloodmagic', name: '血債', max: 6, per: BLOOD_DEBT.per,
         desc: b => bl('bmDebt') ? `每掉 1% 血多扣 ${b.per}` : `血爆打中的怪背上血債，你每掉 1% 血，牠們平分扣 ${b.per}`,
         totalDesc: () => `你每掉 1% 血，背血債的怪平分扣 ${blessVal('bmDebt')}` },
     bmPool: { school: 'bloodmagic', name: '血沼', max: 6, per: BLOOD_POOL.per,
-        desc: b => bl('bmPool') ? `血沼多留 ${b.per} 秒` : `血爆在腳下留一灘血沼 ${BLOOD_POOL.time} 秒，踩在上面的怪每秒受血爆 ${pct(BLOOD_POOL.share / BLOOD_POOL.tick)} 的傷害`,
-        totalDesc: () => `血爆在腳下留一灘血沼 ${bloodPoolTime()} 秒` },
+        desc: b => bl('bmPool') ? `血沼多留${secText(b.per)}` : `血爆在腳下留一灘血沼${secText(BLOOD_POOL.time)}，踩在上面的怪一直受傷`,
+        totalDesc: () => `血爆在腳下留一灘血沼${secText(bloodPoolTime())}` },
     bmSurge: { school: 'bloodmagic', name: '血湧', max: 6, per: 0.1, desc: b => `被打到時 ${pct(b.per)} 機率立刻血爆一次（不花血）` },
-    bmEcho: { school: 'bloodmagic', name: '血影', max: 6, per: 1, desc: b => bl('bmEcho') ? `血影多炸 ${b.per} 次` : `血爆後原地留下血影，再炸 ${b.per} 次（${pct(BLOOD_ECHO.share)} 傷害）`,
-        totalDesc: () => `血爆後原地留下血影，再炸 ${bl('bmEcho')} 次（${pct(BLOOD_ECHO.share)} 傷害）` },
+    bmEcho: { school: 'bloodmagic', name: '血影', max: 6, per: 1, desc: b => bl('bmEcho') ? `血影多炸 ${b.per} 次` : `血爆後原地留下血影，再炸 ${b.per} 次`,
+        totalDesc: () => `血爆後原地留下血影，再炸 ${bl('bmEcho')} 次` },
     bmSplash: { school: 'bloodmagic', name: '血濺', max: 6, per: BLOOD_SPLASH.countPer,
-        desc: b => bl('bmSplash') ? `多濺 ${b.per} 顆血珠` : `血爆時濺出 ${BLOOD_SPLASH.count} 顆血珠，落在外圈的怪身上炸開（血爆 ${pct(BLOOD_SPLASH.share)}）`,
-        totalDesc: () => `血爆時濺出 ${splashCount()} 顆血珠落到外圈的怪身上，各炸一小圈（血爆 ${pct(BLOOD_SPLASH.share)} 的傷害）` },
+        desc: b => bl('bmSplash') ? `多濺 ${b.per} 顆血珠` : `血爆時濺出 ${BLOOD_SPLASH.count} 顆血珠，落在外圈的怪身上炸開`,
+        totalDesc: () => `血爆時濺出 ${splashCount()} 顆血珠，落在外圈的怪身上炸開` },
     kinPlague: { school: 'kin', name: '血疫', max: 6, per: KIN_PLAGUE.per, desc: b => bl('kinPlague') ? `血疫站起來的怪多撐 ${b.per} 秒` : `眷屬打倒的怪站起來幫你打 ${KIN_PLAGUE.time} 秒（不佔上限）`,
         totalDesc: () => `眷屬打倒的怪站起來幫你打 ${kinPlagueTime()} 秒（不佔上限）` },
-    kinFeast: { school: 'kin', name: '饗宴', max: 6, per: KIN_FEAST, desc: b => `眷屬每打倒一隻怪，你回 ${(b.per * 100).toFixed(1)}% 血` },
+    kinFeast: { school: 'kin', name: '饗宴', max: 6, per: KIN_FEAST, desc: b => `眷屬每打倒 ${KIN_FEAST_TEXT_KILLS} 隻怪，你回 ${pct(b.per * KIN_FEAST_TEXT_KILLS)} 血` },
     kinThirst: { school: 'kin', name: '嗜血', max: 6, per: KIN_THIRST, desc: b => `眷屬打倒怪時自己回 ${pct(b.per)} 血` },
-    kinBurst: { school: 'kin', name: '殉主', max: 6, per: KIN_BURST.mult, desc: b => bl('kinBurst') ? `殉主的爆炸再 +${b.per} 倍` : `眷屬倒下時炸開，傷害是牠攻擊的 ${b.per} 倍`,
-        totalDesc: () => `眷屬倒下時炸開，傷害是牠攻擊的 ${blessVal('kinBurst')} 倍` },
+    kinBurst: { school: 'kin', name: '殉主', max: 6, per: KIN_BURST.mult, desc: () => bl('kinBurst') ? '殉主炸得更痛' : '眷屬倒下時炸開，炸傷身邊的怪',
+        totalDesc: () => '眷屬倒下時炸開，炸傷身邊的怪' },
     vwPack: { school: 'kin', name: '狼伴', max: 6, per: 1, desc: b => `每段怪海開始時多 ${b.per} 隻狼加入眷屬` },
     kinPounce: { school: 'kin', name: '撲殺', max: 6, per: KIN_POUNCE.everyStep,
-        desc: b => bl('kinPounce') ? `撲殺快 ${b.per} 秒` : `眷屬每 ${KIN_POUNCE.every} 秒撲向附近的怪，落地撕開一圈`,
-        totalDesc: () => `眷屬每 ${kinPounceEvery().toFixed(1)} 秒撲向附近的怪，落地撕開一圈` },
+        desc: () => bl('kinPounce') ? '撲殺更頻繁' : `眷屬每 ${KIN_POUNCE.every} 秒撲向附近的怪，落地撕開一圈`,
+        totalDesc: () => '眷屬不時撲向附近的怪，落地撕開一圈' },
     kinChain: { school: 'kin', name: '血鏈', max: 6, per: KIN_CHAIN.linksPer,
-        desc: b => bl('kinChain') ? `每隻眷屬多牽 ${b.per} 條血線` : `眷屬跟最近的眷屬牽起血線，每 ${KIN_CHAIN.tick} 秒割傷碰到線的怪`,
-        totalDesc: () => `每隻眷屬跟最近的 ${chainLinks()} 隻眷屬牽起血線，每 ${KIN_CHAIN.tick} 秒割傷碰到線的怪` },
+        desc: b => bl('kinChain') ? `每隻眷屬多牽 ${b.per} 條血線` : `眷屬跟最近的眷屬牽起血線，每秒割 ${Math.round(1 / KIN_CHAIN.tick)} 下碰到線的怪`,
+        totalDesc: () => `每隻眷屬跟最近的 ${chainLinks()} 隻眷屬牽起血線，每秒割 ${Math.round(1 / KIN_CHAIN.tick)} 下碰到線的怪` },
     batDive: { school: 'bats', name: '俯衝', max: 6, per: BAT_DIVE.per, desc: b => bl('batDive') ? `俯衝要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_DIVE.every} 口俯衝一次，翅膀割傷一路上的怪`,
         totalDesc: () => `蝙蝠每咬 ${batDiveEvery()} 口俯衝一次，翅膀割傷一路上的怪` },
     batDrain: { school: 'bats', name: '血線', max: 6, per: 0.1, desc: b => `蝙蝠咬到的傷害多 ${pct(b.per)} 順著血線回給你` },
@@ -254,24 +257,24 @@ Object.assign(BLESSINGS, {
         desc: b => bl('batSonic') ? `尖叫要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_SONIC.every} 口尖叫一聲，震傷身邊的怪`,
         totalDesc: () => `蝙蝠每咬 ${batSonicEvery()} 口尖叫一聲，身邊的怪各挨一口` },
     batMist: { school: 'bats', name: '血霧', max: 6, per: BAT_MIST.per,
-        desc: b => bl('batMist') ? `血霧多留 ${b.per} 秒` : `蝙蝠倒下時化成一團血霧 ${BAT_MIST.time} 秒，霧裡的怪慢 ${pct(BAT_MIST.slow)}`,
-        totalDesc: () => `蝙蝠倒下時化成一團血霧 ${batMistTime()} 秒` },
+        desc: () => bl('batMist') ? '血霧留得更久' : `蝙蝠倒下時化成一團血霧${secText(BAT_MIST.time)}，霧裡的怪慢 ${pct(BAT_MIST.slow)}`,
+        totalDesc: () => `蝙蝠倒下時化成一團血霧，霧裡的怪慢 ${pct(BAT_MIST.slow)}` },
     batBleed: { school: 'bats', name: '放血', max: 6, per: BAT_BLEED.per,
         desc: b => bl('batBleed') ? `流血多留 ${b.per} 秒` : `蝙蝠咬過的怪流血 ${BAT_BLEED.time} 秒，咬幾口疊幾層`,
         totalDesc: () => `蝙蝠咬過的怪流血 ${batBleedTime()} 秒，咬幾口疊幾層` },
     batLeap: { school: 'bats', name: '連咬', max: 6, per: BAT_LEAP.countPer,
         desc: b => bl('batLeap') ? `多跳 ${b.per} 下` : `蝙蝠每咬 ${BAT_LEAP.every} 口，就在附近的怪之間連跳 ${BAT_LEAP.count} 下、一下咬一口`,
         totalDesc: () => `蝙蝠每咬 ${BAT_LEAP.every} 口，就在附近的怪之間連跳 ${leapCount()} 下、一下咬一口` },
-    vwBite: { school: 'night', name: '撕咬', max: 6, per: VW_BITE_MORE, desc: () => bl('vwBite') ? `撕咬多咬 ${VW_BITE_MORE} 隻` : `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${VW_BITE_FIRST} 隻怪，吸回傷害的 ${pct(VW_BITE_LEECH)}`,
-        totalDesc: () => `你每 ${VW_BITE_EVERY} 秒咬貼身的 ${biteCount()} 隻怪` },
+    vwBite: { school: 'night', name: '撕咬', max: 6, per: VW_BITE_MORE, desc: () => bl('vwBite') ? `撕咬多咬 ${VW_BITE_MORE} 隻` : `你一直咬貼身的 ${VW_BITE_FIRST} 隻怪，吸回傷害的 ${pct(VW_BITE_LEECH)}`,
+        totalDesc: () => `你一直咬貼身的 ${biteCount()} 隻怪` },
     // 夜之軀：沒有它時點滿專心月夜 2/8，後期一波掉好幾條血條、補不回來（4 張 ×8% 左右時 6/8）。拿滿 6 張 60%
     nightGuard: { school: 'night', name: '夜之軀', max: 6, per: 0.1, desc: b => bl('nightGuard') ? `入夜後受傷再 -${pct(b.per)}` : `入夜後你受的傷 -${pct(b.per)}`,
         totalDesc: () => `入夜後你受的傷 -${pct(blessVal('nightGuard'))}` },
-    longNight: { school: 'night', name: '長夜', max: 6, per: 0.15, desc: b => bl('longNight') ? `每打倒一隻怪天亮再晚 ${b.per} 秒` : `入夜後你每親手打倒一隻怪，天亮晚 ${b.per} 秒`,
-        totalDesc: () => `入夜後你每親手打倒一隻怪，天亮晚 ${blessVal('longNight').toFixed(2)} 秒` },
+    longNight: { school: 'night', name: '長夜', max: 6, per: 0.15, desc: b => bl('longNight') ? `每打倒 ${LONG_NIGHT_TEXT_KILLS} 隻怪，天亮再晚${secText(b.per * LONG_NIGHT_TEXT_KILLS)}` : `入夜後你每親手打倒 ${LONG_NIGHT_TEXT_KILLS} 隻怪，天亮晚${secText(b.per * LONG_NIGHT_TEXT_KILLS)}`,
+        totalDesc: () => `入夜後你每親手打倒 ${LONG_NIGHT_TEXT_KILLS} 隻怪，天亮晚${secText(blessVal('longNight') * LONG_NIGHT_TEXT_KILLS)}` },
     nightHowl: { school: 'night', name: '狼嚎', max: 6, per: NIGHT_HOWL.everyStep,
-        desc: b => bl('nightHowl') ? `狼嚎快 ${b.per} 秒` : `入夜後每 ${NIGHT_HOWL.every} 秒嚎一聲，在怪之間連跳 ${NIGHT_HOWL.jumps} 下`,
-        totalDesc: () => `入夜後每 ${nightHowlEvery()} 秒嚎一聲，連跳 ${NIGHT_HOWL.jumps} 下，夜裡每下 ${Math.round(NIGHT_HOWL.damage * VAMPIRE.nightMult)}` },
+        desc: b => bl('nightHowl') ? `狼嚎快${secText(b.per)}` : `入夜後每${secText(NIGHT_HOWL.every)}嚎一聲，在怪之間連跳 ${NIGHT_HOWL.jumps} 下`,
+        totalDesc: () => `入夜後每${secText(nightHowlEvery())}嚎一聲，在怪之間連跳 ${NIGHT_HOWL.jumps} 下` },
     // 月引：前 5 張每張 -8%（20 → 12 秒，血月 10 秒），第 6 張只多 5%（20 → 11 秒）：冷卻縮到 10 秒就是血月永遠不停
     moonCall: { school: 'night', name: '月引', max: 6, per: 0.08, steps: [0.08, 0.16, 0.24, 0.32, 0.4, 0.45], desc: () => `血月冷卻 -${pct(stepUp('moonCall'))}`,
         totalDesc: () => `血月冷卻 -${pct(blessVal('moonCall'))}` },
@@ -279,8 +282,8 @@ Object.assign(BLESSINGS, {
         desc: b => bl('nightShade') ? `影子多咬 ${b.per} 隻` : `入夜後每 ${NIGHT_SHADE.every} 秒，你的影子撲咬附近 ${b.per} 隻怪`,
         totalDesc: () => `入夜後每 ${NIGHT_SHADE.every} 秒，你的影子撲咬附近 ${bl('nightShade')} 隻怪` },
     nightClaw: { school: 'night', name: '裂爪', max: 6, per: NIGHT_CLAW.countPer,
-        desc: b => bl('nightClaw') ? `多撕 ${b.per} 道影爪` : `撕咬時撕出一道影爪，劃傷後面整排怪（撕咬 ${pct(NIGHT_CLAW.share)}）`,
-        totalDesc: () => `撕咬時往外撕出 ${clawCount()} 道影爪，劃傷後面整排的怪（撕咬 ${pct(NIGHT_CLAW.share)} 的傷害）` },
+        desc: b => bl('nightClaw') ? `多撕 ${b.per} 道影爪` : '撕咬時撕出一道影爪，劃傷後面整排怪',
+        totalDesc: () => `撕咬時往外撕出 ${clawCount()} 道影爪，劃傷後面整排的怪` },
     dracula: { school: 'kin', name: '德古拉', legendary: true, max: 1, per: 0.5, desc: () => '打倒的首領會站起來成為你的眷屬' },
     undyingThrall: { school: 'kin', name: '不滅眷屬', legendary: true, max: 1, per: UNDYING_THRALL_CHANCE, desc: b => `眷屬倒下時，${pct(b.per)} 機率再站起來一次` },
     countess: { school: 'bloodmagic', name: '血伯爵夫人', legendary: true, max: 1, per: 0.2, desc: b => `補到滿血以上的部分，${pct(b.per)} 變成最大血量` },
@@ -291,10 +294,10 @@ Object.assign(BLESSINGS, {
     // 分裂：蝙蝠越咬越多，卡上的上限管不住牠們（傳說的破格）
     batSplit: { school: 'bats', name: '分裂', legendary: true, max: 1, per: BAT_SPLIT.every, desc: b => `蝙蝠每咬 ${b.per} 口分裂出一隻小蝙蝠（活 ${BAT_SPLIT.life} 秒，不佔上限）` },
     // 月狼：夜裡從遠程換成近戰，月夜「天黑就是你的」推到底
-    moonWolf: { school: 'night', name: '月狼', legendary: true, max: 1, per: MOONWOLF_LEECH, desc: b => `入夜時飛刃換成扇形爪擊，吸血 ×${b.per}、移速 +${pct(MOONWOLF_SPEED - 1)}` },
+    moonWolf: { school: 'night', name: '月狼', legendary: true, max: 1, per: MOONWOLF_LEECH, desc: b => `入夜時飛刃換成扇形爪擊，吸血${timesText(b.per)}、移速 +${pct(MOONWOLF_SPEED - 1)}` },
     // ---- 雙流派傳說 ----
-    bloodRite: { school: DUO_SCHOOL, duo: ['bloodmagic', 'kin'], name: '血祭', legendary: true, max: 1, per: BLOOD_RITE.share, desc: b => `你血爆時，每隻眷屬也花自己的血炸一圈（${pct(b.per)} 傷害）` },
-    batTide: { school: DUO_SCHOOL, duo: ['bats', 'night'], name: '蝠潮', legendary: true, max: 1, per: BAT_TIDE.mult, desc: b => `入夜後蝙蝠的上限 ×${b.per}，天亮時多的飛走` },
+    bloodRite: { school: DUO_SCHOOL, duo: ['bloodmagic', 'kin'], name: '血祭', legendary: true, max: 1, per: BLOOD_RITE.share, desc: () => '你血爆時，每隻眷屬也花自己的血炸一圈' },
+    batTide: { school: DUO_SCHOOL, duo: ['bats', 'night'], name: '蝠潮', legendary: true, max: 1, per: BAT_TIDE.mult, desc: b => `入夜後蝙蝠的上限${timesText(b.per)}，天亮時多的飛走` },
     wolfEmbrace: { school: DUO_SCHOOL, duo: ['night', 'kin'], name: '狼群初擁', legendary: true, max: 1, per: 1, desc: () => '入夜時，你親手打倒的怪一定轉化成眷屬' },
 });
 function bloodPoolTime() { return BLOOD_POOL.time + BLOOD_POOL.per * Math.max(0, bl('bmPool') - 1); }
@@ -337,14 +340,14 @@ CLASSES.vampire = {
     // 血月是月夜派的招式卡；血爆是血魔法的招式卡（見 buildSkillBlessings）
     cards: ['Thrall', 'BloodBat'], schools: ['bloodmagic', 'kin', 'bats', 'night', 'soul'], ultSchool: 'night',
     schoolLearn: {
-        bloodmagic: { name: '血爆', icon: 'bloodBurst', text: `每 ${BLOOD_BURST.interval} 秒花 ${pct(BLOOD_BURST.hpCost)} 的血炸開身邊，中間掉的血越多越痛` },
+        bloodmagic: { name: '血爆', icon: 'bloodBurst', text: `每${secText(BLOOD_BURST.interval)}花 ${pct(BLOOD_BURST.hpCost)} 的血炸開身邊，中間掉的血越多越痛` },
     },
     metaUpgrades: {
         summonHp: META_SUMMON_HP,
         kinRate: { icon: 'kinRate', name: '轉化機率', max: 4, per: 0.02, costBase: 35, desc: m => `轉化機率 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
         sunWard: { icon: 'sunWard', name: '白天曬傷', max: 4, per: 0.12, costBase: 25, desc: m => `白天曬傷 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
     },
-    hero: { imageName: 'vampire', baseHealth: VAMPIRE.baseHealth, moveSpeed: VAMPIRE.moveSpeed, mightPer: 1.6 },
+    hero: { imageName: 'vampire', baseHealth: VAMPIRE.baseHealth, moveSpeed: VAMPIRE.moveSpeed, mightPer: 1.6, strikeBase: VAMPIRE.blade.damage },
     currency: { icon: 'blood', glow: [124, 77, 255] },
     attack: (p, dt) => vampAttack(p, dt),
     update: (dt) => vampUpdate(dt),
@@ -447,7 +450,7 @@ CLASSES.vampire = {
         ],
     },
     ultimate: {
-        name: '血月', icon: 'bloodmoon', hint: '血月降臨：立刻入夜、全軍狂暴、吸血三倍、你的傷害 ×3',
+        name: '血月', icon: 'bloodmoon', hint: '血月降臨：立刻入夜、全軍狂暴、吸血三倍、你的傷害三倍',
         use: () => useBloodMoon(),
     },
 };

@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, compoundTotal, hasUlt, isClassSchool, noSchoolLearned, refreshRareTiers, schoolLearned, schoolSkillPending, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, blessTotalText, hasUlt, isClassSchool, noSchoolLearned, refreshRareTiers, schoolLearned, schoolSkillPending, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -253,11 +253,7 @@ function closeDraft() {
 }
 
 // 暫停選單：每個祝福疊了幾層、加起來的實際效果
-function blessTotalDesc(id) {
-    const B = BLESSINGS[id], lv = bl(id);
-    const cdPer = B.compound ? 1 - (1 - (B.cdPer || 0)) ** lv : (B.cdPer || 0) * lv;
-    return (B.totalDesc || B.desc)({ ...B, per: compoundTotal(B, lv), cdPer });
-}
+function blessTotalDesc(id) { return blessTotalText(id, bl(id)); }
 export function renderBlessingDetail(container) {
     const ids = Object.keys(BLESSINGS).filter(id => bl(id) > 0);
     container.innerHTML = ids.length === 0 ? '<span class="empty-note">還沒有祝福</span>' : ids.map(id => {

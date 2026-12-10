@@ -19,7 +19,10 @@ import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, secText, stepUp } from './blessings.js';
+// 卡面不寫小數：步步生蓮（每朵回 0.1%）寫成「每 LOTUS_TEXT_COUNT 朵回幾 %」，聚氣（每縷 0.15 秒）寫成「每 QI_GATHER_TEXT_COUNT 縷蓄幾秒」
+const LOTUS_TEXT_COUNT = 10;
+const QI_GATHER_TEXT_COUNT = 10;
 import { classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake, drawOutlinedText } from './canvas-text.js';
@@ -208,8 +211,8 @@ const FLOW = { time: 3, bonus: 1, decay: 4 };
 const FLOW_STREAKS = [-0.22, 0.02, 0.26], FLOW_LEN = 56, FLOW_WIDTH = 3.2, FLOW_SAMPLES = 8, FLOW_COLOR = '#F1F8E9', FLOW_EDGE = '#33691E';
 Object.assign(BLESSINGS, {
     // ---- 外功：找角度，把怪往怪堆裡打 ----
-    heavyFist: { school: 'external', name: '崩拳', max: 7, per: HEAVY_FIST.radiusPer, desc: b => bl('heavyFist') ? `拳影震開的範圍 +${b.per}，拳影變大` : `拳影打中時震開一圈，圈裡的怪再挨一下（${pct(HEAVY_FIST.share)} 傷害）`,
-        totalDesc: () => `拳影打中時震開半徑 ${heavyFistRadius()} 的一圈` },
+    heavyFist: { school: 'external', name: '崩拳', max: 7, per: HEAVY_FIST.radiusPer, desc: () => bl('heavyFist') ? '拳影震開的範圍再大一圈，拳影變大' : '拳影打中時震開一圈，圈裡的怪再挨一下',
+        totalDesc: () => '拳影打中時震開一圈，圈裡的怪再挨一下' },
     flurry: { school: 'external', name: '連珠拳', max: 5, steps: [2, 4, 6, 8, 10], desc: () => `每次多打出 ${stepUp('flurry')} 記拳影，先打不同的怪` },
     // 餘勁：打倒一隻、拳勁接著打下一隻（外功＝把怪打進怪堆，越打越順）
     fistCarry: { school: 'external', name: '餘勁', max: 7, per: FIST_CARRY.per, desc: b => bl('fistCarry') ? `餘勁多傳 ${b.per} 隻` : `拳影打倒一隻怪不散，飛向下一隻（傳 ${b.per} 隻）`,
@@ -219,42 +222,42 @@ Object.assign(BLESSINGS, {
     sutra: { school: 'external', name: '易筋經', max: 5, per: SUTRA.heal, desc: b => bl('sutra') ? `每次多回 ${pct(b.per)} 血` : `拳每打中 ${SUTRA.every} 下運一次易筋經，回 ${pct(b.per)} 血`,
         totalDesc: () => `拳每打中 ${SUTRA.every} 下回 ${pct(blessVal('sutra'))} 血` },
     // 流星：打飛的怪變成流星砸進怪堆（外功＝把怪往怪堆裡打）
-    meteor: { school: 'external', name: '流星', max: 6, per: METEOR.radiusPer, desc: b => bl('meteor') ? `砸出的範圍 +${b.per}` : '打飛的怪落地時砸出一圈衝擊',
-        totalDesc: () => `打飛的怪落地時砸出半徑 ${meteorRadius()} 的衝擊` },
+    meteor: { school: 'external', name: '流星', max: 6, per: METEOR.radiusPer, desc: () => bl('meteor') ? '砸出的範圍再大一圈' : '打飛的怪落地時砸出一圈衝擊',
+        totalDesc: () => '打飛的怪落地時砸出一圈衝擊' },
     groundCrack: { school: 'external', name: '裂地', max: 6, per: GROUND_CRACK.countPer, desc: b => bl('groundCrack') ? `多裂 ${b.per} 道地縫` : `拳影每打中 ${GROUND_CRACK.every} 下，被打的怪腳下裂出一道地縫往外竄`,
         totalDesc: () => `拳影每打中 ${GROUND_CRACK.every} 下，裂出 ${crackCount()} 道地縫` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
     moreImages: { school: 'lightfoot', name: '幻影', max: 7, steps: MORE_IMAGES_STEPS, desc: () => `殘影留得更密（間距 -${pct(stepUp('moreImages'))}）`,
         totalDesc: () => `殘影間距 ${Math.round(imageGap())}` },
-    imageZen: { school: 'lightfoot', name: '步步生蓮', max: 5, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，替你回 ${pct(b.per)} 血` },
-    imageDash: { school: 'lightfoot', name: '燕子三抄', max: 5, per: IMAGE_DASH.widthPer, desc: b => bl('imageDash') ? `衝回來的殘影碰到的範圍 +${b.per}` : '殘影消失時衝回你身邊，路上的怪都挨一拳',
-        totalDesc: () => `殘影消失時衝回你身邊，碰到的範圍 ${dashWidth()}` },
+    imageZen: { school: 'lightfoot', name: '步步生蓮', max: 5, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，每 ${LOTUS_TEXT_COUNT} 朵替你回 ${pct(b.per * LOTUS_TEXT_COUNT)} 血` },
+    imageDash: { school: 'lightfoot', name: '燕子三抄', max: 5, per: IMAGE_DASH.widthPer, desc: () => bl('imageDash') ? '衝回來的殘影掃得更寬' : '殘影消失時衝回你身邊，路上的怪都挨一拳',
+        totalDesc: () => '殘影消失時衝回你身邊，路上的怪都挨一拳' },
     // 旋風腿：殘影不只會出拳，隔幾拳掃一圈（輕功＝一直走，殘影排在怪堆裡）
-    imageKick: { school: 'lightfoot', name: '旋風腿', max: 7, per: IMAGE_KICK.per, desc: b => bl('imageKick') ? `旋風腿多 ${b.per} 倍` : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪（${b.per} 倍）`,
-        totalDesc: () => `殘影每 ${IMAGE_KICK.every} 拳一記旋風腿，${blessVal('imageKick')} 倍` },
-    shadowChase: { school: 'lightfoot', name: '追影', max: 6, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快 ${b.per} 秒` : `走動時每 ${CHASE.every} 秒，畫面裡最遠的追兵旁冒出殘影`,
-        totalDesc: () => `走動時每 ${chaseEvery()} 秒，畫面裡最遠的追兵旁冒出殘影` },
+    imageKick: { school: 'lightfoot', name: '旋風腿', max: 7, per: IMAGE_KICK.per, desc: () => bl('imageKick') ? '旋風腿更痛' : `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪`,
+        totalDesc: () => `殘影每出 ${IMAGE_KICK.every} 拳，那一下改成旋風腿，踢中身邊一圈的怪` },
+    shadowChase: { school: 'lightfoot', name: '追影', max: 6, per: CHASE.everyStep, desc: b => bl('shadowChase') ? `追影快${secText(b.per)}` : `走動時每${secText(CHASE.every)}，畫面裡最遠的追兵旁冒出殘影`,
+        totalDesc: () => `走動時每${secText(chaseEvery())}，畫面裡最遠的追兵旁冒出殘影` },
     // 移形換影：殘影一路往怪堆裡換過去（輕功＝一直走，殘影排在怪堆裡）
-    imageSwap: { school: 'lightfoot', name: '移形換影', max: 6, per: IMAGE_SWAP.lifePer, desc: b => bl('imageSwap') ? `換出來的殘影多留 ${b.per} 秒` : '殘影打倒怪時，原地換出一個新殘影',
-        totalDesc: () => `殘影打倒怪時換出新殘影，留 ${+swapLife().toFixed(1)} 秒` },
+    imageSwap: { school: 'lightfoot', name: '移形換影', max: 6, per: IMAGE_SWAP.lifePer, desc: () => bl('imageSwap') ? '換出來的殘影留得更久' : '殘影打倒怪時，原地換出一個新殘影',
+        totalDesc: () => '殘影打倒怪時，原地換出一個新殘影' },
     flyKick: { school: 'lightfoot', name: '飛踢', max: 6, per: FLY_KICK.countPer, desc: b => bl('flyKick') ? `多踢出 ${b.per} 道腿影` : '殘影散去時，朝最近的怪飛踢出一道腿影',
         totalDesc: () => `殘影散去時飛踢出 ${kickCount()} 道腿影` },
     // ---- 硬功：不用閃，直接走進怪群 ----
-    bulldoze: { school: 'hardstyle', name: '鐵牛', max: 7, per: BULLDOZE.reachPer, desc: b => bl('bulldoze') ? `衝撞的範圍 +${b.per}` : '走進怪群時把擋路的怪撞開、撞傷',
-        totalDesc: () => `走進怪群時把擋路的怪撞開、撞傷，範圍 ${bulldozeReach()}` },
+    bulldoze: { school: 'hardstyle', name: '鐵牛', max: 7, per: BULLDOZE.reachPer, desc: () => bl('bulldoze') ? '衝撞的範圍再大一圈' : '走進怪群時把擋路的怪撞開、撞傷',
+        totalDesc: () => '走進怪群時把擋路的怪撞開、撞傷' },
     goldBell: { school: 'hardstyle', name: '金鐘罩', max: 5, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
     crushDrop: { school: 'hardstyle', name: '千斤墜', max: 5, per: 1, desc: b => bl('crushDrop') ? `少疊 ${b.per} 塊就砸下` : `衝撞、羅漢陣打中就疊秤砣，${CRUSH.stacks} 塊砸下`,
-        totalDesc: () => `衝撞、羅漢陣打中就疊秤砣，${crushStacks()} 塊砸下（${CRUSH.mult} 倍拳）` },
+        totalDesc: () => `衝撞、羅漢陣打中就疊秤砣，${crushStacks()} 塊砸下` },
     // 震腳：走進怪群，每一步都踩在怪堆裡（硬功＝不閃，直接走進去）
-    stomp: { school: 'hardstyle', name: '震腳', max: 7, per: STOMP.per, desc: b => bl('stomp') ? `震腳多 ${b.per} 倍` : `每走一段重重踏一腳，震傷身邊一圈的怪（${b.per} 倍拳）`,
-        totalDesc: () => `每走一段踏一腳，${blessVal('stomp')} 倍拳` },
-    counter: { school: 'hardstyle', name: '借力', max: 6, per: 1, desc: b => bl('counter') ? `震飛的那一拳多 ${b.per} 倍` : `打你的怪被震飛，連身後一排都挨 ${COUNTER.base} 倍的拳`,
-        totalDesc: () => `打你的怪被震飛，連身後一排都挨 ${counterMult()} 倍的拳` },
+    stomp: { school: 'hardstyle', name: '震腳', max: 7, per: STOMP.per, desc: () => bl('stomp') ? '震腳更痛' : '每走一段重重踏一腳，震傷身邊一圈的怪',
+        totalDesc: () => '每走一段重重踏一腳，震傷身邊一圈的怪' },
+    counter: { school: 'hardstyle', name: '借力', max: 6, per: 1, desc: () => bl('counter') ? '震飛的那一拳更痛' : '打你的怪被震飛，連身後一排都挨一拳',
+        totalDesc: () => '打你的怪被震飛，連身後一排都挨一拳' },
     // 行陣：硬功走進怪群，陣跟著走進去
     marchArray: { school: 'hardstyle', name: '行陣', max: 6, per: MARCH_ARRAY.speedPer, desc: b => bl('marchArray') ? `陣跟得快 ${b.per}` : `羅漢陣跟著你走（每秒 ${MARCH_ARRAY.speed}）`,
         totalDesc: () => `羅漢陣跟著你走，每秒 ${marchSpeed()}` },
-    vajraPalm: { school: 'hardstyle', name: '金剛掌', max: 6, per: VAJRA_PALM.countPer, desc: b => bl('vajraPalm') ? `多拍下 ${b.per} 隻金剛掌` : `身邊有怪時，每 ${VAJRA_PALM.every} 秒拍下一隻金剛掌砸向怪堆`,
-        totalDesc: () => `身邊有怪時，每 ${VAJRA_PALM.every} 秒拍下 ${palmCount()} 隻金剛掌` },
+    vajraPalm: { school: 'hardstyle', name: '金剛掌', max: 6, per: VAJRA_PALM.countPer, desc: b => bl('vajraPalm') ? `多拍下 ${b.per} 隻金剛掌` : `身邊有怪時，每${secText(VAJRA_PALM.every)}拍下一隻金剛掌砸向怪堆`,
+        totalDesc: () => `身邊有怪時，每${secText(VAJRA_PALM.every)}拍下 ${palmCount()} 隻金剛掌砸向怪堆` },
     // ---- 氣功：站定蓄氣，一走動轟出去 ----
     qiWidth: { school: 'qigong', name: '排山', max: 7, per: 0.3, desc: b => `氣功波變寬 ${pct(b.per)}` },
     qiCount: { school: 'qigong', name: '雙掌', max: 4, per: 1, desc: b => `多轟出 ${b.per} 道氣功波` },
@@ -262,13 +265,13 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `放出氣功波時，每蓄 1 秒回 ${pct(blessVal('qiBreath'))} 血` },
     zenCharge: { school: 'qigong', name: '蓄勁', max: 6, per: 1, desc: b => `最多多蓄 ${b.per} 秒的氣，蓄滿的波更粗更痛` },
     // 聚氣：一波打倒一排，下一波馬上蓄好（氣功＝站定蓄氣、一走動轟出去）
-    qiGather: { school: 'qigong', name: '聚氣', max: 6, per: QI_GATHER.per, desc: b => bl('qiGather') ? `每縷真氣多蓄 ${b.per} 秒` : `氣功波打倒的怪化成一縷真氣飛回來，替你蓄 ${b.per} 秒的氣`,
-        totalDesc: () => `每縷真氣替你蓄 ${+blessVal('qiGather').toFixed(2)} 秒的氣` },
+    qiGather: { school: 'qigong', name: '聚氣', max: 6, per: QI_GATHER.per, desc: b => bl('qiGather') ? `每 ${QI_GATHER_TEXT_COUNT} 縷真氣多蓄${secText(b.per * QI_GATHER_TEXT_COUNT)}的氣` : `氣功波打倒的怪化成一縷真氣飛回來，每 ${QI_GATHER_TEXT_COUNT} 縷替你蓄${secText(b.per * QI_GATHER_TEXT_COUNT)}的氣`,
+        totalDesc: () => `氣功波打倒的怪化成一縷真氣飛回來，每 ${QI_GATHER_TEXT_COUNT} 縷替你蓄${secText(blessVal('qiGather') * QI_GATHER_TEXT_COUNT)}的氣` },
     // 氣牆：一波打過去，那條路就是一道牆（氣功＝站定蓄氣，最怕被圍）
-    qiWall: { school: 'qigong', name: '氣牆', max: 6, per: QI_WALL.timePer, desc: b => bl('qiWall') ? `氣牆多留 ${b.per} 秒` : `氣功波飛過的路留下氣牆 ${QI_WALL.time} 秒，碰到的怪被彈開`,
-        totalDesc: () => `氣功波飛過的路留下氣牆 ${qiWallTime()} 秒` },
+    qiWall: { school: 'qigong', name: '氣牆', max: 6, per: QI_WALL.timePer, desc: b => bl('qiWall') ? `氣牆多留${secText(b.per)}` : `氣功波飛過的路留下氣牆${secText(QI_WALL.time)}，碰到的怪被彈開`,
+        totalDesc: () => `氣功波飛過的路留下氣牆${secText(qiWallTime())}，碰到的怪被彈開` },
     qiPearl: { school: 'qigong', name: '氣珠', max: 6, per: QI_PEARL.countPer, desc: b => bl('qiPearl') ? `最多多凝 ${b.per} 顆氣珠` : `蓄氣時凝出氣珠繞著你轉，放波時一起射向怪`,
-        totalDesc: () => `蓄氣時每 ${QI_PEARL.every} 秒凝一顆氣珠（最多 ${pearlMax()} 顆），放波時一起射出` },
+        totalDesc: () => `蓄氣時凝出氣珠繞著你轉，最多 ${pearlMax()} 顆，放波時一起射向怪` },
     // ---- 傳說 ----
     dragonFist: { school: 'external', name: '龍拳', legendary: true, max: 1, per: DRAGON.every, desc: b => `每 ${b.per} 拳放出一條金龍往前衝，路上的怪全被打飛` },
     // 沒有手下的職業突然來一群助陣：打法整個變掉
@@ -312,7 +315,7 @@ CLASSES.monk = {
         unlockDiamondBody: { icon: 'diamondBody', name: '不壞金身', unlock: 'diamondBody', max: 1, per: 1, costBase: 150, desc: () => '傳說「不壞金身」加入卡池' },
         unlockThirteenMonks: { icon: 'thirteenMonks', name: '十三棍僧', unlock: 'thirteenMonks', max: 1, per: 1, costBase: 150, desc: () => '傳說「十三棍僧」加入卡池' },
     },
-    hero: { imageName: 'monk', baseHealth: MONK.baseHealth, moveSpeed: MONK.moveSpeed, mightPer: 1.4 },
+    hero: { imageName: 'monk', baseHealth: MONK.baseHealth, moveSpeed: MONK.moveSpeed, mightPer: 1.4, strikeBase: MONK.fist.damage },
     attack: (p, dt) => monkPunch(p, dt),
     update: (dt) => monkUpdate(dt),
     reset: () => { gameState.monk = newMonkState(); },

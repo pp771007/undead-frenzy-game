@@ -22,7 +22,9 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, stepUp } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, secText, stepUp, timesText } from './blessings.js';
+// 樹蔭的卡面寫成「每 OAK_HEAL_TEXT_EVERY 秒回幾 %」：每秒 0.8% 是小數，卡面不寫小數
+const OAK_HEAL_TEXT_EVERY = 5;
 import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -240,7 +242,7 @@ const RES_KING_EVERY = 6, RES_KING_MULT = 2, RES_KING_RADIUS = 120, RES_KING_SCA
 // 節氣的卡收進聖林（德魯伊在聖林裡過節）
 Object.assign(SCHOOLS, {
     grove: { name: '聖林', img: 'sacred_oak.webp', color: '#AED581', rareFx: [{ name: '森林覺醒', desc: '第 3 階的橡樹拔根成為樹人，會走過去打' }] },
-    pack: { name: '狼群', img: 'druid_wolf.webp', color: '#B0BEC5', rareFx: [{ name: '狼王', desc: `每 ${RES_KING_EVERY} 隻狼出一隻狼王（大一號、攻擊血量 ×${RES_KING_MULT}）：狼王咬誰，身邊的狼都跟著咬` }] },
+    pack: { name: '狼群', img: 'druid_wolf.webp', color: '#B0BEC5', rareFx: [{ name: '狼王', desc: `每 ${RES_KING_EVERY} 隻狼出一隻狼王（大一號、攻擊和血量${timesText(RES_KING_MULT)}）：狼王咬誰，身邊的狼都跟著咬` }] },
     bear: { name: '巨熊', img: 'druid_bear.webp', color: '#BCAAA4', rareFx: [{ name: '熊皮', desc: '熊會嘲諷身邊的怪' }] },
     wild: { name: '荒野', icon: 'thorns', color: '#9CCC65', rareFx: [{ name: '荊棘之地', desc: '種子落地留下一片荊棘，持續刺傷' }] },
 });
@@ -250,18 +252,18 @@ function bearHugTime() { return BEAR_HUG.base + BEAR_HUG.per * Math.max(0, bl('b
 function bearSleepEvery() { return BEAR_SLEEP.every - BEAR_SLEEP.everyPer * Math.max(0, bl('bearSleep') - 1); }
 Object.assign(BLESSINGS, {
     oakAcorn: { school: 'grove', name: '落橡', max: 6, per: 1, desc: b => `每棵橡樹每次多掉 ${b.per} 顆橡實`,
-        totalDesc: () => `橡樹每 ${OAK_ACORN.every} 秒朝樹下的怪掉 ${acornCount()} 顆橡實` },
-    oakRoots: { school: 'grove', name: '盤根', max: 6, per: OAK_ROOTS.per, desc: b => bl('oakRoots') ? `纏住的時間多 ${b.per} 秒` : `打橡樹的怪被樹根纏住 ${OAK_ROOTS.base} 秒（不能動、不能打）`,
-        totalDesc: () => `打橡樹的怪被樹根纏住 ${oakRootTime().toFixed(1)} 秒` },
+        totalDesc: () => `橡樹朝樹下的怪掉 ${acornCount()} 顆橡實` },
+    oakRoots: { school: 'grove', name: '盤根', max: 6, per: OAK_ROOTS.per, desc: () => bl('oakRoots') ? '纏得更久' : '打橡樹的怪被樹根纏住，不能動、不能打',
+        totalDesc: () => '打橡樹的怪被樹根纏住，不能動、不能打' },
     // 樹皮：沒有它時林子在第 20 波後被砍光、四百血的德魯伊被打死（點滿專心聖林 2/8）
     // 每張 7%，第 6 張只補到 -39%：照 7% 加的話站在林子裡受傷少四成多，林子變成躲著不會死的地方
     barkGuard: { school: 'grove', name: '樹皮', max: 6, per: 0.07, steps: [0.07, 0.14, 0.21, 0.28, 0.35, 0.39], desc: () => bl('barkGuard') ? `站在橡樹旁受傷再 -${pct(stepUp('barkGuard'))}` : `站在橡樹旁時樹皮護住你，受傷 -${pct(stepUp('barkGuard'))}`,
         totalDesc: () => `站在橡樹旁受傷 -${pct(blessVal('barkGuard'))}` },
     // 每張每秒 0.8%，第 6 張只補到 4.4%：照 0.8% 加的話林子裡每秒回快 5%，站著不動幾乎打不死
-    oakHeal: { school: 'grove', name: '樹蔭', max: 6, per: 0.008, steps: [0.008, 0.016, 0.024, 0.032, 0.04, 0.044], desc: () => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(stepUp('oakHeal'))} 血`,
-        totalDesc: () => `橡樹自己、橡樹身邊的你與野獸每秒回 ${pct(blessVal('oakHeal'))} 血` },
-    leafBlade: { school: 'grove', name: '飛葉', max: 6, per: LEAF_BLADE.lenPer, desc: b => bl('leafBlade') ? `飛葉飛得更遠（+${b.per}）` : `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，割穿一整排怪`,
-        totalDesc: () => `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，飛 ${leafBladeLen()} 格，每隻挨橡實的 ${pct(LEAF_BLADE.mult)}` },
+    oakHeal: { school: 'grove', name: '樹蔭', max: 6, per: 0.008, steps: [0.008, 0.016, 0.024, 0.032, 0.04, 0.044], desc: () => `橡樹自己、橡樹身邊的你與野獸每 ${OAK_HEAL_TEXT_EVERY} 秒回 ${pct(stepUp('oakHeal') * OAK_HEAL_TEXT_EVERY)} 血`,
+        totalDesc: () => `橡樹自己、橡樹身邊的你與野獸每 ${OAK_HEAL_TEXT_EVERY} 秒回 ${pct(blessVal('oakHeal') * OAK_HEAL_TEXT_EVERY)} 血` },
+    leafBlade: { school: 'grove', name: '飛葉', max: 6, per: LEAF_BLADE.lenPer, desc: () => bl('leafBlade') ? '飛葉飛得更遠' : `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，割穿一整排怪`,
+        totalDesc: () => `每棵橡樹每 ${LEAF_BLADE.every} 秒甩出飛葉，割穿一整排怪` },
     // 藤籬：林子不只是站的地方，外圍圍一圈荊棘籬笆 —— 怪要穿過籬笆才追得到站在林子裡的你；林子種得越大，籬笆圍得越長
     vineHedge: { school: 'grove', name: '藤籬', max: 6, per: VINE_HEDGE.radiusPer, desc: b => bl('vineHedge') ? `籬笆往外圍 +${b.per}` : '橡樹林外圍長出一圈荊棘籬，扎穿過的怪',
         totalDesc: () => `橡樹林外圍 ${hedgeRadius()} 長一圈荊棘籬，扎穿過的怪` },
@@ -274,35 +276,36 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `狼撲向新目標，第一口傷害 +${pct(blessVal('wolfPounce'))}` },
     wolfClaw: { school: 'pack', name: '爪痕', max: 6, per: 0.5, desc: b => bl('wolfClaw') ? `爪痕每秒多掉一口的 ${pct(b.per)}` : `狼咬過的怪留下爪痕，${WOLF_CLAW.time} 秒內每秒掉一口的 ${pct(b.per)}`,
         totalDesc: () => `狼咬過的怪留下爪痕，${WOLF_CLAW.time} 秒內每秒掉一口的 ${pct(blessVal('wolfClaw'))}` },
-    wolfTrip: { school: 'pack', name: '撲倒', max: 6, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把怪撲倒 ${WOLF_TRIP.time} 秒`,
-        totalDesc: () => `狼每咬 ${wolfTripBites()} 口把怪撲倒 ${WOLF_TRIP.time} 秒` },
+    wolfTrip: { school: 'pack', name: '撲倒', max: 6, per: 1, desc: () => bl('wolfTrip') ? '撲倒要咬的口數少 1 口' : `狼每咬 ${WOLF_TRIP.bites} 口把怪撲倒在地`,
+        totalDesc: () => `狼每咬 ${wolfTripBites()} 口把怪撲倒在地` },
     wolfMark: { school: 'pack', name: '獵物', max: 6, per: 0.2, desc: b => bl('wolfMark') ? `狼咬獵物的傷害再 +${pct(b.per)}` : `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物：身邊的狼改咬牠，傷害 +${pct(b.per)}`,
         totalDesc: () => `種子砸中的怪當 ${WOLF_MARK.time} 秒獵物，狼咬牠傷害 +${pct(blessVal('wolfMark'))}` },
     // 撕裂：狼群從「一口一隻」多了「一爪一排」—— 狼越多、咬得越快（狼王帶著一起咬），撕開的線越多
-    wolfRend: { school: 'pack', name: '撕裂', max: 6, per: WOLF_REND.lenPer, desc: b => bl('wolfRend') ? `撕得更長（+${b.per}）` : `狼每咬 ${WOLF_REND.every} 口一爪撕穿那隻怪，傷到牠身後一排`,
-        totalDesc: () => `狼每咬 ${WOLF_REND.every} 口一爪撕穿那隻怪，撕 ${wolfRendLen()} 長` },
+    wolfRend: { school: 'pack', name: '撕裂', max: 6, per: WOLF_REND.lenPer, desc: () => bl('wolfRend') ? '撕得更長' : `狼每咬 ${WOLF_REND.every} 口一爪撕穿那隻怪，傷到牠身後一排`,
+        totalDesc: () => `狼每咬 ${WOLF_REND.every} 口一爪撕穿那隻怪，傷到牠身後一排` },
     // 靈狼：狼咬一隻是一隻，外圍的怪要等狼走過去 —— 咬幾口就撲出一隻靈狼去咬外面的
     spiritWolf: { school: 'pack', name: '靈狼', max: 6, per: SPIRIT_WOLF.countPer, desc: b => bl('spiritWolf') ? `多撲出 ${b.per} 隻靈狼` : `狼每咬 ${SPIRIT_WOLF.every} 口，身上撲出一隻靈狼去咬遠一點的怪`,
         totalDesc: () => `狼每咬 ${SPIRIT_WOLF.every} 口，撲出 ${spiritCount()} 隻靈狼去咬遠一點的怪` },
-    bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 6, per: 0.3, desc: b => `熊的拍擊波及目標身邊的怪（${pct(b.per)} 傷害）` },
+    bearSwipe: { school: 'bear', name: '熊爪橫掃', max: 6, per: 0.3, desc: () => bl('bearSwipe') ? '波及的怪挨得更痛' : '熊的拍擊波及目標身邊的怪',
+        totalDesc: () => '熊的拍擊波及目標身邊的怪' },
     // 第 2～5 張每張快 1 秒，第 6 張只快 0.5 秒（每 1.5 秒）：照 1 秒加的話熊每秒衝一次，一直在衝、沒在拍
-    bearCharge: { school: 'bear', name: '熊衝', max: 6, per: BEAR_CHARGE.per, steps: [0, 1, 2, 3, 4, 4.5], desc: () => bl('bearCharge') ? `熊衝的間隔少 ${stepUp('bearCharge')} 秒` : `熊每 ${BEAR_CHARGE.every} 秒朝遠處的怪衝過去，沿路撞到的怪都挨一掌`,
-        totalDesc: () => `熊每 ${bearChargeEvery()} 秒朝遠處的怪衝過去，沿路撞到的怪都挨一掌` },
+    bearCharge: { school: 'bear', name: '熊衝', max: 6, per: BEAR_CHARGE.per, steps: [0, 1, 2, 3, 4, 4.5], desc: () => bl('bearCharge') ? `熊衝的間隔少${secText(stepUp('bearCharge'))}` : `熊每${secText(BEAR_CHARGE.every)}朝遠處的怪衝過去，沿路撞到的怪都挨一掌`,
+        totalDesc: () => `熊每${secText(bearChargeEvery())}朝遠處的怪衝過去，沿路撞到的怪都挨一掌` },
     // 蜂蜜：換掉「碎甲」（只削首領護甲的卡）
     // 每張 8%：5 張 40%，跟原本 4 張 × 10% 一樣
     bearHoney: { school: 'bear', name: '蜂蜜', max: 6, per: 0.08, desc: b => `熊打倒怪時回 ${pct(b.per)} 血` },
-    bearHug: { school: 'bear', name: '熊抱', max: 6, per: BEAR_HUG.per, desc: b => bl('bearHug') ? `按住的時間多 ${b.per} 秒` : `熊拍到的怪被按在地上 ${BEAR_HUG.base} 秒`,
-        totalDesc: () => `熊拍到的怪被按在地上 ${bearHugTime().toFixed(1)} 秒` },
-    bearSleep: { school: 'bear', name: '冬眠', max: 6, per: BEAR_SLEEP.everyPer, desc: b => bl('bearSleep') ? `冬眠的間隔少 ${b.per} 秒`
+    bearHug: { school: 'bear', name: '熊抱', max: 6, per: BEAR_HUG.per, desc: () => bl('bearHug') ? '按得更久' : '熊拍到的怪被按在地上一下',
+        totalDesc: () => '熊拍到的怪被按在地上一下' },
+    bearSleep: { school: 'bear', name: '冬眠', max: 6, per: BEAR_SLEEP.everyPer, desc: () => bl('bearSleep') ? '冬眠更頻繁'
         : `熊剩 ${pct(BEAR_SLEEP.hp)} 血時睡一覺，醒來回滿（每 ${BEAR_SLEEP.every} 秒一次）`,
-        totalDesc: () => `熊掉到 ${pct(BEAR_SLEEP.hp)} 血時睡 ${BEAR_SLEEP.time} 秒回滿，每隻 ${bearSleepEvery()} 秒一次` },
+        totalDesc: () => `熊掉到 ${pct(BEAR_SLEEP.hp)} 血時睡${secText(BEAR_SLEEP.time)}，醒來回滿` },
     // 蜂群：熊不只拍眼前那隻 —— 拍過的怪被蜂群追著叮，叮死了蜂群自己找下一隻；熊抱按住的怪站著挨叮
-    bearBees: { school: 'bear', name: '蜂群', max: 6, per: BEAR_BEES.radiusPer, desc: b => bl('bearBees') ? `蜂群叮的範圍 +${b.per}` : `熊每拍中 ${BEAR_BEES.every} 下，放出一群蜜蜂圍著那隻怪叮`,
-        totalDesc: () => `熊每拍中 ${BEAR_BEES.every} 下放出蜂群，叮半徑 ${beeRadius()} 內的怪 ${BEAR_BEES.time} 秒` },
+    bearBees: { school: 'bear', name: '蜂群', max: 6, per: BEAR_BEES.radiusPer, desc: () => bl('bearBees') ? '蜂群叮的範圍再大一圈' : `熊每拍中 ${BEAR_BEES.every} 下，放出一群蜜蜂圍著那隻怪叮`,
+        totalDesc: () => `熊每拍中 ${BEAR_BEES.every} 下，放出一群蜜蜂圍著那隻怪叮` },
     // 擲石：熊只拍得到眼前那隻，遠處那堆要等牠衝過去 —— 拍幾下就搬石頭砸過去
     bearBoulder: { school: 'bear', name: '擲石', max: 6, per: BEAR_BOULDER.countPer, desc: b => bl('bearBoulder') ? `多丟 ${b.per} 塊石頭` : `熊每拍中 ${BEAR_BOULDER.every} 下，搬起大石頭砸向遠處的怪`,
         totalDesc: () => `熊每拍中 ${BEAR_BOULDER.every} 下，搬起 ${boulderCount()} 塊大石頭砸向遠處的怪` },
-    seedRoot: { school: 'wild', name: '纏根', max: 6, per: 0.3, desc: b => `種子纏住怪的時間 +${b.per} 秒` },
+    seedRoot: { school: 'wild', name: '纏根', max: 6, per: 0.3, desc: () => '種子纏住怪的時間更久' },
     seedCount: { school: 'wild', name: '撒種', max: 6, per: 1, desc: b => `每次多丟 ${b.per} 顆種子` },
     // 每張 8%，第 6 張只補到 -44%（照 8% 算間隔快砍半，種子量快翻倍）
     seedRate: { school: 'wild', name: '疾播', max: 6, per: 0.08, steps: [0.08, 0.16, 0.24, 0.32, 0.4, 0.44], desc: () => `丟種子的間隔 -${pct(stepUp('seedRate'))}`,
@@ -311,16 +314,16 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `種子落地開一朵刺花，朝四周射出 ${thornBloomCount()} 根刺` },
     seedBounce: { school: 'wild', name: '彈種', max: 6, per: 1, desc: b => `種子落地後再彈向旁邊 ${b.per} 隻怪` },
     // 毒菇：種子落過的地方留下會爆的東西 —— 撒得越多（撒種、疾播、彈種）長得越多，纏根定住的怪就站在蘑菇上
-    mushroom: { school: 'wild', name: '毒菇', max: 6, per: MUSHROOM.radiusPer, desc: b => bl('mushroom') ? `孢子範圍 +${b.per}` : `每 ${MUSHROOM.every} 顆種子落地長一朵蘑菇，怪碰到就噴孢子`,
-        totalDesc: () => `每 ${MUSHROOM.every} 顆種子落地長一朵蘑菇，噴出半徑 ${shroomRadius()} 的孢子` },
+    mushroom: { school: 'wild', name: '毒菇', max: 6, per: MUSHROOM.radiusPer, desc: () => bl('mushroom') ? '孢子噴得再大一圈' : `每 ${MUSHROOM.every} 顆種子落地長一朵蘑菇，怪碰到就噴孢子`,
+        totalDesc: () => `每 ${MUSHROOM.every} 顆種子落地長一朵蘑菇，怪碰到就噴孢子` },
     // 爬藤：種子砸在哪就纏在哪，這張讓落點朝怪爬出藤去 —— 撒得越多（撒種、疾播）爬得越多
     creepVine: { school: 'wild', name: '爬藤', max: 6, per: CREEP_VINE.countPer, desc: b => bl('creepVine') ? `多爬出 ${b.per} 條藤` : `每 ${CREEP_VINE.every} 顆種子落地，朝最近的怪爬出一條藤抽過去`,
         totalDesc: () => `每 ${CREEP_VINE.every} 顆種子落地，朝最近的 ${vineCount()} 隻怪各爬出一條藤` },
     goldenSickle: { school: 'grove', name: '金鐮', legendary: true, max: 1, per: 0.1, desc: b => `每段怪海第 3 階的橡樹結出槲寄生，撿到回 ${pct(b.per)} 血、全軍狂暴` },
     yggdrasil: { school: 'grove', name: '世界樹', legendary: true, max: 1, per: 1, desc: () => '最老的那棵橡樹不會死：倒下時在你腳邊重新長成樹苗' },
     // 巨石陣：節氣原本整片地圖都吃，這張把它綁在一個位置上，跟德魯伊「選地方打這一仗」同一個方向
-    stonehenge: { school: 'grove', name: '巨石陣', legendary: true, max: 1, per: HENGE_MULT, desc: b => `換節氣時在你腳下立起一圈巨石，站在圈裡節氣效果 ×${b.per}` },
-    whiteBull: { school: 'bear', name: '白牛獻祭', legendary: true, max: 1, per: 3, desc: b => `熊倒下時，整片林地這一段怪海長大速度 ×${b.per}` },
+    stonehenge: { school: 'grove', name: '巨石陣', legendary: true, max: 1, per: HENGE_MULT, desc: b => `換節氣時在你腳下立起一圈巨石，站在圈裡節氣效果${timesText(b.per)}` },
+    whiteBull: { school: 'bear', name: '白牛獻祭', legendary: true, max: 1, per: 3, desc: b => `熊倒下時，整片林地這一段怪海長大的速度${timesText(b.per)}` },
     bearQuake: { school: 'bear', name: '震地', legendary: true, max: 1, per: BEAR_SLAM_EVERY, desc: b => `熊每 ${b.per} 秒震地一次，把身邊的怪震飛` },
     // 狼母：狼群要「養大」才有回報，林地上限不再是狼數的天花板
     wolfMother: { school: 'pack', name: '狼母', legendary: true, max: 1, per: 1, desc: () => '狼長到第 3 階時生出一隻小狼，小狼不佔林地' },
@@ -330,7 +333,7 @@ Object.assign(BLESSINGS, {
     greenMan: { school: 'wild', name: '綠人', legendary: true, max: 1, per: GREEN_MAN_SEEDS, desc: b => `被纏住的怪死掉時迸出 ${b.per} 顆種子，把旁邊的怪也纏住` },
     // ---- 雙流派傳說 ----
     groveBears: { school: DUO_SCHOOL, duo: ['grove', 'bear'], name: '熊之林', legendary: true, max: 1, per: 1, desc: () => '橡樹倒下時，原地站起一隻熊（不佔林地）' },
-    thornWolves: { school: DUO_SCHOOL, duo: ['pack', 'wild'], name: '荊棘狼', legendary: true, max: 1, per: THORN_WOLF_ROOT, desc: b => `狼咬到的怪被藤蔓纏住 ${b.per} 秒` },
+    thornWolves: { school: DUO_SCHOOL, duo: ['pack', 'wild'], name: '荊棘狼', legendary: true, max: 1, per: THORN_WOLF_ROOT, desc: () => '狼咬到的怪被藤蔓纏住一下' },
     huntMoon: { school: DUO_SCHOOL, duo: ['grove', 'pack'], name: '狩獵之月', legendary: true, max: 1, per: HUNT_MOON_PUPS, desc: b => `每換一次節氣，${b.per} 隻小狼加入狼群（不佔林地）` },
 });
 const RES_BEARHIDE_RADIUS = 60, RES_BEARHIDE_EVERY = 0.5, RES_BEARHIDE_TIME = 1.2;
@@ -366,7 +369,7 @@ CLASSES.druid = {
         summonHp: META_SUMMON_HP,
         bearTime: { icon: 'bearTime', name: '巨熊化身時間', max: 3, per: 1, costBase: 35, desc: m => `巨熊化身 +${m.per} 秒`, total: (m, lv) => `+${m.per * lv} 秒` },
     },
-    hero: { imageName: 'druid', baseHealth: DRUID.baseHealth, moveSpeed: DRUID.moveSpeed, mightPer: 0.8 },
+    hero: { imageName: 'druid', baseHealth: DRUID.baseHealth, moveSpeed: DRUID.moveSpeed, mightPer: 0.8, strikeBase: DRUID.seed.damage },
     attack: (p, dt) => druidAttack(p, dt),
     update: (dt) => druidUpdate(dt),
     reset: () => { gameState.druid = newDruidState(); },
