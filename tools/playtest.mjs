@@ -207,6 +207,9 @@ await page.evaluate(() => {
         const BOT_QI_HOLD = 1.6, BOT_QI_STEP = 0.2, BOT_LIGHT_R = 55, BOT_QI_REACH = 180, BOT_LIGHT_HUNT = 320;
         // 走到離祭壇／寶棺／靈泉中心這麼近就站定（圈的半徑 RELIC_RADIUS 是 42）
         const BOT_RELIC_STAND = 24;
+        // 被這麼多隻貼身（BOT_RELIC_SWARM_R 內）就先離開遺跡退開：真人身邊有幾隻照樣讀，被圍成一圈會先跑。
+        // 不讓的話鎖鐮站在遺跡裡被 18～20 隻圍死（death-probe：倒下前那一秒「走 0、近 18」）
+        const BOT_RELIC_SWARM = 6, BOT_RELIC_SWARM_R = 70;
         // 靈泉是補血的：血量低於這個比例才去（滿血站上去泉水用不完，會一直站著）
         const BOT_SPRING_HP = 0.6;
         // 首領場地：離邊緣多近就開始往中央走
@@ -741,7 +744,9 @@ await page.evaluate(() => {
                     // 只在「各派都沒有要走」的空檔才去的話，一直在走的派一局讀 0～0.3 座寶棺、站著的派（蝙蝠、盾牆、袖箭）讀 7～10 座，
                     // 一局差將近十張卡，量到的「一派拿滿 30 張」其實是機器人沒去讀遺跡。
                     // 靈泉只在殘血時去（滿血泉水用不完）；吸血鬼不去（聖水會燙）
-                    const relic = Math.hypot(dodgeX, dodgeY) < 0.1 && !sleeveBusy && gameState.relics.filter(x => !x.done && noticed(x)
+                    let swarm = 0;
+                    if (crowded) monsterGrid.forEachInRadius(p.pos, BOT_RELIC_SWARM_R, m => { if (m.isAlive && !m.stealthed) swarm++; });
+                    const relic = Math.hypot(dodgeX, dodgeY) < 0.1 && !sleeveBusy && swarm < BOT_RELIC_SWARM && gameState.relics.filter(x => !x.done && noticed(x)
                         && !(x.kind === 'spring' && (runClass() === 'vampire' || p.currentHealth >= p.maxHealth * BOT_SPRING_HP))).sort((a, b) => relicRank(a) - relicRank(b))[0];
                     // 走進圈裡就站定等它啟動：一直往正中心擠的話，每格都算「在走」，武僧蓄不了氣、入定不了（量過：專心氣功受的傷大半是這樣挨的）
                     if (relic) { const dx = relic.x - p.pos.x, dy = relic.y - p.pos.y; if (Math.hypot(dx, dy) > BOT_RELIC_STAND) { hx = dx; hy = dy; } else { hx = 0; hy = 0; hold = true; } }
