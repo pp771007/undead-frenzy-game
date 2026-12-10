@@ -9,6 +9,7 @@ import { levelUpUnit, spawnUnit } from './hud.js';
 import { openDraft, queueDraft } from './draft.js';
 import { UNIT_TYPES, classDef, summonBlocked } from './classes.js';
 import { classMeta } from './meta.js';
+import { CONFIG } from './config.js';
 
 // ---------- 祝福（每 3 波 / 首領波三選一，可疊層）；圖示名稱 = 祝福 id（icons.js） ----------
 export const CLEAVE_RADIUS = 35;
@@ -255,7 +256,7 @@ export const SCHOOLS = {
     eye: { name: '眼魔', img: 'eye_monster.webp', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
     wraith: { name: '怨靈', img: 'wraith.webp', color: '#80CBC4', rareFx: [{ name: '冥鏈', desc: '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' }] },
     mage: { name: '死靈術', img: 'player.webp', color: '#80DEEA', rareFx: [{ name: '魂彈分裂', desc: `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` }] },
-    soul: { name: '經驗', icon: 'soulSchool', color: '#B2EBF2', rareFx: [{ name: '魂潮', desc: '每一波打完，地上的經驗全部飛到你身上' }] },
+    soul: { name: '經驗', icon: 'soulSchool', color: '#B2EBF2', rareFx: [{ name: '魂潮', desc: `波數每推進 ${pct(1 / CONFIG.wave.bossEvery)}，地上的經驗全部飛到你身上` }] },
 };
 export function schoolPoints(school) {
     if (school === ARMY_SCHOOL || school === DUO_SCHOOL || school === UNIT_SCHOOL) return 0;
