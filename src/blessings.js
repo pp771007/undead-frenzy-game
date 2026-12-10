@@ -17,7 +17,8 @@ const CLEAVE_RADIUS_PER = 8;
 export function cleaveRadius() { return CLEAVE_RADIUS + CLEAVE_RADIUS_PER * Math.max(0, bl('cleave') - 1); }
 // 擲骨（骷髏）：每砍幾刀擲一根骨頭（第一層），之後每層少砍一刀；只擲給至少 minDist 外、range 內的怪（貼身那隻刀就砍得到）；
 // 骨頭是骷髏一刀的幾倍、飛幾秒、拋多高
-export const BONE_THROW = { every: 7, range: 240, minDist: 70, mult: 3, flight: 0.45, arc: 46 };
+// every 從 8 起：上限 7 張時第 7 張是每 2 刀擲一根（從 7 起的話第 7 張每一刀都擲）
+export const BONE_THROW = { every: 8, range: 240, minDist: 70, mult: 3, flight: 0.45, arc: 46 };
 export function boneThrowEvery() { return BONE_THROW.every - Math.max(0, bl('boneThrow') - 1); }
 // 爆裂魔眼：炸開的一圈連打中的那隻一起炸，所以傷害比例固定、升級只加範圍——比例跟著張數長的話，單挑首領時就是「主攻擊 +X%」（第 4 條），跟爆裂箭、盾刃同一個做法
 export const EYE_BLAST = { radius: 28, radiusPer: 8, share: 0.4 };
@@ -60,7 +61,7 @@ export function lingerAuraTime() { return LINGER_AURA.time + Math.max(0, bl('lin
 // 跟寒冥光環搭：霜疊滿（16 層）一聲 180，打首領時罩住牠的幾隻怨靈輪流叫。shard 是每幾層霜噴一片冰屑
 // base 壓低：傷害要靠專心疊出來的霜（base 20 時沒拿寒冥光環的亂選也吃得到，亂選亡靈法師 3/12 → 8/12）
 export const WRAITH_WAIL = { every: 4, base: 5, perFrost: 10, shard: 3, shardColor: '#B2EBF2' };
-export function wraithWailEvery() { return WRAITH_WAIL.every - Math.max(0, bl('wraithWail') - 1) * BLESSINGS.wraithWail.per; }
+export function wraithWailEvery() { return WRAITH_WAIL.every - blessVal('wraithWail'); }
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
 export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
 // 傳說「連環新星」：新星每炸死一隻怪，冷卻少幾秒
@@ -81,6 +82,23 @@ export function wraithPyreRadius() { return WRAITH_PYRE.radius + WRAITH_PYRE.rad
 // 墓手（死靈術）：法師每射 every 輪魂彈，從法杖射程內最近的幾隻怪腳下伸出骷髏手（每張一隻），扣魂彈的 mult 倍、抓住 hold 秒。
 // 首領不吃定身（跳免疫），照樣挨那一下；身邊只有首領時只伸一隻，不會越疊越多下（第 4、15、16 條）
 export const GRAVE_HANDS = { every: 4, mult: 3, hold: 1 };
+// 骨槍（骷髏）：每隻骷髏每砍 every 刀，朝砍的那隻刺出 count 根骨槍（每張多 countPer 根，扇形散開 fan），每根一條從骷髏往前長 reach、寬 half×2 的直線，
+// 碰到的怪各挨那一刀的 mult 倍（砍的那隻也在線上：單挑首領照樣刺得到，第 16 條）。橫掃砍一圈、擲骨砸遠處單隻、破土震一圈；這張是刺穿後面一排
+export const BONE_LANCE = { every: 4, count: 1, countPer: 1, fan: 0.4, reach: 90, half: 8, mult: 1 };
+export function boneLanceCount() { return bl('boneLance') ? BONE_LANCE.count + (bl('boneLance') - 1) * BONE_LANCE.countPer : 0; }
+// 掃視（眼魔）：每隻眼魔射出 count 道視線（每張多 countPer 道，平均分開），以每秒 spin 弧度繞著牠轉，長 reach、寬 half×2；
+// 身邊 reach 內有怪才睜開，每 tick 秒掃到的怪挨眼魔攻擊的 share 倍。分裂凝視多射幾發、爆裂魔眼炸一圈、觸手抽身邊、邪淚滴地上；
+// 這張是一直轉的光線，掃過貼近眼魔的怪堆（單挑首領時每轉一圈掃到牠幾次，第 16 條）
+export const EYE_SWEEP = { count: 1, countPer: 1, spin: 1.6, reach: 120, half: 6, tick: 0.25, share: 0.3 };
+export function eyeSweepCount() { return bl('eyeSweep') ? EYE_SWEEP.count + (bl('eyeSweep') - 1) * EYE_SWEEP.countPer : 0; }
+// 鬼火（怨靈）：每隻怨靈身邊繞 count 團鬼火（每張多 countPer 團），在光環 ring 倍的地方以每秒 spin 弧度繞，每 tick 秒燒半徑 r 內的怪，
+// 一下是光環一跳的 mult 倍（燒到的怪算在光環裡：冥火認）。光環罩一圈、怨嚎叫一聲、索魂飛去撞最近的；這張是沿著光環邊轉、掃到誰燒誰
+export const WRAITH_WISP = { count: 2, countPer: 1, ring: 0.8, spin: 2.2, r: 16, tick: 0.25, mult: 0.6 };
+export function wraithWispCount() { return bl('wraithWisp') ? WRAITH_WISP.count + (bl('wraithWisp') - 1) * WRAITH_WISP.countPer : 0; }
+// 穿魂（死靈術）：魂彈打中後穿過去，往前（跟飛行方向夾角 cos ≥ cone）reach 內最近、這顆還沒打過的怪飛，再打 count 隻（每張多 countPer 隻），
+// 每穿一隻傷害 ×share；前面沒有怪（單挑首領）就回頭再咬打中的那隻一下（只一下：不會越疊越多，第 4、16 條）。每一下都算魂彈打中：魂蝕照疊
+export const SOUL_PIERCE = { count: 1, countPer: 1, reach: 140, cone: 0.5, share: 0.7 };
+export function soulPierceCount() { return bl('soulPierce') ? SOUL_PIERCE.count + (bl('soulPierce') - 1) * SOUL_PIERCE.countPer : 0; }
 // 10% 以下留一位小數：四捨五入成整數的話 0.2% 寫成 0%、2.5% 寫成 3%，卡上的數字跟實際不一樣
 const PCT_DECIMAL_BELOW = 10;
 export const pct = (v) => { const x = v * 100; return `${Math.abs(x) < PCT_DECIMAL_BELOW ? +x.toFixed(1) : Math.round(x)}%`; };
@@ -100,75 +118,89 @@ export const RUN_MOD_KEYS = ['soulMult', 'mageHpMult', 'hpMult', 'atkMult', 'spe
 // 移速、多射幾發這種疊多了會失控的，上限低一點
 export const BLESSINGS = {
     // 擲骨：近戰的骷髏也搆得到後排，骷髏越多骨頭越多（不做「傷害 +X%」的卡，docs/balance.md 第七節）
-    boneThrow: { school: 'skel', name: '擲骨', max: 6, per: 1, desc: b => bl('boneThrow') ? `少砍 ${b.per} 刀就擲一根` : `骷髏每砍 ${BONE_THROW.every} 刀，擲一根骨頭砸向遠處的怪`,
+    boneThrow: { school: 'skel', name: '擲骨', max: 7, per: 1, desc: b => bl('boneThrow') ? `少砍 ${b.per} 刀就擲一根` : `骷髏每砍 ${BONE_THROW.every} 刀，擲一根骨頭砸向遠處的怪`,
         totalDesc: () => `骷髏每砍 ${boneThrowEvery()} 刀擲一根骨頭` },
-    // 6 張 × 16% 約等於原本 5 張 × 20%：刀光波及的傷害拿滿也不超過砍中那一刀
-    cleave: { school: 'skel', name: '橫掃', max: 6, per: 0.16, desc: b => `骷髏一刀砍到周圍的怪（${pct(b.per)} 傷害），刀光變大` },
+    // 每張 16%，第 7 張只補到 100%：刀光波及的傷害拿滿也不超過砍中那一刀
+    cleave: { school: 'skel', name: '橫掃', max: 7, per: 0.16, steps: [0.16, 0.32, 0.48, 0.64, 0.8, 0.96, 1], desc: () => `骷髏一刀砍到周圍的怪（${pct(stepUp('cleave'))} 傷害），刀光變大`,
+        totalDesc: () => `骷髏一刀砍到周圍的怪（${pct(blessVal('cleave'))} 傷害）` },
     boneArmor: { school: ARMY_SCHOOL, name: '堅甲', needsSummon: true, max: 5, per: 0.3, desc: b => `召喚物血量 +${pct(b.per)}` },
-    swiftBones: { school: 'skel', name: '疾骨', max: 4, per: 0.12, desc: b => `骷髏移速 +${pct(b.per)}` },
+    swiftBones: { school: 'skel', name: '疾骨', max: 5, per: 0.12, desc: b => `骷髏移速 +${pct(b.per)}` },
     // 舉盾：每隻骷髏補出來時帶著幾層盾，每層擋掉一次攻擊（盾掛在骷髏身上，看得到還剩沒剩）。
     // 「骨盾」這個名字給死靈術繞著主角的那張（亡靈法師的經典招式）
-    boneShield: { school: 'skel', name: '舉盾', max: 4, per: 1, desc: b => `每隻骷髏多擋 ${b.per} 次攻擊` },
+    boneShield: { school: 'skel', name: '舉盾', max: 5, per: 1, desc: b => `每隻骷髏多擋 ${b.per} 次攻擊` },
     // 挑釁：骷髏把怪從法師身上拉走（被挑釁的怪到那隻骷髏之間有一條骨白色的線）
-    boneTaunt: { school: 'skel', name: '挑釁', max: 5, per: BONE_TAUNT.per, desc: b => bl('boneTaunt') ? `被挑釁的怪多追 ${b.per} 秒` : `骷髏砍中的怪 ${BONE_TAUNT.base} 秒內只追那隻骷髏`,
+    boneTaunt: { school: 'skel', name: '挑釁', max: 6, per: BONE_TAUNT.per, desc: b => bl('boneTaunt') ? `被挑釁的怪多追 ${b.per} 秒` : `骷髏砍中的怪 ${BONE_TAUNT.base} 秒內只追那隻骷髏`,
         totalDesc: () => `骷髏砍中的怪 ${boneTauntTime()} 秒內只追那隻骷髏` },
     // 破土：骷髏不再從法師身邊走過去，直接從前線的怪腳下冒出來 —— 補兵越快、陣亡越多，鑽出來震的次數越多
-    boneRise: { school: 'skel', name: '破土', max: 5, per: BONE_RISE.radiusPer, desc: b => bl('boneRise') ? `震開的範圍 +${b.per}` : '骷髏從怪腳下鑽出來，震傷一圈',
+    boneRise: { school: 'skel', name: '破土', max: 6, per: BONE_RISE.radiusPer, desc: b => bl('boneRise') ? `震開的範圍 +${b.per}` : '骷髏從怪腳下鑽出來，震傷一圈',
         totalDesc: () => `骷髏從怪腳下鑽出來，震傷半徑 ${boneRiseRadius()} 的一圈` },
+    // 骨槍：骷髏的刀搆不到後排，砍幾刀就刺穿一整排 —— 骷髏越多、砍得越快，骨槍越密
+    boneLance: { school: 'skel', name: '骨槍', max: 6, per: BONE_LANCE.countPer, desc: b => bl('boneLance') ? `多刺 ${b.per} 根骨槍` : `骷髏每砍 ${BONE_LANCE.every} 刀，往前刺出一根骨槍，刺穿一整排的怪`,
+        totalDesc: () => `骷髏每砍 ${BONE_LANCE.every} 刀，往前刺出 ${boneLanceCount()} 根骨槍` },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
-    splitGaze: { school: 'eye', name: '分裂凝視', max: 4, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
+    splitGaze: { school: 'eye', name: '分裂凝視', max: 5, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
     // 寄生眼：眼魔打到的怪變成替你開火的砲台，怪越密射得越多
-    parasiteEye: { school: 'eye', name: '寄生眼', max: 6, per: 1, desc: b => bl('parasiteEye') ? `寄生眼多睜 ${b.per} 秒` : `被眼魔打中的怪身上睜開一隻眼 ${PARASITE_EYE.time} 秒，替你射牠身邊的怪`,
+    parasiteEye: { school: 'eye', name: '寄生眼', max: 7, per: 1, desc: b => bl('parasiteEye') ? `寄生眼多睜 ${b.per} 秒` : `被眼魔打中的怪身上睜開一隻眼 ${PARASITE_EYE.time} 秒，替你射牠身邊的怪`,
         totalDesc: () => `被眼魔打中的怪睜開寄生眼 ${parasiteEyeTime()} 秒` },
-    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 6, per: EYE_BLAST.radiusPer, desc: b => bl('eyeBlast') ? `炸開的範圍 +${b.per}` : `眼魔的彈命中時炸開一圈（${pct(EYE_BLAST.share)} 傷害）`,
+    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 7, per: EYE_BLAST.radiusPer, desc: b => bl('eyeBlast') ? `炸開的範圍 +${b.per}` : `眼魔的彈命中時炸開一圈（${pct(EYE_BLAST.share)} 傷害）`,
         totalDesc: () => `眼魔的彈命中時炸開半徑 ${eyeBlastRadius()} 的一圈（${pct(EYE_BLAST.share)} 傷害）` },
     // 灼視：換掉「破綻凝視」（骷髏打眼魔射過的怪更痛：要兩種兵剛好打同一隻，玩家管不了，docs/balance.md 第七節）
-    eyeBurn: { school: 'eye', name: '灼視', max: 5, per: 1.5, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
+    eyeBurn: { school: 'eye', name: '灼視', max: 6, per: 1.5, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
         totalDesc: () => `眼魔打中的怪燒起來，每發各燒 ${eyeBurnTime()} 秒` },
     // 邪淚：眼魔流下的黃綠腐蝕淚滴在怪腳下，跟灼視（燒被打中的那隻）、爆裂魔眼（命中那一下炸一圈）不同：淚留在地上，後來走進去的也燙
-    eyeTears: { school: 'eye', name: '邪淚', max: 4, per: EYE_TEARS.radiusPer, desc: b => bl('eyeTears') ? `淚灘範圍 +${b.per}` : `眼魔每打中 ${EYE_TEARS.every} 發，在怪腳下滴一灘腐蝕淚`,
+    eyeTears: { school: 'eye', name: '邪淚', max: 5, per: EYE_TEARS.radiusPer, desc: b => bl('eyeTears') ? `淚灘範圍 +${b.per}` : `眼魔每打中 ${EYE_TEARS.every} 發，在怪腳下滴一灘腐蝕淚`,
         totalDesc: () => `眼魔每打中 ${EYE_TEARS.every} 發滴一灘淚（範圍 ${eyeTearRadius()}），每秒燙眼魔攻擊的 ${pct(EYE_TEARS.dps)}` },
     // 觸手：眼魔打中的怪變成鞭子的根，一發變好幾發 —— 每一鞭都算眼魔打中，灼視、寄生眼、邪淚跟著多出來
-    eyeTentacle: { school: 'eye', name: '觸手', max: 5, per: 1, desc: b => bl('eyeTentacle') ? `觸手多抽 ${b.per} 隻` : `眼魔每打中 ${EYE_TENTACLE.every} 發，觸手抽打身邊的怪`,
+    eyeTentacle: { school: 'eye', name: '觸手', max: 6, per: 1, desc: b => bl('eyeTentacle') ? `觸手多抽 ${b.per} 隻` : `眼魔每打中 ${EYE_TENTACLE.every} 發，觸手抽打身邊的怪`,
         totalDesc: () => `眼魔每打中 ${EYE_TENTACLE.every} 發，觸手抽打身邊 ${bl('eyeTentacle')} 隻怪` },
+    // 掃視：眼魔被怪貼近時不再只是退，睜開的視線一直轉、掃過貼身那圈
+    eyeSweep: { school: 'eye', name: '掃視', max: 6, per: EYE_SWEEP.countPer, desc: () => bl('eyeSweep') ? '多一道視線' : '怪靠近時，眼魔射出一道視線繞著自己轉，掃傷碰到的怪',
+        totalDesc: () => `怪靠近時，眼魔射出 ${eyeSweepCount()} 道視線繞著自己轉` },
     // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（留下的光環照樣結霜）疊在一起
-    lingerAura: { school: 'wraith', name: '殘魂', max: 6, per: 1, desc: b => bl('lingerAura') ? `光環多留 ${b.per} 秒` : `怨靈爆炸後，光環在原地多留 ${LINGER_AURA.time} 秒`,
+    lingerAura: { school: 'wraith', name: '殘魂', max: 7, per: 1, desc: b => bl('lingerAura') ? `光環多留 ${b.per} 秒` : `怨靈爆炸後，光環在原地多留 ${LINGER_AURA.time} 秒`,
         totalDesc: () => `怨靈爆炸後光環多留 ${lingerAuraTime()} 秒` },
     // 怨域：光環範圍也是怨靈爆炸、冥鏈、怨嚎的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
-    wraithReach: { school: 'wraith', name: '怨域', max: 5, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
+    wraithReach: { school: 'wraith', name: '怨域', max: 6, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
     // 寒冥光環：怪在光環裡待越久扣越多（小怪走不到主角面前、首領要留在光環裡打）；怨域放大光環、殘魂多留光環、怨嚎把怪推回去重走，都讓霜疊得更滿
-    frostAura: { school: 'wraith', name: '寒冥光環', max: 5, per: 4, desc: b => bl('frostAura') ? `霜多疊 ${b.per} 層` : `怨靈光環裡的怪越待越結霜，最多 ${b.per} 層，每層多扣 ${FROST.per} 血`,
+    frostAura: { school: 'wraith', name: '寒冥光環', max: 6, per: 4, desc: b => bl('frostAura') ? `霜多疊 ${b.per} 層` : `怨靈光環裡的怪越待越結霜，最多 ${b.per} 層，每層多扣 ${FROST.per} 血`,
         totalDesc: () => `光環裡的怪最多結 ${frostCap()} 層霜，每層多扣 ${FROST.per} 血` },
     // 索魂：換掉「冥界加持」（光環裡的骷髏、眼魔更痛：要兵剛好站進光環，玩家管不了，docs/balance.md 第七節）
-    soulSeek: { school: 'wraith', name: '索魂', max: 5, per: 1, desc: b => bl('soulSeek') ? `多放 ${b.per} 縷魂` : '怨靈的光環每跳一次，放出一縷魂飛去撞最近的怪',
+    soulSeek: { school: 'wraith', name: '索魂', max: 6, per: 1, desc: b => bl('soulSeek') ? `多放 ${b.per} 縷魂` : '怨靈的光環每跳一次，放出一縷魂飛去撞最近的怪',
         totalDesc: () => `光環每跳一次放出 ${bl('soulSeek')} 縷魂` },
     // 怨嚎：換掉「冥渦」（把怪往怨靈拉：怨靈就在主角身邊，等於把怪拉向主角）。
     // 尖嘯不推怪：推的話首領不吃（打首領是空卡），小怪也被推出光環、霜疊不上去
-    // 每張快 0.75 秒：4 張叫到每 1.75 秒，跟原本 3 張 × 1 秒（每 2 秒）差不多；照 1 秒算的話 4 張就是每秒一聲
-    wraithWail: { school: 'wraith', name: '怨嚎', max: 4, per: 0.75, desc: b => bl('wraithWail') ? `尖嘯快 ${b.per} 秒` : `怨靈每 ${WRAITH_WAIL.every} 秒尖嘯一次，光環裡的怪霜越厚傷越重`,
-        totalDesc: () => `怨靈每 ${wraithWailEvery()} 秒尖嘯一次` },
+    // 第 2～4 張每張快 0.75 秒（4 張叫到每 1.75 秒），第 5 張只快 0.35 秒（每 1.4 秒）：照 0.75 加的話第 5 張是每秒一聲。
+    // steps 是「比 every 快幾秒」，第一張是學會（0）
+    wraithWail: { school: 'wraith', name: '怨嚎', max: 5, per: 0.75, steps: [0, 0.75, 1.5, 2.25, 2.6], desc: () => bl('wraithWail') ? `尖嘯快 ${stepUp('wraithWail')} 秒` : `怨靈每 ${WRAITH_WAIL.every} 秒尖嘯一次，光環裡的怪霜越厚傷越重`,
+        totalDesc: () => `怨靈每 ${+wraithWailEvery().toFixed(2)} 秒尖嘯一次` },
     // 冥火：光環從「讓怪變慢、扣血」多了「死在裡面就炸」—— 一隻倒下炸到旁邊的，旁邊的倒下再炸，怪海裡一路連下去
-    wraithPyre: { school: 'wraith', name: '冥火', max: 5, per: WRAITH_PYRE.radiusPer, desc: b => bl('wraithPyre') ? `冥火範圍 +${b.per}` : '光環裡的怪倒下時炸開冥火',
+    wraithPyre: { school: 'wraith', name: '冥火', max: 6, per: WRAITH_PYRE.radiusPer, desc: b => bl('wraithPyre') ? `冥火範圍 +${b.per}` : '光環裡的怪倒下時炸開冥火',
         totalDesc: () => `光環裡的怪倒下時炸開半徑 ${wraithPyreRadius()} 的冥火` },
+    // 鬼火：光環從「罩住一圈慢慢扣」多了一圈轉著燒的火，掃過誰燒誰
+    wraithWisp: { school: 'wraith', name: '鬼火', max: 6, per: WRAITH_WISP.countPer, desc: b => bl('wraithWisp') ? `多繞 ${b.per} 團鬼火` : `怨靈身邊繞著 ${WRAITH_WISP.count} 團鬼火，沿光環邊轉、燒傷碰到的怪`,
+        totalDesc: () => `怨靈身邊繞著 ${wraithWispCount()} 團鬼火` },
     // 死靈術：不靠召喚、法師自己打的那條路 —— 魂彈清怪、新星收割、屍爆把兩者接起來。魂彈與新星的傷害固定（不跟著波數長），變強靠效果疊效果
     // 留魂：換掉「靈魂之刃」（魂彈、新星傷害 +X%，docs/balance.md 第七節）。走位越多、魂影越多；魂影射的是同一輪魂彈（連射、魂蝕、魂彈分裂都有）
-    soulEcho: { school: 'mage', name: '留魂', max: 6, per: 1, desc: b => bl('soulEcho') ? `魂影多留 ${b.per} 秒` : `法師每走一段路，原地留下魂影，替你射魂彈 ${SOUL_ECHO.time} 秒`,
+    soulEcho: { school: 'mage', name: '留魂', max: 7, per: 1, desc: b => bl('soulEcho') ? `魂影多留 ${b.per} 秒` : `法師每走一段路，原地留下魂影，替你射魂彈 ${SOUL_ECHO.time} 秒`,
         totalDesc: () => `魂影替你射魂彈 ${soulEchoTime()} 秒` },
-    soulVolley: { school: 'mage', name: '靈魂連射', max: 5, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
+    soulVolley: { school: 'mage', name: '靈魂連射', max: 6, per: 1, desc: b => `法師每次多射 ${b.per} 顆` },
     // 魂蝕：魂彈打首領這種硬怪的爆發。打同一隻越久越痛，連射越多疊得越快；
     // 不做射速（之後的弓箭手靠射速），也不做「受到的傷害變高」（兩種兵剛好打同一隻才有用，玩家管不了）
-    soulRot: { school: 'mage', name: '魂蝕', max: 5, per: SOUL_ROT.per, desc: b => bl('soulRot') ? `魂蝕炸開的傷害多 ${b.per} 發魂彈` : `魂彈打中同一隻怪疊滿 ${SOUL_ROT.stacks} 層就炸開，打出 ${SOUL_ROT.base} 發魂彈的傷害`,
+    soulRot: { school: 'mage', name: '魂蝕', max: 6, per: SOUL_ROT.per, desc: b => bl('soulRot') ? `魂蝕炸開的傷害多 ${b.per} 發魂彈` : `魂彈打中同一隻怪疊滿 ${SOUL_ROT.stacks} 層就炸開，打出 ${SOUL_ROT.base} 發魂彈的傷害`,
         totalDesc: () => `魂彈疊滿 ${SOUL_ROT.stacks} 層炸開，打出 ${soulRotMult()} 發魂彈的傷害` },
     // 骨盾：沒有大軍替你擋時的保命招。首領的招式扣的是最大血量的幾成，加血量擋不住；擋一下就是整下
-    boneWard: { school: 'mage', name: '骨盾', max: 4, per: 1, desc: b => `身邊多 ${b.per} 面骨盾，擋一次傷害，碎了 ${BONE_WARD_REGROW} 秒長回來` },
+    boneWard: { school: 'mage', name: '骨盾', max: 5, per: 1, desc: b => `身邊多 ${b.per} 面骨盾，擋一次傷害，碎了 ${BONE_WARD_REGROW} 秒長回來` },
     // 新星：死靈術的招式卡（見 buildSkillBlessings、hasUlt）。
     // 屍爆的第一層是學會、第二層起才加強：暫停選單的加總要扣掉第一層（照 blessTotalDesc 的 per × 層數會多算一層）。
     // 魂彈打死的怪越多、大軍陣亡越多，地上骸骨越多，下一發新星就越痛
-    corpseBlast: { school: 'mage', icon: 'corpseBlast', name: '屍爆', compound: true, max: 5, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '死掉的怪和兵留下骸骨，新星把它們一起引爆',
+    corpseBlast: { school: 'mage', icon: 'corpseBlast', name: '屍爆', compound: true, max: 6, per: 0.25, desc: b => bl('corpseBlast') ? `骸骨爆炸傷害 +${pct(b.per)}` : '死掉的怪和兵留下骸骨，新星把它們一起引爆',
         totalDesc: () => bl('corpseBlast') > 1 ? `新星引爆骸骨，傷害 +${pct((1 + BLESSINGS.corpseBlast.per) ** (bl('corpseBlast') - 1) - 1)}` : '新星引爆地上的骸骨' },
     // 墓手：法師自己有了控場 —— 抓住的怪站在原地挨魂彈、魂蝕疊得上去，被圍的那一刻也抓得到貼身的怪
-    graveHands: { school: 'mage', name: '墓手', max: 5, per: 1, desc: b => bl('graveHands') ? `多伸 ${b.per} 隻手` : `每射 ${GRAVE_HANDS.every} 輪魂彈，地下伸手抓住身邊的怪`,
+    graveHands: { school: 'mage', name: '墓手', max: 6, per: 1, desc: b => bl('graveHands') ? `多伸 ${b.per} 隻手` : `每射 ${GRAVE_HANDS.every} 輪魂彈，地下伸手抓住身邊的怪`,
         totalDesc: () => `每射 ${GRAVE_HANDS.every} 輪魂彈，伸 ${bl('graveHands')} 隻手抓怪` },
+    // 穿魂：魂彈一顆打一隻，怪排成一列時一顆打一串（連射越多、穿得越多，魂蝕疊得越快）
+    soulPierce: { school: 'mage', name: '穿魂', max: 6, per: SOUL_PIERCE.countPer, desc: b => bl('soulPierce') ? `多穿 ${b.per} 隻` : '魂彈打中後穿過去，再打後面的一隻怪',
+        totalDesc: () => `魂彈打中後穿過去，再打後面 ${soulPierceCount()} 隻怪` },
     soulHarvest: { school: SOUL_SCHOOL, name: '經驗收割', max: 4, per: 0.25, desc: b => `經驗 +${pct(b.per)}` },
     magnet: { school: SOUL_SCHOOL, name: '牽引', max: 2, per: 0.6, desc: b => `拾取範圍 +${pct(b.per)}` },
     // needsSummon：要有召喚卡的職業才有用（武僧三張都是修練，抽到等於空卡），見 classCanSummon
@@ -326,7 +358,7 @@ export function summonEvery(type, n) {
 // 照抽卡模擬，選到 40 次時 40 張以上才拿不滿，所以是 42 張（7 種 × 6）。亂選拿最多的那一派約 13 張
 export const SCHOOL_KINDS = 7, SCHOOL_SLOTS = 42;
 // 還沒轉成 7 種 42 張的職業照舊 6 種 30 張：每派加一種新卡、舊卡各加一級要逐張設計，一個職業一個職業轉，全部轉完拿掉這份
-const OLD_SCHOOL_SHAPE = { kinds: 6, slots: 30, classes: ['necro', 'warrior', 'druid'] };
+const OLD_SCHOOL_SHAPE = { kinds: 6, slots: 30, classes: ['warrior', 'druid'] };
 export function schoolShape(cls) { return OLD_SCHOOL_SHAPE.classes.includes(cls) ? OLD_SCHOOL_SHAPE : { kinds: SCHOOL_KINDS, slots: SCHOOL_SLOTS }; }
 export function checkSchoolSlots() {
     for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);

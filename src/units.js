@@ -14,11 +14,11 @@ import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
 import { duelCatchesDeath, duelSettling } from './arena.js';
 import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
-import { BLESSINGS, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, EYE_TEARS, EYE_TENTACLE, GRAVE_HANDS, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv } from './blessings.js';
+import { BLESSINGS, BONE_LANCE, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, EYE_TEARS, EYE_TENTACLE, GRAVE_HANDS, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv } from './blessings.js';
 import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -775,6 +775,7 @@ export class SummonUnit extends GameObject {
                 mainTarget.die();
             }
             if (bl('boneThrow') && (this.boneSwings = (this.boneSwings || 0) + 1) >= boneThrowEvery()) this.throwBone(currentAttackDamage);
+            if (bl('boneLance') && (this.lanceSwings = (this.lanceSwings || 0) + 1) % BONE_LANCE_EVERY === 0) boneLance(this, mainTarget, currentAttackDamage);
             const splash = blessVal('cleave');
             if (splash > 0) {
                 const splashDmg = Math.round(dmg * splash);
@@ -929,11 +930,16 @@ export class SkeletonWarrior extends SummonUnit {
 function grudgeBonesRadius() { return CONFIG.wraith.slowRadiusBase * (1 + blessVal('wraithReach')) * GRUDGE_BONES.reach; }
 // 橫掃的刀光半徑是波及範圍的幾成（整個範圍畫滿的話，大軍一刀一個大圈，畫面全是白線）；舉盾擋下時迸出的骨屑
 const CLEAVE_ARC_SHARE = 0.6;
+const BONE_LANCE_EVERY = BONE_LANCE.every;
 const BONE_SHIELD_SPARK = '#F1EAD6';
 
 export class EyeMonster extends SummonUnit {
     constructor(x, y, level, playerTransform) {
         super(x, y, CONFIG.eyeMonster, level, playerTransform);
+    }
+    update(deltaTime, monsters, otherSummons, player) {
+        super.update(deltaTime, monsters, otherSummons, player);
+        if (this.isAlive && bl('eyeSweep')) eyeSweep(this, deltaTime);
     }
     // 眼魔的彈打中時由 Projectile 呼叫；觸手抽的那一下也算打中（lash），但不再數觸手，不然一鞭生一鞭停不下來
     // 邪淚、觸手數在最前面：打倒那隻的那一發也算一發（卡面寫「每打中」）
@@ -1043,6 +1049,7 @@ export class Wraith extends SummonUnit {
             this.wailT = (this.wailT ?? Math.random() * wraithWailEvery()) - deltaTime;
             if (this.wailT <= 0 && monsterGrid.anyWithinShared(this.pos, this.slowRadius)) { this.wailT = wraithWailEvery(); wraithWail(this); }
         }
+        if (this.isAlive && bl('wraithWisp')) wraithWisps(this, deltaTime);
     }
 
     die() {
