@@ -372,6 +372,11 @@ export function summonEvery(type, n) {
 // 通關的局普通卡一共選 28～42 次（中位 33；機器人會讀遺跡之後量的，刺客四派 16 局×4）。一派 30 張時專心的局 7～9 成拿滿；
 // 照抽卡模擬，選到 40 次時 40 張以上才拿不滿，所以是 42 張（7 種 × 6）。亂選拿最多的那一派約 13 張
 export const SCHOOL_KINDS = 7, SCHOOL_SLOTS = 42;
+// 每個流派的傳說張數（雙流派、全軍、經驗另計），全職業一樣。一局打四隻首領、每隻 3～4 選 1，傳說決定這局走向（docs/core-design.md 第 16 條）：
+// 照首領的抽法模擬，一個職業能抽的傳說 8 張時兩局拿到的 4 張重疊約 31%，16 張時約 16%。所以一派 4 張、一個職業 16 張。
+// 還沒補完的職業列在 LEGEND_PENDING（補完一個拿掉一個，全部補完連這個清單一起拿掉）
+export const SCHOOL_LEGENDS = 4;
+const LEGEND_PENDING = ['necro', 'elf', 'warrior', 'druid', 'vampire', 'rogue', 'monk'];
 export function checkSchoolSlots() {
     for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);
     for (const cls in CLASSES) {
@@ -382,6 +387,8 @@ export function checkSchoolSlots() {
             const ids = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && !BLESSINGS[id].legendary && !BLESSINGS[id].rare && !BLESSINGS[id].skill);
             const slots = ids.reduce((a, id) => a + BLESSINGS[id].max, 0);
             if (ids.length !== SCHOOL_KINDS || slots !== SCHOOL_SLOTS) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${SCHOOL_KINDS} 種、${SCHOOL_SLOTS} 張`);
+            const legends = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && BLESSINGS[id].legendary).length;
+            if (legends !== SCHOOL_LEGENDS && !LEGEND_PENDING.includes(cls)) throw new Error(`${cls} 的 ${s} 派有 ${legends} 張傳說，要 ${SCHOOL_LEGENDS} 張`);
         }
     }
 }
