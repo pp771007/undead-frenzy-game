@@ -961,6 +961,44 @@ export const ICON_BODIES = {
         + `<ellipse cx="28" cy="52" rx="16" ry="5" fill="#c5e1a5" opacity="0.85"/>`
         + duoStroke('M13 22 L18 26 M10 36 L16 37 M22 9 L24 15 M36 8 L35 14', '#f1f8e9', 2.5)
         + monkTint(28, 33, 1.25, 0.95) + fistAt(41, 30, 0.34, 1, IMAGE_ROBE) + shine(24, 22, 2.4, 1.2, -20),
+    // 裂地（外功）：左上一記拳影打中一隻小怪（衝擊星），牠腳下往右下裂出三道透著金光的鋸齒地縫（深褐裂唇、金橘光、白芯），
+    // 地縫竄到的地方蹦起碎石，右邊另一隻小怪被地縫掃到
+    groundCrack: [['M22 44 L30 47 L36 45 L44 50 L50 49 L60 55', 1], ['M22 44 L28 52 L27 57 L33 62', 0.8], ['M22 44 L32 39 L38 41 L46 35 L52 36 L60 30', 1]].map(([d, k]) =>
+        `<path d="${d}" stroke="#5d4037" stroke-width="${8 * k}"/><path d="${d}" stroke="#ffb74d" stroke-width="${4.4 * k}"/><path d="${d}" stroke="#fff3e0" stroke-width="${1.6 * k}"/>`).join('')
+        + `<path d="M44 50 L46 57" stroke="#5d4037" stroke-width="4"/><path d="M44 50 L46 57" stroke="#ffb74d" stroke-width="2"/>`
+        + `<ellipse cx="22" cy="44" rx="7" ry="3" fill="#ffe0b2" stroke="none" opacity="0.8"/>`
+        + foe(20, 34, 0.42) + `<path d="${starPath(26, 26, 6, 2.6, 8)}" fill="#fff3e0" stroke-width="1.6"/>`
+        + `<g transform="rotate(45 13 14)">${fistAt(13, 14, 0.36)}</g>` + duoStroke('M2 4 L6 8 M8 2 L10 6', '#ffb74d', 1.6)
+        + foe(54, 22, 0.32)
+        + [[40, 30, 15], [52, 44, -20], [33, 55, 40]].map(([x, y, r]) => `<path transform="rotate(${r} ${x} ${y})" d="M${x - 3.5} ${y - 1} L${x - 0.5} ${y - 3.5} L${x + 3.5} ${y - 1} L${x + 2.5} ${y + 2.5} L${x - 2.5} ${y + 3} Z" fill="#8d6e63" stroke-width="1.5"/>`).join(''),
+    // 飛踢（輕功）：左下一個淡竹青的殘影正在散掉（虛線輪廓、幾點碎光），從它那裡飛出一條往前蹬直的竹青腿影（腳掌朝前、腳底深綠），
+    // 身後拖著速度線，踢中右上一隻小怪（一彎白弧）
+    flyKick: monkTint(12, 47, 1.05, 0.6)
+        + [[5, 30, 2.6], [21, 33, 2.2], [3, 57, 2]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.4, 4)}" fill="#f1f8e9" stroke-width="1.1"/>`).join('')
+        + duoStroke('M10 40 L20 35 M14 50 L24 44', '#f1f8e9', 1.8)
+        + `<g transform="translate(34 32) rotate(-35) scale(1.25)">`
+        + `<path d="M-22 -7 L0 -5 L0 5 L-22 8 Q-25.5 0.5 -22 -7 Z" fill="#c5e1a5" stroke-width="2.2"/><path d="M-20 -4 L-2 -2.8" stroke="#f1f8e9" stroke-width="1.4"/>`
+        + `<path d="M0 -5 L4.5 -4.5 L4.5 4.5 L0 5 Z" fill="#f1f8e9" stroke-width="1.8"/><path d="M2.2 -4.8 L2.2 4.8" stroke-width="1"/>`
+        + `<path d="M4.5 -4.5 Q7 -11 12 -10.5 Q14.5 -10 14.5 -6 L14.5 5 L4.5 4.5 Z" fill="#aed581" stroke-width="2.2"/><path d="M12 -9.5 L14.5 -6 L14.5 5 L12 5 Z" fill="#558b2f" stroke="none"/></g>`
+        + foe(54, 14, 0.38) + duoStroke('M44 25 Q49 17 47 8', '#f1f8e9', 2.2),
+    // 金剛掌（硬功）：天上一隻五指併攏、掌心朝外的金色巨掌往下拍（上方幾道往下的速度線），
+    // 正壓在底下一隻被拍扁的小怪身上（頭上冒星），地上一圈金色衝擊環
+    vajraPalm: `<ellipse cx="32" cy="55" rx="27" ry="7" stroke-width="7"/><ellipse cx="32" cy="55" rx="27" ry="7" stroke="#ffd54f" stroke-width="3.4"/>`
+        + `<g transform="translate(32 54) scale(0.55 0.32)"><path d="${GHOST_PATH}" transform="translate(-32 -30)" fill="#b39ddb" stroke-width="6"/></g>`
+        + duoStroke('M14 4 L14 14 M50 4 L50 14 M8 14 L8 22 M56 14 L56 22', '#fff8e1', 1.8)
+        + `<path d="M17 47 L17 20 C17 15 20 13 23 13 L23 10 C23 6 26 4 29 4 C31 4 33 5 34 7 C35 5 37 4 39 5 C42 6 43 8 43 11 L43 16 C45 15 48 16 48 20 L48 47 Q32 51 17 47 Z" fill="#ffd54f" stroke-width="2.6"/>`
+        + `<path d="M23 14 L23 30 M29 6 L29 30 M35 8 L35 30 M41 12 L41 30" stroke="#c79100" stroke-width="1.6"/>`
+        + `<path d="M17 34 C11 30 9 24 12 21 C14 19 17 22 18 26" fill="#ffd54f" stroke-width="2.4"/>`
+        + `<ellipse cx="32" cy="39" rx="9" ry="5" fill="#fff8e1" stroke="none"/><path d="M22 42 Q32 46 44 41" stroke="#c79100" stroke-width="1.4"/>`
+        + shine(22, 20, 1.8, 5, 0)
+        + [[8, 46, 3.5], [56, 46, 3.5]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.4, 5)}" fill="#fff59d" stroke-width="1.3"/>`).join(''),
+    // 氣珠（氣功）：中間打坐蓄氣的武僧（腳下一圈淡青的氣），身邊一圈虛線軌道上繞著三顆珍珠白的氣珠（青色雲紋、白亮點），
+    // 第四顆拖著青色尾巴射向右上的小怪、打中處散開一圈氣
+    qiPearl: `<ellipse cx="24" cy="40" rx="20" ry="9" stroke="#80deea" stroke-width="2.2" stroke-dasharray="3 3"/>` + monkAt(24, 38, 1.05)
+        + duoStroke('M42 32 Q48 22 50 18', '#80deea', 3)
+        + [[6, 40], [24, 50], [42, 42], [50, 18]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.6" fill="#e0f7fa" stroke-width="1.8"/>`
+            + `<path d="M${x + 2.8} ${y + 0.6} A2.9 2.9 0 1 1 ${x + 0.5} ${y - 2.6}" stroke="#26c6da" stroke-width="1.4"/><circle cx="${x - 2}" cy="${y - 2.2}" r="1.6" fill="#ffffff" stroke="none"/>`).join('')
+        + foe(56, 10, 0.3) + `<circle cx="51" cy="16" r="9" stroke="#e0f7fa" stroke-width="2" opacity="0.8"/>`,
     swift: `<path d="M24 14 L36 14 L36 38 L50 44 C56 46 56 54 50 54 L24 54 Z" fill="#8d6e63"/><path d="M24 44 L52 44" stroke-width="3"/><path d="M4 26 L16 26 M2 36 L14 36 M6 46 L18 46" stroke="#c5e1a5" stroke-width="3.5"/>`,
     // 閃避：武僧往旁邊一側身，原地留下淡淡的殘影，紫色的爪擊從殘影穿過去
     evade: monkAt(24, 38, 1.5, 0.3) + monkAt(42, 38, 1.5)
