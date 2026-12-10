@@ -2522,6 +2522,61 @@ Object.assign(ICON_BODIES, {
         + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + Math.PI / 8; return boneSpikeAt(32 + Math.cos(a) * 12, 34 + Math.sin(a) * 11, 32 + Math.cos(a) * 30, 34 + Math.sin(a) * 28); }).join('')
         + mageHoodAt(32, 32, 0.78),
 });
+// ---- 戰士的傳說（每派補到 4 張）----
+// 號角：黃銅彎號，吹口在 (x,y)、喇叭口朝 +x
+function hornAt(x, y, s, deg = 0) {
+    return placeAt(x, y, deg, `<g transform="scale(${s})"><path d="M0 -2 L14 -3.5 C20 -4 24 -8 27 -12 L27 12 C24 8 20 4 14 3.5 L0 2 Z" fill="${BRASS}" stroke-width="2.6"/>`
+        + `<ellipse cx="27" cy="0" rx="3.5" ry="12" fill="#fff3c4" stroke-width="2.4"/><ellipse cx="27" cy="0" rx="1.6" ry="7" fill="#c49000" stroke="none"/>`
+        + `<path d="M3 -0.8 L15 -2 C19 -2.5 22 -5 24 -8" stroke="${EDGE_SHINE}" stroke-width="1.4"/><path d="M9 -3 L9 3" stroke="#c49000" stroke-width="1.6"/>`
+        + `<rect x="-4" y="-2.6" width="5" height="5.2" rx="1.2" fill="${WOOD_DARK}" stroke-width="2"/></g>`);
+}
+// 戰士的軍團頭盔加一張臉的輪廓（大吼用）：張大的嘴
+function roarHeadAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})">`
+        + `<path d="M-15 -4 C-15 -20 15 -20 15 -4 L15 12 C15 20 8 24 0 24 C-8 24 -15 20 -15 12 Z" fill="#ffcc80" stroke-width="${(3.5 / s).toFixed(1)}"/>`
+        + `<path d="M-10 4 C-11 22 11 22 10 4 Z" fill="${ICON_OUTLINE}" stroke-width="2"/><path d="M-8.5 4.5 L-6 8 L-3.5 4.5 L-1 8 L1.5 4.5 L4 8 L6.5 4.5 L8.5 4.5" fill="#f1ead6" stroke="none"/>`
+        + `<ellipse cx="0" cy="15" rx="4.5" ry="2.6" fill="#ff8a65" stroke="none"/>`
+        + `<path d="M-11 -3 L-4 0 M11 -3 L4 0" stroke-width="3"/></g>` + legionHelmAt(x, y - 12 * s, s * 0.8);
+}
+Object.assign(ICON_BODIES, {
+    // 盾潮：發金光的方盾，往右前方推出三道弧形氣浪
+    shieldSurge: `<circle cx="22" cy="34" r="20" fill="#ffe082" opacity="0.45" stroke="none"/>`
+        + [0, 1, 2].map(i => duoStroke(`M${36 + i * 9} ${14 - i * 3} C${46 + i * 9} ${26} ${46 + i * 9} ${42} ${36 + i * 9} ${54 + i * 3}`, i === 1 ? '#fff8e1' : '#ffd54f', 3.5 - i * 0.6)).join('')
+        + scutumAt(22, 34, 0.95),
+    // 援軍：吹響的號角，一面方盾衝過來（後面拖速度線）
+    reinforce: duoStroke('M4 40 L18 40 M2 50 L16 50 M8 30 L20 30', '#ffe082', 3)
+        + scutumAt(36, 42, 0.78, 8) + legionHelmAt(38, 22, 0.62)
+        + hornAt(4, 18, 0.95, -28),
+    // 橫掃千軍：一大道弧形的掃痕，三支長槍順著弧排開
+    pikeSwing: `<path d="M10 54 A44 44 0 0 1 54 10" stroke="#fff8e1" stroke-width="11" opacity="0.55"/>`
+        + duoStroke('M14 58 A46 46 0 0 1 58 14', '#ffe082', 4) + `<path d="M58 14 L50 8 M58 14 L54 22" stroke-width="7"/><path d="M58 14 L50 8 M58 14 L54 22" stroke="#ffe082" stroke-width="3.5"/>`
+        + spear(6, 60, 26, 20, 13, 4) + spear(6, 60, 40, 30, 13, 4) + spear(6, 60, 46, 46, 13, 4),
+    // 槍芒：斜刺的長槍，槍尖後面拖一道彎彎的金白光
+    lanceGleam: `<path d="M6 52 C20 58 36 40 46 30 C50 26 54 22 58 16" stroke="#ffe082" stroke-width="13" opacity="0.5"/>`
+        + duoStroke('M8 50 C22 54 36 38 46 30 C50 26 54 22 58 16', '#fff8e1', 3)
+        + spear(4, 62, 58, 10, 18, 5)
+        + `<path d="${starPath(55, 14, 9, 3, 4)}" fill="#fffde7" stroke-width="2"/>`,
+    // 神射手：弩瞄著一隻怪，怪身上一個金色準星
+    marksman: foe(46, 22, 0.55)
+        + `<circle cx="46" cy="22" r="13" stroke-width="5.5"/><circle cx="46" cy="22" r="13" stroke="#ffd54f" stroke-width="2.5"/>`
+        + `<path d="M46 3 L46 12 M46 32 L46 41 M27 22 L36 22 M56 22 L65 22" stroke-width="5"/><path d="M46 3 L46 12 M46 32 L46 41 M27 22 L36 22 M56 22 L65 22" stroke="#ffd54f" stroke-width="2.2"/>`
+        + crossbow(20, 46, -38, 0.82),
+    // 一窩蜂：木箱火箭車，一窩火箭拖著火光往右上飛
+    rocketNest: [[34, 30, -40], [42, 40, -28], [26, 22, -52]].map(([x, y, d]) => placeAt(x, y, d, `<path d="M-18 0 L-8 -3 L-8 3 Z" fill="#ffb74d" stroke-width="2"/><path d="M-15 0 L-9 -1.5 L-9 1.5 Z" fill="#fff59d" stroke="none"/>`
+        + `<rect x="-8" y="-3" width="12" height="6" rx="1" fill="#c5a15a" stroke-width="2"/><path d="M-4 -3 L-4 3 M0 -3 L0 3" stroke="#6d4c41" stroke-width="1.2"/>`
+        + `<path d="M4 -3 L12 0 L4 3 Z" fill="${STEEL}" stroke-width="2"/>`)).join('')
+        + `<path d="M4 46 L30 40 L34 60 L8 62 Z" fill="${WOOD}" stroke-width="3"/><path d="M8 50 L31 45 M9 56 L33 51" stroke="${WOOD_DARK}" stroke-width="2"/>`
+        + [0, 1, 2].map(i => `<circle cx="${12 + i * 7}" cy="${48 - i * 1.5}" r="2.4" fill="${ICON_OUTLINE}" stroke="none"/>`).join(''),
+    // 狂吼：戴軍團盔的頭張大嘴，兩邊一圈圈金橘色的聲浪
+    warCry: [0, 1].map(i => duoStroke(`M${50 + i * 7} ${22 - i * 4} C${56 + i * 7} ${30} ${56 + i * 7} ${42} ${50 + i * 7} ${50 + i * 4}`, i ? '#ffab40' : '#ffd600', 3)
+        + duoStroke(`M${14 - i * 7} ${22 - i * 4} C${8 - i * 7} ${30} ${8 - i * 7} ${42} ${14 - i * 7} ${50 + i * 4}`, i ? '#ffab40' : '#ffd600', 3)).join('')
+        + roarHeadAt(32, 38, 0.95),
+    // 燎原：中間一團怒火，兩邊的方盾腳下也燒起金色怒焰
+    rageSpread: flameAt(14, 44, 0.42, '#ffd600', '#fff3c4') + flameAt(50, 44, 0.42, '#ffd600', '#fff3c4')
+        + scutumAt(14, 46, 0.5) + scutumAt(50, 46, 0.5)
+        + flameAt(32, 30, 0.62, '#ffab40', '#ffe082')
+        + duoStroke('M22 22 L16 30 M42 22 L48 30', '#ffd600', 2.5),
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）
