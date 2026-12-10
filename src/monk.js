@@ -6,7 +6,7 @@
 
 import { CLASSES } from './registry.js';
 import { gameState, worldTime } from './state.js';
-import { inView, spriteCache, spriteOnce } from './view.js';
+import { drawImageAt, inView, spriteCache, spriteOnce } from './view.js';
 import { distanceSq, formatNumberK, normalizeVector } from './util.js';
 import { monsterGrid, touchesBand, touchesSector } from './spatial.js';
 import { Sfx } from './sfx.js';
@@ -65,7 +65,7 @@ const MARCH_ARRAY = { speed: 55, speedPer: 12, trailEvery: 0.12, trail: 3 };
 // 連擊越高拳影越大：每 FIST_COMBO_STEP 下大一成，最多大 FIST_COMBO_MAX
 const FIST_COMBO_STEP = 50, FIST_COMBO_MAX = 0.6;
 // 拳影的顏色：主角的拳金橘（我方不用紅），殘影的拳是竹青色
-const FIST_COLORS = { hero: ['#FFB74D', '#E0912E', '#FFE0B2'], image: ['#C5E1A5', '#8BAF6B', '#F1F8E9'] };
+const FIST_COLORS = { hero: ['#FFB74D', '#E0912E', '#FFE0B2'], image: ['#C5E1A5', '#8BAF6B', '#F1F8E9'], bronze: ['#C68A4A', '#8D5A2B', '#FFE0B2'] };
 
 // ---- 外功：拳影把怪打飛，飛出去的怪撞到別的怪一起受傷 ----
 // speed：打飛的初速（每秒摩擦 CONFIG.nova.knockbackFriction，飛的距離約 speed ÷ 摩擦）；慢到 minSpeed 以下算落地。
@@ -197,6 +197,29 @@ const VAJRA_MIN_COMBO = 20, VAJRA_RADIUS = 40, VAJRA_RADIUS_PER = 0.6, VAJRA_RAD
 const MONK_ACHV = { combo: 500, cleanWave: 8, zen: 9, arhatKills: 100 };
 const ALTAR_COMBO = 50;
 const ZEN_SPRING_MULT = 2;
+// ---- 每派補到 4 張的傳說 ----
+// 千手：每 every 秒身後現出千手法相（arms 隻手臂、手臂從離中心 start 處長出去 armW 長，拳從半徑 r 的手掌打出去），
+// 一口氣打出 count 記拳影，分給 range 內的怪（比拳少就輪流打同幾隻，同連珠拳），stagger 秒內打完
+const HANDS = { every: 12, count: 30, range: 170, arms: 13, r: 60, start: 22, armW: 40, armH: 18, lift: 26, edge: 0.12, stagger: 0.6, time: 1.2, fadeIn: 0.15, fadeOut: 0.3 };
+// 擒拿手：連擊每過 every 下，下一拳打中的那隻被大手抓住打一下（拳的 mult 倍），往 seek 內最擠（crowd 半徑內最多隻）的地方摔。
+// 不數「同一隻挨幾拳」：外功每拳都把怪打飛，同一隻湊不滿（實測 14 秒一次都沒有）
+const GRAB = { every: 25, mult: 6, seek: 260, crowd: 60, speed: 900, time: 0.4 };
+// 銅人：每被打中 hits 下立起一尊，站 life 秒（rise 秒從地裡升上來、最後 fade 秒淡掉），每 interval 秒朝 reach 內最近的怪打一拳（拳的 mult 倍）
+const BRONZE = { hits: 6, life: 8, rise: 0.35, fade: 0.5, first: 0.4, interval: 0.5, reach: 80, mult: 2, fist: 1, tint: '#7A4A1E', strength: 0.62 };
+// 羅漢下山：陣散時每尊羅漢衝向 seek 內離牠最近的怪，speed 衝 travel 遠，寬 width 內撞到的每隻挨羅漢一拳的 mult 倍
+const DESCENT = { mult: 3, speed: 560, travel: 320, width: 16, seek: 360, ghosts: 3, ghostGap: 0.035, fade: 0.25 };
+// 萬影歸一：身法滿了一停步，所有殘影以 speed 撲向 seek 內最壯的怪，每個打殘影一拳的 mult 倍；目標先倒了就改撲 retarget 內最近的
+const CONVERGE = { mult: 10, seek: 300, speed: 620, retarget: 120, fist: 1.3, trail: 4, burst: 0.45 };
+// 一葦渡江：身法滿了還在走，每 every 秒從腳下往左右各掀一道浪頭，speed 往外推 life 秒，碰到的怪挨殘影一拳的 share 倍、被往外推開
+const REED = { every: 0.22, speed: 230, life: 0.45, r: 16, share: 1.5, knock: 220 };
+// 伏影：怪的身體碰到殘影（再多 touch）就炸開，r 內的怪挨殘影一拳的 mult 倍
+const AMBUSH = { touch: 8, r: 56, mult: 5, time: 0.45, shards: 10 };
+// 一指禪：蓄氣時每 every 秒點 range 內最近的怪，氣功波 share 倍 ×（1 + 蓄了幾秒）；指風寬 w + wPer × 蓄了幾秒
+const FINGER = { every: 0.5, range: 220, share: 0.25, w: 2, wPer: 1.6, time: 0.2 };
+// 佛光：蓄滿氣放波時，照在 seek 內最擠（r 內最多隻）的地方，time 秒每 tick 秒打 r 內的怪，氣功波 share 倍 × 放波的威力
+const LIGHT = { r: 70, time: 2, tick: 0.25, share: 0.4, seek: 320, height: 260, fadeIn: 0.25, fadeOut: 0.4, motes: 7, spin: 0.8 };
+// 挑「最擠的地方」時拿最近幾隻怪當候選
+const DENSE_CANDIDATES = 12;
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -283,6 +306,22 @@ Object.assign(BLESSINGS, {
     // 回龍勁：同一排怪挨兩次，站位要讓怪排在你和波的路線上
     returningQi: { school: 'qigong', name: '回龍勁', legendary: true, max: 1, per: 1, desc: () => '氣功波飛到盡頭會折返，回程再打一次' },
     qiBurst: { school: 'qigong', name: '爆勁', legendary: true, max: 1, per: QI_BURST_SHARE, desc: () => '氣功波飛到盡頭炸開，炸傷周圍的怪' },
+    // 千手：拳影一次打一隻，千手一口氣全打出去；單挑首領時三十拳全打在牠身上
+    thousandHands: { school: 'external', name: '千手', legendary: true, max: 1, per: HANDS.count, desc: b => `每${secText(HANDS.every)}身後現出千手法相，一口氣打出 ${b.per} 記拳影，分給身邊的怪` },
+    // 擒拿手：連擊疊得越快抓得越勤；摔出去的怪去撞怪堆（外功＝把怪往怪堆裡打），首領摔不動就吃那一下
+    grabThrow: { school: 'external', name: '擒拿手', legendary: true, max: 1, per: GRAB.every, desc: b => `連擊每過 ${b.per} 下，一隻金色大手抓住你正在打的那隻，往怪最多的地方摔過去` },
+    // 銅人：硬功不閃，挨打越多，身邊站的銅人越多
+    bronzeMen: { school: 'hardstyle', name: '銅人', legendary: true, max: 1, per: BRONZE.hits, desc: b => `每被打中 ${b.per} 下，原地立起一尊銅人，站${secText(BRONZE.life)}替你出拳` },
+    // 羅漢下山：陣放完不是就散了，十八羅漢各自衝出去
+    arhatCharge: { school: 'hardstyle', name: '羅漢下山', legendary: true, max: 1, per: MONK.arhats.count, desc: b => `羅漢陣散的時候，${b.per} 尊羅漢各自衝向一隻怪，一路撞過去` },
+    // 萬影歸一：輕功一直走，這張讓「停下來」變成收招
+    converge: { school: 'lightfoot', name: '萬影歸一', legendary: true, max: 1, per: 1, desc: () => '身法走滿後一停下，所有殘影一齊撲向身邊最壯的那隻怪' },
+    reedCross: { school: 'lightfoot', name: '一葦渡江', legendary: true, max: 1, per: 1, desc: () => '身法走滿時踩著一葉蘆葦，走過的路掀起浪頭，把路邊的怪往外打開' },
+    // 伏影：追著你跑的怪（包括首領）一路踩到你留下的殘影
+    ambushImage: { school: 'lightfoot', name: '伏影', legendary: true, max: 1, per: 1, desc: () => '怪撞上殘影時，殘影炸開震傷一圈' },
+    // 一指禪：氣功站著蓄氣時本來什麼都不做，這張讓蓄氣的時候也在打
+    oneFinger: { school: 'qigong', name: '一指禪', legendary: true, max: 1, per: FINGER.every, desc: b => `蓄氣時每${secText(b.per)}一指點向最近的怪，氣蓄得越多指力越重` },
+    buddhaLight: { school: 'qigong', name: '佛光', legendary: true, max: 1, per: 1, desc: () => '蓄滿氣放波時，天上照下一道佛光，罩住怪最多的地方一直打' },
     // ---- 雙流派傳說：把兩種走位接起來 ----
     shadowFist: { school: DUO_SCHOOL, duo: ['external', 'lightfoot'], name: '如影隨形', legendary: true, max: 1, per: 1, desc: () => '殘影的拳也會把怪打飛' },
     ironShoulder: { school: DUO_SCHOOL, duo: ['hardstyle', 'external'], name: '鐵山靠', legendary: true, max: 1, per: 1, desc: () => '衝撞撞開的怪也算被打飛，會去撞別的怪' },
@@ -348,6 +387,7 @@ CLASSES.monk = {
         const k = monkState(), p = gameState.player;
         k.waveHit = true;
         k.zenT = 0; k.stillT = 0;
+        if (bl('bronzeMen')) bronzeHit(k, p);
         if (rareLv('hardstyle') >= 1) { if (k.combo >= 10) ironSkinHold(p); }
         else {
             if (bl('vajraWrath') && k.combo >= VAJRA_MIN_COMBO) vajraBlast(k.combo);
@@ -411,7 +451,8 @@ function newMonkState() {
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
         cracks: [], crackN: 0, kicks: [], palms: [], palmT: 0, pearls: [],
         fists: [], flying: [], points: [], walls: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
-        moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null };
+        moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null,
+        handsT: 0, bronzeN: 0, bronze: [], descents: [], converging: [], crests: [], crestT: 0, fingerT: 0, lights: [] };
 }
 function monkState() { return gameState.monk || (gameState.monk = newMonkState()); }
 function comboMult() {
@@ -424,6 +465,7 @@ function addCombo(n, fist = false) {
     const k = monkState();
     k.combo += n;
     k.bestCombo = Math.max(k.bestCombo, k.combo);
+    if (bl('grabThrow') && Math.floor((k.combo - n) / GRAB.every) < Math.floor(k.combo / GRAB.every)) k.grabReady = true;
     if (bl('sutra') && fist) { k.sutraHits += n; if (k.sutraHits >= SUTRA.every) { k.sutraHits -= SUTRA.every; runSutra(gameState.player); } }
 }
 // 各流派的核心數字
@@ -455,6 +497,8 @@ function monkUpdate(dt) {
     const k = monkState(), p = gameState.player;
     if (!p) return;
     const mv = getMoveVector(), moving = Math.hypot(mv.x, mv.y) > 0.1;
+    // 萬影歸一看「這一格剛停下、停下前身法是滿的」
+    const wasMoving = k.moving, wasFull = k.flowT >= FLOW.time;
     if (moving) { const d = Math.hypot(mv.x, mv.y); k.moveDir = { x: mv.x / d, y: mv.y / d }; }
     k.moving = moving;
     k.diamondT = Math.max(0, k.diamondT - dt);
@@ -474,7 +518,16 @@ function monkUpdate(dt) {
     updateFlying(dt);
     updateDragons(dt);
     updateImages(dt, p);
+    if (bl('converge') && wasMoving && !moving && wasFull) converge(k, p);
+    if (k.converging.length) updateConverging(dt, k);
+    if (bl('ambushImage')) ambushImages(k);
+    if (bl('reedCross')) updateReed(dt, k, p);
+    if (k.crests.length) updateCrests(dt, k);
     updateClones(dt, p);
+    if (bl('thousandHands')) updateThousandHands(dt, p, k);
+    if (k.bronze.length) updateBronze(dt, k);
+    if (k.descents.length) updateDescents(dt, k);
+    if (k.lights.length) updateLights(dt, k);
     updateBulldoze(p, moving);
     updateStomp(p);
     // 頭上掛東西的清單在這裡收（不在畫面函式裡收：自動遊玩快轉時不畫畫面，死掉的怪會一直留在清單裡）
@@ -875,6 +928,8 @@ function fistHit(f) {
         gameState.visualEffects.push(new HeavyFistEffect({ x: m.pos.x, y: m.pos.y }, r, f.a));
     }
     if (f.kind === 'hero' && bl('groundCrack') && ++monkState().crackN % GROUND_CRACK.every === 0) groundCrack(m, f.dmg);
+    const k = monkState();
+    if (f.kind === 'hero' && m.isAlive && k.grabReady) { k.grabReady = false; grabThrow(m, f); return; }
     const launches = f.kind === 'hero' ? schoolLearned('external') : bl('shadowFist') > 0;
     if (launches && m.isAlive) launchMonster(m, Math.cos(f.a), Math.sin(f.a), LAUNCH.speed, f.dmg * LAUNCH.impactShare, null, f.kind === 'hero');
 }
@@ -1336,6 +1391,7 @@ function updateArhats(dt) {
         if (inArray.length && inView(c)) spawnFloatText(c.x, c.y - A.radius - 10, `×${crowd.toFixed(1)}`, '#FFE082', 13 + Math.min(9, crowd * 2), 0.45, 'arhats');
     }
     if (k.arhatT <= 0) gameState.run.novaBest = Math.max(gameState.run.novaBest, k.arhatKills);
+    if (k.arhatT <= 0 && bl('arhatCharge')) arhatDescend(k);
 }
 // 行陣：陣心往主角走，最快每秒 marchSpeed；走過的地方留幾圈淡掉的陣影（arhatTrail，畫在 drawMonkGround）
 function marchArhats(k, dt) {
@@ -1361,6 +1417,7 @@ function updateCharge(dt, p, moving) {
         k.charge = Math.min(chargeMax(), k.charge + dt + k.qiBank);
         k.qiBank = 0;
         if (rareLv('qigong') >= 1) qiSwirl(dt, p);
+        if (bl('oneFinger')) oneFinger(dt, p, k);
         return;
     }
     k.chargeT = 0;
@@ -1372,6 +1429,7 @@ function releaseQi(p) {
     fireQi(p, dir.x, dir.y, 1 + c * QI.widthPerCharge, 1 + c);
     if (bl('qiPearl')) shootPearls(p);
     if (bl('qiBreath')) runBreath(p, c);
+    if (bl('buddhaLight') && c >= chargeMax()) buddhaLight(p, 1 + c);
     gameState.visualEffects.push(new QiReleaseEffect(p.pos, Math.atan2(dir.y, dir.x), c));
     addShake(2 + c * 1.5);
     Sfx.play('nova');
@@ -2207,6 +2265,8 @@ function drawMonkGround(ctx) {
         ctx.globalAlpha = 1;
         drawDharmaWheel(ctx, k.arhatPos, MONK.arhats.radius, Math.min(1, k.arhatT * 2));
     }
+    for (const b of k.bronze) drawBronze(ctx, p, b);
+    for (const c of k.crests) if (inView(c)) drawCrest(ctx, c);
     for (const wl of k.walls) drawQiWall(ctx, wl);
     for (const c of k.cracks) drawCrack(ctx, c);
     // 燕子三抄：殘影化成一道竹青色的風衝回來，後面拖著越來越淡的身影
@@ -2236,6 +2296,7 @@ function drawMonkUnder(ctx, p) {
     if (k.charge > 0 && rareLv('qigong') >= 1) drawQiSwirl(ctx, x, y);
     if (bl('bulldoze') && k.moving) drawBullWall(ctx, k, p);
     if (k.flowT > 0) drawFlowStreaks(ctx, k, p);
+    if (bl('reedCross') && k.flowT >= FLOW.time && k.moving) drawReed(ctx, k, x, feet);
     ctx.restore();
     drawBells(ctx, k, x, feet, false);
 }
@@ -2678,6 +2739,9 @@ function drawMonkWorld(ctx) {
     for (const q of k.pearls) if (inView(q)) drawPearl(ctx, q.x, q.y, q.trail);
     if (p && p.isAlive && bl('qiPearl') && k.charge > 0) drawHeldPearls(ctx, p);
     for (const pm of k.palms) if (inView(pm)) drawVajraPalm(ctx, pm);
+    for (const l of k.lights) if (inView(l)) drawLight(ctx, l);
+    if (k.descents.length) drawDescents(ctx, k);
+    if (p && k.converging.length) drawConverging(ctx, p, k);
     // 十八羅漢：圍成一圈，每一輪一起往圈裡出拳（往中間探一下）
     if (k.arhatT > 0 && images.arhat) {
         const A = MONK.arhats, img = images.arhat, w = 26, h = w * img.naturalHeight / img.naturalWidth;
@@ -2685,7 +2749,7 @@ function drawMonkWorld(ctx) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, k.arhatT * 2);
         for (let i = 0; i < A.count; i++) {
-            const a = i / A.count * Math.PI * 2 + worldTime * 0.3;
+            const a = i / A.count * Math.PI * 2 + worldTime * ARHAT_SPIN;
             const x = k.arhatPos.x + Math.cos(a) * (A.radius - punch), y = k.arhatPos.y + Math.sin(a) * (A.radius - punch);
             ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
         }
@@ -3294,3 +3358,523 @@ class StaffSwingEffect extends TimedEffect {
         ctx.restore();
     }
 }
+
+// ================= 每派補到 4 張的傳說 =================
+// 十八羅漢圍成的圈轉多快（畫陣、羅漢下山從哪裡衝出去都用這個）
+const ARHAT_SPIN = 0.3;
+// r 半徑內圍最多隻的那隻怪（拿 pos 附近 range 內最近幾隻當候選）；skip 那隻不算
+function densestMonster(pos, range, r, skip = null) {
+    let best = null, bestN = -1;
+    for (const c of nearestMonsters(pos, range, DENSE_CANDIDATES)) {
+        if (c === skip) continue;
+        let n = 0;
+        monsterGrid.forEachTouching(c.pos, r, o => { if (o.isAlive && !o.stealthed && o !== skip) n++; });
+        if (n > bestN) { bestN = n; best = c; }
+    }
+    return best;
+}
+
+// ---------- 傳說「千手」（外功）：身後現出千手法相，拳影從一隻隻手掌打出去 ----------
+function handAngle(i) { return Math.PI + HANDS.edge + (Math.PI - HANDS.edge * 2) * i / (HANDS.arms - 1); }
+function handTip(p, i) { const a = handAngle(i % HANDS.arms); return { x: p.pos.x + Math.cos(a) * HANDS.r, y: p.pos.y - HANDS.lift + Math.sin(a) * HANDS.r }; }
+function updateThousandHands(dt, p, k) {
+    if ((k.handsT -= dt) > 0) return;
+    const near = nearestMonsters(p.pos, HANDS.range, HANDS.count);
+    if (!near.length) { k.handsT = 0; return; }
+    k.handsT = HANDS.every;
+    const dmg = fistDamage() * comboMult();
+    for (let i = 0; i < HANDS.count; i++) {
+        const t = near[i % near.length];
+        afterDelay(HANDS.stagger * i / HANDS.count, () => {
+            const q = gameState.player;
+            if (!t.isAlive || !q || !q.isAlive) return;
+            throwFist(handTip(q, i), t, dmg, 'hero', fistScale());
+        });
+    }
+    gameState.visualEffects.push(new ThousandHandsEffect(p));
+    introduceOnce('thousandHands', '千手', '身後現出千手法相，一口氣打出一堆拳影，分給身邊的怪', SCHOOLS.external.color, 'thousandHands');
+    addShake(3);
+    Sfx.play('nova');
+}
+// 法相：頭後一圈金光，二十幾隻金色手臂扇形張開，一波一波從左到右往外打
+const HANDS_GOLD = '#FFD54F';
+class ThousandHandsEffect extends TimedEffect {
+    constructor(p) { super(p.pos, HANDS.time); }
+    draw(ctx) {
+        const H = HANDS, t = this.duration - this.life, k = t / this.duration, { x, y } = this.pos, cy = y - H.lift;
+        const a = Math.min(1, t / H.fadeIn, this.life / H.fadeOut), base = ctx.getTransform(), img = getHandArm();
+        ctx.save();
+        ctx.globalAlpha = a * 0.5;
+        ctx.drawImage(getGlowSprite(HANDS_GOLD), x - H.r * 1.6, cy - H.r * 1.6, H.r * 3.2, H.r * 3.2);
+        ctx.globalAlpha = a;
+        for (let i = 0; i < H.arms; i++) {
+            const ph = Math.max(0, Math.sin((k * 3 - i / H.arms) * Math.PI * 2));
+            drawImageAt(ctx, base, img, x, cy, handAngle(i), 0.85 + 0.25 * ph, H.start, -H.armH / 2, H.armW, H.armH);
+        }
+        ctx.setTransform(base);
+        for (const [c, lw] of [[SHAPE_OUTLINE, 5], [HANDS_GOLD, 2.6]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, cy, H.start - 2, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 一隻手臂（朝 +x）：細長的金色前臂、手腕一圈深金手環、張開的手掌——四根手指分開、拇指往上翹，亮面一道
+const ARM_RES = 3;
+// 手指（描邊粗線再疊一條金線）：從 (x0, y0) 經 (x1, y1) 到 (x2, y2)
+function armFinger(g, x0, y0, x1, y1, x2, y2, w) {
+    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x1, y1, x2, y2);
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = w + 1.6; g.stroke();
+    g.strokeStyle = '#FFE082'; g.lineWidth = w; g.stroke();
+}
+const getHandArm = spriteOnce(HANDS.armW * ARM_RES, HANDS.armH * ARM_RES, g => {
+    g.scale(ARM_RES, ARM_RES); g.translate(0, HANDS.armH / 2);
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.5;
+    g.fillStyle = '#FFCA28';
+    g.beginPath(); g.moveTo(0, -1.8); g.lineTo(20, -2.8); g.lineTo(20, 2.8); g.lineTo(0, 1.8); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFB300'; g.beginPath(); g.rect(18, -3.8, 3.4, 7.6); g.fill(); g.stroke();
+    for (const [dy, len] of [[-3.3, 8], [-1.1, 9.4], [1.1, 9], [3.3, 7.4]]) armFinger(g, 27, dy * 0.8, 27 + len * 0.6, dy * 1.2, 27 + len, dy * 1.7, 2);
+    armFinger(g, 23.5, -3.4, 25, -7.4, 28.4, -8.2, 2.2);
+    g.fillStyle = '#FFE082'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(21.4, -3.6); g.quadraticCurveTo(25, -4.8, 28.4, -3.8); g.quadraticCurveTo(29.6, 0, 28.4, 3.8); g.quadraticCurveTo(25, 4.8, 21.4, 3.6); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#B07A18'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(23.4, -1.6); g.quadraticCurveTo(25.4, 0, 23.4, 1.8); g.stroke();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(3, -0.8); g.lineTo(16, -1.6); g.stroke();
+});
+
+// ---------- 傳說「擒拿手」（外功）：同一隻挨滿幾拳，金色大手抓住牠往怪堆裡摔 ----------
+function grabThrow(m, f) {
+    const dmg = f.dmg * GRAB.mult;
+    m.takeDamage(dmg);
+    addCombo(1, true);
+    if (inView(m.pos)) gameState.visualEffects.push(new GrabHandEffect(m.pos, m.radius));
+    introduceOnce('grabThrow', '擒拿手', '連擊每過一段，金色大手抓住你正在打的那隻，往怪最多的地方摔過去', SCHOOLS.external.color, 'grabThrow');
+    if (!m.isAlive) return;
+    const to = densestMonster(m.pos, GRAB.seek, GRAB.crowd, m), a = to ? Math.atan2(to.pos.y - m.pos.y, to.pos.x - m.pos.x) : f.a;
+    launchMonster(m, Math.cos(a), Math.sin(a), GRAB.speed, dmg * LAUNCH.impactShare, null, true);
+}
+// 大手從上面張開爪子罩下來，一半時間收成抓握，抓住的那一下爆一圈金光
+const GRAB_SIZE = 48, GRAB_RES = 3;
+class GrabHandEffect extends TimedEffect {
+    constructor(pos, r) { super({ x: pos.x, y: pos.y }, GRAB.time); this.r = r; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, S = GRAB_SIZE * (0.8 + this.r / 40), closed = k >= 0.45;
+        const drop = closed ? 0 : (1 - k / 0.45) * 30;
+        ctx.save();
+        ctx.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
+        if (closed) {
+            const t = (k - 0.45) / 0.55;
+            ctx.globalAlpha *= 1 - t;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 5], [HANDS_GOLD, 3]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, S * (0.35 + 0.5 * t), 0, Math.PI * 2); ctx.stroke(); }
+            ctx.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
+        }
+        ctx.drawImage(closed ? getGrabClosed() : getGrabOpen(), x - S / 2, y - S * 0.75 - drop, S, S);
+        ctx.restore();
+    }
+}
+// 從上面伸下來的大手：上緣是前臂和深金手環，中間掌心朝下；open 四指張開成爪、拇指往外撐，closed 收成拳頭（一排指節、拇指橫扣在前面）
+const GRAB_GOLD = '#FFCA28', GRAB_PALM = '#FFE082', GRAB_CUFF = '#FFB300', GRAB_CREASE = '#B07A18';
+function grabStroke(g, path, w) {
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = w + 2.4; path(); g.stroke();
+    g.strokeStyle = GRAB_PALM; g.lineWidth = w; path(); g.stroke();
+}
+function paintGrab(g, open) {
+    g.scale(GRAB_RES, GRAB_RES); g.lineJoin = 'round'; g.lineCap = 'round';
+    const C = GRAB_SIZE / 2;
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.8;
+    g.fillStyle = GRAB_GOLD; g.beginPath(); g.rect(C - 6, 0, 12, 10); g.fill(); g.stroke();
+    g.fillStyle = GRAB_CUFF; g.beginPath(); g.rect(C - 7.5, 8, 15, 4); g.fill(); g.stroke();
+    if (open) {
+        for (let i = 0; i < 4; i++) {
+            const bx = C - 7.5 + i * 5, dx = (i - 1.5) * 7;
+            grabStroke(g, () => { g.beginPath(); g.moveTo(bx, 24); g.lineTo(bx + dx * 0.7, 32); g.lineTo(bx + dx * 0.75, 40); }, 4.4);
+        }
+        grabStroke(g, () => { g.beginPath(); g.moveTo(C - 9, 17); g.lineTo(C - 18, 21); g.lineTo(C - 21, 28); }, 4.6);
+        g.fillStyle = GRAB_PALM; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.8;
+        g.beginPath(); g.moveTo(C - 9, 12); g.lineTo(C + 9, 12); g.quadraticCurveTo(C + 11, 19, C + 9.5, 26); g.lineTo(C - 9.5, 26); g.quadraticCurveTo(C - 11, 19, C - 9, 12); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = GRAB_CREASE; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(C - 6, 17); g.quadraticCurveTo(C, 15.5, C + 6, 17.5); g.moveTo(C - 5, 21); g.quadraticCurveTo(C, 19.5, C + 5, 21.5); g.stroke();
+    } else {
+        g.fillStyle = GRAB_GOLD; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.8;
+        g.beginPath(); g.moveTo(C - 10, 12); g.lineTo(C + 10, 12); g.quadraticCurveTo(C + 13, 22, C + 11, 30); g.lineTo(C - 11, 30); g.quadraticCurveTo(C - 13, 22, C - 10, 12); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = GRAB_PALM;
+        for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(C - 7.8 + i * 5.2, 31, 2.9, 3.6, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+        grabStroke(g, () => { g.beginPath(); g.moveTo(C - 12, 19); g.quadraticCurveTo(C - 8, 26, C + 1, 25); }, 3.8);
+        g.strokeStyle = GRAB_CREASE; g.lineWidth = 1;
+        g.beginPath(); for (let i = 0; i < 3; i++) { const x = C - 5.2 + i * 5.2; g.moveTo(x, 28); g.lineTo(x, 31); } g.stroke();
+    }
+    g.strokeStyle = 'rgba(255, 255, 255, 0.7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(C - 3.5, 1.5); g.lineTo(C - 3.5, 7.5); g.stroke();
+}
+const getGrabOpen = spriteOnce(GRAB_SIZE * GRAB_RES, GRAB_SIZE * GRAB_RES, g => paintGrab(g, true));
+const getGrabClosed = spriteOnce(GRAB_SIZE * GRAB_RES, GRAB_SIZE * GRAB_RES, g => paintGrab(g, false));
+
+// ---------- 傳說「銅人」（硬功）：挨滿幾下，原地立起一尊銅人出拳 ----------
+const BRONZE_DUST = '#A1887F';
+function bronzeHit(k, p) {
+    if (++k.bronzeN < BRONZE.hits) return;
+    k.bronzeN = 0;
+    k.bronze.push({ pos: { x: p.pos.x, y: p.pos.y }, face: p.facingDirection, t: 0, punchT: BRONZE.first, flash: 0 });
+    spawnParticles(p.pos.x, p.pos.y + 12, BRONZE_DUST, 14, 90, 0.5, 3);
+    addShake(3);
+    introduceOnce('bronzeMen', '銅人', `每被打中 ${BRONZE.hits} 下，原地立起一尊銅人替你出拳`, SCHOOLS.hardstyle.color, 'bronzeMen');
+    Sfx.play('hit');
+}
+function updateBronze(dt, k) {
+    for (let i = k.bronze.length - 1; i >= 0; i--) {
+        const b = k.bronze[i];
+        b.t += dt; b.flash = Math.max(0, b.flash - dt);
+        if (b.t >= BRONZE.life) { k.bronze.splice(i, 1); if (inView(b.pos)) spawnParticles(b.pos.x, b.pos.y, BRONZE_DUST, 12, 70, 0.5, 3); continue; }
+        if (b.t < BRONZE.rise || (b.punchT -= dt) > 0) continue;
+        const t = nearestMonsters(b.pos, BRONZE.reach, 1)[0];
+        if (!t) continue;
+        b.punchT = BRONZE.interval;
+        b.face = t.pos.x >= b.pos.x ? 1 : -1;
+        b.flash = IMAGE_PUNCH_FLASH;
+        throwFist(b.pos, t, fistDamage() * comboMult() * BRONZE.mult, 'bronze', BRONZE.fist);
+    }
+}
+// 銅人：主角的身形鑄成深銅色，站在一塊石座上；剛立起時從石座裡往上升，出拳時往前探、亮一下
+function drawBronze(ctx, p, b) {
+    if (!p.image || !inView(b.pos)) return;
+    const w = p.imageWidth, h = p.imageHeight, x = b.pos.x, y = b.pos.y, feet = y + h * 0.4;
+    const rise = Math.min(1, b.t / BRONZE.rise), lean = b.flash > 0 ? PUNCH_LEAN * b.face : 0;
+    ctx.globalAlpha = Math.min(1, (BRONZE.life - b.t) / BRONZE.fade);
+    ctx.drawImage(getBronzeBase(), x - BRONZE_BASE.w / 2, feet - BRONZE_BASE.h * 0.4, BRONZE_BASE.w, BRONZE_BASE.h);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x - w, y - h, w * 2, feet - (y - h)); ctx.clip();
+    if (b.flash > 0) ctx.drawImage(getGlowSprite(FIST_COLORS.bronze[0]), x - w * 0.5 + lean, y - h * 0.45, w, h * 0.9);
+    ctx.drawImage(getSprite(p.image, w, h, BRONZE.tint, BRONZE.strength, b.face < 0), x - w / 2 + lean, y - h / 2 + (1 - rise) * h, w, h);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+}
+// 石座：灰石圓台（頂面亮、側面暗）、上緣一圈銅邊
+const BRONZE_BASE = { w: 34, h: 14, res: 3 };
+const getBronzeBase = spriteOnce(BRONZE_BASE.w * BRONZE_BASE.res, BRONZE_BASE.h * BRONZE_BASE.res, g => {
+    const W = BRONZE_BASE.w, H = BRONZE_BASE.h;
+    g.scale(BRONZE_BASE.res, BRONZE_BASE.res); g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.5;
+    g.fillStyle = '#616161'; g.beginPath(); g.ellipse(W / 2, H * 0.55, W / 2 - 1, H * 0.4, 0, 0, Math.PI); g.lineTo(1, H * 0.35); g.ellipse(W / 2, H * 0.35, W / 2 - 1, H * 0.3, 0, Math.PI, 0, true); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#9E9E9E'; g.beginPath(); g.ellipse(W / 2, H * 0.35, W / 2 - 1, H * 0.3, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = FIST_COLORS.bronze[0]; g.lineWidth = 1.2; g.beginPath(); g.ellipse(W / 2, H * 0.35, W / 2 - 4, H * 0.2, 0, 0, Math.PI * 2); g.stroke();
+});
+
+// ---------- 傳說「羅漢下山」（硬功）：陣散時十八羅漢各自衝向一隻怪 ----------
+function arhatDescend(k) {
+    const A = MONK.arhats, c = k.arhatPos, D = DESCENT, dmg = A.damage * comboMult() * D.mult;
+    for (let i = 0; i < A.count; i++) {
+        const a = i / A.count * Math.PI * 2 + worldTime * ARHAT_SPIN, x = c.x + Math.cos(a) * A.radius, y = c.y + Math.sin(a) * A.radius;
+        const t = nearestMonsters({ x, y }, D.seek, 1)[0], ang = t ? Math.atan2(t.pos.y - y, t.pos.x - x) : a;
+        k.descents.push({ x, y, ux: Math.cos(ang), uy: Math.sin(ang), travel: 0, hit: new Set(), dmg });
+    }
+    if (inView(c)) spawnFloatText(c.x, c.y - A.radius - 14, '羅漢下山', '#FFE082', 16, 1, 'arhatCharge');
+    introduceOnce('arhatCharge', '羅漢下山', '羅漢陣散的時候，十八羅漢各自衝向一隻怪，一路撞過去', SCHOOLS.hardstyle.color, 'arhatCharge');
+    addShake(4);
+    Sfx.play('nova');
+}
+function updateDescents(dt, k) {
+    const D = DESCENT;
+    for (let i = k.descents.length - 1; i >= 0; i--) {
+        const d = k.descents[i], step = D.speed * dt;
+        d.travel += step; d.x += d.ux * step; d.y += d.uy * step;
+        if (d.travel >= D.travel) { k.descents.splice(i, 1); continue; }
+        monsterGrid.forEachTouching(d, D.width, m => {
+            if (!m.isAlive || m.stealthed || d.hit.has(m) || distanceSq(m.pos, d) > (D.width + m.radius) ** 2) return;
+            d.hit.add(m);
+            m.takeDamage(d.dmg);
+            addCombo(1);
+            if (inView(m.pos)) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(d.uy, d.ux), 1, 'hero'));
+            if (m.isAlive) crushStack(m);
+        });
+    }
+}
+// 衝出去的羅漢：前面一尊、身後幾尊越來越淡的殘身、一道金色風線；衝到最後一段淡掉
+function drawDescents(ctx, k) {
+    const img = images.arhat;
+    if (!img) return;
+    const D = DESCENT, w = ARHAT_W, h = w * img.naturalHeight / img.naturalWidth;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const d of k.descents) {
+        if (!inView(d)) continue;
+        const fade = Math.min(1, (D.travel - d.travel) / (D.travel * D.fade)), back = D.speed * D.ghostGap, flip = d.ux < 0;
+        ctx.globalAlpha = 0.6 * fade; ctx.strokeStyle = '#FFE082'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(d.x - d.ux * back * (D.ghosts + 1), d.y - d.uy * back * (D.ghosts + 1)); ctx.lineTo(d.x, d.y); ctx.stroke();
+        const sp = getSprite(img, w, h, null, 0, flip);
+        for (let j = D.ghosts; j >= 1; j--) {
+            ctx.globalAlpha = fade * 0.35 / j;
+            ctx.drawImage(sp, d.x - d.ux * back * j - w / 2, d.y - d.uy * back * j - h / 2, w, h);
+        }
+        ctx.globalAlpha = fade;
+        ctx.drawImage(sp, d.x - w / 2, d.y - h / 2, w, h);
+    }
+    ctx.restore();
+}
+const ARHAT_W = 26;
+
+// ---------- 傳說「萬影歸一」（輕功）：身法滿了一停步，所有殘影撲向同一隻 ----------
+function converge(k, p) {
+    if (!k.images.length) return;
+    let t = null;
+    monsterGrid.forEachTouching(p.pos, CONVERGE.seek, m => { if (m.isAlive && !m.stealthed && (!t || m.maxHealth > t.maxHealth)) t = m; });
+    if (!t) return;
+    const g = { t, tx: t.pos.x, ty: t.pos.y, left: k.images.length, dmg: imageDamage() * comboMult() * CONVERGE.mult };
+    for (const im of k.images) { im.isAlive = false; k.converging.push({ x: im.pos.x, y: im.pos.y, face: im.face, g, trail: [] }); }
+    k.images.length = 0;
+    spawnFloatText(p.pos.x, p.pos.y - 40, '萬影歸一', IMAGE_TINT, 16, 0.9, 'converge');
+    introduceOnce('converge', '萬影歸一', '身法走滿後一停下，所有殘影一齊撲向身邊最壯的那隻怪', IMAGE_TINT, 'converge');
+    Sfx.play('nova');
+}
+function updateConverging(dt, k) {
+    const C = CONVERGE;
+    for (let i = k.converging.length - 1; i >= 0; i--) {
+        const c = k.converging[i], g = c.g;
+        if (!g.t.isAlive) { const n = nearestMonsters({ x: g.tx, y: g.ty }, C.retarget, 1)[0]; if (n) g.t = n; }
+        if (g.t.isAlive) { g.tx = g.t.pos.x; g.ty = g.t.pos.y; }
+        const dx = g.tx - c.x, dy = g.ty - c.y, d = Math.hypot(dx, dy), step = C.speed * dt;
+        c.trail.unshift({ x: c.x, y: c.y });
+        if (c.trail.length > C.trail) c.trail.pop();
+        c.face = dx >= 0 ? 1 : -1;
+        if (d > step + (g.t.isAlive ? g.t.radius : 0)) { c.x += dx / d * step; c.y += dy / d * step; continue; }
+        k.converging.splice(i, 1);
+        if (g.t.isAlive) {
+            g.t.takeDamage(g.dmg);
+            addCombo(1);
+            gameState.visualEffects.push(new FistImpactEffect({ x: g.tx, y: g.ty }, Math.atan2(dy, dx), C.fist, 'image'));
+        }
+        if (--g.left === 0 && inView({ x: g.tx, y: g.ty })) { gameState.visualEffects.push(new ConvergeBurstEffect({ x: g.tx, y: g.ty })); addShake(3); }
+    }
+}
+function drawConverging(ctx, p, k) {
+    ctx.save();
+    for (const c of k.converging) {
+        c.trail.forEach((t, i) => drawFigure(ctx, p, { pos: t, face: c.face, flash: 0 }, IMAGE_TINT, 0.3 / (i + 1)));
+        drawFigure(ctx, p, { pos: c, face: c.face, flash: 1 }, IMAGE_TINT, 0.85);
+    }
+    ctx.restore();
+}
+// 全部撲到：一圈竹青色往內收的速度線，接著一圈白光往外炸
+class ConvergeBurstEffect extends TimedEffect {
+    constructor(pos) { super(pos, CONVERGE.burst); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = 18 + 40 * k;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, lw] of [[SHAPE_OUTLINE, 6], [IMAGE_TINT, 3.6], ['#FFFFFF', 1.4]]) { ctx.strokeStyle = c; ctx.lineWidth = lw * (1 - k * 0.5); ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.strokeStyle = '#F1F8E9'; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r0 = 60 - 44 * k, r1 = r0 + 14; ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); }
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+// ---------- 傳說「一葦渡江」（輕功）：身法滿了踩著蘆葦走，走過的路往兩旁掀起浪頭 ----------
+function updateReed(dt, k, p) {
+    if (k.flowT < FLOW.time || !k.moving) return;
+    if ((k.crestT -= dt) > 0) return;
+    k.crestT = REED.every;
+    const nx = -k.moveDir.y, ny = k.moveDir.x, dmg = imageDamage() * comboMult() * REED.share;
+    for (const s of [-1, 1]) k.crests.push({ x: p.pos.x, y: p.pos.y, ux: nx * s, uy: ny * s, t: 0, hit: new Set(), dmg });
+    introduceOnce('reedCross', '一葦渡江', '身法走滿時踩著一葉蘆葦，走過的路掀起浪頭，把路邊的怪往外打開', IMAGE_TINT, 'reedCross');
+}
+function updateCrests(dt, k) {
+    for (let i = k.crests.length - 1; i >= 0; i--) {
+        const c = k.crests[i];
+        c.t += dt;
+        if (c.t >= REED.life) { k.crests.splice(i, 1); continue; }
+        c.x += c.ux * REED.speed * dt; c.y += c.uy * REED.speed * dt;
+        monsterGrid.forEachTouching(c, REED.r, m => {
+            if (!m.isAlive || m.stealthed || c.hit.has(m) || distanceSq(m.pos, c) > (REED.r + m.radius) ** 2) return;
+            c.hit.add(m);
+            m.takeDamage(c.dmg);
+            addCombo(1);
+            if (!m.isAlive) { swapImage(m); return; }
+            m.knockVel = { x: c.ux * REED.knock, y: c.uy * REED.knock };
+        });
+    }
+}
+// 浪頭：往外捲的白浪（淡綠的浪身、白浪花、幾點水花），越推越大越淡
+const CREST = { w: 34, h: 18, res: 3 };
+function drawCrest(ctx, c) {
+    const k = c.t / REED.life, base = ctx.getTransform();
+    ctx.globalAlpha = 1 - k * k;
+    drawImageAt(ctx, base, getCrest(), c.x, c.y, Math.atan2(c.uy, c.ux), 0.8 + 0.5 * k, -CREST.w / 2, -CREST.h / 2, CREST.w, CREST.h);
+    ctx.setTransform(base);
+    ctx.globalAlpha = 1;
+}
+const getCrest = spriteOnce(CREST.w * CREST.res, CREST.h * CREST.res, g => {
+    const W = CREST.w, H = CREST.h;
+    g.scale(CREST.res, CREST.res); g.translate(W / 2, H / 2); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.fillStyle = '#C5E1A5'; g.strokeStyle = FLOW_EDGE; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(-6, -8); g.quadraticCurveTo(9, -7, 10, 0); g.quadraticCurveTo(9, 7, -6, 8); g.quadraticCurveTo(2, 0, -6, -8); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFFFFF';
+    g.beginPath(); g.moveTo(-2, -7); g.quadraticCurveTo(11, -5, 12.5, 0); g.quadraticCurveTo(11, 5, -2, 7); g.quadraticCurveTo(7, 0, -2, -7); g.closePath(); g.fill(); g.stroke();
+    for (const [x, y, r] of [[14.5, -4, 1.4], [15.5, 2.5, 1.2], [13, 6, 1], [-9, -3, 1], [-10, 3, 1.2]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.lineWidth = 0.8; g.stroke(); }
+});
+// 腳下的蘆葦：一葉順著走的方向的細長蘆葦（綠葉、一條葉脈、尾端一撮蘆花），旁邊兩圈漣漪
+const REED_LEAF = { w: 46, h: 10, res: 3 };
+function drawReed(ctx, k, x, feet) {
+    const base = ctx.getTransform(), a = Math.atan2(k.moveDir.y, k.moveDir.x), rip = (worldTime * 2) % 1;
+    ctx.globalAlpha = 0.6 * (1 - rip); ctx.strokeStyle = '#F1F8E9'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(x, feet, 18 + rip * 16, (18 + rip * 16) * GROUND_TILT, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    drawImageAt(ctx, base, getReedLeaf(), x, feet, a, 1, -REED_LEAF.w / 2, -REED_LEAF.h / 2, REED_LEAF.w, REED_LEAF.h);
+    ctx.setTransform(base);
+}
+const getReedLeaf = spriteOnce(REED_LEAF.w * REED_LEAF.res, REED_LEAF.h * REED_LEAF.res, g => {
+    const W = REED_LEAF.w, H = REED_LEAF.h;
+    g.scale(REED_LEAF.res, REED_LEAF.res); g.translate(W / 2, H / 2); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = '#D7CCC8'; g.lineWidth = 1.2;
+    for (const dy of [-2.6, 0, 2.6]) { g.beginPath(); g.moveTo(-17, 0); g.quadraticCurveTo(-20, dy * 0.6, -22.5, dy); g.stroke(); }
+    g.fillStyle = '#9CCC65'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(-18, 0); g.quadraticCurveTo(0, -4.6, 22, -0.4); g.quadraticCurveTo(0, 4.2, -18, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#558B2F'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(-16, 0); g.lineTo(19, -0.3); g.stroke();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.6)'; g.beginPath(); g.moveTo(-8, -1.6); g.quadraticCurveTo(2, -3, 12, -1.6); g.stroke();
+});
+
+// ---------- 傳說「伏影」（輕功）：怪碰到殘影，殘影炸開 ----------
+function ambushImages(k) {
+    for (let i = k.images.length - 1; i >= 0; i--) {
+        const im = k.images[i];
+        let touched = false;
+        monsterGrid.forEachTouching(im.pos, AMBUSH.touch, m => { if (!touched && m.isAlive && !m.stealthed && distanceSq(m.pos, im.pos) <= (m.radius + AMBUSH.touch) ** 2) touched = true; });
+        if (!touched) continue;
+        k.images.splice(i, 1);
+        im.isAlive = false;
+        const dmg = imageDamage() * comboMult() * AMBUSH.mult;
+        monsterGrid.forEachTouching(im.pos, AMBUSH.r, m => {
+            if (!m.isAlive || m.stealthed || distanceSq(m.pos, im.pos) > (AMBUSH.r + m.radius) ** 2) return;
+            m.takeDamage(dmg);
+            addCombo(1);
+            if (!m.isAlive) swapImage(m);
+        });
+        if (inView(im.pos)) { gameState.visualEffects.push(new AmbushBurstEffect(im.pos, im.face)); addShake(1.5); }
+        introduceOnce('ambushImage', '伏影', '怪撞上殘影時，殘影炸開震傷一圈', IMAGE_TINT, 'ambushImage');
+    }
+}
+// 殘影先亮白一下，碎成一圈竹葉往外飛，外面一圈竹青色的震波
+class AmbushBurstEffect extends TimedEffect {
+    constructor(pos, face) { super({ x: pos.x, y: pos.y }, AMBUSH.time); this.face = face; this.a0 = Math.random() * Math.PI; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, p = gameState.player, R = AMBUSH.r * (0.3 + 0.7 * Math.sqrt(k));
+        ctx.save();
+        if (p && p.image && k < 0.35) {
+            ctx.globalAlpha = 1 - k / 0.35;
+            ctx.drawImage(getSprite(p.image, p.imageWidth, p.imageHeight, '#FFFFFF', 0.8, this.face < 0), x - p.imageWidth / 2, y - p.imageHeight / 2, p.imageWidth, p.imageHeight);
+        }
+        ctx.globalAlpha = 1 - k;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 6], [IMAGE_TINT, 3.4], ['#FFFFFF', 1.2]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.fillStyle = '#9CCC65'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+        for (let i = 0; i < AMBUSH.shards; i++) {
+            const a = this.a0 + i * Math.PI * 2 / AMBUSH.shards, d = 6 + R * 0.9, lx = x + Math.cos(a) * d, ly = y + Math.sin(a) * d - 6, r = a + k * 6;
+            const cx = Math.cos(r) * 5, cy = Math.sin(r) * 5, px = -Math.sin(r) * 2, py = Math.cos(r) * 2;
+            ctx.beginPath(); ctx.moveTo(lx - cx, ly - cy); ctx.quadraticCurveTo(lx + px, ly + py, lx + cx, ly + cy); ctx.quadraticCurveTo(lx - px, ly - py, lx - cx, ly - cy); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// ---------- 傳說「一指禪」（氣功）：蓄氣時一指一指點向最近的怪 ----------
+function oneFinger(dt, p, k) {
+    if ((k.fingerT -= dt) > 0) return;
+    const t = nearestMonsters(p.pos, FINGER.range, 1)[0];
+    if (!t) { k.fingerT = 0; return; }
+    k.fingerT = FINGER.every;
+    t.takeDamage(qiDamage() * comboMult() * FINGER.share * (1 + k.charge));
+    addCombo(1);
+    if (inView(t.pos) || inView(p.pos)) gameState.visualEffects.push(new FingerBeamEffect(p, t.pos, k.charge));
+    introduceOnce('oneFinger', '一指禪', '蓄氣時一指一指點向最近的怪，氣蓄得越多指力越重', QI_COLOR, 'oneFinger');
+}
+// 指風：武僧手前一隻伸出食指的手，一道青白的氣直直點過去（蓄越多越粗），點中的地方一圈氣環
+const FINGER_HAND = { w: 26, h: 16, res: 3, out: 14, lift: 10 };
+class FingerBeamEffect extends TimedEffect {
+    constructor(p, to, charge) {
+        super({ x: to.x, y: to.y }, FINGER.time);
+        const a = Math.atan2(to.y - (p.pos.y - FINGER_HAND.lift), to.x - p.pos.x);
+        this.a = a; this.from = { x: p.pos.x + Math.cos(a) * FINGER_HAND.out, y: p.pos.y - FINGER_HAND.lift + Math.sin(a) * FINGER_HAND.out };
+        this.w = FINGER.w + FINGER.wPer * charge;
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, f = this.from, w = this.w, H = FINGER_HAND;
+        const tip = { x: f.x + Math.cos(this.a) * (H.w - 6), y: f.y + Math.sin(this.a) * (H.w - 6) };
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, lw] of [[SHAPE_OUTLINE, w + 3], [QI_MID, w + 1], [QI_LIGHT, Math.max(1, w * 0.45)]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.lineTo(x, y); ctx.stroke(); }
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4], [QI_COLOR, 2]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, 5 + 12 * k, 0, Math.PI * 2); ctx.stroke(); }
+        const base = ctx.getTransform();
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2);
+        drawImageAt(ctx, base, getFingerHand(), f.x, f.y, this.a, 1, -4, -H.h / 2, H.w, H.h);
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+}
+// 伸出食指的手（朝 +x）：膚色握拳、食指直直伸出去、拇指壓在中指上，指尖一點青光
+const getFingerHand = spriteOnce(FINGER_HAND.w * FINGER_HAND.res, FINGER_HAND.h * FINGER_HAND.res, g => {
+    g.scale(FINGER_HAND.res, FINGER_HAND.res); g.translate(4, FINGER_HAND.h / 2); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.5;
+    g.fillStyle = '#FFE0B2'; g.beginPath(); g.rect(-3, -3.4, 4, 6.8); g.fill(); g.stroke();
+    g.fillStyle = '#FFCC80'; g.beginPath(); g.moveTo(1, -5); g.quadraticCurveTo(10, -6.4, 11, -2.4); g.lineTo(11, 4.4); g.quadraticCurveTo(6, 6.6, 1, 5); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(9, -5); g.lineTo(19.5, -4.6); g.quadraticCurveTo(21.5, -3.2, 19.5, -1.8); g.lineTo(9, -1.6); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#B07A4A'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(7, 0.4); g.lineTo(10.6, 0.4); g.moveTo(7, 2.8); g.lineTo(10.6, 2.8); g.stroke();
+    g.fillStyle = '#FFB74D'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2; g.beginPath(); g.ellipse(6, -0.8, 3.4, 1.8, -0.3, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = QI_LIGHT; g.beginPath(); g.arc(20.4, -3.2, 1.6, 0, Math.PI * 2); g.fill();
+});
+
+// ---------- 傳說「佛光」（氣功）：蓄滿氣放波時，天上一道佛光照在怪最擠的地方 ----------
+function buddhaLight(p, power) {
+    const t = densestMonster(p.pos, LIGHT.seek, LIGHT.r);
+    if (!t) return;
+    monkState().lights.push({ x: t.pos.x, y: t.pos.y, t: 0, tick: 0, dmg: qiDamage() * comboMult() * LIGHT.share * power });
+    if (inView(t.pos)) spawnFloatText(t.pos.x, t.pos.y - LIGHT.r * 0.6, '佛光', LIGHT_GOLD, 16, 0.9, 'buddhaLight');
+    introduceOnce('buddhaLight', '佛光', '蓄滿氣放波時，天上照下一道佛光，罩住怪最多的地方一直打', LIGHT_GOLD, 'buddhaLight');
+}
+function updateLights(dt, k) {
+    for (let i = k.lights.length - 1; i >= 0; i--) {
+        const l = k.lights[i];
+        l.t += dt;
+        if (l.t >= LIGHT.time) { k.lights.splice(i, 1); continue; }
+        if ((l.tick -= dt) > 0) continue;
+        l.tick = LIGHT.tick;
+        monsterGrid.forEachTouching(l, LIGHT.r, m => {
+            if (!m.isAlive || m.stealthed || distanceSq(m.pos, l) > (LIGHT.r + m.radius) ** 2) return;
+            m.takeDamage(l.dmg);
+            addCombo(1);
+            if (inView(m.pos) && Math.random() < 0.3) spawnParticles(m.pos.x, m.pos.y - 6, LIGHT_GOLD, 2, 50, 0.3, 2);
+        });
+    }
+}
+// 光柱從畫面上方照下來（中間白、兩側金、上淡下亮），地上一圈轉動的金色光輪，光裡幾點往上飄的金光
+const LIGHT_GOLD = '#FFE082', LIGHT_CORE = '#FFF8E1';
+function drawLight(ctx, l) {
+    const L = LIGHT, a = Math.min(1, l.t / L.fadeIn, (L.time - l.t) / L.fadeOut), grow = Math.min(1, l.t / L.fadeIn);
+    const w = L.r * 2 * (0.5 + 0.5 * grow);
+    ctx.save();
+    ctx.globalAlpha = a * 0.65;
+    ctx.drawImage(getLightColumn(), l.x - w / 2, l.y - L.height, w, L.height);
+    ctx.globalAlpha = a;
+    ctx.translate(l.x, l.y); ctx.scale(1, GROUND_TILT); ctx.rotate(worldTime * L.spin);
+    ctx.drawImage(getLightRing(), -L.r, -L.r, L.r * 2, L.r * 2);
+    ctx.restore();
+    ctx.save();
+    for (let i = 0; i < L.motes; i++) {
+        const h = ((worldTime * 45 + i * 41) % (L.height * 0.7)), mx = l.x + (i / (L.motes - 1) - 0.5) * L.r * 1.2 + Math.sin(worldTime * 3 + i) * 4;
+        ctx.globalAlpha = a * (1 - h / (L.height * 0.7));
+        ctx.drawImage(getGlowSprite(LIGHT_CORE), mx - 5, l.y - h - 5, 10, 10);
+    }
+    ctx.restore();
+}
+const LIGHT_COL = { w: 64, h: 256 };
+const getLightColumn = spriteOnce(LIGHT_COL.w, LIGHT_COL.h, g => {
+    const W = LIGHT_COL.w, H = LIGHT_COL.h, gx = g.createLinearGradient(0, 0, W, 0);
+    gx.addColorStop(0, 'rgba(255, 224, 130, 0)'); gx.addColorStop(0.3, 'rgba(255, 224, 130, 0.7)'); gx.addColorStop(0.5, LIGHT_CORE); gx.addColorStop(0.7, 'rgba(255, 224, 130, 0.7)'); gx.addColorStop(1, 'rgba(255, 224, 130, 0)');
+    g.fillStyle = gx; g.fillRect(0, 0, W, H);
+    const gy = g.createLinearGradient(0, 0, 0, H);
+    gy.addColorStop(0, 'rgba(0, 0, 0, 0)'); gy.addColorStop(0.35, 'rgba(0, 0, 0, 0.6)'); gy.addColorStop(1, 'rgba(0, 0, 0, 1)');
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = gy; g.fillRect(0, 0, W, H);
+});
+const LIGHT_RING = { size: 140, res: 2 };
+const getLightRing = spriteOnce(LIGHT_RING.size * LIGHT_RING.res, LIGHT_RING.size * LIGHT_RING.res, g => {
+    const S = LIGHT_RING.size, C = S / 2, R = LIGHT.r;
+    g.scale(LIGHT_RING.res, LIGHT_RING.res); g.translate(C, C); g.lineCap = 'round';
+    g.fillStyle = 'rgba(255, 236, 160, 0.25)'; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+    for (const [c, lw] of [[SHAPE_OUTLINE, 5], [LIGHT_GOLD, 3]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, R - 2, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(0, 0, R * 0.62, 0, Math.PI * 2); g.stroke(); }
+    g.strokeStyle = LIGHT_CORE; g.lineWidth = 2.2;
+    g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; g.moveTo(Math.cos(a) * R * 0.68, Math.sin(a) * R * 0.68); g.lineTo(Math.cos(a) * R * 0.92, Math.sin(a) * R * 0.92); } g.stroke();
+    g.fillStyle = LIGHT_CORE; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; g.beginPath(); g.arc(Math.cos(a) * (R - 2), Math.sin(a) * (R - 2), 3.4, 0, Math.PI * 2); g.fill(); g.stroke(); }
+});
