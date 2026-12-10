@@ -251,7 +251,7 @@ const REFLECT = { mult: 5, speed: 520, range: 380, width: 12 };
 const BRACE = { every: 5, life: 5, dps: 0.8, dpsPer: 0.4, tick: 0.25, len: 38, half: 8, pop: 0.15, fade: 0.5 };
 function braceDps() { return BRACE.dps + BRACE.dpsPer * Math.max(0, bl('spearBrace') - 1); }
 // 投槍：第一層每 every 秒、之後每層 ×(1 - everyStep)，朝刺不到、range 內最近的怪擲一根短槍（攻擊 × mult）
-// 長槍兵、弩手看到首領的預警就退到圈外多 DODGE_MARGIN 的地方
+// 三種兵看到首領的預警就退到圈外多 DODGE_MARGIN 的地方
 const DODGE_MARGIN = 12;
 const THROW = { every: 4, everyStep: 0.2, range: 200, mult: 2, speed: 420, arc: 24 };
 // 槍林（稀有）：每 every 秒陣型前方整排刺出 length 遠，傷害 = 長槍兵平均攻擊 × mult；flight：槍尖刺到最遠要幾秒
@@ -1000,14 +1000,14 @@ class Soldier extends SummonUnit {
             const dSq = distanceSq(this.pos, this.target.pos);
             if (dSq > this.attackRangeSq * 0.8) { gx = this.target.pos.x; gy = this.target.pos.y; } else { gx = this.pos.x; gy = this.pos.y; }
         }
-        // 長槍兵、弩手看到首領的預警、地上的毒池與詛咒地面就退到圈外，炸完（池子散了）再回去：弩本來就是遠程；
-        // 長槍兵退到預警外搆得到圈邊的怪，站在毒池正中間的怪要等牠走出來才刺得到（站進去硬吃更虧：詛咒地面一局燒死十幾隻）。
-        // 最終首領的新星一下就把貼身的整排炸光（方陣派打最終首領 189 秒死 155 隻；弩手 45 血，開打 4 隻、之後一直只剩 0～2 隻；盾兵有格擋，只死 18 隻）
+        // 三種兵看到首領的預警、地上的毒池與詛咒地面都退到圈外，炸完（池子散了）再回去：弩本來就是遠程；
+        // 長槍兵、盾兵退到預警外搆得到圈邊的怪，站在毒池正中間的怪要等牠走出來才打得到（站進去硬吃更虧：詛咒地面一局燒死十幾隻）。
+        // 最終首領的新星一下就把貼身的整排炸光（方陣派打最終首領 189 秒死 155 隻；弩手 45 血，開打 4 隻、之後一直只剩 0～2 隻）。
+        // 盾兵也躲：格擋一次只擋一下，一張卡一隻、三十幾隻擠在首領腳邊時，新星接彈幕五秒內全滅，之後每 6 秒才補一隻，
+        // 盾牆的火力（盾震、盾擊、擲盾全靠盾兵）掉到一成，最終首領打兩分多鐘被耗死（wr7a 盾牆 12/16，輸的 4 局全是這樣）
         // 要去的地方也不能在危險裡：毒池、詛咒地面會留好幾秒，只看自己站的位置的話，走出去之後陣型位置還在池裡，又走回去
-        if (type === 'Spearman' || ranged) {
-            const out = dangerExit(this.pos, DODGE_MARGIN) || dangerExit({ x: gx, y: gy }, DODGE_MARGIN);
-            if (out) { gx = out.x; gy = out.y; }
-        }
+        const out = dangerExit(this.pos, DODGE_MARGIN) || dangerExit({ x: gx, y: gy }, DODGE_MARGIN);
+        if (out) { gx = out.x; gy = out.y; }
         const dpx = p.pos.x - this.pos.x, dpy = p.pos.y - this.pos.y;
         if (dpx * dpx + dpy * dpy > SUMMON_TELEPORT_DIST * SUMMON_TELEPORT_DIST && !inView(this.pos)) {
             this.pos.x = this.slot.x; this.pos.y = this.slot.y; this.target = null;
