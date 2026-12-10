@@ -63,6 +63,14 @@ export function drawTutorial() {
     ctx.restore();
 }
 
+// 戰場凍住時（首領戰倒下的收場）也要走：橫幅是畫面的一部分，不是戰場
+export function updateBanner(deltaTime) {
+    if (!gameState.banner) return;
+    gameState.banner.life -= deltaTime;
+    // 出場動畫照「出現了多久」算：橫幅長短不一，用 bannerDuration - life 推算的話長橫幅一開始會被放大好幾倍
+    gameState.banner.age = (gameState.banner.age || 0) + deltaTime;
+    if (gameState.banner.life <= 0) gameState.banner = gameState.bannerQueue.shift() || null;
+}
 export function updateTimers(deltaTime) {
     // 新手提示還沒走完前，第一波不開始倒數
     if (tutorialHolding()) return;
@@ -78,12 +86,7 @@ export function updateTimers(deltaTime) {
     updateAltarSlow(deltaTime);
     achvCheckTimer -= deltaTime;
     if (achvCheckTimer <= 0) { achvCheckTimer = ACHV_CHECK_EVERY; checkAchievements(); }
-    if (gameState.banner) {
-        gameState.banner.life -= deltaTime;
-        // 出場動畫照「出現了多久」算：橫幅長短不一，用 bannerDuration - life 推算的話長橫幅一開始會被放大好幾倍
-        gameState.banner.age = (gameState.banner.age || 0) + deltaTime;
-        if (gameState.banner.life <= 0) gameState.banner = gameState.bannerQueue.shift() || null;
-    }
+    updateBanner(deltaTime);
     if (gameState.betweenWaves && gameState.currentWave >= 0) {
         const before = Math.ceil(gameState.timeToNextWave);
         gameState.timeToNextWave -= deltaTime;
