@@ -1,4 +1,4 @@
-// 各種怪：首領波的登場流程、竊賊、刺客、吐酸、血瞳、石像鬼、吞魂者、墓碑與墓狼、史萊姆、蝙蝠、巫醫、盾衛、屍蟲、墓地祭司、被拉起來的骷髏
+// 各種怪：首領波的登場流程、竊賊、刺客、吐酸、血瞳、石像鬼、吞魂者、墓碑與墓穴屍鬼、史萊姆、蝙蝠、巫醫、盾衛、屍蟲、墓地祭司、被拉起來的骷髏
 import { CONFIG, designWave } from './config.js';
 import { gameState, meta, worldTime } from './state.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
@@ -10,11 +10,11 @@ import { appScreen } from './screens.js';
 import { NovaEffect } from './skills.js';
 import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawDangerMark } from './bosses.js';
 import { POISON_LIGHT } from './hazards.js';
-import { BasicMeleeMonster, Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, MONSTER_WALK_CAP } from './monsters.js';
+import { Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, MONSTER_WALK_CAP } from './monsters.js';
 // 排在 bosses、monsters 之後：arena 會一路帶進 relics → classes → monsters，那時 bosses 還沒開始載的話，首領類別會先於 Monster 跑
 import { enterDuel } from './arena.js';
 import { BOLT_SPRITE_PX_PER_UNIT, BOLT_STYLES, BOLT_TAIL_LEN, SoulOrb, dropSouls } from './projectiles.js';
-import { TombWolf, heroHit, warnHero } from './units.js';
+import { TombKnight, heroHit, warnHero } from './units.js';
 import { BOLT_DIRECTIONS, getBoltDirSprite } from './necro-skills.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
@@ -585,6 +585,15 @@ export class SoulDevourerMonster extends Monster {
 
 const TOMBSTONE_LIFE_RING = 'rgba(165, 214, 167, 0.85)';
 const TOMBSTONE_FIRE = '#69F0AE';
+// 墓穴屍鬼：招魂墓碑從墳裡拉出來的怪。強度跟血狼一樣（只是換一張自己的圖，墓碑招的東西要一眼看得出是從墳裡出來的）
+// 圖是直的（狼是橫的），縮放照「佔的面積跟狼差不多」定
+CONFIG.graveGhoul = {
+    ...CONFIG.basicMeleeMonster,
+    type: 'GraveGhoul', name: '墓穴屍鬼', art: 'grave_ghoul', artScale: 3.4, color: TOMBSTONE_FIRE,
+};
+export class GraveGhoulMonster extends Monster {
+    constructor(x, y, waveNumber, isElite) { super(x, y, CONFIG.graveGhoul, waveNumber, isElite); }
+}
 export class TombstoneMonster extends Monster {
     constructor(x, y, waveNumber, isElite) {
         super(x, y, CONFIG.tombstone, waveNumber, isElite);
@@ -610,7 +619,7 @@ export class TombstoneMonster extends Monster {
         const n = Math.min(c.spawnCount, c.maxSpawned - this.spawned.length);
         for (let i = 0; i < n; i++) {
             const a = Math.random() * Math.PI * 2;
-            const m = new BasicMeleeMonster(this.pos.x + Math.cos(a) * 30, this.pos.y + Math.sin(a) * 30, this.waveNumber, false);
+            const m = new GraveGhoulMonster(this.pos.x + Math.cos(a) * 30, this.pos.y + Math.sin(a) * 30, this.waveNumber, false);
             m.noSouls = true;
             gameState.monsters.push(m);
             this.spawned.push(m);
@@ -618,11 +627,11 @@ export class TombstoneMonster extends Monster {
         }
         if (n > 0 && inView(this.pos)) Sfx.play('spawn');
     }
-    // 被打倒：招魂反轉（牠招的狼全部被鎖鏈拖倒、化成經驗，墓碑翻成你的、替你招狼）
+    // 被打倒：招魂反轉（牠招的屍鬼全部被鎖鏈拖倒、化成經驗，墓碑翻成你的、替你招守墓騎士）
     die() {
-        const wolves = this.spawned.filter(m => m.isAlive);
+        const ghouls = this.spawned.filter(m => m.isAlive);
         super.die();
-        claimTomb(this, wolves);
+        claimTomb(this, ghouls);
     }
     // 時間到自己垮掉：不算擊殺、不掉經驗
     crumble() {
@@ -663,36 +672,36 @@ export class TombstoneMonster extends Monster {
     }
 }
 
-// ---------- 招魂反轉：打倒招魂墓碑 → 牠招的狼全倒下噴經驗，墓碑翻成你的、替你招狼 ----------
+// ---------- 招魂反轉：打倒招魂墓碑 → 牠招的屍鬼全倒下噴經驗，墓碑翻成你的、替你招守墓騎士 ----------
 // 拆墓碑原本只拿一點經驗、不拆 30 秒後也會自己垮，沒人想專程過去。現在：
-//   1. 拆的那一刻，牠招出來還活著的狼被鎖鏈一條條拖倒，每隻噴 bountyShare × 墓碑的經驗（越拖越多狼、越危險，拆的時候噴得越多）
-//   2. 墓碑翻成你的顏色，接下來 life 秒每 spawnInterval 秒替你招 spawnCount 隻狼（同時最多 maxAlive 隻），每隻活 wolfLife 秒
-// 我方的顏色用天藍：敵方墓碑是灰石綠火、牠的狼是紅的；戰鬥畫面上紅色只留給敵人（見 CLAUDE.md）
-export const TOMB_CLAIM = { life: 15, spawnInterval: 2.5, spawnCount: 2, maxAlive: 8, wolfLife: 20, wolfHpMult: 4, wolfAtkMult: 2, bountyShare: 0.3, novaRadius: 130 };
+//   1. 拆的那一刻，牠招出來還活著的屍鬼被鎖鏈一條條拖倒，每隻噴 bountyShare × 墓碑的經驗（越拖越多屍鬼、越危險，拆的時候噴得越多）
+//   2. 墓碑翻成你的顏色，接下來 life 秒每 spawnInterval 秒替你招 spawnCount 隻守墓騎士（同時最多 maxAlive 隻），每隻活 knightLife 秒
+// 我方的顏色用天藍：敵方墓碑是灰石綠火；戰鬥畫面上紅色只留給敵人（見 CLAUDE.md）
+export const TOMB_CLAIM = { life: 15, spawnInterval: 2.5, spawnCount: 2, maxAlive: 8, knightLife: 20, knightHpMult: 4, knightAtkMult: 2, bountyShare: 0.3, novaRadius: 130 };
 export const TOMB_ALLY = '#4FC3F7';
 const TOMB_ALLY_LIGHT = '#E1F5FE';
-export const TOMB_ALLY_TINT = 0.6;           // 狼與墓碑染天藍的強度：原圖是紅狼、灰石，要一眼看得出換邊了
 const TOMB_CLAIM_COLORS = { fill: '79, 195, 247', stroke: '225, 245, 254' };
-const TOMB_CHAIN_TIME = 0.55;         // 鎖鏈從墓碑射到每隻狼、狼化成經驗的這一段多長
+const TOMB_CHAIN_TIME = 0.55;         // 鎖鏈從墓碑射到每隻屍鬼、屍鬼化成經驗的這一段多長
 const TOMB_CHAIN_STAGGER = 0.05;      // 每條鎖鏈之間錯開一點，看得出是一條一條拖過去的
-CONFIG.tombWolf = {
-    type: 'TombWolf', name: '招魂狼', baseHealth: CONFIG.basicMeleeMonster.baseHealth, baseAttack: CONFIG.basicMeleeMonster.baseAttack, radius: 11,
-    imageName: 'basic_melee', imgScaleMultiplier: 4.6, attackRange: 22, attackSpeed: 1.1, moveSpeed: 95, color: TOMB_ALLY, upgradeBonus: 0,
+// 守墓騎士：墓碑換邊後從墳裡站起來替你打的騎士亡魂（自己的圖，不是敵方的怪染色）
+CONFIG.tombKnight = {
+    type: 'TombKnight', name: '守墓騎士', baseHealth: CONFIG.basicMeleeMonster.baseHealth, baseAttack: CONFIG.basicMeleeMonster.baseAttack, radius: 11,
+    imageName: 'tomb_knight', imgScaleMultiplier: 3.4, attackRange: 22, attackSpeed: 1.1, moveSpeed: 95, color: TOMB_ALLY, upgradeBonus: 0,
     targetSearchRadius: 200, returnDistance: 60, avoidanceRadius: 14, avoidanceForce: 100, playerAvoidanceForce: 40,
     wanderRadius: 30, wanderSpeedFactor: 0.3, wanderIntervalMin: 2, wanderIntervalMax: 4,
 };
 
-function claimTomb(t, wolves) {
+function claimTomb(t, ghouls) {
     const bounty = Math.max(1, Math.round(t.soulValue() * TOMB_CLAIM.bountyShare));
-    wolves.forEach((w, i) => {
-        gameState.visualEffects.push(new TombChainEffect(t.pos, w.pos, i * TOMB_CHAIN_STAGGER));
-        w.noSouls = false;
-        w.bounty = bounty;
-        w.die();
-        spawnParticles(w.pos.x, w.pos.y, TOMB_ALLY, 12, 90, 0.6, 3);
+    ghouls.forEach((g, i) => {
+        gameState.visualEffects.push(new TombChainEffect(t.pos, g.pos, i * TOMB_CHAIN_STAGGER));
+        g.noSouls = false;
+        g.bounty = bounty;
+        g.die();
+        spawnParticles(g.pos.x, g.pos.y, TOMB_ALLY, 12, 90, 0.6, 3);
     });
     gameState.ownedTombs.push({
-        x: t.pos.x, y: t.pos.y, life: TOMB_CLAIM.life, spawnT: 0.6, wolves: [], phase: Math.random() * Math.PI * 2,
+        x: t.pos.x, y: t.pos.y, life: TOMB_CLAIM.life, spawnT: 0.6, knights: [], phase: Math.random() * Math.PI * 2,
         image: t.image, w: t.imageWidth * (t.drawScale || 1), h: t.imageHeight * (t.drawScale || 1),
     });
     gameState.visualEffects.push(new NovaEffect(t.pos, TOMB_CLAIM.novaRadius, TOMB_CLAIM_COLORS));
@@ -700,14 +709,14 @@ function claimTomb(t, wolves) {
     spawnParticles(t.pos.x, t.pos.y, TOMB_ALLY_LIGHT, 14, 80, 0.6, 2.5);
     // 第一次用橫幅講清楚規則；之後只在墓碑上飄字（同時出現會重複兩次「招魂反轉」）
     const first = !(meta.relicSeen && meta.relicSeen.tombClaim);
-    introduceOnce('tombClaim', '招魂反轉', `墓碑歸你了，接下來 ${TOMB_CLAIM.life} 秒替你招狼`, TOMB_ALLY, 'tombClaim');
+    introduceOnce('tombClaim', '招魂反轉', `墓碑歸你了，接下來 ${TOMB_CLAIM.life} 秒替你招守墓騎士`, TOMB_ALLY, 'tombClaim');
     if (!(first && gameState.banner && gameState.banner.icon === 'tombClaim')) spawnFloatText(t.pos.x, t.pos.y - 46, '招魂反轉！', TOMB_ALLY, 20, 1.5, 'tombClaim');
-    if (wolves.length) spawnFloatText(t.pos.x, t.pos.y - 22, `${wolves.length} 隻化為經驗`, TOMB_ALLY_LIGHT, 13, 1.4);
+    if (ghouls.length) spawnFloatText(t.pos.x, t.pos.y - 22, `${ghouls.length} 隻化為經驗`, TOMB_ALLY_LIGHT, 13, 1.4);
     addShake(6);
     Sfx.play('tombClaim');
 }
 
-// 佔領的墓碑：只在打的時候倒數、招狼（波與波之間停住）
+// 佔領的墓碑：只在打的時候倒數、招守墓騎士（波與波之間停住）
 export function updateOwnedTombs(deltaTime) {
     const list = gameState.ownedTombs;
     if (!list || !list.length || !gameState.player) return;
@@ -724,21 +733,21 @@ export function updateOwnedTombs(deltaTime) {
         o.spawnT -= deltaTime;
         if (o.spawnT > 0) continue;
         o.spawnT = C.spawnInterval;
-        o.wolves = o.wolves.filter(w => w.isAlive);
-        const n = Math.min(C.spawnCount, C.maxAlive - o.wolves.length);
+        o.knights = o.knights.filter(k => k.isAlive);
+        const n = Math.min(C.spawnCount, C.maxAlive - o.knights.length);
         for (let i = 0; i < n; i++) {
             const a = Math.random() * Math.PI * 2;
-            const w = new TombWolf(o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 26, gameState.currentWave, gameState.player);
-            gameState.summons.push(w);
-            o.wolves.push(w);
-            spawnParticles(w.pos.x, w.pos.y, TOMB_ALLY, 10, 70, 0.45, 2.5);
+            const k = new TombKnight(o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 26, gameState.currentWave, gameState.player);
+            gameState.summons.push(k);
+            o.knights.push(k);
+            spawnParticles(k.pos.x, k.pos.y, TOMB_ALLY, 10, 70, 0.45, 2.5);
         }
         if (n > 0 && inView(o)) Sfx.play('raise');
     }
     gameState.ownedTombs = list.filter(o => o.life > 0);
 }
 
-// 地上：天藍光暈、倒數圈、染成天藍的墓碑（畫在召喚物底下，狼從牠身邊跑出來）
+// 地上：天藍光暈、倒數圈、染成天藍的墓碑（畫在召喚物底下，守墓騎士從牠身邊冒出來）
 export function drawOwnedTombs() {
     const list = gameState.ownedTombs;
     if (!list || !list.length) return;
@@ -765,7 +774,7 @@ export function drawOwnedTombs() {
 }
 
 
-// 鎖鏈：從墓碑射向牠招的每一隻狼，一節一節的天藍光，打到的那一刻狼那邊炸一圈
+// 鎖鏈：從墓碑射向牠招的每一隻屍鬼，一節一節的天藍光，打到的那一刻屍鬼那邊炸一圈
 class TombChainEffect extends TimedEffect {
     constructor(from, to, delay) {
         super(from, TOMB_CHAIN_TIME + delay);

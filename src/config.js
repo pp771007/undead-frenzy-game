@@ -29,6 +29,8 @@ export const CONFIG = {
         // 兵不再跟著卡變壯之後 2.1 攻太低：專心骷髏打第三隻首領時 25 隻骷髏合計每秒 41，比法師自己的魂彈還少，局外不點平均倒在第 6.7 波
         type: 'SkeletonWarrior', baseHealth: 23, baseAttack: 8, radius: 10,
         imageName: 'skeleton_warrior', imgScaleMultiplier: 2.8,
+        // 傳說「巨骨」的巨人用自己的圖（骨巨人），再照 GIANT_SCALE_MULT 放大
+        giantImageName: 'bone_giant', giantImgScale: 2.8,
         attackRange: 25, attackSpeed: 1.0, moveSpeed: 80, color: '#FFFFFF',
         upgradeBonus: 0.10,
         targetSearchRadius: 150, returnDistance: 50,
@@ -283,10 +285,10 @@ export const CONFIG = {
         // 專屬圖載不到時用畫的（見 TombstoneMonster.drawPlaceholder）；imageName 只是讓載入流程有圖可用
         imageName: 'armored_melee', art: 'tombstone', imgScaleMultiplier: 4, artScale: 3.5,
         attackRange: 0, attackSpeed: 1, moveSpeed: 0, color: '#607D8B',
-        // 牠叫出來的血狼不掉經驗（見 noSouls）：不然墓碑是一台刷經驗的機器
+        // 牠叫出來的墓穴屍鬼不掉經驗（見 noSouls）：不然墓碑是一台刷經驗的機器
         soulDrop: 15, soulPerWave: 1, waveSpeedIncreaseFactor: 0,
         minWave: 19, waveInterval: 10,
-        // 出現在畫面外不會動，每 spawnInterval 秒冒 spawnCount 隻血狼（牠叫出來的最多同時 maxSpawned 隻），lifetime 秒後自己崩塌、不掉經驗。
+        // 出現在畫面外不會動，每 spawnInterval 秒冒 spawnCount 隻墓穴屍鬼（牠叫出來的最多同時 maxSpawned 隻），lifetime 秒後自己崩塌、不掉經驗。
         // 帶大軍去拆才拿得到那一大筆經驗；不理牠就是多吃一陣子小怪。畫面邊緣一直有箭頭指著牠
         spawnInterval: 3.5, spawnCount: 2, maxSpawned: 8, lifetime: 30,
     },

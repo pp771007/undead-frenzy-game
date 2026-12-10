@@ -10,7 +10,7 @@ import { roundRect } from './render.js';
 import { recordHeroHit, showGameOver } from './runlog.js';
 import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
-import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
+import { TOMB_ALLY, TOMB_CLAIM } from './foes.js';
 import { duelCatchesDeath, duelSettling } from './arena.js';
 import { startHeroDown } from './hero-down.js';
 import { getOrbGlow } from './projectiles.js';
@@ -18,7 +18,7 @@ import { boneBurst, onSummonDeath } from './corpse.js';
 import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
-import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool } from './classes.js';
+import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, images } from './classes.js';
 import { BLESSINGS, BONE_LANCE, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, EYE_TEARS, EYE_TENTACLE, GRAVE_HANDS, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv } from './blessings.js';
 import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
@@ -358,6 +358,7 @@ export class SummonUnit extends GameObject {
             this.maxHealth *= GIANT_STAT_MULT;
             this.attack *= GIANT_STAT_MULT;
             this.drawScale *= GIANT_SCALE_MULT;
+            if (this.image !== images[this.config.giantImageName]) this.setImage(this.config.giantImageName, this.config.giantImgScale);
         }
 
         this.maxHealth = Math.round(this.maxHealth);
@@ -962,28 +963,28 @@ export class EyeMonster extends SummonUnit {
     }
 }
 
-// 我方的招魂狼（招魂反轉，見 foes.js 的招魂墓碑）：跟敵方的血狼同一張圖、染成天藍，腳下一圈天藍；
+// 我方的守墓騎士（招魂反轉，見 foes.js 的招魂墓碑）：自己的圖（天藍的騎士亡魂），腳下一圈天藍；
 // 不算進任何兵種（不是卡片帶的兵）、時間到自己散掉。
 // 放這裡不放 foes.js：class 在載入當下就要 SummonUnit，而從 projectiles 先碰到這個檔時，foes.js 會在這個檔跑完之前先跑
-export class TombWolf extends SummonUnit {
+export class TombKnight extends SummonUnit {
     constructor(x, y, wave, p) {
-        super(x, y, CONFIG.tombWolf, 0, p);
+        super(x, y, CONFIG.tombKnight, 0, p);
         this.wave = wave;
-        this.life = TOMB_CLAIM.wolfLife;
+        this.life = TOMB_CLAIM.knightLife;
         this.refreshStats();
         this.currentHealth = this.maxHealth;
     }
     // 數值自己算：牠不是卡片帶的兵，SummonUnit 的算法會去查牠的卡片（查不到）
     computeStats() {
-        const C = CONFIG.tombWolf, k = monsterScale(Math.max(1, this.wave || gameState.currentWave));
-        this.maxHealth = Math.round(C.baseHealth * TOMB_CLAIM.wolfHpMult * k.hp * (1 + classMeta('summonHp')));
-        this.attack = C.baseAttack * TOMB_CLAIM.wolfAtkMult * k.atk;
+        const C = CONFIG.tombKnight, k = monsterScale(Math.max(1, this.wave || gameState.currentWave));
+        this.maxHealth = Math.round(C.baseHealth * TOMB_CLAIM.knightHpMult * k.hp * (1 + classMeta('summonHp')));
+        this.attack = C.baseAttack * TOMB_CLAIM.knightAtkMult * k.atk;
         this.attackSpeed = C.attackSpeed;
         this.moveSpeed = C.moveSpeed;
         this.attackRange = C.attackRange;
         this.attackRangeSq = C.attackRange * C.attackRange;
         this.slowRadius = 0; this.slowAmount = 0; this.buffRadius = 0; this.buffRadiusSq = 0;
-        this.tint = TOMB_ALLY; this.tintStrength = TOMB_ALLY_TINT; this.drawScale = 1;
+        this.tint = null; this.tintStrength = 0; this.drawScale = 1;
     }
     update(deltaTime, ...rest) {
         if (!this.isAlive) return;

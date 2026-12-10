@@ -237,7 +237,7 @@ function getNewcomer(wave) {
         { key: BloodEyeMonster, hint: '朝你射血彈，走動就躲得掉', color: '#FF8A80' },
         { key: SoulDevourerMonster, hint: '會吃地上的經驗變大，快去撿走', color: '#80DEEA' },
         { key: GargoyleMonster, hint: '紅圈出現就走開，牠會砸下來', color: '#B0BEC5' },
-        { key: TombstoneMonster, hint: '一直冒血狼，拆掉牠就換你招狼', color: '#A5D6A7' },
+        { key: TombstoneMonster, hint: '一直冒屍鬼，拆掉牠就換你招騎士', color: '#A5D6A7' },
         { key: SlimeMonster, hint: '打死會分裂', color: '#E6EE9C' },
         { key: WitchDoctorMonster, hint: '會幫怪物補血，先殺牠', color: '#AED581' },
         { key: BatMonster, hint: '繞過大軍直撲你，邊走邊打', color: '#BCAAA4' },
