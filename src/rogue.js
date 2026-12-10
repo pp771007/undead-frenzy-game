@@ -15,7 +15,7 @@ import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid, touchesBand, touchesBlob, wavyEdge } from './spatial.js';
-import { camera, inView, view } from './view.js';
+import { camera, drawImageAt, inView, spriteOnce, view } from './view.js';
 import { distanceSq, randomInRange } from './util.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
@@ -228,6 +228,32 @@ const CHAIN_YANK = { every: 2, taut: 0.75, per: 8, time: 0.25 };
 // 觸發條件量過（_scratch hit-probe，rg7a 種子）：贏的局每分鐘被打 2～15 下，輸的那一波 25～37 下
 const CHAIN_FLING = { cd: 1.5, count: 3, countPer: 1, radius: 70, push: 260, mult: 2, time: 0.3 };
 function flingCount() { return CHAIN_FLING.count + CHAIN_FLING.countPer * Math.max(0, bl('chainFling') - 1); }
+// ---- 每派補到 4 張的傳說：百足、毒影（劇毒）、反刃、輪刃（刀舞）、機關匣、刺王箭（袖箭）、天網、碎鏈（鎖鐮） ----
+// 百足（劇毒）：每 every 秒，毒跡最舊的那一端鑽出一條巨大的蜈蚣，照你走過的順序順著毒跡爬到最新的那一端、再鑽回地裡；
+// 頭碰到的怪各咬一口：牠身上毒每秒傷害的 mult 倍（沒中毒的算一層）。毒跡不到 minPts 點（站著沒走）就隔 retry 秒再看。
+// 外觀：深褐甲殼、背上一點毒綠的一節節身體（segs 節、每節隔 gap），每節兩對腳一前一後划，頭上一對淡黃大顎
+const CENTI = { every: 8, retry: 1, minPts: 12, speed: 380, r: 24, mult: 8, segs: 14, gap: 10, w: 22, h: 18 };
+// 毒影（劇毒）：一道毒綠的影子晚 delay 秒走你走過的路，一樣留下毒跡（只有你自己的毒跡算畫地為牢的圈）。
+// 影子踩的是你 delay 秒前留的毒跡，所以牠留的那段天生深一層：直直跑開也踩得出第二層
+const SHADE = { delay: 1.5, tint: '#1B5E20', strength: 0.55, alpha: 0.85, glow: '#76FF03', glowAlpha: 0.35, near: 30 };
+// 反刃（刀舞）：旋風裡的怪咬你一口（被刀幕格開的也算），旋風回砍牠一刀：旋風一刀的 mult 倍，吃牠身上的刀痕。
+// 被圍得越緊回砍越多（刀舞就是鑽進怪群的那一派）；首領咬你一樣回砍
+const RIPOSTE = { mult: 12, time: 0.28 };
+// 輪刃（刀舞）：旋風外圈 n 個刀輪繞著你轉（離你旋風半徑的 dist 倍、每秒轉 spin 弧度），跟旋風同一個節拍割碰到（半徑 r）的怪：
+// 旋風一刀的 share 倍，吃刀痕。外觀：銀色的環刃（六個刃齒、金色握環）邊繞邊自轉
+const WHEEL = { n: 3, dist: 1.45, spin: 2.6, r: 20, share: 1.5, size: 30, self: 14 };
+// 機關匣（袖箭）：邁步齊射時原地留下一個機關匣（life 秒，arm 秒後才會觸發），怪走進 trigger 內就炸開，
+// 往四面八方射出一整圈袖箭，支數＝那一輪齊射的支數。怪是追著你來的：你剛剛站的地方就是牠們等一下會經過的地方
+const DART_BOX = { life: 8, arm: 0.3, trigger: 46, size: 24, burst: 0.4 };
+// 刺王箭（袖箭）：每輪齊射（連發那幾輪不算）多射一支金箭，不管多遠都直取刺殺目標（路上的怪不擋、每秒最多轉 turn 弧度），
+// 傷害是袖箭一支的 share 倍 × 那一輪的支數：袖箭越多支，這一箭越重。沒有目標就不射
+const REGICIDE = { share: 0.6, speed: 820, turn: 14, range: 4000 };
+// 天網（鎖鐮）：勾著怪時每 every 秒，在被勾的那隻頭上撒開一張鐵網（fall 秒落下、罩 time 秒、半徑 r，跟著牠走），
+// 網裡的怪跟鎖鐮同一個節拍各挨一刀：鎖鐮一刀的 mult 倍（不看鏈子拉多長：貼著首領也打得到）
+const NET = { every: 7, r: 80, fall: 0.25, time: 2.5, mult: 4, rings: 3, spokes: 10, fade: 0.3 };
+// 碎鏈（鎖鐮）：鐵鏈拉到 taut 成以上時，每 every 秒從鏈子上崩出一節鏈環，飛向那一點 seek 內最近的怪（被勾的那隻也算）：
+// 鎖鐮一刀 × 拉出去多長 × mult。鏈子越長，崩出來的鏈環罩得越廣
+const SHATTER = { every: 0.3, taut: 0.75, seek: 130, mult: 3, speed: 520 };
 // 每派幾種卡、上限合計幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS（開頁面時檢查）。
 // 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、絆鏈緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心疊太多只剩秒殺），核心傷害卡、數量型的補足
 Object.assign(BLESSINGS, {
@@ -308,6 +334,14 @@ Object.assign(BLESSINGS, {
     splitDarts: { school: 'sleevebow', name: '連環', legendary: true, max: 1, per: SPLIT_DART.split, desc: b => `袖箭打倒怪時分裂成 ${b.per} 支，射向身邊的怪` },
     reaperSpin: { school: 'kusarigama', name: '奪命鐮', legendary: true, max: 1, per: REAPER.mult, desc: () => '甩出鐮刀時先繞你轉一整圈，圈裡的怪各挨一刀' },
     meteorFlail: { school: 'kusarigama', name: '流星錘', legendary: true, max: 1, per: FLAIL.mult, desc: () => '勾住的小怪被你甩起來繞著轉，撞到的怪一起挨打' },
+    centipede: { school: 'venomschool', name: '百足', legendary: true, max: 1, per: CENTI.mult, desc: () => `每${secText(CENTI.every)}一條巨大的蜈蚣順著毒跡爬一遍，咬過路上每一隻` },
+    venomShade: { school: 'venomschool', name: '毒影', legendary: true, max: 1, per: 1, desc: () => `一道毒影晚${secText(SHADE.delay)}走你走過的路，也留下毒跡` },
+    riposte: { school: 'bladedance', name: '反刃', legendary: true, max: 1, per: RIPOSTE.mult, desc: () => '旋風裡的怪咬你一口，旋風就回砍牠一刀' },
+    wheelBlades: { school: 'bladedance', name: '輪刃', legendary: true, max: 1, per: WHEEL.n, desc: b => `旋風外圈 ${b.per} 個刀輪繞著你轉，割碰到的怪` },
+    dartBox: { school: 'sleevebow', name: '機關匣', legendary: true, max: 1, per: 1, desc: () => '邁步齊射時原地留下機關匣，怪走近就炸出一圈袖箭' },
+    regicide: { school: 'sleevebow', name: '刺王箭', legendary: true, max: 1, per: REGICIDE.share, desc: () => '每輪齊射多一支金箭，不管多遠都直取刺殺目標' },
+    heavenNet: { school: 'kusarigama', name: '天網', legendary: true, max: 1, per: NET.mult, desc: () => `勾著怪時每${secText(NET.every)}撒一張鐵網罩住牠，網裡的怪一直挨割` },
+    shatterLinks: { school: 'kusarigama', name: '碎鏈', legendary: true, max: 1, per: SHATTER.mult, desc: () => '鐵鏈拉直時，鏈環一節節崩出去打身邊的怪' },
     // ---- 雙流派傳說（兩派都學會才出） ----
     venomWhirl: { school: DUO_SCHOOL, duo: ['bladedance', 'venomschool'], name: '毒刃', legendary: true, max: 1, per: 1, desc: () => '旋風每割一下，疊一層毒' },
     venomChain: { school: DUO_SCHOOL, duo: ['kusarigama', 'venomschool'], name: '毒鏈', legendary: true, max: 1, per: 1, desc: () => '拉直的鐵鏈滴毒：割到的怪疊一層毒' },
@@ -347,7 +381,7 @@ CLASSES.rogue = {
     heroSpeedMult: () => slipping() ? 1 + ROGUE.slipSpeed : 1,
     drawHeroUnder: (ctx, p) => drawRogueHeroUnder(ctx, p),
     // 袖箭被打中掉一支（看得到一支袖箭從手腕掉到地上）
-    onHeroHurt: (lostFrac, source) => { retortDarts(source); flingChain(source); dropDart(); },
+    onHeroHurt: (lostFrac, source) => { riposte(source); retortDarts(source); flingChain(source); dropDart(); },
     onMonsterKill: (m) => { if (rogueState().targets.includes(m)) targetDown(m); },
     onWaveStart: () => { const r = rogueState(); r.markT = 0; r.waveTargets = 0; },
     relicChannelMult: () => slipping() ? RELIC_SLIP_CHANNEL : 1,
@@ -383,7 +417,8 @@ function newRogueState() {
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
         hooks: [], hookTick: 0, sickles: [], tripped: [], snakeT: 0, snakes: [],
-        springCd: 0, dropT: BLADE_DROP.every, barbed: [] };
+        springCd: 0, dropT: BLADE_DROP.every, barbed: [],
+        shadeTrail: [], shadeHist: [], shadeAt: null, shadeFace: 1, shadeDist: 0, centiT: CENTI.every, centis: [], wheelSpin: 0, boxes: [], nets: [], netT: 0 };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
 function isBoss(m) { return m instanceof BossMonster; }
@@ -445,10 +480,14 @@ function rogueUpdate(dt) {
     if (r.snakes.length) { for (const s of r.snakes) s.update(dt); r.snakes = r.snakes.filter(s => s.isAlive); }
     if (r.pools.length) { for (const o of r.pools) o.t -= dt; r.pools = r.pools.filter(o => o.t > 0); }
     if (schoolLearned('venomschool')) updateTrail(p);
-    else r.trail.length = 0;
+    else { r.trail.length = 0; r.shadeTrail.length = 0; r.shadeAt = null; }
     updateBlade(dt, p);
     updateSleeve(dt, p);
     updateHooks(dt, p);
+    if (bl('heavenNet')) heavenNetTick(dt, r);
+    if (r.nets.length) updateNets(dt, r);
+    if (bl('centipede') || r.centis.length) updateCentipede(dt, r);
+    if (r.boxes.length) updateBoxes(dt, r);
     updateFlyBlades(dt);
     updateScars(dt);
     if (r.barbed.length) updateBarbs(r);
@@ -575,6 +614,7 @@ function updateFlyBlades(dt) {
     for (let i = r.flyBlades.length - 1; i >= 0; i--) {
         const k = r.flyBlades[i];
         if (k.homing) steerDart(k, dt, claimed);
+        if (k.chase) chaseDart(k, dt);
         const step = Math.hypot(k.vx, k.vy) * dt;
         k.x += k.vx * dt; k.y += k.vy * dt;
         k.left -= step;
@@ -587,7 +627,7 @@ function updateFlyBlades(dt) {
         let done = false;
         const hr = k.hitR || FLY_HIT_R;
         monsterGrid.forEachTouching(k, hr, m => {
-            if (done || !m.isAlive || m.stealthed || k.hit.has(m)) return;
+            if (done || !m.isAlive || m.stealthed || k.hit.has(m) || (k.only && m !== k.only)) return;
             const rr = hr + m.radius;
             if (distanceSq(m.pos, k) > rr * rr) return;
             k.hit.add(m);
@@ -711,29 +751,52 @@ function updateTrail(p) {
     if (!r.lastPos) r.lastPos = { x: p.pos.x, y: p.pos.y };
     r.trailDist += Math.hypot(p.pos.x - r.lastPos.x, p.pos.y - r.lastPos.y);
     r.lastPos.x = p.pos.x; r.lastPos.y = p.pos.y;
+    while (r.shadeTrail.length && worldTime - r.shadeTrail[0].t > life) r.shadeTrail.shift();
     if (r.trailDist >= TRAIL.gap) {
         r.trailDist = 0;
-        // 繞回自己的毒跡上：比碰到的那段（夠舊的才算，剛走過的不算）深一層
-        const pt = { x: p.pos.x, y: p.pos.y + 10, t: worldTime, lv: 1 }, W = TRAIL.width;
-        for (const q of r.trail) if (worldTime - q.t >= TRAIL.relay && distanceSq(q, pt) < W * W) pt.lv = Math.max(pt.lv, Math.min(TRAIL.maxLv, q.lv + 1));
-        r.trail.push(pt);
-        if (pt.lv > 1) introduceOnce('trailDeep', '毒跡變深', `繞回自己的毒跡上，那段變深一層，毒疊得更快（最多 ${TRAIL.maxLv} 層）`, '#AED581', 'venomTrail');
+        layTrail(r, r.trail, p.pos.x, p.pos.y);
         if (bl('cage') && r.cageCd <= 0) tryCage();
-        if (bl('venomSpring') && pt.lv === TRAIL.maxLv && r.springCd <= 0) { r.springCd = VENOM_SPRING.cd; venomSpring(pt); }
     }
+    if (bl('venomShade')) walkShade(r, p);
+    else r.shadeAt = null;
+}
+// 留一點毒跡（主角或毒影）：繞回毒跡上（自己的、毒影的都算；夠舊的才算，剛走過的不算），比碰到的那段深一層
+function layTrail(r, list, x, y) {
+    const pt = { x, y: y + 10, t: worldTime, lv: 1 }, W = TRAIL.width;
+    for (const T of [r.trail, r.shadeTrail]) for (const q of T) if (worldTime - q.t >= TRAIL.relay && distanceSq(q, pt) < W * W) pt.lv = Math.max(pt.lv, Math.min(TRAIL.maxLv, q.lv + 1));
+    list.push(pt);
+    if (pt.lv > 1) introduceOnce('trailDeep', '毒跡變深', `繞回自己的毒跡上，那段變深一層，毒疊得更快（最多 ${TRAIL.maxLv} 層）`, '#AED581', 'venomTrail');
+    if (bl('venomSpring') && pt.lv === TRAIL.maxLv && r.springCd <= 0) { r.springCd = VENOM_SPRING.cd; venomSpring(pt); }
+}
+// 毒影：記著主角每一格的位置，影子站在 delay 秒前的那一點；每走 gap 留一點毒跡
+function walkShade(r, p) {
+    const H = r.shadeHist, since = worldTime - SHADE.delay;
+    H.push({ x: p.pos.x, y: p.pos.y, t: worldTime });
+    while (H.length > 1 && H[1].t <= since) H.shift();
+    if (H[0].t > since) return;
+    const at = H[0];
+    if (!r.shadeAt) { r.shadeAt = { x: at.x, y: at.y }; return; }
+    const dx = at.x - r.shadeAt.x;
+    if (Math.abs(dx) > 0.5) r.shadeFace = dx < 0 ? -1 : 1;
+    r.shadeDist += Math.hypot(dx, at.y - r.shadeAt.y);
+    r.shadeAt.x = at.x; r.shadeAt.y = at.y;
+    if (r.shadeDist < TRAIL.gap) return;
+    r.shadeDist = 0;
+    layTrail(r, r.shadeTrail, at.x, at.y);
+    introduceOnce('venomShade', '毒影', '毒影走你走過的路，踩在你的毒跡上，留下的那段天生深一層', '#AED581', 'venomShade');
 }
 // 毒跡疊毒跟毒傷同一個節拍（tickPoison 前呼叫，trailTick 是這一拍的編號），一隻怪一拍只疊一層
 const trailHits = new Map();
 function trailPoisonTick() {
     const r = rogueState();
-    if (!r.trail.length && !r.pools.length) return;
+    if (!r.trail.length && !r.shadeTrail.length && !r.pools.length) return;
     trailHits.clear();
     for (const o of r.pools) {
         const R = poolRadius(o), edge = poolEdge(o);
         monsterGrid.forEachTouching(o, R, m => { if (m.isAlive && !trailHits.get(m) && touchesBlob(o, R, edge, m)) trailHits.set(m, 1); });
     }
-    for (let i = 0; i < r.trail.length; i += 2) {
-        const pt = r.trail[i], half = trailHalf(pt.lv);
+    for (const T of [r.trail, r.shadeTrail]) for (let i = 0; i < T.length; i += 2) {
+        const pt = T[i], half = trailHalf(pt.lv);
         monsterGrid.forEachTouching(pt, half, m => {
             if (!m.isAlive) return;
             const rr = half + m.radius;
@@ -901,6 +964,7 @@ function updateBlade(dt, p) {
     r.bladeN = n;
     r.bladeR += (bladeRadius(n) - r.bladeR) * Math.min(1, dt * BLADE_SPIN.ease);
     r.bladeSpin += dt * (BLADE_SPIN.base + BLADE_SPIN.per * n);
+    if (bl('wheelBlades')) r.wheelSpin += dt * WHEEL.spin;
     if (bl('bladeScreen')) {
         r.screenT -= dt;
         if (r.screenT <= 0) { r.screenT = 1; r.screenLeft = blessVal('bladeScreen'); }
@@ -910,7 +974,7 @@ function updateBlade(dt, p) {
     for (const o of r.echoes) { o.t -= dt; o.spin += dt * BLADE_SPIN.base; driftEcho(o, dt); }
     if (r.echoes.length) r.echoes = r.echoes.filter(o => o.t > 0);
     r.bladeT -= dt;
-    if (r.bladeT <= 0) { r.bladeT = BLADE.tick; bladeCut(p, r); echoCut(r); }
+    if (r.bladeT <= 0) { r.bladeT = BLADE.tick; bladeCut(p, r); echoCut(r); if (bl('wheelBlades')) wheelCut(p, r); }
     if (bl('bladeFling')) { r.flingT -= dt; if (r.flingT <= 0) { r.flingT = BLADE_FLING.every; bladeFling(p, r); } }
     if (bl('stormEye')) { r.eyeT -= dt; if (r.eyeT <= 0) { r.eyeT = STORM_EYE.every; stormEye(p, r); } }
     if (bl('bladeDrop') && r.bladeR > 0) { r.dropT -= dt; if (r.dropT <= 0) { r.dropT = BLADE_DROP.every; bladeDrop(p); } }
@@ -1023,6 +1087,7 @@ function bladeParry(p, src) {
     addWorldFx({ kind: 'slash', x, y, a: a + Math.PI / 2, arc: Math.PI * 0.8, r: 14, width: 6, life: 0.25, color: '#FFFFFF' });
     spawnParticles(x, y, '#FFF9C4', 6, 120, 0.25, 2);
     Sfx.play('hit');
+    riposte(src);
     return true;
 }
 // 飛旋：旋風往外甩出飛刀，從刀尖現在指的方向開始平均分
@@ -1087,6 +1152,8 @@ function fireVolley(p, mv, r) {
     const n = r.loaded, ring = rareLv('sleevebow') >= 1 && n >= sleeveCap();
     r.loaded = 0;
     shootVolley(p, mv, r, n, ring);
+    if (bl('dartBox')) placeDartBox(p, r, n);
+    if (bl('regicide')) regicideDart(p, r, n);
     for (let k = 1; k <= blessVal('sleeveRapid'); k++) afterDelay(k * SLEEVE_RAPID.gap, () => { if (p.isAlive) shootVolley(p, mv, r, n, false); });
 }
 // 一輪齊射：每一輪重新挑方向（連發那幾輪射的是當下射程內最近的怪）
@@ -1327,6 +1394,7 @@ function updateHooks(dt, p) {
             if (bl('chainWave') && (h.waveT -= dt) <= 0 && chainPull(p, m, L) >= CHAIN_WAVE.taut) { h.waveT = CHAIN_WAVE.every; chainWave(p, h, L); }
             if (bl('chainYank') && (h.yankT = (h.yankT ?? 0) - dt) <= 0 && chainPull(p, m, L) >= CHAIN_YANK.taut) { h.yankT = CHAIN_YANK.every; chainYank(p, h); }
             if (bl('sickleSpin') && m.isAlive && (h.spinT = (h.spinT ?? SICKLE_SPIN.every) - dt) <= 0) { h.spinT = SICKLE_SPIN.every; sickleSpin(h); }
+            if (bl('shatterLinks') && m.isAlive && (h.shatterT = (h.shatterT ?? 0) - dt) <= 0 && chainPull(p, m, L) >= SHATTER.taut) { h.shatterT = SHATTER.every; shatterLink(p, h, L); }
             if (m.isAlive) chainSweep(p, h, L);
         } else {
             // 收回：飛回手上
@@ -1859,7 +1927,12 @@ const TRAIL_LV_WIDTH = [0, 1, 1.2, 1.4], TRAIL_CORE = 0.37;
 function trailHalf(lv) { return TRAIL.width * TRAIL_LV_WIDTH[lv]; }
 const TRAIL_LV_CORE = [null, 'rgba(156, 204, 101, ', 'rgba(118, 255, 3, ', 'rgba(204, 255, 144, '];
 function drawTrail(ctx) {
-    const r = rogueState(), T = r.trail, life = trailLife();
+    const r = rogueState();
+    drawTrailPts(ctx, r.trail);
+    drawTrailPts(ctx, r.shadeTrail);
+}
+function drawTrailPts(ctx, T) {
+    const life = trailLife();
     if (T.length < 2) return;
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1932,6 +2005,8 @@ function drawRogueGround(ctx) {
     const r = rogueState(), p = gameState.player;
     drawTrail(ctx);
     drawVenomPools(ctx);
+    if (r.boxes.length) drawBoxes(ctx, r);
+    if (p && r.shadeAt) drawShade(ctx, p, r);
     if (p && r.bladeR > 0) drawWhirlGround(ctx, p, r);
 }
 // 殘影：刺客的身影留在原地，腳下一圈紫光、身上往上飄紫煙，慢慢淡掉（追丟的怪在砍它）
@@ -2189,7 +2264,10 @@ function drawRogueWorld(ctx) {
     if (p) {
         if (r.hooks.length) drawHooks(ctx, p, r);
         if (r.bladeR > 0) drawWhirl(ctx, p, r);
+        if (r.bladeR > 0 && bl('wheelBlades')) drawWheels(ctx, p, r);
     }
+    if (r.centis.length) drawCentipedes(ctx, r);
+    for (const n of r.nets) if (inView(n)) drawNet(ctx, n);
     if (r.echoes.length) drawBladeEchoes(ctx, r);
     drawDropped(ctx, r);
     // 直線飛的刀、袖箭
@@ -2391,3 +2469,379 @@ function drawTargetPointers(ctx) {
         ctx.restore();
     }
 }
+
+// ---------- 傳說「百足」：一條巨大的蜈蚣從毒跡最舊的那端鑽出來，照你走過的順序爬到最新的那端 ----------
+const CENTI_SHELL = '#5D4037', CENTI_DARK = '#3E2723', CENTI_LEG = '#FFCC80', CENTI_FANG = '#FFF59D', CENTI_SHINE = 'rgba(255, 255, 255, 0.5)', CENTI_DIRT = '#8D6E63';
+function updateCentipede(dt, r) {
+    if (bl('centipede')) {
+        r.centiT -= dt;
+        if (r.centiT <= 0) {
+            if (r.trail.length >= CENTI.minPts) { r.centiT = CENTI.every; r.centis.push(newCentipede(r.trail)); }
+            else r.centiT = CENTI.retry;
+        }
+    }
+    for (const c of r.centis) moveCentipede(c, dt);
+    if (r.centis.length) r.centis = r.centis.filter(c => c.s - CENTI.segs * CENTI.gap < c.len);
+}
+// 路線是那一刻的毒跡（之後毒跡怎麼變都不影響這一趟）
+function newCentipede(trail) {
+    const path = trail.map(q => ({ x: q.x, y: q.y })), cum = [0];
+    for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+    if (inView(path[0])) spawnParticles(path[0].x, path[0].y, CENTI_DIRT, 12, 80, 0.5, 3);
+    introduceOnce('centipede', '百足', '巨大的蜈蚣順著毒跡爬一遍，咬過路上每一隻；怪身上的毒越多咬越痛', '#AED581', 'centipede');
+    return { path, cum, len: cum[cum.length - 1], s: 0, hit: new Set(), out: false };
+}
+// 路線上走了 s 的那一點，和那一段的方向
+function centiAt(c, s) {
+    const { path, cum } = c;
+    s = Math.max(0, Math.min(c.len, s));
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < s) i++;
+    const a = path[i - 1], b = path[i], t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, a: Math.atan2(b.y - a.y, b.x - a.x) };
+}
+// 毒跡畫在腳下，怪的位置在身體中間：咬的判定往上挪到怪的高度
+const CENTI_BITE_UP = 10;
+function moveCentipede(c, dt) {
+    c.s += CENTI.speed * dt;
+    if (c.s > c.len) {
+        if (!c.out) { c.out = true; const e = c.path[c.path.length - 1]; if (inView(e)) spawnParticles(e.x, e.y, CENTI_DIRT, 12, 80, 0.5, 3); }
+        return;
+    }
+    const h = centiAt(c, c.s), at = { x: h.x, y: h.y - CENTI_BITE_UP };
+    monsterGrid.forEachTouching(at, CENTI.r, m => {
+        if (!m.isAlive || m.stealthed || c.hit.has(m)) return;
+        if (distanceSq(m.pos, at) > (CENTI.r + m.radius) ** 2) return;
+        c.hit.add(m);
+        m.takeDamage(Math.max(1, m.poisonStacks || 0) * poisonDps() * CENTI.mult * hitMult(m));
+        if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - 6, POISON_GREEN, 6, 70, 0.35, 2.5);
+    });
+}
+function drawCentipedes(ctx, r) {
+    const base = ctx.getTransform(), C = CENTI, legs = Math.floor(worldTime * 14) % 2;
+    for (const c of r.centis) {
+        for (let i = C.segs - 1; i >= 0; i--) {
+            const s = c.s - i * C.gap;
+            if (s < 0 || s > c.len) continue;
+            const q = centiAt(c, s);
+            if (!inView(q)) continue;
+            const img = i === 0 ? getCentiHead() : i === C.segs - 1 ? getCentiTail() : CENTI_BODY[(i + legs) % 2]();
+            drawImageAt(ctx, base, img, q.x, q.y, q.a, 1, -C.w / 2, -C.h / 2, C.w, C.h);
+        }
+    }
+    ctx.setTransform(base);
+}
+// 一節身體（朝 +x）：深褐甲殼、中間一道深色接縫、一點毒綠，兩對淡橙色的腳（phase 決定往前還往後划）
+function paintCentiBody(g, phase) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const side of [-1, 1]) for (const lx of [-3, 3]) {
+        const sw = (phase ? 1 : -1) * (lx > 0 ? 1 : -1) * 2.5;
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.6;
+        g.beginPath(); g.moveTo(lx, side * 5); g.lineTo(lx + sw, side * 8.6); g.stroke();
+        g.strokeStyle = CENTI_LEG; g.lineWidth = 1.3; g.stroke();
+    }
+    g.fillStyle = CENTI_SHELL; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(0, 0, 6.5, 6.8, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = CENTI_DARK; g.beginPath(); g.ellipse(-2.6, 0, 2, 6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = POISON_GREEN; g.beginPath(); g.ellipse(1.2, 0, 1.6, 2.2, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = CENTI_SHINE; g.lineWidth = 1; g.beginPath(); g.arc(0.5, 0, 4.8, -2.2, -1.2); g.stroke();
+}
+// 頭：一對往前彎的淡黃大顎、兩根觸角、兩點毒綠的眼
+function paintCentiHead(g) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const s of [-1, 1]) {
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2; g.beginPath(); g.moveTo(3, s * 3); g.quadraticCurveTo(7, s * 7.5, 10, s * 8); g.stroke();
+        g.strokeStyle = CENTI_LEG; g.lineWidth = 0.9; g.stroke();
+        g.fillStyle = CENTI_FANG; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(4, s * 2.8); g.quadraticCurveTo(11, s * 4.6, 10.4, s * 0.6); g.quadraticCurveTo(8, s * 2.6, 4.6, s * 0.8); g.closePath(); g.fill(); g.stroke();
+    }
+    g.fillStyle = CENTI_SHELL; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(0, 0, 6, 6.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = POISON_GREEN; for (const s of [-1, 1]) { g.beginPath(); g.arc(2.6, s * 2.8, 1.3, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = CENTI_SHINE; g.lineWidth = 1; g.beginPath(); g.arc(-0.5, 0, 4.2, -2.3, -1.2); g.stroke();
+}
+// 尾：小一圈的一節，後面兩根尾鉤
+function paintCentiTail(g) {
+    g.lineCap = 'round';
+    for (const s of [-1, 1]) {
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-3, s * 2); g.quadraticCurveTo(-8, s * 4, -10.5, s * 6.5); g.stroke();
+        g.strokeStyle = CENTI_LEG; g.lineWidth = 1.2; g.stroke();
+    }
+    g.fillStyle = CENTI_SHELL; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(0, 0, 5, 5.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+}
+// 每格要貼十幾節：先畫成圖（3 倍解析度），貼的時候只旋轉
+const CENTI_RES = 3;
+const centiSprite = paint => spriteOnce(Math.ceil(CENTI.w * CENTI_RES), Math.ceil(CENTI.h * CENTI_RES), g => { g.scale(CENTI_RES, CENTI_RES); g.translate(CENTI.w / 2, CENTI.h / 2); paint(g); });
+const getCentiHead = centiSprite(paintCentiHead), getCentiTail = centiSprite(paintCentiTail);
+const CENTI_BODY = [centiSprite(g => paintCentiBody(g, 0)), centiSprite(g => paintCentiBody(g, 1))];
+
+// ---------- 傳說「毒影」：主角染成深綠的半透明身影，外面一圈毒綠光；跟主角疊在一起時淡掉 ----------
+function drawShade(ctx, p, r) {
+    const a = r.shadeAt, w = p.imageWidth, h = p.imageHeight;
+    const k = Math.min(1, Math.hypot(a.x - p.pos.x, a.y - p.pos.y) / SHADE.near);
+    if (k <= 0.05 || !inView(a)) return;
+    ctx.globalAlpha = SHADE.glowAlpha * k;
+    ctx.drawImage(getGlowSprite(SHADE.glow), a.x - w * 0.7, a.y - h * 0.5, w * 1.4, h);
+    ctx.globalAlpha = SHADE.alpha * k;
+    ctx.drawImage(getSprite(p.image, w, h, SHADE.tint, SHADE.strength, r.shadeFace < 0), a.x - w / 2, a.y - h / 2, w, h);
+    ctx.globalAlpha = 1;
+}
+
+// ---------- 傳說「反刃」：旋風裡的怪咬你，旋風回砍牠一刀 ----------
+function riposte(src) {
+    const r = rogueState(), p = gameState.player;
+    if (!bl('riposte') || !p || r.bladeR <= 0 || !src || !src.isAlive || !src.takeDamage || !src.pos) return;
+    const reach = r.bladeR + (src.radius || 0);
+    if (distanceSq(src.pos, p.pos) > reach * reach) return;
+    src.takeDamage(bladeDamage() * RIPOSTE.mult * (1 + scarPer() * (src.scar || 0)) * hitMult(src));
+    if (inView(src.pos)) gameState.visualEffects.push(new RiposteEffect(src.pos, Math.atan2(src.pos.y - p.pos.y, src.pos.x - p.pos.x)));
+    introduceOnce('riposte', '反刃', '旋風裡的怪咬你一口，旋風就回砍牠一刀', SCHOOLS.bladedance.color, 'riposte');
+}
+// 一道從你這側掃過去的銀白彎刀光（深色描邊、白芯），刀尖迸出一顆金色火花（鏘）
+class RiposteEffect extends TimedEffect {
+    constructor(pos, a) { super({ x: pos.x, y: pos.y - 8 }, RIPOSTE.time); this.a = a + Math.PI; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = 22 + 10 * k, sweep = Math.PI * 1.1 * Math.min(1, k * 2.5), a0 = this.a - Math.PI * 0.55;
+        ctx.save();
+        ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
+        ctx.lineCap = 'round';
+        for (const [c, lw] of [[SHAPE_OUTLINE, 9], ['#B0BEC5', 6], ['#FFFFFF', 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R, a0, a0 + sweep); ctx.stroke(); }
+        const tx = x + Math.cos(a0 + sweep) * R, ty = y + Math.sin(a0 + sweep) * R, s = 7 * (1 - k * 0.5);
+        ctx.fillStyle = '#FFF59D'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) { const b = i * Math.PI / 4, rr = i % 2 ? s * 0.35 : s; ctx.lineTo(tx + Math.cos(b) * rr, ty + Math.sin(b) * rr); }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+    }
+}
+
+// ---------- 傳說「輪刃」：旋風外圈的刀輪繞著你轉 ----------
+function wheelAt(p, r, i) {
+    const a = r.wheelSpin + i * Math.PI * 2 / WHEEL.n, R = r.bladeR * WHEEL.dist;
+    return { x: p.pos.x + Math.cos(a) * R, y: p.pos.y + Math.sin(a) * R };
+}
+function wheelCut(p, r) {
+    const base = bladeDamage() * WHEEL.share, per = scarPer();
+    for (let i = 0; i < WHEEL.n; i++) {
+        const w = wheelAt(p, r, i);
+        monsterGrid.forEachTouching(w, WHEEL.r, m => {
+            if (!m.isAlive || m.stealthed || distanceSq(m.pos, w) > (WHEEL.r + m.radius) ** 2) return;
+            m.takeDamage(base * (1 + per * (m.scar || 0)) * hitMult(m));
+            if (inView(m.pos) && Math.random() < 0.4) r.cuts.push({ m, a: Math.random() * Math.PI, life: BLADE_CUT_LIFE });
+        });
+    }
+}
+function drawWheels(ctx, p, r) {
+    const base = ctx.getTransform(), img = getWheelSprite(), S = WHEEL.size;
+    for (let i = 0; i < WHEEL.n; i++) {
+        const w = wheelAt(p, r, i);
+        if (inView(w)) drawImageAt(ctx, base, img, w.x, w.y - 4, worldTime * WHEEL.self + i, 1, -S / 2, -S / 2, S, S);
+    }
+    ctx.setTransform(base);
+}
+// 環刃：六個往同一個方向彎的銀刃齒（刃口一道亮線），中間金色握環挖空
+const WHEEL_RES = 3;
+const getWheelSprite = spriteOnce(WHEEL.size * WHEEL_RES, WHEEL.size * WHEEL_RES, g => {
+    g.scale(WHEEL_RES, WHEEL_RES); g.translate(WHEEL.size / 2, WHEEL.size / 2);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3, b = a + Math.PI / 3;
+        g.lineTo(Math.cos(a) * 9.5, Math.sin(a) * 9.5);
+        g.quadraticCurveTo(Math.cos(a + 0.35) * 14.6, Math.sin(a + 0.35) * 14.6, Math.cos(a + 0.62) * 13.6, Math.sin(a + 0.62) * 13.6);
+        g.lineTo(Math.cos(b) * 9.5, Math.sin(b) * 9.5);
+    }
+    g.closePath();
+    g.fillStyle = '#CFD8DC'; g.fill(); g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6; g.stroke();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.9;
+    for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3;
+        g.beginPath(); g.moveTo(Math.cos(a + 0.12) * 11, Math.sin(a + 0.12) * 11);
+        g.quadraticCurveTo(Math.cos(a + 0.36) * 13.6, Math.sin(a + 0.36) * 13.6, Math.cos(a + 0.55) * 12.8, Math.sin(a + 0.55) * 12.8); g.stroke();
+    }
+    g.fillStyle = '#FFCA28'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(0, 0, 7, 0, Math.PI * 2); g.arc(0, 0, 4, 0, Math.PI * 2, true); g.fill('evenodd'); g.stroke();
+    g.strokeStyle = '#FFF8E1'; g.lineWidth = 0.9; g.beginPath(); g.arc(0, 0, 5.6, -2.4, -1.1); g.stroke();
+});
+
+// ---------- 傳說「機關匣」：齊射時原地留一個匣子，怪走近就炸出一圈袖箭 ----------
+const BOX_WOOD = '#8D6E63';
+function placeDartBox(p, r, n) {
+    r.boxes.push({ x: p.pos.x, y: p.pos.y + 6, n, t: 0 });
+    introduceOnce('dartBox', '機關匣', '齊射時原地留下機關匣，怪走近就炸出一圈袖箭', SLEEVE_COLOR, 'dartBox');
+}
+function updateBoxes(dt, r) {
+    const B = DART_BOX;
+    for (let i = r.boxes.length - 1; i >= 0; i--) {
+        const b = r.boxes[i];
+        b.t += dt;
+        if (b.t >= B.life) { r.boxes.splice(i, 1); if (inView(b)) spawnParticles(b.x, b.y, BOX_WOOD, 6, 40, 0.4, 2.5); continue; }
+        if (b.t < B.arm) continue;
+        let near = false;
+        monsterGrid.forEachTouching(b, B.trigger, m => { if (!near && m.isAlive && !m.stealthed && distanceSq(m.pos, b) <= (B.trigger + m.radius) ** 2) near = true; });
+        if (!near) continue;
+        r.boxes.splice(i, 1);
+        burstDartBox(b);
+    }
+}
+function burstDartBox(b) {
+    const pierce = SLEEVE.pierce + blessVal('sleevePierce'), homing = bl('homingDarts') > 0, a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < b.n; i++) flyBlade(b.x, b.y - 8, a0 + i * Math.PI * 2 / b.n, SLEEVE.speed, SLEEVE.range, dartDamage(), pierce, 'sleeveDart', dartHit, { homing });
+    if (inView(b)) { gameState.visualEffects.push(new BoxBurstEffect(b)); spawnParticles(b.x, b.y - 6, BOX_WOOD, 10, 120, 0.45, 3); }
+    Sfx.play('ambush');
+}
+function drawBoxes(ctx, r) {
+    const img = getBoxSprite(), S = DART_BOX.size;
+    for (const b of r.boxes) {
+        if (!inView(b)) continue;
+        // 剛放下時從上面掉下來（arm 秒），最後一秒一閃一閃
+        const drop = Math.max(0, 1 - b.t / DART_BOX.arm) * 14, left = DART_BOX.life - b.t;
+        ctx.globalAlpha = left < 1 ? 0.5 + 0.5 * Math.abs(Math.sin(left * 12)) : 1;
+        ctx.drawImage(img, b.x - S / 2, b.y - S * 0.85 - drop, S, S);
+    }
+    ctx.globalAlpha = 1;
+}
+// 機關匣：深褐木匣（正面、頂面、側面三色），金色包角，正面一道深色箭槽，頂上探出三支袖箭針
+const BOX_RES = 3;
+const getBoxSprite = spriteOnce(DART_BOX.size * BOX_RES, DART_BOX.size * BOX_RES, g => {
+    g.scale(BOX_RES, BOX_RES); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.fillStyle = 'rgba(0, 0, 0, 0.3)'; g.beginPath(); g.ellipse(12.5, 21.5, 10, 2.4, 0, 0, Math.PI * 2); g.fill();
+    for (const x of [8, 12.5, 17]) {
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 1, 2.4); g.stroke();
+        g.strokeStyle = '#ECEFF1'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = '#ECEFF1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x + 1, 0.4); g.lineTo(x + 2.2, 2.4); g.lineTo(x + 1, 4); g.lineTo(x - 0.2, 2.4); g.closePath(); g.fill(); g.stroke();
+    }
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.5;
+    g.fillStyle = '#5D4037'; g.beginPath(); g.moveTo(19, 10); g.lineTo(23, 6); g.lineTo(23, 17); g.lineTo(19, 21); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#795548'; g.beginPath(); g.rect(3, 10, 16, 11); g.fill(); g.stroke();
+    g.fillStyle = '#A1887F'; g.beginPath(); g.moveTo(3, 10); g.lineTo(7, 6); g.lineTo(23, 6); g.lineTo(19, 10); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFCA28'; g.beginPath(); g.rect(3, 10, 2.2, 11); g.rect(16.8, 10, 2.2, 11); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.fillRect(7, 14, 8, 1.8);
+    g.fillStyle = SLEEVE_COLOR; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1; g.beginPath(); g.arc(11, 18.2, 1.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(8.5, 7.5); g.lineTo(18, 7.5); g.stroke();
+});
+// 炸開：一圈青光往外擴，匣蓋往上彈、邊飛邊轉
+class BoxBurstEffect extends TimedEffect {
+    constructor(b) { super({ x: b.x, y: b.y }, DART_BOX.burst); this.spin = randomInRange(-9, 9); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = SLEEVE_COLOR; ctx.lineWidth = 3 * (1 - k) + 1;
+        ctx.beginPath(); ctx.arc(x, y - 8, 10 + 50 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.translate(x + 10 * k, y - 16 - 46 * k + 60 * k * k);
+        ctx.rotate(this.spin * k);
+        ctx.fillStyle = '#A1887F'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.rect(-9, -2.5, 18, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFCA28'; ctx.fillRect(-9, -2.5, 2.5, 5); ctx.fillRect(6.5, -2.5, 2.5, 5);
+        ctx.restore();
+    }
+}
+
+// ---------- 傳說「刺王箭」：每輪齊射多一支金箭直取刺殺目標 ----------
+function regicideDart(p, r, n) {
+    const t = r.targets.find(m => m.isAlive && !m.stealthed);
+    if (!t) return;
+    flyBlade(p.pos.x, p.pos.y - 10, Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x), REGICIDE.speed, REGICIDE.range, dartDamage() * n * REGICIDE.share, 1, 'regicideDart', regicideHit, { only: t, chase: t });
+    introduceOnce('regicide', '刺王箭', '每輪齊射多一支金箭，直取刺殺目標', ROGUE_MARK_COLOR, 'regicide');
+}
+// 追著目標轉彎；目標先死了就直直飛到盡頭（只打得到牠，所以不會誤中別隻）
+function chaseDart(k, dt) {
+    const t = k.chase;
+    if (!t.isAlive) { k.chase = null; return; }
+    const sp = Math.hypot(k.vx, k.vy), a = Math.atan2(k.vy, k.vx);
+    let diff = Math.atan2(t.pos.y - k.y, t.pos.x - k.x) - a;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const na = a + Math.max(-REGICIDE.turn * dt, Math.min(REGICIDE.turn * dt, diff));
+    k.vx = Math.cos(na) * sp; k.vy = Math.sin(na) * sp;
+}
+function regicideHit(m, k) {
+    m.takeDamage(k.dmg * hitMult(m));
+    if (!inView(m.pos)) return;
+    spawnParticles(m.pos.x, m.pos.y, ROGUE_MARK_COLOR, 10, 110, 0.35, 2.5);
+    addWorldFx({ kind: 'slash', x: m.pos.x, y: m.pos.y, a: Math.atan2(k.vy, k.vx) + Math.PI / 2, arc: Math.PI * 0.6, r: 18, width: 6, life: 0.3, color: ROGUE_MARK_COLOR });
+}
+// 金箭：袖箭的樣子換成金針、金色流蘇，外面一層金光、拖一道長金線（金色＝刺殺目標的顏色）
+SHAPE_SPRITES.regicideDart = {
+    len: 26, wid: 9, spin: 0, streak: 26, streakColor: ROGUE_MARK_COLOR, glow: ROGUE_MARK_COLOR,
+    draw(g) {
+        g.lineWidth = 1.5; g.strokeStyle = SHAPE_OUTLINE; g.lineJoin = 'round';
+        g.fillStyle = '#FFB300';
+        g.beginPath(); g.moveTo(-6, 0); g.quadraticCurveTo(-10, -5, -13, -4); g.lineTo(-11.5, -0.6); g.quadraticCurveTo(-13.5, 1, -13, 4); g.quadraticCurveTo(-10, 5, -6, 0); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#FFD740'; g.beginPath(); g.rect(-6, -1.2, 12, 2.4); g.fill(); g.stroke();
+        g.fillStyle = '#FFF8E1'; g.beginPath(); g.moveTo(5, -3); g.lineTo(13, 0); g.lineTo(5, 3); g.lineTo(6.4, 0); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(6.5, -1.2); g.lineTo(11, -0.2); g.stroke();
+    },
+};
+
+// ---------- 傳說「天網」：勾著怪時在牠頭上撒一張鐵網，網裡的怪一直挨割 ----------
+function heavenNetTick(dt, r) {
+    if ((r.netT -= dt) > 0) return;
+    const h = r.hooks.find(o => o.state === 'hooked' && o.m.isAlive);
+    if (!h) { r.netT = 0; return; }
+    r.netT = NET.every;
+    r.nets.push({ m: h.m, x: h.m.pos.x, y: h.m.pos.y, t: 0, tick: 0, rot: Math.random() * Math.PI, landed: false });
+    introduceOnce('heavenNet', '天網', '勾著怪時撒一張鐵網罩住牠，網裡的怪一直挨割', SCHOOLS.kusarigama.color, 'heavenNet');
+    Sfx.play('click');
+}
+function updateNets(dt, r) {
+    for (let i = r.nets.length - 1; i >= 0; i--) {
+        const n = r.nets[i];
+        n.t += dt;
+        if (n.m.isAlive) { n.x = n.m.pos.x; n.y = n.m.pos.y; }
+        if (n.t >= NET.fall + NET.time) { r.nets.splice(i, 1); continue; }
+        if (n.t < NET.fall) continue;
+        if (!n.landed) { n.landed = true; addShake(2); if (inView(n)) spawnParticles(n.x, n.y, '#B0BEC5', 12, 90, 0.35, 2.5); }
+        if ((n.tick -= dt) > 0) continue;
+        n.tick = KUSARI.tick;
+        const dmg = chainDamage() * NET.mult;
+        monsterGrid.forEachTouching(n, NET.r, m => {
+            if (!m.isAlive || m.stealthed || distanceSq(m.pos, n) > (NET.r + m.radius) ** 2) return;
+            m.takeDamage(dmg * hitMult(m));
+            if (inView(m.pos) && Math.random() < 0.3) spawnParticles(m.pos.x, m.pos.y, '#ECEFF1', 2, 50, 0.2, 2);
+        });
+    }
+}
+// 鐵網：幾圈同心的鐵索、從中心放射出去的索，邊上一圈鉛墜；從上面撒下來（大、淡）落到罩住的大小，最後 fade 秒淡掉
+function drawNet(ctx, n) {
+    const N = NET, k = Math.min(1, n.t / N.fall), left = N.fall + N.time - n.t;
+    const R = N.r * (1.5 - 0.5 * k), cx = n.x, cy = n.y - (1 - k) * 60;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, left / N.fade) * (0.5 + 0.5 * k);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [c, lw] of [[SHAPE_OUTLINE, 4], ['#90A4AE', 2.2], ['#ECEFF1', 0.8]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (let j = 1; j <= N.rings; j++) {
+            const rr = R * j / N.rings;
+            for (let i = 0; i <= N.spokes; i++) { const a = n.rot + i * Math.PI * 2 / N.spokes, x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        }
+        for (let i = 0; i < N.spokes; i++) { const a = n.rot + i * Math.PI * 2 / N.spokes; ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); }
+        ctx.stroke();
+    }
+    ctx.fillStyle = '#546E7A'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
+    for (let i = 0; i < N.spokes; i++) { const a = n.rot + i * Math.PI * 2 / N.spokes; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+}
+
+// ---------- 傳說「碎鏈」：拉直的鐵鏈崩出一節節鏈環打身邊的怪 ----------
+function shatterLink(p, h, L) {
+    const pull = chainPull(p, h.m, L), x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y;
+    const at = chainCurve(x0, y0, h.x, h.y, CHAIN_SAG * (1 - pull))(randomInRange(0.25, 0.9));
+    const t = monsterGrid.nearest(at, SHATTER.seek);
+    if (!t || t.stealthed) return;
+    flyBlade(at.x, at.y, Math.atan2(t.pos.y - at.y, t.pos.x - at.x), SHATTER.speed, SHATTER.seek + 40, chainDamage() * pull * SHATTER.mult, 1, 'chainLink', plainBladeHit);
+    if (inView(at)) spawnParticles(at.x, at.y, '#ECEFF1', 3, 60, 0.2, 2);
+    introduceOnce('shatterLinks', '碎鏈', '鐵鏈拉直時，鏈環一節節崩出去打身邊的怪', SCHOOLS.kusarigama.color, 'shatterLinks');
+}
+// 崩出來的鏈環：一節鐵灰色的橢圓環（深色描邊、一道亮），邊飛邊翻
+SHAPE_SPRITES.chainLink = {
+    len: 17, wid: 11, spin: 3, streak: 12, streakColor: '#ECEFF1',
+    draw(g) {
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4.2], ['#B0BEC5', 2.4]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.ellipse(0, 0, 6.4, 3.6, 0, 0, Math.PI * 2); g.stroke(); }
+        g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.9; g.beginPath(); g.ellipse(0, 0, 6.4, 3.6, 0, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
+    },
+};
