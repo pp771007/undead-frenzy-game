@@ -15,6 +15,7 @@ import { checkWaveEndCondition, countRemainingMonsters } from './waves.js';
 import { BOSS_FIGHT, updateBossMarks } from './bosses.js';
 import { GravePriestMonster, updateBossEntrance, updateEnemyBolts, updateOwnedTombs } from './foes.js';
 import { duelFrozen, updateDuel, updateDuelFlash } from './arena.js';
+import { heroDownActive, resetHeroDown, updateHeroDown } from './hero-down.js';
 import { updateHazards } from './hazards.js';
 import { monsterLook, updateDots } from './monsters.js';
 import { Player, STRAGGLER_MAX } from './units.js';
@@ -346,6 +347,8 @@ function resetGameInternalState() {
     visualEffectPool.length = 0;
     setTutorial(null);
     heroHiddenNow = false;
+    // 倒下的演出演到一半就離開（死了按返回回標題）：不然下一局一開場戰場就停住、躺著一個主角
+    resetHeroDown();
 
     const musicWasStarted = gameState.musicStarted;
 
@@ -454,12 +457,15 @@ export let heroHiddenNow = false;
 let realDeltaTime = 0;
 export function updateGame(deltaTime) {
     realDeltaTime = deltaTime;
-    // 首領戰倒下的收場：戰場整個停住（同遊戲引擎把世界的時間倍率設 0、畫面照真實時間走），
-    // 只跑收場演出、粒子、橫幅。停住的怪和兵不會再打出任何一下，首領也不會在收場時被打死
-    if (duelFrozen()) {
-        // 被打中的白光照常淡掉：它是畫面的一部分，停在白色的話倒下的身體一直是一片白
+    // 主角倒下的演出（首領戰輸了、真的死了）：戰場整個停住（同遊戲引擎把世界的時間倍率設 0、畫面照真實時間走），
+    // 只跑演出、粒子、橫幅。停住的怪和兵不會再打出任何一下，首領也不會在收場時被打死
+    if (heroDownActive()) {
+        // 被打中的白光、受傷的紅框照常淡掉：它們是畫面的一部分，停住的話倒下的身體一直是白的、四周一直是紅的
         if (gameState.player) gameState.player.tickFlash(deltaTime);
-        updateDuel(deltaTime);
+        gameState.hurtFlash = Math.max(0, gameState.hurtFlash - deltaTime);
+        updateHeroDown(deltaTime);
+        // 只有首領戰輸了的收場要跑（掉下去的碎塊）；最終首領戰裡真的死了，首領戰本身不能再往下打
+        if (duelFrozen()) updateDuel(deltaTime);
         updateDuelFlash(deltaTime);
         updateParticlesAndTexts(deltaTime);
         updateBanner(deltaTime);
@@ -525,6 +531,8 @@ export function updateGame(deltaTime) {
     updateBossEntrance(deltaTime);
     updateDuel(deltaTime);
     updateDuelFlash(deltaTime);
+    // 倒下演完、回到怪海之後的「從黑淡入」在這裡倒數（戰場已經不停了）
+    updateHeroDown(deltaTime);
     updateRelics(deltaTime);
     updateOwnedTombs(deltaTime);
     updateEnemyBolts(deltaTime);

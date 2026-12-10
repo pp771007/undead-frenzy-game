@@ -11,7 +11,8 @@ import { recordHeroHit, showGameOver } from './runlog.js';
 import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
-import { duelCatchesDeath, duelFrozen, duelSettling } from './arena.js';
+import { duelCatchesDeath, duelSettling } from './arena.js';
+import { startHeroDown } from './hero-down.js';
 import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
 import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
@@ -29,6 +30,8 @@ import { GameObject } from './entity.js';
 const PLAYER_HP_TRAIL_SPEED = 0.6;
 const PLAYER_HP_LOW = 0.3;
 const PLAYER_MAX_HIT_RATIO = 0.4;
+// 真的死了：倒地、褪色、魂飄完（hero-down.js 的 soulFrom + soulTime）再停一下，才出結算
+const DEATH_OUTRO_TIME = 2.8;
 // 沒有預警的普攻（狼、疾行屍、石像鬼…）打主角，一下最多扣最大生命的這個比例：危險要來自「看得到一群怪圍上來」，
 // 不是一隻怪咬一口就掉四成。量過：沒強化的機器人被秒殺的局，死前 3 秒多半是一兩隻疾行屍／狼一下打滿 PLAYER_MAX_HIT_RATIO。
 // 後期怪物攻擊照樣變高（大軍一樣會被磨），只是主角要被一群同時咬才會倒；有預警的招式（首領、刺客、地刺）不受這個限制。
@@ -237,8 +240,7 @@ export class Player extends GameObject {
     }
     // 法師的血條一直貼在腳下：眼睛本來就盯著法師，不用另外去看角落
     drawHealthBar(ctx) {
-        // 首領戰倒下的收場：已經倒在地上了，不畫血條（不然會跟著身體轉成直的）
-        if (!this.isAlive || duelFrozen()) return;
+        if (!this.isAlive) return;
         ctx.globalAlpha = 1;
         const w = 38, h = 6;
         const x = this.pos.x - w / 2, y = this.pos.y + this.imageHeight * 0.5 + 1;
@@ -258,11 +260,12 @@ export class Player extends GameObject {
         const cls = classDef();
         if (cls.drawHero) cls.drawHero(ctx, this);
     }
+    // 這一局當下就結束（怪不再打、紀錄照記），畫面先演倒下，演完才出結算
     die() {
         this.isAlive = false;
         gameState.gameOver = true;
         Sfx.play('gameover');
-        showGameOver();
+        startHeroDown('down', { total: DEATH_OUTRO_TIME, hold: true, onDone: () => showGameOver() });
     }
     getSummonPosition() {
         const direction = normalizeVector(getMoveVector());

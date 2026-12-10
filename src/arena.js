@@ -1,13 +1,14 @@
 // 首領場地：宇宙中一塊會塌光的平台；進場前把玩家手上的東西記下來，打完（贏或輸）照原樣還原
 import { CONFIG, stageOf } from './config.js';
 import { devHooks, gameState } from './state.js';
-import { camera, ctx, patternOnce, spriteCache, view, CULL_MARGIN } from './view.js';
+import { camera, ctx, patternOnce, view, CULL_MARGIN } from './view.js';
 import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { getGroundPattern } from './render.js';
 import { applyLoadout, captureLoadout, markBossEntered, restoreSummonsFromLoad } from './runlog.js';
 import { updateUI } from './hud.js';
 import { REROLLS_PER_BOSS } from './draft.js';
+import { startHeroDown } from './hero-down.js';
 import { ArmoredMeleeMonster, BasicMeleeMonster, FastMeleeMonster } from './monsters.js';
 import { introduceOnce, showBanner } from './relics.js';
 import { isFinalWave, runMods } from './rules.js';
@@ -21,22 +22,12 @@ import { getGlowSprite } from './sprites.js';
 //   輸贏：打倒首領算贏；主角倒下或踩空算輸（不是真的死）。兩種都還原成進場前的樣子，贏的才有獎勵
 //   最終首領不還原：倒下、踩空都是真的（踩空當成倒下一次，有復活就站回中央）
 export const ARENA_COLOR = '#B39DDB';
-// 輸了的收場（真實秒數，戰場停住，見 duelFrozen）：主角往後倒地 → 畫面褪色變暗、一縷魂飄上去 → 淡出成全黑 → 回到怪海時從黑淡入。
-// 同動作遊戲的 KO：倒下那一刻世界停住，看得到自己倒下，再黑幕轉場；不是血條歸零就立刻接回下一場
+// 輸了的收場（真實秒數，戰場停住，見 duelFrozen）：倒下的演出（hero-down.js）→ 最後淡出成全黑 → 回到怪海時從黑淡入
 const LOST = {
     total: 3.2,         // 整段收場多久
-    collapse: 0.5,      // 倒地要多久（越倒越快，像被重力拉下去）
-    washFrom: 0.1, washTime: 1.1,   // 褪色從第幾秒開始、花多久褪完
-    soulFrom: 0.55, soulTime: 1.9,  // 魂從第幾秒開始飄、飄多久
     fadeTime: 0.8,      // 最後幾秒淡出成全黑
     wakeTime: 0.7,      // 回到怪海後從黑淡入多久
-    fallTime: 1.2,      // 踩空：轉著縮小掉下去多久
 };
-const LOST_DARKEN = 0.5;                 // 褪完色之後再壓暗多少
-const SOUL_RISE = 80, SOUL_SWAY = 6, SOUL_ALPHA = 0.7;
-const SOUL_GLOW = '#B2EBF2';             // 魂是淡青白（我方的東西不用紅）
-const LANDING_DUST = '#9E9E9E', LANDING_SHAKE = 6;
-let wakeT = 0;
 const ROCK_EDGE = '#C9B8F0', ROCK_SIDE_TOP = [58, 44, 92], ROCK_SIDE_BOTTOM = [14, 10, 28];
 const SPACE_COLOR = '#06041a';
 const NEBULAS = [['#7E57C2', -0.9, -0.7, 1.5, 0.3], ['#26A69A', 1.0, 0.5, 1.2, 0.22], ['#5C6BC0', 0.2, 1.1, 1.0, 0.25]];
@@ -58,8 +49,6 @@ export function duelOf() { return gameState.duel; }
 export function duelSettling() { return !!(gameState.duel && gameState.duel.result); }
 // 這一場輸了、正在收場：戰場整個停住（見 runlog.js 的 updateGame）
 export function duelFrozen() { return !!(gameState.duel && gameState.duel.result === 'lost'); }
-// 輸了之後過了幾秒（真實時間）
-function lostElapsed(d) { return LOST.total - d.outroT; }
 
 // 小怪清光、首領要來了：回傳 false 表示這隻首領不打（上次打到一半離開，算輸）
 export function enterDuel() {
@@ -111,16 +100,9 @@ export function updateDuel(deltaTime) {
     if (d.flash > 0) d.flash -= deltaTime;
     for (const c of d.chunks) c.t += deltaTime;
     d.chunks = d.chunks.filter(c => c.t < A.chunkLife);
+    // 輸了的收場由倒下的演出計時，演完才 leaveDuel（見 endDuel）
     if (d.result) {
-        const e0 = d.result === 'lost' ? lostElapsed(d) : 0;
-        d.outroT -= deltaTime;
-        // 倒地那一下：揚起塵土、畫面一震
-        if (d.how === 'down' && e0 < LOST.collapse && lostElapsed(d) >= LOST.collapse) {
-            spawnParticles(p.pos.x, p.pos.y + p.imageHeight * 0.4, LANDING_DUST, 14, 90, 0.6, 3);
-            addShake(LANDING_SHAKE);
-            Sfx.play('slam');
-        }
-        if (d.outroT <= 0) leaveDuel();
+        if (d.result === 'won' && (d.outroT -= deltaTime) <= 0) leaveDuel();
         return;
     }
     // 首領落地、報完名字才開始算
@@ -166,7 +148,7 @@ export function endDuel(result, how) {
     if (!d || d.result) return;
     d.result = result;
     d.how = how;
-    d.outroT = result === 'lost' ? LOST.total : CONFIG.arena.outroTime;
+    d.outroT = CONFIG.arena.outroTime;
     devHooks.onDuel?.(result, how, d.t);
     gameState.bossMarks = [];
     gameState.enemyBolts = [];
@@ -180,6 +162,7 @@ export function endDuel(result, how) {
         Sfx.play('gameover');
         // 輸了：首領和怪停在原地看著你倒下（戰場停住，牠們不會再打），黑幕轉場時一起收掉
         if (how === 'fall') addShake(8);
+        startHeroDown(how, { total: LOST.total, fadeOut: LOST.fadeTime, wake: LOST.wakeTime, onDone: leaveDuel });
         return;
     }
     // 贏了：剩下的怪跟著散掉，不該再有東西打過來
@@ -194,9 +177,8 @@ function leaveDuel() {
     const d = gameState.duel;
     gameState.duel = null;
     gameState.duelResult = d.result;
-    // 贏了閃一下淡紫傳送回去；輸了是從全黑醒過來
-    if (d.result === 'lost') wakeT = LOST.wakeTime;
-    else gameState.duelFlash = CONFIG.arena.flashTime;
+    // 贏了閃一下淡紫傳送回去；輸了是從全黑醒過來（hero-down.js 的 wake）
+    if (d.result === 'won') gameState.duelFlash = CONFIG.arena.flashTime;
     if (d.final) return;
     gameState.monsters = [];
     applyLoadout(d.snap, { x: d.cx, y: d.cy });
@@ -205,19 +187,6 @@ function leaveDuel() {
     if (d.result === 'won') gameState.rerollsLeft += REROLLS_PER_BOSS;
     updateUI();
 }
-// 踩空往下掉：主角越縮越小（0～1）
-export function heroFallScale() {
-    const d = gameState.duel;
-    if (!d || d.how !== 'fall') return 1;
-    return Math.max(0, 1 - lostElapsed(d) / LOST.fallTime) ** 1.5;
-}
-// 倒下：主角往後倒了幾成（0 站著～1 躺平），越倒越快
-export function heroDownTilt() {
-    const d = gameState.duel;
-    if (!d || d.how !== 'down') return 0;
-    return Math.min(1, lostElapsed(d) / LOST.collapse) ** 2;
-}
-
 // ---------- 畫：星空、浮在半空的岩台、快塌的那一圈、掉下去的碎塊 ----------
 const STAR_TILE = 512;
 const getStars = patternOnce(STAR_TILE, STAR_TILE, (g) => {
@@ -347,92 +316,14 @@ export function drawArenaGround() {
 // 螢幕座標：進場、離場時整個畫面閃一下淡紫（傳送過去、傳送回來）
 export function updateDuelFlash(deltaTime) {
     if (gameState.duelFlash > 0) gameState.duelFlash -= deltaTime;
-    if (wakeT > 0) wakeT -= deltaTime;
 }
 export function drawArenaOverlay() {
     const d = gameState.duel, T = CONFIG.arena.flashTime;
-    if (d && d.result === 'lost') drawLostWash(d);
     const k = Math.max(d && d.flash > 0 ? d.flash / T : 0, gameState.duelFlash > 0 ? gameState.duelFlash / T : 0);
     if (k <= 0) return;
     ctx.save();
     ctx.globalAlpha = k * k * 0.85;
     ctx.fillStyle = '#D1C4E9';
-    ctx.fillRect(0, 0, view.cssW, view.cssH);
-    ctx.restore();
-}
-// 輸了：整個畫面褪成灰、四周壓暗（螢幕座標），魂畫在褪色的上面才看得出是唯一還有顏色的東西
-function drawLostWash(d) {
-    const e = lostElapsed(d), W = view.cssW, H = view.cssH;
-    const k = Math.min(1, Math.max(0, (e - LOST.washFrom) / LOST.washTime));
-    if (k > 0) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'saturation';
-        ctx.globalAlpha = k;
-        ctx.fillStyle = '#808080';
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'source-over';
-        const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.7);
-        g.addColorStop(0, `rgba(6, 4, 20, ${(LOST_DARKEN * 0.4 * k).toFixed(3)})`);
-        g.addColorStop(1, `rgba(6, 4, 20, ${(LOST_DARKEN * 1.6 * k).toFixed(3)})`);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-        ctx.restore();
-    }
-    if (d.how === 'down') drawSoul(e);
-}
-// 魂：主角的白色剪影帶一圈淡青光，從倒下的身體往上飄、左右輕輕晃、越飄越淡
-function drawSoul(e) {
-    const s = (e - LOST.soulFrom) / LOST.soulTime, p = gameState.player;
-    if (s <= 0 || s >= 1 || !p) return;
-    const z = view.zoom, rise = SOUL_RISE * (1 - (1 - s) ** 2);
-    const x = (p.pos.x - camera.x) * z + Math.sin(s * Math.PI * 3) * SOUL_SWAY * z;
-    const y = (p.pos.y - camera.y - rise) * z;
-    const a = SOUL_ALPHA * Math.min(1, s * 5) * (1 - s);
-    const w = p.imageWidth * z, h = p.imageHeight * z, glow = Math.max(w, h) * 2;
-    ctx.save();
-    ctx.globalAlpha = a * 0.8;
-    ctx.drawImage(getGlowSprite(SOUL_GLOW), x - glow / 2, y - glow / 2, glow, glow);
-    ctx.globalAlpha = a;
-    ctx.drawImage(soulSprite(p), x - w / 2, y - h / 2, w, h);
-    ctx.restore();
-}
-// 魂的身體：主角的白色剪影染一點淡青，下半截漸漸透明，像一縷煙拖著尾巴，不是一張平的白紙
-const SOUL_WHITE = '#FFFFFF', SOUL_TINT = 0.35, SOUL_TAIL_FROM = 0.45;
-const soulCache = spriteCache();
-function soulSprite(p) {
-    const flipped = p.facingDirection < 0, size = p.getFlashSprite(flipped), W = size.width, H = size.height;
-    const key = `${p.image.src}|${W}x${H}|${flipped}`;
-    // 從原圖畫（不從白色剪影的快取轉畫）：顯示晶片重置時兩邊各自重畫，不用管誰先畫好
-    return soulCache.get(key) || soulCache.canvas(key, W, H, g => {
-        if (flipped) { g.translate(W, 0); g.scale(-1, 1); }
-        g.drawImage(p.image, 0, 0, W, H);
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalCompositeOperation = 'source-atop';
-        g.fillStyle = SOUL_WHITE;
-        g.fillRect(0, 0, W, H);
-        g.globalAlpha = SOUL_TINT;
-        g.fillStyle = SOUL_GLOW;
-        g.fillRect(0, 0, W, H);
-        g.globalAlpha = 1;
-        g.globalCompositeOperation = 'destination-in';
-        const fade = g.createLinearGradient(0, 0, 0, H);
-        fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        fade.addColorStop(SOUL_TAIL_FROM, 'rgba(0, 0, 0, 1)');
-        fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        g.fillStyle = fade;
-        g.fillRect(0, 0, W, H);
-    });
-}
-// 最上層（蓋過首領血條、橫幅）：輸了的最後幾秒淡出成全黑，回到怪海時從黑淡入
-export function drawArenaFade() {
-    const d = gameState.duel;
-    const out = d && d.result === 'lost' ? Math.min(1, Math.max(0, 1 - d.outroT / LOST.fadeTime)) : 0;
-    const k = Math.max(out, wakeT > 0 ? wakeT / LOST.wakeTime : 0);
-    if (k <= 0) return;
-    ctx.save();
-    ctx.globalAlpha = k;
-    ctx.fillStyle = SPACE_COLOR;
     ctx.fillRect(0, 0, view.cssW, view.cssH);
     ctx.restore();
 }
