@@ -2577,6 +2577,75 @@ Object.assign(ICON_BODIES, {
         + flameAt(32, 30, 0.62, '#ffab40', '#ffe082')
         + duoStroke('M22 22 L16 30 M42 22 L48 30', '#ffd600', 2.5),
 });
+// 熊頭（正面）：圓臉、兩隻圓耳、米色口鼻、皺著的眉、張開的嘴
+function bearHeadAt(x, y, s) {
+    const sw = (2.6 / s).toFixed(1);
+    return `<g transform="translate(${x} ${y}) scale(${s})"><circle cx="-10" cy="-11" r="5.5" fill="#795548" stroke-width="${sw}"/><circle cx="10" cy="-11" r="5.5" fill="#795548" stroke-width="${sw}"/>`
+        + `<circle cx="-10" cy="-11" r="2.6" fill="#d7ccc8" stroke="none"/><circle cx="10" cy="-11" r="2.6" fill="#d7ccc8" stroke="none"/>`
+        + `<circle r="13.5" fill="#8d6e63" stroke-width="${sw}"/><ellipse cx="0" cy="5" rx="7.5" ry="6" fill="#d7ccc8" stroke-width="${(1.8 / s).toFixed(1)}"/>`
+        + `<ellipse cx="0" cy="1.6" rx="3" ry="2.1" fill="${ICON_OUTLINE}" stroke="none"/><path d="M-4.5 6.5 Q0 12 4.5 6.5 Z" fill="#6d4c41" stroke-width="${(1.4 / s).toFixed(1)}"/>`
+        + `<path d="M-3 6.8 L-2.2 8.6 L-1.4 6.8 M1.4 6.8 L2.2 8.6 L3 6.8" fill="#fafafa" stroke-width="0.6"/>`
+        + `<path d="M-9 -5 L-3 -2.5 M9 -5 L3 -2.5" stroke-width="${(2 / s).toFixed(1)}"/><circle cx="-5.5" cy="-1" r="1.7" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="5.5" cy="-1" r="1.7" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `${shine(-6, -8, 3, 1.6)}</g>`;
+}
+// 嚎月的狼（側面、仰頭，口鼻朝右上）
+const HOWL_WOLF = 'M12 62 C12 48 18 38 26 30 L24 22 L21 8 L30 15 L36 12 L52 2 L54 6 L45 12 L53 11 L50 15 L40 21 C40 28 40 32 42 38 C46 46 46 54 46 62 Z';
+Object.assign(ICON_BODIES, {
+    // ---- 德魯伊每派補到 4 張的傳說 ----
+    // 雷擊木（聖林）：一棵枝葉茂密的橡樹，右上一道白芯淡藍的閃電劈進樹冠，劈中的地方一團白光、迸出火星
+    thunderOak: `<path d="M24 62 C26 50 26 42 24 34 L36 34 C34 42 34 50 36 62 Z" fill="#6d4c41"/><path d="M28 58 C29 50 29 44 28 38" stroke="#4e342e" stroke-width="1.8"/>`
+        + `<path d="M12 62 C18 58 22 58 26 62 M48 62 C42 58 38 58 34 62" stroke-width="3.5"/>`
+        + `<circle cx="30" cy="26" r="16" fill="#33691e"/><circle cx="15" cy="32" r="9.5" fill="#558b2f"/><circle cx="45" cy="32" r="9.5" fill="#558b2f"/><circle cx="24" cy="18" r="9" fill="#558b2f"/>`
+        + `<path d="M12 30 C15 27 19 27 21 30 M38 22 C41 19 45 20 46 23" stroke="#8bc34a" stroke-width="2.2"/>`
+        + `<circle cx="36" cy="24" r="8" fill="#e1f5fe" opacity="0.75" stroke="none"/>`
+        + `<path d="M62 0 L48 15 L55 16 L38 28 L44 18 L37 17 L50 0 Z" fill="#b3e5fc" stroke-width="2.6"/><path d="M57 2 L48 13.5 L52 14 L42 23" stroke="#ffffff" stroke-width="1.8"/>`
+        + duoStroke('M30 18 L25 14 M40 32 L44 37 M28 26 L22 27', '#e1f5fe', 2),
+    // 哀嚎（狼群）：一隻灰狼仰頭長嚎（側面剪影、頸毛、張開的嘴），嘴前冒出三道淡月白的聲波，後面一彎淡淡的弦月
+    mournHowl: crescentAt(14, 16, 10, 20, '#e1f5fe')
+        + `<path d="${HOWL_WOLF}" fill="#90a4ae"/>`
+        + `<path d="M36 12 L52 2 L54 6 L45 12 L40 15 Z" fill="#b0bec5" stroke="none"/><path d="M45 12 L53 11 L50 15 Z" fill="#455a64" stroke="none"/>`
+        + `<path d="M23.5 11.5 L25 20 L29 16.5 Z" fill="#cfd8dc" stroke="none"/><circle cx="33" cy="18" r="1.9" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<path d="M26 30 L30 34 L28 37 L33 39 L31 43 M16 50 C18 46 21 44 24 43 M38 40 C40 46 41 52 41 58" stroke="#cfd8dc" stroke-width="2"/>`
+        + `<path d="${HOWL_WOLF}" fill="none" stroke-width="2.6"/>${shine(30, 22, 3, 1.6, -40)}`
+        + [0, 1, 2].map(i => duoStroke(`M${54 + i * 3} ${14 - i * 4} Q${58 + i * 3} ${10 - i * 6} ${58 + i * 3} ${3 - i * 5}`, '#e1f5fe', 2.4)).join(''),
+    // 圍獵（狼群）：左下一雙腳印停住，三隻狼從三個方向沿虛線弧撲向中間兩隻怪
+    packHunt: foe(30, 36, 0.48) + foe(42, 46, 0.42)
+        + `<path d="M14 22 Q20 14 26 26 M52 18 Q58 28 46 32 M56 56 Q46 62 44 52" stroke="#eceff1" stroke-width="2.4" stroke-dasharray="3.5 3.5"/>`
+        + wolfHeadAt(11, 16, 0.72) + wolfHeadAt(53, 12, 0.72) + wolfHeadAt(56, 54, 0.72)
+        + footprintAt(8, 52, -90, '#a1887f') + footprintAt(18, 58, -90, '#a1887f'),
+    // 熊衛（巨熊）：左下一個戴綠兜帽的小德魯伊，前面一顆怒吼的熊頭擋著，右上一隻熊掌揮下三道爪痕，把右下的怪拍飛
+    bearGuard: `<path d="M2 62 L4 46 C4 40 14 40 14 46 L16 62 Z" fill="#558b2f" stroke-width="2.4"/><path d="M4 46 C4 38 14 38 14 46 C12 42 6 42 4 46 Z" fill="#33691e" stroke="none"/><circle cx="9" cy="47" r="2.6" fill="#ffccbc" stroke-width="1.4"/>`
+        + bearHeadAt(28, 40, 1.05)
+        + [0, 1, 2].map(i => duoStroke(`M${40 + i * 5} ${10 + i * 2} C${48 + i * 4} ${20 + i * 2} ${52 + i * 2} ${30 + i * 2} ${54 + i} ${42 + i}`, '#fff3e0', 2.8)).join('')
+        + `<g transform="rotate(30 44 12)">${bearPawAt(44, 12, 0.62)}</g>`
+        + `<g transform="rotate(35 54 54)">${foe(54, 54, 0.42)}</g>` + `<path d="${starPath(48, 48, 6, 2.5, 6)}" fill="#fff3c4" stroke-width="1.6"/>`,
+    // 大熊座（巨熊）：深藍夜空裡七顆淡金的星連成北斗（細虛線），斗口最後一顆拖著光尾往右下砸向一隻怪，左下一隻熊掌
+    ursaMajor: `<circle cx="32" cy="24" r="22" fill="#1a237e" opacity="0.85"/>`
+        + `<path d="M6 22 L14 24 L22 26 L30 28 L32 36 L44 37 L46 28 L30 28" stroke="#fff8e1" stroke-width="1.3" stroke-dasharray="2.5 2.5"/>`
+        + [[6, 22, 3.4], [14, 24, 3.6], [22, 26, 3.8], [30, 28, 4], [32, 36, 3.8], [44, 37, 4.2]].map(([x, y, r]) => `<path d="${starPath(x, y, r, r * 0.45, 5)}" fill="#fff59d" stroke-width="1.4"/>`).join('')
+        + duoStroke('M46 28 L54 46', '#fff8e1', 3) + `<path d="${starPath(54, 46, 6, 2.6, 5)}" fill="#fff59d" stroke-width="1.8"/>`
+        + foe(56, 58, 0.34) + `<g transform="rotate(-15 12 54)">${bearPawAt(12, 54, 0.6)}</g>`,
+    // 巨籽（荒野）：一顆大大的荊棘種球從上面砸下來（後面一道弧形虛線），左上一顆小種球比大小，落點地面裂開、土塊噴起
+    giantSeed: `<path d="M4 6 Q18 2 26 14" stroke="#c5e1a5" stroke-width="2.6" stroke-dasharray="4 4"/>` + burrAt(8, 10, 0.42)
+        + `<ellipse cx="34" cy="58" rx="26" ry="5" fill="#5d4037" stroke-width="2.4"/><path d="M34 58 L20 61 M34 58 L50 62 M34 58 L12 56 M34 58 L56 55" stroke="#3e2723" stroke-width="2"/>`
+        + [[14, 50, 2.6], [54, 48, 2.4], [22, 46, 2], [48, 44, 2]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#6d4c41" stroke-width="1.3"/>`).join('')
+        + burrAt(34, 34, 1.45),
+    // 寄生（荒野）：一隻小怪頭上冒出一株綠芽，莖頂的黃綠豆莢裂開，一顆種球從裂口射向右上
+    sprout: foe(24, 46, 0.62)
+        + duoStroke('M24 30 Q22 22 24 16', '#7cb342', 2.4)
+        + `<path d="M24 24 Q16 18 12 24 Q18 27 24 24 Z M24 22 Q32 16 36 22 Q30 25 24 22 Z" fill="#9ccc65" stroke-width="1.8"/>`
+        + `<path d="M24 16 C30 14 30 4 24 2 C18 4 18 14 24 16 Z" fill="#c0ca33" stroke-width="2"/><path d="M24 15 C27 12 27 6 24 3" fill="none" stroke="#827717" stroke-width="1.3"/>`
+        + `<path d="M24 3 L27 6" stroke-width="1.8"/>` + duoStroke('M30 8 Q40 2 46 10', '#c5e1a5', 2) + burrAt(50, 14, 0.55),
+    // 風滾草（荒野）：一團枯枝糾成的荊棘球（米白尖刺、幾根綠藤）往右滾，身後拖著速度線和一蹦一蹦的虛線，碾過右下的怪
+    tumbleweed: duoStroke('M2 30 L12 30 M4 40 L14 40 M2 50 L12 50', '#d7ccc8', 2.5)
+        + `<path d="M8 58 Q14 44 20 58 Q26 46 30 54" stroke="#bcaaa4" stroke-width="2" stroke-dasharray="3 3"/>`
+        + `<g transform="rotate(-80 54 56)">${foe(54, 56, 0.4)}</g>`
+        + `<circle cx="34" cy="38" r="17" fill="#6d4c41" opacity="0.5"/>`
+        + [0, 40, 80, 120, 160].map(r => `<ellipse cx="34" cy="38" rx="16" ry="7" transform="rotate(${r} 34 38)" fill="none" stroke-width="4"/><ellipse cx="34" cy="38" rx="16" ry="7" transform="rotate(${r} 34 38)" fill="none" stroke="#a1887f" stroke-width="2"/>`).join('')
+        + `<path d="M22 30 A14 14 0 0 1 44 28" fill="none" stroke-width="3.6"/><path d="M22 30 A14 14 0 0 1 44 28" fill="none" stroke="#7d9131" stroke-width="2"/>`
+        + Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2 + 0.2, c = Math.cos(a), n = Math.sin(a); return `<path d="M${(34 + c * 16 - n * 2).toFixed(1)} ${(38 + n * 16 + c * 2).toFixed(1)} L${(34 + c * 22).toFixed(1)} ${(38 + n * 22).toFixed(1)} L${(34 + c * 16 + n * 2).toFixed(1)} ${(38 + n * 16 - c * 2).toFixed(1)} Z" fill="#f1ead6" stroke-width="1.4"/>`; }).join('')
+        + shine(28, 30, 4, 2),
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）
