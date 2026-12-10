@@ -277,21 +277,6 @@ export class BossMonster extends Monster {
         }
         tells.push({ angles, t: BARRAGE_TELL, shot: { speed: B.speed * (1 + BARRAGE_SPEED_PER_PHASE * extra), range: B.range, hp: B.hp, style: B.style } });
     }
-    drawAimLines(angles, k) {
-        ctx.save();
-        ctx.setLineDash([8, 7]);
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = BOSS_MARK_EDGE;
-        ctx.globalAlpha = 0.25 + 0.6 * k;
-        ctx.beginPath();
-        for (const ang of angles) {
-            ctx.moveTo(this.pos.x + Math.cos(ang) * this.radius, this.pos.y + Math.sin(ang) * this.radius);
-            ctx.lineTo(this.pos.x + Math.cos(ang) * BOSS_AIM_LEN, this.pos.y + Math.sin(ang) * BOSS_AIM_LEN);
-        }
-        ctx.stroke();
-        ctx.restore();
-    }
     // 冷卻好了、條件也符合的招裡隨機挑一招；能換就不連出同一招
     pickMove(player) {
         const ready = [];
@@ -321,8 +306,8 @@ export class BossMonster extends Monster {
             ctx.globalAlpha = 1;
         }
         // 彈幕前搖：先把彈道畫出來，看得到空隙在哪
-        if (a && a.aim && a.t < a.charge) this.drawAimLines(a.aim, a.t / a.charge);
-        if (this.barrageTells) for (const v of this.barrageTells) this.drawAimLines(v.angles, 1 - v.t / BARRAGE_TELL);
+        if (a && a.aim && a.t < a.charge) drawAimLines(ctx, this.pos, this.radius, a.aim, BOSS_AIM_LEN, a.t / a.charge);
+        if (this.barrageTells) for (const v of this.barrageTells) drawAimLines(ctx, this.pos, this.radius, v.angles, BOSS_AIM_LEN, 1 - v.t / BARRAGE_TELL);
         if (a && a.drawUnder) a.drawUnder(ctx, a.t);
         if (this.lift > 0) {
             const s = Math.max(0.4, 1 - this.lift / 260);
@@ -366,6 +351,22 @@ function angleTo(from, to) { return Math.atan2(to.y - from.y, to.x - from.x); }
 // lob {sx, sy} 從那裡拋過來；after() 落下後再做的事（留毒池之類）
 export const BOSS_MARK_FILL = 'rgba(229, 57, 53, ';
 export const BOSS_MARK_EDGE = 'rgba(255, 82, 82, 0.9)';
+// 敵方飛彈射出前的彈道線（首領的彈幕、血瞳的血彈）：從射手身體邊緣 r 往每個角度畫一條紅色虛線到 len，k 從 0 到 1 越接近發射越亮
+export function drawAimLines(c, from, r, angles, len, k) {
+    c.save();
+    c.setLineDash([8, 7]);
+    c.lineCap = 'round';
+    c.lineWidth = 3;
+    c.strokeStyle = BOSS_MARK_EDGE;
+    c.globalAlpha = 0.25 + 0.6 * k;
+    c.beginPath();
+    for (const ang of angles) {
+        c.moveTo(from.x + Math.cos(ang) * r, from.y + Math.sin(ang) * r);
+        c.lineTo(from.x + Math.cos(ang) * len, from.y + Math.sin(ang) * len);
+    }
+    c.stroke();
+    c.restore();
+}
 const BOSS_MARK_HOT_TIME = 0.25;
 const BOSS_MARK_LINE_SPARK_STEP = 28;
 const BOSS_FALL_HEIGHT = 300;
