@@ -8,7 +8,7 @@ import { particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { appScreen } from './screens.js';
 import { NovaEffect } from './skills.js';
-import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawDangerMark } from './bosses.js';
+import { BOSS_CONFIG_OF, BOSS_MARK_EDGE, BOSS_MARK_FILL, BOSS_SHADOW, COLOSSUS_DUST, drawAimLines, drawDangerMark } from './bosses.js';
 import { POISON_LIGHT } from './hazards.js';
 import { Monster, SHIELD_WALL_FILL, SHIELD_WALL_RADIUS, SHIELD_WALL_STROKE, THIEF_JACKPOT_COLOR, drawDazeStars, monsterLook, MONSTER_WALK_CAP } from './monsters.js';
 // 排在 bosses、monsters 之後：arena 會一路帶進 relics → classes → monsters，那時 bosses 還沒開始載的話，首領類別會先於 Monster 跑
@@ -332,6 +332,7 @@ export class SpitterMonster extends Monster {
 
 const BLOOD_EYE_GLOW = '#FF1744';
 const BLOOD_EYE_GLOW_SCALE = 2.2;   // × 圖寬
+const aimAngle = [0];  // 血瞳只射一顆，給 drawAimLines 的角度清單（每格每隻都畫，不每次建陣列）
 export class BloodEyeMonster extends Monster {
     constructor(x, y, waveNumber, isElite) {
         super(x, y, CONFIG.bloodEye, waveNumber, isElite);
@@ -370,6 +371,13 @@ export class BloodEyeMonster extends Monster {
         if (this.isAlive && this.windup > 0) {
             const k = 1 - this.windup / this.config.windup;
             const g = this.imageWidth * BLOOD_EYE_GLOW_SCALE;
+            // 蓄力時畫出彈道（同首領彈幕的預警線）：血彈射向主角當下的位置，線就一路跟著主角、畫到主角身上
+            const p = gameState.player;
+            if (p && p.isAlive) {
+                const dx = p.pos.x - this.pos.x, dy = p.pos.y - this.pos.y;
+                aimAngle[0] = Math.atan2(dy, dx);
+                drawAimLines(ctx, this.pos, this.radius, aimAngle, Math.min(Math.hypot(dx, dy), this.config.boltRange), k);
+            }
             ctx.globalAlpha = 0.3 + 0.6 * k;
             ctx.drawImage(getGlowSprite(BLOOD_EYE_GLOW), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
             ctx.globalAlpha = 1;
