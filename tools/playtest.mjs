@@ -688,9 +688,20 @@ await page.evaluate(() => {
                                 hx = -uy + ux * pull; hy = ux + uy * pull;
                             }
                         } else {
-                            // 鎖鐮沒勾住時：去追標記的目標，走到飛刀射程內（鐮刀也優先勾牠）
+                            // 鎖鐮沒勾住時：身邊 KITE_R 內有怪就照勾住時那樣邊退邊繞、順路撿經驗；沒有才去追標記的目標，走到飛刀射程內（鐮刀也優先勾牠）。
+                            // 只追目標的話，目標在 BOT_ROGUE_HUNT 內就整格不動：第 6～9 波的小怪一勾就死、鐮刀等 4 秒冷卻，
+                            // 這段站在原地讓整群怪圍上來（錄影：專心鎖鐮第 9 波站著被吞掉；ks7b 輸的 6 局都死在怪海，真人這時會繼續走）
+                            const near = [];
+                            for (const m of gameState.monsters) {
+                                if (!m.isAlive || m.stealthed || m instanceof BossMonster) continue;
+                                const q = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
+                                if (q < KITE_R) near.push({ m, d: q, w: 1 });
+                            }
                             const t = r.targets.find(x => x.isAlive);
-                            if (t && distanceSq(t.pos, p.pos) > BOT_ROGUE_HUNT * BOT_ROGUE_HUNT) { hx = t.pos.x - p.pos.x; hy = t.pos.y - p.pos.y; }
+                            const pile = near.length ? safePile(near) : null;
+                            if (pile) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
+                            else if (near.length) [hx, hy] = kiteDir(near);
+                            else if (t && distanceSq(t.pos, p.pos) > BOT_ROGUE_HUNT * BOT_ROGUE_HUNT) { hx = t.pos.x - p.pos.x; hy = t.pos.y - p.pos.y; }
                         }
                     }
                     // 只剩最後幾隻、而且沒有要閃的東西：走過去收尾。站在原地的話，停在射程外的遠程怪（血瞳 190）永遠打不到，這一波收不掉
