@@ -215,8 +215,14 @@ const BLADE_WAVE = { every: 20, per: 4, speed: 460, range: 300, hitR: 26, fan: 0
 const RETURN_DART = { per: 1, near: 20 };
 // 猛扯：鐵鏈拉到夠直時每 every 秒猛扯一下，被勾的那隻挨 per 倍（只打被勾的那隻：勾大怪、打單獨一隻首領都有用）
 const CHAIN_YANK = { every: 2, taut: 0.75, per: 8, time: 0.25 };
+// 甩鏈：被怪打中時（cd 秒內最多一次），手上的鐵鏈繞身甩一圈（time 秒），radius 內最近的 count 隻怪（每張多 countPer 隻）各挨鎖鐮一刀 × mult、
+// 被甩開 push（首領照規矩跳「免疫」，照樣挨那一刀）。鎖鐮一直在跑、拉鏈子，被追上的那一下沒有別的卡擋得住（刀舞有刀幕、飲刃，袖箭有推開、暗箭）；
+// 甩到圈外的怪正好落在鏈子拉直的距離。換掉「絞殺」（前三大波 0～1%，最後才 5～6%）。
+// 觸發條件量過（_scratch hit-probe，rg7a 種子）：贏的局每分鐘被打 2～15 下，輸的那一波 25～37 下
+const CHAIN_FLING = { cd: 1.5, count: 3, countPer: 1, radius: 70, push: 260, mult: 2, time: 0.3 };
+function flingCount() { return CHAIN_FLING.count + CHAIN_FLING.countPer * Math.max(0, bl('chainFling') - 1); }
 // 每派幾種卡、上限合計幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS（開頁面時檢查）。
-// 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、絆鏈緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心、絞殺疊太多只剩秒殺），核心傷害卡、數量型的補足
+// 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、絆鏈緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心疊太多只剩秒殺），核心傷害卡、數量型的補足
 Object.assign(BLESSINGS, {
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
     venomKnife: { school: 'venomschool', name: '淬毒', max: 6, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
@@ -277,8 +283,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `同時甩出 ${hookSlots()} 把鐮刀` },
     chainReturn: { school: 'kusarigama', name: '收鐮', max: 7, per: 2, desc: b => bl('chainReturn') ? `收鐮多 ${b.per} 倍` : `被勾的怪倒下時，鐮刀飛走的路上割一刀 ${b.per} 倍`,
         totalDesc: () => `鐮刀飛走的路上割一刀 ${blessVal('chainReturn')} 倍` },
-    chainStrangle: { school: 'kusarigama', name: '絞殺', max: 5, per: 0.04, desc: b => bl('chainStrangle') ? `絞殺門檻 +${pct(b.per)}` : `被勾住的怪血量低於 ${pct(b.per)} 時，鐵鏈收緊絞死牠`,
-        totalDesc: () => `被勾住的怪血量低於 ${pct(blessVal('chainStrangle'))} 時絞死` },
+    chainFling: { school: 'kusarigama', name: '甩鏈', max: 5, per: CHAIN_FLING.countPer, desc: b => bl('chainFling') ? `多甩開 ${b.per} 隻` : `被打中時鐵鏈繞身一甩，割開最近 ${CHAIN_FLING.count} 隻怪`,
+        totalDesc: () => `被打中時鐵鏈繞身一甩，割開最近 ${flingCount()} 隻（每 ${CHAIN_FLING.cd} 秒一次）` },
     // 旋鐮：勾住的那隻變成一個圓心，牠身邊擠著的怪跟著挨；鏈子鬆著、貼近時也割得到
     sickleSpin: { school: 'kusarigama', name: '旋鐮', max: 6, per: SICKLE_SPIN.radiusPer, desc: b => bl('sickleSpin') ? `旋鐮圈大一圈（+${b.per}）` : `勾住怪的鐮刀每 ${SICKLE_SPIN.every} 秒繞牠轉一圈，割牠身邊的怪`,
         totalDesc: () => `勾住怪的鐮刀每 ${SICKLE_SPIN.every} 秒繞牠轉一圈，割 ${sickleSpinR()} 以內的怪` },
@@ -334,7 +340,7 @@ CLASSES.rogue = {
     heroSpeedMult: () => slipping() ? 1 + ROGUE.slipSpeed : 1,
     drawHeroUnder: (ctx, p) => drawRogueHeroUnder(ctx, p),
     // 袖箭被打中掉一支（看得到一支袖箭從手腕掉到地上）
-    onHeroHurt: (lostFrac, source) => { retortDarts(source); dropDart(); },
+    onHeroHurt: (lostFrac, source) => { retortDarts(source); flingChain(source); dropDart(); },
     onMonsterKill: (m) => { if (rogueState().targets.includes(m)) targetDown(m); },
     onWaveStart: () => { const r = rogueState(); r.markT = 0; r.waveTargets = 0; },
     relicChannelMult: () => slipping() ? RELIC_SLIP_CHANNEL : 1,
@@ -366,7 +372,7 @@ const RELIC_SLIP_CHANNEL = 3;
 // scarred：身上有刀痕的怪；hooks：鎖鐮（每把一筆：飛出去、勾住、收回）；loaded：手腕上裝了幾支袖箭
 function newRogueState() {
     return { targets: [], markT: 0, knifeT: 0, slipT: 0, slipMax: 1, afterimages: [], lost: [], ambush: false, waveTargets: 0,
-        poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [],
+        poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [], chainFlingAt: -Infinity,
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
         hooks: [], hookTick: 0, sickles: [], tripped: [], snakeT: 0, snakes: [],
@@ -1313,7 +1319,6 @@ function updateHooks(dt, p) {
             if (!isBoss(m)) m.applySlow(1, HOOK_PIN);
             if (bl('chainWave') && (h.waveT -= dt) <= 0 && chainPull(p, m, L) >= CHAIN_WAVE.taut) { h.waveT = CHAIN_WAVE.every; chainWave(p, h, L); }
             if (bl('chainYank') && (h.yankT = (h.yankT ?? 0) - dt) <= 0 && chainPull(p, m, L) >= CHAIN_YANK.taut) { h.yankT = CHAIN_YANK.every; chainYank(p, h); }
-            if (bl('chainStrangle') && m.isAlive && m.currentHealth < m.maxHealth * blessVal('chainStrangle')) strangle(m);
             if (bl('sickleSpin') && m.isAlive && (h.spinT = (h.spinT ?? SICKLE_SPIN.every) - dt) <= 0) { h.spinT = SICKLE_SPIN.every; sickleSpin(h); }
             if (m.isAlive) chainSweep(p, h, L);
         } else {
@@ -1419,12 +1424,27 @@ function releaseHook(h, p) {
     h.state = 'back';
     h.hit = new Set();
 }
-// 絞殺：鐵鏈收緊勒死被勾住的那隻
-function strangle(m) {
-    const x = m.pos.x, y = m.pos.y;
-    m.takeDamage(m.currentHealth * 10 + 1);
-    spawnFloatText(x, y - 24, '絞殺', '#ECEFF1', 13, 0.8, 'chainStrangle');
-    gameState.visualEffects.push(new StrangleEffect({ x, y }, Math.max(14, (m.imageWidth || 30) * 0.4)));
+// 甩鏈：被怪打中（踩到地上的毒這類沒有來源的不算），手上的鐵鏈繞身甩一圈，甩開最近的幾隻
+function flingChain(source) {
+    const p = gameState.player, r = rogueState(), C = CHAIN_FLING;
+    if (!bl('chainFling') || !p || !source || worldTime - r.chainFlingAt < C.cd) return;
+    r.chainFlingAt = worldTime;
+    introduceOnce('chainFling', '甩鏈', '被打中時鐵鏈繞身甩一圈，把最近的怪甩開', SCHOOLS.kusarigama.color, 'chainFling');
+    const near = [];
+    monsterGrid.forEachTouching(p.pos, C.radius, m => { if (m.isAlive && !m.stealthed) near.push(m); });
+    near.sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos));
+    const a0 = Math.random() * Math.PI * 2, dmg = chainDamage() * C.mult;
+    for (const m of near.slice(0, flingCount())) {
+        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
+        const turn = ((Math.atan2(dy, dx) - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        afterDelay(turn / (Math.PI * 2) * C.time, () => {
+            if (!m.isAlive) return;
+            m.takeDamage(dmg * hitMult(m));
+            m.knockVel = { x: dx / d * C.push, y: dy / d * C.push };
+        });
+    }
+    gameState.visualEffects.push(new ChainFlingEffect(p, a0));
+    Sfx.play('click');
 }
 // 奪命鐮：鐮刀先繞刺客轉一整圈，轉到哪割到哪
 function reaperSpin(p) {
@@ -1609,18 +1629,20 @@ class VolleyFlashEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 絞殺：鐵鏈在那隻身上纏三圈、一下收緊，勒出一圈白光
-class StrangleEffect extends TimedEffect {
-    constructor(pos, r) { super(pos, 0.4); this.r = r; }
+// 甩鏈：手上的鐵鏈從腳邊往外甩成一圈（鏈頭繞一整圈、圈越甩越大），鏈頭後面拖一道淡銀的弧光，甩完散掉
+const FLING_FX = { start: 16, trail: 2.2, glow: '#ECEFF1', glowW: 10, glowAlpha: 0.35, fade: 0.12 };
+class ChainFlingEffect extends TimedEffect {
+    constructor(owner, a0) { super(owner.pos, CHAIN_FLING.time + FLING_FX.fade); this.owner = owner; this.a0 = a0; }
     draw(ctx) {
-        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = this.r * (1.2 - 0.6 * Math.min(1, k * 2.5));
+        const C = CHAIN_FLING, F = FLING_FX, t = Math.min(1, (this.duration - this.life) / C.time), fade = this.life < F.fade ? this.life / F.fade : 1;
+        const { x, y } = this.owner.pos, R = F.start + (C.radius - F.start) * Math.sqrt(t), a = this.a0 + t * Math.PI * 2;
+        const from = Math.max(this.a0, a - F.trail - t * Math.PI * 2 * 0.4);
         ctx.save();
-        ctx.globalAlpha = 1 - k * k;
-        for (let i = 0; i < 3; i++) drawChainRing(ctx, x, y - this.r * 0.4 + i * this.r * 0.4, R, R * 0.35);
-        if (k > 0.35) {
-            ctx.globalAlpha = (1 - k) * 1.2;
-            ctx.drawImage(getGlowSprite('#FFFFFF'), x - R * 1.5, y - R * 1.5, R * 3, R * 3);
-        }
+        ctx.globalAlpha = F.glowAlpha * fade;
+        ctx.lineCap = 'round'; ctx.strokeStyle = F.glow; ctx.lineWidth = F.glowW;
+        ctx.beginPath(); ctx.arc(x, y, R, from, a); ctx.stroke();
+        ctx.globalAlpha = fade;
+        drawLinkArc(ctx, x, y, R, from, a);
         ctx.restore();
     }
 }
@@ -2049,37 +2071,40 @@ function drawChain(ctx, x0, y0, x1, y1, sag, glow = 0) {
         ctx.globalAlpha = 1;
     }
     for (let i = 0; i <= n; i++) {
-        const q = at(i / n), q2 = at(Math.min(1, (i + 0.5) / n)), a = Math.atan2(q2.y - q.y, q2.x - q.x);
-        ctx.save();
-        ctx.translate(q.x, q.y); ctx.rotate(a);
-        if (i % 2) {
-            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = LINK.side; ctx.lineCap = 'round';
-            ctx.beginPath(); ctx.moveTo(-LINK.rx, 0); ctx.lineTo(LINK.rx, 0); ctx.stroke();
-            ctx.strokeStyle = '#90A4AE'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(-LINK.rx + 1, 0); ctx.lineTo(LINK.rx - 1, 0); ctx.stroke();
-        } else {
-            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = LINK.outline;
-            ctx.beginPath(); ctx.ellipse(0, 0, LINK.rx, LINK.ry, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = glow > 0.5 ? '#ECEFF1' : '#B0BEC5'; ctx.lineWidth = 1.6;
-            ctx.stroke();
-        }
-        ctx.restore();
+        const q = at(i / n), q2 = at(Math.min(1, (i + 0.5) / n));
+        drawLink(ctx, q.x, q.y, Math.atan2(q2.y - q.y, q2.x - q.x), i % 2, glow > 0.5);
     }
     ctx.restore();
+}
+// 一節鏈環：平放的（橢圓）和側立的（短粗線）輪流
+function drawLink(ctx, x, y, a, side, bright) {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(a);
+    if (side) {
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = LINK.side; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-LINK.rx, 0); ctx.lineTo(LINK.rx, 0); ctx.stroke();
+        ctx.strokeStyle = '#90A4AE'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-LINK.rx + 1, 0); ctx.lineTo(LINK.rx - 1, 0); ctx.stroke();
+    } else {
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = LINK.outline;
+        ctx.beginPath(); ctx.ellipse(0, 0, LINK.rx, LINK.ry, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = bright ? '#ECEFF1' : '#B0BEC5'; ctx.lineWidth = 1.6;
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+// 沿著圓弧（圓心 x,y、半徑 r、從 a0 到 a1）排一串鏈環
+function drawLinkArc(ctx, x, y, r, a0, a1) {
+    const n = Math.max(2, Math.floor((a1 - a0) * r / LINK.gap));
+    for (let i = 0; i <= n; i++) {
+        const a = a0 + (a1 - a0) * i / n;
+        drawLink(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r, a + Math.PI / 2, i % 2, true);
+    }
 }
 // 絆鏈：被絆住的怪腳邊橫著一截垂下來的鐵鏈
 function drawTrip(ctx, m) {
     const w = Math.max(11, (m.imageWidth || 30) * 0.34), y = m.pos.y + (m.radius || 10) * 0.7;
     drawChain(ctx, m.pos.x - w, y, m.pos.x + w, y, 6);
-}
-// 一圈纏在怪身上的鐵鏈（絞殺）
-function drawChainRing(ctx, x, y, rx, ry) {
-    ctx.save();
-    for (const [col, lw] of [[SHAPE_OUTLINE, 5], ['#B0BEC5', 2.4]]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash([6, 3]);
-        ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-    }
-    ctx.restore();
 }
 // 鎖鐮：手（CHAIN_HAND，相對主角腳下中心）到鐮刀一條鐵鏈；勾住時鐮刀插在怪身上，鏈子越拉直越亮、垂得越少
 const CHAIN_SAG = 26, CHAIN_GLOW_FROM = 0.75, CHAIN_HAND = { x: 8, y: -6 };

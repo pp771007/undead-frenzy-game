@@ -2157,10 +2157,11 @@ Object.assign(ICON_BODIES, {
         + `<path d="M40 12 C62 16 64 38 50 46" stroke="#eceff1" stroke-width="2.6" stroke-dasharray="4 4"/><path d="${arrowHeadAt(47, 48, 140, 8, 5.5)}" fill="#eceff1" stroke-width="2"/>`
         + foe(55, 28, 0.42, '#9e9e9e') + cutMark(47, 20, 62, 36)
         + placeAt(14, 12, 10, sickleL(0.85)),
-    // 絞殺：鐵鏈在怪身上纏兩圈勒緊，牠翻白眼
-    chainStrangle: `<g transform="translate(0 2)"><path d="${GHOST_PATH}" fill="#9e9e9e"/><path d="M23 23 L29 29 M29 23 L23 29 M35 23 L41 29 M41 23 L35 29" stroke-width="2.8"/></g>`
-        + chainLoop(32, 38, 17, 5) + chainLoop(32, 47, 16, 5)
-        + duoStroke('M8 18 C12 14 14 10 12 6 M56 18 C52 14 50 10 52 6', '#eceff1', 2),
+    // 甩鏈：正中間一隻皮護腕，手上的鐵鏈繞成一整圈甩出去（外面一道淡銀弧光），三隻怪被甩向三個方向
+    chainFling: duoStroke('M32 4 A28 28 0 0 1 60 32', '#eceff1', 2.6) + duoStroke('M32 60 A28 28 0 0 1 4 32', '#eceff1', 2.6)
+        + chainLoop(32, 32, 19, 19) + placeAt(64, 64, 180, chainLoop(32, 32, 19, 19))
+        + flungFoe(57, 55, 0.34, 0.7, 0.7, '#9e9e9e') + flungFoe(7, 9, 0.34, -0.7, -0.7, '#9e9e9e')
+        + placeAt(32, 33, -30, `<g transform="scale(0.42)">${bracerL()}</g>`),
     // 毒泉：腳下那條毒跡上湧出一柱綠色毒水，柱頂鼓成一團，往兩邊甩出毒滴
     venomSpring: `<path d="M62 56 C48 50 42 60 30 58 C18 56 12 62 2 57" stroke-width="12"/><path d="M62 56 C48 50 42 60 30 58 C18 56 12 62 2 57" stroke="#7cb342" stroke-width="8"/>`
         + `<ellipse cx="32" cy="55" rx="15" ry="5" fill="#76ff03" stroke-width="2.4"/>`
