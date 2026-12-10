@@ -289,6 +289,7 @@ export const OPTIONAL_ART = {
     gargoyle: 'gargoyle.webp',
     soul_devourer: 'soul_devourer.webp',
     tombstone: 'tombstone.webp',
+    grave_ghoul: 'grave_ghoul.webp',
     boss_dragon: 'boss_dragon.webp',
     relic_altar: 'relic_altar.webp',
     relic_spring: 'relic_spring.webp',
@@ -299,6 +300,8 @@ export async function loadAllImages() {
     const imageSources = {
         player: 'player.webp',
         skeleton_warrior: 'skeleton_warrior.webp',
+        bone_giant: 'bone_giant.webp',
+        tomb_knight: 'tomb_knight.webp',
         eye_monster: 'eye_monster.webp',
         wraith: 'wraith.webp',
         basic_melee: 'basic_melee.webp',

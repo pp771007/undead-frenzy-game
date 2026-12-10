@@ -13,6 +13,10 @@ export class GameObject {
         this.facingDirection = 1;
         // 一定要有初值：批次繪製用 `hitFlash <= 0` 跳過，undefined 會被當成「正在閃白」
         this.hitFlash = 0;
+        this.setImage(imageName, imgScaleMultiplier);
+    }
+    // 換一張圖（巨骨的巨人換成自己的圖）：尺寸照新圖重算，存在身上的左右兩張貼圖也作廢重做
+    setImage(imageName, imgScaleMultiplier) {
         this.image = imageName && images[imageName] ? images[imageName] : null;
         this.imgScaleMultiplier = imgScaleMultiplier;
         this.imageWidth = this.image ? this.radius * this.imgScaleMultiplier : this.radius * 2;
@@ -20,6 +24,7 @@ export class GameObject {
         if (this.image && this.image.naturalWidth > 0) {
             this.imageHeight = this.imageWidth * (this.image.naturalHeight / this.image.naturalWidth);
         }
+        this._sprites = null; this._flashSprites = null; this._spriteW = undefined;
     }
 
     draw(ctx) {
