@@ -384,6 +384,13 @@ await page.evaluate(() => {
                         }
                         return pile;
                     };
+                    // 精靈的陷阱、月光照那派的走法打（還沒學會的流派不照它走）
+                    const elfFav = runClass() === 'elf' ? (B.focus || CLASSES.elf.schools.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
+                    const elfMain = elfFav && schoolLearned(elfFav) ? elfFav : null;
+                    // 陷阱派佈得出陷阱時（上次停完又走了一段），被貼身也先頓一下把陷阱佈下去再退：陷阱只在停下來時佈。
+                    // 怪一進 70 就退的話，大波怪海時一直有怪在 70 內，整波一個陷阱都沒佈，怪越堆越多（death-probe：倒下前每一秒都在走、場上 54→132 隻）。
+                    // 真人玩陷阱被追近時會頓一下放陷阱再跑；閃預警、首領招式照樣優先（下面的閃避先算）
+                    const trapStop = elfMain === 'trapper' && !gameState.betweenWaves && elfState().armed;
                     let crowded = false;
                     for (const m of gameState.monsters) {
                         if (!m.isAlive) continue;
@@ -393,7 +400,7 @@ await page.evaluate(() => {
                         // 走這條的話怪一進 70 就退、一退就裝不了箭，整局只有一成時間在裝箭齊射，第二大波每秒打 34（別派 150～200）
                         // 往哪退在閃避都算完之後決定（下面的 crowded）：直直往反方向退的話經驗球全留在身後，
                         // 風行第四大波一整波沒升級（拿到 1029、地上留 6492），真人會邊退邊繞回去撿
-                        if (d < 70 && !melee && runClass() !== 'necro' && rogueMain !== 'sleevebow' && !m.stealthed) crowded = true;
+                        if (d < 70 && !melee && runClass() !== 'necro' && rogueMain !== 'sleevebow' && !trapStop && !m.stealthed) crowded = true;
                         // 怪自己的預警：赤鷲突進的紅線往垂直方向閃；刺客、屍蟲、石像鬼俯衝的紅圈往外走
                         if (m.mark && noticed(m.mark)) {
                             const mk = m.mark;
@@ -573,9 +580,6 @@ await page.evaluate(() => {
                     }
                     // 精靈：一直在動（停下來射速掉回原本）。怪靠近就往反方向退，夠遠就繞著怪群側移、稍微往外拉
                     // 只剩幾隻在射程內（清場、最終首領）也一樣：清場時的走法是走向怪，精靈很脆，走過去會被圍
-                    // 精靈的陷阱、月光照那派的走法打（還沒學會的流派不照它走）
-                    const elfFav = runClass() === 'elf' ? (B.focus || CLASSES.elf.schools.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
-                    const elfMain = elfFav && schoolLearned(elfFav) ? elfFav : null;
                     if ((elfMain === 'trapper' || elfMain === 'moonlight') && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
                         const e = elfState();
                         let nd = Infinity;
