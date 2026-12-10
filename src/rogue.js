@@ -87,7 +87,7 @@ function venomPoolTime() { return VENOM_POOL.time + Math.max(0, bl('venomPool') 
 // 亂選只靠這 6 張打第 15 波首領跟專心劇毒一樣快（局外點滿亂選 24 局過 5 局，改後 2 局；專心劇毒不變）
 // 一派 30 張時前五級不壓縮、多一級 27：壓成 [2,3,4,6,10,18]（拿滿一樣 18）專心劇毒 15/16 掉到 9/16 ——
 // 一局只拿 24 張左右、分在六種卡上，毒爆常停在第 4、5 級，那兩級從 9、18 倍掉成 6、10 倍，這派八成的傷害跟著縮
-const TOXIC_BURST = { at: 5, radius: 55, mults: [2, 3, 5, 9, 18, 27], cd: 2, delay: 0.12 };
+const TOXIC_BURST = { at: 5, radius: 55, mults: [2, 3, 5, 9, 18, 27, 40], cd: 2, delay: 0.12 };
 // 傳染：毒死的怪把毒傳給身邊幾隻（每張 per 隻）
 const SPREAD = { radius: 70, per: 2 };
 // 腐蝕（稀有）：站在毒跡上的怪受到你的傷害乘這個
@@ -206,67 +206,84 @@ Object.assign(SCHOOLS, {
     sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' }] },
     kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5', rareFx: [{ name: '迴旋鐮', desc: '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' }] },
 });
+// 黏毒：中毒的怪腳被毒液黏住、走得慢（每跳一次毒補一次緩速，毒退了就不慢）；首領照 applySlow 的抗性減半。
+// 劇毒是繞著怪群走的派、沒有回血：輸的局是整局被近戰一口口磨掉（death-probe），怪追不上就少挨咬
+const STICKY = { per: 0.07, goo: '#9CCC65', gooDark: '#33691E', strands: 3 };
+// 刀氣：旋風每割 every 刀，往你走的方向（站著就往最近的怪）劈出一道月牙刀氣，一路貫穿；一次割夠好幾份就扇形劈好幾道
+const BLADE_WAVE = { every: 20, per: 4, speed: 460, range: 300, hitR: 26, fan: 0.2 };
+// 迴箭：每輪齊射有幾支飛到盡頭（或穿透用完）就折回主角手上，回程照樣穿透，同一隻可以再被打到；回程不再折返
+const RETURN_DART = { per: 1, near: 20 };
+// 猛扯：鐵鏈拉到夠直時每 every 秒猛扯一下，被勾的那隻挨 per 倍（只打被勾的那隻：勾大怪、打單獨一隻首領都有用）
+const CHAIN_YANK = { every: 2, taut: 0.75, per: 8, time: 0.25 };
 // 每派幾種卡、上限合計幾張照 blessings.js 的 schoolShape（開頁面時檢查）。
 // 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、絆鏈緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心、絞殺疊太多只剩秒殺），核心傷害卡、數量型的補足
 Object.assign(BLESSINGS, {
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
-    venomKnife: { school: 'venomschool', name: '淬毒', max: 5, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
+    venomKnife: { school: 'venomschool', name: '淬毒', max: 6, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
         totalDesc: () => `飛刀命中疊 ${bl('venomKnife')} 層毒` },
     // 毒沼：毒死一隻，地上多一塊毒（劇毒繞圈時，圈裡越死越毒）
-    venomPool: { school: 'venomschool', name: '毒沼', max: 5, per: VENOM_POOL.per, desc: b => bl('venomPool') ? `毒沼多撐 ${b.per} 秒` : `中毒的怪倒下時原地冒出一灘毒沼（${VENOM_POOL.time} 秒），踩進去的怪中毒`,
+    venomPool: { school: 'venomschool', name: '毒沼', max: 6, per: VENOM_POOL.per, desc: b => bl('venomPool') ? `毒沼多撐 ${b.per} 秒` : `中毒的怪倒下時原地冒出一灘毒沼（${VENOM_POOL.time} 秒），踩進去的怪中毒`,
         totalDesc: () => `毒沼撐 ${venomPoolTime()} 秒` },
     // 毒深：毒層上限（同局外那項的概念，用同一張圖示）
-    poisonDeep: { school: 'venomschool', name: '毒深', icon: 'poisonStacks', max: 4, per: 4, desc: b => `毒層上限 +${b.per}` },
-    poisonSpread: { school: 'venomschool', name: '傳染', max: 5, per: SPREAD.per, desc: b => `毒死的怪把毒傳給身邊 ${b.per} 隻` },
+    poisonDeep: { school: 'venomschool', name: '毒深', icon: 'poisonStacks', max: 5, per: 4, desc: b => `毒層上限 +${b.per}` },
+    poisonSpread: { school: 'venomschool', name: '傳染', max: 6, per: SPREAD.per, desc: b => `毒死的怪把毒傳給身邊 ${b.per} 隻` },
     toxicBurst: { school: 'venomschool', name: '毒爆', max: TOXIC_BURST.mults.length, per: 1, desc: () => bl('toxicBurst') ? `毒爆 ${toxicBurstMult()} → ${TOXIC_BURST.mults[bl('toxicBurst')]} 倍` : `毒疊到 ${TOXIC_BURST.at} 層的怪炸開，炸傷身邊的怪（牠身上毒傷的 ${TOXIC_BURST.mults[0]} 倍）`,
         totalDesc: () => `毒疊到 ${TOXIC_BURST.at} 層的怪炸開（${toxicBurstMult()} 倍）` },
     // 毒泉：繞圈繞得越好（踩出最深那層）越常湧，一湧就是身邊一片同時疊毒，接著毒爆
-    venomSpring: { school: 'venomschool', name: '毒泉', max: 5, per: VENOM_SPRING.radiusPer, desc: b => bl('venomSpring') ? `毒泉濺得更遠（+${b.per}）` : `踩出最深那層毒跡時湧出毒泉，身邊的怪疊 ${VENOM_SPRING.stacks} 層毒`,
+    venomSpring: { school: 'venomschool', name: '毒泉', max: 6, per: VENOM_SPRING.radiusPer, desc: b => bl('venomSpring') ? `毒泉濺得更遠（+${b.per}）` : `踩出最深那層毒跡時湧出毒泉，身邊的怪疊 ${VENOM_SPRING.stacks} 層毒`,
         totalDesc: () => `踩出最深那層毒跡時湧出毒泉（每 ${VENOM_SPRING.cd} 秒最多一道），${springRadius()} 以內的怪疊 ${VENOM_SPRING.stacks} 層毒` },
+    stickyVenom: { school: 'venomschool', name: '黏毒', max: 6, per: STICKY.per, desc: b => bl('stickyVenom') ? `中毒的怪再慢 ${pct(b.per)}` : `中毒的怪腳被毒液黏住，變慢 ${pct(b.per)}`,
+        totalDesc: () => `中毒的怪變慢 ${pct(blessVal('stickyVenom'))}` },
     // ---- 刀舞：鑽進怪群（招式卡是刀舞） ----
     // 刀幕：刀舞的防禦是刀光把攻擊整下格開（看得到「鏘」一聲火花），不是減傷（減傷這種看不到的特性做成卡也一樣看不到）
-    bladeScreen: { school: 'bladedance', name: '刀幕', max: 4, per: BLADE_SCREEN_PER, desc: b => bl('bladeScreen') ? `每秒多擋 ${b.per} 次` : `旋風每秒擋下 ${b.per} 次攻擊：子彈、貼身咬過來的怪都格得開`,
+    bladeScreen: { school: 'bladedance', name: '刀幕', max: 5, per: BLADE_SCREEN_PER, desc: b => bl('bladeScreen') ? `每秒多擋 ${b.per} 次` : `旋風每秒擋下 ${b.per} 次攻擊：子彈、貼身咬過來的怪都格得開`,
         totalDesc: () => `旋風每秒擋下 ${blessVal('bladeScreen')} 次攻擊` },
-    bladeDrink: { school: 'bladedance', name: '飲刃', max: 4, per: 0.003, desc: b => bl('bladeDrink') ? `再多回 ${pct(b.per)} 血` : `旋風每割倒一隻怪，回 ${pct(b.per)} 血`,
+    bladeDrink: { school: 'bladedance', name: '飲刃', max: 5, per: 0.003, desc: b => bl('bladeDrink') ? `再多回 ${pct(b.per)} 血` : `旋風每割倒一隻怪，回 ${pct(b.per)} 血`,
         totalDesc: () => `旋風每割倒一隻怪回 ${pct(blessVal('bladeDrink'))} 血` },
-    bladeReach: { school: 'bladedance', name: '迴旋', max: 5, per: 0.08, desc: b => `旋風範圍 +${pct(b.per)}` },
+    bladeReach: { school: 'bladedance', name: '迴旋', max: 6, per: 0.08, desc: b => `旋風範圍 +${pct(b.per)}` },
     // 餘刃：鑽過怪群的路上留下一串還在轉的刀光（刀舞＝鑽進怪群，穿過去再回頭）
-    bladeEcho: { school: 'bladedance', name: '餘刃', max: 6, per: BLADE_ECHO.per, desc: b => bl('bladeEcho') ? `殘影多撐 ${b.per} 秒` : `你移動時，旋風在走過的地方留下殘影刀光（${BLADE_ECHO.time} 秒），飄向最近的怪繼續割`,
+    bladeEcho: { school: 'bladedance', name: '餘刃', max: 7, per: BLADE_ECHO.per, desc: b => bl('bladeEcho') ? `殘影多撐 ${b.per} 秒` : `你移動時，旋風在走過的地方留下殘影刀光（${BLADE_ECHO.time} 秒），飄向最近的怪繼續割`,
         totalDesc: () => `旋風的殘影撐 ${bladeEchoTime()} 秒` },
-    bladeFling: { school: 'bladedance', name: '飛旋', max: 6, per: BLADE_FLING.per, desc: b => bl('bladeFling') ? `多甩 ${b.per} 把` : `旋風每轉一圈往外甩出 ${b.per} 把飛刀（貫穿）`,
+    bladeFling: { school: 'bladedance', name: '飛旋', max: 7, per: BLADE_FLING.per, desc: b => bl('bladeFling') ? `多甩 ${b.per} 把` : `旋風每轉一圈往外甩出 ${b.per} 把飛刀（貫穿）`,
         totalDesc: () => `旋風每轉一圈甩出 ${blessVal('bladeFling')} 把飛刀` },
     // 落刃：刀痕疊得越深的那隻越會被砸，打首領時就是首領；落下來炸一圈，鑽在怪群裡一砸一片
-    bladeDrop: { school: 'bladedance', name: '落刃', max: 5, per: BLADE_DROP.radiusPer, desc: b => bl('bladeDrop') ? `落刃炸開範圍 +${b.per}` : `旋風每 ${BLADE_DROP.every} 秒甩一把刀上天，砸在刀痕最深的怪身上`,
+    bladeDrop: { school: 'bladedance', name: '落刃', max: 6, per: BLADE_DROP.radiusPer, desc: b => bl('bladeDrop') ? `落刃炸開範圍 +${b.per}` : `旋風每 ${BLADE_DROP.every} 秒甩一把刀上天，砸在刀痕最深的怪身上`,
         totalDesc: () => `旋風每 ${BLADE_DROP.every} 秒甩刀上天，砸在刀痕最深的怪身上，炸開半徑 ${bladeDropR()}` },
+    bladeWave: { school: 'bladedance', name: '刀氣', max: 6, per: BLADE_WAVE.per, desc: b => bl('bladeWave') ? `刀氣多 ${b.per} 倍` : `旋風每割 ${BLADE_WAVE.every} 刀，往你走的方向劈出一道刀氣（${b.per} 倍）`,
+        totalDesc: () => `旋風每割 ${BLADE_WAVE.every} 刀劈出一道刀氣，${blessVal('bladeWave')} 倍` },
     // ---- 袖箭：停一停、走一步（招式卡是袖箭） ----
     // 連發：一邁步咻咻咻連射好幾輪（袖箭＝停一停、走一步）
-    sleeveRapid: { school: 'sleevebow', name: '連發', max: 6, per: SLEEVE_RAPID.per, desc: b => bl('sleeveRapid') ? `多射 ${b.per} 輪` : `邁步齊射之後，緊接著再射 ${b.per} 輪`,
+    sleeveRapid: { school: 'sleevebow', name: '連發', max: 7, per: SLEEVE_RAPID.per, desc: b => bl('sleeveRapid') ? `多射 ${b.per} 輪` : `邁步齊射之後，緊接著再射 ${b.per} 輪`,
         totalDesc: () => `齊射之後再射 ${blessVal('sleeveRapid')} 輪` },
-    sleevePierce: { school: 'sleevebow', name: '強弩', max: 5, per: 1, desc: b => `袖箭多穿透 ${b.per} 隻` },
-    sleevePowder: { school: 'sleevebow', name: '火藥箭', max: 4, per: SLEEVE_POWDER.radiusPer, desc: b => bl('sleevePowder') ? `火藥箭炸開範圍 +${b.per}` : '每輪齊射正中間那支是火藥箭，打中炸開',
+    sleevePierce: { school: 'sleevebow', name: '強弩', max: 6, per: 1, desc: b => `袖箭多穿透 ${b.per} 隻` },
+    sleevePowder: { school: 'sleevebow', name: '火藥箭', max: 5, per: SLEEVE_POWDER.radiusPer, desc: b => bl('sleevePowder') ? `火藥箭炸開範圍 +${b.per}` : '每輪齊射正中間那支是火藥箭，打中炸開',
         totalDesc: () => `每輪齊射正中間那支是火藥箭，打中炸開（範圍 ${powderRadius()}、${pct(SLEEVE_POWDER.share)} 袖箭傷害）` },
-    sleeveQuick: { school: 'sleevebow', name: '快手', max: 6, per: 0.1, desc: b => `裝箭快 ${pct(b.per)}` },
+    sleeveQuick: { school: 'sleevebow', name: '快手', max: 7, per: 0.1, desc: b => `裝箭快 ${pct(b.per)}` },
     // 暗箭：這一派唯一的保命卡，把「被打中掉一支」的那一刻變成反擊（回射的箭照樣推開、吃強弩），被圍得越緊回射越多
-    sleeveRetort: { school: 'sleevebow', name: '暗箭', max: 4, per: SLEEVE_RETORT.per, desc: b => bl('sleeveRetort') ? `多射 ${b.per} 支` : `被打中時，袖裡彈出 ${b.per} 支箭射向打你的怪`,
+    sleeveRetort: { school: 'sleevebow', name: '暗箭', max: 5, per: SLEEVE_RETORT.per, desc: b => bl('sleeveRetort') ? `多射 ${b.per} 支` : `被打中時，袖裡彈出 ${b.per} 支箭射向打你的怪`,
         totalDesc: () => `被打中時回射 ${blessVal('sleeveRetort')} 支袖箭` },
     // 倒鉤：射中之後還在痛 —— 被齊射推開的那一下、追過來的每一步都在撕，首領身上插越多支撕越兇
-    barbDart: { school: 'sleevebow', name: '倒鉤', max: 5, per: BARB.per, desc: b => bl('barbDart') ? `倒鉤多留 ${b.per} 秒` : '袖箭射中的怪留下倒鉤，牠一走動就被撕傷',
+    barbDart: { school: 'sleevebow', name: '倒鉤', max: 6, per: BARB.per, desc: b => bl('barbDart') ? `倒鉤多留 ${b.per} 秒` : '袖箭射中的怪留下倒鉤，牠一走動就被撕傷',
         totalDesc: () => `倒鉤留 ${barbTime()} 秒，帶著倒鉤每走 ${BARB.every} 格，每支撕一下` },
+    returnDart: { school: 'sleevebow', name: '迴箭', max: 6, per: RETURN_DART.per, desc: b => bl('returnDart') ? `多 ${b.per} 支折返` : `每輪齊射有 ${b.per} 支袖箭折返，回程再打一次`,
+        totalDesc: () => `每輪齊射有 ${blessVal('returnDart')} 支袖箭折返` },
     // ---- 鎖鐮：勾住大怪拉開距離（招式卡是鎖鐮） ----
-    chainTrip: { school: 'kusarigama', name: '絆鏈', max: 4, per: CHAIN_TRIP.per, desc: b => bl('chainTrip') ? `絆住的怪再慢 ${pct(b.per)}` : `碰到鐵鏈的怪被絆住，變慢 ${pct(b.per)}`,
+    chainTrip: { school: 'kusarigama', name: '絆鏈', max: 5, per: CHAIN_TRIP.per, desc: b => bl('chainTrip') ? `絆住的怪再慢 ${pct(b.per)}` : `碰到鐵鏈的怪被絆住，變慢 ${pct(b.per)}`,
         totalDesc: () => `碰到鐵鏈的怪變慢 ${pct(blessVal('chainTrip'))}` },
     // 抖鏈：跑遠把鏈子拉直，鏈子自己會甩（鎖鐮＝勾住大怪、拉開距離）
-    chainWave: { school: 'kusarigama', name: '抖鏈', max: 6, per: CHAIN_WAVE.per, desc: b => bl('chainWave') ? `抖鏈多 ${b.per} 倍` : `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，波沿著鏈子衝出去，碰到的怪挨 ${b.per} 倍、被彈開`,
+    chainWave: { school: 'kusarigama', name: '抖鏈', max: 7, per: CHAIN_WAVE.per, desc: b => bl('chainWave') ? `抖鏈多 ${b.per} 倍` : `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，波沿著鏈子衝出去，碰到的怪挨 ${b.per} 倍、被彈開`,
         totalDesc: () => `鐵鏈拉直時每 ${CHAIN_WAVE.every} 秒抖一下，${blessVal('chainWave')} 倍` },
-    chainTwin: { school: 'kusarigama', name: '雙鐮', max: 5, per: 1, desc: b => bl('chainTwin') ? `再多 ${b.per} 把鐮刀` : `多一把鐮刀：同時甩出 ${1 + b.per} 把，大怪、小怪輪流勾`,
+    chainTwin: { school: 'kusarigama', name: '雙鐮', max: 6, per: 1, desc: b => bl('chainTwin') ? `再多 ${b.per} 把鐮刀` : `多一把鐮刀：同時甩出 ${1 + b.per} 把，大怪、小怪輪流勾`,
         totalDesc: () => `同時甩出 ${hookSlots()} 把鐮刀` },
-    chainReturn: { school: 'kusarigama', name: '收鐮', max: 6, per: 2, desc: b => bl('chainReturn') ? `收鐮多 ${b.per} 倍` : `被勾的怪倒下時，鐮刀飛走的路上割一刀 ${b.per} 倍`,
+    chainReturn: { school: 'kusarigama', name: '收鐮', max: 7, per: 2, desc: b => bl('chainReturn') ? `收鐮多 ${b.per} 倍` : `被勾的怪倒下時，鐮刀飛走的路上割一刀 ${b.per} 倍`,
         totalDesc: () => `鐮刀飛走的路上割一刀 ${blessVal('chainReturn')} 倍` },
-    chainStrangle: { school: 'kusarigama', name: '絞殺', max: 4, per: 0.04, desc: b => bl('chainStrangle') ? `絞殺門檻 +${pct(b.per)}` : `被勾住的怪血量低於 ${pct(b.per)} 時，鐵鏈收緊絞死牠`,
+    chainStrangle: { school: 'kusarigama', name: '絞殺', max: 5, per: 0.04, desc: b => bl('chainStrangle') ? `絞殺門檻 +${pct(b.per)}` : `被勾住的怪血量低於 ${pct(b.per)} 時，鐵鏈收緊絞死牠`,
         totalDesc: () => `被勾住的怪血量低於 ${pct(blessVal('chainStrangle'))} 時絞死` },
     // 旋鐮：勾住的那隻變成一個圓心，牠身邊擠著的怪跟著挨；鏈子鬆著、貼近時也割得到
-    sickleSpin: { school: 'kusarigama', name: '旋鐮', max: 5, per: SICKLE_SPIN.radiusPer, desc: b => bl('sickleSpin') ? `旋鐮圈大一圈（+${b.per}）` : `勾住怪的鐮刀每 ${SICKLE_SPIN.every} 秒繞牠轉一圈，割牠身邊的怪`,
+    sickleSpin: { school: 'kusarigama', name: '旋鐮', max: 6, per: SICKLE_SPIN.radiusPer, desc: b => bl('sickleSpin') ? `旋鐮圈大一圈（+${b.per}）` : `勾住怪的鐮刀每 ${SICKLE_SPIN.every} 秒繞牠轉一圈，割牠身邊的怪`,
         totalDesc: () => `勾住怪的鐮刀每 ${SICKLE_SPIN.every} 秒繞牠轉一圈，割 ${sickleSpinR()} 以內的怪` },
+    chainYank: { school: 'kusarigama', name: '猛扯', max: 6, per: CHAIN_YANK.per, desc: b => bl('chainYank') ? `猛扯多 ${b.per} 倍` : `鐵鏈拉直時每 ${CHAIN_YANK.every} 秒猛扯一下，被勾的怪挨 ${b.per} 倍`,
+        totalDesc: () => `鐵鏈拉直時每 ${CHAIN_YANK.every} 秒猛扯一下，${blessVal('chainYank')} 倍` },
     // ---- 傳說 ----
     // 蛇窟：毒跡從「踩到才疊毒」變成會咬人的地，毒疊得越深咬得越痛（毒深、毒爆、淬毒都在幫牠疊）
     snakeNest: { school: 'venomschool', name: '蛇窟', legendary: true, max: 1, per: SNAKE.poison, desc: b => `毒跡上每秒 ${1 / SNAKE.every} 條蛇咬怪，每口打出 ${b.per} 秒毒傷` },
@@ -553,17 +570,18 @@ function updateFlyBlades(dt) {
             const s = Math.hypot(k.vx, k.vy) || 1;
             if (inView(k)) spawnParticles(k.x - k.vx / s * POWDER_FUSE_BACK, k.y - k.vy / s * POWDER_FUSE_BACK, SLEEVE_POWDER.fire, 1, 30, 0.25, 2);
         }
-        if (k.left <= 0) { r.flyBlades.splice(i, 1); continue; }
+        if (k.left <= 0) { r.flyBlades.splice(i, 1); if (k.back) returnDart(k); continue; }
         let done = false;
-        monsterGrid.forEachTouching(k, FLY_HIT_R, m => {
+        const hr = k.hitR || FLY_HIT_R;
+        monsterGrid.forEachTouching(k, hr, m => {
             if (done || !m.isAlive || m.stealthed || k.hit.has(m)) return;
-            const rr = FLY_HIT_R + m.radius;
+            const rr = hr + m.radius;
             if (distanceSq(m.pos, k) > rr * rr) return;
             k.hit.add(m);
             k.onHit(m, k);
             if (--k.pierce <= 0) done = true;
         });
-        if (done) r.flyBlades.splice(i, 1);
+        if (done) { r.flyBlades.splice(i, 1); if (k.back) returnDart(k); }
     }
 }
 // claimed：這一格裡每隻怪已經被幾點傷害的箭追著（每格重算，不用跟著箭的生滅記帳）
@@ -597,6 +615,19 @@ const POISON_GREEN = '#76FF03', POISON_BUBBLE = '#CCFF90', POISON_BUBBLE_EDGE = 
 const POISON_GLOW_BASE = 0.35, POISON_GLOW_PER_STACK = 0.07, POISON_GLOW_MAX = 0.75, POISON_GLOW_SIZE = 1.4;  // 大小 × 圖寬
 const POISON_BUBBLES = 3, POISON_BUBBLE_RISE = 22, POISON_BUBBLE_SPEED = 0.9;
 const POISON_HIT_SPARKS = 3, POISON_DEATH_PUFF = 10;
+// 黏毒：腳下一灘黏稠的綠毒液，幾條毒絲從液面黏到怪身上、一伸一縮
+function drawSticky(ctx, m) {
+    const fy = m.pos.y + (m.imageHeight || 30) * 0.4, w = (m.imageWidth || 30) * 0.42, H = m.imageHeight || 30;
+    ctx.fillStyle = STICKY.goo; ctx.strokeStyle = STICKY.gooDark; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(m.pos.x, fy, w, w * 0.32, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < STICKY.strands; i++) {
+        const o = i - (STICKY.strands - 1) / 2, x = m.pos.x + o * w * 0.55, h = H * (0.32 + 0.08 * Math.sin(worldTime * 5 + i * 2 + m.pos.x));
+        for (const [c, lw] of [[STICKY.gooDark, 4], [STICKY.goo, 2]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.moveTo(x, fy); ctx.quadraticCurveTo(x + o * 4, fy - h * 0.5, x + o * 2, fy - h); ctx.stroke();
+        }
+    }
+}
 function poisonCap() { return POISON.maxStacks + classMeta('poisonStacks') + blessVal('poisonDeep'); }
 function poisonDps() { return POISON.dps; }
 function addPoison(m, stacks) {
@@ -614,7 +645,7 @@ function addPoison(m, stacks) {
 function tickPoison() {
     const r = rogueState();
     if (!r.poisoned.length) return;
-    const per = poisonDps() * POISON.tick;
+    const per = poisonDps() * POISON.tick, slow = blessVal('stickyVenom');
     const live = [];
     for (const m of r.poisoned) {
         if (!m.isAlive) { if (m.poisonStacks > 0) poisonDeath(m); m.poisonStacks = 0; continue; }
@@ -623,6 +654,7 @@ function tickPoison() {
         const dmg = per * m.poisonStacks * hitMult(m);
         m.takeDamage(dmg);
         if (!m.isAlive) { poisonDeath(m); m.poisonStacks = 0; continue; }
+        if (slow) m.applySlow(slow, POISON.tick * 2);
         live.push(m);
     }
     r.poisoned = live;
@@ -887,10 +919,25 @@ function bladeCut(p, r) {
         if (m.scar < cap) m.scar++;
         else if (bl('thousandBlades') && !(m.thousandT > worldTime)) { m.thousandT = worldTime + THOUSAND.again; thousandBlades(m); }
     });
+    if (hits && bl('bladeWave')) {
+        r.waveCuts = (r.waveCuts || 0) + hits;
+        const n = Math.floor(r.waveCuts / BLADE_WAVE.every);
+        if (n) { r.waveCuts -= n * BLADE_WAVE.every; bladeWave(p, n); }
+    }
     if (hits) introduceOnce('scar', '刀痕', `旋風一直割同一隻，刀痕一層層疊上去，每層多一截傷害（最多 ${cap} 層）`, '#E0E0E0', 'bladedance');
     if (hits >= ROGUE_ACHV.whirl) gameState.run.flags.rogueWhirl = true;
 }
 const BLADE_CUT_LIFE = 0.22;
+// 刀氣：往走的方向劈；站著不動就劈向最近的怪
+function bladeWave(p, n) {
+    const mv = getMoveVector();
+    let a;
+    if (Math.hypot(mv.x, mv.y) > 0.1) a = Math.atan2(mv.y, mv.x);
+    else { const m = monsterGrid.nearest(p.pos, BLADE_WAVE.range); a = m ? Math.atan2(m.pos.y - p.pos.y, m.pos.x - p.pos.x) : Math.random() * Math.PI * 2; }
+    const dmg = bladeDamage() * blessVal('bladeWave');
+    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, a + (i - (n - 1) / 2) * BLADE_WAVE.fan, BLADE_WAVE.speed, BLADE_WAVE.range, dmg, Infinity, 'bladeWave', plainBladeHit, { hitR: BLADE_WAVE.hitR });
+    introduceOnce('bladeWave', '刀氣', `旋風每割 ${BLADE_WAVE.every} 刀，往你走的方向劈出一道刀氣`, SCHOOLS.bladedance.color, 'bladeWave');
+}
 // 餘刃：離上一圈殘影夠遠才留新的一圈（站著不動不留）
 function dropBladeEcho(p, r) {
     if (r.bladeR <= 0) return;
@@ -1038,7 +1085,8 @@ function shootVolley(p, mv, r, n, ring) {
     const step = n > 1 ? total / (n - 1) : 0, start = a0 - total / 2;
     const dmg = dartDamage(), pierce = SLEEVE.pierce + blessVal('sleevePierce'), homing = bl('homingDarts') > 0;
     const mid = bl('sleevePowder') ? Math.floor((n - 1) / 2) : -1;
-    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, i === mid ? 'powderDart' : 'sleeveDart', dartHit, { homing, powder: i === mid });
+    const back = blessVal('returnDart'), lo = Math.floor((n - back) / 2);
+    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, i === mid ? 'powderDart' : 'sleeveDart', dartHit, { homing, powder: i === mid, back: i >= lo && i < lo + back });
     const nRing = ring ? Math.ceil(n * RAIN_RING_SHARE) : 0;
     for (let i = 0; i < nRing; i++) flyBlade(p.pos.x, p.pos.y - 6, a0 + (i + 0.5) * Math.PI * 2 / nRing, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
     gameState.visualEffects.push(new VolleyFlashEffect({ x: p.pos.x, y: p.pos.y - 6 }, a0, ring ? Math.PI : Math.max(total / 2, 0.2)));
@@ -1166,6 +1214,16 @@ function retortDarts(source) {
     gameState.visualEffects.push(new VolleyFlashEffect({ x: p.pos.x, y: p.pos.y - 6 }, a0, 0.25));
     Sfx.play('click');
 }
+// 迴箭：在停下來的地方掉頭，朝主角當下的位置飛回來（回程不追怪、不再折返）
+function returnDart(k) {
+    const p = gameState.player;
+    if (!p || !p.isAlive) return;
+    const dx = p.pos.x - k.x, dy = p.pos.y - 6 - k.y, d = Math.hypot(dx, dy);
+    if (d < RETURN_DART.near) return;
+    flyBlade(k.x, k.y, Math.atan2(dy, dx), SLEEVE.speed, d, k.dmg, SLEEVE.pierce + blessVal('sleevePierce'), 'returnDart', dartHit, {});
+    if (inView(k)) spawnParticles(k.x, k.y, SLEEVE_COLOR, 4, 50, 0.25, 2);
+    introduceOnce('returnDart', '迴箭', '袖箭飛到盡頭折返，回程再打一次', SLEEVE_COLOR, 'returnDart');
+}
 // 被打中掉一支：一支袖箭從手腕掉到地上
 const DROP_LIFE = 0.6;
 function dropDart() {
@@ -1254,7 +1312,8 @@ function updateHooks(dt, p) {
             h.x = m.pos.x + Math.cos(oa) * off; h.y = m.pos.y - (m.imageHeight || 30) * 0.15 + Math.sin(oa) * off;
             if (!isBoss(m)) m.applySlow(1, HOOK_PIN);
             if (bl('chainWave') && (h.waveT -= dt) <= 0 && chainPull(p, m, L) >= CHAIN_WAVE.taut) { h.waveT = CHAIN_WAVE.every; chainWave(p, h, L); }
-            if (bl('chainStrangle') && m.currentHealth < m.maxHealth * blessVal('chainStrangle')) strangle(m);
+            if (bl('chainYank') && (h.yankT = (h.yankT ?? 0) - dt) <= 0 && chainPull(p, m, L) >= CHAIN_YANK.taut) { h.yankT = CHAIN_YANK.every; chainYank(p, h); }
+            if (bl('chainStrangle') && m.isAlive && m.currentHealth < m.maxHealth * blessVal('chainStrangle')) strangle(m);
             if (bl('sickleSpin') && m.isAlive && (h.spinT = (h.spinT ?? SICKLE_SPIN.every) - dt) <= 0) { h.spinT = SICKLE_SPIN.every; sickleSpin(h); }
             if (m.isAlive) chainSweep(p, h, L);
         } else {
@@ -1418,6 +1477,34 @@ SHAPE_SPRITES.sleeveDart = {
         g.beginPath(); g.moveTo(4, -2.4); g.lineTo(11, 0); g.lineTo(4, 2.4); g.lineTo(5.2, 0); g.closePath(); g.fill(); g.stroke();
         g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.8;
         g.beginPath(); g.moveTo(5.5, -1); g.lineTo(9.5, -0.2); g.stroke();
+    },
+};
+// 迴箭：同一支袖箭，針身外繞一圈青白的迴旋風痕、拖一道白光（一眼看得出是飛回來的那支）
+SHAPE_SPRITES.returnDart = {
+    len: 24, wid: 12, spin: 0, streak: 18, streakColor: '#E0F7FA',
+    draw(g) {
+        SHAPE_SPRITES.sleeveDart.draw(g);
+        for (const [c, lw] of [[SHAPE_OUTLINE, 2.6], ['#E0F7FA', 1.3]]) {
+            g.strokeStyle = c; g.lineWidth = lw;
+            g.beginPath(); g.ellipse(-2, 0, 4, 5, 0, -Math.PI * 0.85, Math.PI * 0.85); g.stroke();
+        }
+    },
+};
+// 刀氣：一道往前凸的銀白月牙，刃口一條亮白、內緣一道淡青風痕，身後兩條短風線
+SHAPE_SPRITES.bladeWave = {
+    len: 34, wid: 60, spin: 0, streak: 0,
+    draw(g) {
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        for (const [c, lw, off] of [[SHAPE_OUTLINE, 2.6, 0], ['rgba(178,235,242,0.85)', 1.6, 0]]) {
+            g.strokeStyle = c; g.lineWidth = lw;
+            for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-15 + off, s * 9); g.lineTo(-9, s * 7); g.stroke(); }
+        }
+        g.fillStyle = '#CFD8DC'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.2;
+        g.beginPath(); g.moveTo(-8, -27); g.quadraticCurveTo(24, 0, -8, 27); g.quadraticCurveTo(4, 0, -8, -27); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.4;
+        g.beginPath(); g.moveTo(-4, -21); g.quadraticCurveTo(17, 0, -4, 21); g.stroke();
+        g.strokeStyle = 'rgba(178,235,242,0.9)'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(-6, -15); g.quadraticCurveTo(4, 0, -6, 15); g.stroke();
     },
 };
 // 火藥箭：袖箭的針身上綁一管深褐紙包的火藥、兩道金色紮線，尾端一根冒火星的引信
@@ -2035,7 +2122,7 @@ function drawRogueWorld(ctx) {
         ctx.restore();
     }
     // 中毒的怪：身上一層綠光（層數越多越濃），頭上一串往上飄的毒泡（層數越多越多顆）；腐蝕中的往下滴毒
-    const glow = getGlowSprite(POISON_GREEN), corrode = rareLv('venomschool') >= 1;
+    const glow = getGlowSprite(POISON_GREEN), corrode = rareLv('venomschool') >= 1, sticky = bl('stickyVenom') > 0;
     for (const m of r.poisoned) {
         if (!m.isAlive || !(m.poisonStacks > 0) || !inView(m.pos)) continue;
         const g = m.imageWidth * POISON_GLOW_SIZE;
@@ -2051,6 +2138,7 @@ function drawRogueWorld(ctx) {
             ctx.beginPath(); ctx.arc(m.pos.x + (i - (n - 1) / 2) * 7, top - ph * POISON_BUBBLE_RISE, 3 + ph * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
         ctx.globalAlpha = 1;
+        if (sticky) drawSticky(ctx, m);
         if (corrode && onTrail(m)) drawCorrode(ctx, m);
     }
     ctx.globalAlpha = 1;
@@ -2230,6 +2318,31 @@ class SickleSpinEffect extends TimedEffect {
     }
 }
 
+// 猛扯：被勾的那隻挨一下
+function chainYank(p, h) {
+    const m = h.m;
+    m.takeDamage(chainDamage() * blessVal('chainYank') * hitMult(m));
+    gameState.visualEffects.push(new ChainYankEffect(p, m));
+    if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - 8, '#ECEFF1', 10, 120, 0.3, 3);
+    introduceOnce('chainYank', '猛扯', '鐵鏈拉直時猛扯一下，被勾的怪重重挨一下', SCHOOLS.kusarigama.color, 'chainYank');
+}
+// 猛扯：鐵鏈一瞬間繃成一直線、整條發白光，鐮刀咬進去的地方炸開一顆白星
+class ChainYankEffect extends TimedEffect {
+    constructor(p, m) { super(m.pos, CHAIN_YANK.time); this.p = p; this.m = m; this.at = { x: m.pos.x, y: m.pos.y }; }
+    draw(ctx) {
+        const p = this.p, m = this.m, x = m.isAlive ? m.pos.x : this.at.x, y = (m.isAlive ? m.pos.y : this.at.y) - 8;
+        if (!inView({ x, y })) return;
+        const k = 1 - this.life / this.duration, R = 9 + k * 15;
+        ctx.save();
+        ctx.globalAlpha = 1 - k * 0.7;
+        drawChain(ctx, p.pos.x + CHAIN_HAND.x, p.pos.y + CHAIN_HAND.y, x, y, 0, 1);
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, rr = i % 2 ? R * 0.4 : R; if (i) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.moveTo(x + rr, y); }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+    }
+}
 // 目標在畫面外時，邊緣一個金箭頭指著牠
 function drawTargetPointers(ctx) {
     const r = rogueState(), W = view.cssW, H = view.cssH, z = view.zoom, pad = 30;

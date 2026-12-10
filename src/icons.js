@@ -2003,6 +2003,35 @@ Object.assign(ICON_BODIES, {
         + foe(36, 32, 0.5, '#9e9e9e') + chainCurve(2, 62, 12, 50, 30, 40, 7)
         + foe(12, 14, 0.36, '#9e9e9e') + cutMark(8, 13, 15, 20) + foe(58, 50, 0.36, '#9e9e9e') + cutMark(54, 49, 61, 56)
         + placeAt(40, 0.5, 50, sickleL(0.85)),
+    // 黏毒：中毒的怪腳下一灘綠毒液，三條毒絲黏住牠，身後的速度線拖不動
+    stickyVenom: `<ellipse cx="32" cy="53" rx="27" ry="8.5" fill="#9ccc65" stroke-width="2.6"/>`
+        + `<ellipse cx="26" cy="51" rx="11" ry="2.4" fill="#dcedc8" stroke="none" opacity="0.8"/>`
+        + foe(34, 26, 0.6, '#9e9e9e')
+        + [[21, 4], [34, 0], [47, -4]].map(([x, b]) => duoStroke(`M${x} 53 Q${x + b} 46 ${x + b / 2} 37`, '#76ff03', 3.6)
+            + `<circle cx="${x + b * 0.6}" cy="45" r="3.4" fill="#ccff90" stroke-width="1.8"/>`).join('')
+        + duoStroke('M2 22 L10 22 M4 31 L11 31', '#eceff1', 2)
+        + POISON_DROP(54, 12, 0.9) + POISON_DROP(14, 10, 0.7),
+    // 刀氣：左邊一小圈旋風，劈出一道往右飛的銀白月牙，砍過右邊兩隻怪
+    bladeWave: whirlArc(13, 46, 9, 120, 420, '#eceff1', 2.6)
+        + foe(54, 16, 0.34, '#9e9e9e') + foe(55, 48, 0.34, '#9e9e9e')
+        + duoStroke('M6 22 L18 22 M4 30 L14 30', '#e0f7fa', 2)
+        + `<path d="M24 5 Q60 32 24 59 Q40 32 24 5 Z" fill="#cfd8dc" stroke-width="2.6"/>`
+        + `<path d="M28 11 Q53 32 28 53" stroke="#ffffff" stroke-width="2.4"/>`
+        + `<path d="M26 18 Q36 32 26 46" stroke="#b2ebf2" stroke-width="1.6"/>`
+        + cutMark(50, 10, 58, 20) + cutMark(51, 42, 59, 52),
+    // 迴箭：袖箭繞著一隻怪飛出去又折回來（虛線軌跡），去程、回程各打中牠一次
+    returnDart: `<path d="M6 47 L34 47 C60 47 60 17 34 17 L26 17" stroke-width="6" stroke-dasharray="6 4"/>`
+        + `<path d="M6 47 L34 47 C60 47 60 17 34 17 L26 17" stroke="#80deea" stroke-width="2.6" stroke-dasharray="6 4"/>`
+        + foe(44, 33, 0.42, '#9e9e9e')
+        + `<path d="${starPath(49, 45, 6, 2.4, 4)}" fill="#e0f7fa" stroke-width="1.6"/><path d="${starPath(49, 20, 6, 2.4, 4)}" fill="#e0f7fa" stroke-width="1.6"/>`
+        + dart(30, 17, 6, 17),
+    // 猛扯：手上的鐵鏈一下繃得筆直、整條發白光，勾在怪身上的鐮刀那一點炸開一顆白星
+    chainYank: `<path d="M5 59 L42 22" stroke="#e0f7fa" stroke-width="10" opacity="0.55"/>`
+        + chainCurve(5, 59, 23.5, 40.5, 42, 22, 8)
+        + foe(48, 18, 0.5, '#9e9e9e')
+        + placeAt(38, 28, -45, sickleL(0.62))
+        + `<path d="${starPath(42, 21, 11, 4.5, 8)}" fill="#ffffff" stroke-width="2"/>`
+        + duoStroke('M8 42 L14 36 M22 56 L28 50', '#eceff1', 2),
     // 奪命鐮：刺客把鐮刀甩成一整圈，鐮刀拖著一道銀色的弧光
     reaperSpin: whirlArc(32, 34, 24, 40, 330, '#eceff1', 3.5) + shadeAt(32, 38, 0.66, '#37474f')
         + chainCurve(34, 34, 40, 26, 50, 20, 3) + placeAt(50, 20, -40, sickleL(0.8)),
