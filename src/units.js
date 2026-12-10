@@ -505,9 +505,9 @@ export class SummonUnit extends GameObject {
         if (this.config.idleSpacing && !isActivelyMoving) {
             const pp = this.playerTransform.pos, dx = pp.x - this.pos.x, dy = pp.y - this.pos.y, d = Math.hypot(dx, dy);
             if (d > 1) {
-                const type = this.config.type, inEyeZone = d < eyeZoneRadius();
-                const pull = type === 'SkeletonWarrior' && inEyeZone ? -SKEL_LEAVE_EYE_ZONE_SPEED
-                    : type === 'EyeMonster' && !inEyeZone ? EYE_GATHER_SPEED : IDLE_PULL_SPEED;
+                const type = this.config.type, past = d - eyeZoneRadius();
+                const pull = type === 'SkeletonWarrior' ? IDLE_PULL_SPEED - zoneRamp(-past, SKEL_LEAVE_EYE_ZONE_SPEED + IDLE_PULL_SPEED)
+                    : type === 'EyeMonster' ? IDLE_PULL_SPEED + zoneRamp(past, EYE_GATHER_SPEED - IDLE_PULL_SPEED) : IDLE_PULL_SPEED;
                 finalMove.x += dx / d * pull; finalMove.y += dy / d * pull;
             }
         }
@@ -888,6 +888,12 @@ const IDLE_AVOID_FORCE_MULT = 2;
 const EYE_ZONE_PAD = 20;                 // 眼魔區外多留的空隙，骷髏不會貼著眼魔
 const SKEL_LEAVE_EYE_ZONE_SPEED = 60;    // 骷髏站在眼魔區裡時往外走的速度（px/秒）
 const EYE_GATHER_SPEED = 60;             // 眼魔在眼魔區外時往內走的速度（px/秒），要比 IDLE_PULL_SPEED 快才擠得回去
+// 越過眼魔區邊界多深，上面兩個速度才用滿（px）：力道從邊界上的 0 漸漸加上去（同 Reynolds 轉向行為的 arrival 減速區）。
+// 在邊界上一刀切換的話，骷髏內側被推出去、外側被拉回來，卡在線上每格反向、每秒左右翻面幾十次
+const IDLE_ZONE_RAMP = 15;
+function zoneRamp(depth, full) {
+    return depth <= 0 ? 0 : full * Math.min(1, depth / IDLE_ZONE_RAMP);
+}
 function eyeZoneRadius() {
     return CONFIG.eyeMonster.idleSpacing * Math.sqrt(gameState.units.EyeMonster.count) * IDLE_SPREAD_PER_UNIT + EYE_ZONE_PAD;
 }
