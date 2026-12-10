@@ -226,11 +226,13 @@ function foxTailR() { return FOX_TAIL.radius + FOX_TAIL.radiusPer * Math.max(0, 
 // 每張多 per 秒。風影只會射，怪不理它（第 14 條）。主角一直跑，風影一道道排在身後：被追的時候身後那串風影正好射追兵
 const WIND_SHADOW = { stride: 300, time: 1.5, per: 0.75, alpha: 0.45, fade: 0.3, glow: '#80DEEA', rim: '#E0F7FA' };
 function windShadowTime() { return WIND_SHADOW.time + WIND_SHADOW.per * Math.max(0, bl('windShadow') - 1); }
-// 滾木（陷阱）：每次停下來，往射程內怪最擠的地方滾出一根滾木，每秒 speed 格、滾 reach 格（每張遠 reachPer），
-// 碰到的怪（木頭長 len、粗 thick，碰到身體就算）各挨一次 damage。會飛的不挨。單挑首領時滾向首領。升級只加滾多遠（第 4 條）
-const ROLL_LOG = { reach: 220, reachPer: 60, speed: 300, len: 54, thick: 19, damage: 60, fade: 0.25,
+// 滾木（陷阱）：每次停下來，往射程內怪最擠的地方滾出 1 根滾木（每張多 1 根，扇形散開、相鄰兩根差 fan 弧度），每秒 speed 格、滾 reach 格，
+// 碰到的怪（木頭長 len、粗 thick，碰到身體就算）每根各挨一次 damage。會飛的不挨。單挑首領時滾向首領。升級只加根數（第 4 條）
+// 升級加根數、不加滾多遠：陷阱的火力都是「每次停下來佈幾個」（松果拿滿 12 顆、鐵蒺藜 18 顆），只加距離的話拿滿也是一根木頭，
+// 7 種 42 張時佔 6 次升級卻長不出份量（el7a 專心陷阱 9/16，輸的局都是大波怪海清不完）
+const ROLL_LOG = { count: 1, countPer: 1, fan: 0.28, reach: 280, speed: 300, len: 54, thick: 19, damage: 60, fade: 0.25,
     bark: '#6D4C41', barkLight: '#8D6E63', barkDark: '#4E342E', wood: '#D7B98E', ring: '#A1887F' };
-function rollReach() { return ROLL_LOG.reach + ROLL_LOG.reachPer * Math.max(0, bl('rollingLog') - 1); }
+function logCount() { return ROLL_LOG.count + ROLL_LOG.countPer * Math.max(0, bl('rollingLog') - 1); }
 // 月灼（月光）：被月光灼過的怪身上燒著銀火 time 秒（每張多 per 秒，再被灼一次重算），走出圈外照樣每 MOON.tick 秒燒 MOON.burn；
 // 在圈裡的那幾跳照常是月光在燒（不重複算）。潮汐推出去的怪、追著你跑出圈的首領都還在燒
 // 畫成怪身上一彎發亮的新月印記＋光暈＋往上飄的火星，不畫火舌：淡藍白的火舌不管怎麼捲，一簇簇尖角看起來都像冰晶
@@ -282,8 +284,8 @@ Object.assign(BLESSINGS, {
     tripWire: { school: 'trapper', name: '絆索', max: 6, per: TRIP_WIRE.reachPer, desc: b => bl('tripWire') ? `絆索拉得更遠（+${b.per}）` : '每停下來一次，拉一條絆索到上一次停的地方，絆倒跨過的怪',
         totalDesc: () => `停下來時拉絆索到 ${tripReach()} 以內上一次停的地方（${TRIP_WIRE.life} 秒），跨過的怪被絆倒、挨 ${TRIP_WIRE.damage}` },
     // 滾木：停下來的那一刻往怪堆滾一根，輾過一整排（松果是炸一點、絆索是攔一條線，這張是往前輾）
-    rollingLog: { school: 'trapper', name: '滾木', max: 6, per: ROLL_LOG.reachPer, desc: b => bl('rollingLog') ? `滾木滾得更遠（+${b.per}）` : '每次停下來，往怪最擠的地方滾出一根滾木，輾過一整排',
-        totalDesc: () => `每次停下來往怪最擠的地方滾出滾木（${rollReach()} 格），碰到的怪挨 ${ROLL_LOG.damage}` },
+    rollingLog: { school: 'trapper', name: '滾木', max: 6, per: ROLL_LOG.countPer, desc: b => bl('rollingLog') ? `多滾 ${b.per} 根滾木` : '每次停下來，往怪最擠的地方滾出一根滾木，輾過一整排',
+        totalDesc: () => `每次停下來往怪最擠的地方滾出 ${logCount()} 根滾木，碰到的怪每根挨 ${ROLL_LOG.damage}` },
     // 獵人之網：捕獸夾從「夾一隻」變成「攔下一群」
     hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `捕獸夾夾住時張開一張網，網住的怪 ${b.per} 秒動不了` },
     chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => '捕獸夾夾住時，再彈一個捕獸夾到附近另一隻怪腳下' },
@@ -1657,8 +1659,11 @@ function drawWindShadow(ctx, s) {
 function rollLog(e, p) {
     const target = crowdSpot(p.pos, bowRange());
     if (!target) return;
-    const dx = target.pos.x - p.pos.x, dy = target.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
-    e.logs.push({ x: p.pos.x, y: p.pos.y, ux: dx / d, uy: dy / d, left: rollReach(), roll: 0, fade: 0, hit: new Set(), fired: false });
+    const n = logCount(), a0 = Math.atan2(target.pos.y - p.pos.y, target.pos.x - p.pos.x);
+    for (let i = 0; i < n; i++) {
+        const a = a0 + (i - (n - 1) / 2) * ROLL_LOG.fan;
+        e.logs.push({ x: p.pos.x, y: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), left: ROLL_LOG.reach, roll: 0, fade: 0, hit: new Set(), fired: false });
+    }
 }
 function updateLogs(e, dt) {
     const L = ROLL_LOG, half = L.len / 2;
