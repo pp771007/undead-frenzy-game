@@ -15,11 +15,11 @@ import { duelCatchesDeath, duelSettling } from './arena.js';
 import { startHeroDown } from './hero-down.js';
 import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner, boneRiposte, hauntStep, wraithBreath, soulOrbitTick, storeSoulOrbit } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, BONE_LANCE, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, EYE_TEARS, EYE_TENTACLE, GRAVE_HANDS, WRAITH_CHAIN_RANGE, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv } from './blessings.js';
+import { BLESSINGS, BONE_LANCE, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, EYE_TEARS, EYE_TENTACLE, GRAVE_HANDS, WRAITH_CHAIN_RANGE, EYE_ALOFT, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv } from './blessings.js';
 import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -78,7 +78,6 @@ export function mageVolleyCount() { return 1 + schoolCardStacks('mage') + blessV
 const boltTargets = [];
 // 一輪魂彈：挑 center 附近最近的幾隻，從 tip 射出去；沒有怪就不射（回傳 false）。法師自己和留魂的魂影共用
 export function castSoulVolley(center, tip) {
-    const P = CONFIG.player;
     // 一次射幾顆就挑最近的幾隻，各打一隻（靈魂連射）；怪比魂彈少時多的照順序再打一輪 —— 卡上寫多射幾顆就真的多射，
     // 只剩首領一隻時也一樣（只打不同的怪的話，打首領時連射等於沒拿）
     const n = mageVolleyCount();
@@ -93,18 +92,22 @@ export function castSoulVolley(center, tip) {
     if (boltTargets.length > n) boltTargets.sort((a, b) => a.d - b.d);
     const dmg = mageBoltDamage();
     for (let i = 0; i < n; i++) {
-        const pr = getProjectileFromPool();
-        pr.init(tip.x, tip.y, boltTargets[i % boltTargets.length].m, P.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null);
         // 多發時扇形散開、一發時隨機偏一點，再由追蹤彎回目標：看起來是「放出去的魂」而不是直線射擊
         const spread = n > 1 ? (i / (n - 1) - 0.5) * SOUL_BOLT_FAN * 2 : randomInRange(-SOUL_BOLT_WOBBLE, SOUL_BOLT_WOBBLE);
-        const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
-        pr.direction = { x: d.x * c - d.y * s, y: d.x * s + d.y * c };
-        pr.homing = true;
-        pr.mage = true;
-        gameState.projectiles.push(pr);
+        launchSoulBolt(tip, boltTargets[i % boltTargets.length].m, dmg, spread);
     }
     spawnParticles(tip.x, tip.y, SOUL_BOLT_GLOW, 5, 70, 0.3, 2.5);
     return true;
+}
+// 一顆法師魂彈從 from 射向 target（偏 spread 弧度出手，再由追蹤彎回去）。一輪魂彈、魂環放出去的都走這裡：稀有「魂彈分裂」、噬魂、魂蝕、穿魂才一樣
+export function launchSoulBolt(from, target, dmg, spread = 0) {
+    const pr = getProjectileFromPool();
+    pr.init(from.x, from.y, target, CONFIG.player.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null);
+    const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
+    pr.direction = { x: d.x * c - d.y * s, y: d.x * s + d.y * c };
+    pr.homing = true;
+    pr.mage = true;
+    gameState.projectiles.push(pr);
 }
 // 給「主角在不在都可能呼叫」的地方（吸血、回血類的祝福）；主角在時就是 gameState.player.heal
 export function healHero(amount) { return gameState.player ? gameState.player.heal(amount) : 0; }
@@ -126,8 +129,11 @@ export class Player extends GameObject {
     }
     shootBolt(deltaTime) {
         this.boltT -= deltaTime;
+        const orbit = bl('soulOrbit');
+        if (orbit) soulOrbitTick(this, deltaTime);
         if (this.boltT > 0) return;
-        if (!castSoulVolley(this.pos, this.staffTip())) return;
+        // 魂環：站著時這一輪收進環裡（環滿了照常射）
+        if (!(orbit && !this.moving && storeSoulOrbit(this)) && !castSoulVolley(this.pos, this.staffTip())) return;
         this.boltT = CONFIG.player.boltInterval;
         this.castGlow = 1;
         Sfx.play('mageBolt');
@@ -146,6 +152,8 @@ export class Player extends GameObject {
         const moveY = moveVec.y * this.moveSpeed * deltaTime;
         this.pos.x += moveX;
         this.pos.y += moveY;
+        // 這一格玩家有沒有在走（魂環：站著蓄、走動放）
+        this.moving = moveVec.x !== 0 || moveVec.y !== 0;
 
         this.updateFacingDirection(moveVec.x);
         classDef().attack(this, deltaTime);
@@ -387,7 +395,8 @@ export class SummonUnit extends GameObject {
 
         if (this.attackCooldown > 0) { this.attackCooldown -= deltaTime * (gameState.frenzyTimer > 0 ? CONFIG.nova.frenzyAttackRate : 1); }
 
-        if (this.config.type === 'EyeMonster') {
+        // 凌空魔眼：飄在高空的眼魔不用退
+        if (this.config.type === 'EyeMonster' && !bl('eyeAloft')) {
             this.isRetreatingFromMonster = monsterGrid.anyWithin(this.pos, this.config.retreatCheckDistance);
         } else {
             this.isRetreatingFromMonster = false;
@@ -754,9 +763,10 @@ export class SummonUnit extends GameObject {
             }
             const bounces = bl('ricochet') ? BLESSINGS.ricochet.per : 0;
             const blast = bl('eyeBlast') > 0;
+            const lift = this.lift || 0;
             targets.forEach(t => {
                 const projectile = getProjectileFromPool();
-                projectile.init(this.pos.x, this.pos.y, t, this.config, currentAttackDamage, this, bounces, blast);
+                projectile.init(this.pos.x, this.pos.y - lift, t, this.config, currentAttackDamage, this, bounces, blast);
                 gameState.projectiles.push(projectile);
             });
             if (rareLv('eye') >= 1) {
@@ -920,6 +930,11 @@ export class SkeletonWarrior extends SummonUnit {
         super(x, y, CONFIG.skeletonWarrior, level, playerTransform);
         this.shield = bl('boneShield');
     }
+    // 反骨：被打中的那一下先回砍（舉盾擋下的也算，砍完才倒的也算）
+    takeDamage(amount, source = null) {
+        if (this.isAlive && bl('boneRiposte')) boneRiposte(this, source);
+        super.takeDamage(amount);
+    }
     auraRadius() { return bl('grudgeBones') ? grudgeBonesRadius() : 0; }
     update(deltaTime, monsters, otherSummons, player) {
         super.update(deltaTime, monsters, otherSummons, player);
@@ -947,6 +962,13 @@ const BONE_SHIELD_SPARK = '#F1EAD6';
 export class EyeMonster extends SummonUnit {
     constructor(x, y, level, playerTransform) {
         super(x, y, CONFIG.eyeMonster, level, playerTransform);
+        this.bobSeed = Math.random() * Math.PI * 2;
+    }
+    // 凌空魔眼：畫高多少（召喚物整批畫的地方、彈的出手點都讀這個）
+    get lift() { return bl('eyeAloft') ? EYE_ALOFT.lift + Math.sin(worldTime * EYE_ALOFT.bobSpeed + this.bobSeed) * EYE_ALOFT.bob : 0; }
+    takeDamage(amount) {
+        if (bl('eyeAloft')) return;
+        super.takeDamage(amount);
     }
     update(deltaTime, monsters, otherSummons, player) {
         super.update(deltaTime, monsters, otherSummons, player);
@@ -1054,7 +1076,10 @@ export class Wraith extends SummonUnit {
     }
 
     update(deltaTime, monsters, otherSummons, player) {
-        super.update(deltaTime, monsters, otherSummons, player);
+        // 作祟：纏著怪的那隻不跟大軍走，飄在牠頭上照跳光環
+        if (this.haunt && this.haunt.isAlive) hauntStep(this, deltaTime);
+        else super.update(deltaTime, monsters, otherSummons, player);
+        if (this.isAlive && bl('wraithBreath')) wraithBreath(this, deltaTime);
         // 怨嚎：計時從亂數起跳，二十隻怨靈才不會同一格一起叫；光環裡沒怪就先不叫（留著下一格）
         if (this.isAlive && bl('wraithWail')) {
             this.wailT = (this.wailT ?? Math.random() * wraithWailEvery()) - deltaTime;
