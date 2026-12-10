@@ -3,7 +3,7 @@ import { getIconImage } from './icons.js';
 import { CONFIG, stageOf } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq } from './util.js';
-import { CULL_MARGIN, camera, ctx, inView, patternOnce, view } from './view.js';
+import { camera, ctx, inView, screenTiler, view } from './view.js';
 import { GRID_KEY_STRIDE } from './spatial.js';
 import { SPARK_DRAW_SCALE, SPARK_END_SIZE, getSparkSprite } from './fx.js';
 import { drawTitleWisps, isWorldFrozen } from './app.js';
@@ -27,7 +27,7 @@ import { TEXT_OUTLINE, drawIconLabel, drawOutlinedText } from './canvas-text.js'
 import { SPRITE_RES, drawAuraLayer, drawOffset, getGlowSprite, getSprite } from './sprites.js';
 
 // ---------- 地板：無縫重複的石板（有 ground_tile.webp 就用它） ----------
-const GROUND_TILE_UNITS = 480;
+export const GROUND_TILE_UNITS = 480;
 const GROUND_TILE_RES = 2;
 const GROUND_TILE_PX = GROUND_TILE_UNITS * GROUND_TILE_RES;
 function drawGroundTile(g) {
@@ -81,12 +81,14 @@ function drawGroundTile(g) {
         g.beginPath(); g.arc(rnd() * S, rnd() * S, r, 0, Math.PI * 2); g.fill();
     }
 }
-export const getGroundPattern = patternOnce(GROUND_TILE_PX, GROUND_TILE_PX, drawGroundTile, p => {
-    if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / GROUND_TILE_RES));
-});
+// 地板圖塊畫進 px×px 的畫布（screenTiler 用）
+export function paintGroundTile(g, px) {
+    g.scale(px / GROUND_TILE_PX, px / GROUND_TILE_PX);
+    drawGroundTile(g);
+}
+const fillGroundScreen = screenTiler(GROUND_TILE_UNITS, paintGroundTile);
 function drawGround() {
-    ctx.fillStyle = getGroundPattern();
-    ctx.fillRect(camera.x - CULL_MARGIN, camera.y - CULL_MARGIN, view.w + CULL_MARGIN * 2, view.h + CULL_MARGIN * 2);
+    fillGroundScreen(ctx, (drawOffset.x - camera.x) * view.zoom, (drawOffset.y - camera.y) * view.zoom);
 }
 
 // 畫在畫面上（不跟著鏡頭）的資訊，用 CSS px 座標；HUD_TOP 以下才畫，避開上方的狀態列

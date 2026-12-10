@@ -1,10 +1,10 @@
 // 首領場地：宇宙中一塊會塌光的平台；進場前把玩家手上的東西記下來，打完（贏或輸）照原樣還原
 import { CONFIG, stageOf } from './config.js';
 import { devHooks, gameState } from './state.js';
-import { camera, ctx, patternOnce, view, CULL_MARGIN } from './view.js';
+import { camera, ctx, screenTiler, spriteOnce, view, CULL_MARGIN } from './view.js';
 import { spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
-import { getGroundPattern } from './render.js';
+import { GROUND_TILE_UNITS, paintGroundTile } from './render.js';
 import { applyLoadout, captureLoadout, markBossEntered, restoreSummonsFromLoad } from './runlog.js';
 import { updateUI } from './hud.js';
 import { REROLLS_PER_BOSS } from './draft.js';
@@ -13,7 +13,7 @@ import { ArmoredMeleeMonster, BasicMeleeMonster, FastMeleeMonster } from './mons
 import { introduceOnce, showBanner } from './relics.js';
 import { isFinalWave, runMods } from './rules.js';
 import { addShake } from './canvas-text.js';
-import { getGlowSprite } from './sprites.js';
+import { drawOffset, getGlowSprite } from './sprites.js';
 
 // 首領考專注（docs/core-design.md）：這一場跟怪海分開算。
 //   進場：記下玩家手上的東西（captureLoadout），地上的經驗先收起來
@@ -189,7 +189,7 @@ function leaveDuel() {
 }
 // ---------- 畫：星空、浮在半空的岩台、快塌的那一圈、掉下去的碎塊 ----------
 const STAR_TILE = 512;
-const getStars = patternOnce(STAR_TILE, STAR_TILE, (g) => {
+function paintStars(g) {
     let s = 4242;
     const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
     const tints = ['#FFFFFF', '#D1C4E9', '#B3E5FC', '#FFF8E1'];
@@ -205,17 +205,50 @@ const getStars = patternOnce(STAR_TILE, STAR_TILE, (g) => {
         g.fillRect(x - 0.4, y - r * 4, 0.8, r * 8);
     }
     g.globalAlpha = 1;
-}, () => {});
-function starLayer(parallax, scale, alpha) {
-    const ox = camera.x * parallax, oy = camera.y * parallax, M = CULL_MARGIN;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(ox, oy);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = getStars();
-    ctx.fillRect((camera.x - ox - M) / scale, (camera.y - oy - M) / scale, (view.w + M * 2) / scale, (view.h + M * 2) / scale);
-    ctx.restore();
 }
+// 兩層星空，遠的那層跟著鏡頭動得少（視差）、星星小一點。每層各用 screenTiler 鋪，整層的透明度先畫進圖塊
+const STAR_LAYERS = [{ parallax: 0.75, scale: 1, alpha: 0.8 }, { parallax: 0.5, scale: 1.7, alpha: 1 }].map(L => ({
+    ...L,
+    fill: screenTiler(STAR_TILE * L.scale, (g, px) => {
+        g.scale(px / STAR_TILE, px / STAR_TILE);
+        paintStars(g);
+        if (L.alpha >= 1) return;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'destination-in';
+        g.fillStyle = `rgba(0, 0, 0, ${L.alpha})`;
+        g.fillRect(0, 0, px, px);
+    }),
+}));
+function drawStars() {
+    for (const L of STAR_LAYERS) L.fill(ctx, (camera.x * (L.parallax - 1) + drawOffset.x) * view.zoom, (camera.y * (L.parallax - 1) + drawOffset.y) * view.zoom);
+}
+// 星雲：三團大光暈，跟著鏡頭慢慢動。先合成一張低解析度的圖（底色＋三團，星雲本來就是糊的），每格貼一次：
+// 原本每格三張各蓋滿整個畫面的大圖半透明混色。大小看 CONFIG.arena.radius，第一次畫的時候才建
+const NEBULA_PARALLAX = 0.35, NEBULA_RES = 0.25;
+let nebulaExt = 0, getNebulaOnce = null;
+function getNebula() {
+    if (!getNebulaOnce) {
+        const R = CONFIG.arena.radius;
+        for (const [, nx, ny, size] of NEBULAS) nebulaExt = Math.max(nebulaExt, (Math.max(Math.abs(nx), Math.abs(ny)) + size) * R);
+        // 光暈那幾張先建好：貼圖重畫時照建立的先後順序，它們得比合成的這張先畫好
+        const glows = NEBULAS.map(([color]) => getGlowSprite(color)), ext = nebulaExt, px = Math.ceil(ext * 2 * NEBULA_RES);
+        getNebulaOnce = spriteOnce(px, px, g => {
+            g.fillStyle = SPACE_COLOR;
+            g.fillRect(0, 0, px, px);
+            g.scale(NEBULA_RES, NEBULA_RES);
+            g.translate(ext, ext);
+            NEBULAS.forEach(([, nx, ny, size, alpha], i) => {
+                const s = R * 2 * size;
+                g.globalAlpha = alpha;
+                g.drawImage(glows[i], nx * R - s / 2, ny * R - s / 2, s, s);
+            });
+        });
+    }
+    return getNebulaOnce();
+}
+// 平台的檯面：平常的石板地壓一層冷紫色（顏色先畫進圖塊）。地板的大小在 render.js（比這裡晚載入），第一次畫的時候才建
+const ARENA_TINT = 'rgba(70, 52, 140, 0.26)';
+let fillArenaFloor = null;
 function edgePath(d, r, dy) {
     ctx.beginPath();
     for (let i = 0; i <= JAG_N; i++) {
@@ -253,14 +286,9 @@ export function drawArenaGround() {
     const A = CONFIG.arena, M = CULL_MARGIN;
     ctx.fillStyle = SPACE_COLOR;
     ctx.fillRect(camera.x - M, camera.y - M, view.w + M * 2, view.h + M * 2);
-    for (const [color, nx, ny, size, alpha] of NEBULAS) {
-        const g = A.radius * 2 * size, par = 0.35;
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(getGlowSprite(color), d.cx + nx * A.radius + (camera.x - d.cx) * par - g / 2, d.cy + ny * A.radius + (camera.y - d.cy) * par - g / 2, g, g);
-    }
-    ctx.globalAlpha = 1;
-    starLayer(0.75, 1, 0.8);
-    starLayer(0.5, 1.7, 1);
+    const neb = getNebula(), ext = nebulaExt;
+    ctx.drawImage(neb, d.cx + (camera.x - d.cx) * NEBULA_PARALLAX - ext, d.cy + (camera.y - d.cy) * NEBULA_PARALLAX - ext, ext * 2, ext * 2);
+    drawStars();
     for (const c of d.chunks) drawChunk(d, c);
     if (d.r <= 0.5) return true;
     // 岩台的側面：同一個輪廓往下疊幾層，越下面越暗
@@ -271,19 +299,25 @@ export function drawArenaGround() {
         edgePath(d, d.r * (1 - 0.1 * k), depth * k);
         ctx.fill();
     }
-    // 檯面：平常的石板地，壓一層冷紫色；邊緣一圈暗下去
+    // 檯面：石板地（冷紫色畫在圖塊裡，見 ARENA_TINT）
     ctx.save();
     edgePath(d, d.r, 0);
     ctx.clip();
-    ctx.fillStyle = getGroundPattern();
-    ctx.fillRect(d.cx - d.r - JAG_MAX, d.cy - d.r - JAG_MAX, (d.r + JAG_MAX) * 2, (d.r + JAG_MAX) * 2);
-    ctx.fillStyle = 'rgba(70, 52, 140, 0.26)';
-    ctx.fillRect(d.cx - d.r - JAG_MAX, d.cy - d.r - JAG_MAX, (d.r + JAG_MAX) * 2, (d.r + JAG_MAX) * 2);
-    const shade = ctx.createRadialGradient(d.cx, d.cy, d.r * 0.7, d.cx, d.cy, d.r + JAG_MAX);
+    fillArenaFloor ||= screenTiler(GROUND_TILE_UNITS, (g, px) => {
+        paintGroundTile(g, px);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = ARENA_TINT;
+        g.fillRect(0, 0, px, px);
+    });
+    fillArenaFloor(ctx, (drawOffset.x - camera.x) * view.zoom, (drawOffset.y - camera.y) * view.zoom);
+    // 邊緣一圈暗下去：漸層從 0.7 倍半徑才開始，只描那一圈（裡面本來就全透明，不用整塊塗）
+    const shadeIn = d.r * 0.7, shadeOut = d.r + JAG_MAX;
+    const shade = ctx.createRadialGradient(d.cx, d.cy, shadeIn, d.cx, d.cy, shadeOut);
     shade.addColorStop(0, 'rgba(8, 4, 20, 0)');
     shade.addColorStop(1, 'rgba(8, 4, 20, 0.4)');
-    ctx.fillStyle = shade;
-    ctx.fillRect(d.cx - d.r - JAG_MAX, d.cy - d.r - JAG_MAX, (d.r + JAG_MAX) * 2, (d.r + JAG_MAX) * 2);
+    ctx.strokeStyle = shade;
+    ctx.lineWidth = shadeOut - shadeIn;
+    ctx.beginPath(); ctx.arc(d.cx, d.cy, (shadeIn + shadeOut) / 2, 0, Math.PI * 2); ctx.stroke();
     // 快塌的那一圈：接下來 warnTime 秒會掉下去的範圍，裂痕從邊緣往內爬、紅光脈動（要躲的東西才用紅）
     const inner = radiusAt(d.t + A.warnTime);
     if (!d.result && inner < d.r - 1) {
