@@ -337,6 +337,9 @@ function settleSegment() {
     if (gameState.currentWave >= ACHV_SPEED_WAVE && worldTime - gameState.waveStartAt <= ACHV_SPEED_SECONDS) run.flags.speedClear = true;
     if (gameState.currentWave >= ACHV_BOSS_CHALLENGE_WAVE && isStageEnd(gameState.currentWave) && !run.flags.waveHit) run.flags.bossNoHit = true;
     if (classDef().onWaveEnd) classDef().onWaveEnd();
+    // 稀有祝福「魂潮」：每一段結束（畫面上的波數 % 跳一次）地上的經驗全部飛過來。
+    // 掛在大波結束的話一局只有 5 次、而且都在首領打完之後，拿了好幾分鐘看不到它發生
+    if (rareLv('soul') >= 1) for (const o of gameState.orbs) o.attracted = true;
     checkAchievements();
     queueDraftIfDue();
     settleRelicsAtWaveEnd();
@@ -355,8 +358,6 @@ export function checkWaveEndCondition() {
         gameState.betweenWaves = true;
         gameState.timeToNextWave = CONFIG.wave.betweenTime;
         gameState.waveEvent = null;
-        // 稀有祝福「魂潮」：打完一大波，地上的經驗全部飛過來
-        if (rareLv('soul') >= 1) for (const o of gameState.orbs) o.attracted = true;
         // 下一大波一開始就有新威脅：在開戰前這段倒數介紹，開戰時橫幅剛好收掉。等開戰才講的話，怪已經衝過來了橫幅還擋在畫面中間
         const next = getNewcomer(gameState.currentWave + 1);
         if (next) showBanner({ text: next.name, sub: `新威脅 · ${next.hint}`, color: next.color, life: CONFIG.wave.betweenTime, icon: next.icon, look: next.look, hold: true });
