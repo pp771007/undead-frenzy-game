@@ -207,6 +207,8 @@ await page.evaluate(() => {
         const BOT_QI_HOLD = 1.6, BOT_QI_STEP = 0.2, BOT_LIGHT_R = 55, BOT_QI_REACH = 180, BOT_LIGHT_HUNT = 320;
         // 走到離祭壇／寶棺／靈泉中心這麼近就站定（圈的半徑 RELIC_RADIUS 是 42）
         const BOT_RELIC_STAND = 24;
+        // 靈泉是補血的：血量低於這個比例才去（滿血站上去泉水用不完，會一直站著）
+        const BOT_SPRING_HP = 0.6;
         // 首領場地：離邊緣多近就開始往中央走
         const BOT_ARENA_MARGIN = 70;
         // 戰士也照主修流派打：盾牆迎到 BOT_WALL_HOLD 就站定（龜甲陣、盾兵擋在前面）、長槍一路推進到 BOT_SPEAR_HOLD、
@@ -425,6 +427,8 @@ await page.evaluate(() => {
                         if (Math.abs(off) * d < BOT_BOLT_W) { const s = off >= 0 ? 1 : -1; hx += -ty / d * s * 3; hy += tx / d * s * 3; }
                     }
                     for (const bo of gameState.enemyBolts) { if (!noticed(bo)) continue; const tx = p.pos.x - bo.pos.x, ty = p.pos.y - bo.pos.y, along = tx * bo.dir.x + ty * bo.dir.y; if (along < 0) continue; const perp = tx * -bo.dir.y + ty * bo.dir.x; if (Math.abs(perp) < BOT_BOLT_W && along < 200) { const s = perp >= 0 ? 1 : -1; hx += -bo.dir.y * s * 3; hy += bo.dir.x * s * 3; } }
+                    // 閃避（預警、首領招式、子彈）算完的方向：去遺跡只讓給閃避，不讓給各派的走法
+                    const dodgeX = hx, dodgeY = hy;
                     if (crowded && Math.hypot(hx, hy) < 0.1) {
                         const near = [];
                         for (const m of gameState.monsters) { if (!m.isAlive || m.stealthed) continue; const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y); if (d < KITE_R) near.push({ m, d, w: m instanceof BossMonster ? BOSS_W : 1 }); }
@@ -694,7 +698,6 @@ await page.evaluate(() => {
                     // 身邊清乾淨了才去打站在遠處射人的怪（血瞳、吐毒怪），走到魂彈搆得到為止。
                     // 只在貼身時才退的話，四面的推力互相抵消、被包圍時站著不動；不主動去打遠程怪的話，
                     // 沒有大軍的打法（只走法師、新星）會被牠們一直射到死
-                    let necroBusy = false;
                     if (runClass() === 'necro' && !gameState.betweenWaves && Math.hypot(hx, hy) < 0.1) {
                         // 有近戰怪就邊退邊繞（kiteDir）。身邊沒有近戰怪時，先去撿 ORB_SEEK_R 內最划算的一堆（附近 ORB_CLUSTER 內的總經驗 ÷ 距離），
                         // 再去追遠程怪；遠程怪就在 RANGED_NEAR 內的話先打牠
@@ -715,18 +718,15 @@ await page.evaluate(() => {
                         }
                         if (melee.length) {
                             // 每個方向的危險度：朝著哪隻近戰怪走、離牠多近；再偏好沿著上一次的方向，才會繞成弧線而不是左右抖
-                            [hx, hy] = kiteDir(melee, hugPull); necroBusy = true;
+                            [hx, hy] = kiteDir(melee, hugPull);
                             const pile = safePile(melee);
                             if (pile) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
-                        } else if (hugPull) { hx = hugPull.x; hy = hugPull.y; necroBusy = true; }
-                        else if (hugBoss) necroBusy = true;
-                        else {
+                        } else if (hugPull) { hx = hugPull.x; hy = hugPull.y; }
+                        else if (!hugBoss) {
                             const pile = bestPile();
                             const rangedFirst = ranged && rd < RANGED_NEAR && rd > mageBoltRange() * 0.85;
-                            // 有遺跡在等的話讓給下面去拿遺跡（遺跡會消散，經驗不會）
-                            const relicWaiting = gameState.relics.some(x => !x.done && noticed(x));
-                            if (pile && !rangedFirst && !relicWaiting) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; necroBusy = true; }
-                            else if (ranged && rd > mageBoltRange() * 0.85) { hx = ranged.pos.x - p.pos.x; hy = ranged.pos.y - p.pos.y; necroBusy = true; }
+                            if (pile && !rangedFirst) { hx = pile.pos.x - p.pos.x; hy = pile.pos.y - p.pos.y; }
+                            else if (ranged && rd > mageBoltRange() * 0.85) { hx = ranged.pos.x - p.pos.x; hy = ranged.pos.y - p.pos.y; }
                         }
                     }
                     // 吸血鬼不去聖水（靈泉會燙）；亡靈法師身邊有近戰怪時先打完再去
@@ -737,13 +737,14 @@ await page.evaluate(() => {
                     // 一路直直走去遺跡的話十幾秒一箭沒射，怪從十幾隻圍到八十隻（量過：倒下前 10～15 秒手上都是 0 支）
                     if (rogueMain === 'sleevebow') { const ld = rogueState().loaded; if (B.sleevePrev > 0 && ld === 0) B.sleeveShotAt = B.t; B.sleevePrev = ld; }
                     const sleeveBusy = rogueMain === 'sleevebow' && !gameState.betweenWaves && B.t - (B.sleeveShotAt ?? -9) > BOT_SLEEVE_STRIDE && monsterGrid.anyWithin(p.pos, sleeveRange());
-                    // 氣功決定站著蓄氣（hold）時不去搶遺跡：走去的路上和在圈心擠的每一格都把氣打斷，怪海裡一道波都放不出來
-                    // （死法探針：輸的局倒下前 8 秒在「走去靈泉／在泉心挪」和閃躲之間來回，蓄氣一直 0，身邊的怪 3 → 26 隻；
-                    // 靈泉給武僧的是入定回血加倍，入定要身邊沒怪，怪海裡根本用不到）
-                    const qiBusy = hold && monkMain === 'qigong';
-                    const relic = Math.hypot(hx, hy) < 0.1 && !necroBusy && !sleeveBusy && !qiBusy && gameState.relics.filter(x => !x.done && noticed(x) && !(runClass() === 'vampire' && x.kind === 'spring')).sort((a, b) => relicRank(a) - relicRank(b))[0];
+                    // 真人看到遺跡就去讀完（寶棺是一張祝福）：去遺跡蓋過各派的走法（繞圈、風箏、鑽怪堆、守林地），只讓給閃避。
+                    // 只在「各派都沒有要走」的空檔才去的話，一直在走的派一局讀 0～0.3 座寶棺、站著的派（蝙蝠、盾牆、袖箭）讀 7～10 座，
+                    // 一局差將近十張卡，量到的「一派拿滿 30 張」其實是機器人沒去讀遺跡。
+                    // 靈泉只在殘血時去（滿血泉水用不完）；吸血鬼不去（聖水會燙）
+                    const relic = Math.hypot(dodgeX, dodgeY) < 0.1 && !sleeveBusy && gameState.relics.filter(x => !x.done && noticed(x)
+                        && !(x.kind === 'spring' && (runClass() === 'vampire' || p.currentHealth >= p.maxHealth * BOT_SPRING_HP))).sort((a, b) => relicRank(a) - relicRank(b))[0];
                     // 走進圈裡就站定等它啟動：一直往正中心擠的話，每格都算「在走」，武僧蓄不了氣、入定不了（量過：專心氣功受的傷大半是這樣挨的）
-                    if (relic) { const dx = relic.x - p.pos.x, dy = relic.y - p.pos.y; if (Math.hypot(dx, dy) > BOT_RELIC_STAND) { hx = dx; hy = dy; } else hold = true; }
+                    if (relic) { const dx = relic.x - p.pos.x, dy = relic.y - p.pos.y; if (Math.hypot(dx, dy) > BOT_RELIC_STAND) { hx = dx; hy = dy; } else { hx = 0; hy = 0; hold = true; } }
                     else if (BOT_ORBIT[runClass()] && !hold && !gameState.betweenWaves && fight > 0 && Math.hypot(hx, hy) < 0.1) {
                         // 繞著一個定點轉：切線方向＋把半徑拉回 BOT_ORBIT_R；被別的事拉走太遠就換個中心
                         if (!B.orbit || Math.hypot(p.pos.x - B.orbit.x, p.pos.y - B.orbit.y) > BOT_ORBIT_RESET) B.orbit = { x: p.pos.x - BOT_ORBIT_R, y: p.pos.y };
