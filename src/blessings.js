@@ -68,6 +68,25 @@ export const POSSESS_TIME = 6, POSSESS_REACH = 1.2;
 export const NOVA_CHAIN_PER_KILL = 0.5;
 // 雙流派「怨骨」：骷髏身上的小光環是怨靈光環的幾成大、多久跳一次；「哀魂新星」傷害是新星的幾成
 export const GRUDGE_BONES = { reach: 0.45, tick: 1 }, WAILING_NOVA_SHARE = 0.4;
+// 傳說「反骨」（骷髏）：骷髏被打中時回砍一刀（照常砍的那一刀：擲骨、骨槍、橫掃、斬首都算）。
+// 打牠的是有身體的怪就砍牠；首領的範圍招、地上的陷阱沒有「誰」，就砍 slack 內最近的那隻。回砍不動自己的攻擊冷卻
+export const BONE_RIPOSTE = { slack: 24 };
+// 傳說「天眼」（眼魔）：每 every 秒天上睜開巨眼（open 秒睜開），每隻眼魔正盯著的怪各挨一道光柱（眼魔一發的 mult 倍、算眼魔打中），
+// 光柱一道接一道落下（間隔 stagger 秒），巨眼再看 linger 秒才閉上
+export const SKY_EYE = { every: 12, open: 0.6, stagger: 0.08, linger: 0.7, mult: 4 };
+// 傳說「凌空魔眼」（眼魔）：眼魔飄高 lift（上下飄 bob），怪打不到、也不用再退
+export const EYE_ALOFT = { lift: 34, bob: 3, bobSpeed: 2.2 };
+// 傳說「冥息」（怨靈）：每隻怨靈每 every 秒朝 reach 內最近的怪吐一口冥息（左右各 half 弧度的扇形），扣怨靈爆炸的 share
+export const WRAITH_BREATH = { every: 2, reach: 130, half: 0.45, share: 0.6 };
+// 傳說「殉魂」（怨靈）：每 every 秒，光環裡怪最多的那隻怨靈亮起來（fuse 秒），自爆，原地馬上再召一隻
+export const WRAITH_MARTYR = { every: 10, fuse: 0.6 };
+// 傳說「作祟」（怨靈）：一隻怨靈纏著畫面上最強的怪（血量上限最高的），飄在牠頭上（身高的 lift 成），追過去的速度 speed；每 pick 秒重挑一次
+export const WRAITH_HAUNT = { speed: 260, lift: 0.45, pick: 0.5 };
+// 傳說「魂環」（死靈術）：站著不動時，每輪魂彈改成繞著法師轉（最多 max 顆、半徑 orbit、每秒 spin 弧度），碰到怪（touch 內）就打下去；
+// 一走動全部射出去。繞滿了就照常射
+export const SOUL_ORBIT = { max: 12, orbit: 44, spin: 2.6, touch: 12 };
+// 傳說「骨刺甲」（死靈術）：法師被打中時，身邊爆出 spikes 根骨刺（半徑 radius 內的怪挨魂彈的 mult 倍）；骨刺 out 秒後收回去，收回去之前不會再爆
+export const BONE_MAIL = { radius: 70, mult: 3, out: 0.6, spikes: 12 };
 // 破土（骷髏）：骷髏改從主角身邊 reach 內最近的怪腳下鑽出來（沒怪就照舊站在主角身邊），鑽出來那一下震傷一圈（那隻骷髏一刀的 mult 倍）；
 // 升級只加範圍：打首領時一隻骷髏震一下的傷害不跟著張數長（第 4 條）
 export const BONE_RISE = { reach: 220, mult: 3, radius: 34, radiusPer: 8 };
@@ -234,6 +253,24 @@ export const BLESSINGS = {
     possession: { school: 'wraith', name: '怨靈附身', legendary: true, max: 1, per: POSSESS_TIME, desc: b => `怨靈爆炸時附身身邊最強的一隻怪，牠替你打 ${b.per} 秒` },
     // 噬魂：死靈術的破格 —— 魂彈打中就回血，沒有大軍的法師也能站在怪堆裡打
     soulLeech: { school: 'mage', name: '噬魂', legendary: true, max: 1, per: SOUL_LEECH_HP, desc: b => `魂彈每打中一隻怪，法師回 ${pct(b.per)} 血` },
+    // 反骨：骷髏挨打不再只是掉血 —— 被圍得越緊、砍回去越多，舉盾、斬首、骨槍跟著多出來；打首領時被首領掃到的那幾隻各回一刀
+    boneRiposte: { school: 'skel', name: '反骨', legendary: true, max: 1, per: 1, desc: () => '骷髏被打中時，立刻回砍一刀' },
+    // 第三隻眼：法師自己變成一隻眼魔 —— 眼魔流派的每張卡（分裂凝視、灼視、觸手、死光…）法師也吃得到，站在哪裡都有一隻眼在射
+    thirdEye: { school: 'eye', name: '第三隻眼', legendary: true, max: 1, per: 1, desc: () => '法師額頭睜開一隻眼，跟眼魔一起射' },
+    // 天眼：每隻眼魔盯著的那隻怪各挨一道光柱（算眼魔打中：灼視、寄生眼、邪淚、觸手都跟著來）；首領被所有眼魔盯著時一次挨好幾道
+    skyEye: { school: 'eye', name: '天眼', legendary: true, max: 1, per: SKY_EYE.every, desc: b => `每${secText(b.per)}天上睜開巨眼，往眼魔盯著的怪落下光柱` },
+    // 凌空魔眼：眼魔最大的弱點是怪一貼近就退、不射 —— 飄上高空之後怪打不到、也不用退，被圍住時照樣一直射
+    eyeAloft: { school: 'eye', name: '凌空魔眼', legendary: true, max: 1, per: 1, desc: () => '眼魔飄上高空，怪打不到牠們，也不用再退' },
+    // 冥息：怨靈本來不攻擊（只靠光環和陣亡爆炸），拿了之後每隻都會吐寒氣
+    wraithBreath: { school: 'wraith', name: '冥息', legendary: true, max: 1, per: WRAITH_BREATH.every, desc: b => `怨靈每${secText(b.per)}朝最近的怪吐一口冥息` },
+    // 殉魂：怨靈很少死（量過：爆炸只佔怨靈流派火力 0～1%），這張讓爆炸變成固定會來的大招，怨靈附身、殘魂也跟著觸發
+    wraithMartyr: { school: 'wraith', name: '殉魂', legendary: true, max: 1, per: WRAITH_MARTYR.every, desc: b => `每${secText(b.per)}，怪最多的那隻怨靈自爆，馬上再召回來` },
+    // 作祟：光環從「罩住大軍」變成「黏在最強的那隻身上」—— 首領走到哪光環跟到哪，寒冥光環的霜一直疊在牠身上
+    wraithHaunt: { school: 'wraith', name: '作祟', legendary: true, max: 1, per: 1, desc: () => '一隻怨靈纏上畫面上最強的怪，光環跟著牠走' },
+    // 魂環：站著蓄、走動放 —— 進場前先繞滿一圈，被圍住時繞著的魂彈撞到貼身的怪就打下去
+    soulOrbit: { school: 'mage', name: '魂環', legendary: true, max: 1, per: SOUL_ORBIT.max, desc: b => `站著不動時魂彈繞著你轉，最多 ${b.per} 顆；一走動全部射出去` },
+    // 骨刺甲：沒有大軍替你擋的法師，被貼身打的那一下就是反擊
+    boneMail: { school: 'mage', name: '骨刺甲', legendary: true, max: 1, per: 1, desc: () => '你被打中時，身上爆出一圈骨刺' },
     // 大軍無疆：只有亡靈法師的三種兵吃得到（only），其他職業的卡池不放
     armyBoundless: { school: ARMY_SCHOOL, only: 'necro', name: '大軍無疆', legendary: true, max: 1, per: ARMY_BOUNDLESS_MULT, desc: b => `所有兵種的數量上限${timesText(b.per)}` },
     // ---- 雙流派傳說 ----
@@ -376,7 +413,7 @@ export const SCHOOL_KINDS = 7, SCHOOL_SLOTS = 42;
 // 照首領的抽法模擬，一個職業能抽的傳說 8 張時兩局拿到的 4 張重疊約 31%，16 張時約 16%。所以一派 4 張、一個職業 16 張。
 // 還沒補完的職業列在 LEGEND_PENDING（補完一個拿掉一個，全部補完連這個清單一起拿掉）
 export const SCHOOL_LEGENDS = 4;
-const LEGEND_PENDING = ['necro', 'warrior', 'druid', 'vampire', 'rogue', 'monk'];
+const LEGEND_PENDING = ['warrior', 'druid', 'vampire', 'rogue', 'monk'];
 export function checkSchoolSlots() {
     for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);
     for (const cls in CLASSES) {

@@ -2442,6 +2442,86 @@ Object.assign(ICON_BODIES, {
     hawkFlock: `<g transform="translate(13 20) scale(0.52)">${hawkDiveL()}</g><g transform="translate(51 20) scale(0.52)">${hawkDiveL()}</g>`
         + `<g transform="translate(32 34) scale(0.95)">${hawkDiveL()}</g>`,
 });
+// 亡靈法師的小配件：骨刃（從 (x1,y1) 的骨柄指向 (x2,y2) 的刃尖）、魂火骷髏（魂彈的樣子）、怨靈（青灰的鬼，眼睛發青光）、法師的兜帽頭
+function boneBlade(x1, y1, x2, y2, w = 7) {
+    const d = degOf(x1, y1, x2, y2), L = lenOf(x1, y1, x2, y2);
+    return placeAt(x1, y1, d, `<path d="M10 ${-w} L${L - 14} ${-w * 0.8} L${L} 0 L${L - 14} ${w * 0.8} L10 ${w} Z" fill="#f1ead6" stroke-width="3.2"/>`
+        + `<path d="M12 ${-w * 0.8} L${L - 14} ${-w * 0.62} L${L - 4} ${-w * 0.15}" stroke="#fffdf5" stroke-width="2"/>`
+        + `<path d="M12 ${w * 0.45} L${L - 16} ${w * 0.35}" stroke="#c9b78f" stroke-width="2"/>`
+        + `<circle cx="3" cy="${-w * 0.7}" r="${w * 0.75}" fill="#f1ead6" stroke-width="2.6"/><circle cx="3" cy="${w * 0.7}" r="${w * 0.75}" fill="#f1ead6" stroke-width="2.6"/>`
+        + `<path d="M10 ${-w * 1.6} L10 ${w * 1.6}" stroke-width="8"/><path d="M10 ${-w * 1.6} L10 ${w * 1.6}" stroke="#c9b78f" stroke-width="3.5"/>`);
+}
+// 地裡刺出的骨刺（從根部 (x1,y1) 尖到 (x2,y2)）：根部一顆骨節，往尖端收細
+function boneSpikeAt(x1, y1, x2, y2, w = 5) {
+    const d = degOf(x1, y1, x2, y2), L = lenOf(x1, y1, x2, y2);
+    return placeAt(x1, y1, d, `<path d="M3 ${-w} Q${L * 0.5} ${-w * 0.8} ${L} 0 Q${L * 0.5} ${w * 0.8} 3 ${w} Z" fill="#f1ead6" stroke-width="2.8"/>`
+        + `<path d="M5 ${-w * 0.5} Q${L * 0.45} ${-w * 0.45} ${L * 0.8} ${-w * 0.12}" stroke="#fffdf5" stroke-width="1.6"/>`
+        + `<circle cx="2" cy="${-w * 0.6}" r="${w * 0.65}" fill="#f1ead6" stroke-width="2.4"/><circle cx="2" cy="${w * 0.6}" r="${w * 0.65}" fill="#f1ead6" stroke-width="2.4"/>`);
+}
+function soulSkullAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><circle cx="0" cy="0" r="12" fill="#7ff0f0" fill-opacity="0.45" stroke="none"/>`
+        + `<path d="M-8 3 C-10 -6 -5 -10 0 -10 C5 -10 10 -6 8 3 L8 6 L4 7 L4 10 L-4 10 L-4 7 L-8 6 Z" fill="#e0ffff" stroke-width="${(2.6 / s).toFixed(1)}"/>`
+        + `<ellipse cx="-3.5" cy="-1" rx="2.6" ry="3.2" fill="#00838f" stroke="none"/><ellipse cx="3.5" cy="-1" rx="2.6" ry="3.2" fill="#00838f" stroke="none"/></g>`;
+}
+function wraithAt(x, y, s, fill = '#80cbc4') {
+    return `<g transform="translate(${(x - 32 * s).toFixed(1)} ${(y - 30 * s).toFixed(1)}) scale(${s})"><path d="${GHOST_PATH}" fill="${fill}" stroke-width="${(3 / s).toFixed(1)}"/>`
+        + `<ellipse cx="26" cy="27" rx="3.5" ry="4.5" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="38" cy="27" rx="3.5" ry="4.5" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<circle cx="26" cy="26" r="1.4" fill="#e0f7fa" stroke="none"/><circle cx="38" cy="26" r="1.4" fill="#e0f7fa" stroke="none"/></g>`;
+}
+function mageHoodAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-14 16 L-12 -2 C-12 -14 -6 -19 0 -19 C6 -19 12 -14 12 -2 L14 16 Z" fill="#5e4a86" stroke-width="${(3 / s).toFixed(1)}"/>`
+        + `<path d="M-7 4 C-7 -6 7 -6 7 4 L6 10 L-6 10 Z" fill="#2a2140" stroke="none"/>`
+        + `<circle cx="-3" cy="4" r="1.5" fill="#7ff0f0" stroke="none"/><circle cx="3" cy="4" r="1.5" fill="#7ff0f0" stroke="none"/></g>`;
+}
+// 眼魔的眼球（米白眼白、青綠虹膜，同分裂凝視）
+function eyeballAt(x, y, r) {
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="#f1ead6" stroke-width="3"/><circle cx="${x + r * 0.15}" cy="${y + r * 0.1}" r="${r * 0.48}" fill="#26a69a" stroke-width="2.5"/>`
+        + `<circle cx="${x + r * 0.15}" cy="${y + r * 0.1}" r="${r * 0.2}" fill="${ICON_OUTLINE}" stroke="none"/>${shine(x - r * 0.4, y - r * 0.45, r * 0.22, r * 0.14)}`;
+}
+Object.assign(ICON_BODIES, {
+    // 反骨：骨刃從右下往左上回砍，砍中左上一隻怪伸來的爪子，交鋒處迸出金色火花，刃後拖著一道回砍的弧
+    boneRiposte: duoStroke('M54 12 C61 26 58 40 46 52', '#fff8e1', 3.5) + `<path d="M40 48 L44 57 L51 50 Z" fill="#fff8e1" stroke-width="2.4"/>`
+        + foe(17, 17, 0.55) + duoStroke('M22 26 L32 32 M26 22 L36 27', '#b39ddb', 3)
+        + boneBlade(56, 58, 22, 22)
+        + `<path d="${starPath(32, 30, 15, 5, 4)}" fill="#ffd54f" stroke-width="2.6"/><path d="${starPath(32, 30, 8, 2.5, 4)}" fill="#fffde7" stroke="none" transform="rotate(45 32 30)"/>`,
+    // 第三隻眼：法師的兜帽臉，額頭豎著睜開一隻金色的眼，往外放光
+    thirdEye: mageHoodAt(32, 38, 1.45)
+        + [[-50, 10], [-90, 12], [-130, 10]].map(([a, l]) => { const r = a * Math.PI / 180, x1 = 32 + Math.cos(r) * 13, y1 = 22 + Math.sin(r) * 13; return duoStroke(`M${x1.toFixed(1)} ${y1.toFixed(1)} L${(x1 + Math.cos(r) * l).toFixed(1)} ${(y1 + Math.sin(r) * l).toFixed(1)}`, '#ffd54f', 2.6); }).join('')
+        + `<path d="M32 13 C38 18 38 26 32 31 C26 26 26 18 32 13 Z" fill="#fff8e1" stroke-width="2.6"/><circle cx="32" cy="22" r="4.2" fill="#ffb300" stroke-width="2"/>`
+        + `<ellipse cx="32" cy="22" rx="1.3" ry="3.6" fill="${ICON_OUTLINE}" stroke="none"/>${shine(30.5, 19.5, 1.3, 1)}`,
+    // 天眼：上方一團深紫的暗雲裡睜開金色巨眼，三道金色光柱直直落到地上的怪身上
+    skyEye: [[14, 50], [32, 56], [50, 50]].map(([x, y]) => `<path d="M${x - 4} 18 L${x + 4} 18 L${x + 3} ${y} L${x - 3} ${y} Z" fill="#ffd54f" stroke-width="2.4"/><path d="M${x} 20 L${x} ${y - 2}" stroke="#fff8e1" stroke-width="2"/>`
+        + `<ellipse cx="${x}" cy="${y}" rx="8" ry="3" fill="none" stroke="#ffd54f" stroke-width="2.4"/>`).join('')
+        + foe(14, 50, 0.3) + foe(50, 50, 0.3)
+        + `<path d="M4 16 C6 6 18 3 32 3 C46 3 58 6 60 16 C58 24 46 27 32 27 C18 27 6 24 4 16 Z" fill="#3b2a55" stroke-width="3"/>`
+        + `<path d="M12 15 C20 7 44 7 52 15 C44 23 20 23 12 15 Z" fill="#fff8e1" stroke-width="2.6"/><circle cx="32" cy="15" r="6.5" fill="#ffb300" stroke-width="2.2"/>`
+        + `<ellipse cx="32" cy="15" rx="1.8" ry="5.4" fill="${ICON_OUTLINE}" stroke="none"/>${shine(29.5, 12.5, 1.8, 1.2)}`,
+    // 凌空魔眼：眼魔飄在上方，底下一團影子，一隻怪往上揮爪卻搆不到
+    eyeAloft: `<ellipse cx="38" cy="57" rx="14" ry="4" fill="#1b1424" fill-opacity="0.45" stroke="none"/>`
+        + duoStroke('M24 40 L24 30 M20 34 L24 29 L28 34', '#e0f7fa', 2.4) + duoStroke('M52 40 L52 30 M48 34 L52 29 L56 34', '#e0f7fa', 2.4)
+        + eyeballAt(38, 18, 13)
+        + foe(16, 52, 0.42) + duoStroke('M22 40 C26 34 30 33 34 34', '#b39ddb', 2.4),
+    // 冥息：怨靈朝右吐出一口青白的寒氣，寒氣是幾團越飄越大的霧，夾著冰晶
+    wraithBreath: wraithAt(18, 32, 0.55)
+        + [[34, 30, 5], [42, 24, 7], [44, 38, 7], [54, 30, 9]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#b2ebf2" stroke-width="2.4"/>${shine(x - r * 0.35, y - r * 0.35, r * 0.3, r * 0.2)}`).join('')
+        + [[50, 16], [58, 44], [38, 46]].map(([x, y]) => `<path d="M${x} ${y - 5} L${x + 2} ${y} L${x} ${y + 5} L${x - 2} ${y} Z" fill="#e0f7fa" stroke-width="1.6"/>`).join(''),
+    // 殉魂：左邊一隻怨靈炸成青白的星芒，一道箭頭繞到右邊，新的怨靈正從光裡冒出來
+    wraithMartyr: `<path d="${starPath(22, 34, 20, 9, 10)}" fill="#80cbc4" stroke-width="3"/><path d="${starPath(22, 34, 11, 5, 10)}" fill="#e0f7fa" stroke="none"/>`
+        + duoStroke('M26 12 C38 2 54 6 56 20', '#e0f7fa', 3) + `<path d="M50 18 L57 26 L61 17 Z" fill="#e0f7fa" stroke-width="2.2"/>`
+        + `<ellipse cx="48" cy="56" rx="12" ry="4" fill="#80cbc4" fill-opacity="0.6" stroke-width="2"/>` + wraithAt(48, 44, 0.42),
+    // 作祟：一隻大怪頭上趴著怨靈，怨靈的手往下抓住牠，怪腳下一圈青色光環
+    wraithHaunt: `<ellipse cx="30" cy="54" rx="26" ry="8" fill="#80cbc4" fill-opacity="0.55" stroke-width="3"/>`
+        + foe(30, 44, 0.78)
+        + wraithAt(34, 18, 0.48) + duoStroke('M26 24 C22 28 22 32 24 34 M42 24 C46 28 46 32 44 34', '#80cbc4', 2.6),
+    // 魂環：法師站在中間，四顆魂火骷髏沿著一圈虛線繞著轉
+    soulOrbit: `<ellipse cx="32" cy="38" rx="27" ry="13" stroke="#7ff0f0" stroke-width="2.4" stroke-dasharray="4 4"/>`
+        + soulSkullAt(32, 24, 0.62) + mageHoodAt(32, 38, 0.95)
+        + soulSkullAt(6, 38, 0.62) + soulSkullAt(58, 38, 0.62) + soulSkullAt(32, 52, 0.72),
+    // 骨刺甲：法師腳下一圈骨刺往外斜刺出來
+    boneMail: `<ellipse cx="32" cy="34" rx="15" ry="13" fill="#6d4c41" stroke-width="3"/>`
+        + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + Math.PI / 8; return boneSpikeAt(32 + Math.cos(a) * 12, 34 + Math.sin(a) * 11, 32 + Math.cos(a) * 30, 34 + Math.sin(a) * 28); }).join('')
+        + mageHoodAt(32, 32, 0.78),
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）

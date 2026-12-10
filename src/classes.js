@@ -8,7 +8,7 @@ import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
 import { EyeMonster, SkeletonWarrior, Wraith, mageVolleyCount } from './units.js';
-import { Projectile, clearNecroEffects, drawEyeTears, drawLingerAuras, updateNecroEffects, blockWithBoneWard, saveBoneWard, loadBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard, pyreOnKill } from './necro-skills.js';
+import { Projectile, clearNecroEffects, drawEyeTears, drawLingerAuras, updateNecroEffects, blockWithBoneWard, saveBoneWard, loadBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard, pyreOnKill, boneMail, drawSoulOrbit, drawThirdEye, drawAloftShadows } from './necro-skills.js';
 import { BLESSINGS, bl, pct } from './blessings.js';
 import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
@@ -86,9 +86,12 @@ Object.assign(CLASSES, {
         // 卡片下面那一行：死靈術每張卡多一顆魂彈（靈魂連射那張連它自己的一顆）
         schoolGain: (school, id) => school === 'mage' ? { name: '魂彈', measure: '顆', now: mageVolleyCount(), next: mageVolleyCount() + 1 + (id === 'soulVolley' ? BLESSINGS[id].per : 0) } : null,
         blockHeroHit: p => blockWithBoneWard(p),
-        drawHeroUnder: (ctx, p) => { drawBoneWardOrbit(ctx, p); drawBoneWard(ctx, p, false); },
-        drawHeroOver: (ctx, p) => drawBoneWard(ctx, p, true),
-        drawGround: (ctx) => { drawLingerAuras(ctx); drawEyeTears(ctx); drawNovaRange(ctx); },
+        onHeroHurt: () => { if (bl('boneMail')) boneMail(); },
+        // 凌空魔眼：飄在高空的眼魔，怪找目標時看不到
+        targetableSummons: () => bl('eyeAloft') ? gameState.summons.filter(s => !(s instanceof EyeMonster)) : gameState.summons,
+        drawHeroUnder: (ctx, p) => { drawBoneWardOrbit(ctx, p); drawBoneWard(ctx, p, false); drawSoulOrbit(ctx, p, false); },
+        drawHeroOver: (ctx, p) => { drawBoneWard(ctx, p, true); drawSoulOrbit(ctx, p, true); drawThirdEye(ctx, p); },
+        drawGround: (ctx) => { drawLingerAuras(ctx); drawEyeTears(ctx); drawNovaRange(ctx); drawAloftShadows(ctx); },
         drawWorld: (ctx) => drawNecroWorld(ctx),
         // 新星是死靈術的主力，冷卻畫成沿新星範圍圈燒的引信（見 drawNovaRange），不放左上角：眼睛本來就盯著主角
         ultimate: { name: '新星', icon: 'burst', hint: '新星：炸開身邊的怪', use: () => useNova(), onHero: true },
@@ -97,7 +100,7 @@ Object.assign(CLASSES, {
             // 大軍源源不絕：陣亡的兵補得更快（見 summonEvery）。三種兵都吃得到，不會替玩家決定第一種兵挑哪個
             summonRefill: { icon: 'summonRefill', name: '補兵速度', max: 5, per: 0.05, costBase: 30, desc: m => `補兵間隔 -${pct(m.per)}`, total: (m, lv) => `-${pct(m.per * lv)}` },
             // 解鎖傳說（unlock）：最破格的幾張傳說要買了才會出現在卡池。玩越久、一局能湊出的搭配越多，金幣也有長期的用處；
-            // 沒解鎖的也還有九張傳說可抽（見 draft.js 的 blessingInClass）
+            // 沒解鎖的也還有十七張傳說可抽（見 draft.js 的 blessingInClass）
             unlockArmyBoundless: { icon: 'armyBoundless', name: '大軍無疆', unlock: 'armyBoundless', max: 1, per: 1, costBase: 200, desc: () => '傳說「大軍無疆」加入卡池' },
             unlockSoulLeech: { icon: 'soulLeech', name: '噬魂', unlock: 'soulLeech', max: 1, per: 1, costBase: 150, desc: () => '傳說「噬魂」加入卡池' },
             unlockRaiseDead: { icon: 'raiseDead', name: '亡者復甦', unlock: 'raiseDead', max: 1, per: 1, costBase: 150, desc: () => '傳說「亡者復甦」加入卡池' },

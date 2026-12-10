@@ -3,17 +3,17 @@ import { GHOST_PATH } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, leadPoint, normalizeVector } from './util.js';
-import { ctx, drawImageAt, inView, spriteCache, spriteOnce } from './view.js';
+import { camera, ctx, drawImageAt, inView, spriteCache, spriteOnce, view } from './view.js';
 import { monsterGrid, touchesBand } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
 import { BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, eyeBlastReach, novaRingReach } from './skills.js';
 import { DOT_TICK, afflictMonster } from './monsters.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
-import { SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers } from './units.js';
+import { EyeMonster, SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers, launchSoulBolt, mageVolleyCount } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, bl, hasUlt, rareLv } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, bl, hasUlt, rareLv } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -113,12 +113,14 @@ export function updateNecroEffects(dt) {
     updateEyeTears(dt);
     updateLingerAuras(dt);
     updateSoulEchoes(dt);
+    updateNecroLegends(dt);
 }
 // 新的一局：場上留著的東西清掉（職業的 reset）
 export function clearNecroEffects() {
     lingerAuras = [];
     soulEchoes = []; echoWalk = 0; echoLast = null;
     eyeTears = [];
+    clearNecroLegends();
 }
 // ---------- 邪淚（眼魔）：眼魔打中幾發，一顆黃綠的腐蝕淚落在怪腳下，積成一灘冒泡的淚，燙站在裡面的怪 ----------
 // 黃綠不用眼魔的金黃：金黃的水滴跟灼視的火苗分不開
@@ -617,6 +619,7 @@ export function drawNecroWorld(ctx) {
         if (s.wispA !== undefined && bl('wraithWisp')) drawWraithWisps(ctx, s);
     }
     for (const m of gameState.turned) if (m.isAlive && inView(m.pos)) drawPossessed(ctx, m);
+    drawNecroLegends(ctx);
 }
 
 // ---------- 四派的第六種卡：破土（骷髏）、觸手（眼魔）、冥火（怨靈）、墓手（死靈術） ----------
@@ -935,7 +938,7 @@ export function eyeSweep(e, dt) {
         });
     }
 }
-function eyeSweepOrigin(e) { return { x: e.pos.x, y: e.pos.y - e.imageHeight * EYE_SWEEP_EYE_Y }; }
+function eyeSweepOrigin(e) { return { x: e.pos.x, y: e.pos.y - e.imageHeight * EYE_SWEEP_EYE_Y - (e.lift || 0) }; }
 // 視線的樣子：從眼魔的眼睛射出一道金黃的光（深色描邊、中間白芯，根部粗、尾端細），轉過的地方留一片淡淡的扇形殘光，尾端一團光
 const EYE_SWEEP_EYE_Y = 0.08;
 const EYE_SWEEP_FX = { root: 3.6, tail: 1.2, trail: 0.3, glow: '#FFC400', core: '#FFF8E1', trailColor: 'rgba(255, 213, 79, 0.09)', end: 14 };
@@ -1530,5 +1533,520 @@ function drawSoulSkull(g, flipped) {
 function soulBoltBurst(pos) {
     spawnParticles(pos.x, pos.y, SOUL_BOLT_GLOW, SOUL_BURST_SPARKS, 110, 0.35, 2.5);
     if (gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new NovaEffect(pos, SOUL_BURST_RADIUS, SOUL_HIT_COLORS));
+}
+
+// ---------- 每派第四張傳說：反骨（骷髏）、第三隻眼／天眼／凌空魔眼（眼魔）、冥息／殉魂／作祟（怨靈）、魂環／骨刺甲（死靈術） ----------
+let heroEye = null;
+let skyT = SKY_EYE.every, skyCast = null;
+let martyrT = WRAITH_MARTYR.every, martyr = null;
+let hauntPickT = 0, hauntWraith = null;
+let soulOrbs = [], orbSpin = 0;
+let mailT = 0;
+function clearNecroLegends() {
+    heroEye = null; skyT = SKY_EYE.every; skyCast = null; martyrT = WRAITH_MARTYR.every; martyr = null;
+    hauntPickT = 0; hauntWraith = null; soulOrbs = []; orbSpin = 0; mailT = 0;
+}
+function updateNecroLegends(dt) {
+    updateThirdEye(dt);
+    updateSkyEye(dt);
+    updateMartyr(dt);
+    updateHaunt(dt);
+    if (mailT > 0) mailT -= dt;
+}
+function drawNecroLegends(ctx) {
+    drawMartyrFuse(ctx);
+    drawHaunt(ctx);
+    drawSkyEye(ctx);
+}
+
+// 反骨：回砍借用骷髏自己的那一刀（擲骨、骨槍、橫掃、斬首、挑釁照算），砍完把目標和攻擊冷卻還回去
+// 交鋒的地方迸一顆金白的火花（刀光是攻擊本來就有的）：火花在骷髏到怪之間 at 成的地方，先放大到 size 再縮掉
+const RIPOSTE_FX = { time: 0.22, size: 15, at: 0.6, lift: 6, px: 4, grid: 16, light: '#FFFDE7', gold: '#FFD54F' };
+const getRiposteSprite = spriteOnce(RIPOSTE_FX.grid * RIPOSTE_FX.px, RIPOSTE_FX.grid * RIPOSTE_FX.px, g => {
+    const S = RIPOSTE_FX.grid, P = RIPOSTE_FX.px;
+    g.scale(P, P); g.translate(S / 2, S / 2);
+    g.lineJoin = 'round';
+    // 四角星的火花，外圈金、內圈白，再斜疊一顆小的
+    for (const [r, inner, rot, fill] of [[7.5, 2, 0, RIPOSTE_FX.gold], [5, 1.4, Math.PI / 4, RIPOSTE_FX.light]]) {
+        g.beginPath();
+        for (let i = 0; i < 8; i++) {
+            const a = rot + i * Math.PI / 4, rr = i % 2 ? inner : r;
+            g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        g.closePath();
+        g.fillStyle = fill; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+        g.fill(); g.stroke();
+    }
+    g.fillStyle = '#FFFFFF';
+    g.beginPath(); g.arc(0, 0, 1.3, 0, Math.PI * 2); g.fill();
+});
+class RiposteEffect extends TimedEffect {
+    constructor(from, to) {
+        super({ x: from.x + (to.x - from.x) * RIPOSTE_FX.at, y: from.y + (to.y - from.y) * RIPOSTE_FX.at - RIPOSTE_FX.lift }, RIPOSTE_FX.time);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, sz = RIPOSTE_FX.size * Math.sin(Math.PI * Math.min(1, k * 1.2));
+        if (sz <= 0) return;
+        ctx.drawImage(getRiposteSprite(), this.pos.x - sz / 2, this.pos.y - sz / 2, sz, sz);
+    }
+}
+export function boneRiposte(s, source) {
+    const reach = s.attackRange + BONE_RIPOSTE.slack;
+    let t = null;
+    if (source && source.isAlive && source.pos && source !== gameState.player) {
+        const r = reach + (source.radius || 0);
+        if (distanceSq(s.pos, source.pos) <= r * r) t = source;
+    }
+    if (!t) t = monsterGrid.nearest(s.pos, reach);
+    if (!t) return;
+    const cd = s.attackCooldown, prev = s.target;
+    s.target = t;
+    s.facingDirection = t.pos.x >= s.pos.x ? 1 : -1;
+    s.attackTarget();
+    s.attackCooldown = cd;
+    s.target = prev && prev.isAlive ? prev : t;
+    if (inView(t.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RiposteEffect(s.pos, t.pos));
+}
+
+// 第三隻眼：一隻不在大軍裡的眼魔，釘在法師額頭（跟眼魔同等級；分裂凝視、跳彈、爆裂、死光、灼視、觸手…照眼魔那一套）。
+// 畫：額頭一顆金色的豎瞳，瞳孔看著剛射的那隻怪，每 blinkEvery 秒眨一下；位置是圖寬 x、圖高 y 成（往面向那一側），眼睛半寬 w、半高 h
+const THIRD_EYE = { x: 0.03, y: 0.3, w: 5.5, h: 3.2, look: 1.6, blinkEvery: 3.2, blinkTime: 0.14, glow: 18, flashDecay: 4,
+    white: '#FFF8E1', iris: '#FFB300', ring: '#E65100', gold: '#FFD54F' };
+function thirdEyePos(p) { return { x: p.pos.x + p.facingDirection * p.imageWidth * THIRD_EYE.x, y: p.pos.y - p.imageHeight * THIRD_EYE.y }; }
+function updateThirdEye(dt) {
+    const p = gameState.player;
+    if (!bl('thirdEye') || !p || !p.isAlive) return;
+    const lv = gameState.units.EyeMonster.level;
+    if (!heroEye) {
+        heroEye = new EyeMonster(p.pos.x, p.pos.y, lv, p);
+        // 長在法師頭上，凌空魔眼不把它抬高
+        Object.defineProperty(heroEye, 'lift', { value: 0 });
+        heroEye.flash = 0;
+    }
+    if (heroEye.level !== lv) { heroEye.level = lv; heroEye.computeStats(); }
+    const at = thirdEyePos(p);
+    heroEye.pos.x = at.x; heroEye.pos.y = at.y;
+    heroEye.flash = Math.max(0, heroEye.flash - THIRD_EYE.flashDecay * dt);
+    heroEye.attackCooldown -= dt;
+    if (heroEye.attackCooldown > 0) return;
+    const t = monsterGrid.nearest(at, heroEye.attackRange);
+    if (!t) return;
+    heroEye.target = t;
+    heroEye.attackTarget();
+    heroEye.lookAt = { x: t.pos.x, y: t.pos.y };
+    heroEye.flash = 1;
+}
+export function drawThirdEye(ctx, p) {
+    if (!heroEye || !bl('thirdEye')) return;
+    const E = THIRD_EYE, at = thirdEyePos(p);
+    const open = (worldTime % E.blinkEvery) < E.blinkTime ? 0.12 : 1;
+    let lx = 0, ly = 0;
+    if (heroEye.lookAt) { const d = beamTo(at, heroEye.lookAt); lx = d.dx * E.look; ly = d.dy * E.look * 0.5; }
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    if (heroEye.flash > 0) { const gs = E.glow * (0.6 + heroEye.flash * 0.6); ctx.drawImage(getGlowSprite(E.gold), -gs / 2, -gs / 2, gs, gs); }
+    const lid = () => {
+        ctx.beginPath();
+        ctx.moveTo(-E.w, 0);
+        ctx.quadraticCurveTo(0, -E.h * 2 * open, E.w, 0);
+        ctx.quadraticCurveTo(0, E.h * 2 * open, -E.w, 0);
+        ctx.closePath();
+    };
+    lid();
+    ctx.fillStyle = E.white; ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = E.ring; ctx.beginPath(); ctx.arc(lx, ly, E.h * 1.05, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = E.iris; ctx.beginPath(); ctx.arc(lx, ly, E.h * 0.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = SHAPE_OUTLINE; ctx.beginPath(); ctx.ellipse(lx, ly, E.h * 0.22, E.h * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(lx - E.h * 0.35, ly - E.h * 0.35, E.h * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    lid();
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.restore();
+}
+
+// 天眼：天上（畫面上緣 y 成的地方）裂開一道縫、睜開一隻巨眼（半寬 w、半高 h），盯著的怪一隻一隻被光柱打中。
+// 光柱從畫面頂端直直落到怪腳下：落下前 aim 秒先亮一條細線，打中後 beamTime 秒內變細淡掉，腳下一圈光往外擴到 ring
+const SKY_EYE_FX = { y: 0.12, w: 64, h: 22, rift: 1.45, aim: 0.25, beamTime: 0.35, beam: 15, core: 5, ring: 26, close: 0.3, look: 10,
+    gold: '#FFD54F', light: '#FFF8E1', deep: '#FF8F00', ring2: '#E65100', rift0: 'rgba(40, 20, 64, 0.85)', rift1: 'rgba(40, 20, 64, 0)', sparks: 10 };
+function skyEyeStrike(e) {
+    const t = e.target && e.target.isAlive ? e.target : monsterGrid.nearest(e.pos, e.attackRange);
+    return t ? { m: t, eye: e, dmg: Math.round(e.attack * SKY_EYE.mult), x: t.pos.x, y: t.pos.y, hit: false, at: 0 } : null;
+}
+function updateSkyEye(dt) {
+    if (!bl('skyEye')) return;
+    skyT -= dt;
+    if (skyCast) {
+        skyCast.age += dt;
+        for (const st of skyCast.strikes) {
+            if (st.hit) continue;
+            if (st.m.isAlive) { st.x = st.m.pos.x; st.y = st.m.pos.y; }
+            if (skyCast.age < st.at) continue;
+            st.hit = true;
+            if (st.m.isAlive) { st.m.takeDamage(st.dmg); st.eye.onHit(st.m); }
+            if (inView(st)) spawnParticles(st.x, st.y, SKY_EYE_FX.gold, SKY_EYE_FX.sparks, 130, 0.4, 3);
+        }
+        if (skyCast.age >= skyCast.end) skyCast = null;
+        return;
+    }
+    if (skyT > 0) return;
+    // 每隻眼魔正盯著的那隻（沒盯著就射程內最近的）各一道；第三隻眼也算一隻眼魔
+    const strikes = [];
+    for (const s of gameState.summons) if (s.isAlive && s instanceof EyeMonster) { const st = skyEyeStrike(s); if (st) strikes.push(st); }
+    if (heroEye && bl('thirdEye')) { const st = skyEyeStrike(heroEye); if (st) strikes.push(st); }
+    if (!strikes.length) return;
+    skyT = SKY_EYE.every;
+    strikes.forEach((st, i) => { st.at = SKY_EYE.open + i * SKY_EYE.stagger; });
+    skyCast = { age: 0, strikes, end: SKY_EYE.open + strikes.length * SKY_EYE.stagger + SKY_EYE.linger };
+    Sfx.play('mark');
+}
+function drawSkyEye(ctx) {
+    if (!skyCast) return;
+    const F = SKY_EYE_FX, c = skyCast, ex = camera.x + view.w / 2, ey = camera.y + view.h * F.y;
+    const lid = Math.max(0, Math.min(1, c.age / SKY_EYE.open, (c.end - c.age) / F.close));
+    // 光柱（畫在巨眼底下：巨眼蓋住光柱的頂端，看起來是從眼睛裡落下來的）
+    for (const st of c.strikes) {
+        const t = c.age - st.at;
+        if (t < -F.aim || t > F.beamTime) continue;
+        const top = camera.y - 10;
+        if (t < 0) {
+            ctx.strokeStyle = F.gold; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.6;
+            ctx.beginPath(); ctx.moveTo(st.x, top); ctx.lineTo(st.x, st.y); ctx.stroke();
+            ctx.globalAlpha = 1;
+            continue;
+        }
+        const k = t / F.beamTime, w = F.beam * (1 - k * 0.8), cw = F.core * (1 - k);
+        const grad = ctx.createLinearGradient(st.x - w, 0, st.x + w, 0);
+        grad.addColorStop(0, 'rgba(255, 143, 0, 0)'); grad.addColorStop(0.3, F.deep); grad.addColorStop(0.5, F.gold); grad.addColorStop(0.7, F.deep); grad.addColorStop(1, 'rgba(255, 143, 0, 0)');
+        ctx.globalAlpha = 1 - k * 0.6;
+        ctx.fillStyle = grad; ctx.fillRect(st.x - w, top, w * 2, st.y - top);
+        ctx.fillStyle = F.light; ctx.fillRect(st.x - cw / 2, top, cw, st.y - top);
+        // 腳下的光圈往外擴
+        const rr = F.ring * (0.3 + k * 0.9);
+        ctx.strokeStyle = F.gold; ctx.lineWidth = 4 * (1 - k) + 1;
+        ctx.beginPath(); ctx.ellipse(st.x, st.y, rr, rr * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+    }
+    if (lid <= 0) return;
+    // 天裂：一團深紫的暗雲，巨眼嵌在裡面
+    ctx.save();
+    ctx.translate(ex, ey);
+    const rw = F.w * F.rift, rh = F.h * F.rift * 1.6 * Math.max(0.35, lid);
+    const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, rw);
+    rg.addColorStop(0, F.rift0); rg.addColorStop(0.7, F.rift0); rg.addColorStop(1, F.rift1);
+    ctx.save(); ctx.scale(1, rh / rw);
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, rw, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // 巨眼：杏仁形的眼白（中間亮、邊緣金），金色虹膜、豎瞳看著現在要打的那隻
+    const h = F.h * lid;
+    const eyeShape = () => {
+        ctx.beginPath();
+        ctx.moveTo(-F.w, 0);
+        ctx.bezierCurveTo(-F.w * 0.45, -h * 1.35, F.w * 0.45, -h * 1.35, F.w, 0);
+        ctx.bezierCurveTo(F.w * 0.45, h * 1.35, -F.w * 0.45, h * 1.35, -F.w, 0);
+        ctx.closePath();
+    };
+    const wg = ctx.createRadialGradient(0, 0, 0, 0, 0, F.w);
+    wg.addColorStop(0, F.light); wg.addColorStop(0.6, '#FFECB3'); wg.addColorStop(1, F.gold);
+    eyeShape(); ctx.fillStyle = wg; ctx.fill();
+    ctx.save(); eyeShape(); ctx.clip();
+    const next = c.strikes.find(st => !st.hit) || c.strikes[c.strikes.length - 1];
+    const d = beamTo({ x: ex, y: ey }, next), lx = d.dx * F.look, ly = Math.max(0, d.dy) * F.look * 0.4;
+    const ir = F.h * 0.95;
+    ctx.fillStyle = F.ring2; ctx.beginPath(); ctx.arc(lx, ly, ir, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = F.deep; ctx.beginPath(); ctx.arc(lx, ly, ir * 0.85, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = F.gold; ctx.beginPath(); ctx.arc(lx, ly, ir * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = SHAPE_OUTLINE; ctx.beginPath(); ctx.ellipse(lx, ly, ir * 0.18, ir * 0.78, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(lx - ir * 0.4, ly - ir * 0.38, ir * 0.18, ir * 0.12, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    eyeShape(); ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3; ctx.stroke();
+    // 上下眼皮的睫毛線
+    ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+        const x = i * F.w * 0.3, y = -h * 1.0 * (1 - (i * i) / 9);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x * 1.15, y - 6 * lid); ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// 凌空魔眼：飄在空中的眼魔，地上留一團影子（影子在牠原本腳下，看得出身體是飄起來的）
+const ALOFT_SHADOW = { w: 15, h: 5, foot: 0.38, px: 3, color: 'rgba(0, 0, 0, 0.32)' };
+const getAloftShadow = spriteOnce(ALOFT_SHADOW.w * ALOFT_SHADOW.px, ALOFT_SHADOW.h * ALOFT_SHADOW.px, (g, c) => {
+    const rg = g.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width / 2);
+    rg.addColorStop(0, ALOFT_SHADOW.color); rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.translate(0, c.height / 2); g.scale(1, c.height / c.width); g.translate(0, -c.width / 2);
+    g.fillStyle = rg; g.fillRect(0, 0, c.width, c.width);
+});
+export function drawAloftShadows(ctx) {
+    if (!bl('eyeAloft')) return;
+    const S = ALOFT_SHADOW, img = getAloftShadow();
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof EyeMonster) || !inView(s.pos)) continue;
+        ctx.drawImage(img, s.pos.x - S.w / 2, s.pos.y + s.imageHeight * S.foot - S.h / 2, S.w, S.h);
+    }
+}
+
+// 冥息：怨靈朝最近的怪吐一口寒氣（扇形裡的怪等寒氣飄到才挨打）。附近沒怪就隔 retry 秒再看
+const BREATH_FX = { time: 0.55, puffs: 9, speed: 240, size0: 9, size1: 28, mouth: 0.1, spread: 0.85, glints: 5, retry: 0.25, mist: '#B2EBF2', frost: '#E0F7FA' };
+export function wraithBreath(w, dt) {
+    const B = WRAITH_BREATH;
+    w.breathT = (w.breathT ?? Math.random() * B.every) - dt;
+    if (w.breathT > 0) return;
+    const t = monsterGrid.nearest(w.pos, B.reach);
+    if (!t) { w.breathT = BREATH_FX.retry; return; }
+    w.breathT = B.every;
+    const a = Math.atan2(t.pos.y - w.pos.y, t.pos.x - w.pos.x), ca = Math.cos(a), sa = Math.sin(a), cone = Math.cos(B.half);
+    const dmg = Math.round(w.explosionDamage() * B.share);
+    monsterGrid.forEachTouching(w.pos, B.reach, m => {
+        if (!m.isAlive) return false;
+        const dx = m.pos.x - w.pos.x, dy = m.pos.y - w.pos.y, d = Math.hypot(dx, dy) || 1;
+        if (m !== t && (dx * ca + dy * sa) / d < cone) return false;
+        afterDelay(d / BREATH_FX.speed, () => { if (m.isAlive) m.takeDamage(dmg); });
+        return false;
+    });
+    w.facingDirection = ca >= 0 ? 1 : -1;
+    const mouth = { x: w.pos.x + ca * w.radius, y: w.pos.y - w.imageHeight * BREATH_FX.mouth };
+    if (inView(mouth) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new BreathEffect(mouth, a));
+}
+// 一口寒氣：幾團霧從嘴邊往扇形裡飄、越飄越大，最後縮掉；中間夾幾點冰晶閃光
+class BreathEffect extends TimedEffect {
+    constructor(pos, a) {
+        super(pos, BREATH_FX.time);
+        const half = WRAITH_BREATH.half * BREATH_FX.spread;
+        this.puffs = Array.from({ length: BREATH_FX.puffs }, (_, i) => ({ a: a + (Math.random() * 2 - 1) * half, delay: i * 0.03, v: 0.75 + Math.random() * 0.35 }));
+        this.glints = Array.from({ length: BREATH_FX.glints }, () => ({ a: a + (Math.random() * 2 - 1) * half, delay: Math.random() * 0.15, v: 0.9 + Math.random() * 0.3 }));
+    }
+    draw(ctx) {
+        const F = BREATH_FX, age = this.duration - this.life, mist = getGlowSprite(F.mist), reach = WRAITH_BREATH.reach;
+        for (const p of this.puffs) {
+            const t = age - p.delay;
+            if (t <= 0) continue;
+            const k = Math.min(1, t / (F.time - p.delay)), d = Math.min(reach, F.speed * p.v * t);
+            const size = (F.size0 + (F.size1 - F.size0) * k) * (k > 0.7 ? (1 - k) / 0.3 : 1);
+            if (size <= 0) continue;
+            ctx.drawImage(mist, this.pos.x + Math.cos(p.a) * d - size / 2, this.pos.y + Math.sin(p.a) * d * 0.8 - size / 2, size, size);
+        }
+        ctx.fillStyle = F.frost;
+        for (const g of this.glints) {
+            const t = age - g.delay;
+            if (t <= 0) continue;
+            const d = Math.min(reach, F.speed * g.v * t), x = this.pos.x + Math.cos(g.a) * d, y = this.pos.y + Math.sin(g.a) * d * 0.8, r = 2.2 * (1 - t / F.time);
+            if (r <= 0) continue;
+            ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 0.6, y); ctx.lineTo(x, y + r * 2); ctx.lineTo(x - r * 0.6, y); ctx.closePath(); ctx.fill();
+        }
+    }
+}
+
+// 殉魂：挑光環裡怪最多的那隻，亮 fuse 秒（越亮越快地脈動）再自爆，原地馬上召一隻新的
+const MARTYR_FX = { color: '#80CBC4', light: '#E0F7FA', glow: 26, glowGrow: 34, pulse: 18, ring: 30 };
+function updateMartyr(dt) {
+    if (!bl('wraithMartyr')) return;
+    if (martyr) {
+        if (!martyr.w.isAlive) { martyr = null; return; }
+        martyr.fuse -= dt;
+        if (martyr.fuse > 0) return;
+        const w = martyr.w, x = w.pos.x, y = w.pos.y;
+        martyr = null;
+        w.die();
+        if (inView({ x, y })) spawnFloatText(x, y - (w.imageHeight || 30) * 0.6 - 8, '殉魂', MARTYR_FX.color, 13, 1.0, 'wraithMartyr');
+        resummonWraith(x, y);
+        return;
+    }
+    martyrT -= dt;
+    if (martyrT > 0) return;
+    let best = null, bestN = 0;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Wraith)) continue;
+        let n = 0;
+        monsterGrid.forEachTouching(s.pos, s.slowRadius, m => { if (m.isAlive) n++; return false; });
+        if (n > bestN) { bestN = n; best = s; }
+    }
+    if (!best) return;
+    martyrT = WRAITH_MARTYR.every;
+    martyr = { w: best, fuse: WRAITH_MARTYR.fuse };
+}
+function resummonWraith(x, y) {
+    const U = gameState.units.Wraith, w = new Wraith(x, y, U.level, gameState.player);
+    gameState.summons.push(w);
+    U.count++;
+    gameState.totalSummons.Wraith++;
+    spawnParticles(x, y, MARTYR_FX.color, 14, 80, 0.6, 3);
+}
+function drawMartyrFuse(ctx) {
+    if (!martyr || !martyr.w.isAlive || !inView(martyr.w.pos)) return;
+    const F = MARTYR_FX, w = martyr.w, k = 1 - martyr.fuse / WRAITH_MARTYR.fuse;
+    const pulse = 0.5 + 0.5 * Math.sin(worldTime * F.pulse * (0.5 + k));
+    const gs = F.glow + F.glowGrow * k * (0.7 + 0.3 * pulse), y = w.pos.y - w.imageHeight * 0.15;
+    ctx.drawImage(getGlowSprite(F.light), w.pos.x - gs / 2, y - gs / 2, gs, gs);
+    // 往裡收的圈：收到身上就炸
+    const rr = F.ring * (1 - k) + 4;
+    ctx.strokeStyle = F.light; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(w.pos.x, y, rr, rr * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+}
+
+// 作祟：一隻怨靈纏著畫面上最強的怪（血量上限最高；一樣強就留著原本那隻），飄在牠頭上照跳光環
+const HAUNT_FX = { color: '#80CBC4', ghosts: 3, spin: 2.4, ring: 1.3, size: 13, bob: 2, px: 3 };
+function updateHaunt(dt) {
+    if (!bl('wraithHaunt')) return;
+    hauntPickT -= dt;
+    if (hauntPickT > 0) return;
+    hauntPickT = WRAITH_HAUNT.pick;
+    let target = null;
+    for (const m of gameState.monsters) if (m.isAlive && !m.stealthed && inView(m.pos) && (!target || m.maxHealth > target.maxHealth)) target = m;
+    if (hauntWraith && !hauntWraith.isAlive) hauntWraith = null;
+    if (!target) { if (hauntWraith) hauntWraith.haunt = null; return; }
+    if (!hauntWraith) {
+        let bd = Infinity;
+        for (const s of gameState.summons) {
+            if (!s.isAlive || !(s instanceof Wraith) || (martyr && martyr.w === s)) continue;
+            const d = distanceSq(s.pos, target.pos);
+            if (d < bd) { bd = d; hauntWraith = s; }
+        }
+        if (!hauntWraith) return;
+    }
+    const cur = hauntWraith.haunt;
+    if (cur && cur.isAlive && inView(cur.pos) && cur.maxHealth >= target.maxHealth) return;
+    hauntWraith.haunt = target;
+    spawnFloatText(target.pos.x, target.pos.y - (target.imageHeight || 30) * 0.6 - 8, '作祟', HAUNT_FX.color, 13, 1.0, 'wraithHaunt');
+}
+// 纏著怪的那隻怨靈每格怎麼動：往怪頭上飄（速度 speed），到了就黏著；光環照常每秒跳一次
+export function hauntStep(w, dt) {
+    w.tickFlash(dt);
+    const m = w.haunt, H = WRAITH_HAUNT;
+    const tx = m.pos.x, ty = m.pos.y - m.imageHeight * (m.drawScale || 1) * H.lift;
+    const dx = tx - w.pos.x, dy = ty - w.pos.y, d = Math.hypot(dx, dy), step = H.speed * dt;
+    if (d <= step) { w.pos.x = tx; w.pos.y = ty; } else { w.pos.x += dx / d * step; w.pos.y += dy / d * step; }
+    if (Math.abs(dx) > 1) w.updateFacingDirection(dx);
+    if (w.attackCooldown > 0) w.attackCooldown -= dt;
+    if (w.attackCooldown <= 0 && monsterGrid.anyWithinShared(w.pos, w.slowRadius)) { w.applySlowAura(); w.attackCooldown = 1 / w.attackSpeed; }
+}
+// 被纏住的怪身邊繞著幾隻小鬼魂（同怨靈附身那隻半透明的青色鬼），看得出牠被盯上了
+const getHauntGhost = spriteOnce(HAUNT_FX.size * HAUNT_FX.px, HAUNT_FX.size * HAUNT_FX.px, (g, c) => {
+    const s = c.width / 64;
+    g.scale(s, s);
+    const path = new Path2D(GHOST_PATH);
+    g.fillStyle = POSSESS_GHOST; g.fill(path);
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 4; g.stroke(path);
+    g.fillStyle = POSSESS_EYES;
+    g.beginPath(); g.ellipse(26, 27, 3.5, 4.5, 0, 0, Math.PI * 2); g.ellipse(38, 27, 3.5, 4.5, 0, 0, Math.PI * 2); g.fill();
+});
+function drawHaunt(ctx) {
+    const m = hauntWraith && hauntWraith.isAlive ? hauntWraith.haunt : null;
+    if (!m || !m.isAlive || !inView(m.pos)) return;
+    const F = HAUNT_FX, img = getHauntGhost(), r = (m.radius || 12) * F.ring, cy = m.pos.y - m.imageHeight * (m.drawScale || 1) * 0.1;
+    for (let i = 0; i < F.ghosts; i++) {
+        const a = worldTime * F.spin + i * Math.PI * 2 / F.ghosts;
+        const x = m.pos.x + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.5 + Math.sin(worldTime * 5 + i) * F.bob;
+        ctx.drawImage(img, x - F.size / 2, y - F.size / 2, F.size, F.size);
+    }
+}
+
+// 魂環：站著不動時每輪魂彈改成繞著法師轉（每顆的角度慢慢挪到平均分開，ease 越大挪得越快）；碰到怪就從那裡射下去，一走動全部射向最近的怪。
+// 畫：魂火骷髏（魂彈本來的樣子）在法師腰間繞一圈，後半圈畫在法師身體底下
+const ORB_FX = { size: 15, lift: 0.15, squash: 0.5, ease: 6, sparks: 4 };
+const orbTargets = [];
+function orbPos(p, o) { return { x: p.pos.x + Math.cos(o.a) * SOUL_ORBIT.orbit, y: p.pos.y - p.imageHeight * ORB_FX.lift + Math.sin(o.a) * SOUL_ORBIT.orbit * ORB_FX.squash }; }
+export function soulOrbitTick(p, dt) {
+    if (!soulOrbs.length) return;
+    orbSpin += SOUL_ORBIT.spin * dt;
+    const n = soulOrbs.length, ease = Math.min(1, ORB_FX.ease * dt);
+    for (let i = 0; i < n; i++) { const o = soulOrbs[i]; o.a += (orbSpin + i * Math.PI * 2 / n - o.a) * ease; }
+    const dmg = mageBoltDamage();
+    if (p.moving) {
+        const range = mageBoltRange(), rSq = range * range;
+        orbTargets.length = 0;
+        monsterGrid.forEachInRadius(p.pos, range, m => { if (m.isAlive) { const d = distanceSq(p.pos, m.pos); if (d <= rSq) orbTargets.push({ m, d }); } return false; });
+        if (!orbTargets.length) return;
+        orbTargets.sort((a, b) => a.d - b.d);
+        soulOrbs.forEach((o, i) => launchSoulBolt(orbPos(p, o), orbTargets[i % orbTargets.length].m, dmg));
+        soulOrbs = [];
+        Sfx.play('mageBolt');
+        return;
+    }
+    for (let i = soulOrbs.length - 1; i >= 0; i--) {
+        const at = orbPos(p, soulOrbs[i]);
+        let hit = null;
+        monsterGrid.forEachTouching(at, SOUL_ORBIT.touch, m => m.isAlive && (hit = m, true));
+        if (!hit) continue;
+        launchSoulBolt(at, hit, dmg);
+        soulOrbs.splice(i, 1);
+    }
+}
+// 站著時這一輪魂彈收進環裡（回傳 true）；環滿了回傳 false，照常射出去
+export function storeSoulOrbit(p) {
+    if (soulOrbs.length >= SOUL_ORBIT.max) return false;
+    const n = Math.min(mageVolleyCount(), SOUL_ORBIT.max - soulOrbs.length), tip = p.staffTip();
+    for (let i = 0; i < n; i++) soulOrbs.push({ a: Math.atan2(tip.y - p.pos.y, tip.x - p.pos.x) + i * 0.3 });
+    spawnParticles(tip.x, tip.y, SOUL_BOLT_GLOW, ORB_FX.sparks, 60, 0.3, 2.5);
+    return true;
+}
+export function drawSoulOrbit(ctx, p, front) {
+    if (!soulOrbs.length) return;
+    const S = ORB_FX.size;
+    for (const o of soulOrbs) {
+        if ((Math.sin(o.a) >= 0) !== front) continue;
+        const at = orbPos(p, o);
+        ctx.drawImage(getSoulSkullSprite(Math.sin(o.a) > 0), at.x - S / 2, at.y - S / 2, S, S);
+    }
+}
+
+// 骨刺甲：法師被打中時，身邊一圈骨刺從地裡往外斜刺出來（rise 秒刺出、停 hold 秒、sink 秒縮回去），刺到的怪挨魂彈的 mult 倍
+const BONE_MAIL_FX = { rise: 0.1, hold: 0.32, sink: 0.18, inner: 10, up: 16, w: 8, len: 24, px: 4, shards: 8,
+    bone: '#F1EAD6', light: '#FFFDF5', shade: '#C9B78F' };
+export function boneMail() {
+    const p = gameState.player;
+    if (!p || !p.isAlive || mailT > 0) return;
+    mailT = BONE_MAIL.out;
+    const c = { x: p.pos.x, y: p.pos.y }, dmg = Math.round(mageBoltDamage() * BONE_MAIL.mult);
+    monsterGrid.forEachTouching(c, BONE_MAIL.radius, m => { if (m.isAlive) afterDelay(BONE_MAIL_FX.rise, () => { if (m.isAlive) m.takeDamage(dmg); }); return false; });
+    gameState.visualEffects.push(new BoneMailEffect(c));
+    boneShards(c.x, c.y, BONE_MAIL_FX.shards, 160, 0.5);
+    Sfx.play('pulse');
+}
+// 一根骨刺（朝右）：根部是一顆骨節，往尖端收細，上緣一條亮面、下緣一條暗面
+const getBoneSpikeSprite = spriteOnce(BONE_MAIL_FX.len * BONE_MAIL_FX.px, BONE_MAIL_FX.w * BONE_MAIL_FX.px, g => {
+    const F = BONE_MAIL_FX, P = F.px, L = F.len, H = F.w;
+    g.scale(P, P);
+    g.lineJoin = 'round';
+    const body = () => {
+        g.beginPath();
+        g.moveTo(3, H / 2 - 2.2);
+        g.quadraticCurveTo(L * 0.5, H / 2 - 1.8, L - 0.6, H / 2);
+        g.quadraticCurveTo(L * 0.5, H / 2 + 1.8, 3, H / 2 + 2.2);
+        g.closePath();
+    };
+    body(); g.fillStyle = F.bone; g.fill();
+    g.save(); body(); g.clip();
+    g.fillStyle = F.shade; g.fillRect(0, H / 2 + 0.6, L, H);
+    g.fillStyle = F.light; g.fillRect(0, H / 2 - 2.4, L * 0.7, 1);
+    g.restore();
+    body(); g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9; g.stroke();
+    // 根部的骨節：上下兩顆圓
+    for (const dy of [-1.7, 1.7]) {
+        g.beginPath(); g.arc(2.6, H / 2 + dy, 1.9, 0, Math.PI * 2);
+        g.fillStyle = F.bone; g.fill(); g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8; g.stroke();
+    }
+});
+class BoneMailEffect extends TimedEffect {
+    constructor(c) {
+        super(c, BONE_MAIL.out);
+        this.rot = Math.random() * Math.PI;
+    }
+    draw(ctx) {
+        const F = BONE_MAIL_FX, age = this.duration - this.life, { x, y } = this.pos;
+        const ext = age < F.rise ? age / F.rise : age < F.rise + F.hold ? 1 : Math.max(0, 1 - (age - F.rise - F.hold) / F.sink);
+        if (ext <= 0) return;
+        const base = ctx.getTransform(), img = getBoneSpikeSprite(), n = BONE_MAIL.spikes, R = BONE_MAIL.radius;
+        // 後半圈先畫：前面的刺蓋住後面的
+        const order = Array.from({ length: n }, (_, i) => this.rot + i * Math.PI * 2 / n).sort((a, b) => Math.sin(a) - Math.sin(b));
+        for (const a of order) {
+            const bx = x + Math.cos(a) * F.inner, by = y + Math.sin(a) * F.inner * 0.5;
+            const reach = F.inner + (R - F.inner) * ext;
+            const tx = x + Math.cos(a) * reach, ty = y + Math.sin(a) * reach * 0.5 - F.up * ext;
+            drawImageAt(ctx, base, img, bx, by, Math.atan2(ty - by, tx - bx), 1, 0, -F.w / 2, Math.hypot(tx - bx, ty - by), F.w);
+        }
+        ctx.setTransform(base);
+    }
 }
 

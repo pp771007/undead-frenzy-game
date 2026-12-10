@@ -391,7 +391,7 @@ function drawSummonsBatched() {
             const s = arr[i];
             const k = s.drawScale || 1;
             const w = s.imageWidth * k, h = s.imageHeight * k;
-            ctx.drawImage(spr, s.pos.x - w / 2, s.pos.y - h / 2, w, h);
+            ctx.drawImage(spr, s.pos.x - w / 2, s.pos.y - h / 2 - (s.lift || 0), w, h);
         }
         arr.length = 0;
         summonBucketPool.push(arr);
@@ -403,10 +403,16 @@ function drawSummonsBatched() {
         const k = s.drawScale || 1;
         const w = s.imageWidth * k, h = s.imageHeight * k;
         ctx.globalAlpha = Math.min(1, s.hitFlash / CONFIG.visuals.hitFlashDuration) * 0.85;
-        ctx.drawImage(s.getFlashSprite(s.facingDirection < 0), s.pos.x - w / 2, s.pos.y - h / 2, w, h);
+        ctx.drawImage(s.getFlashSprite(s.facingDirection < 0), s.pos.x - w / 2, s.pos.y - h / 2 - (s.lift || 0), w, h);
     }
     ctx.globalAlpha = 1;
-    for (let i = 0; i < visibleSummons.length; i++) visibleSummons[i].drawHealthBar(ctx);
+    // lift：飄在空中的召喚物（凌空魔眼）身體畫高，血條跟著身體走
+    for (let i = 0; i < visibleSummons.length; i++) {
+        const s = visibleSummons[i], lift = s.lift || 0;
+        if (lift) ctx.translate(0, -lift);
+        s.drawHealthBar(ctx);
+        if (lift) ctx.translate(0, lift);
+    }
     // 舉盾：還有盾的骷髏胸前掛一面小骨盾，被打掉就不見
     const shieldImg = getIconImage('boneShield');
     if (shieldImg) for (let i = 0; i < visibleSummons.length; i++) {
