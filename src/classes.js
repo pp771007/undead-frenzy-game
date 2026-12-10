@@ -81,7 +81,7 @@ Object.assign(CLASSES, {
         reset: () => clearNecroEffects(),
         saveExtra: () => saveBoneWard(),
         loadExtra: (data) => loadBoneWard(data),
-        hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed, mightPer: 0.4 },
+        hero: { imageName: 'player', baseHealth: CONFIG.player.baseHealth, moveSpeed: CONFIG.player.baseMoveSpeed, mightPer: 0.4, strikeBase: CONFIG.player.boltDamage },
         attack: (p, dt) => { p.shootBolt(dt); updateBoneWard(p, dt); },
         // 卡片下面那一行：死靈術每張卡多一顆魂彈（靈魂連射那張連它自己的一顆）
         schoolGain: (school, id) => school === 'mage' ? { name: '魂彈', measure: '顆', now: mageVolleyCount(), next: mageVolleyCount() + 1 + (id === 'soulVolley' ? BLESSINGS[id].per : 0) } : null,

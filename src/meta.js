@@ -28,7 +28,7 @@ export const META_KEY = 'undeadFrenzy_meta';
 // 價格：第 n 級是 costBase × n（nextLevelCost、costUpTo），第一級一局就買得起；撐得越遠一局賺越多，越後面的級越貴才不會一下就點滿
 // total(m, lv)：買了 lv 級時合計的效果，強化畫面寫「目前 …」
 export const META_UPGRADES = {
-    might: { icon: 'might', name: '主角攻擊', group: 'power', max: 10, per: 1, costBase: 40, desc: () => `主角自己的攻擊 +${mightPer()}`, total: (m, lv) => `+${+(mightPer() * lv).toFixed(1)}` },
+    might: { icon: 'might', name: '主角攻擊', group: 'power', max: 10, per: 1, costBase: 40, desc: () => `主角自己的攻擊 +${pct(mightPer() / heroStrikeBase())}`, total: (m, lv) => `+${pct(mightPer() * lv / heroStrikeBase())}` },
     mageHp: { icon: 'heart', name: '主角血量', group: 'power', max: 8, per: 0.2, costBase: 30, desc: m => `主角血量 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
     // 移速跟其他倖存者遊戲一樣給得很少（寶可夢倖存者全滿 +12%、吸血鬼倖存者 +10%）：閃招是這個遊戲的核心，
     // 給多了首領的預警圈、蝙蝠都追不上，閃避就沒有意思。首領前搖照「最慢的主角、沒有加成」算，這裡加的只是餘裕
@@ -172,6 +172,8 @@ export function metaVal(id) { return META_UPGRADES[id].per * metaLv(id); }
 export function heroHpScale() { return (1 + metaVal('mageHp')) * runMods().mageHpMult; }
 // 主角自己的普攻：各職業的基礎傷害都從這裡過，局外的「主角攻擊」每級加 hero.mightPer 點。只加普攻：兵、招式、祝福的傷害都不吃
 function mightPer() { return CLASSES[selectedClass()].hero.mightPer; }
+// 強化畫面把「攻擊 +0.4」寫成主角主攻擊的百分比：絕對值玩家看不出是多是少
+function heroStrikeBase() { return CLASSES[selectedClass()].hero.strikeBase; }
 export function heroStrike(base) { return base + metaVal('might') * classDef().hero.mightPer; }
 export function heroHpGain(points) { return Math.round(points * heroHpScale()); }
 

@@ -102,6 +102,20 @@ export function soulPierceCount() { return bl('soulPierce') ? SOUL_PIERCE.count 
 // 10% 以下留一位小數：四捨五入成整數的話 0.2% 寫成 0%、2.5% 寫成 3%，卡上的數字跟實際不一樣
 const PCT_DECIMAL_BELOW = 10;
 export const pct = (v) => { const x = v * 100; return `${Math.abs(x) < PCT_DECIMAL_BELOW ? +x.toFixed(1) : Math.round(x)}%`; };
+// 卡面的秒數：整數照寫（前面帶空格）、半秒寫「半秒」、1.5 寫「1 秒半」。卡面不寫小數（docs/balance.md 第七節第 9 條），
+// 其他的（0.25、1.4…）寫不成這樣就直接報錯：那張卡要改寫法（每秒幾下、白話），或把數字改成整數、半秒
+export function secText(v) {
+    const r = Math.round(v * 2) / 2;
+    if (Math.abs(r - v) > 1e-6 || r <= 0) throw new Error(`卡面秒數 ${v} 寫不成整數或半秒`);
+    return r === 0.5 ? '半秒' : Number.isInteger(r) ? ` ${r} 秒` : ` ${Math.floor(r)} 秒半`;
+}
+// 卡面的「幾倍」用中文寫（翻倍、三倍）：阿拉伯數字接「倍」一律不准上卡面（第 9 條），因為多半是「某個看不到的傷害的幾倍」
+const TIMES_WORDS = { 2: '翻倍', 3: '三倍', 4: '四倍', 5: '五倍' };
+export function timesText(n) {
+    const w = TIMES_WORDS[n];
+    if (!w) throw new Error(`卡面倍數 ${n} 沒有中文寫法`);
+    return w;
+}
 // 全軍通用的祝福（骷髏、怨靈、眼魔都吃）：卡片標「全軍」、不算進任何流派。
 // 堅甲、嗜魂不歸骷髏流派：說明寫的是「召喚物」，掛骷髏頭像會讓人以為只對骷髏有效
 // 七個職業都抽得到的東西（全軍、靈魂流派、永久強化、成就）名字不要用亡靈法師的用語（骨、亡者、新星…）
@@ -121,19 +135,19 @@ export const BLESSINGS = {
     boneThrow: { school: 'skel', name: '擲骨', max: 7, per: 1, desc: b => bl('boneThrow') ? `少砍 ${b.per} 刀就擲一根` : `骷髏每砍 ${BONE_THROW.every} 刀，擲一根骨頭砸向遠處的怪`,
         totalDesc: () => `骷髏每砍 ${boneThrowEvery()} 刀擲一根骨頭` },
     // 每張 16%，第 7 張只補到 100%：刀光波及的傷害拿滿也不超過砍中那一刀
-    cleave: { school: 'skel', name: '橫掃', max: 7, per: 0.16, steps: [0.16, 0.32, 0.48, 0.64, 0.8, 0.96, 1], desc: () => `骷髏一刀砍到周圍的怪（${pct(stepUp('cleave'))} 傷害），刀光變大`,
-        totalDesc: () => `骷髏一刀砍到周圍的怪（${pct(blessVal('cleave'))} 傷害）` },
+    cleave: { school: 'skel', name: '橫掃', max: 7, per: 0.16, steps: [0.16, 0.32, 0.48, 0.64, 0.8, 0.96, 1], desc: () => bl('cleave') ? '橫掃更痛，刀光變大' : '骷髏一刀砍到周圍的怪',
+        totalDesc: () => '骷髏一刀砍到周圍的怪' },
     boneArmor: { school: ARMY_SCHOOL, name: '堅甲', needsSummon: true, max: 5, per: 0.3, desc: b => `召喚物血量 +${pct(b.per)}` },
     swiftBones: { school: 'skel', name: '疾骨', max: 5, per: 0.12, desc: b => `骷髏移速 +${pct(b.per)}` },
     // 舉盾：每隻骷髏補出來時帶著幾層盾，每層擋掉一次攻擊（盾掛在骷髏身上，看得到還剩沒剩）。
     // 「骨盾」這個名字給死靈術繞著主角的那張（亡靈法師的經典招式）
     boneShield: { school: 'skel', name: '舉盾', max: 5, per: 1, desc: b => `每隻骷髏多擋 ${b.per} 次攻擊` },
     // 挑釁：骷髏把怪從法師身上拉走（被挑釁的怪到那隻骷髏之間有一條骨白色的線）
-    boneTaunt: { school: 'skel', name: '挑釁', max: 6, per: BONE_TAUNT.per, desc: b => bl('boneTaunt') ? `被挑釁的怪多追 ${b.per} 秒` : `骷髏砍中的怪 ${BONE_TAUNT.base} 秒內只追那隻骷髏`,
-        totalDesc: () => `骷髏砍中的怪 ${boneTauntTime()} 秒內只追那隻骷髏` },
+    boneTaunt: { school: 'skel', name: '挑釁', max: 6, per: BONE_TAUNT.per, desc: b => bl('boneTaunt') ? `被挑釁的怪多追${secText(b.per)}` : `骷髏砍中的怪${secText(BONE_TAUNT.base)}內只追那隻骷髏`,
+        totalDesc: () => `骷髏砍中的怪${secText(boneTauntTime())}內只追那隻骷髏` },
     // 破土：骷髏不再從法師身邊走過去，直接從前線的怪腳下冒出來 —— 補兵越快、陣亡越多，鑽出來震的次數越多
-    boneRise: { school: 'skel', name: '破土', max: 6, per: BONE_RISE.radiusPer, desc: b => bl('boneRise') ? `震開的範圍 +${b.per}` : '骷髏從怪腳下鑽出來，震傷一圈',
-        totalDesc: () => `骷髏從怪腳下鑽出來，震傷半徑 ${boneRiseRadius()} 的一圈` },
+    boneRise: { school: 'skel', name: '破土', max: 6, per: BONE_RISE.radiusPer, desc: () => bl('boneRise') ? '震開的範圍再大一圈' : '骷髏從怪腳下鑽出來，震傷一圈',
+        totalDesc: () => '骷髏從怪腳下鑽出來，震傷一圈' },
     // 骨槍：骷髏的刀搆不到後排，砍幾刀就刺穿一整排 —— 骷髏越多、砍得越快，骨槍越密
     boneLance: { school: 'skel', name: '骨槍', max: 6, per: BONE_LANCE.countPer, desc: b => bl('boneLance') ? `多刺 ${b.per} 根骨槍` : `骷髏每砍 ${BONE_LANCE.every} 刀，往前刺出一根骨槍，刺穿一整排的怪`,
         totalDesc: () => `骷髏每砍 ${BONE_LANCE.every} 刀，往前刺出 ${boneLanceCount()} 根骨槍` },
@@ -142,14 +156,14 @@ export const BLESSINGS = {
     // 寄生眼：眼魔打到的怪變成替你開火的砲台，怪越密射得越多
     parasiteEye: { school: 'eye', name: '寄生眼', max: 7, per: 1, desc: b => bl('parasiteEye') ? `寄生眼多睜 ${b.per} 秒` : `被眼魔打中的怪身上睜開一隻眼 ${PARASITE_EYE.time} 秒，替你射牠身邊的怪`,
         totalDesc: () => `被眼魔打中的怪睜開寄生眼 ${parasiteEyeTime()} 秒` },
-    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 7, per: EYE_BLAST.radiusPer, desc: b => bl('eyeBlast') ? `炸開的範圍 +${b.per}` : `眼魔的彈命中時炸開一圈（${pct(EYE_BLAST.share)} 傷害）`,
-        totalDesc: () => `眼魔的彈命中時炸開半徑 ${eyeBlastRadius()} 的一圈（${pct(EYE_BLAST.share)} 傷害）` },
+    eyeBlast: { school: 'eye', name: '爆裂魔眼', max: 7, per: EYE_BLAST.radiusPer, desc: () => bl('eyeBlast') ? '炸開的範圍再大一圈' : '眼魔的彈命中時炸開一圈',
+        totalDesc: () => '眼魔的彈命中時炸開一圈' },
     // 灼視：換掉「破綻凝視」（骷髏打眼魔射過的怪更痛：要兩種兵剛好打同一隻，玩家管不了，docs/balance.md 第七節）
-    eyeBurn: { school: 'eye', name: '灼視', max: 6, per: 1.5, desc: b => bl('eyeBurn') ? `每發多燒 ${b.per} 秒` : `眼魔打中的怪燒起來，每發各燒 ${EYE_BURN.time} 秒`,
-        totalDesc: () => `眼魔打中的怪燒起來，每發各燒 ${eyeBurnTime()} 秒` },
+    eyeBurn: { school: 'eye', name: '灼視', max: 6, per: 1.5, desc: b => bl('eyeBurn') ? `每發多燒${secText(b.per)}` : `眼魔打中的怪燒起來，每發各燒${secText(EYE_BURN.time)}`,
+        totalDesc: () => `眼魔打中的怪燒起來，每發各燒${secText(eyeBurnTime())}` },
     // 邪淚：眼魔流下的黃綠腐蝕淚滴在怪腳下，跟灼視（燒被打中的那隻）、爆裂魔眼（命中那一下炸一圈）不同：淚留在地上，後來走進去的也燙
-    eyeTears: { school: 'eye', name: '邪淚', max: 5, per: EYE_TEARS.radiusPer, desc: b => bl('eyeTears') ? `淚灘範圍 +${b.per}` : `眼魔每打中 ${EYE_TEARS.every} 發，在怪腳下滴一灘腐蝕淚`,
-        totalDesc: () => `眼魔每打中 ${EYE_TEARS.every} 發滴一灘淚（範圍 ${eyeTearRadius()}），每秒燙眼魔攻擊的 ${pct(EYE_TEARS.dps)}` },
+    eyeTears: { school: 'eye', name: '邪淚', max: 5, per: EYE_TEARS.radiusPer, desc: () => bl('eyeTears') ? '淚灘再大一圈' : `眼魔每打中 ${EYE_TEARS.every} 發，在怪腳下滴一灘腐蝕淚`,
+        totalDesc: () => `眼魔每打中 ${EYE_TEARS.every} 發，在怪腳下滴一灘腐蝕淚` },
     // 觸手：眼魔打中的怪變成鞭子的根，一發變好幾發 —— 每一鞭都算眼魔打中，灼視、寄生眼、邪淚跟著多出來
     eyeTentacle: { school: 'eye', name: '觸手', max: 6, per: 1, desc: b => bl('eyeTentacle') ? `觸手多抽 ${b.per} 隻` : `眼魔每打中 ${EYE_TENTACLE.every} 發，觸手抽打身邊的怪`,
         totalDesc: () => `眼魔每打中 ${EYE_TENTACLE.every} 發，觸手抽打身邊 ${bl('eyeTentacle')} 隻怪` },
@@ -171,11 +185,12 @@ export const BLESSINGS = {
     // 尖嘯不推怪：推的話首領不吃（打首領是空卡），小怪也被推出光環、霜疊不上去
     // 第 2～4 張每張快 0.75 秒（4 張叫到每 1.75 秒），第 5 張只快 0.35 秒（每 1.4 秒）：照 0.75 加的話第 5 張是每秒一聲。
     // steps 是「比 every 快幾秒」，第一張是學會（0）
-    wraithWail: { school: 'wraith', name: '怨嚎', max: 5, per: 0.75, steps: [0, 0.75, 1.5, 2.25, 2.6], desc: () => bl('wraithWail') ? `尖嘯快 ${stepUp('wraithWail')} 秒` : `怨靈每 ${WRAITH_WAIL.every} 秒尖嘯一次，光環裡的怪霜越厚傷越重`,
-        totalDesc: () => `怨靈每 ${+wraithWailEvery().toFixed(2)} 秒尖嘯一次` },
+    // 每層快多少取半秒的倍數，卡面才寫得成「快半秒」（原本 0.75、0.35，滿級 1.4 秒一次 → 1.5 秒一次）
+    wraithWail: { school: 'wraith', name: '怨嚎', max: 5, per: 0.5, steps: [0, 0.5, 1.5, 2, 2.5], desc: () => bl('wraithWail') ? `尖嘯快${secText(stepUp('wraithWail'))}` : `怨靈每${secText(WRAITH_WAIL.every)}尖嘯一次，光環裡的怪霜越厚傷越重`,
+        totalDesc: () => `怨靈每${secText(wraithWailEvery())}尖嘯一次` },
     // 冥火：光環從「讓怪變慢、扣血」多了「死在裡面就炸」—— 一隻倒下炸到旁邊的，旁邊的倒下再炸，怪海裡一路連下去
-    wraithPyre: { school: 'wraith', name: '冥火', max: 6, per: WRAITH_PYRE.radiusPer, desc: b => bl('wraithPyre') ? `冥火範圍 +${b.per}` : '光環裡的怪倒下時炸開冥火',
-        totalDesc: () => `光環裡的怪倒下時炸開半徑 ${wraithPyreRadius()} 的冥火` },
+    wraithPyre: { school: 'wraith', name: '冥火', max: 6, per: WRAITH_PYRE.radiusPer, desc: () => bl('wraithPyre') ? '冥火再大一圈' : '光環裡的怪倒下時炸開冥火',
+        totalDesc: () => '光環裡的怪倒下時炸開冥火' },
     // 鬼火：光環從「罩住一圈慢慢扣」多了一圈轉著燒的火，掃過誰燒誰
     wraithWisp: { school: 'wraith', name: '鬼火', max: 6, per: WRAITH_WISP.countPer, desc: b => bl('wraithWisp') ? `多繞 ${b.per} 團鬼火` : `怨靈身邊繞著 ${WRAITH_WISP.count} 團鬼火，沿光環邊轉、燒傷碰到的怪`,
         totalDesc: () => `怨靈身邊繞著 ${wraithWispCount()} 團鬼火` },
@@ -214,18 +229,18 @@ export const BLESSINGS = {
     ricochet: { school: 'eye', name: '跳彈魔眼', legendary: true, max: 1, per: 8, desc: b => `眼魔的彈打中後再彈 ${b.per} 下（沒別隻就撞回來）` },
     // 連環新星：打破冷卻 —— 怪越多冷卻越快歸零，怪海裡一發接一發。打首領沒有加成（那是魂蝕的事）。
     // 不做「把怪吸過來」：吸到身邊只是讓主角被撞（試玩回報）
-    novaChain: { school: 'mage', name: '連環新星', legendary: true, max: 1, per: NOVA_CHAIN_PER_KILL, desc: b => `新星每炸死一隻怪，冷卻少 ${b.per} 秒` },
+    novaChain: { school: 'mage', name: '連環新星', legendary: true, max: 1, per: NOVA_CHAIN_PER_KILL, desc: b => `新星每炸死一隻怪，冷卻少${secText(b.per)}` },
     // 怨靈附身：怨靈的死變成換來一個打手，怨靈流派從「爆一下」變成「搶一隻怪過來」
     possession: { school: 'wraith', name: '怨靈附身', legendary: true, max: 1, per: POSSESS_TIME, desc: b => `怨靈爆炸時附身身邊最強的一隻怪，牠替你打 ${b.per} 秒` },
     // 噬魂：死靈術的破格 —— 魂彈打中就回血，沒有大軍的法師也能站在怪堆裡打
     soulLeech: { school: 'mage', name: '噬魂', legendary: true, max: 1, per: SOUL_LEECH_HP, desc: b => `魂彈每打中一隻怪，法師回 ${pct(b.per)} 血` },
     // 大軍無疆：只有亡靈法師的三種兵吃得到（only），其他職業的卡池不放
-    armyBoundless: { school: ARMY_SCHOOL, only: 'necro', name: '大軍無疆', legendary: true, max: 1, per: ARMY_BOUNDLESS_MULT, desc: b => `所有兵種的數量上限 ×${b.per}` },
+    armyBoundless: { school: ARMY_SCHOOL, only: 'necro', name: '大軍無疆', legendary: true, max: 1, per: ARMY_BOUNDLESS_MULT, desc: b => `所有兵種的數量上限${timesText(b.per)}` },
     // ---- 雙流派傳說 ----
     // 怨骨：換掉「冥火骨兵」（怨靈光環裡的骷髏才有效：要兵剛好站在一起，玩家管不了）。整支骷髏大軍都帶著怨靈的光環，
     // 光環的緩速、傷害跟怨靈一樣（寒冥光環的結霜、怨域放大範圍都吃得到）
     grudgeBones: { school: DUO_SCHOOL, duo: ['skel', 'wraith'], name: '怨骨', legendary: true, max: 1, per: GRUDGE_BONES.reach, desc: () => '每隻骷髏身上都帶一圈怨靈的光環，讓怪變慢、扣血' },
-    wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: b => `放新星時，每隻怨靈也炸一圈（${pct(b.per)} 傷害）` },
+    wailingNova: { school: DUO_SCHOOL, duo: ['wraith', 'mage'], name: '哀魂新星', legendary: true, max: 1, per: WAILING_NOVA_SHARE, desc: () => '放新星時，每隻怨靈也炸一圈' },
     // 不做「每次選祝福拿兩張」這類加張數的卡：一局拿幾張是流派張數（SCHOOL_SLOTS）的前提，
     // 拿卡翻倍時每派都塞得滿，亂選、局外不點也過得了（自動遊玩：局外不點贏的局全是靠它）
     soulShock: { school: SOUL_SCHOOL, name: '魂震', legendary: true, max: 1, per: 1, desc: () => `每撿 ${SOUL_SHOCK_EVERY} 顆經驗，震碎身邊的小怪` },
@@ -376,19 +391,45 @@ export function checkBlessingIcons() {
     if (miss.length) throw new Error(`這些祝福沒有圖示（icons.js）：${miss.join('、')}`);
 }
 // 卡面文字裡寫得成規則的準則（docs/balance.md 第七節的編號）：違反的卡在遊戲裡不會報錯、只是悄悄跑偏，所以開頁面時就檢查（init 在所有祝福建好之後呼叫）。
-// 只看第一次拿到時的那句說明。其餘的準則（有不有趣、看不看得到、名字有沒有畫出來）要逐條對：node tools/blessing-check.mjs <卡的代號>
-const TEXT_RULES = [
+// 第一次拿到的說明只看那一句（FIRST_ONLY）；看得懂的數字（NUMBER_RULES）每一級的卡面、暫停畫面的總說明都看。
+// 其餘的準則（有不有趣、看不看得到、名字有沒有畫出來）要逐條對：node tools/blessing-check.mjs <卡的代號>
+const FIRST_ONLY = [
     [4, /^[^，：:（(；]*傷害\s*[+＋]\s*\d+(\.\d+)?%?$/, '整張卡只是「傷害 +X」：做成一個效果，數值不夠就調效果本身的數字'],
     [9, /每(有|拿|多)\s*(一|1)\s*張/, '數字看別張卡的張數：只看這張自己的等級'],
     [13, /(拉|吸|扯|拖)(向|到|往)(你|主角)(?!勾|的)/, '把怪拉向主角：玩家躲不掉，做成往外推或拉向別的東西'],
     [15, /(對|遇到|打)首領.{0,8}(改|則|另|加倍)|首領(改成|則)/, '對首領另一套規則：效果寫成對誰都一樣'],
 ];
+const NUMBER_RULES = [
+    [9, /\d+\.\d+/, '小數：改寫成整數（每秒 4 箭、每 5 秒回 4%），秒數用 secText'],
+    [9, /\d+\s*格|\d+\s*以內|半徑\s*[+＋]?\d|範圍\s*[+＋]?\d+(?![\d%])|（[+＋]\d+）/, '距離：寫「一圈、再大一圈、更遠」'],
+    [9, /\d\s*倍|×\s*\d|\d+%\s*的?傷害|（\d+%）/, '傷害倍數：寫「更痛」，整數倍用 timesText'],
+];
+function plain(s) { return String(s).replace(/<[^>]+>/g, ''); }
+// 暫停畫面「已拿的祝福」那一行：有 totalDesc 用它，沒有就用卡面、per 換成累積到 lv 級的總量
+export function blessTotalText(id, lv) {
+    const B = BLESSINGS[id];
+    const cdPer = B.compound ? 1 - (1 - (B.cdPer || 0)) ** lv : (B.cdPer || 0) * lv;
+    return (B.totalDesc || B.desc)({ ...B, per: compoundTotal(B, lv), cdPer });
+}
 export function checkBlessingText() {
     const bad = [];
-    for (const [id, b] of Object.entries(BLESSINGS)) {
-        const text = String(b.desc(b)).replace(/<[^>]+>/g, '');
-        for (const [n, rule, why] of TEXT_RULES) if (rule.test(text)) bad.push(`${id}「${b.name}｜${text}」不合第 ${n} 條（${why}）`);
-    }
+    const flag = (id, b, text, rules) => { for (const [n, rule, why] of rules) if (rule.test(text)) bad.push(`${id}「${b.name}｜${text}」不合第 ${n} 條（${why}）`); };
+    const saved = gameState.blessings;
+    gameState.blessings = {};
+    try {
+        for (const [id, b] of Object.entries(BLESSINGS)) {
+            for (let lv = 0; lv <= b.max; lv++) {
+                gameState.blessings[id] = lv;
+                if (lv < b.max) flag(id, b, plain(b.desc(b)), lv === 0 ? [...FIRST_ONLY, ...NUMBER_RULES] : NUMBER_RULES);
+                if (lv > 0) flag(id, b, plain(blessTotalText(id, lv)), NUMBER_RULES);
+            }
+            delete gameState.blessings[id];
+        }
+        for (const s of Object.values(SCHOOLS)) {
+            if (s.text) flag(s.name, s, plain(s.text), NUMBER_RULES);
+            for (const r of s.rareFx || []) flag(r.name, r, plain(r.desc), NUMBER_RULES);
+        }
+    } finally { gameState.blessings = saved; }
     if (bad.length) throw new Error(`祝福的卡面文字不合 docs/balance.md 第七節：\n${bad.join('\n')}`);
 }
 // ---------- 招式卡：流派的招式（職業的大招 ultimate、schoolLearn）自己是一張祝福 ----------
@@ -436,12 +477,12 @@ export function unitGainText(id) {
 }
 const UNIT_MEASURE = '隻';
 function unitMeasure(type) { return UNIT_TYPES[type].measure || UNIT_MEASURE; }
-const oneDecimal = x => Math.round(x * 10) / 10;
+// 卡面只寫數量（第 10 條）：補兵的間隔是小數又會跟著上限變（人海型打光了幾秒補滿），寫上去只是一個看不懂的數字
 function summonCardDesc(type) {
-    const n = bl(unitCardId(type)), next = Math.min(n + 1, SUMMON_CARD_MAX), every = oneDecimal(summonEvery(type, next));
+    const n = bl(unitCardId(type)), next = Math.min(n + 1, SUMMON_CARD_MAX);
     const m = unitMeasure(type);
-    if (n === 0) return `每 ${every} 秒補 1 ${m}，最多 ${summonCap(type, 1)} ${m}`;
-    return `最多 ${summonCap(type, n)} → ${summonCap(type, next)} ${m}，每 ${every} 秒補 1 ${m}`;
+    if (n === 0) return `最多 ${summonCap(type, 1)} ${m}，倒下了會自己補`;
+    return `最多 ${summonCap(type, n)} → ${summonCap(type, next)} ${m}`;
 }
 // ---------- 招式：每個職業的招式是某一派的招式卡，冷卻好、身邊有怪就自己放（見 tryAutoUltimate） ----------
 // 沒有按鈕：玩家只專心走位與選卡

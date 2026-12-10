@@ -22,7 +22,7 @@ import { onSummonDeath } from './corpse.js';
 import { WORLD_FX_RING_EASE, addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, stepUp } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, secText, stepUp } from './blessings.js';
 import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -61,6 +61,7 @@ const NO_RETURN_CHAINS = 3;
 // 地上那一圈 r 就是打得到的範圍（身體碰到圈就算，跟其他畫出來的圈同一個判準）：圈裡的怪每 tick 秒挨基本箭傷 × share；小怪被捲到離中心 orbit 倍 r 的那圈（每秒拉近差距的 pull 倍）、
 // 繞著中心轉（每秒 whirl 格）、跟著龍捲走，首領不吃捲、照樣挨割。捲到一圈上而不是中心一點：疊成一點的話看起來像只捲了一隻
 // 其餘是畫法：漏斗高 height、分 rings 層、頂端寬 top 倍 r、左右擺 sway、轉速 spin；碎屑 bits 塊
+const COMP_HEAL_TEXT_EVERY = 5;
 const TORNADO = { every: 3, life: 2.5, speed: 150, turn: 4, r: 34, tick: 0.25, share: 1, pull: 6, orbit: 0.7, whirl: 160, retarget: 200, height: 78, rings: 8, top: 1.15, sway: 5, spin: 9, bits: 6, fadeIn: 0.2, fadeOut: 0.3 };
 const TORNADO_LIGHT = '#E0F7FA', TORNADO_MID = '#80DEEA', TORNADO_DEEP = '#26A69A', TORNADO_EDGE = '#00525B', TORNADO_DUST = '#8D7B68', TORNADO_BIT = '#6D4C41', TORNADO_SHAFT = '#A1887F', TORNADO_HEAD = '#CFD8DC';
 // 畫法：底部腰寬 waist、每層寬窄起伏 wobble、橢圓扁度 flat；地上塵煙 puffs 團（半徑 puff）；螺旋風絲 strands 條、繞 twist 弧度、分 strandSteps 段；頂端甩出 flares 縷、長 flare
@@ -249,34 +250,33 @@ function foxDartReach() { return FOX_DART.reach + FOX_DART.reachPer * Math.max(0
 
 Object.assign(BLESSINGS, {
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
-    windArrow: { school: 'windrunner', name: '疾風箭', max: 6, per: WIND_ARROW.burstPer, desc: b => bl('windArrow') ? `疾風箭炸開範圍 +${b.per}` : `移動中每 ${WIND_ARROW.every} 支箭射出疾風箭，炸開風刃（${WIND_ARROW.burstShare} 倍）`,
-        totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭一支疾風箭，炸開半徑 ${windBurstR()}、圈裡每隻挨 ${WIND_ARROW.burstShare} 倍` },
-    boomerArrow: { school: 'windrunner', name: '回旋箭', max: 6, per: BOOMER.outPer, desc: b => bl('boomerArrow') ? `回旋箭飛遠 ${b.per} 格` : `每跑 ${BOOMER.stride} 格射出回旋箭，去回各打 ${BOOMER.share} 倍`,
-        totalDesc: () => `每跑 ${BOOMER.stride} 格射出回旋箭，飛出去 ${boomerOut()} 格再飛回來，來回各打 ${BOOMER.share} 倍` },
+    windArrow: { school: 'windrunner', name: '疾風箭', max: 6, per: WIND_ARROW.burstPer, desc: () => bl('windArrow') ? '疾風箭炸開的範圍再大一圈' : `移動中每 ${WIND_ARROW.every} 支箭射出一支疾風箭，炸開風刃`,
+        totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭射出一支疾風箭，炸開風刃` },
+    boomerArrow: { school: 'windrunner', name: '回旋箭', max: 6, per: BOOMER.outPer, desc: () => bl('boomerArrow') ? '回旋箭飛得更遠' : '每跑一小段射出回旋箭，飛出去再飛回來，去回都打',
+        totalDesc: () => '每跑一小段射出回旋箭，飛出去再飛回來，去回都打' },
     thunderArrow: { school: 'windrunner', name: '雷箭', max: 6, per: 1,
-        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中的箭電到旁邊 ${THUNDER_ARROW.chains} 隻，沒有就劈回（${pct(THUNDER_ARROW.share)}）`,
-        totalDesc: () => `雷跳 ${thunderChains()} 隻（${pct(THUNDER_ARROW.share)} 傷害），旁邊沒有別隻就劈回目標一次` },
+        desc: b => bl('thunderArrow') ? `雷多跳 ${b.per} 隻` : `移動中的箭電到旁邊 ${THUNDER_ARROW.chains} 隻，沒有就劈回目標`,
+        totalDesc: () => `移動中的箭電到旁邊 ${thunderChains()} 隻，沒有就劈回目標` },
     // 風痕：跑出來的一條傷害帶，跑得越多割到越多（風行＝一直跑）
-    windTrail: { school: 'windrunner', name: '風痕', max: 6, per: WIND_TRAIL.per, desc: b => bl('windTrail') ? `風痕多留 ${b.per} 秒` : `你跑過的地上留下一道風痕 ${WIND_TRAIL.time} 秒，碰到的怪被風割傷`,
-        totalDesc: () => `你跑過的地上留下一道風痕 ${windTrailTime()} 秒，碰到的怪被風割傷` },
+    windTrail: { school: 'windrunner', name: '風痕', max: 6, per: WIND_TRAIL.per, desc: b => bl('windTrail') ? `風痕多留${secText(b.per)}` : `你跑過的地上留下一道風痕${secText(WIND_TRAIL.time)}，碰到的怪被風割傷`,
+        totalDesc: () => `你跑過的地上留下一道風痕${secText(windTrailTime())}，碰到的怪被風割傷` },
     // 連珠箭：多射的每一支都是「跑著射的箭」，疾風箭、雷箭、穿雲箭照樣算；射程裡只有一隻（首領）就全射牠
     multiShot: { school: 'windrunner', name: '連珠箭', max: 6, per: 1, desc: b => bl('multiShot') ? `移動中再多射 ${b.per} 支` : `移動中每次多射 ${b.per} 支箭，先射別隻怪`,
         totalDesc: () => `移動中每次多射 ${blessVal('multiShot')} 支箭` },
     // 旋風步：跑著的時候身邊自己會割（風行沒有近身的東西，被追上時靠這個）
-    windStep: { school: 'windrunner', name: '旋風步', max: 6, per: WIND_STEP.radiusPer, desc: b => bl('windStep') ? `風刃圈大一圈（+${b.per}）` : '跑動中身邊繞著三道風刃，割貼近你的怪',
-        totalDesc: () => `跑動中身邊 ${windStepR()} 以內繞著三道風刃，每 ${WIND_STEP.tick} 秒割一下` },
+    windStep: { school: 'windrunner', name: '旋風步', max: 6, per: WIND_STEP.radiusPer, desc: () => bl('windStep') ? '風刃圈再大一圈' : '跑動中身邊繞著三道風刃，割貼近你的怪',
+        totalDesc: () => '跑動中身邊繞著三道風刃，割貼近你的怪' },
     // 風影：跑過的路上一道道風影替你射（風行＝一直跑，跑越多身後越多）
-    windShadow: { school: 'windrunner', name: '風影', max: 6, per: WIND_SHADOW.per, desc: b => bl('windShadow') ? `風影多射 ${b.per} 秒` : `移動中每跑 ${WIND_SHADOW.stride} 格留下一道風影，替你射 ${WIND_SHADOW.time} 秒箭`,
-        totalDesc: () => `移動中每跑 ${WIND_SHADOW.stride} 格留下一道風影，替你射 ${windShadowTime()} 秒移動中的箭` },
+    windShadow: { school: 'windrunner', name: '風影', max: 6, per: WIND_SHADOW.per, desc: () => bl('windShadow') ? '風影射得更久' : '每跑一段路留下一道風影，替你射一陣子箭',
+        totalDesc: () => '每跑一段路留下一道風影，替你射一陣子箭' },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
-    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射龍捲捲走小怪，每 ${TORNADO.tick} 秒挨一箭`,
-        totalDesc: () => `移動中每 ${TORNADO.every} 秒射出龍捲（${TORNADO.life} 秒），圈裡的怪每 ${TORNADO.tick} 秒挨 ${TORNADO.share} 倍箭傷` },
+    tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射龍捲捲走小怪，圈裡的怪每秒挨 ${Math.round(1 / TORNADO.tick)} 箭` },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
     // ---- 陷阱：招式卡是捕獸夾（schoolLearn），其他卡各是一種陷阱：丟出去的（松果）、長效的（荊棘叢、地穴）、自己會射的（窩弓） ----
     pinecone: { school: 'trapper', name: '爆裂松果', max: 6, steps: [2, 4, 6, 8, 10, 12], desc: () => bl('pinecone') ? `每次停下來多丟 ${stepUp('pinecone')} 顆松果` : '每次停下來，往射程內怪最擠的地方丟 1 顆爆裂松果',
         totalDesc: () => `每次停下來丟 ${blessVal('pinecone')} 顆松果` },
-    thornBush: { school: 'trapper', name: '荊棘叢', max: 6, per: THORN.radiusPer, desc: b => bl('thornBush') ? `荊棘叢大一圈（半徑 +${b.per}）` : `每次停下來，腳下長出一叢荊棘（${THORN.life} 秒）：叢裡的怪變慢、一直被扎`,
-        totalDesc: () => `荊棘叢半徑 ${thornRadius()}` },
+    thornBush: { school: 'trapper', name: '荊棘叢', max: 6, per: THORN.radiusPer, desc: () => bl('thornBush') ? '荊棘叢再大一圈' : `每次停下來，腳下長出一叢荊棘${secText(THORN.life)}：叢裡的怪變慢、一直被扎`,
+        totalDesc: () => `每次停下來，腳下長出一叢荊棘${secText(THORN.life)}：叢裡的怪變慢、一直被扎` },
     trapPit: { school: 'trapper', name: '地穴', max: 6, per: PIT.swallowPer, desc: b => bl('trapPit') ? `地穴多吞 ${b.per} 隻` : `停下來時在腳下挖一個地穴：走進去的小怪掉下去，吞 ${PIT.swallow} 隻就封起來`,
         totalDesc: () => `地穴吞 ${pitSwallow()} 隻` },
     nestBow: { school: 'trapper', name: '窩弓', max: 6, steps: NEST_BOW.steps, desc: () => bl('nestBow') ? `窩弓每輪多射 ${stepUp('nestBow')} 支` : `停下來時架一把窩弓（每 ${NEST_BOW.cooldown} 秒一把），朝最近的怪連射 ${NEST_BOW.life} 秒`,
@@ -294,10 +294,10 @@ Object.assign(BLESSINGS, {
     hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `捕獸夾夾住時張開一張網，網住的怪 ${b.per} 秒動不了` },
     chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => '捕獸夾夾住時，再彈一個捕獸夾到附近另一隻怪腳下' },
     // ---- 月光 ----
-    fullMoon: { school: 'moonlight', name: '滿月', max: 6, per: FULL_MOON.timePer, desc: b => bl('fullMoon') ? `滿月多撐 ${b.per} 秒` : `每 ${FULL_MOON.every} 秒滿月 ${FULL_MOON.time} 秒，月光圈大一半`,
-        totalDesc: () => `每 ${FULL_MOON.every} 秒滿月 ${fullMoonTime()} 秒` },
-    tide: { school: 'moonlight', name: '潮汐', max: 6, per: TIDE.everyPer, totalDesc: () => `站在圈裡每 ${tideEvery()} 秒湧浪，圈裡的怪挨 ${TIDE.damage}、被推出圈外`,
-        desc: b => bl('tide') ? `湧浪間隔 -${b.per} 秒` : `站在圈裡每 ${TIDE.every} 秒湧浪，圈裡的怪挨 ${TIDE.damage}、被推出圈外` },
+    fullMoon: { school: 'moonlight', name: '滿月', max: 6, per: FULL_MOON.timePer, desc: () => bl('fullMoon') ? '滿月撐得更久' : `每 ${FULL_MOON.every} 秒滿月${secText(FULL_MOON.time)}，月光圈大一半`,
+        totalDesc: () => `每 ${FULL_MOON.every} 秒滿月一陣子，月光圈大一半` },
+    tide: { school: 'moonlight', name: '潮汐', max: 6, per: TIDE.everyPer, totalDesc: () => '站在圈裡時湧浪，把圈裡的怪打出圈外',
+        desc: () => bl('tide') ? '湧浪更頻繁' : `站在圈裡每 ${TIDE.every} 秒湧浪，把圈裡的怪打出圈外` },
     silverGlow: { school: 'moonlight', name: '銀輝', max: 6, steps: [1, 2, 3, 4, 5, 6], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 6, steps: [1, 2, 3, 4, 5, 6], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡或最近的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${blessVal('starfall')} 顆星` },
@@ -305,8 +305,8 @@ Object.assign(BLESSINGS, {
     moonReturn: { school: 'moonlight', name: '回月', max: 6, per: MOON_RETURN.per, desc: b => bl('moonReturn') ? `月光矛多折返 ${b.per} 次` : '月光矛飛到盡頭折回來，回程再打一次',
         totalDesc: () => `月光矛飛到盡頭折返 ${bl('moonReturn')} 次` },
     // 月刃：圈邊是一道會割的門檻，怪越想擠進月光裡越要挨
-    moonBlade: { school: 'moonlight', name: '月刃', max: 6, per: MOON_BLADE.widthPer, desc: b => bl('moonBlade') ? `月刃寬一圈（+${b.per}）` : '站在月光圈裡時，圈邊轉著三把月刃，掃過的怪被割',
-        totalDesc: () => `站在月光圈裡時，圈邊轉著三把寬 ${moonBladeW()} 的月刃` },
+    moonBlade: { school: 'moonlight', name: '月刃', max: 6, per: MOON_BLADE.widthPer, desc: () => bl('moonBlade') ? '月刃再寬一圈' : '站在月光圈裡時，圈邊轉著三把月刃，掃過的怪被割',
+        totalDesc: () => '站在月光圈裡時，圈邊轉著三把月刃，掃過的怪被割' },
     // 月灼：月光燒過的怪帶著銀火離開圈子（潮汐推出去、首領追著你跑出圈都還在燒）
     moonScorch: { school: 'moonlight', name: '月灼', max: 6, per: MOON_SCORCH.per, desc: b => bl('moonScorch') ? `銀火多燒 ${b.per} 秒` : `被月光矛射中、月光灼過的怪，銀火在圈外再燒 ${MOON_SCORCH.time} 秒`,
         totalDesc: () => `被月光灼過的怪身上的銀火燒 ${scorchTime()} 秒，走出圈外照樣燒` },
@@ -314,24 +314,25 @@ Object.assign(BLESSINGS, {
     moonFollow: { school: 'moonlight', name: '追月', legendary: true, max: 1, per: MOON_FOLLOW, desc: () => '月光圈緊貼著你走，不再落後' },
     // ---- 森林之友 ----
     compSync: { school: 'wildfriends', name: '同步', max: 6, per: 0.16, desc: b => `你移動時，夥伴攻速 +${pct(b.per)}` },
-    compHeal: { school: 'wildfriends', name: '舔傷', max: 6, per: 0.008, desc: b => `夥伴每秒回 ${pct(b.per)} 血` },
+    // 卡面寫成「每 COMP_HEAL_TEXT_EVERY 秒回幾 %」：每秒 0.8% 是小數，卡面不寫小數
+    compHeal: { school: 'wildfriends', name: '舔傷', max: 6, per: 0.008, desc: b => `夥伴每 ${COMP_HEAL_TEXT_EVERY} 秒回 ${pct(b.per * COMP_HEAL_TEXT_EVERY)} 血` },
     // 落羽：鷹從「抓一隻」變成會往旁邊撒羽毛（狐狸那邊的往外撒是傳說狐火）
     hawkFeather: { school: 'wildfriends', name: '落羽', max: 6, per: FEATHER.per, desc: b => bl('hawkFeather') ? `多抖 ${b.per} 根羽毛` : `鷹每抓一下，抖出 ${FEATHER.count} 根羽毛射向附近的怪`,
         totalDesc: () => `鷹每抓一下抖出 ${featherCount()} 根羽毛` },
-    hawkDive: { school: 'wildfriends', name: '鷹擊', max: 6, per: HAWK_DIVE.per, desc: b => bl('hawkDive') ? `暈的時間多 ${b.per} 秒` : `鷹撞到的怪暈 ${HAWK_DIVE.time} 秒`,
-        totalDesc: () => `鷹撞到的怪暈 ${hawkDiveTime().toFixed(1)} 秒` },
+    hawkDive: { school: 'wildfriends', name: '鷹擊', max: 6, per: HAWK_DIVE.per, desc: () => bl('hawkDive') ? '暈得更久' : `鷹撞到的怪暈${secText(HAWK_DIVE.time)}`,
+        totalDesc: () => '鷹撞到的怪會暈一下' },
     deerCall: { school: 'wildfriends', name: '鹿鳴', max: 6, per: DEER_CALL.per, desc: b => bl('deerCall') ? `鹿群多 ${b.per} 隻` : `每 ${DEER_CALL.every} 秒一群鹿（${DEER_CALL.deer} 隻）從畫面一端踏過另一端`,
         totalDesc: () => `每 ${DEER_CALL.every} 秒 ${deerCount()} 隻鹿踏過畫面` },
     // 掃尾：靈狐從「咬一隻」變成每幾口掃一圈（鷹那邊的往外撒是落羽）
-    foxTail: { school: 'wildfriends', name: '掃尾', max: 6, per: FOX_TAIL.radiusPer, desc: b => bl('foxTail') ? `尾巴掃得更大（+${b.per}）` : `靈狐每咬 ${FOX_TAIL.every} 口甩尾掃一圈，身邊的怪都挨一口`,
-        totalDesc: () => `靈狐每咬 ${FOX_TAIL.every} 口甩尾掃一圈，身邊 ${foxTailR()} 以內的怪都挨一口` },
+    foxTail: { school: 'wildfriends', name: '掃尾', max: 6, per: FOX_TAIL.radiusPer, desc: () => bl('foxTail') ? '尾巴掃得更大' : `靈狐每咬 ${FOX_TAIL.every} 口甩尾掃一圈，身邊的怪都挨一口`,
+        totalDesc: () => `靈狐每咬 ${FOX_TAIL.every} 口甩尾掃一圈，身邊的怪都挨一口` },
     // 竄咬：靈狐從「咬一隻」變成每幾口竄到下一隻，一路咬過去（掃尾是原地掃一圈）
-    foxDart: { school: 'wildfriends', name: '竄咬', max: 6, per: FOX_DART.reachPer, desc: b => bl('foxDart') ? `竄得更遠（+${b.per}）` : `靈狐每咬 ${FOX_DART.every} 口，竄到另一隻怪身上，路上的怪都挨一口`,
-        totalDesc: () => `靈狐每咬 ${FOX_DART.every} 口，竄到 ${foxDartReach()} 以內另一隻怪身上，路上的怪都挨一口` },
+    foxDart: { school: 'wildfriends', name: '竄咬', max: 6, per: FOX_DART.reachPer, desc: () => bl('foxDart') ? '竄得更遠' : `靈狐每咬 ${FOX_DART.every} 口，竄到另一隻怪身上，路上的怪都挨一口`,
+        totalDesc: () => `靈狐每咬 ${FOX_DART.every} 口，竄到另一隻怪身上，路上的怪都挨一口` },
     // 狐火：靈狐從「只打一隻」變成會往旁邊撒火，近戰夥伴也能清一群
     foxfire: { school: 'wildfriends', name: '狐火', legendary: true, max: 1, per: FOXFIRE_SHARE, desc: () => '靈狐每咬一口就點起一團狐火，飛去炸附近的怪' },
     // ---- 雙流派傳說 ----
-    lureTrap: { school: DUO_SCHOOL, duo: ['windrunner', 'trapper'], name: '誘敵深入', legendary: true, max: 1, per: LURE_TRAP_EVERY, desc: () => `移動中射中的怪腳下會留一個小捕獸夾（每 ${LURE_TRAP_EVERY} 秒一個）` },
+    lureTrap: { school: DUO_SCHOOL, duo: ['windrunner', 'trapper'], name: '誘敵深入', legendary: true, max: 1, per: LURE_TRAP_EVERY, desc: () => '移動中射中的怪腳下會留一個小捕獸夾' },
     hawkWind: { school: DUO_SCHOOL, duo: ['windrunner', 'wildfriends'], name: '鷹隨風', legendary: true, max: 1, per: HAWK_WIND.every, desc: b => `你跑著射中怪時，一隻鷹順風衝過去抓牠（每隻鷹每 ${b.per} 秒一次）` },
     moonTrap: { school: DUO_SCHOOL, duo: ['trapper', 'moonlight'], name: '月下陷阱', legendary: true, max: 1, per: MOON_TRAP_SPEARS, desc: b => `陷阱在月光圈裡觸發時，往四周射出 ${b.per} 支月光矛` },
 });
@@ -373,7 +374,7 @@ CLASSES.elf = {
         stride: { icon: 'stride', name: '移速', max: 5, per: 0.04, costBase: 30, desc: m => `你的移速 +${pct(m.per)}`, total: (m, lv) => `+${pct(m.per * lv)}` },
         trapCount: { icon: 'trapCount', name: '捕獸夾數量', max: 3, per: 1, costBase: 40, desc: m => `每次停下來多放 ${m.per} 個捕獸夾`, total: (m, lv) => `+${m.per * lv}` },
     },
-    hero: { imageName: 'elf_archer', baseHealth: ELF.baseHealth, moveSpeed: ELF.moveSpeed, mightPer: 1.5 },
+    hero: { imageName: 'elf_archer', baseHealth: ELF.baseHealth, moveSpeed: ELF.moveSpeed, mightPer: 1.5, strikeBase: ELF.bow.damage },
     attack: (p, dt) => elfShoot(p, dt),
     update: (dt) => elfUpdate(dt),
     reset: () => { gameState.elf = newElfState(); },
