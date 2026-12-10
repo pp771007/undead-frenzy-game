@@ -247,6 +247,36 @@ function foxTailR() { return FOX_TAIL.radius + FOX_TAIL.radiusPer * Math.max(0, 
 // 每張多 per 秒。風影只會射，怪不理它（第 14 條）。主角一直跑，風影一道道排在身後：被追的時候身後那串風影正好射追兵
 const WIND_SHADOW = { stride: 300, time: 1.5, per: 0.75, alpha: 0.45, fade: 0.3, glow: '#80DEEA', rim: '#E0F7FA' };
 function windShadowTime() { return WIND_SHADOW.time + WIND_SHADOW.per * Math.max(0, bl('windShadow') - 1); }
+// ---- 風行補到 14 種的卡：每張都只在跑著的時候長（風行＝一直跑） ----
+// 回馬箭：跑著急轉身（現在的方向跟「剛剛的方向」內積小於 turn，約 110 度）時，朝最近的怪射一扇 steps 支「跑著射的箭」；
+// 剛剛的方向每秒往現在的方向追 follow，轉一次要過 rearm 秒才算下一次（左右亂搖不會連發）。
+// 箭從身側一字排開（寬 width）出手、各自對準目標：單挑首領時全部射牠，數量不縮水（第 16 條）
+const BACK_FAN = { steps: [3, 4, 5, 6, 7, 8], turn: -0.35, follow: 5, rearm: 0.5, width: 44, r: 30, time: 0.3, color: '#80DEEA', edge: '#00838F' };
+// 拾箭：跑著射中怪的箭每 every 支有一支插在牠腳邊（life 秒，最後 fade 秒淡掉）；主角碰到（pick 格）就撿起來，朝最近的怪射 steps 支。
+// 射程裡沒有怪就先留在地上
+const PICK_ARROW = { every: 3, steps: [2, 3, 4, 5, 6, 7], life: 8, fade: 1, pick: 14, size: 32, glow: '#80DEEA', rise: 0.25 };
+// 岔箭：跑著射的箭第一次打中怪，從牠身後往前岔出 forks 支短箭（每張多 per 支，散開 spread 弧度，飛 life 秒，傷害 × share）。
+// 牠身邊 near 格沒有別隻（單挑首領）就繞回來再打牠一次：只一次、不看張數（第 4、16 條）
+const SPLIT_ARROW = { forks: 2, per: 1, spread: 0.55, life: 0.3, share: 0.5, near: 120, scale: 0.7, loop: 24 };
+// 鳴鏑：跑著射的箭每 every 支有一支鳴鏑，打中時響一圈（r），圈裡的怪慢 slow、time 秒（每張多 per 秒；首領統一減半）
+const WHISTLE = { every: 4, r: 75, slow: 0.5, time: 1.5, per: 0.5, color: '#E0F7FA', edge: '#4DD0E1', ring: 0.45, gap: 0.12 };
+// 風箏：跑著時身後飛一只風箏（線長 len，每張多 per），線割過的怪每 tick 秒挨基本箭傷 × share；停下來風箏掉到腳邊、線鬆了不割。
+// 線就是判定：畫的那條線（主角手上到風箏）碰到身體就割
+const KITE = { len: 90, per: 22, tick: 0.3, share: 0.7, hitW: 6, lag: 4, rise: 2, lift: 26, size: 34, sway: 0.35, ready: 0.6 };
+// 疾風環：跑著時每 every 秒（每張快 everyPer 秒）身邊捲起一圈旋風（r），風頭碰到身體才挨基本箭傷 × share、往外推 push 格（首領不吃推）
+const GALE_RING = { every: 6, everyPer: 0.5, r: 95, push: 70, share: 1.5, time: 0.4, from: 0.3, gusts: 7, color: '#B2EBF2', edge: '#00838F' };
+// 風鈴：跑著射中的怪身上掛一顆風鈴（keep 秒沒再中就掉光），掛滿 full 顆就響：一圈（r，每張多 per）的怪挨基本箭傷 × share、暈 stun 秒。
+// 響完重新掛（單挑首領一樣一直響，第 16 條）
+const WIND_CHIME = { full: 5, keep: 4, r: 70, per: 12, share: 2, stun: 0.5, time: 0.4, from: 0.2, orbit: 13, size: 11, color: '#E0F7FA', metal: '#B2EBF2' };
+// 繞身箭（稀有）：跑著射的箭先繞主角一圈（半徑 r、spin 秒；前 grow 的時間從手上張開到 r）割碰到的怪，再飛向目標
+const ORBIT_ARROW = { r: 42, spin: 0.35, grow: 0.25 };
+// 長風箭（稀有）：跑著射的箭每 drop 秒在身後留一段風（life 秒），每 tick 秒割一次碰到的怪（每段風對同一隻只割一次），傷害 × share
+const STREAK = { drop: 0.06, life: 0.5, tick: 0.1, share: 0.35, hitW: 7, len: 34, color: '#80DEEA', core: '#E0F7FA', levels: 4 };
+function forkCount() { return SPLIT_ARROW.forks + SPLIT_ARROW.per * Math.max(0, bl('splitArrow') - 1); }
+function whistleTime() { return WHISTLE.time + WHISTLE.per * Math.max(0, bl('whistleArrow') - 1); }
+function kiteLen() { return KITE.len + KITE.per * Math.max(0, bl('windKite') - 1); }
+function galeEvery() { return GALE_RING.every - GALE_RING.everyPer * Math.max(0, bl('galeRing') - 1); }
+function chimeR() { return WIND_CHIME.r + WIND_CHIME.per * Math.max(0, bl('windChime') - 1); }
 // 滾木（陷阱）：每次停下來，往射程內怪最擠的地方滾出 1 根滾木（每張多 1 根，扇形散開、相鄰兩根差 fan 弧度），每秒 speed 格、滾 reach 格，
 // 碰到的怪（木頭長 len、粗 thick，碰到身體就算）每根各挨一次 damage。會飛的不挨。單挑首領時滾向首領。升級只加根數（第 4 條）
 // 升級加根數、不加滾多遠：陷阱的火力都是「每次停下來佈幾個」（松果拿滿 12 顆、鐵蒺藜 18 顆），只加距離的話拿滿也是一根木頭，
@@ -270,6 +300,8 @@ Object.assign(BLESSINGS, {
     // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
     cloudPierce: { school: 'windrunner', name: '穿雲箭', rare: true, max: 1, achvIcon: 'elf_res_windrunner', desc: () => '移動中射的箭穿透所有怪' },
     huntingGround: { school: 'trapper', name: '獵場', rare: true, max: 1, achvIcon: 'elf_res_trapper', desc: () => '捕獸夾夾完，原地再補一個' },
+    orbitArrow: { school: 'windrunner', name: '繞身箭', rare: true, max: 1, desc: () => '跑著射的箭先繞你一圈，割過身邊的怪才飛出去' },
+    streakArrow: { school: 'windrunner', name: '長風箭', rare: true, max: 1, desc: () => '跑著射的箭在身後拖出一道風，碰到的怪被割' },
     twinMoon: { school: 'moonlight', name: '雙月', rare: true, max: 1, achvIcon: 'elf_res_moonlight', desc: () => '地上多一圈月光' },
     foxDance: { school: 'wildfriends', name: '靈狐之舞', rare: true, max: 1, achvIcon: 'elf_res_wildfriends', desc: () => '夥伴每擊多打一次' },
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
@@ -292,6 +324,23 @@ Object.assign(BLESSINGS, {
     // 風影：跑過的路上一道道風影替你射（風行＝一直跑，跑越多身後越多）
     windShadow: { school: 'windrunner', name: '風影', max: 6, per: WIND_SHADOW.per, desc: () => bl('windShadow') ? '風影射得更久' : '每跑一段路留下一道風影，替你射一陣子箭',
         totalDesc: () => '每跑一段路留下一道風影，替你射一陣子箭' },
+    // 回馬箭：被追著跑、一轉身就是一扇箭（跑法裡本來就會轉身）
+    backFan: { school: 'windrunner', name: '回馬箭', max: 6, steps: BACK_FAN.steps, desc: () => bl('backFan') ? `回馬箭多 ${stepUp('backFan')} 支` : `跑著急轉身時，朝怪射出一扇 ${BACK_FAN.steps[0]} 支箭`,
+        totalDesc: () => `跑著急轉身時，朝怪射出一扇 ${blessVal('backFan')} 支箭` },
+    // 拾箭：射出去的箭插在怪腳邊，要跑過去撿（往怪堆邊緣掠過去）
+    pickArrow: { school: 'windrunner', name: '拾箭', max: 6, steps: PICK_ARROW.steps, desc: () => bl('pickArrow') ? `撿一支多射 ${stepUp('pickArrow')} 支` : `跑著射中的箭不時插在地上，跑過去撿起來射出 ${PICK_ARROW.steps[0]} 支`,
+        totalDesc: () => `撿起插在地上的箭，射出 ${blessVal('pickArrow')} 支` },
+    splitArrow: { school: 'windrunner', name: '岔箭', max: 6, per: SPLIT_ARROW.per, desc: b => bl('splitArrow') ? `多岔 ${b.per} 支` : `跑著射的箭打中怪後，往後岔出 ${SPLIT_ARROW.forks} 支短箭`,
+        totalDesc: () => `跑著射的箭打中怪後，往後岔出 ${forkCount()} 支短箭` },
+    whistleArrow: { school: 'windrunner', name: '鳴鏑', max: 6, per: WHISTLE.per, desc: () => bl('whistleArrow') ? '慢得更久' : `跑著每 ${WHISTLE.every} 支箭有一支鳴鏑，響聲讓一圈怪變慢${secText(WHISTLE.time)}`,
+        totalDesc: () => `跑著每 ${WHISTLE.every} 支箭有一支鳴鏑，響聲讓一圈怪變慢${secText(whistleTime())}` },
+    // 風箏：跑起來才飛得起來，繞著怪群跑就是拿風箏線去割
+    windKite: { school: 'windrunner', name: '風箏', max: 6, per: KITE.per, desc: () => bl('windKite') ? '風箏線放得更長' : '跑著時身後飛著一只風箏，風箏線割過的怪會受傷',
+        totalDesc: () => '跑著時身後飛著一只風箏，風箏線割過的怪會受傷' },
+    galeRing: { school: 'windrunner', name: '疾風環', max: 6, per: GALE_RING.everyPer, desc: () => bl('galeRing') ? '疾風環更頻繁' : `跑著時每${secText(GALE_RING.every)}身邊捲起一圈旋風，把怪推開`,
+        totalDesc: () => `跑著時每${secText(galeEvery())}身邊捲起一圈旋風，把怪推開` },
+    windChime: { school: 'windrunner', name: '風鈴', max: 6, per: WIND_CHIME.per, desc: () => bl('windChime') ? '風鈴響得更遠' : `跑著射中的怪掛上風鈴，掛滿 ${WIND_CHIME.full} 顆就響，震暈一圈怪`,
+        totalDesc: () => `跑著射中的怪掛上風鈴，掛滿 ${WIND_CHIME.full} 顆就響，震暈一圈怪` },
     windBow: { school: 'windrunner', name: '風神之弓', legendary: true, max: 1, per: 1, desc: () => '移動中射出的箭會追蹤目標' },
     tornadoArrow: { school: 'windrunner', name: '龍捲箭', legendary: true, max: 1, per: TORNADO.every, desc: () => `移動中每 ${TORNADO.every} 秒射龍捲捲走小怪，圈裡的怪每秒挨 ${Math.round(1 / TORNADO.tick)} 箭` },
     noReturn: { school: 'windrunner', name: '不歸之箭', legendary: true, max: 1, per: NO_RETURN_CHAINS, desc: b => `移動中射的箭打倒怪時，彈向下一隻（最多 ${b.per} 次）` },
@@ -466,7 +515,8 @@ function newElfState() {
         moons: [], fullT: FULL_MOON.every, fullLeft: 0, burnT: 0, spearT: 0, tideT: TIDE.every, starAcc: 0, moonT: 0, beams: [], shines: [],
         windStepT: 0, stepGlow: 0, wires: [], stops: [], wireT: 0, bladeA: 0, bladeHit: new WeakMap(),
         tornados: [], tornadoT: 0, boomers: [], boomerRun: 0, stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0,
-        crystals: [], eclipseT: ECLIPSE.every, eclipseLeft: 0, eclipseTick: 0, interceptT: 0 };
+        crystals: [], eclipseT: ECLIPSE.every, eclipseLeft: 0, eclipseTick: 0, interceptT: 0,
+        backCd: 0, headX: 1, headY: 0, stuck: [], stickN: 0, whistleN: 0, whistled: new Set(), kite: null, galeRingT: GALE_RING.every, chimed: new Set(), streaks: [] };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -493,6 +543,13 @@ function elfUpdate(dt) {
     if (bl('boomerArrow') || e.boomers.length) updateBoomers(e, p, dt);
     if (bl('windShadow') && moving && e.lastX !== null) e.shadowRun += Math.hypot(p.pos.x - e.lastX, p.pos.y - e.lastY);
     if (bl('windShadow') || e.shadows.length) updateWindShadows(e, p, dt);
+    if (bl('backFan')) updateBackFan(e, p, moving, dt);
+    if (e.stuck.length) updateStuckArrows(e, p, dt);
+    if (bl('windKite')) updateKite(e, p, moving, dt); else e.kite = null;
+    if (bl('galeRing') && moving && !gameState.betweenWaves && (e.galeRingT -= dt) <= 0) { e.galeRingT = galeEvery(); galeBurst(p); }
+    if (e.chimed.size) updateChimes(e, dt);
+    if (e.whistled.size) for (const m of e.whistled) if (!m.isAlive || m.whistleUntil <= worldTime) e.whistled.delete(m);
+    if (e.streaks.length) updateStreaks(e, dt);
     e.galeT = Math.max(0, e.galeT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
     e.pitCd = Math.max(0, e.pitCd - dt);
@@ -620,6 +677,9 @@ function fireArrow(x, y, target, run) {
     const dmg = heroStrike(ELF.bow.damage);
     const a = new Arrow(x, y, dir, target, dmg, pierce, run, run && bl('thunderArrow') > 0, bl('windBow') && run, run && bl('noReturn') ? BLESSINGS.noReturn.per : 0);
     a.wind = wind;
+    if (run && bl('whistleArrow') && ++e.whistleN % WHISTLE.every === 0) a.whistle = true;
+    if (run && bl('orbitArrow') && gameState.player) a.orbit = { t: 0, a0: Math.atan2(dir.y, dir.x), side: Math.random() < 0.5 ? 1 : -1, hit: new Set() };
+    if (run && bl('streakArrow')) { a.streak = true; a.streakT = STREAK.drop; a.streakFrom = { x, y }; }
     gameState.visualEffects.push(a);
 }
 // 疾風箭炸開：幾道青色風刃繞著中心掃一圈，外面一圈風環（ringFrom 倍擴到 R）；風環推到碰到身體才挨（連被射中的那隻）
@@ -653,6 +713,8 @@ class Arrow extends TimedEffect {
             const a = cur + Math.sign(df) * Math.min(Math.abs(df), ARROW_TURN * dt);
             this.dir = { x: Math.cos(a), y: Math.sin(a) };
         }
+        if (this.orbit && this.spinAround(dt)) return;
+        if (this.streak && (this.streakT -= dt) <= 0) dropStreak(this);
         const step = ELF.bow.speed * dt;
         this.pos.x += this.dir.x * step; this.pos.y += this.dir.y * step;
         monsterGrid.forEachTouching(this.pos, ARROW_HIT_R, m => {
@@ -662,11 +724,40 @@ class Arrow extends TimedEffect {
             if (this.pierce-- <= 0) this.isAlive = false;
         });
     }
+    // 繞身箭：繞主角一圈（割碰到的怪）才飛出去，繞完重新對準目標、重新算飛行時間。回傳 true＝還在繞
+    spinAround(dt) {
+        const O = ORBIT_ARROW, o = this.orbit, p = gameState.player;
+        o.t += dt;
+        if (o.t >= O.spin || !p) {
+            this.orbit = null; this.life = this.duration;
+            const t = this.target && this.target.isAlive ? this.target : monsterGrid.nearestShared(this.pos, bowRange());
+            if (t) {
+                const aim = leadPoint(this.pos.x, this.pos.y, t, ELF.bow.speed), d = Math.hypot(aim.x - this.pos.x, aim.y - this.pos.y) || 1;
+                this.dir = { x: (aim.x - this.pos.x) / d, y: (aim.y - this.pos.y) / d }; this.target = t;
+            }
+            return false;
+        }
+        const k = o.t / O.spin, r = O.r * Math.min(1, k / O.grow), a = o.a0 + k * Math.PI * 2 * o.side;
+        const nx = p.pos.x + Math.cos(a) * r, ny = p.pos.y - 8 + Math.sin(a) * r;
+        // 箭身朝著繞的方向（切線）
+        this.dir = { x: -Math.sin(a) * o.side, y: Math.cos(a) * o.side };
+        this.pos.x = nx; this.pos.y = ny; this.life = this.duration;
+        monsterGrid.forEachTouching(this.pos, ARROW_HIT_R, m => {
+            if (!m.isAlive || o.hit.has(m)) return;
+            o.hit.add(m);
+            m.takeDamage(this.dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, ARROW_RUN_GLOW, 3, 50, 0.25, 1.8);
+        });
+        if (this.streak && (this.streakT -= dt) <= 0) dropStreak(this);
+        return true;
+    }
     strike(m) {
         const dmg = this.dmg;
         m.takeDamage(dmg);
         m.lastArrowHit = true;
         if (this.wind) { this.wind = false; windBurst(m, dmg); }
+        if (this.whistle) { this.whistle = false; whistleRing(m); }
+        if (this.run && !this.isFork) runHitExtras(this, m);
         if (this.run) {
             if (!m.isAlive) {
                 stats().elfBackKills = (stats().elfBackKills || 0) + 1;
@@ -717,7 +808,7 @@ class Arrow extends TimedEffect {
             ctx.drawImage(getGlowSprite(WIND_ARROW.color), this.pos.x - g / 2, this.pos.y - g / 2, g, g);
             ctx.globalAlpha = 1;
         }
-        drawShaped(this.wind ? 'arrowWind' : this.run ? 'arrowRun' : 'arrow', this.pos.x - this.dir.x * 6, this.pos.y - this.dir.y * 6, Math.atan2(this.dir.y, this.dir.x), 0);
+        drawShaped(this.isFork ? 'arrowFork' : this.whistle ? 'arrowWhistle' : this.wind ? 'arrowWind' : this.run ? 'arrowRun' : 'arrow', this.pos.x - this.dir.x * 6, this.pos.y - this.dir.y * 6, Math.atan2(this.dir.y, this.dir.x), 0);
     }
 }
 const ARROW_RUN_GLOW = '#80CBC4', ARROW_GLOW_SIZE = 26;
@@ -736,6 +827,15 @@ SHAPE_SPRITES.arrow = { len: 28, wid: 8, spin: 0, streak: 10, draw: g => drawArr
 SHAPE_SPRITES.arrowRun = { len: 28, wid: 8, spin: 0, streak: 16, streakColor: ARROW_RUN_GLOW, draw: g => drawArrowShape(g, '#4DB6AC', '#B2DFDB') };
 const WIND_ARROW_SCALE = 1.7;
 SHAPE_SPRITES.arrowWind = { len: 28 * WIND_ARROW_SCALE, wid: 8 * WIND_ARROW_SCALE, spin: 0, streak: 30, streakColor: WIND_ARROW.color, draw: g => { g.scale(WIND_ARROW_SCALE, WIND_ARROW_SCALE); drawArrowShape(g, '#00ACC1', '#E0F7FA'); } };
+// 岔箭：小一號、白羽青桿
+SHAPE_SPRITES.arrowFork = { len: 28 * SPLIT_ARROW.scale, wid: 8 * SPLIT_ARROW.scale, spin: 0, streak: 8, streakColor: ARROW_RUN_GLOW, draw: g => { g.scale(SPLIT_ARROW.scale, SPLIT_ARROW.scale); drawArrowShape(g, '#26A69A', '#E0F2F1'); } };
+// 鳴鏑：箭頭後面一顆木頭哨球（兩個哨孔），白羽
+SHAPE_SPRITES.arrowWhistle = { len: 30, wid: 10, spin: 0, streak: 18, streakColor: WHISTLE.edge, draw: g => {
+    drawArrowShape(g, '#4DB6AC', '#FFFFFF');
+    g.fillStyle = '#BCAAA4'; g.beginPath(); g.ellipse(4.5, 0, 3.6, 3.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(3.6, -1.2, 0.8, 0, Math.PI * 2); g.arc(5.6, 1.1, 0.8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.ellipse(3.8, -2, 1.4, 0.6, -0.4, 0, Math.PI * 2); g.fill();
+} };
 // 折點建立時就定好（不每格亂跳），慢慢淡掉
 class ZapEffect extends TimedEffect {
     constructor(a, b) {
@@ -1710,6 +1810,398 @@ function drawWindShadow(ctx, s) {
     ctx.restore();
 }
 
+// ---------- 回馬箭（風行）：跑著急轉身，朝怪射一扇箭 ----------
+function updateBackFan(e, p, moving, dt) {
+    const B = BACK_FAN;
+    e.backCd = Math.max(0, e.backCd - dt);
+    if (!moving) return;
+    if (e.mx * e.headX + e.my * e.headY < B.turn && e.backCd <= 0 && !gameState.betweenWaves) {
+        e.backCd = B.rearm; e.headX = e.mx; e.headY = e.my;
+        backVolley(p);
+        return;
+    }
+    const k = Math.min(1, dt * B.follow);
+    e.headX += (e.mx - e.headX) * k; e.headY += (e.my - e.headY) * k;
+    const n = Math.hypot(e.headX, e.headY) || 1;
+    e.headX /= n; e.headY /= n;
+}
+function backVolley(p) {
+    const B = BACK_FAN, n = blessVal('backFan'), list = nearestMonsters(p.pos, bowRange(), n);
+    if (!list.length) return;
+    const x0 = p.pos.x, y0 = p.pos.y - 8, base = Math.atan2(list[0].pos.y - y0, list[0].pos.x - x0), sx = -Math.sin(base), sy = Math.cos(base);
+    for (let i = 0; i < n; i++) {
+        const off = n > 1 ? (i / (n - 1) - 0.5) * B.width : 0;
+        fireArrow(x0 + sx * off, y0 + sy * off, list[i % list.length], true);
+    }
+    gameState.visualEffects.push(new BackFanEffect(p.pos, base));
+    Sfx.play('mageBolt');
+}
+// 回馬箭出手：主角身後甩出半圈青色的風（深色描邊、白芯，從細到粗再收尖），角朝箭飛的方向，幾根白羽飄散
+class BackFanEffect extends TimedEffect {
+    constructor(pos, a) {
+        super({ x: pos.x, y: pos.y - 8 }, BACK_FAN.time); this.a = a;
+        if (inView(pos)) spawnParticles(pos.x, pos.y - 8, '#FFFFFF', 6, 90, 0.35, 2);
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const B = BACK_FAN, k = 1 - this.life / this.duration, r = B.r * (0.7 + 0.5 * k), x = this.pos.x, y = this.pos.y;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        const a0 = this.a + Math.PI * 0.5, a1 = this.a + Math.PI * 1.5;
+        for (const [w, c] of [[9, B.edge], [6, B.color], [2, '#FFFFFF']]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// ---------- 拾箭（風行）：射中的箭插在地上，跑過去撿起來再射 ----------
+function runHitExtras(a, m) {
+    const e = elfState();
+    if (bl('pickArrow') && ++e.stickN % PICK_ARROW.every === 0) {
+        const ang = Math.random() * Math.PI * 2, r = m.radius * 0.7;
+        e.stuck.push({ x: m.pos.x + Math.cos(ang) * r, y: m.pos.y + m.radius * 0.4 + Math.abs(Math.sin(ang)) * r * 0.5, flip: a.dir.x < 0, life: PICK_ARROW.life });
+    }
+    if (bl('windChime') && m.isAlive) hangChime(e, m);
+    if (bl('splitArrow') && !a.forked) { a.forked = true; splitFrom(a, m); }
+}
+function updateStuckArrows(e, p, dt) {
+    const P = PICK_ARROW, rr = (P.pick + p.radius) ** 2;
+    for (let i = e.stuck.length - 1; i >= 0; i--) {
+        const s = e.stuck[i];
+        if ((s.life -= dt) <= 0) { e.stuck.splice(i, 1); continue; }
+        if (distanceSq(s, p.pos) > rr) continue;
+        const n = blessVal('pickArrow'), list = nearestMonsters(p.pos, bowRange(), n);
+        if (!list.length) continue;
+        e.stuck.splice(i, 1);
+        for (let k = 0; k < n; k++) fireArrow(p.pos.x + (k - (n - 1) / 2) * 4, p.pos.y - 8, list[k % list.length], true);
+        gameState.visualEffects.push(new PickFlashEffect(s));
+    }
+}
+// 插在地上的箭：一小坨翻起的土，青桿白羽斜斜插著（箭頭埋在土裡）
+function drawStuckArrow(g) {
+    g.fillStyle = '#6D4C41'; g.beginPath(); g.ellipse(0, 9, 7, 2.8, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#8D6E63'; g.beginPath(); g.ellipse(-1.5, 8.2, 3.5, 1.2, 0, 0, Math.PI * 2); g.fill();
+    // 箭頭朝下斜插進土裡（縮成 0.75 才放得進格子），箭羽在左上
+    g.save(); g.translate(1, 8.5); g.rotate(Math.PI / 2 - 0.5); g.scale(0.75, 0.75); g.translate(-11, 0);
+    drawArrowShape(g, '#4DB6AC', '#E0F7FA');
+    g.restore();
+    g.fillStyle = '#6D4C41'; g.beginPath(); g.ellipse(1.5, 8.6, 3.2, 1.4, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#A1887F'; g.beginPath(); g.arc(-5, 9.5, 0.9, 0, Math.PI * 2); g.arc(5.2, 9.8, 0.8, 0, Math.PI * 2); g.fill();
+}
+function drawStuckArrows(ctx, e) {
+    if (!e.stuck.length) return;
+    const P = PICK_ARROW, S = P.size, spr = elfSprite('stuckArrow', S, drawStuckArrow), sprF = elfSprite('stuckArrowF', S, g => { g.scale(-1, 1); drawStuckArrow(g); });
+    for (const s of e.stuck) {
+        if (!inView(s)) continue;
+        const a = Math.min(1, s.life / P.fade), pulse = 0.5 + 0.5 * Math.sin(worldTime * 5 + s.x);
+        // 撿得起來：插箭的地方一圈青光一亮一暗
+        ctx.globalAlpha = a * (0.35 + 0.35 * pulse);
+        ctx.drawImage(getGlowSprite(P.glow), s.x - 16, s.y - 9, 32, 18);
+        ctx.globalAlpha = a;
+        ctx.drawImage(s.flip ? sprF : spr, s.x - S / 2, s.y - S * 0.85, S, S);
+    }
+    ctx.globalAlpha = 1;
+}
+// 撿起來：那支箭往上拔起、一圈青光散開
+class PickFlashEffect extends TimedEffect {
+    constructor(s) {
+        super({ x: s.x, y: s.y }, PICK_ARROW.rise); this.flip = s.flip;
+        if (inView(s)) spawnParticles(s.x, s.y, PICK_ARROW.glow, 8, 70, 0.35, 2);
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const P = PICK_ARROW, S = P.size, k = 1 - this.life / this.duration;
+        ctx.globalAlpha = 0.7 * (1 - k);
+        ctx.drawImage(getGlowSprite(P.glow), this.pos.x - 20, this.pos.y - 20 - k * 10, 40, 40);
+        ctx.globalAlpha = 1 - k;
+        ctx.drawImage(elfSprite(this.flip ? 'stuckArrowF' : 'stuckArrow', S, drawStuckArrow), this.pos.x - S / 2, this.pos.y - S * 0.85 - k * 18, S, S);
+        ctx.globalAlpha = 1;
+    }
+}
+
+// ---------- 岔箭（風行）：打中怪後往後岔出短箭 ----------
+function splitFrom(a, m) {
+    const S = SPLIT_ARROW, n = forkCount(), dmg = a.dmg * S.share;
+    let other = false;
+    monsterGrid.forEachInRadius(m.pos, S.near, o => { if (o !== m && o.isAlive && !o.stealthed) other = true; });
+    if (!other) {
+        // 單挑：一支短箭繞過牠背後一圈，回頭再紮牠一下
+        gameState.visualEffects.push(new ForkLoopEffect(m, Math.atan2(a.dir.y, a.dir.x)));
+        afterDelay(S.life, () => { if (m.isAlive) m.takeDamage(dmg); });
+        return;
+    }
+    const base = Math.atan2(a.dir.y, a.dir.x), off = m.radius + 4;
+    for (let i = 0; i < n; i++) {
+        const ang = base + (n > 1 ? (i / (n - 1) - 0.5) * 2 * S.spread : 0);
+        const f = new Arrow(m.pos.x + a.dir.x * off, m.pos.y + a.dir.y * off, { x: Math.cos(ang), y: Math.sin(ang) }, null, dmg, 0, false, false, false, 0);
+        f.isFork = true; f.life = f.duration = S.life; f.hit.add(m);
+        gameState.visualEffects.push(f);
+    }
+    if (inView(m.pos)) spawnParticles(m.pos.x + a.dir.x * off, m.pos.y + a.dir.y * off, ARROW_RUN_GLOW, 4, 60, 0.25, 1.8);
+}
+// 單挑時那支岔箭：從牠背後繞半圈多，箭頭轉回來紮進牠身上
+class ForkLoopEffect extends TimedEffect {
+    constructor(m, a) { super({ x: m.pos.x, y: m.pos.y }, SPLIT_ARROW.life); this.m = m; this.a = a; }
+    draw() {
+        const m = this.m, c = m.isAlive ? m.pos : this.pos;
+        if (!inView(c)) return;
+        const S = SPLIT_ARROW, k = 1 - this.life / this.duration, r = (m.radius + S.loop) * (1 - k * 0.8), t = this.a + k * Math.PI * 1.6;
+        const x = c.x + Math.cos(t) * r, y = c.y + Math.sin(t) * r;
+        drawShaped('arrowFork', x, y, t + Math.PI * 0.5 + k * 1.2, 0);
+    }
+}
+
+// ---------- 鳴鏑（風行）：每幾支一支鳴鏑，響一圈讓怪變慢 ----------
+function whistleRing(m) {
+    const W = WHISTLE, c = { x: m.pos.x, y: m.pos.y }, t = whistleTime(), e = elfState();
+    monsterGrid.forEachTouching(c, W.r, o => {
+        if (!o.isAlive) return;
+        o.applySlow(W.slow, t);
+        o.whistleUntil = worldTime + t; e.whistled.add(o);
+    });
+    for (let i = 0; i < 3; i++) addWorldFx({ kind: 'ring', x: c.x, y: c.y, r0: W.r * 0.15, r1: W.r, width: 3 - i * 0.6, color: i ? W.color : W.edge, life: W.ring, delay: i * W.gap });
+}
+// 被鳴鏑嚇慢的怪：頭頂左右兩道小聲波（青色、深色描邊），一縮一放
+function drawHush(g) {
+    g.lineWidth = 3.2; g.strokeStyle = SHAPE_OUTLINE;
+    for (const s of [-1, 1]) for (const r of [3.5, 6.5]) { g.beginPath(); g.arc(0, 0, r, s > 0 ? -0.7 : Math.PI - 0.7, s > 0 ? 0.7 : Math.PI + 0.7); g.stroke(); }
+    g.lineWidth = 1.6; g.strokeStyle = WHISTLE.color;
+    for (const s of [-1, 1]) for (const r of [3.5, 6.5]) { g.beginPath(); g.arc(0, 0, r, s > 0 ? -0.7 : Math.PI - 0.7, s > 0 ? 0.7 : Math.PI + 0.7); g.stroke(); }
+}
+function drawWhistled(ctx, e) {
+    if (!e.whistled.size) return;
+    const spr = elfSprite('hush', 16, drawHush), s = 16 * (0.85 + 0.15 * Math.sin(worldTime * 10));
+    for (const m of e.whistled) {
+        if (!inView(m.pos)) continue;
+        const y = m.pos.y - (m.imageHeight || m.radius * 2) * 0.5 - 4;
+        ctx.drawImage(spr, m.pos.x - s / 2, y - s / 2, s, s);
+    }
+}
+
+// ---------- 風箏（風行）：跑著時身後飛一只風箏，線割過的怪受傷 ----------
+function updateKite(e, p, moving, dt) {
+    const K = KITE, L = kiteLen();
+    if (!e.kite) e.kite = { x: p.pos.x, y: p.pos.y, h: 0, tick: 0 };
+    const k = e.kite;
+    k.h += ((moving ? 1 : 0) - k.h) * Math.min(1, dt * K.rise);
+    // 飛起來：在跑的反方向、線長那麼遠、往上飄一點，左右輕輕擺；掉下來：落在腳邊
+    const sway = Math.sin(worldTime * 2.3) * K.sway, bx = -e.mx, by = -e.my;
+    const fx = p.pos.x + (bx * Math.cos(sway) - by * Math.sin(sway)) * L, fy = p.pos.y - 8 + (bx * Math.sin(sway) + by * Math.cos(sway)) * L - K.lift;
+    const tx = p.pos.x + (fx - p.pos.x) * k.h - bx * 14 * (1 - k.h), ty = p.pos.y + 10 * (1 - k.h) + (fy - p.pos.y) * k.h;
+    const f = Math.min(1, dt * K.lag);
+    k.x += (tx - k.x) * f; k.y += (ty - k.y) * f;
+    if (k.h < K.ready || gameState.betweenWaves || (k.tick -= dt) > 0) return;
+    k.tick = K.tick;
+    const hx = p.pos.x, hy = p.pos.y - 8, c = { x: (hx + k.x) / 2, y: (hy + k.y) / 2 }, half = Math.hypot(k.x - hx, k.y - hy) / 2, dmg = heroStrike(ELF.bow.damage) * K.share;
+    monsterGrid.forEachInRadius(c, half + K.hitW + 40, m => {
+        if (!m.isAlive || m.stealthed) return;
+        const r = K.hitW + m.radius;
+        if (segmentDistSq(hx, hy, k.x, k.y, m.pos) > r * r) return;
+        m.takeDamage(dmg);
+        if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, '#E0F7FA', 2, 50, 0.25, 1.6);
+    });
+}
+// 風箏：菱形的帆（青綠兩色對分、深色描邊、白色十字骨架），下面一條飄帶綁三個小蝴蝶結；線從主角手上拉過去，鬆的時候垂下來
+function drawKite(ctx, e) {
+    const k = e.kite, p = gameState.player;
+    if (!k || !p) return;
+    const K = KITE, hx = p.pos.x, hy = p.pos.y - 8;
+    if (!inView(k) && !inView(p.pos)) return;
+    const a = Math.atan2(k.y - hy, k.x - hx), mx = (hx + k.x) / 2, my = (hy + k.y) / 2 + 18 * (1 - k.h) + 6;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo(mx, my, k.x, k.y); ctx.stroke();
+    ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 1.4; ctx.stroke();
+    // 飄帶：從風箏尾巴往遠離主角的方向擺
+    const tl = 26, wob = Math.sin(worldTime * 7) * 5, ux = Math.cos(a), uy = Math.sin(a);
+    const t0x = k.x + ux * 10, t0y = k.y + uy * 10, t1x = t0x + ux * tl - uy * wob, t1y = t0y + uy * tl + ux * wob, t2x = t1x + ux * tl + uy * wob, t2y = t1y + uy * tl - ux * wob;
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(t0x, t0y); ctx.quadraticCurveTo(t1x, t1y, t2x, t2y); ctx.stroke();
+    ctx.strokeStyle = '#FFE082'; ctx.lineWidth = 1.6; ctx.stroke();
+    const bow = elfSprite('kiteBow', 10, drawKiteBow);
+    for (const t of [0.4, 0.75, 1]) {
+        const bx = t < 0.6 ? t0x + (t1x - t0x) * t / 0.5 : t1x + (t2x - t1x) * (t - 0.5) / 0.5, by = t < 0.6 ? t0y + (t1y - t0y) * t / 0.5 : t1y + (t2y - t1y) * (t - 0.5) / 0.5;
+        ctx.drawImage(bow, bx - 5, by - 5, 10, 10);
+    }
+    ctx.translate(k.x, k.y); ctx.rotate(a - Math.PI / 2 + Math.sin(worldTime * 3) * 0.12);
+    const S = K.size;
+    ctx.drawImage(elfSprite('kite', S, drawKiteSail), -S / 2, -S / 2, S, S);
+    ctx.restore();
+}
+function drawKiteSail(g) {
+    g.lineWidth = 1.6; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#26A69A'; g.beginPath(); g.moveTo(0, -12); g.lineTo(8, -2); g.lineTo(0, 12); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#80DEEA'; g.beginPath(); g.moveTo(0, -12); g.lineTo(-8, -2); g.lineTo(0, 12); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(0, -11); g.lineTo(0, 11); g.moveTo(-7.4, -2); g.lineTo(7.4, -2); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.ellipse(-3.2, -4.5, 1.6, 3, 0.5, 0, Math.PI * 2); g.fill();
+}
+function drawKiteBow(g) {
+    g.lineWidth = 1.1; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = '#FFE082';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-4, -2.6); g.lineTo(-4, 2.6); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(4, -2.6); g.lineTo(4, 2.6); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFB300'; g.beginPath(); g.arc(0, 0, 1.2, 0, Math.PI * 2); g.fill(); g.stroke();
+}
+
+// ---------- 疾風環（風行）：跑著時身邊不時捲起一圈旋風，把怪推開 ----------
+function galeBurst(p) {
+    const G = GALE_RING, c = { x: p.pos.x, y: p.pos.y }, dmg = heroStrike(ELF.bow.damage) * G.share, f = CONFIG.nova.knockbackFriction;
+    monsterGrid.forEachTouching(c, G.r, m => {
+        if (!m.isAlive) return;
+        afterDelay(ringReach(c, m, G.r, G.time, 1, G.from), () => {
+            if (!m.isAlive) return;
+            m.takeDamage(dmg);
+            if (!m.isAlive) return;
+            const dx = m.pos.x - c.x, dy = m.pos.y - c.y, d = Math.hypot(dx, dy) || 1;
+            m.knockVel = { x: dx / d * G.push * f, y: dy / d * G.push * f };
+        });
+    });
+    gameState.visualEffects.push(new GaleRingEffect(c));
+    Sfx.play('nova');
+}
+// 疾風環：七道彎彎的風（深青描邊、淡青身、白芯，像逗號甩出去）一邊旋轉一邊從身邊捲到圈外，最外面一圈細細的風邊
+class GaleRingEffect extends TimedEffect {
+    constructor(c) {
+        super(c, GALE_RING.time); this.a0 = Math.random() * Math.PI * 2;
+        if (inView(c)) spawnParticles(c.x, c.y, GALE_RING.color, 14, 160, 0.45, 2.5);
+    }
+    draw(ctx) {
+        if (!circleInView(this.pos, GALE_RING.r)) return;
+        const G = GALE_RING, k = 1 - this.life / this.duration, r = G.r * (G.from + (1 - G.from) * (1 - (1 - k) * (1 - k))), x = this.pos.x, y = this.pos.y;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 1 - k * k;
+        for (let i = 0; i < G.gusts; i++) {
+            const a = this.a0 + i * Math.PI * 2 / G.gusts + k * 2.2;
+            for (const [w, c] of [[7, G.edge], [4.5, G.color], [1.6, '#FFFFFF']]) {
+                ctx.strokeStyle = c; ctx.lineWidth = w * (1 - k * 0.5);
+                ctx.beginPath(); ctx.arc(x, y, r * 0.85, a, a + 0.55); ctx.quadraticCurveTo(x + Math.cos(a + 0.7) * r * 0.8, y + Math.sin(a + 0.7) * r * 0.8, x + Math.cos(a + 0.8) * r * 0.62, y + Math.sin(a + 0.8) * r * 0.62);
+                ctx.stroke();
+            }
+        }
+        ctx.globalAlpha = 0.6 * (1 - k);
+        ctx.strokeStyle = G.color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+
+// ---------- 風鈴（風行）：射中的怪掛上風鈴，掛滿就響 ----------
+function hangChime(e, m) {
+    m.chimeN = (m.chimeN || 0) + 1; m.chimeT = WIND_CHIME.keep; e.chimed.add(m);
+    if (m.chimeN < WIND_CHIME.full) return;
+    m.chimeN = 0; e.chimed.delete(m);
+    ringChime(m);
+}
+function updateChimes(e, dt) {
+    for (const m of e.chimed) if (!m.isAlive || (m.chimeT -= dt) <= 0) { m.chimeN = 0; e.chimed.delete(m); }
+}
+function ringChime(m) {
+    const W = WIND_CHIME, c = { x: m.pos.x, y: m.pos.y }, R = chimeR(), dmg = heroStrike(ELF.bow.damage) * W.share;
+    monsterGrid.forEachTouching(c, R, o => {
+        if (!o.isAlive) return;
+        afterDelay(ringReach(c, o, R, W.time, 1, W.from), () => { if (!o.isAlive) return; o.takeDamage(dmg); if (o.isAlive) o.stun(W.stun); });
+    });
+    gameState.visualEffects.push(new ChimeRingEffect(c, R));
+}
+// 風鈴：銀青色的小鈴鐺（深色描邊、底下一顆鈴舌、頂上一個小環），一點白色亮部
+function drawChimeBell(g) {
+    g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = WIND_CHIME.metal;
+    g.beginPath(); g.moveTo(-4.5, 3); g.quadraticCurveTo(-4.5, -4.5, 0, -4.5); g.quadraticCurveTo(4.5, -4.5, 4.5, 3); g.lineTo(5.5, 4); g.lineTo(-5.5, 4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#80DEEA'; g.beginPath(); g.arc(0, 4.8, 1.4, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.arc(0, -5.6, 1.3, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.ellipse(-2, -1.5, 0.9, 2, 0.3, 0, Math.PI * 2); g.fill();
+}
+function drawChimes(ctx, e) {
+    if (!e.chimed.size) return;
+    const W = WIND_CHIME, S = W.size, spr = elfSprite('chime', S, drawChimeBell);
+    for (const m of e.chimed) {
+        if (!inView(m.pos)) continue;
+        const n = m.chimeN, y0 = m.pos.y - (m.imageHeight || m.radius * 2) * 0.55 - 6;
+        for (let i = 0; i < n; i++) {
+            const a = worldTime * 3 + i * Math.PI * 2 / W.full, swing = Math.sin(worldTime * 9 + i) * 0.3;
+            const x = m.pos.x + Math.cos(a) * W.orbit, y = y0 + Math.sin(a) * W.orbit * 0.35;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(swing); ctx.drawImage(spr, -S / 2, -S / 2, S, S); ctx.restore();
+        }
+    }
+}
+// 風鈴響：一顆大鈴鐺在那隻怪頭上晃一下、淡掉，三道銀白的聲波一圈圈擴到 R
+class ChimeRingEffect extends TimedEffect {
+    constructor(c, R) {
+        super(c, WIND_CHIME.time + 0.2); this.R = R;
+        if (inView(c)) spawnParticles(c.x, c.y, WIND_CHIME.color, 10, 110, 0.4, 2);
+    }
+    draw(ctx) {
+        if (!circleInView(this.pos, this.R)) return;
+        const W = WIND_CHIME, k = 1 - this.life / this.duration, x = this.pos.x, y = this.pos.y;
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+            const t = Math.max(0, Math.min(1, (k - i * 0.15) / 0.7));
+            if (t <= 0 || t >= 1) continue;
+            ctx.globalAlpha = 1 - t;
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.arc(x, y, this.R * (W.from + (1 - W.from) * t), 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = i ? W.color : W.metal; ctx.lineWidth = 2.6; ctx.stroke();
+        }
+        const S = W.size * 2.4, swing = Math.sin(k * Math.PI * 4) * 0.4 * (1 - k);
+        ctx.globalAlpha = 1 - k;
+        ctx.translate(x, y - 30); ctx.rotate(swing);
+        ctx.drawImage(elfSprite('chime', W.size, drawChimeBell), -S / 2, -S / 2, S, S);
+        ctx.restore();
+    }
+}
+
+// ---------- 長風箭（風行，稀有）：跑著射的箭在身後拖一道風 ----------
+function dropStreak(a) {
+    a.streakT = STREAK.drop;
+    const s = a.streakFrom;
+    elfState().streaks.push({ x1: s.x, y1: s.y, x2: a.pos.x, y2: a.pos.y, life: STREAK.life, tick: 0, hit: new Set() });
+    a.streakFrom = { x: a.pos.x, y: a.pos.y };
+}
+function updateStreaks(e, dt) {
+    const S = STREAK, dmg = heroStrike(ELF.bow.damage) * S.share;
+    for (let i = e.streaks.length - 1; i >= 0; i--) {
+        const s = e.streaks[i];
+        if ((s.life -= dt) <= 0) { e.streaks.splice(i, 1); continue; }
+        if (gameState.betweenWaves || (s.tick -= dt) > 0) continue;
+        s.tick = S.tick;
+        const c = { x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2 }, half = Math.hypot(s.x2 - s.x1, s.y2 - s.y1) / 2;
+        monsterGrid.forEachInRadius(c, half + S.hitW + 40, m => {
+            if (!m.isAlive || s.hit.has(m)) return;
+            const r = S.hitW + m.radius;
+            if (segmentDistSq(s.x1, s.y1, s.x2, s.y2, m.pos) > r * r) return;
+            s.hit.add(m);
+            m.takeDamage(dmg);
+        });
+    }
+}
+// 一段風：青色帶子（兩頭收尖）、中間一條白芯，先畫成貼圖、照段的長度和方向貼；越舊越淡（分 levels 檔，每檔一張）
+function drawStreakSeg(g) {
+    const L = STREAK.len / 2;
+    g.fillStyle = STREAK.color; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -4, L, 0); g.quadraticCurveTo(0, 4, -L, 0); g.fill();
+    g.fillStyle = STREAK.core; g.beginPath(); g.moveTo(-L * 0.8, 0); g.quadraticCurveTo(0, -1.2, L * 0.8, 0); g.quadraticCurveTo(0, 1.2, -L * 0.8, 0); g.fill();
+}
+function drawStreaks(ctx, e) {
+    if (!e.streaks.length) return;
+    const S = STREAK, base = ctx.getTransform(), spr = elfSprite('streak', S.len + 4, drawStreakSeg), sz = S.len + 4;
+    for (let lv = 1; lv <= S.levels; lv++) {
+        ctx.globalAlpha = 0.75 * lv / S.levels;
+        for (const s of e.streaks) {
+            if (Math.ceil(s.life / S.life * S.levels) !== lv) continue;
+            const x = (s.x1 + s.x2) / 2, y = (s.y1 + s.y2) / 2;
+            if (!inView({ x, y })) continue;
+            const len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+            drawImageAt(ctx, base, spr, x, y, Math.atan2(s.y2 - s.y1, s.x2 - s.x1), len / S.len, -sz / 2, -sz / 2, sz, sz);
+        }
+    }
+    ctx.setTransform(base);
+    ctx.globalAlpha = 1;
+}
+
 // ---------- 滾木（陷阱）：停下來往怪最擠的地方滾一根，輾過一整排 ----------
 function rollLog(e, p) {
     const target = crowdSpot(p.pos, bowRange());
@@ -2268,6 +2760,8 @@ function circleInView(c, r) { return c.x > camera.x - r && c.x < camera.x + view
 function drawElfGround(ctx) {
     const e = elfState();
     drawWindTrail(ctx, e);
+    drawStreaks(ctx, e);
+    drawStuckArrows(ctx, e);
     drawEclipse(ctx, e);
     if (e.moons.length) { const R = moonR(), full = e.fullLeft > 0; for (const o of e.moons) if (circleInView(o, R)) drawMoon(ctx, o, R, full); }
     for (const t of e.thorns) {
@@ -2331,6 +2825,9 @@ function drawElfWorld(ctx) {
     for (const w of e.nestBows) if (inView(w)) drawNestBow(ctx, w);
     for (const g of e.logs) drawLog(ctx, g);
     for (const s of e.shadows) drawWindShadow(ctx, s);
+    drawWhistled(ctx, e);
+    drawChimes(ctx, e);
+    drawKite(ctx, e);
     drawCrystals(ctx, e);
     // 兵是整批貼圖畫的（render.js），不呼叫各自的 draw：小鷹畫在天上這層
     if (bl('hawkFlock')) for (const s of gameState.summons) if (s.isAlive && s instanceof Companion && s.kind === 'hawk' && inView(s.pos)) drawFlock(ctx, s);
