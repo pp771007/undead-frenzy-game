@@ -321,9 +321,13 @@ export function summonEvery(type, n) {
 }
 // 每個流派的普通卡（傳說、稀有另計）：SCHOOL_KINDS 種、上限合計 SCHOOL_SLOTS 張，全職業一樣（開頁面時 checkSchoolSlots 檢查）。
 // docs/core-design.md 第 17 條：一派的卡一局拿不滿。照 draft.js 的抽法模擬（局外點滿 4 選 1、重抽 2＋3＋每隻首領 1、放逐 3 張別派的卡），
-// 通關的局一共選 21～33 次（中位 26）：一派 20 張時專心的局九成拿滿；30 張時專心中位拿 24～25 張、拿滿的局 0%（要選到 32 次才會滿），
-// 亂選拿最多的那一派約 9 張。36 張跟 30 張專心拿到的一樣多，只是更拿不滿
-export const SCHOOL_KINDS = 6, SCHOOL_SLOTS = 30;
+// 選卡次數 = 升級＋寶棺（轉盤開三選一、兩次三選一）。真人會把遺跡讀完，一局開十座上下的寶棺：
+// 通關的局普通卡一共選 28～42 次（中位 33；機器人會讀遺跡之後量的，刺客四派 16 局×4）。一派 30 張時專心的局 7～9 成拿滿；
+// 照抽卡模擬，選到 40 次時 40 張以上才拿不滿，所以是 42 張（7 種 × 6）。亂選拿最多的那一派約 13 張
+export const SCHOOL_KINDS = 7, SCHOOL_SLOTS = 42;
+// 還沒轉成 7 種 42 張的職業照舊 6 種 30 張：每派加一種新卡、舊卡各加一級要逐張設計，一個職業一個職業轉，全部轉完拿掉這份
+const OLD_SCHOOL_SHAPE = { kinds: 6, slots: 30, classes: ['rogue', 'elf', 'monk', 'vampire', 'necro', 'warrior', 'druid'] };
+export function schoolShape(cls) { return OLD_SCHOOL_SHAPE.classes.includes(cls) ? OLD_SCHOOL_SHAPE : { kinds: SCHOOL_KINDS, slots: SCHOOL_SLOTS }; }
 export function checkSchoolSlots() {
     for (const id in BLESSINGS) if (BLESSINGS[id].steps && BLESSINGS[id].steps.length !== BLESSINGS[id].max) throw new Error(`${id} 的 steps 要剛好 ${BLESSINGS[id].max} 個（一級一個）`);
     for (const cls in CLASSES) {
@@ -333,7 +337,8 @@ export function checkSchoolSlots() {
             if (Object.values(CLASSES).filter(c => c.schools.includes(s)).length > 1) continue;
             const ids = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && !BLESSINGS[id].legendary && !BLESSINGS[id].rare && !BLESSINGS[id].skill);
             const slots = ids.reduce((a, id) => a + BLESSINGS[id].max, 0);
-            if (ids.length !== SCHOOL_KINDS || slots !== SCHOOL_SLOTS) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${SCHOOL_KINDS} 種、${SCHOOL_SLOTS} 張（SCHOOL_SLOTS）`);
+            const shape = schoolShape(cls);
+            if (ids.length !== shape.kinds || slots !== shape.slots) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${shape.kinds} 種、${shape.slots} 張（schoolShape）`);
         }
     }
 }

@@ -206,7 +206,7 @@ Object.assign(SCHOOLS, {
     sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' }] },
     kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5', rareFx: [{ name: '迴旋鐮', desc: '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' }] },
 });
-// 每派六種卡的上限合計 30 張（blessings.js 的 SCHOOL_SLOTS，開頁面時檢查）。
+// 每派幾種卡、上限合計幾張照 blessings.js 的 schoolShape（開頁面時檢查）。
 // 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、絆鏈緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心、絞殺疊太多只剩秒殺），核心傷害卡、數量型的補足
 Object.assign(BLESSINGS, {
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
