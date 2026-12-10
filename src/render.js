@@ -12,7 +12,7 @@ import { drawJoystick, drawTutorial, tutorialHolding } from './hud.js';
 import { EVENT_LABEL_Y, drawBuffChips } from './waves.js';
 import { BOSS_FIGHT, BossMonster, drawBossIntro, drawBossMarks, getAliveBoss } from './bosses.js';
 import { ThiefMonster, TombstoneMonster, drawBossEntrance, drawBossEntranceOverlay, drawEnemyBolts, drawOwnedTombs } from './foes.js';
-import { drawArenaGround, drawArenaOverlay, heroFallScale } from './arena.js';
+import { drawArenaFade, drawArenaGround, drawArenaOverlay, heroDownTilt, heroFallScale } from './arena.js';
 import { drawHazards, drawLobs } from './hazards.js';
 import { drawDots } from './monsters.js';
 import { drawBonePiles, drawNovaCharge } from './corpse.js';
@@ -459,8 +459,17 @@ export function drawGame() {
     // 標題畫面上法師是 HTML 立繪，畫布這邊只留地面
     if (gameState.player && gameState.player.isAlive && appScreen !== 'title') {
         // 首領戰踩空：主角縮小、轉著掉下去
-        const fall = heroFallScale(), p = gameState.player;
-        if (fall < 1) {
+        const fall = heroFallScale(), tilt = heroDownTilt(), p = gameState.player;
+        if (tilt > 0) {
+            // 首領戰倒下：以腳為軸往背後倒下去
+            const fx = p.pos.x, fy = p.pos.y + p.imageHeight / 2;
+            ctx.save();
+            ctx.translate(fx, fy);
+            ctx.rotate(-p.facingDirection * tilt * Math.PI / 2);
+            ctx.translate(-fx, -fy);
+            p.draw(ctx);
+            ctx.restore();
+        } else if (fall < 1) {
             ctx.save();
             ctx.translate(p.pos.x, p.pos.y + (1 - fall) * HERO_FALL_DROP);
             ctx.rotate((1 - fall) * HERO_FALL_SPIN);
@@ -523,6 +532,7 @@ export function drawGame() {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
     }
+    drawArenaFade();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 

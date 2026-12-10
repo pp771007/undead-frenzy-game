@@ -11,7 +11,7 @@ import { recordHeroHit, showGameOver } from './runlog.js';
 import { updateUI } from './hud.js';
 import { EXECUTE_COLORS, EXECUTE_SHARDS, ExecuteEffect, NovaEffect, ThrownBone, REVIVE_EFFECT_COLORS, afterDelay, fireDeathRay, ringReach } from './skills.js';
 import { TOMB_ALLY, TOMB_ALLY_TINT, TOMB_CLAIM } from './foes.js';
-import { duelCatchesDeath, duelSettling } from './arena.js';
+import { duelCatchesDeath, duelFrozen, duelSettling } from './arena.js';
 import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
 import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner } from './necro-skills.js';
@@ -237,7 +237,8 @@ export class Player extends GameObject {
     }
     // 法師的血條一直貼在腳下：眼睛本來就盯著法師，不用另外去看角落
     drawHealthBar(ctx) {
-        if (!this.isAlive) return;
+        // 首領戰倒下的收場：已經倒在地上了，不畫血條（不然會跟著身體轉成直的）
+        if (!this.isAlive || duelFrozen()) return;
         ctx.globalAlpha = 1;
         const w = 38, h = 6;
         const x = this.pos.x - w / 2, y = this.pos.y + this.imageHeight * 0.5 + 1;

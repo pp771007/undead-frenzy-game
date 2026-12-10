@@ -8,13 +8,13 @@ import { formatNumberK, randomInRange } from './util.js';
 import { monsterGrid, rebuildEyeTargetCounts, summonCoarseGrid, summonGrid, wraithGrid } from './spatial.js';
 import { ensureMusicPlaying, isWorldFrozen, pauseMusic, setLoopLastTime, syncSettingControls } from './app.js';
 import { appScreen, bannedBlessings, canBuyAnyMeta, showConfirm, showScreen, showTitle } from './screens.js';
-import { getRunReward, getSurvivedWaves, renderRewardDetail, setTutorial, showMessage, updateTimers, updateUI } from './hud.js';
+import { getRunReward, getSurvivedWaves, renderRewardDetail, setTutorial, showMessage, updateBanner, updateTimers, updateUI } from './hud.js';
 import { REROLLS_PER_RUN, noUnitLearned, queueDraft, renderBlessingDetail, renderBlessingList } from './draft.js';
 import { lbNextTargetHtml, lbRunNow, lbSubmit, openLbCongrats } from './records.js';
 import { checkWaveEndCondition, countRemainingMonsters } from './waves.js';
 import { BOSS_FIGHT, updateBossMarks } from './bosses.js';
 import { GravePriestMonster, updateBossEntrance, updateEnemyBolts, updateOwnedTombs } from './foes.js';
-import { updateDuel, updateDuelFlash } from './arena.js';
+import { duelFrozen, updateDuel, updateDuelFlash } from './arena.js';
 import { updateHazards } from './hazards.js';
 import { monsterLook, updateDots } from './monsters.js';
 import { Player, STRAGGLER_MAX } from './units.js';
@@ -454,6 +454,17 @@ export let heroHiddenNow = false;
 let realDeltaTime = 0;
 export function updateGame(deltaTime) {
     realDeltaTime = deltaTime;
+    // 首領戰倒下的收場：戰場整個停住（同遊戲引擎把世界的時間倍率設 0、畫面照真實時間走），
+    // 只跑收場演出、粒子、橫幅。停住的怪和兵不會再打出任何一下，首領也不會在收場時被打死
+    if (duelFrozen()) {
+        // 被打中的白光照常淡掉：它是畫面的一部分，停在白色的話倒下的身體一直是一片白
+        if (gameState.player) gameState.player.tickFlash(deltaTime);
+        updateDuel(deltaTime);
+        updateDuelFlash(deltaTime);
+        updateParticlesAndTexts(deltaTime);
+        updateBanner(deltaTime);
+        return;
+    }
     if (gameState.bossIntro) {
         const I = gameState.bossIntro;
         I.t += deltaTime;
