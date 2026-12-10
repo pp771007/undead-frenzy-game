@@ -2899,6 +2899,79 @@ Object.assign(ICON_BODIES, {
         + foe(16, 42, 0.34) + foe(36, 52, 0.32) + cutMark(8, 34, 24, 50) + cutMark(28, 44, 44, 60)
         + arrow(36, 30, 62, 4, '#e0f7fa', '#4dd0e1', 1),
 });
+// 灰色圓石（落石那張；同遊戲裡的 drawRock：亮面、暗面、裂紋、一圈麻繩）
+function boulderAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-11 2 Q-12 -9 -2 -11 Q10 -12 12 -1 Q13 9 3 11 Q-10 12 -11 2 Z" fill="#78909c" stroke-width="${(2.6 / s).toFixed(1)}"/>`
+        + `<path d="M12 -1 Q13 9 3 11 Q-6 12 -9 6 Q2 8 12 -1 Z" fill="#546e7a" stroke="none"/><ellipse cx="-4" cy="-5" rx="4" ry="2.4" transform="rotate(-28 -4 -5)" fill="#b0bec5" stroke="none"/>`
+        + `<path d="M2 2 L5 5 L4 8 M-6 4 L-3 6" stroke="#37474f" stroke-width="${(1.2 / s).toFixed(1)}"/>`
+        + `<path d="M-10 -3 Q0 -1 11 -4" stroke-width="${(4 / s).toFixed(1)}"/><path d="M-10 -3 Q0 -1 11 -4" stroke="#d7ccc8" stroke-width="${(2 / s).toFixed(1)}"/></g>`;
+}
+// 米白馬勃菇（炸蕈那張；同遊戲裡的 drawPuffball）
+function puffballAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-3 7 L-2.5 4 L2.5 4 L3 7 Z" fill="#d7ccc8" stroke-width="${(2 / s).toFixed(1)}"/>`
+        + `<ellipse cx="0" cy="-0.5" rx="7.5" ry="6.5" fill="#f5f0e1" stroke-width="${(2.4 / s).toFixed(1)}"/>`
+        + [[-3, -3, 1.1], [1.5, -4.5, 1], [3.5, -1, 0.9], [-0.5, 0.5, 0.8]].map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#bcaaa4" stroke="none"/>`).join('')
+        + `${shine(-3, -3.5, 1.4, 2.2, -35)}</g>`;
+}
+// 削尖的木樁（機簧、拒馬）：樹皮色桿、淺色尖頭，沿 +x
+function stakeL(len, w = 4) {
+    return `<rect x="0" y="${-w / 2}" width="${len - 7}" height="${w}" fill="#8d6e63" stroke-width="2"/><path d="M${len - 7} ${-w / 2} L${len} 0 L${len - 7} ${w / 2} Z" fill="#efebe9" stroke-width="2"/>`;
+}
+// 一座拒馬（交叉的兩根尖木樁、中間一根橫木），(x, y) 中心、rot 度
+function chevalAt(x, y, s, rot = 0) {
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><rect x="-10" y="-2.2" width="20" height="4.4" fill="#6d4c41" stroke-width="2"/>`
+        + [-42, 42].map(d => `<g transform="rotate(${d})"><g transform="translate(-10 0)">${stakeL(22, 4)}</g></g>`).join('') + `</g>`;
+}
+// 黃黑小蜂（蜂窩那張）
+function beeAt(x, y, s, flip = false) {
+    return `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})"><ellipse cx="-1" cy="-4" rx="2.6" ry="3.6" transform="rotate(-18 -1 -4)" fill="#ffffff" stroke-width="1.4"/><ellipse cx="2" cy="-4" rx="2.4" ry="3.4" transform="rotate(18 2 -4)" fill="#ffffff" stroke-width="1.4"/>`
+        + `<ellipse cx="0" cy="0.5" rx="4.6" ry="3" fill="#ffd54f" stroke-width="1.6"/><path d="M-1.4 -2.2 L-1.4 3.2 M1.4 -2.2 L1.4 3.2" stroke-width="1.6"/><circle cx="4.3" cy="0" r="1.6" fill="${ICON_OUTLINE}" stroke="none"/><path d="M-4.6 0.5 L-7 0.8" stroke-width="1.6"/></g>`;
+}
+Object.assign(ICON_BODIES, {
+    // ---- 精靈陷阱補到 14 種 ----
+    // 落石：一塊綁著麻繩的大石從上面吊下來，正下方一隻怪腳下一圈影子，石頭底下兩道往下的速度線
+    rockfall: `<path d="M32 0 L32 14" stroke-width="4"/><path d="M32 0 L32 14" stroke="#d7ccc8" stroke-width="2"/>`
+        + `<ellipse cx="32" cy="58" rx="16" ry="4.5" fill="rgba(0,0,0,0.35)" stroke="none"/>` + foe(32, 48, 0.42)
+        + boulderAt(32, 26, 1.25) + duoStroke('M18 30 L18 40 M46 30 L46 40', '#eceff1', 2.2),
+    // 彈板：左下一塊木板踩在銀色彈簧上翹起來，一隻怪沿著虛線弧被彈到右上，落點一圈塵土
+    springBoard: `<path d="M8 50 Q24 6 50 22" stroke="#eceff1" stroke-width="2.4" stroke-dasharray="4 4"/>`
+        + duoStroke('M26 60 L20 56 L30 52 L20 48 L30 44 L24 41', '#cfd8dc', 2.6)
+        + `<g transform="rotate(-24 6 58)"><rect x="2" y="50" width="34" height="9" rx="1.5" fill="#a1887f" stroke-width="3"/><path d="M5 53.5 Q18 52 33 54.5" stroke="#6d4c41" stroke-width="1.4"/><circle cx="6" cy="54.5" r="1.4" fill="#cfd8dc" stroke-width="1"/><circle cx="32" cy="54.5" r="1.4" fill="#cfd8dc" stroke-width="1"/></g>`
+        + `<g transform="rotate(30 50 26)">${foe(50, 26, 0.42)}</g>`
+        + `<path d="M40 52 Q48 46 58 52" stroke-width="5"/><path d="M40 52 Q48 46 58 52" stroke="#bcaaa4" stroke-width="2.6"/>`,
+    // 蜂窩：一截樹樁上的金褐色蜂窩（一圈圈紋、黑洞口），四隻黃黑小蜂飛向右上的一隻怪
+    beehive: `<ellipse cx="22" cy="58" rx="16" ry="4.5" fill="#6d4c41" stroke-width="3"/>`
+        + `<path d="M22 18 Q38 21 38 39 Q38 54 22 54 Q6 54 6 39 Q6 21 22 18 Z" fill="#ffb300" stroke-width="3.2"/>`
+        + `<path d="M8 30 Q22 34 36 30 M7 39 Q22 43 37 39 M8 47 Q22 51 36 47" stroke="#e65100" stroke-width="1.8"/><ellipse cx="22" cy="46" rx="4" ry="3" fill="${ICON_OUTLINE}" stroke="none"/>${shine(15, 29, 2.2, 4.5, 20)}`
+        + foe(52, 16, 0.4) + beeAt(44, 30, 1) + beeAt(52, 38, 0.9) + beeAt(38, 12, 0.85) + beeAt(58, 28, 0.8, true),
+    // 炸蕈：右下一朵完好的馬勃菇，左邊一朵被一隻怪踩爆、噴出一大團黃綠色的毒孢子雲
+    puffball: [[22, 26, 16], [36, 18, 12], [12, 16, 10], [30, 34, 11]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 2}" fill="#9e9d24" opacity="0.5" stroke="none"/><circle cx="${x}" cy="${y}" r="${r}" fill="#dce775" opacity="0.75" stroke="none"/>`).join('')
+        + [[16, 22], [30, 14], [26, 30], [38, 24], [10, 12]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#f9fbe7" stroke="none"/>`).join('')
+        + foe(26, 26, 0.36, '#9e9e9e') + `<path d="M12 56 L18 48 L24 54 L30 46 L34 56 Z" fill="#f5f0e1" stroke-width="2.6"/>`
+        + puffballAt(50, 50, 1.6),
+    // 鋸齒夾：一個合上的捕獸夾咬著一隻怪的腳，夾子上一片轉著的銀色鋸片，迸出白色火花
+    sawJaw: foe(32, 24, 0.5) + smallTrap(32, 44, 1.25)
+        + `<path d="${Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12, r = i % 2 ? 9 : 13; return `${i ? 'L' : 'M'}${(48 + Math.cos(a) * r).toFixed(1)} ${(44 + Math.sin(a) * r).toFixed(1)}`; }).join(' ')} Z" fill="#cfd8dc" stroke-width="2.6"/>`
+        + `<circle cx="48" cy="44" r="5" fill="#90a4ae" stroke-width="2.2"/><circle cx="48" cy="44" r="1.8" fill="${ICON_OUTLINE}" stroke="none"/>${shine(43, 38, 1.6, 3, -40)}`
+        + duoStroke('M36 36 L30 30 M38 32 L36 24 M34 40 L26 38', '#fff8e1', 2),
+    // 機簧：左下一個張開的捕獸夾，三根削尖的木刺從它那裡往右上散射出去
+    springSpike: smallTrap(16, 46, 1.05)
+        + [[-40, 34], [-16, 36], [10, 34]].map(([d, L]) => placeAt(20, 40, d, `<g transform="translate(6 0)">${stakeL(L, 4.6)}</g>`)).join('')
+        + duoStroke('M8 30 L4 24 M14 28 L14 20', '#ffcc80', 2),
+    // 拒馬：一排三座交叉的尖木樁圍成弧，右邊一隻怪撞上去被頂回去，撞點一顆白星
+    stakeWall: chevalAt(14, 12, 0.85, 64) + chevalAt(20, 32, 0.85, 90) + chevalAt(14, 52, 0.85, 116)
+        + flungFoe(50, 36, 0.48, 1, 0) + `<path d="${starPath(32, 36, 7, 3, 5)}" fill="#ffffff" stroke-width="2"/>`,
+    // 守株（稀有）：一隻怪被捕獸夾夾住，頭上一圈金色準星，一支箭從左上射向牠
+    waitHunt: foe(38, 32, 0.52) + smallTrap(38, 52, 1)
+        + `<circle cx="38" cy="30" r="16" stroke-width="5"/><circle cx="38" cy="30" r="16" stroke="#ffe082" stroke-width="2.4"/>`
+        + `<path d="M38 8 L38 16 M38 44 L38 52 M16 30 L24 30 M52 30 L60 30" stroke-width="5"/><path d="M38 8 L38 16 M38 44 L38 52 M16 30 L24 30 M52 30 L60 30" stroke="#ffe082" stroke-width="2.4"/>`
+        + arrow(2, 4, 26, 22, STEEL, '#a5d6a7', 1),
+    // 舊路（稀有）：右下一個精靈，左上和腳下各一個捕獸夾，中間一道金色虛線沿著腳印連過去
+    oldPath: `<path d="M14 18 Q34 22 44 48" stroke-width="5" stroke-dasharray="5 5"/><path d="M14 18 Q34 22 44 48" stroke="#ffcc80" stroke-width="2.6" stroke-dasharray="5 5"/>`
+        + smallTrap(14, 16, 0.9) + smallTrap(44, 52, 0.9) + footprintAt(28, 22, 20, '#a1887f') + footprintAt(36, 32, 60, '#a1887f')
+        + elfArcherAt(52, 36, 0.62, '#66bb6a', '#43a047')
+        + `<circle cx="14" cy="18" r="13" stroke="#ffcc80" stroke-width="2" opacity="0.8"/>`,
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）

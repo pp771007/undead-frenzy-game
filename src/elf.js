@@ -284,6 +284,30 @@ function chimeR() { return WIND_CHIME.r + WIND_CHIME.per * Math.max(0, bl('windC
 const ROLL_LOG = { count: 1, countPer: 1, fan: 0.28, reach: 280, speed: 300, len: 54, thick: 19, damage: 60, fade: 0.25,
     bark: '#6D4C41', barkLight: '#8D6E63', barkDark: '#4E342E', wood: '#D7B98E', ring: '#A1887F' };
 function logCount() { return ROLL_LOG.count + ROLL_LOG.countPer * Math.max(0, bl('rollingLog') - 1); }
+// ---- 陷阱補到 14 種的卡：每張都是「停下來那一刻」佈下的一種機關，各管一種抓法 ----
+// 落石：每次停下來，在腳下附近（spread）懸 1 塊大石（每張多 1 塊，life 秒）；怪走到底下（trigger）就砸下來（fall 秒），
+// 砸到一圈（r）的怪挨 damage、暈 stun 秒
+const ROCK = { count: 1, per: 1, spread: 34, life: 15, fade: 1, trigger: 22, fall: 0.35, r: 40, damage: 90, stun: 0.8, height: 80, rope: 70, size: 30, slam: 0.6 };
+// 彈板：每次停下來在腳下放一塊彈板（life 秒）；怪踩到就背對主角彈飛 dist 格（每張多 per），飛 time 秒，
+// 落地時牠挨 damage、落點一圈（splash）的怪各挨 splashDmg。首領不吃控制（stun 回 false）：不飛，只挨落地那一下
+const BOARD = { life: 15, fade: 1, trigger: 16, dist: 90, per: 25, time: 0.5, hop: 60, damage: 80, splash: 40, splashDmg: 40, size: 30, flip: 0.3 };
+// 蜂窩：每次停下來放一個蜂窩（life 秒），飛出 steps 隻蜂，各找蜂窩 range 內最近的怪去螫（每 cd 秒一下 damage），沒有怪就繞著蜂窩飛
+const HIVE = { steps: [3, 4, 5, 6, 7, 8], life: 8, fade: 0.6, range: 150, speed: 230, cd: 0.5, damage: 10, size: 28, bee: 10, retarget: 0.3 };
+// 炸蕈：每次停下來在四周（ring）種 steps 朵炸蕈（life 秒）；怪碰到（trigger）就炸出一團孢子（r，cloud 秒），雲裡的怪每 tick 秒挨 damage
+const PUFF = { steps: [2, 3, 4, 5, 6, 7], ring: 36, life: 15, fade: 1, trigger: 12, r: 46, cloud: 3, tick: 0.5, damage: 10, size: 18, color: '#DCE775', dark: '#9E9D24' };
+// 鋸齒夾：捕獸夾夾著的時候每 tick 秒鋸一下 damage；升級只加夾多久（每張多 per 秒）
+const SAW_JAW = { tick: 0.25, damage: 8, per: 0.5, size: 22, spin: 14 };
+// 機簧：每次停下來，場上每個還沒觸發的捕獸夾朝 range 內最近的怪各彈出 steps 根木刺（速度 speed、碰到第一隻挨 damage）
+// 傷害比松果低很多：捕獸夾留 25 秒，停得勤的話場上十幾個，每個都彈（拿滿 7 張陷阱跑 24 秒，30 時木刺把怪全清掉、其他陷阱沒機會觸發）
+const SPRING_SPIKE = { steps: [1, 2, 3, 4, 5, 6], range: 170, speed: 420, damage: 15, hitR: 8, len: 22 };
+// 拒馬：每次停下來，在四周（r）朝最近的怪那一側擺一排 steps 座拒馬（相鄰 gap 格，life 秒）；
+// 怪碰到拒馬挨 damage、被頂回外面 push 格（同一座對同一隻每 cd 秒一次，首領不吃推）
+const STAKE = { steps: [3, 4, 5, 6, 7, 8], r: 46, gap: 22, life: 8, fade: 0.6, hit: 12, damage: 25, push: 40, cd: 0.5, size: 32 };
+// 舊路（稀有）：回頭在上一次停的地方也佈一次（光一道虛線連過去 time 秒）
+const OLD_PATH = { time: 0.45, color: '#FFCC80' };
+function rockCount() { return ROCK.count + ROCK.per * Math.max(0, bl('rockfall') - 1); }
+function boardDist() { return BOARD.dist + BOARD.per * Math.max(0, bl('springBoard') - 1); }
+function bearHold() { return BEAR_TRAP.hold + SAW_JAW.per * Math.max(0, bl('sawJaw') - 1); }
 // 月灼（月光）：被月光灼過、或被月光矛射中的怪身上燒著銀火 time 秒（每張多 per 秒，再被灼一次重算），圈外照樣每 MOON.tick 秒燒 MOON.burn；
 // 在圈裡的那幾跳照常是月光在燒（不重複算）。月光矛射過的那一整排、潮汐推出去的、追著你跑出圈的首領都在燒。
 // 月光矛也點火：只接圈的灼燒時，那段灼燒只佔月光派傷害 1%（damage-source），這張等於空卡，
@@ -302,6 +326,8 @@ Object.assign(BLESSINGS, {
     huntingGround: { school: 'trapper', name: '獵場', rare: true, max: 1, achvIcon: 'elf_res_trapper', desc: () => '捕獸夾夾完，原地再補一個' },
     orbitArrow: { school: 'windrunner', name: '繞身箭', rare: true, max: 1, desc: () => '跑著射的箭先繞你一圈，割過身邊的怪才飛出去' },
     streakArrow: { school: 'windrunner', name: '長風箭', rare: true, max: 1, desc: () => '跑著射的箭在身後拖出一道風，碰到的怪被割' },
+    waitHunt: { school: 'trapper', name: '守株', rare: true, max: 1, desc: () => '陷阱抓到怪時，你朝牠補一箭' },
+    oldPath: { school: 'trapper', name: '舊路', rare: true, max: 1, desc: () => '停下來佈陷阱時，上一次停的地方也佈一次' },
     twinMoon: { school: 'moonlight', name: '雙月', rare: true, max: 1, achvIcon: 'elf_res_moonlight', desc: () => '地上多一圈月光' },
     foxDance: { school: 'wildfriends', name: '靈狐之舞', rare: true, max: 1, achvIcon: 'elf_res_wildfriends', desc: () => '夥伴每擊多打一次' },
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
@@ -364,6 +390,20 @@ Object.assign(BLESSINGS, {
     // 滾木：停下來的那一刻往怪堆滾一根，輾過一整排（松果是炸一點、絆索是攔一條線，這張是往前輾）
     rollingLog: { school: 'trapper', name: '滾木', max: 6, per: ROLL_LOG.countPer, desc: b => bl('rollingLog') ? `多滾 ${b.per} 根滾木` : '每次停下來，往怪最擠的地方滾出一根滾木，輾過一整排',
         totalDesc: () => `每次停下來往怪最擠的地方滾出 ${logCount()} 根滾木，碰到的怪每根挨 ${ROLL_LOG.damage}` },
+    rockfall: { school: 'trapper', name: '落石', max: 6, per: ROCK.per, desc: b => bl('rockfall') ? `多懸 ${b.per} 塊大石` : '每次停下來，頭上懸一塊大石，怪走到底下就砸下來',
+        totalDesc: () => `每次停下來懸 ${rockCount()} 塊大石，怪走到底下就砸下來` },
+    springBoard: { school: 'trapper', name: '彈板', max: 6, per: BOARD.per, desc: () => bl('springBoard') ? '彈得更遠' : '每次停下來，腳下放一塊彈板，踩到的怪被彈飛、砸向怪群',
+        totalDesc: () => '每次停下來，腳下放一塊彈板，踩到的怪被彈飛、砸向怪群' },
+    beehive: { school: 'trapper', name: '蜂窩', max: 6, steps: HIVE.steps, desc: () => bl('beehive') ? `多飛出 ${stepUp('beehive')} 隻蜂` : `每次停下來放一個蜂窩，飛出 ${HIVE.steps[0]} 隻蜂去螫附近的怪`,
+        totalDesc: () => `每次停下來放一個蜂窩，飛出 ${blessVal('beehive')} 隻蜂` },
+    puffball: { school: 'trapper', name: '炸蕈', max: 6, steps: PUFF.steps, desc: () => bl('puffball') ? `多種 ${stepUp('puffball')} 朵炸蕈` : `每次停下來，四周長出 ${PUFF.steps[0]} 朵炸蕈，怪碰到就噴出毒孢子`,
+        totalDesc: () => `每次停下來，四周長出 ${blessVal('puffball')} 朵炸蕈` },
+    sawJaw: { school: 'trapper', name: '鋸齒夾', max: 6, per: SAW_JAW.per, desc: () => bl('sawJaw') ? '夾得更久' : '捕獸夾夾住的怪一直被鋸',
+        totalDesc: () => `捕獸夾夾住的怪被鋸${secText(bearHold())}` },
+    springSpike: { school: 'trapper', name: '機簧', max: 6, steps: SPRING_SPIKE.steps, desc: () => bl('springSpike') ? `每個多彈 ${stepUp('springSpike')} 根` : '每次停下來，場上的捕獸夾都朝最近的怪彈出一根木刺',
+        totalDesc: () => `每次停下來，場上的捕獸夾各彈出 ${blessVal('springSpike')} 根木刺` },
+    stakeWall: { school: 'trapper', name: '拒馬', max: 6, steps: STAKE.steps, desc: () => bl('stakeWall') ? `多擺 ${stepUp('stakeWall')} 座` : `每次停下來，朝怪那一側擺 ${STAKE.steps[0]} 座拒馬，撞上的怪被扎、頂回去`,
+        totalDesc: () => `每次停下來，朝怪那一側擺 ${blessVal('stakeWall')} 座拒馬` },
     // 獵人之網：捕獸夾從「夾一隻」變成「攔下一群」
     hunterNet: { school: 'trapper', name: '獵人之網', legendary: true, max: 1, per: NET_TIME, desc: b => `捕獸夾夾住時張開一張網，網住的怪 ${b.per} 秒動不了` },
     chainTrap: { school: 'trapper', name: '連環爆破', legendary: true, max: 1, per: 1, desc: () => '捕獸夾夾住時，再彈一個捕獸夾到附近另一隻怪腳下' },
@@ -516,7 +556,8 @@ function newElfState() {
         windStepT: 0, stepGlow: 0, wires: [], stops: [], wireT: 0, bladeA: 0, bladeHit: new WeakMap(),
         tornados: [], tornadoT: 0, boomers: [], boomerRun: 0, stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0,
         crystals: [], eclipseT: ECLIPSE.every, eclipseLeft: 0, eclipseTick: 0, interceptT: 0,
-        backCd: 0, headX: 1, headY: 0, stuck: [], stickN: 0, whistleN: 0, whistled: new Set(), kite: null, galeRingT: GALE_RING.every, chimed: new Set(), streaks: [] };
+        backCd: 0, headX: 1, headY: 0, stuck: [], stickN: 0, whistleN: 0, whistled: new Set(), kite: null, galeRingT: GALE_RING.every, chimed: new Set(), streaks: [],
+        rocks: [], boards: [], flung: [], hives: [], puffs: [], spores: [], saws: [], stakes: [], prevStop: null };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -570,6 +611,12 @@ function elfUpdate(dt) {
     updateNestBows(dt);
     if (e.logs.length) updateLogs(e, dt);
     if (e.wires.length) updateWires(e, dt);
+    if (e.rocks.length) updateRocks(e, dt);
+    if (e.boards.length || e.flung.length) updateBoards(e, dt);
+    if (e.hives.length) updateHives(e, dt);
+    if (e.puffs.length || e.spores.length) updatePuffs(e, dt);
+    if (e.saws.length) updateSaws(e, dt);
+    if (e.stakes.length) updateStakes(e, dt);
     updateMoons(dt, p);
     // 大招箭雨
     if (e.rainT > 0) {
@@ -903,20 +950,39 @@ function nearestMonsters(pos, range, n) {
     return out.sort((a, b) => distanceSq(a.pos, pos) - distanceSq(b.pos, pos)).slice(0, n);
 }
 const TRAP_GLOW = '#FFCC80';
+// 停下來一次：佈在腳下的那些（捕獸夾、荊棘叢、地穴、窩弓、落石、彈板、蜂窩、炸蕈、拒馬）佈在每個地點（舊路：連上一次停的地方），
+// 丟出去、拉出去的（松果、絆索、滾木、機簧）只從主角這裡出手一次。地穴、窩弓的冷卻一次算，佈在每個地點
 function layTraps(p) {
-    const e = elfState(), S = BEAR_TRAP.spread;
-    for (let i = 0; i < bearCount(); i++) placeBear(p.pos.x + (i ? randomInRange(-S, S) : 0), p.pos.y + (i ? randomInRange(-S, S) : 0), 1);
+    const e = elfState(), here = { x: p.pos.x, y: p.pos.y }, spots = [here];
+    if (bl('oldPath') && e.prevStop) { spots.push(e.prevStop); gameState.visualEffects.push(new OldPathEffect(here, e.prevStop)); }
+    e.prevStop = here;
+    const pit = bl('trapPit') && e.pitCd <= 0, nest = bl('nestBow') && e.nestCd <= 0;
+    if (pit) e.pitCd = PIT.cooldown;
+    if (nest) e.nestCd = NEST_BOW.cooldown;
+    for (const s of spots) layAt(e, s, pit, nest);
     if (bl('pinecone')) throwPinecones(p);
-    if (bl('thornBush')) growThorn(p.pos.x, p.pos.y);
-    if (bl('trapPit') && e.pitCd <= 0) { e.pitCd = PIT.cooldown; digPit(p.pos.x, p.pos.y); }
-    if (bl('nestBow') && e.nestCd <= 0) { e.nestCd = NEST_BOW.cooldown; setNestBow(p.pos.x - NEST_BOW.offset, p.pos.y); }
     if (bl('tripWire')) stretchWire(e, p.pos);
     if (bl('rollingLog')) rollLog(e, p);
+    if (bl('springSpike')) fireTrapSpikes(e);
     introduceOnce('trapStop', '停下來佈陷阱', '每停下來一次佈一次陷阱，再跑開讓怪踩', TRAP_GLOW, 'trapper');
 }
-// 陷阱觸發一次（夾住、炸開、吞怪）：月下陷阱在月光圈裡射一圈月光矛
-function trapFired(pos) {
+function layAt(e, s, pit, nest) {
+    const S = BEAR_TRAP.spread;
+    for (let i = 0; i < bearCount(); i++) placeBear(s.x + (i ? randomInRange(-S, S) : 0), s.y + (i ? randomInRange(-S, S) : 0), 1);
+    if (bl('thornBush')) growThorn(s.x, s.y);
+    if (pit) digPit(s.x, s.y);
+    if (nest) setNestBow(s.x - NEST_BOW.offset, s.y);
+    if (bl('rockfall')) hangRocks(e, s);
+    if (bl('springBoard')) e.boards.push({ x: s.x + randomInRange(-10, 10), y: s.y + randomInRange(-10, 10), life: BOARD.life, rot: randomInRange(-0.5, 0.5) });
+    if (bl('beehive')) addHive(e, s);
+    if (bl('puffball')) plantPuffballs(e, s);
+    if (bl('stakeWall')) raiseStakes(e, s);
+}
+// 陷阱抓到一隻怪（夾住、砸中、彈飛、炸開）：月下陷阱在月光圈裡射一圈月光矛；守株朝那隻補一箭
+function trapFired(pos, m) {
     if (bl('moonTrap') && inMoon(pos)) moonBurst(pos, MOON_TRAP_SPEARS);
+    const p = gameState.player;
+    if (bl('waitHunt') && m && m.isAlive && p) { fireArrow(p.pos.x, p.pos.y - 8, m, false); gameState.visualEffects.push(new HuntMarkEffect(m)); }
 }
 
 // ---- 捕獸夾 ----
@@ -959,14 +1025,15 @@ function updateBears(dt) {
     }
 }
 function snapBear(t, m) {
-    const dmg = BEAR_TRAP.damage * t.scale;
+    const dmg = BEAR_TRAP.damage * t.scale, hold = bearHold();
     m.takeDamage(dmg);
-    if (m.isAlive) m.applySlow(1, BEAR_TRAP.hold);
-    gameState.visualEffects.push(new BearSnapEffect(m, t.scale, !m.isAlive ? BEAR_SNAP.short : BEAR_TRAP.hold));
-    trapFired(t);
+    if (m.isAlive) m.applySlow(1, hold);
+    gameState.visualEffects.push(new BearSnapEffect(m, t.scale, !m.isAlive ? BEAR_SNAP.short : hold));
+    if (bl('sawJaw') && m.isAlive) elfState().saws.push({ m, t: hold, tick: 0 });
+    trapFired(t, m);
     if (bl('caltrop')) scatterCaltrops(t);
     if (bl('hunterNet')) castNet(t, NET_RADIUS);
-    if (bl('powderTrap')) { const at = { x: t.x, y: t.y }; afterDelay(m.isAlive ? BEAR_TRAP.hold : BEAR_SNAP.short, () => powderBlast(at)); }
+    if (bl('powderTrap')) { const at = { x: t.x, y: t.y }; afterDelay(m.isAlive ? hold : BEAR_SNAP.short, () => powderBlast(at)); }
     if (bl('chainTrap') && !t.chained) {
         const next = nearestMonsters(t, CHAIN_TRAP_RADIUS, Infinity).find(o => o !== m && !isFlying(o));
         if (next) placeBear(next.pos.x, next.pos.y, 1, t, next).chained = true;
@@ -2202,6 +2269,503 @@ function drawStreaks(ctx, e) {
     ctx.globalAlpha = 1;
 }
 
+// ---------- 陷阱補到 14 種的機關 ----------
+// 落石
+function hangRocks(e, s) {
+    for (let i = 0; i < rockCount(); i++) {
+        const a = Math.random() * Math.PI * 2, r = i ? ROCK.spread * (0.6 + 0.4 * Math.random()) : 0;
+        e.rocks.push({ x: s.x + Math.cos(a) * r, y: s.y + Math.sin(a) * r, life: ROCK.life, fall: -1, sway: Math.random() * 6 });
+    }
+}
+function updateRocks(e, dt) {
+    const R = ROCK;
+    for (let i = e.rocks.length - 1; i >= 0; i--) {
+        const k = e.rocks[i];
+        if (k.fall >= 0) {
+            if ((k.fall += dt) >= R.fall) { e.rocks.splice(i, 1); rockSlam(k); }
+            continue;
+        }
+        if ((k.life -= dt) <= 0) { e.rocks.splice(i, 1); continue; }
+        let hit = false;
+        monsterGrid.forEachTouching(k, R.trigger, m => { if (!hit && m.isAlive && !m.stealthed && !isFlying(m)) hit = true; });
+        if (hit) k.fall = 0;
+    }
+}
+function rockSlam(k) {
+    const R = ROCK, at = { x: k.x, y: k.y };
+    let first = null;
+    monsterGrid.forEachTouching(at, R.r, m => {
+        if (!m.isAlive) return;
+        first = first || m;
+        m.takeDamage(R.damage);
+        if (m.isAlive) m.stun(R.stun);
+    });
+    gameState.visualEffects.push(new RockSlamEffect(at));
+    addShake(3);
+    trapFired(at, first);
+}
+// 大石：灰色圓石（亮面、暗面、幾道裂紋），上面一圈麻繩綁著、繩頭往上
+function drawRock(g) {
+    g.lineWidth = 1.6; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#78909C'; g.beginPath(); g.moveTo(-11, 2); g.quadraticCurveTo(-12, -9, -2, -11); g.quadraticCurveTo(10, -12, 12, -1); g.quadraticCurveTo(13, 9, 3, 11); g.quadraticCurveTo(-10, 12, -11, 2); g.fill(); g.stroke();
+    g.fillStyle = '#546E7A'; g.beginPath(); g.moveTo(12, -1); g.quadraticCurveTo(13, 9, 3, 11); g.quadraticCurveTo(-6, 12, -9, 6); g.quadraticCurveTo(2, 8, 12, -1); g.fill();
+    g.fillStyle = '#B0BEC5'; g.beginPath(); g.ellipse(-4, -5, 4, 2.4, -0.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#37474F'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(2, 2); g.lineTo(5, 5); g.lineTo(4, 8); g.moveTo(-6, 4); g.lineTo(-3, 6); g.stroke();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 3; g.beginPath(); g.moveTo(-10, -3); g.quadraticCurveTo(0, -1, 11, -4); g.moveTo(0, -11); g.lineTo(0, -14); g.stroke();
+    g.strokeStyle = '#D7CCC8'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-10, -3); g.quadraticCurveTo(0, -1, 11, -4); g.moveTo(0, -11); g.lineTo(0, -14); g.stroke();
+}
+// 砸下來：大石壓在地上（往下一沉）、四周五道裂縫、一圈塵土往外推，碎石飛開，最後淡掉
+class RockSlamEffect extends TimedEffect {
+    constructor(at) {
+        super(at, ROCK.slam); this.seed = Math.random() * 6;
+        if (inView(at)) { spawnParticles(at.x, at.y, '#A1887F', 12, 130, 0.45, 3); spawnParticles(at.x, at.y, '#90A4AE', 6, 90, 0.4, 2.5); }
+        Sfx.play('hit');
+    }
+    draw(ctx) {
+        if (!circleInView(this.pos, ROCK.r)) return;
+        const R = ROCK, k = 1 - this.life / this.duration, x = this.pos.x, y = this.pos.y, S = R.size;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = 'rgba(30,20,16,0.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        for (let i = 0; i < 5; i++) {
+            const a = this.seed + i * 1.26, L = R.r * (0.6 + 0.3 * ((i * 0.37) % 1));
+            ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(x + Math.cos(a) * L * 0.5, y + 4 + Math.sin(a) * L * 0.25); ctx.lineTo(x + Math.cos(a + 0.2) * L, y + 4 + Math.sin(a + 0.2) * L * 0.45); ctx.stroke();
+        }
+        ctx.strokeStyle = '#BCAAA4'; ctx.lineWidth = 4 * (1 - k);
+        ctx.beginPath(); ctx.ellipse(x, y + 4, R.r * (0.4 + 0.6 * k), R.r * (0.2 + 0.3 * k), 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.drawImage(elfSprite('rock', S, drawRock), x - S / 2, y - S / 2 + 4 * Math.min(1, k * 4), S, S * (1 - 0.1 * Math.min(1, k * 4)));
+        ctx.restore();
+    }
+}
+
+// 彈板
+function updateBoards(e, dt) {
+    const B = BOARD, p = gameState.player;
+    for (let i = e.boards.length - 1; i >= 0; i--) {
+        const b = e.boards[i];
+        if ((b.life -= dt) <= 0) { e.boards.splice(i, 1); continue; }
+        let hit = null;
+        monsterGrid.forEachTouching(b, B.trigger, m => { if (!hit && m.isAlive && !m.stealthed && !isFlying(m) && !e.flung.some(f => f.m === m)) hit = m; });
+        if (!hit) continue;
+        e.boards.splice(i, 1);
+        launchFromBoard(e, b, hit, p);
+    }
+    for (let i = e.flung.length - 1; i >= 0; i--) {
+        const f = e.flung[i], m = f.m;
+        f.t += dt;
+        const k = Math.min(1, f.t / B.time);
+        if (m.isAlive) { m.pos.x = f.x0 + (f.x1 - f.x0) * k; m.pos.y = f.y0 + (f.y1 - f.y0) * k - Math.sin(k * Math.PI) * B.hop; }
+        if (k < 1) continue;
+        e.flung.splice(i, 1);
+        if (m.isAlive) m.pos.y = f.y1;
+        boardLand(f, m);
+    }
+}
+function launchFromBoard(e, b, m, p) {
+    gameState.visualEffects.push(new BoardFlipEffect(b));
+    trapFired(b, m);
+    if (!m.isAlive) return;
+    if (!m.stun(BOARD.time)) { m.takeDamage(BOARD.damage); return; }
+    const ox = p ? p.pos.x : b.x, oy = p ? p.pos.y : b.y, dx = m.pos.x - ox, dy = m.pos.y - oy, d = Math.hypot(dx, dy) || 1, D = boardDist();
+    e.flung.push({ m, t: 0, x0: m.pos.x, y0: m.pos.y, x1: m.pos.x + dx / d * D, y1: m.pos.y + dy / d * D });
+}
+function boardLand(f, m) {
+    const B = BOARD, at = { x: f.x1, y: f.y1 };
+    if (m.isAlive) m.takeDamage(B.damage);
+    monsterGrid.forEachTouching(at, B.splash, o => { if (o !== m && o.isAlive) o.takeDamage(B.splashDmg); });
+    addWorldFx({ kind: 'ring', x: at.x, y: at.y + 6, r0: 8, r1: B.splash, width: 4, color: '#BCAAA4', life: 0.35 });
+    if (inView(at)) spawnParticles(at.x, at.y + 6, '#A1887F', 10, 110, 0.4, 2.5);
+    addShake(1.5);
+}
+// 彈板：一塊有木紋的木板（兩頭釘子），一頭底下露出一截銀色彈簧圈
+function drawBoard(g) {
+    g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#90A4AE';
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(9 + i * 1.6, 6.5, 3.2, 1.5, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#A1887F'; g.beginPath(); g.rect(-12, -5, 24, 10); g.fill(); g.stroke();
+    g.strokeStyle = '#6D4C41'; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(-10, -2); g.quadraticCurveTo(-2, -3.2, 10, -1.5); g.moveTo(-11, 2); g.quadraticCurveTo(0, 0.8, 9, 2.6); g.stroke();
+    g.fillStyle = '#CFD8DC'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8;
+    for (const x of [-9.5, 9.5]) for (const y of [-2.8, 2.8]) { g.beginPath(); g.arc(x, y, 0.9, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(-11, -4.2, 21, 1.4);
+}
+// 踩下去：木板翹起來（往上一折、變扁）、彈簧那頭兩道「彈」的白弧，塵土噴開
+class BoardFlipEffect extends TimedEffect {
+    constructor(b) {
+        super({ x: b.x, y: b.y }, BOARD.flip); this.rot = b.rot;
+        if (inView(b)) spawnParticles(b.x, b.y, '#BCAAA4', 8, 90, 0.3, 2.2);
+        Sfx.play('hit');
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const B = BOARD, k = 1 - this.life / this.duration, S = B.size;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.translate(this.pos.x, this.pos.y - Math.sin(k * Math.PI) * 10); ctx.rotate(this.rot - k * 1.2);
+        ctx.drawImage(elfSprite('board', S, drawBoard), -S / 2, -S / 2 * (1 - 0.6 * k), S, S * (1 - 0.6 * k));
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        for (const r of [8, 13]) { ctx.beginPath(); ctx.arc(S * 0.35, 4, r * (0.6 + k), -2.2, -0.9); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+
+// 蜂窩
+function addHive(e, s) {
+    const n = blessVal('beehive'), h = { x: s.x + 12, y: s.y + 4, life: HIVE.life, bees: [] };
+    for (let i = 0; i < n; i++) h.bees.push({ x: h.x, y: h.y - 12, t: null, cd: Math.random() * HIVE.cd, ph: Math.random() * 6, re: 0, fx: false });
+    e.hives.push(h);
+}
+function updateHives(e, dt) {
+    const H = HIVE, rSq = H.range * H.range;
+    for (let i = e.hives.length - 1; i >= 0; i--) {
+        const h = e.hives[i];
+        if ((h.life -= dt) <= 0) { e.hives.splice(i, 1); continue; }
+        for (const b of h.bees) {
+            b.ph += dt * 12; b.cd -= dt; b.re -= dt;
+            if ((!b.t || !b.t.isAlive || distanceSq(b.t.pos, h) > rSq) && b.re <= 0) {
+                b.re = H.retarget;
+                b.t = gameState.betweenWaves ? null : nearestMonsters(h, H.range, 1)[0] || null;
+            }
+            const t = b.t && b.t.isAlive ? b.t : null;
+            const tx = t ? t.pos.x + Math.cos(b.ph * 0.7) * (t.radius + 5) : h.x + Math.cos(b.ph * 0.4) * 20;
+            const ty = t ? t.pos.y - 6 + Math.sin(b.ph) * 6 : h.y - 16 + Math.sin(b.ph * 0.5) * 9;
+            const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1, v = Math.min(d, H.speed * dt);
+            b.x += dx / d * v; b.y += dy / d * v; b.fx = dx < 0;
+            if (t && b.cd <= 0 && distanceSq(b, t.pos) <= (t.radius + 10) ** 2) {
+                b.cd = H.cd;
+                t.takeDamage(H.damage);
+                if (inView(b)) spawnParticles(b.x, b.y, '#FFF59D', 1, 30, 0.2, 1.5);
+            }
+        }
+    }
+}
+// 蜂窩：一個上窄下寬的金褐色蜂窩（一圈圈的紋、底下一個黑洞口）掛在一截樹樁上
+function drawHive(g) {
+    g.lineWidth = 1.5; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#6D4C41'; g.beginPath(); g.ellipse(0, 11, 9, 3, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#FFB300'; g.beginPath(); g.moveTo(0, -12); g.quadraticCurveTo(10, -10, 10, 1); g.quadraticCurveTo(10, 10, 0, 10); g.quadraticCurveTo(-10, 10, -10, 1); g.quadraticCurveTo(-10, -10, 0, -12); g.fill(); g.stroke();
+    g.strokeStyle = '#E65100'; g.lineWidth = 1;
+    for (const y of [-6, -1, 4]) { g.beginPath(); g.moveTo(-9.5 + Math.abs(y) * 0.12, y); g.quadraticCurveTo(0, y + 2, 9.5 - Math.abs(y) * 0.12, y); g.stroke(); }
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.ellipse(0, 6, 2.6, 2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.ellipse(-4.5, -5, 1.8, 3.4, 0.4, 0, Math.PI * 2); g.fill();
+}
+// 蜂：黃黑條紋的小身體、一根尾刺、兩片白翅（flap＝翅膀往上的那一格）
+function drawBee(g, flap) {
+    g.lineWidth = 1.1; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.beginPath(); g.ellipse(-1, flap ? -4 : -2.5, 2.4, flap ? 3.4 : 1.8, flap ? -0.3 : -0.9, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(1.5, flap ? -4 : -2.5, 2.2, flap ? 3.2 : 1.7, flap ? 0.3 : 0.9, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#FFD54F'; g.beginPath(); g.ellipse(0, 0.5, 4, 2.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.fillRect(-1.6, -1.8, 1.2, 4.6); g.fillRect(1, -1.8, 1.1, 4.6);
+    g.beginPath(); g.moveTo(-4, 0.5); g.lineTo(-6, 0.5); g.lineTo(-4, 1.5); g.fill();
+    g.beginPath(); g.arc(3.8, 0, 1.5, 0, Math.PI * 2); g.fill();
+}
+
+// 炸蕈
+function plantPuffballs(e, s) {
+    const n = blessVal('puffball'), a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+        const a = a0 + i * Math.PI * 2 / n;
+        e.puffs.push({ x: s.x + Math.cos(a) * PUFF.ring, y: s.y + Math.sin(a) * PUFF.ring * 0.8, life: PUFF.life, s: 0.85 + Math.random() * 0.3 });
+    }
+}
+function updatePuffs(e, dt) {
+    const P = PUFF;
+    for (let i = e.puffs.length - 1; i >= 0; i--) {
+        const f = e.puffs[i];
+        if ((f.life -= dt) <= 0) { e.puffs.splice(i, 1); continue; }
+        let hit = null;
+        monsterGrid.forEachTouching(f, P.trigger, m => { if (!hit && m.isAlive && !m.stealthed && !isFlying(m)) hit = m; });
+        if (!hit) continue;
+        e.puffs.splice(i, 1);
+        e.spores.push({ x: f.x, y: f.y, life: P.cloud, tick: 0, rot: Math.random() * Math.PI * 2 });
+        if (inView(f)) spawnParticles(f.x, f.y, P.color, 12, 80, 0.5, 2.5);
+        trapFired(f, hit);
+    }
+    for (let i = e.spores.length - 1; i >= 0; i--) {
+        const c = e.spores[i];
+        if ((c.life -= dt) <= 0) { e.spores.splice(i, 1); continue; }
+        if ((c.tick -= dt) > 0) continue;
+        c.tick = P.tick;
+        monsterGrid.forEachTouching(c, P.r, m => { if (m.isAlive) m.takeDamage(P.damage); });
+    }
+}
+// 炸蕈：一顆圓滾滾的米白色馬勃菇（頂上幾顆淺褐色疙瘩、底下短短的菇柄），一點亮部
+function drawPuffball(g) {
+    g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#D7CCC8'; g.beginPath(); g.moveTo(-3, 7); g.lineTo(-2.5, 4); g.lineTo(2.5, 4); g.lineTo(3, 7); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#F5F0E1'; g.beginPath(); g.ellipse(0, -0.5, 7.5, 6.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#BCAAA4';
+    for (const [x, y, r] of [[-3, -3, 1.1], [1.5, -4.5, 1], [3.5, -1, 0.9], [-0.5, 0.5, 0.8], [-4.5, 1, 0.7]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.ellipse(-3, -3.5, 1.5, 2.4, -0.6, 0, Math.PI * 2); g.fill();
+}
+// 毒孢子雲：幾團黃綠色的雲疊在一起（外圈深一點），裡面幾點亮孢子
+function drawSporeCloud(g) {
+    const P = PUFF;
+    for (const [x, y, r] of [[-12, 4, 13], [10, 5, 12], [0, -6, 14], [-4, 10, 11], [8, -10, 9]]) {
+        g.fillStyle = P.dark; g.globalAlpha = 0.35; g.beginPath(); g.arc(x, y, r + 2, 0, Math.PI * 2); g.fill();
+        g.fillStyle = P.color; g.globalAlpha = 0.45; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 0.9; g.fillStyle = '#F9FBE7';
+    for (const [x, y] of [[-8, 0], [6, -4], [2, 8], [-2, -12], [12, 6]]) { g.beginPath(); g.arc(x, y, 1.2, 0, Math.PI * 2); g.fill(); }
+}
+
+// 鋸齒夾
+function updateSaws(e, dt) {
+    const S = SAW_JAW;
+    for (let i = e.saws.length - 1; i >= 0; i--) {
+        const s = e.saws[i];
+        s.t -= dt;
+        if (s.t <= 0 || !s.m.isAlive) { e.saws.splice(i, 1); continue; }
+        if ((s.tick -= dt) > 0) continue;
+        s.tick = S.tick;
+        s.m.takeDamage(S.damage);
+        if (inView(s.m.pos)) spawnParticles(s.m.pos.x, s.m.pos.y + (s.m.imageHeight ? s.m.imageHeight * 0.32 : s.m.radius), '#FFF8E1', 3, 90, 0.2, 1.6);
+    }
+}
+// 鋸片：一圈銀色的鋸齒圓盤（深色描邊、中間一顆軸），轉著蓋在夾子上
+function drawSawBlade(g) {
+    g.lineWidth = 1.2; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = '#CFD8DC';
+    g.beginPath();
+    for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r = i % 2 ? 6.5 : 9; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#90A4AE'; g.beginPath(); g.arc(0, 0, 4, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(0, 0, 1.4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.ellipse(-3, -4, 1.4, 2.4, -0.7, 0, Math.PI * 2); g.fill();
+}
+
+// 機簧：場上還沒觸發的捕獸夾，各朝最近的怪彈出木刺
+function fireTrapSpikes(e) {
+    const S = SPRING_SPIKE, k = blessVal('springSpike');
+    for (const t of e.traps) {
+        if (t.fly) continue;
+        const list = nearestMonsters(t, S.range, k);
+        if (!list.length) continue;
+        for (let j = 0; j < k; j++) {
+            const m = list[j % list.length], sx = t.x + randomInRange(-4, 4), sy = t.y + randomInRange(-4, 4);
+            const aim = leadPoint(sx, sy, m, S.speed);
+            gameState.visualEffects.push(new TrapSpike(sx, sy, Math.atan2(aim.y - sy, aim.x - sx)));
+        }
+        if (inView(t)) spawnParticles(t.x, t.y, TRAP_GLOW, 3, 60, 0.25, 1.8);
+    }
+}
+class TrapSpike extends TimedEffect {
+    constructor(x, y, a) {
+        super({ x, y }, SPRING_SPIKE.range / SPRING_SPIKE.speed * 1.3);
+        this.dir = { x: Math.cos(a), y: Math.sin(a) }; this.a = a;
+    }
+    update(dt) {
+        super.update(dt);
+        if (!this.isAlive) return;
+        const S = SPRING_SPIKE;
+        this.pos.x += this.dir.x * S.speed * dt; this.pos.y += this.dir.y * S.speed * dt;
+        monsterGrid.forEachTouching(this.pos, S.hitR, m => {
+            if (!this.isAlive || !m.isAlive) return;
+            this.isAlive = false;
+            m.takeDamage(S.damage);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, '#D7CCC8', 4, 60, 0.25, 2);
+        });
+    }
+    draw() {
+        if (!inView(this.pos)) return;
+        drawShaped('trapSpike', this.pos.x, this.pos.y, this.a, 0);
+    }
+}
+// 木刺：一根削尖的木棍（樹皮色桿、淺色削尖的頭、尾端一圈繩）
+SHAPE_SPRITES.trapSpike = { len: SPRING_SPIKE.len, wid: 6, spin: 0, streak: 10, streakColor: '#D7CCC8', draw: g => {
+    g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#8D6E63'; g.beginPath(); g.rect(-11, -1.6, 15, 3.2); g.fill(); g.stroke();
+    g.fillStyle = '#EFEBE9'; g.beginPath(); g.moveTo(4, -1.6); g.lineTo(11, 0); g.lineTo(4, 1.6); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#D7CCC8'; g.lineWidth = 1; g.beginPath(); g.moveTo(-8, -1.6); g.lineTo(-8, 1.6); g.moveTo(-6.5, -1.6); g.lineTo(-6.5, 1.6); g.stroke();
+} };
+
+// 拒馬
+function raiseStakes(e, s) {
+    const S = STAKE, n = blessVal('stakeWall'), t = nearestMonsters(s, bowRange() * 2, 1)[0];
+    const base = t ? Math.atan2(t.pos.y - s.y, t.pos.x - s.x) : Math.random() * Math.PI * 2, step = S.gap / S.r;
+    for (let i = 0; i < n; i++) {
+        const a = base + (i - (n - 1) / 2) * step;
+        e.stakes.push({ x: s.x + Math.cos(a) * S.r, y: s.y + Math.sin(a) * S.r, a, life: S.life, hits: new Map() });
+    }
+    if (inView(s)) spawnParticles(s.x + Math.cos(base) * S.r, s.y + Math.sin(base) * S.r, '#A1887F', 8, 60, 0.35, 2.5);
+}
+function updateStakes(e, dt) {
+    const S = STAKE, f = CONFIG.nova.knockbackFriction;
+    for (let i = e.stakes.length - 1; i >= 0; i--) {
+        const k = e.stakes[i];
+        if ((k.life -= dt) <= 0) { e.stakes.splice(i, 1); continue; }
+        monsterGrid.forEachTouching(k, S.hit, m => {
+            if (!m.isAlive || isFlying(m) || (k.hits.get(m) || 0) > worldTime) return;
+            k.hits.set(m, worldTime + S.cd);
+            m.takeDamage(S.damage);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, '#D7CCC8', 3, 50, 0.25, 1.8);
+            if (m.isAlive) m.knockVel = { x: Math.cos(k.a) * S.push * f, y: Math.sin(k.a) * S.push * f };
+        });
+    }
+}
+// 拒馬：兩根削尖的木樁交叉成 X（樹皮色、淺色尖頭朝外），中間一根橫木綁住，底下一圈土影
+function drawChevalStake(g) {
+    g.fillStyle = 'rgba(40,28,20,0.35)'; g.beginPath(); g.ellipse(0, 3, 10, 4, 0, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#6D4C41'; g.beginPath(); g.rect(-9, -1.8, 18, 3.6); g.fill(); g.stroke();
+    for (const s of [-1, 1]) {
+        g.save(); g.rotate(s * 0.75);
+        g.fillStyle = '#8D6E63'; g.beginPath(); g.rect(-9, -1.7, 15, 3.4); g.fill(); g.stroke();
+        g.fillStyle = '#EFEBE9'; g.beginPath(); g.moveTo(6, -1.7); g.lineTo(12, 0); g.lineTo(6, 1.7); g.closePath(); g.fill(); g.stroke();
+        g.restore();
+    }
+    g.strokeStyle = '#D7CCC8'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-1.5, -2.5); g.lineTo(1.5, 2.5); g.moveTo(1.5, -2.5); g.lineTo(-1.5, 2.5); g.stroke();
+}
+
+// 舊路（稀有）：一道金色虛線從主角拉到上一次停的地方，那裡冒一圈光
+class OldPathEffect extends TimedEffect {
+    constructor(from, to) {
+        super({ x: to.x, y: to.y }, OLD_PATH.time); this.from = { x: from.x, y: from.y };
+        if (inView(to)) spawnParticles(to.x, to.y, OLD_PATH.color, 8, 60, 0.4, 2.2);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, a = this.from, b = this.pos;
+        if (!inView(a) && !inView(b)) return;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        ctx.setLineDash([6, 8]); ctx.lineDashOffset = -k * 40;
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.strokeStyle = OLD_PATH.color; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = OLD_PATH.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(b.x, b.y, 10 + 20 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 守株（稀有）：被抓到的那隻頭上一圈金色準星縮緊
+class HuntMarkEffect extends TimedEffect {
+    constructor(m) { super({ x: m.pos.x, y: m.pos.y }, 0.4); this.m = m; }
+    draw(ctx) {
+        const m = this.m, c = m.isAlive ? m.pos : this.pos;
+        if (!inView(c)) return;
+        const k = 1 - this.life / this.duration, r = (m.radius + 8) * (1.6 - 0.6 * k);
+        ctx.save();
+        ctx.globalAlpha = 1 - k * k;
+        for (const [w, col] of [[4.5, SHAPE_OUTLINE], [2.2, '#FFE082']]) {
+            ctx.strokeStyle = col; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.moveTo(c.x + Math.cos(a) * r * 0.6, c.y + Math.sin(a) * r * 0.6); ctx.lineTo(c.x + Math.cos(a) * r * 1.25, c.y + Math.sin(a) * r * 1.25); }
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// 陷阱補的機關的畫法：地上的（彈板、炸蕈、蜂窩、落石的影子、彈飛的怪的影子）、天上站著的（懸著的大石、拒馬、蜂、孢子雲、鋸片）
+function drawTrapperGround(ctx, e) {
+    const base = ctx.getTransform();
+    if (e.boards.length) {
+        const B = BOARD, S = B.size, spr = elfSprite('board', S, drawBoard);
+        for (const b of e.boards) {
+            if (!inView(b)) continue;
+            ctx.globalAlpha = Math.min(1, b.life / B.fade);
+            drawImageAt(ctx, base, spr, b.x, b.y, b.rot, 1, -S / 2, -S / 2, S, S);
+        }
+        ctx.setTransform(base);
+    }
+    if (e.puffs.length) {
+        const P = PUFF, spr = elfSprite('puffball', P.size, drawPuffball);
+        for (const f of e.puffs) {
+            if (!inView(f)) continue;
+            const s = P.size * f.s * (1 + 0.04 * Math.sin(worldTime * 3 + f.x));
+            ctx.globalAlpha = Math.min(1, f.life / P.fade);
+            ctx.drawImage(spr, f.x - s / 2, f.y - s * 0.7, s, s);
+        }
+    }
+    if (e.hives.length) {
+        const H = HIVE, spr = elfSprite('hive', H.size, drawHive);
+        for (const h of e.hives) {
+            if (!inView(h)) continue;
+            ctx.globalAlpha = Math.min(1, h.life / H.fade);
+            ctx.drawImage(spr, h.x - H.size / 2, h.y - H.size * 0.8, H.size, H.size);
+        }
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    for (const k of e.rocks) {
+        if (!inView(k)) continue;
+        const f = k.fall >= 0 ? k.fall / ROCK.fall : 0, r = 9 + 7 * f;
+        ctx.globalAlpha = Math.min(1, k.life / ROCK.fade) * (0.6 + 0.4 * f);
+        ctx.beginPath(); ctx.ellipse(k.x, k.y + 4, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const f of e.flung) {
+        if (!f.m.isAlive) continue;
+        const k = Math.min(1, f.t / BOARD.time), x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k + f.m.radius * 0.6;
+        if (!inView({ x, y })) continue;
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath(); ctx.ellipse(x, y, f.m.radius * 0.8, f.m.radius * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+}
+function drawTrapperWorld(ctx, e) {
+    const base = ctx.getTransform();
+    if (e.rocks.length) {
+        const R = ROCK, S = R.size, spr = elfSprite('rock', S, drawRock);
+        ctx.lineCap = 'round';
+        for (const k of e.rocks) {
+            const f = k.fall >= 0 ? k.fall / R.fall : 0, h = R.height * (1 - f * f), sw = k.fall >= 0 ? 0 : Math.sin(worldTime * 1.5 + k.sway) * 2;
+            const x = k.x + sw, y = k.y - h;
+            if (!inView({ x, y: k.y })) continue;
+            ctx.globalAlpha = Math.min(1, k.life / R.fade);
+            // 繩子往上拉出畫面（掉下來時繩子斷了，不畫）
+            if (k.fall < 0) {
+                ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(x, y - S * 0.45); ctx.lineTo(k.x, y - S * 0.45 - R.rope); ctx.stroke();
+                ctx.strokeStyle = '#D7CCC8'; ctx.lineWidth = 1.5; ctx.stroke();
+            }
+            ctx.drawImage(spr, x - S / 2, y - S / 2, S, S);
+        }
+    }
+    if (e.stakes.length) {
+        const S = STAKE.size, spr = elfSprite('cheval', S, drawChevalStake);
+        for (const k of e.stakes) {
+            if (!inView(k)) continue;
+            ctx.globalAlpha = Math.min(1, k.life / STAKE.fade);
+            drawImageAt(ctx, base, spr, k.x, k.y, k.a, 1, -S / 2, -S / 2, S, S);
+        }
+        ctx.setTransform(base);
+    }
+    if (e.hives.length) {
+        const B = HIVE.bee, sA = elfSprite('beeA', B, g => drawBee(g, true)), sB = elfSprite('beeB', B, g => drawBee(g, false));
+        const fA = elfSprite('beeAf', B, g => { g.scale(-1, 1); drawBee(g, true); }), fB = elfSprite('beeBf', B, g => { g.scale(-1, 1); drawBee(g, false); });
+        for (const h of e.hives) {
+            ctx.globalAlpha = Math.min(1, h.life / HIVE.fade);
+            for (const b of h.bees) {
+                if (!inView(b)) continue;
+                const up = Math.sin(b.ph * 3) > 0;
+                ctx.drawImage(b.fx ? (up ? fA : fB) : (up ? sA : sB), b.x - B / 2, b.y - B / 2, B, B);
+            }
+        }
+    }
+    if (e.spores.length) {
+        const P = PUFF, spr = elfSprite('spores', P.r * 2, drawSporeCloud), s = P.r * 2;
+        for (const c of e.spores) {
+            if (!circleInView(c, P.r)) continue;
+            const k = c.life / P.cloud, grow = Math.min(1, (P.cloud - c.life) / 0.25);
+            ctx.globalAlpha = Math.min(1, k * 2) * 0.9;
+            drawImageAt(ctx, base, spr, c.x, c.y - 6, c.rot + worldTime * 0.3, 0.6 + 0.4 * grow, -s / 2, -s / 2, s, s);
+        }
+        ctx.setTransform(base);
+    }
+    if (e.saws.length) {
+        const S = SAW_JAW.size, spr = elfSprite('saw', S, drawSawBlade);
+        ctx.globalAlpha = 0.95;
+        for (const s of e.saws) {
+            const m = s.m;
+            if (!inView(m.pos)) continue;
+            drawImageAt(ctx, base, spr, m.pos.x, m.pos.y + (m.imageHeight ? m.imageHeight * 0.32 : m.radius), worldTime * SAW_JAW.spin, 1, -S / 2, -S / 2, S, S);
+        }
+        ctx.setTransform(base);
+    }
+    ctx.globalAlpha = 1;
+}
+
 // ---------- 滾木（陷阱）：停下來往怪最擠的地方滾一根，輾過一整排 ----------
 function rollLog(e, p) {
     const target = crowdSpot(p.pos, bowRange());
@@ -2225,7 +2789,7 @@ function updateLogs(e, dt) {
             g.hit.add(m);
             m.takeDamage(L.damage);
             if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, L.wood, 4, 70, 0.3, 2);
-            if (!g.fired) { g.fired = true; trapFired(m.pos); }
+            if (!g.fired) { g.fired = true; trapFired(m.pos, m); }
         });
         g.x += g.ux * step; g.y += g.uy * step; g.left -= step; g.roll += step / (L.thick / 2);
         if (Math.random() < dt * 20 && inView(g)) spawnParticles(g.x - g.ux * L.thick / 2, g.y - g.uy * L.thick / 2, L.barkLight, 1, 30, 0.4, 2);
@@ -2777,6 +3341,7 @@ function drawElfGround(ctx) {
     for (const s of e.sinks) drawSink(ctx, s);
     drawCaltropsGround(ctx, e);
     for (const w of e.wires) drawWire(ctx, w);
+    drawTrapperGround(ctx, e);
     const open = elfSprite('bearOpen', BEAR_TRAP.size, drawBearOpen);
     for (const t of e.traps) {
         if (t.fly || !inView(t)) continue;
@@ -2823,6 +3388,7 @@ function drawElfWorld(ctx) {
         ctx.restore();
     }
     for (const w of e.nestBows) if (inView(w)) drawNestBow(ctx, w);
+    drawTrapperWorld(ctx, e);
     for (const g of e.logs) drawLog(ctx, g);
     for (const s of e.shadows) drawWindShadow(ctx, s);
     drawWhistled(ctx, e);
