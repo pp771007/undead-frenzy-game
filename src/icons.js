@@ -2972,6 +2972,65 @@ Object.assign(ICON_BODIES, {
         + elfArcherAt(52, 36, 0.62, '#66bb6a', '#43a047')
         + `<circle cx="14" cy="18" r="13" stroke="#ffcc80" stroke-width="2" opacity="0.8"/>`,
 });
+// 四角金白星（星座那張；同遊戲裡的 drawStarMark）
+function starMarkAt(x, y, r) {
+    return `<path d="${starPath(x, y, r, r * 0.38, 4)}" fill="#fff59d" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${(r * 0.25).toFixed(1)}" fill="#fffde7" stroke="none"/>`;
+}
+// 月蛾：淡藍大翅膀（白眼紋）、白身體、兩根觸角（同遊戲裡的 drawMoth）
+function mothAt(x, y, s, rot = 0) {
+    const wing = side => `<path d="M0 -1 Q${side * 9} -9 ${side * 8} -1 Q${side * 7} 3 0 1 Z" fill="${MOON_BLUE}" stroke-width="1.4"/>`
+        + `<path d="M0 1 Q${side * 6} 3 ${side * 5} 7 Q${side * 1.5} 6 0 2 Z" fill="${MOON_SILVER}" stroke-width="1.4"/><circle cx="${side * 5.5}" cy="-3.5" r="1.3" fill="#ffffff" stroke="none"/>`;
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${wing(-1)}${wing(1)}<ellipse cx="0" cy="1" rx="1.8" ry="4.5" fill="#fafafa" stroke-width="1.3"/>`
+        + `<path d="M-0.6 -3 Q-2 -6 -3.5 -7 M0.6 -3 Q2 -6 3.5 -7" stroke-width="1"/></g>`;
+}
+Object.assign(ICON_BODIES, {
+    // ---- 精靈月光補到 14 種 ----
+    // 玉兔：地上一圈月光，白兔坐在圈裡（長耳朵內側淡青）舉杵往木臼搗，臼上冒出兩顆暈星
+    jadeRabbit: moonRing(32, 50, 28, 10)
+        + `<path d="M40 40 L54 40 L52 50 L42 50 Z" fill="#8d6e63" stroke-width="2.6"/><ellipse cx="47" cy="40" rx="7" ry="2.2" fill="#5d4037" stroke-width="2"/>`
+        + [[-12, 20, -14], [-4, 20, 10]].map(([dx, , a]) => `<g transform="translate(${26 + dx} 22) rotate(${a})"><ellipse cx="0" cy="-8" rx="3.6" ry="9" fill="#fafafa" stroke-width="2.4"/><ellipse cx="0" cy="-8" rx="1.5" ry="6" fill="#b2ebf2" stroke="none"/></g>`).join('')
+        + `<ellipse cx="22" cy="40" rx="12" ry="10" fill="#fafafa" stroke-width="2.6"/><ellipse cx="24" cy="28" rx="8.5" ry="7.5" fill="#fafafa" stroke-width="2.6"/>`
+        + `<circle cx="28" cy="27" r="1.6" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="29" cy="31" rx="2" ry="1.2" fill="#b2ebf2" stroke="none"/>${shine(18, 36, 2.5, 4, -30)}`
+        + `<g transform="rotate(-35 34 34)"><rect x="32" y="20" width="4" height="18" rx="1.5" fill="#d7ccc8" stroke-width="2.2"/></g>`
+        + dazeStars([[44, 30], [54, 32]]),
+    // 弦月：左邊一圈月光，圈心甩出一彎很寬的銀白新月往右飛（後面兩道速度線），割過兩隻怪
+    crescentWave: moonRing(14, 50, 13, 5)
+        + duoStroke('M8 24 L22 24 M10 34 L22 34', MOON_SILVER, 2.2)
+        + `<g transform="translate(34 30)"><path d="M-6 -24 A26 26 0 0 1 -6 24 A6 24 0 0 0 -6 -24 Z" fill="${MOON_BLUE}" stroke-width="2.8"/><path d="M-3 -18 A20 20 0 0 1 -3 18 A7 18 0 0 0 -3 -18 Z" fill="${MOON_SILVER}" stroke="none"/></g>`
+        + foe(52, 14, 0.34) + foe(54, 48, 0.34) + `<path d="M44 12 L58 20 M46 46 L60 54" stroke="#ffffff" stroke-width="2"/>`,
+    // 星座：三隻怪頭上各亮一顆金白星，三顆星用銀白線連成三角，中間一圈光
+    constellation: `<path d="M14 18 L50 14 L34 48 Z" fill="rgba(179,229,252,0.25)" stroke-width="5"/><path d="M14 18 L50 14 L34 48 Z" stroke="${MOON_BLUE}" stroke-width="2.6"/><path d="M14 18 L50 14 L34 48 Z" stroke="#ffffff" stroke-width="1"/>`
+        + foe(14, 34, 0.3) + foe(50, 30, 0.3) + foe(34, 62, 0.3)
+        + starMarkAt(14, 18, 9) + starMarkAt(50, 14, 9) + starMarkAt(34, 48, 9),
+    // 歸月：一圈月光，一個精靈站回圈裡，身上往四周射出一圈月光矛
+    moonReentry: moonRing(32, 50, 28, 10)
+        + [0, 45, 90, 135, 180, 225, 270, 315].map(d => placeAt(32, 34, d, `<g transform="translate(12 0)">${moonSpearL(18)}</g>`)).join('')
+        + elfArcherAt(32, 36, 0.5, '#66bb6a', '#43a047'),
+    // 月紗：一圈月光，一顆敵人的子彈（深紅血彈）飛進圈裡被一層銀白薄紗罩住，後面的拖尾一截一截變短（變慢）
+    moonGauze: moonRing(32, 40, 28, 20)
+        + `<path d="M2 14 L14 22" stroke="#e57373" stroke-width="4" opacity="0.5"/><path d="M18 25 L24 29" stroke="#e57373" stroke-width="4" opacity="0.7"/>`
+        + `<circle cx="32" cy="34" r="7" fill="#c62828" stroke-width="2.4"/>${shine(30, 32, 1.6, 2.4, -30)}`
+        + `<circle cx="32" cy="34" r="13" fill="rgba(225,245,254,0.35)" stroke-width="2.6"/><circle cx="32" cy="34" r="13" stroke="${MOON_SILVER}" stroke-width="1.6" stroke-dasharray="4 3"/>`
+        + crescentAt(52, 12, 8, -20),
+    // 月蛾：一支月光矛插進一隻怪，怪身上飛出三隻淡藍月蛾，沿著虛線繞成一圈
+    moonMoth: `<ellipse cx="32" cy="34" rx="26" ry="20" stroke="${MOON_BLUE}" stroke-width="2.2" stroke-dasharray="3 4"/>`
+        + foe(30, 38, 0.42) + placeAt(2, 52, -30, moonSpearL(30))
+        + mothAt(12, 18, 1.15, -30) + mothAt(50, 14, 1.25, 20) + mothAt(54, 46, 1.1, 60),
+    // 月暈：一圈月光，圈外一圈淡紫的月暈往外漾開（兩層），掃過圈外的兩隻怪
+    moonHalo: `<ellipse cx="32" cy="38" rx="30" ry="22" stroke="#d1c4e9" stroke-width="7" opacity="0.6"/><ellipse cx="32" cy="38" rx="30" ry="22" stroke="#f3e5f5" stroke-width="2"/>`
+        + moonRing(32, 38, 18, 12) + crescentAt(32, 18, 9, -20)
+        + foe(8, 22, 0.3) + foe(58, 56, 0.3)
+        + `<ellipse cx="32" cy="38" rx="25" ry="17" stroke="#d1c4e9" stroke-width="2" stroke-dasharray="2 4"/>`,
+    // 月弓（稀有）：精靈站在月光圈裡拉弓，弓上搭的是一支月光矛，矛尖穿過兩隻怪
+    moonBow: moonRing(18, 52, 16, 6) + elfArcherAt(16, 38, 0.55, '#66bb6a', '#43a047')
+        + placeAt(22, 32, -8, moonSpearL(40))
+        + foe(44, 26, 0.3) + foe(56, 22, 0.3) + crescentAt(52, 52, 8, 0),
+    // 月冰（稀有）：一圈月光裡一隻怪被凍在一塊六角淡青冰裡，冰角迸出冰屑往外飛
+    moonIce: moonRing(32, 52, 28, 9) + foe(32, 32, 0.46)
+        + `<path d="M32 8 L50 18 L50 42 L32 52 L14 42 L14 18 Z" fill="rgba(179,229,252,0.55)" stroke-width="3"/><path d="M19 20 L27 15 L22 36 L17 34 Z" fill="rgba(255,255,255,0.6)" stroke="none"/>`
+        + `<path d="M38 22 L42 30 L39 38 M42 30 L48 32" stroke="#ffffff" stroke-width="1.6"/>`
+        + [[56, 10, 30], [60, 32, 0], [6, 12, 150], [4, 34, 190]].map(([x, y, d]) => `<g transform="translate(${x} ${y}) rotate(${d})"><path d="M-5 0 L0 -2.6 L5 0 L0 2.6 Z" fill="${MOON_BLUE}" stroke-width="1.6"/></g>`).join(''),
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）

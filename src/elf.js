@@ -315,6 +315,34 @@ function bearHold() { return BEAR_TRAP.hold + SAW_JAW.per * Math.max(0, bl('sawJ
 // 畫成怪身上一彎發亮的新月印記＋光暈＋往上飄的火星，不畫火舌：淡藍白的火舌不管怎麼捲，一簇簇尖角看起來都像冰晶
 const MOON_SCORCH = { time: 2, per: 1, mark: 7, glow: '#4FC3F7', mote: '#B3E5FC', motes: 5, pulse: 6 };
 function scorchTime() { return MOON_SCORCH.time + MOON_SCORCH.per * Math.max(0, bl('moonScorch') - 1); }
+// ---- 月光補到 14 種的卡：每張都要站在月光圈裡（月光＝帶著圈慢慢走），各給圈一種新的打法 ----
+// 玉兔：住在第一圈月光裡的玉兔；你站在圈裡時，每 every 秒（每張快 per 秒）跳（hop 秒、跳高 lift）到圈裡最近的怪旁邊搗一下，
+// 一圈（r）的怪挨 damage。沒有事做時跳回圈心
+// 沒事做時蹲在圈心右下（homeX、homeY）：月光圈跟著主角走，蹲在正中間會被主角擋住
+const RABBIT = { every: 2, per: 0.25, hop: 0.3, lift: 18, r: 34, damage: 40, size: 36, pound: 0.25, homeX: 30, homeY: 16 };
+// 弦月：站在圈裡時每 every 秒（每張快 per 秒），從圈心朝最近的怪甩出一彎新月（每秒 speed 格、飛 reach 格），碰到的怪（r）各挨一次 damage
+const CRESCENT = { every: 6, per: 0.5, speed: 320, reach: 300, r: 30, damage: 54, size: 56 };
+// 星座：站在圈裡時每 every 秒（每張快 per 秒）在圈裡一隻怪身上點一顆星（圈裡沒有就點射程裡最近的；只有一隻就三顆都點牠），
+// 亮滿 n 顆連成星座：每顆星那隻挨 damage，三條連線碰到的怪各挨 lineDmg
+const CONSTEL = { every: 1.2, per: 0.12, n: 3, damage: 50, lineDmg: 30, lineW: 6, link: 0.5, size: 16, keep: 5 };
+// 歸月：在圈外待過 rearm 秒以上、再走回圈裡的那一刻，從主角身上往四周射 steps 支月光矛
+const MOON_ENTRY = { steps: [6, 8, 10, 12, 14, 16], rearm: 0.6 };
+// 月紗：飛進月光圈的子彈速度 × slow（每張再慢 per）；射程照算飛過的距離，所以只是飛得慢、不會飛得比較遠
+const GAUZE = { slow: 0.5, per: 0.05, veil: 13 };
+// 月蛾：月光矛每打中 every 下，從那隻怪身上飛出一隻月蛾，繞著最近的月光圈圈邊飛 life 秒（每張多 per 秒），碰到的怪（hit）每 cd 秒挨 damage
+const MOTH = { every: 5, life: 6, per: 1.5, spin: 1.6, speed: 180, hit: 10, damage: 12, cd: 0.5, size: 16, fade: 0.5 };
+// 月暈：站在圈裡時每 every 秒（每張快 per 秒），圈邊往外漾開一圈月暈（從圈邊擴到再外面 out 格，time 秒），掃到的怪各挨 damage
+const HALO = { every: 5, per: 0.5, out: 70, time: 0.45, damage: 35, color: '#D1C4E9', core: '#F3E5F5' };
+// 月冰（稀有）：在月光裡被灼燒累計 need 秒的怪凍成月冰（暈 hold 秒，首領不吃暈），時間到碎開，一圈（r）的怪（連牠）挨 damage
+// need 是 3 秒時，前段的怪在圈裡活不到 3 秒，20 秒只凍到 1 隻
+// maxSize：大隻的怪（菁英、首領）冰塊不跟著放大，不然整塊冰把主角蓋住
+const MOON_ICE = { need: 1.5, hold: 1.5, r: 50, damage: 45, size: 40, maxSize: 64, shards: 7 };
+function rabbitEvery() { return RABBIT.every - RABBIT.per * Math.max(0, bl('jadeRabbit') - 1); }
+function crescentEvery() { return CRESCENT.every - CRESCENT.per * Math.max(0, bl('crescentWave') - 1); }
+function constelEvery() { return CONSTEL.every - CONSTEL.per * Math.max(0, bl('constellation') - 1); }
+function gauzeSlow() { return GAUZE.slow - GAUZE.per * Math.max(0, bl('moonGauze') - 1); }
+function mothLife() { return MOTH.life + MOTH.per * Math.max(0, bl('moonMoth') - 1); }
+function haloEvery() { return HALO.every - HALO.per * Math.max(0, bl('moonHalo') - 1); }
 // 竄咬（森林之友）：靈狐每咬 every 口，一閃竄到 reach 內另一隻怪身上咬一口，竄過的路上碰到的怪（離路線 hitW 以內）各挨一口；
 // 旁邊沒有別隻就穿過牠、再竄回來咬第二口（單挑首領不變空卡，第 16 條）。動的是靈狐，不是主角。升級只加竄多遠（第 4 條）
 const FOX_DART = { every: 4, reach: 120, reachPer: 30, hitW: 14, through: 50, time: 0.3, ghosts: [0.25, 0.5, 0.75], ghostAlpha: 0.55, color: '#E0F7FA', edge: '#4DD0E1' };
@@ -329,6 +357,8 @@ Object.assign(BLESSINGS, {
     waitHunt: { school: 'trapper', name: '守株', rare: true, max: 1, desc: () => '陷阱抓到怪時，你朝牠補一箭' },
     oldPath: { school: 'trapper', name: '舊路', rare: true, max: 1, desc: () => '停下來佈陷阱時，上一次停的地方也佈一次' },
     twinMoon: { school: 'moonlight', name: '雙月', rare: true, max: 1, achvIcon: 'elf_res_moonlight', desc: () => '地上多一圈月光' },
+    moonBow: { school: 'moonlight', name: '月弓', rare: true, max: 1, desc: () => '站在月光圈裡時，你射的箭換成貫穿的月光矛' },
+    moonIce: { school: 'moonlight', name: '月冰', rare: true, max: 1, desc: () => `在月光裡燒滿${secText(MOON_ICE.need)}的怪凍成月冰，碎開打旁邊的怪` },
     foxDance: { school: 'wildfriends', name: '靈狐之舞', rare: true, max: 1, achvIcon: 'elf_res_wildfriends', desc: () => '夥伴每擊多打一次' },
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
     windArrow: { school: 'windrunner', name: '疾風箭', max: 6, per: WIND_ARROW.burstPer, desc: () => bl('windArrow') ? '疾風箭炸開的範圍再大一圈' : `移動中每 ${WIND_ARROW.every} 支箭射出一支疾風箭，炸開風刃`,
@@ -427,6 +457,20 @@ Object.assign(BLESSINGS, {
     // 月灼：月光燒過的怪帶著銀火離開圈子（潮汐推出去、首領追著你跑出圈都還在燒）
     moonScorch: { school: 'moonlight', name: '月灼', max: 6, per: MOON_SCORCH.per, desc: b => bl('moonScorch') ? `銀火多燒 ${b.per} 秒` : `被月光矛射中、月光灼過的怪，銀火在圈外再燒 ${MOON_SCORCH.time} 秒`,
         totalDesc: () => `被月光灼過的怪身上的銀火燒 ${scorchTime()} 秒，走出圈外照樣燒` },
+    jadeRabbit: { school: 'moonlight', name: '玉兔', max: 6, per: RABBIT.per, desc: () => bl('jadeRabbit') ? '玉兔搗得更快' : '站在月光圈裡時，玉兔跳去搗圈裡的怪',
+        totalDesc: () => '站在月光圈裡時，玉兔跳去搗圈裡的怪' },
+    crescentWave: { school: 'moonlight', name: '弦月', max: 6, per: CRESCENT.per, desc: () => bl('crescentWave') ? '新月更頻繁' : `站在圈裡時，每${secText(CRESCENT.every)}甩出一彎新月，割過一大片`,
+        totalDesc: () => `站在圈裡時，每${secText(crescentEvery())}甩出一彎新月，割過一大片` },
+    constellation: { school: 'moonlight', name: '星座', max: 6, per: CONSTEL.per, desc: () => bl('constellation') ? '星星亮得更快' : `站在圈裡時，怪身上一顆顆亮起星星，${CONSTEL.n} 顆連成星座就炸`,
+        totalDesc: () => `站在圈裡時，怪身上一顆顆亮起星星，${CONSTEL.n} 顆連成星座就炸` },
+    moonReentry: { school: 'moonlight', name: '歸月', max: 6, steps: MOON_ENTRY.steps, desc: () => bl('moonReentry') ? `多射 ${stepUp('moonReentry')} 支` : `走回月光圈裡時，往四周射出 ${MOON_ENTRY.steps[0]} 支月光矛`,
+        totalDesc: () => `走回月光圈裡時，往四周射出 ${blessVal('moonReentry')} 支月光矛` },
+    moonGauze: { school: 'moonlight', name: '月紗', max: 6, per: GAUZE.per, desc: () => bl('moonGauze') ? '子彈更慢' : '飛進月光圈的子彈慢一半',
+        totalDesc: () => '飛進月光圈的子彈變慢' },
+    moonMoth: { school: 'moonlight', name: '月蛾', max: 6, per: MOTH.per, desc: b => bl('moonMoth') ? `月蛾多飛${secText(b.per)}` : `月光矛每打中 ${MOTH.every} 下，飛出一隻月蛾繞著圈邊飛${secText(MOTH.life)}`,
+        totalDesc: () => `月光矛每打中 ${MOTH.every} 下，飛出一隻月蛾繞著圈邊飛${secText(mothLife())}` },
+    moonHalo: { school: 'moonlight', name: '月暈', max: 6, per: HALO.per, desc: () => bl('moonHalo') ? '月暈更頻繁' : `站在圈裡時，每${secText(HALO.every)}圈外漾開一圈月暈`,
+        totalDesc: () => `站在圈裡時，每${secText(haloEvery())}圈外漾開一圈月暈` },
     moonArrow: { school: 'moonlight', name: '月光箭', legendary: true, max: 1, per: 20, desc: b => `每 ${b.per} 秒，月光圈往怪最多的那個方向射出一道月光` },
     moonFollow: { school: 'moonlight', name: '追月', legendary: true, max: 1, per: MOON_FOLLOW, desc: () => '月光圈緊貼著你走，不再落後' },
     // 月晶：月光矛打倒一隻就多三支矛，怪越擠連鎖越長；月蝕：月光不再只照圈裡，隔一陣子整個畫面都照到
@@ -507,6 +551,7 @@ CLASSES.elf = {
     onBossKill: (b) => { if (b.lastArrowHit && !inView(b.pos)) gameState.run.flags.elfSnipe = true; },
     onHeroHurt: (lost, source) => { if (bl('packVengeance')) packPounce(source); },
     heroSpeedMult: () => (1 + classMeta('stride')) * (elfState().galeT > 0 ? GALE_MULT : 1),
+    boltSlow: (b) => bl('moonGauze') && inMoon(b.pos) ? gauzeSlow() : 1,
     // 戰鼓祭壇變成「疾風」：一陣子移速、射速 ×1.5
     buffs: () => {
         const e = elfState(), out = [];
@@ -557,7 +602,8 @@ function newElfState() {
         tornados: [], tornadoT: 0, boomers: [], boomerRun: 0, stampedeT: DEER_CALL.every, deer: [], foxfires: [], trail: [], trailDrop: 0, trailTick: 0,
         crystals: [], eclipseT: ECLIPSE.every, eclipseLeft: 0, eclipseTick: 0, interceptT: 0,
         backCd: 0, headX: 1, headY: 0, stuck: [], stickN: 0, whistleN: 0, whistled: new Set(), kite: null, galeRingT: GALE_RING.every, chimed: new Set(), streaks: [],
-        rocks: [], boards: [], flung: [], hives: [], puffs: [], spores: [], saws: [], stakes: [], prevStop: null };
+        rocks: [], boards: [], flung: [], hives: [], puffs: [], spores: [], saws: [], stakes: [], prevStop: null,
+        rabbit: null, crescentT: CRESCENT.every, starT: CONSTEL.every, stars: [], wasInside: false, outT: 0, moths: [], mothN: 0, haloT: HALO.every, iced: [] };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -591,6 +637,9 @@ function elfUpdate(dt) {
     if (e.chimed.size) updateChimes(e, dt);
     if (e.whistled.size) for (const m of e.whistled) if (!m.isAlive || m.whistleUntil <= worldTime) e.whistled.delete(m);
     if (e.streaks.length) updateStreaks(e, dt);
+    if (e.moths.length) updateMoths(e, dt);
+    if (e.stars.length) updateStarMarks(e, dt);
+    if (e.iced.length) updateIced(e, dt);
     e.galeT = Math.max(0, e.galeT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
     e.pitCd = Math.max(0, e.pitCd - dt);
@@ -715,6 +764,12 @@ function elfShoot(p, dt) {
     Sfx.play('mageBolt');
 }
 function fireArrow(x, y, target, run) {
+    // 月弓（稀有）：在月光圈裡射的換成貫穿的月光矛
+    if (bl('moonBow') && inMoon({ x, y })) {
+        const at = leadPoint(x, y, target, MOON.spearSpeed);
+        gameState.visualEffects.push(new MoonSpear(x, y, Math.atan2(at.y - y, at.x - x), heroStrike(ELF.bow.damage)));
+        return;
+    }
     const aim = leadPoint(x, y, target, ELF.bow.speed);
     const dx = aim.x - x, dy = aim.y - y, d = Math.hypot(dx, dy) || 1;
     const dir = { x: dx / d, y: dy / d };
@@ -1278,6 +1333,11 @@ function updateMoons(dt, p) {
     if (bl('moonArrow')) { e.moonT -= dt; if (e.moonT <= 0) { e.moonT = BLESSINGS.moonArrow.per; for (const o of e.moons) moonBeam(o); } }
     if (bl('eclipse')) updateEclipse(e, dt);
     const inside = e.moons.filter(o => o.inside);
+    if (bl('jadeRabbit')) updateRabbit(e, inside, R, dt); else e.rabbit = null;
+    // 歸月：在圈外待過一下、走回圈裡的那一刻
+    if (!inside.length) e.outT += dt;
+    else { if (!e.wasInside && e.outT >= MOON_ENTRY.rearm && bl('moonReentry')) reenterMoon(p); e.outT = 0; }
+    e.wasInside = inside.length > 0;
     if (!inside.length) return;
     introduceOnce('moonlight', '月光', '站在月光圈裡：圈裡的怪被灼燒，月光矛往外射', MOON_SILVER, 'moonlight');
     if ((e.burnT -= dt) <= 0) {
@@ -1287,6 +1347,7 @@ function updateMoons(dt, p) {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
             if (bl('moonScorch')) scorch(e, m, true);
+            if (bl('moonIce') && m.isAlive) chillMoon(e, m);
             if (Math.random() < MOON_MOTE_CHANCE && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, MOON_SILVER, 1, 25, 0.5, 2);
         });
     }
@@ -1297,6 +1358,9 @@ function updateMoons(dt, p) {
         while (e.starAcc >= 1) { e.starAcc--; dropStar(inside[Math.floor(Math.random() * inside.length)], R); }
     }
     if (bl('moonBlade')) updateMoonBlades(e, inside, R, dt);
+    if (bl('crescentWave') && (e.crescentT -= dt) <= 0) { e.crescentT = crescentEvery(); crescentFrom(inside[0]); }
+    if (bl('constellation') && (e.starT -= dt) <= 0) { e.starT = constelEvery(); markStar(e, inside, R); }
+    if (bl('moonHalo') && (e.haloT -= dt) <= 0) { e.haloT = haloEvery(); for (const o of inside) gameState.visualEffects.push(new MoonHaloEffect(o, R)); }
     // 站在圈裡時，月光從地上往上飄（看得出「站對地方了」）
     e.moteT = (e.moteT || 0) - dt;
     if (e.moteT <= 0) { e.moteT = MOON_MOTE_EVERY; for (const o of inside) if (inView(o)) spawnParticles(o.x + randomInRange(-R, R) * 0.7, o.y + randomInRange(-R, R) * 0.7, MOON_SILVER, 1, 15, 0.9, 2.5); }
@@ -1691,6 +1755,7 @@ class MoonSpear extends TimedEffect {
             this.hit.add(m);
             m.takeDamage(this.dmg);
             if (!m.isAlive && bl('moonCrystal')) growCrystal(m.pos);
+            if (bl('moonMoth')) { const e = elfState(); if (++e.mothN % MOTH.every === 0) e.moths.push({ x: m.pos.x, y: m.pos.y, life: mothLife(), a: Math.random() * Math.PI * 2, side: Math.random() < 0.5 ? 1 : -1, ph: Math.random() * 6, hits: new Map() }); }
             if (bl('moonScorch')) scorch(elfState(), m, false);
             if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, MOON_RIM, 3, 50, 0.3, 2);
         });
@@ -2766,6 +2831,367 @@ function drawTrapperWorld(ctx, e) {
     ctx.globalAlpha = 1;
 }
 
+// ---------- 月光補到 14 種 ----------
+// 玉兔
+function updateRabbit(e, inside, R, dt) {
+    const B = RABBIT, o = e.moons[0];
+    if (!o) return;
+    const home = { x: o.x + B.homeX, y: o.y + B.homeY };
+    if (!e.rabbit) e.rabbit = { x: home.x, y: home.y, hop: null, cd: B.every, pound: 0, lift: 0, flip: false, strike: false };
+    const r = e.rabbit;
+    r.pound = Math.max(0, r.pound - dt);
+    if (r.hop) {
+        r.hop.t += dt;
+        const k = Math.min(1, r.hop.t / B.hop);
+        r.x = r.hop.x0 + (r.hop.x1 - r.hop.x0) * k; r.y = r.hop.y0 + (r.hop.y1 - r.hop.y0) * k; r.lift = Math.sin(k * Math.PI) * B.lift;
+        if (k < 1) return;
+        r.hop = null; r.lift = 0;
+        if (r.strike) { r.strike = false; rabbitPound(r); }
+        return;
+    }
+    const dh = Math.hypot(r.x - home.x, r.y - home.y);
+    r.cd -= dt;
+    if (inside.length && !gameState.betweenWaves && r.cd <= 0) {
+        let t = null, bd = Infinity;
+        for (const o of inside) monsterGrid.forEachTouching(o, R, m => { if (!m.isAlive || m.stealthed) return; const d = distanceSq(m.pos, r); if (d < bd) { bd = d; t = m; } });
+        if (t) {
+            r.cd = rabbitEvery();
+            const side = t.pos.x > r.x ? -1 : 1;
+            rabbitHop(r, t.pos.x + side * (t.radius + 8), t.pos.y + 4, true);
+            return;
+        }
+    }
+    if (dh > R * 0.5) rabbitHop(r, home.x + randomInRange(-6, 6), home.y + randomInRange(-4, 4), false);
+}
+function rabbitHop(r, x, y, strike) {
+    r.hop = { t: 0, x0: r.x, y0: r.y, x1: x, y1: y }; r.strike = strike; r.flip = x < r.x;
+}
+function rabbitPound(r) {
+    const B = RABBIT, at = { x: r.x + (r.flip ? -14 : 14), y: r.y + 4 };
+    r.pound = B.pound;
+    monsterGrid.forEachTouching(at, B.r, m => { if (m.isAlive) m.takeDamage(B.damage); });
+    addWorldFx({ kind: 'ring', x: at.x, y: at.y, r0: 6, r1: B.r, width: 4, color: MOON_SILVER, life: 0.3 });
+    if (inView(at)) spawnParticles(at.x, at.y, MOON_RIM, 7, 80, 0.35, 2);
+}
+// 玉兔：白色的兔子坐著（長耳朵內側淡青、黑眼睛、淡青腮紅），身前一個木臼
+function drawRabbit(g) {
+    g.lineWidth = 1.5; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#8D6E63'; g.beginPath(); g.moveTo(3, 6); g.lineTo(13, 6); g.lineTo(11.5, 12); g.lineTo(4.5, 12); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#5D4037'; g.beginPath(); g.ellipse(8, 6, 5, 1.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#FAFAFA';
+    g.beginPath(); g.ellipse(-3, 6, 8, 6.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(-11, 8, 2.6, 2.4, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    for (const [x, a] of [[-2.5, -0.25], [1, 0.2]]) {
+        g.save(); g.translate(x, -6); g.rotate(a);
+        g.fillStyle = '#FAFAFA'; g.beginPath(); g.ellipse(0, -6, 2.4, 6.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#B2EBF2'; g.beginPath(); g.ellipse(0, -6, 1, 4.5, 0, 0, Math.PI * 2); g.fill();
+        g.restore();
+    }
+    g.fillStyle = '#FAFAFA'; g.beginPath(); g.ellipse(0, -3, 6, 5.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(2.6, -3.6, 1.1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#B2EBF2'; g.beginPath(); g.ellipse(3, -1, 1.6, 1, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.ellipse(-5, 2, 2, 3, -0.4, 0, Math.PI * 2); g.fill();
+}
+
+// 弦月
+function crescentFrom(o) {
+    const t = nearestMonsters(o, MOON.spearRange, 1)[0];
+    if (!t) return;
+    gameState.visualEffects.push(new CrescentWave(o.x, o.y, Math.atan2(t.pos.y - o.y, t.pos.x - o.x)));
+    Sfx.play('mageBolt');
+}
+class CrescentWave extends TimedEffect {
+    constructor(x, y, a) {
+        super({ x, y }, CRESCENT.reach / CRESCENT.speed);
+        this.a = a; this.dir = { x: Math.cos(a), y: Math.sin(a) }; this.hit = new Set();
+    }
+    update(dt) {
+        super.update(dt);
+        if (!this.isAlive) return;
+        const C = CRESCENT, e = elfState();
+        this.pos.x += this.dir.x * C.speed * dt; this.pos.y += this.dir.y * C.speed * dt;
+        monsterGrid.forEachTouching(this.pos, C.r, m => {
+            if (!m.isAlive || this.hit.has(m)) return;
+            this.hit.add(m);
+            m.takeDamage(C.damage);
+            if (bl('moonScorch')) scorch(e, m, false);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, MOON_RIM, 4, 60, 0.3, 2);
+        });
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const C = CRESCENT, k = 1 - this.life / this.duration, S = C.size * (0.8 + 0.3 * k);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.life / 0.15);
+        ctx.drawImage(getGlowSprite(MOON_RIM), this.pos.x - S * 0.7, this.pos.y - S * 0.7, S * 1.4, S * 1.4);
+        ctx.translate(this.pos.x, this.pos.y); ctx.rotate(this.a);
+        ctx.drawImage(elfSprite('crescentWave', C.size, drawCrescentWave), -S / 2, -S / 2, S, S);
+        ctx.restore();
+    }
+}
+// 新月：一彎很寬的銀白新月（深色描邊、外緣淡藍、內緣白光），凸的那面朝飛的方向
+function drawCrescentWave(g) {
+    g.lineWidth = 1.8; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = MOON_RIM;
+    g.beginPath(); g.arc(-6, 0, 24, -1.2, 1.2); g.arc(-14, 0, 20, 1.05, -1.05, true); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFFFFF';
+    g.beginPath(); g.arc(-6, 0, 21, -1.0, 1.0); g.arc(-11, 0, 18.5, 0.85, -0.85, true); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1;
+    g.beginPath(); g.arc(-6, 0, 26, -0.8, 0.8); g.stroke();
+}
+
+// 星座
+function markStar(e, inside, R) {
+    const pool = [], marked = m => e.stars.some(s => s.m === m);
+    for (const o of inside) monsterGrid.forEachTouching(o, R, m => { if (m.isAlive && !m.stealthed && !marked(m)) pool.push(m); });
+    let t = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    if (!t) { const near = nearestMonsters(inside[0], MOON.spearRange, CONSTEL.n); t = near.find(m => !marked(m)) || near[0]; }
+    if (!t) return;
+    e.stars.push({ m: t, x: t.pos.x, y: t.pos.y, t: CONSTEL.keep, k: e.stars.filter(s => s.m === t).length });
+    if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y - 20, STAR_GOLD, 4, 40, 0.3, 2);
+    if (e.stars.length >= CONSTEL.n) linkStars(e);
+}
+function updateStarMarks(e, dt) {
+    for (let i = e.stars.length - 1; i >= 0; i--) {
+        const s = e.stars[i];
+        if (!s.m.isAlive || (s.t -= dt) <= 0) { e.stars.splice(i, 1); continue; }
+        s.x = s.m.pos.x; s.y = s.m.pos.y;
+    }
+}
+function linkStars(e) {
+    const C = CONSTEL, pts = e.stars.map(s => ({ x: s.x, y: s.y }));
+    for (const s of e.stars) if (s.m.isAlive) s.m.takeDamage(C.damage);
+    const hit = new Set(e.stars.map(s => s.m));
+    for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length], c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, half = Math.hypot(b.x - a.x, b.y - a.y) / 2;
+        monsterGrid.forEachInRadius(c, half + C.lineW + 40, m => {
+            if (!m.isAlive || hit.has(m)) return;
+            const r = C.lineW + m.radius;
+            if (segmentDistSq(a.x, a.y, b.x, b.y, m.pos) > r * r) return;
+            hit.add(m); m.takeDamage(C.lineDmg);
+        });
+    }
+    gameState.visualEffects.push(new ConstellationEffect(pts));
+    e.stars.length = 0;
+}
+// 星座連起來：三顆金白的星之間拉出銀白的線（深色描邊），每顆星炸開一圈，然後淡掉
+class ConstellationEffect extends TimedEffect {
+    constructor(pts) {
+        super({ x: pts[0].x, y: pts[0].y }, CONSTEL.link); this.pts = pts;
+        for (const p of pts) if (inView(p)) spawnParticles(p.x, p.y, STAR_GOLD, 8, 90, 0.4, 2.2);
+        Sfx.play('mageBolt');
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, P = this.pts, draw = Math.min(1, k * 3);
+        if (!P.some(p => inView(p))) return;
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.globalAlpha = 1 - k * k;
+        for (const [w, c] of [[6, SHAPE_OUTLINE], [3, MOON_RIM], [1.2, '#FFFFFF']]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath();
+            for (let i = 0; i < P.length; i++) {
+                const a = P[i], b = P[(i + 1) % P.length];
+                ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + (b.x - a.x) * draw, a.y + (b.y - a.y) * draw);
+            }
+            ctx.stroke();
+        }
+        const S = CONSTEL.size * (1.2 + k);
+        for (const p of P) ctx.drawImage(elfSprite('starMark', CONSTEL.size, drawStarMark), p.x - S / 2, p.y - S / 2, S, S);
+        ctx.restore();
+    }
+}
+// 星：一顆四角的金白星（深色描邊、中間白芯）
+function drawStarMark(g) {
+    g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = STAR_GOLD;
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + i * Math.PI / 4, r = i % 2 ? 2.6 : 7; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = STAR_CORE; g.beginPath(); g.arc(0, 0, 1.8, 0, Math.PI * 2); g.fill();
+}
+
+// 歸月
+function reenterMoon(p) {
+    moonBurst({ x: p.pos.x, y: p.pos.y }, blessVal('moonReentry'));
+    addWorldFx({ kind: 'ring', x: p.pos.x, y: p.pos.y, r0: 8, r1: 46, width: 4, color: MOON_SILVER, life: 0.35 });
+    if (inView(p.pos)) spawnParticles(p.pos.x, p.pos.y, MOON_SILVER, 10, 90, 0.4, 2.2);
+}
+
+// 月蛾
+function updateMoths(e, dt) {
+    const M = MOTH, R = moonR();
+    for (let i = e.moths.length - 1; i >= 0; i--) {
+        const f = e.moths[i];
+        if ((f.life -= dt) <= 0 || !e.moons.length) { e.moths.splice(i, 1); continue; }
+        let o = e.moons[0];
+        for (const m of e.moons) if (distanceSq(m, f) < distanceSq(o, f)) o = m;
+        f.a += dt * M.spin * f.side; f.ph += dt * 14;
+        const rr = R * (1 + 0.1 * Math.sin(f.ph * 0.2)), tx = o.x + Math.cos(f.a) * rr, ty = o.y + Math.sin(f.a) * rr;
+        const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1, v = Math.min(d, M.speed * dt);
+        f.x += dx / d * v; f.y += dy / d * v; f.fx = dx < 0;
+        if (gameState.betweenWaves) continue;
+        monsterGrid.forEachTouching(f, M.hit, m => {
+            if (!m.isAlive || (f.hits.get(m) || 0) > worldTime) return;
+            f.hits.set(m, worldTime + M.cd);
+            m.takeDamage(M.damage);
+            if (inView(m.pos)) spawnParticles(f.x, f.y, MOON_RIM, 2, 40, 0.25, 1.6);
+        });
+    }
+}
+// 月蛾：淡藍的大翅膀（翅尖兩點白色眼紋）、白色毛茸茸的身體、兩根羽狀觸角；open＝翅膀張開的那一格
+function drawMoth(g, open) {
+    g.lineWidth = 1.2; g.strokeStyle = SHAPE_OUTLINE;
+    const s = open ? 1 : 0.55;
+    for (const side of [-1, 1]) {
+        g.fillStyle = MOON_RIM;
+        g.beginPath(); g.moveTo(0, -1); g.quadraticCurveTo(side * 9 * s, -9, side * 8 * s, -1); g.quadraticCurveTo(side * 7 * s, 3, 0, 1); g.fill(); g.stroke();
+        g.fillStyle = '#E1F5FE';
+        g.beginPath(); g.moveTo(0, 1); g.quadraticCurveTo(side * 6 * s, 3, side * 5 * s, 7); g.quadraticCurveTo(side * 1.5, 6, 0, 2); g.fill(); g.stroke();
+        g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(side * 5.5 * s, -3.5, 1.3, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#FAFAFA'; g.beginPath(); g.ellipse(0, 1, 1.8, 4.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(-0.6, -3); g.quadraticCurveTo(-2, -6, -3.5, -7); g.moveTo(0.6, -3); g.quadraticCurveTo(2, -6, 3.5, -7); g.stroke();
+}
+
+// 月暈：圈邊往外漾開的一圈淡紫月暈（外層光暈、中間一條白邊），碰到的怪各挨一次
+class MoonHaloEffect extends TimedEffect {
+    constructor(o, R) {
+        super({ x: o.x, y: o.y }, HALO.time); this.R = R; this.hit = new Set();
+    }
+    update(dt) {
+        super.update(dt);
+        const H = HALO, k = 1 - Math.max(0, this.life) / this.duration, r = this.R + H.out * k;
+        monsterGrid.forEachTouching(this.pos, r, m => {
+            if (!m.isAlive || this.hit.has(m)) return;
+            const d = Math.sqrt(distanceSq(m.pos, this.pos));
+            if (d + m.radius < this.R) return;
+            this.hit.add(m); m.takeDamage(H.damage);
+        });
+    }
+    draw(ctx) {
+        const H = HALO, k = 1 - this.life / this.duration, r = this.R + H.out * k;
+        if (!circleInView(this.pos, r)) return;
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * 0.9;
+        for (const [w, c] of [[12, 'rgba(209,196,233,0.35)'], [6, H.color], [2, H.core]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y, r, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// 月冰（稀有）
+function chillMoon(e, m) {
+    if (m.moonIced) return;
+    m.moonChill = (m.moonChill || 0) + MOON.tick;
+    if (m.moonChill < MOON_ICE.need) return;
+    m.moonChill = 0; m.moonIced = true;
+    m.stun(MOON_ICE.hold, { stars: false });
+    e.iced.push({ m, t: MOON_ICE.hold });
+    if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, MOON_RIM, 8, 60, 0.35, 2);
+}
+function updateIced(e, dt) {
+    for (let i = e.iced.length - 1; i >= 0; i--) {
+        const c = e.iced[i];
+        if ((c.t -= dt) > 0 && c.m.isAlive) continue;
+        e.iced.splice(i, 1);
+        c.m.moonIced = false;
+        const I = MOON_ICE, at = { x: c.m.pos.x, y: c.m.pos.y };
+        monsterGrid.forEachTouching(at, I.r, o => { if (o.isAlive) o.takeDamage(I.damage); });
+        gameState.visualEffects.push(new IceShatterEffect(at));
+    }
+}
+// 月冰：一塊淡青半透明的冰（六角形、亮面一道白光、幾道裂紋），罩在怪身上
+function drawMoonIce(g) {
+    g.lineWidth = 1.6; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = 'rgba(179,229,252,0.55)';
+    g.beginPath();
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g.lineTo(Math.cos(a) * 17, Math.sin(a) * 18); }
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.moveTo(-10, -10); g.lineTo(-3, -14); g.lineTo(-8, 4); g.lineTo(-13, 2); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(4, -6); g.lineTo(8, 1); g.lineTo(5, 8); g.moveTo(8, 1); g.lineTo(13, 3); g.stroke();
+}
+// 月冰碎開：一圈冰屑（淡青菱形，深色描邊）邊轉邊往外飛、淡掉，中間一圈白光
+class IceShatterEffect extends TimedEffect {
+    constructor(at) {
+        super(at, 0.4); this.a0 = Math.random() * Math.PI;
+        if (inView(at)) spawnParticles(at.x, at.y, '#E1F5FE', 10, 120, 0.4, 2.2);
+        Sfx.play('hit');
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const I = MOON_ICE, k = 1 - this.life / this.duration, x = this.pos.x, y = this.pos.y;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, I.r * (0.3 + 0.7 * k), 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1.2; ctx.strokeStyle = SHAPE_OUTLINE; ctx.fillStyle = MOON_RIM;
+        for (let i = 0; i < I.shards; i++) {
+            const a = this.a0 + i * Math.PI * 2 / I.shards, d = I.r * k, sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d;
+            ctx.save(); ctx.translate(sx, sy); ctx.rotate(a + k * 6);
+            ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(0, -2.5); ctx.lineTo(5, 0); ctx.lineTo(0, 2.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+}
+
+// 月光補的卡的畫法：玉兔、星（標在怪頭上）、月蛾、月冰、月紗罩住的子彈
+function drawMoonExtras(ctx, e) {
+    const r = e.rabbit;
+    if (r && inView(r)) {
+        const B = RABBIT, S = B.size, x = r.x, y = r.y - r.lift;
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 10, 11, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.translate(x, y); if (r.flip) ctx.scale(-1, 1);
+        ctx.drawImage(elfSprite('rabbit', S, drawRabbit), -S / 2, -S / 2, S, S);
+        // 杵：搗的時候從高處落進臼裡
+        const k = r.pound > 0 ? r.pound / B.pound : 1, a = -0.9 + 0.7 * (1 - Math.abs(1 - 2 * k));
+        ctx.translate(1, 0); ctx.rotate(a);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(9, 0); ctx.stroke();
+        ctx.strokeStyle = '#D7CCC8'; ctx.lineWidth = 2.6; ctx.stroke();
+        ctx.restore();
+    }
+    if (e.stars.length) {
+        const S = CONSTEL.size, spr = elfSprite('starMark', S, drawStarMark), tw = 1 + 0.12 * Math.sin(worldTime * 8);
+        for (const s of e.stars) {
+            if (!inView(s)) continue;
+            const y = s.y - (s.m.imageHeight || s.m.radius * 2) * 0.55 - 8 - s.k * 12, z = S * tw;
+            ctx.drawImage(spr, s.x - z / 2, y - z / 2, z, z);
+        }
+    }
+    if (e.moths.length) {
+        const S = MOTH.size, oA = elfSprite('mothOpen', S, g => drawMoth(g, true)), oB = elfSprite('mothShut', S, g => drawMoth(g, false));
+        for (const f of e.moths) {
+            if (!inView(f)) continue;
+            ctx.globalAlpha = Math.min(1, f.life / MOTH.fade);
+            ctx.drawImage(Math.sin(f.ph) > 0 ? oA : oB, f.x - S / 2, f.y - S / 2, S, S);
+        }
+        ctx.globalAlpha = 1;
+    }
+    if (e.iced.length) {
+        const spr = elfSprite('moonIce', MOON_ICE.size, drawMoonIce);
+        for (const c of e.iced) {
+            const m = c.m;
+            if (!inView(m.pos)) continue;
+            const s = Math.min(MOON_ICE.maxSize, Math.max(28, (m.imageWidth || m.radius * 2) * 1.1));
+            ctx.drawImage(spr, m.pos.x - s / 2, m.pos.y - s / 2, s, s);
+        }
+    }
+    if (bl('moonGauze') && gameState.enemyBolts.length && e.moons.length) {
+        ctx.save();
+        ctx.lineWidth = 2; ctx.strokeStyle = MOON_SILVER; ctx.globalAlpha = 0.75;
+        for (const b of gameState.enemyBolts) {
+            if (!inView(b.pos) || !inMoon(b.pos)) continue;
+            ctx.beginPath(); ctx.arc(b.pos.x, b.pos.y, GAUZE.veil, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
 // ---------- 滾木（陷阱）：停下來往怪最擠的地方滾一根，輾過一整排 ----------
 function rollLog(e, p) {
     const target = crowdSpot(p.pos, bowRange());
@@ -3398,6 +3824,7 @@ function drawElfWorld(ctx) {
     // 兵是整批貼圖畫的（render.js），不呼叫各自的 draw：小鷹畫在天上這層
     if (bl('hawkFlock')) for (const s of gameState.summons) if (s.isAlive && s instanceof Companion && s.kind === 'hawk' && inView(s.pos)) drawFlock(ctx, s);
     drawScorch(ctx, e);
+    drawMoonExtras(ctx, e);
     // 月光箭：一道銀白的光從月光圈射出去，外面一層淡藍的光暈、中間白色的芯；兩頭平切（圓頭會畫到打不到的地方）
     for (const b of e.beams) {
         const k = b.life / MOONBEAM_LIFE, x1 = b.x + b.ux * MOONBEAM_LENGTH, y1 = b.y + b.uy * MOONBEAM_LENGTH;

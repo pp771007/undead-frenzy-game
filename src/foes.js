@@ -395,7 +395,7 @@ export function updateEnemyBolts(deltaTime) {
     const p = gameState.player;
     const cls = classDef();
     for (const b of gameState.enemyBolts) {
-        const step = b.speed * deltaTime;
+        const step = b.speed * deltaTime * (cls.boltSlow ? cls.boltSlow(b) : 1);
         b.pos.x += b.dir.x * step;
         b.pos.y += b.dir.y * step;
         b.travel += step;
