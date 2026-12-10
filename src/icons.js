@@ -2842,6 +2842,63 @@ Object.assign(ICON_BODIES, {
         + [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + 0.3; return `<circle cx="${(32 + Math.cos(a) * 26).toFixed(1)}" cy="${(54 + Math.sin(a) * 8).toFixed(1)}" r="2.6" fill="#fff8e1" stroke-width="1.6"/>`; }).join('')
         + `<circle cx="20" cy="22" r="1.8" fill="#fff8e1" stroke="none"/><circle cx="44" cy="30" r="1.6" fill="#fff8e1" stroke="none"/><circle cx="30" cy="14" r="1.4" fill="#ffffff" stroke="none"/>`,
 });
+// 銀青色的小風鈴（風鈴那張；跟遊戲裡掛在怪頭上的那顆同一個樣子）
+function windBellAt(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -10 L0 -7" stroke-width="2.4"/><circle cx="0" cy="-11.5" r="2" stroke-width="2"/>`
+        + `<path d="M-7 5 C-7 -7 7 -7 7 5 L9 7 L-9 7 Z" fill="#b2ebf2" stroke-width="2.4"/><circle cx="0" cy="9" r="2.4" fill="#80deea" stroke-width="2"/>`
+        + `${shine(-3, -1, 1.4, 3, 15)}</g>`;
+}
+// 一扇風的弧（回馬箭、疾風環）：深色描邊、淡青身、白芯
+function gustArc(d, w = 4) { return `<path d="${d}" stroke-width="${w + 5}"/><path d="${d}" stroke="#80deea" stroke-width="${w}"/><path d="${d}" stroke="#ffffff" stroke-width="${(w * 0.35).toFixed(1)}"/>`; }
+Object.assign(ICON_BODIES, {
+    // ---- 精靈風行補到 14 種 ----
+    // 回馬箭：精靈往左跑、回頭，身後甩出半圈青風，一扇四支青箭往右射出去
+    backFan: gustArc('M28 10 C10 18 10 46 28 56', 4)
+        + `<g transform="translate(38 0) scale(-1 1) translate(-38 0)">${elfArcherAt(46, 36, 0.95, '#4db6ac', '#00897b')}</g>`
+        + [[60, 8], [63, 26], [63, 44], [60, 60]].map(([x, y]) => arrow(30, 34, x, y, '#e0f7fa', '#4dd0e1', 0.72)).join(''),
+    // 拾箭：一支青箭斜插在一小坨土裡，腳下一圈青光，旁邊兩道往上的白色箭頭（拔起來）
+    pickArrow: `<ellipse cx="30" cy="54" rx="22" ry="7" fill="#80deea" opacity="0.45" stroke="none"/>`
+        + arrow(50, 6, 28, 50, '#e0f7fa', '#ffffff', 1.1)
+        + `<path d="M14 54 C16 46 40 44 44 54 Z" fill="#6d4c41" stroke-width="3"/><path d="M20 50 C24 48 30 48 33 50" stroke="#a1887f" stroke-width="2"/>`
+        + `<circle cx="10" cy="55" r="1.8" fill="#a1887f" stroke-width="1.4"/><circle cx="49" cy="56" r="1.6" fill="#a1887f" stroke-width="1.4"/>`
+        + duoStroke('M8 40 L8 22 M3 27 L8 22 L13 27', '#e0f7fa', 2.6) + duoStroke('M58 46 L58 30 M53 35 L58 30 L63 35', '#e0f7fa', 2.6),
+    // 岔箭：一支青箭從左邊射進一隻怪，從牠身後岔出三支白羽小箭往右散開，打中的地方一顆白星
+    splitArrow: arrow(2, 34, 24, 34, '#e0f7fa', '#4dd0e1', 0.9) + foe(28, 36, 0.55)
+        + [[60, 14], [62, 34], [60, 54]].map(([x, y]) => arrow(38, 34, x, y, '#e0f7fa', '#ffffff', 0.62)).join('')
+        + `<path d="${starPath(36, 34, 7, 3, 5)}" fill="#ffffff" stroke-width="2"/>`,
+    // 鳴鏑：一支大青箭斜飛，箭頭後面一顆有兩個哨孔的木頭哨球，哨球兩邊三道聲波
+    whistleArrow: arrow(4, 60, 44, 20, '#e0f7fa', '#ffffff', 1.25)
+        + `<circle cx="32" cy="32" r="7" fill="#bcaaa4" stroke-width="3"/><circle cx="30" cy="30" r="1.6" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="34.5" cy="34" r="1.6" fill="${ICON_OUTLINE}" stroke="none"/>${shine(29.5, 28.5, 1.6, 0.9, -40)}`
+        + [0, 1, 2].map(i => duoStroke(`M${50 + i * 4} ${30 + i * 2} Q${56 + i * 4} ${22} ${50 + i * 4} ${12 - i * 2}`, '#e0f7fa', 2.4)).join('')
+        + [0, 1].map(i => duoStroke(`M${30 - i * 4} ${16 - i * 3} Q${36} ${8 - i * 3} ${44 + i * 3} ${8 - i * 4}`, '#e0f7fa', 2.2)).join(''),
+    // 風箏：右上一只青綠對分的菱形風箏（白色十字骨架），黃色飄帶綁著蝴蝶結；線從左下拉上去，正割過一隻怪
+    windKite: `<path d="M4 62 Q24 52 44 38" stroke-width="4"/><path d="M4 62 Q24 52 44 38" stroke="#eceff1" stroke-width="1.8"/>`
+        + foe(22, 50, 0.38) + `<path d="M14 42 L30 56" stroke="#e0f7fa" stroke-width="2.4"/>`
+        + `<path d="M44 38 Q52 48 50 56 Q48 62 58 62" stroke-width="4.2"/><path d="M44 38 Q52 48 50 56 Q48 62 58 62" stroke="#ffe082" stroke-width="2"/>`
+        + [[49, 47], [51, 57]].map(([x, y]) => `<path d="M${x} ${y} L${x - 4} ${y - 3} L${x - 4} ${y + 3} Z M${x} ${y} L${x + 4} ${y - 3} L${x + 4} ${y + 3} Z" fill="#ffe082" stroke-width="1.6"/>`).join('')
+        + `<path d="M44 4 L58 20 L44 38 Z" fill="#26a69a" stroke-width="3"/><path d="M44 4 L30 20 L44 38 Z" fill="#80deea" stroke-width="3"/>`
+        + `<path d="M44 6 L44 36 M32 20 L56 20" stroke="#ffffff" stroke-width="1.6"/>${shine(38, 15, 2, 4, 30)}`,
+    // 疾風環：中間一個精靈，七道逗號形的青風一邊轉一邊往外捲，四角三隻怪被吹開
+    galeRing: [0, 1, 2, 3, 4, 5, 6].map(i => {
+        const a = i * Math.PI * 2 / 7, p = (r, da) => `${(32 + Math.cos(a + da) * r).toFixed(1)} ${(34 + Math.sin(a + da) * r).toFixed(1)}`;
+        return gustArc(`M${p(18, 0)} Q${p(27, 0.35)} ${p(24, 0.8)}`, 2.8);
+    }).join('') + elfArcherAt(32, 36, 0.62, '#4db6ac', '#00897b')
+        + flungFoe(8, 10, 0.3, -0.7, -0.7) + flungFoe(57, 12, 0.28, 0.7, -0.7) + flungFoe(56, 56, 0.3, 0.7, 0.7),
+    // 風鈴：一隻怪頭上繞著四顆小風鈴，第五顆大風鈴在上面響，兩邊銀白的聲波，怪頭上冒暈星
+    windChime: foe(32, 44, 0.62) + windBellAt(14, 30, 0.6) + windBellAt(50, 30, 0.6) + windBellAt(20, 46, 0.5) + windBellAt(44, 46, 0.5)
+        + windBellAt(32, 14, 0.95)
+        + [0, 1].map(i => duoStroke(`M${18 - i * 5} ${4 + i} Q${14 - i * 5} ${12} ${18 - i * 5} ${20 - i}`, '#e0f7fa', 2.2) + duoStroke(`M${46 + i * 5} ${4 + i} Q${50 + i * 5} ${12} ${46 + i * 5} ${20 - i}`, '#e0f7fa', 2.2)).join('')
+        + dazeStars([[27, 56, 3.4], [38, 57, 3]]),
+    // 繞身箭（稀有）：精靈站在中間，一圈青色虛線軌跡繞著他，一支青箭沿著軌跡繞完、從右上切線飛出去，軌跡上兩隻怪被割
+    orbitArrow: `<path d="M32 12 A22 22 0 1 0 54 34" stroke-width="6"/><path d="M32 12 A22 22 0 1 0 54 34" stroke="#80deea" stroke-width="3" stroke-dasharray="5 4"/>`
+        + elfArcherAt(32, 37, 0.62, '#4db6ac', '#00897b')
+        + foe(12, 48, 0.3) + foe(18, 14, 0.28) + cutMark(6, 42, 18, 54) + cutMark(12, 8, 24, 20)
+        + arrow(40, 18, 62, 4, '#e0f7fa', '#4dd0e1', 0.9),
+    // 長風箭（稀有）：一支青箭往右上飛，身後拖一條從細到粗再收尖的長風帶（白芯），風帶割過兩隻怪
+    streakArrow: `<path d="M2 62 Q12 36 44 24 Q32 54 2 62 Z" fill="#80deea" stroke-width="3"/><path d="M8 58 Q20 40 40 28" stroke="#ffffff" stroke-width="2.4"/>`
+        + foe(16, 42, 0.34) + foe(36, 52, 0.32) + cutMark(8, 34, 24, 50) + cutMark(28, 44, 44, 60)
+        + arrow(36, 30, 62, 4, '#e0f7fa', '#4dd0e1', 1),
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）
