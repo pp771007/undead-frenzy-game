@@ -85,7 +85,9 @@ function venomPoolTime() { return VENOM_POOL.time + Math.max(0, bl('venomPool') 
 // 毒爆只炸傷害：原本還讓身邊的怪各疊 2 層（會連鎖），一張兩個效果，而且傳毒是「傳染」那張的事
 // mults：第幾張是牠身上毒傷的幾倍。越後面加越多：每張加一樣多的話，拿 3～4 張＋毒深 2 張就有滿配的六成，
 // 亂選只靠這 6 張打第 15 波首領跟專心劇毒一樣快（局外點滿亂選 24 局過 5 局，改後 2 局；專心劇毒不變）
-const TOXIC_BURST = { at: 5, radius: 55, mults: [2, 3, 4, 6, 10, 18], cd: 2, delay: 0.12 };
+// 一派 30 張時前五級不壓縮、多一級 27：壓成 [2,3,4,6,10,18]（拿滿一樣 18）專心劇毒 15/16 掉到 9/16 ——
+// 一局只拿 24 張左右、分在六種卡上，毒爆常停在第 4、5 級，那兩級從 9、18 倍掉成 6、10 倍，這派八成的傷害跟著縮
+const TOXIC_BURST = { at: 5, radius: 55, mults: [2, 3, 5, 9, 18, 27], cd: 2, delay: 0.12 };
 // 傳染：毒死的怪把毒傳給身邊幾隻（每張 per 隻）
 const SPREAD = { radius: 70, per: 2 };
 // 腐蝕（稀有）：站在毒跡上的怪受到你的傷害乘這個
@@ -173,7 +175,9 @@ const FLAIL = { spin: 4, reach: 0.6, mult: 2, cd: 0.5, hit: 22 };
 // ---- 四派的第六種卡：毒泉（劇毒）、落刃（刀舞）、倒鉤（袖箭）、旋鐮（鎖鐮） ----
 // 毒泉（劇毒）：繞回毒跡、踩出最深那層（TRAIL.maxLv）的那一下，腳下湧出一道毒泉，濺到身邊 radius 內的怪各疊 stacks 層毒；cd 秒內最多一道。
 // 綁在「繞圈」這個走法上：直直跑開永遠踩不出最深那層。首領追著你繞一樣被濺到。升級只加濺多遠（第 4 條）
-const VENOM_SPRING = { stacks: 2, radius: 50, radiusPer: 10, cd: 1, time: 0.6, jet: 58, width: 10, pool: 16, drops: 9 };
+// 濺得要比毒跡寬很多才有用：毒跡上的怪本來就一直在疊毒，濺 50 時（2 層、4 層都試過）跟拿掉這張比少 1～2 局；
+// 濺 90、每張 15 才把毒跡外圍那圈怪也拉進毒爆（毒爆舊倍數下：拿掉 14/16、濺 90 是 13/16）
+const VENOM_SPRING = { stacks: 2, radius: 90, radiusPer: 15, cd: 1, time: 0.6, jet: 58, width: 10, pool: 16, drops: 9 };
 function springRadius() { return VENOM_SPRING.radius + VENOM_SPRING.radiusPer * Math.max(0, bl('venomSpring') - 1); }
 // 落刃（刀舞）：旋風每 every 秒甩一把彎刀上天，fall 秒後落在身邊 BLADE.sense 內刀痕最深的怪身上，炸開 radius 一圈，
 // 圈裡每隻挨旋風一刀的 mult 倍（吃各自的刀痕）。打首領時刀痕最深的就是首領。升級只加炸開多大（第 4 條）
@@ -184,9 +188,11 @@ function bladeDropR() { return BLADE_DROP.radius + BLADE_DROP.radiusPer * Math.m
 // 升級只加留多久（第 4 條）
 const BARB = { time: 2, per: 0.5, every: 100, share: 0.2, shown: 4, shaft: '#CFD8DC', fletch: '#80DEEA' };
 function barbTime() { return BARB.time + BARB.per * Math.max(0, bl('barbDart') - 1); }
-// 旋鐮（鎖鐮）：勾住怪的那把鐮刀每 every 秒繞牠轉一圈（time 秒），割到牠身邊 radius 內的怪（連牠自己）各一刀：鎖鐮一刀 × mult × 拉出去多長。
-// 勾住首領時一樣繞著首領割。升級只加圈多大（第 4 條）
-const SICKLE_SPIN = { every: 1.5, mult: 2, radius: 34, radiusPer: 8, time: 0.3 };
+// 旋鐮（鎖鐮）：勾住怪的那把鐮刀每 every 秒繞牠轉一圈（time 秒），割到牠身邊 radius 內的怪（連牠自己）各一刀：鎖鐮一刀 × mult，不看鏈子拉多長。
+// 鎖鐮其他卡（掃鏈、抖鏈、勾住那隻）都靠鏈子拉直，貼著首領、鏈子鬆的時候幾乎沒傷害；旋鐮補的是那一塊。
+// 跟著鏈長算時（×2、×10 都試過）：拿掉這張 10/16、×2 是 5/16、×10 是 7/16，輸的多倒在最終首領 —— 打首領常貼近、鏈子是鬆的；
+// 不看鏈長的 ×10 是 9/16。勾住首領時一樣繞著首領割。升級只加圈多大（第 4 條）
+const SICKLE_SPIN = { every: 1.5, mult: 10, radius: 34, radiusPer: 8, time: 0.3 };
 function sickleSpinR() { return SICKLE_SPIN.radius + SICKLE_SPIN.radiusPer * Math.max(0, bl('sickleSpin') - 1); }
 
 const ROGUE_ACHV = { targets: 100, waveTargets: 5, whirl: 15 };
@@ -258,7 +264,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `鐮刀飛走的路上割一刀 ${blessVal('chainReturn')} 倍` },
     chainStrangle: { school: 'kusarigama', name: '絞殺', max: 4, per: 0.04, desc: b => bl('chainStrangle') ? `絞殺門檻 +${pct(b.per)}` : `被勾住的怪血量低於 ${pct(b.per)} 時，鐵鏈收緊絞死牠`,
         totalDesc: () => `被勾住的怪血量低於 ${pct(blessVal('chainStrangle'))} 時絞死` },
-    // 旋鐮：勾住的那隻變成一個圓心，牠身邊擠著的怪跟著挨；鏈子拉得越長越痛（鎖鐮的走法）
+    // 旋鐮：勾住的那隻變成一個圓心，牠身邊擠著的怪跟著挨；鏈子鬆著、貼近時也割得到
     sickleSpin: { school: 'kusarigama', name: '旋鐮', max: 5, per: SICKLE_SPIN.radiusPer, desc: b => bl('sickleSpin') ? `旋鐮圈大一圈（+${b.per}）` : `勾住怪的鐮刀每 ${SICKLE_SPIN.every} 秒繞牠轉一圈，割牠身邊的怪`,
         totalDesc: () => `勾住怪的鐮刀每 ${SICKLE_SPIN.every} 秒繞牠轉一圈，割 ${sickleSpinR()} 以內的怪` },
     // ---- 傳說 ----
@@ -1249,7 +1255,7 @@ function updateHooks(dt, p) {
             if (!isBoss(m)) m.applySlow(1, HOOK_PIN);
             if (bl('chainWave') && (h.waveT -= dt) <= 0 && chainPull(p, m, L) >= CHAIN_WAVE.taut) { h.waveT = CHAIN_WAVE.every; chainWave(p, h, L); }
             if (bl('chainStrangle') && m.currentHealth < m.maxHealth * blessVal('chainStrangle')) strangle(m);
-            if (bl('sickleSpin') && m.isAlive && (h.spinT = (h.spinT ?? SICKLE_SPIN.every) - dt) <= 0) { h.spinT = SICKLE_SPIN.every; sickleSpin(p, h, L); }
+            if (bl('sickleSpin') && m.isAlive && (h.spinT = (h.spinT ?? SICKLE_SPIN.every) - dt) <= 0) { h.spinT = SICKLE_SPIN.every; sickleSpin(h); }
             if (m.isAlive) chainSweep(p, h, L);
         } else {
             // 收回：飛回手上
@@ -2198,9 +2204,9 @@ function drawBarbs(ctx, m) {
     ctx.restore();
 }
 
-// 旋鐮：繞被勾的那隻轉一圈，圈裡的怪（連牠）各一刀，越長越痛
-function sickleSpin(p, h, L) {
-    const m = h.m, R = sickleSpinR(), dmg = chainDamage() * SICKLE_SPIN.mult * chainPull(p, m, L);
+// 旋鐮：繞被勾的那隻轉一圈，圈裡的怪（連牠）各一刀
+function sickleSpin(h) {
+    const m = h.m, R = sickleSpinR(), dmg = chainDamage() * SICKLE_SPIN.mult;
     monsterGrid.forEachTouching(m.pos, R, o => { if (o.isAlive && !o.stealthed) o.takeDamage(dmg * hitMult(o)); });
     gameState.visualEffects.push(new SickleSpinEffect(m, R));
     introduceOnce('sickleSpin', '旋鐮', '勾住怪的鐮刀繞著牠轉一圈，割牠身邊的怪', SCHOOLS.kusarigama.color, 'sickleSpin');
