@@ -233,8 +233,10 @@ function windShadowTime() { return WIND_SHADOW.time + WIND_SHADOW.per * Math.max
 const ROLL_LOG = { count: 1, countPer: 1, fan: 0.28, reach: 280, speed: 300, len: 54, thick: 19, damage: 60, fade: 0.25,
     bark: '#6D4C41', barkLight: '#8D6E63', barkDark: '#4E342E', wood: '#D7B98E', ring: '#A1887F' };
 function logCount() { return ROLL_LOG.count + ROLL_LOG.countPer * Math.max(0, bl('rollingLog') - 1); }
-// 月灼（月光）：被月光灼過的怪身上燒著銀火 time 秒（每張多 per 秒，再被灼一次重算），走出圈外照樣每 MOON.tick 秒燒 MOON.burn；
-// 在圈裡的那幾跳照常是月光在燒（不重複算）。潮汐推出去的怪、追著你跑出圈的首領都還在燒
+// 月灼（月光）：被月光灼過、或被月光矛射中的怪身上燒著銀火 time 秒（每張多 per 秒，再被灼一次重算），圈外照樣每 MOON.tick 秒燒 MOON.burn；
+// 在圈裡的那幾跳照常是月光在燒（不重複算）。月光矛射過的那一整排、潮汐推出去的、追著你跑出圈的首領都在燒。
+// 月光矛也點火：只接圈的灼燒時，那段灼燒只佔月光派傷害 1%（damage-source），這張等於空卡，
+// 7 種 42 張時還分走銀輝、回月的升級（el7a 月光輸的 3 局都拿了 4～6 張月灼、銀輝回月只有 1～2 級，同種子轉換前 16/16、後 12/16）
 // 畫成怪身上一彎發亮的新月印記＋光暈＋往上飄的火星，不畫火舌：淡藍白的火舌不管怎麼捲，一簇簇尖角看起來都像冰晶
 const MOON_SCORCH = { time: 2, per: 1, mark: 7, glow: '#4FC3F7', mote: '#B3E5FC', motes: 5, pulse: 6 };
 function scorchTime() { return MOON_SCORCH.time + MOON_SCORCH.per * Math.max(0, bl('moonScorch') - 1); }
@@ -304,7 +306,7 @@ Object.assign(BLESSINGS, {
     moonBlade: { school: 'moonlight', name: '月刃', max: 6, per: MOON_BLADE.widthPer, desc: b => bl('moonBlade') ? `月刃寬一圈（+${b.per}）` : '站在月光圈裡時，圈邊轉著三把月刃，掃過的怪被割',
         totalDesc: () => `站在月光圈裡時，圈邊轉著三把寬 ${moonBladeW()} 的月刃` },
     // 月灼：月光燒過的怪帶著銀火離開圈子（潮汐推出去、首領追著你跑出圈都還在燒）
-    moonScorch: { school: 'moonlight', name: '月灼', max: 6, per: MOON_SCORCH.per, desc: b => bl('moonScorch') ? `銀火多燒 ${b.per} 秒` : `被月光灼過的怪走出圈外，銀火再燒 ${MOON_SCORCH.time} 秒`,
+    moonScorch: { school: 'moonlight', name: '月灼', max: 6, per: MOON_SCORCH.per, desc: b => bl('moonScorch') ? `銀火多燒 ${b.per} 秒` : `被月光矛射中、月光灼過的怪，銀火在圈外再燒 ${MOON_SCORCH.time} 秒`,
         totalDesc: () => `被月光灼過的怪身上的銀火燒 ${scorchTime()} 秒，走出圈外照樣燒` },
     moonArrow: { school: 'moonlight', name: '月光箭', legendary: true, max: 1, per: 20, desc: b => `每 ${b.per} 秒，月光圈往怪最多的那個方向射出一道月光` },
     moonFollow: { school: 'moonlight', name: '追月', legendary: true, max: 1, per: MOON_FOLLOW, desc: () => '月光圈緊貼著你走，不再落後' },
@@ -1066,7 +1068,7 @@ function updateMoons(dt, p) {
         for (const o of inside) monsterGrid.forEachTouching(o, R, m => {
             if (!m.isAlive) return;
             m.takeDamage(dmg);
-            if (bl('moonScorch')) scorch(e, m);
+            if (bl('moonScorch')) scorch(e, m, true);
             if (Math.random() < MOON_MOTE_CHANCE && inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, MOON_SILVER, 1, 25, 0.5, 2);
         });
     }
@@ -1470,6 +1472,7 @@ class MoonSpear extends TimedEffect {
             if (distanceSq(m.pos, this.pos) > rr * rr) return;
             this.hit.add(m);
             m.takeDamage(this.dmg);
+            if (bl('moonScorch')) scorch(elfState(), m, false);
             if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, MOON_RIM, 3, 50, 0.3, 2);
         });
     }
@@ -1722,10 +1725,12 @@ function drawLog(ctx, g) {
 }
 
 // ---------- 月灼（月光）：月光燒過的怪帶著銀火走出圈子 ----------
-function scorch(e, m) {
+// byCircle：這一跳是月光圈在燒（之後幾跳銀火不重複燒、也不畫印記）；月光矛點的火不算
+function scorch(e, m, byCircle) {
     if (!(m.moonScorch > 0)) e.scorched.push(m);
     m.moonScorch = scorchTime();
-    m.moonBurnedAt = worldTime;
+    if (byCircle) m.moonBurnedAt = worldTime;
+    else if (m.moonBurnedAt === undefined) m.moonBurnedAt = -Infinity;
 }
 function updateScorch(e, dt) {
     for (const m of e.scorched) {
