@@ -26,6 +26,7 @@ node tools/design-check.mjs r1 n4      # 之後要再看：把幾批紀錄合起
   某一派看起來弱時先看這兩個：`out` 跟別派差很多是火力問題；`left` 一路變大、等級不動，多半是機器人沒撿經驗，不是遊戲弱
 - 看一局實際怎麼打：`VIDEO=輸出.mp4 VIDEO_WAVES=13,17 VIDEO_SECONDS=12 FOCUS=<派> META=max node tools/playtest.mjs http://localhost:8765 human <tag> <職業>`
   （`VIDEO_DUEL=1` 只錄首領戰）。這輪看起來弱的四派裡有兩派是機器人走位的毛病，只看數字猜不出來
+- 量畫圖效能：`PERF_WAVES=`（指令和怎麼看在專案 `CLAUDE.md` 的「畫圖效能」）
 - 指定打哪幾隻首領：`BOSSES=CerberusBoss,HydraBoss`（代號見 `src/config.js` 的 `BOSS_KINDS`、`BOSS_SKINS`）；`GOD=1` 主角不會死，拿來看首領的外觀與招式
 - `STUCK` 代表某一波打了超過 240 秒，會列出場上剩下的怪，通常是 bug
 

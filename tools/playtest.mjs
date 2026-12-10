@@ -852,6 +852,83 @@ const SIM_SECONDS_PER_CALL = VIDEO ? 2 : 30;
 const SIM_DT = 1 / 30;
 // 錄到的每一段在整支原始影片裡的起訖秒數
 const segments = [];
+// 效能：打到這幾波（怪海裡）時，照真的遊戲迴圈一格一格跑 PERF_FRAMES 格（更新 → 畫畫面 → 更新介面），
+// 分開量更新、畫圖各花幾毫秒，並用瀏覽器的效能分析器記下哪些函式最花時間（自己花的時間，不含它呼叫的）
+// 無頭瀏覽器畫圖沒有顯示晶片幫忙，畫圖的毫秒數比手機上大；看的是哪幾段佔得多，不是絕對值
+const PERF_WAVES = (process.env.PERF_WAVES || '').split(',').filter(Boolean).map(Number);
+const PERF_FRAMES = +(process.env.PERF_FRAMES || 600);
+const PERF_TOP = 30;
+const PERF_CUT_FRAMES = 30;
+const PERF_CUT_KEYS = ['monsters', 'summons', 'orbs', 'particles', 'visualEffects', 'floatTexts', 'projectiles'];
+async function perfSample(wave) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+    await cdp.send('Profiler.start');
+    const s = await page.evaluate((frames) => {
+        const up = [], dr = [];
+        let peak = { mon: 0, sum: 0, proj: 0, fx: 0, part: 0, orbs: 0 };
+        for (let i = 0; i < frames; i++) {
+            const t0 = performance.now();
+            const x = window.__botStep(1 / 60);
+            const t1 = performance.now();
+            drawGame(); updateUI();
+            // 讀 1 像素：逼瀏覽器把這格真的畫完。不讀的話畫布指令先記著、隔幾格才一次畫，畫的時間會算到別格去
+            canvas.getContext('2d').getImageData(0, 0, 1, 1);
+            const t2 = performance.now();
+            up.push(t1 - t0); dr.push(t2 - t1);
+            const n = { mon: gameState.monsters.length, sum: gameState.summons.length, proj: gameState.projectiles.length, fx: gameState.visualEffects.length, part: gameState.particles.length, orbs: gameState.orbs.length };
+            for (const k in n) peak[k] = Math.max(peak[k], n[k]);
+            if (x) break;
+        }
+        const stat = (a) => { const b = [...a].sort((p, q) => p - q); return { avg: +(a.reduce((p, q) => p + q, 0) / a.length).toFixed(2), p95: +b[Math.floor(b.length * 0.95)].toFixed(2), max: +b[b.length - 1].toFixed(2) }; };
+        return { frames: up.length, update: stat(up), draw: stat(dr), peak };
+    }, PERF_FRAMES);
+    // 每一類東西各值多少：停在同一格，輪流把一類清空、各畫 PERF_CUT_FRAMES 次，跟全畫的差就是那一類的成本（含瀏覽器真的塗像素的時間，
+    // 那段時間在效能分析器裡記在讀像素上、算不到哪支函式）。all＝全部清空，剩地板、介面這些每格固定的
+    const cut = await page.evaluate(([n, keys]) => {
+        const g = canvas.getContext('2d');
+        const time = () => { const t0 = performance.now(); for (let i = 0; i < n; i++) { drawGame(); g.getImageData(0, 0, 1, 1); } return (performance.now() - t0) / n; };
+        time();
+        const full = time(), out = { full: +full.toFixed(2) };
+        for (const k of [...keys, 'all']) {
+            const ks = k === 'all' ? keys : [k], saved = ks.map(x => gameState[x]);
+            ks.forEach(x => { gameState[x] = []; });
+            out[k] = +(full - time()).toFixed(2);
+            ks.forEach((x, i) => { gameState[x] = saved[i]; });
+        }
+        return out;
+    }, [PERF_CUT_FRAMES, PERF_CUT_KEYS]);
+    const { profile } = await cdp.send('Profiler.stop');
+    await cdp.detach();
+    // 每個節點的自己時間 = 取樣到它的次數 × 取樣間隔；同一個函式散在呼叫樹好幾處的加起來
+    const dt = new Map();
+    for (let i = 0; i < profile.samples.length; i++) dt.set(profile.samples[i], (dt.get(profile.samples[i]) || 0) + (profile.timeDeltas[i] || 0));
+    const self = new Map();
+    let total = 0;
+    for (const n of profile.nodes) {
+        const t = dt.get(n.id) || 0;
+        total += t;
+        const f = n.callFrame, key = `${f.functionName || '(anon)'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`;
+        self.set(key, (self.get(key) || 0) + t);
+    }
+    // 畫布的原生呼叫（drawImage、fill…）沒有原始碼位置：時間記到呼叫它的那支遊戲函式上，才看得出是哪一段在畫
+    const parent = new Map(), byId = new Map(profile.nodes.map(n => [n.id, n]));
+    for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
+    const owner = new Map();
+    for (const n of profile.nodes) {
+        let m = n;
+        while (m && !m.callFrame.url.includes('/src/')) m = byId.get(parent.get(m.id));
+        if (!m) continue;
+        const f = m.callFrame, key = `${f.functionName || '(anon)'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`;
+        owner.set(key, (owner.get(key) || 0) + (dt.get(n.id) || 0));
+    }
+    console.log(`PERF w${wave} frames=${s.frames} update avg=${s.update.avg} p95=${s.update.p95} max=${s.update.max} | draw avg=${s.draw.avg} p95=${s.draw.p95} max=${s.draw.max} | peak ${JSON.stringify(s.peak)}`);
+    for (const [k, t] of [...self].sort((a, b) => b[1] - a[1]).slice(0, PERF_TOP)) console.log(`PERFTOP w${wave} ${(t / total * 100).toFixed(1)}% ${k}`);
+    console.log(`PERFCUT w${wave} ${Object.entries(cut).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    for (const [k, t] of [...owner].sort((a, b) => b[1] - a[1]).slice(0, PERF_TOP)) console.log(`PERFJS w${wave} ${(t / total * 100).toFixed(1)}% ${k}`);
+}
+
 let r;
 for (;;) {
     r = await page.evaluate(([steps, dt]) => {
@@ -859,6 +936,11 @@ for (;;) {
         return { over: false, wave: gameState.currentWave, between: gameState.betweenWaves, duel: !!gameState.duel };
     }, [SIM_SECONDS_PER_CALL / SIM_DT, SIM_DT]);
     if (r.over) break;
+    const perfDue = PERF_WAVES.find(w => r.wave >= w && !r.between);
+    if (perfDue !== undefined) {
+        PERF_WAVES.splice(PERF_WAVES.indexOf(perfDue), 1);
+        await perfSample(perfDue);
+    }
     const due = VIDEO ? VIDEO_WAVES.find(w => r.wave >= w && !r.between && (!VIDEO_DUEL || r.duel)) : undefined;
     if (due === undefined) continue;
     VIDEO_WAVES.splice(VIDEO_WAVES.indexOf(due), 1);

@@ -10,7 +10,7 @@ import { frameNo, gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid } from './spatial.js';
-import { inView, spriteOnce } from './view.js';
+import { drawImageAt, inView, spriteOnce } from './view.js';
 import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
 import { CONFIG, clearedText } from './config.js';
 import { getSurvivedWaves, updateUI } from './hud.js';
@@ -928,18 +928,22 @@ const getBrambleSprite = spriteOnce(BRAMBLE_W * BRAMBLE_RES, BRAMBLE_H * BRAMBLE
         }
     }
 });
-function drawBramble(ctx, img, x, y, sx, sy) {
-    ctx.save();
-    ctx.translate(x, y); ctx.scale(sx, sy);
-    ctx.drawImage(img, -BRAMBLE_W / 2, -BRAMBLE_BASE_Y, BRAMBLE_W, BRAMBLE_H);
-    ctx.restore();
+// 左右翻過來的那張也先畫好：一片荊棘地六叢、每叢每格都 save → 翻轉 → restore 太貴，直接貼
+const getBrambleFlipped = spriteOnce(BRAMBLE_W * BRAMBLE_RES, BRAMBLE_H * BRAMBLE_RES, g => {
+    g.translate(BRAMBLE_W * BRAMBLE_RES, 0); g.scale(-1, 1);
+    g.drawImage(getBrambleSprite(), 0, 0);
+});
+// 根在 (x, y)；寬照 s 縮放、高照 sy（冒出來、刺一下時只拉高）
+function drawBramble(ctx, img, x, y, s, sy) {
+    ctx.drawImage(img, x - BRAMBLE_W / 2 * s, y - BRAMBLE_BASE_Y * sy, BRAMBLE_W * s, BRAMBLE_H * sy);
 }
 // 荊棘之地每片擺幾叢：[離中心多遠（× 半徑）, 角度, 大小]，中間一叢大的、外圍一圈
 const THORN_CLUMPS = [[0, 0, 1.35], [0.72, 0, 1.05], [0.72, 1.26, 0.95], [0.72, 2.51, 1.1], [0.72, 3.77, 0.95], [0.72, 5.03, 1.05]];
 // 冒出來的時間、最後縮回土裡的時間；每刺一下（傷害那一格）藤往上竄多少
 const THORN_GROW_TIME = 0.18, THORN_SINK_TIME = 0.45, THORN_STAB = 0.14, THORN_STAB_TIME = 0.1;
 function drawThornPatches(ctx, patches) {
-    const img = getBrambleSprite();
+    // 原圖先取：翻過來那張是從它貼的，貼圖重畫時照取用的先後順序
+    const imgs = [getBrambleSprite(), getBrambleFlipped()];
     for (const t of patches) {
         if (!inView(t)) continue;
         const age = RES_THORNPATCH_TIME - t.life;
@@ -954,9 +958,9 @@ function drawThornPatches(ctx, patches) {
         ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = Math.min(1, sink * 1.5);
         const spin = t.spin || 0;
-        const clumps = THORN_CLUMPS.map(([dist, a, s], i) => ({ x: t.x + Math.cos(a + spin) * dist * t.r, y: t.y + Math.sin(a + spin) * dist * t.r, s, flip: i % 2 ? -1 : 1 }));
+        const clumps = THORN_CLUMPS.map(([dist, a, s], i) => ({ x: t.x + Math.cos(a + spin) * dist * t.r, y: t.y + Math.sin(a + spin) * dist * t.r, s, img: imgs[i % 2] }));
         clumps.sort((a, b) => a.y - b.y);
-        for (const c of clumps) drawBramble(ctx, img, c.x, c.y, c.s * c.flip, c.s * grow * sink * stab);
+        for (const c of clumps) drawBramble(ctx, c.img, c.x, c.y, c.s, c.s * grow * sink * stab);
         ctx.restore();
     }
 }
@@ -1161,18 +1165,15 @@ function drawVines(ctx, vines) {
             ctx.strokeStyle = col; ctx.lineWidth = w;
             ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, x, y)); ctx.stroke();
         }
-        const a = Math.atan2(v.uy, v.ux);
+        const a = Math.atan2(v.uy, v.ux), base = ctx.getTransform(), leaf = getVineLeaf(), L = VINE_LEAF_BOX, T = VINE_THORN_BOX;
         for (let s = C.leafGap * 0.6, i = 0; s < v.grown - 4; s += C.leafGap, i++) {
             const [x, y] = pt(s), sd = i % 2 ? 1 : -1;
-            ctx.save(); ctx.translate(x, y); ctx.rotate(a + sd * 0.9);
-            ctx.fillStyle = C.leaf; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(4, -3.2, 9, 0); ctx.quadraticCurveTo(4, 3.2, 0, 0); ctx.fill(); ctx.stroke();
-            ctx.strokeStyle = C.leafDark; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(1, 0); ctx.lineTo(7.5, 0); ctx.stroke();
-            ctx.restore();
+            drawImageAt(ctx, base, leaf, x, y, a + sd * 0.9, 1, L.x0, L.y0, L.w, L.h);
             const [tx, ty] = pt(s + C.leafGap / 2);
-            ctx.fillStyle = C.thorn; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 0.9;
-            ctx.beginPath(); ctx.moveTo(tx + nx * 2 * -sd, ty + ny * 2 * -sd); ctx.lineTo(tx + nx * 5.5 * -sd + v.ux * 1.5, ty + ny * 5.5 * -sd + v.uy * 1.5); ctx.lineTo(tx + v.ux * 2.5, ty + v.uy * 2.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // 刺長在葉子的另一側：往 -sd 那邊戳
+            drawImageAt(ctx, base, sd > 0 ? getVineThornUp() : getVineThornDown(), tx, ty, a, 1, T.x0, sd > 0 ? T.y0 : -T.y0 - T.h, T.w, T.h);
         }
+        ctx.setTransform(base);
         if (v.grown < v.len) {
             const [x, y] = pt(v.grown);
             ctx.strokeStyle = C.stem; ctx.lineWidth = 2;
@@ -1181,6 +1182,29 @@ function drawVines(ctx, vines) {
     }
     ctx.restore();
 }
+
+// 藤上的葉子與刺先畫成小圖（沿著藤的方向 = +x）：一條藤十幾片葉子、每片三四條路徑，每格重畫太貴
+const VINE_SPRITE_RES = 3;
+const VINE_LEAF_BOX = { x0: -1.5, y0: -3, w: 12, h: 6 };
+// 刺往 -y 戳的那張（另一側的上下翻過來）
+const VINE_THORN_BOX = { x0: -1.5, y0: -7, w: 5.5, h: 8.5 };
+const getVineLeaf = spriteOnce(VINE_LEAF_BOX.w * VINE_SPRITE_RES, VINE_LEAF_BOX.h * VINE_SPRITE_RES, g => {
+    const C = CREEP_VINE;
+    g.scale(VINE_SPRITE_RES, VINE_SPRITE_RES); g.translate(-VINE_LEAF_BOX.x0, -VINE_LEAF_BOX.y0);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.fillStyle = C.leaf; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(4, -3.2, 9, 0); g.quadraticCurveTo(4, 3.2, 0, 0); g.fill(); g.stroke();
+    g.strokeStyle = C.leafDark; g.lineWidth = 0.8; g.beginPath(); g.moveTo(1, 0); g.lineTo(7.5, 0); g.stroke();
+});
+function paintVineThorn(g, side) {
+    g.scale(VINE_SPRITE_RES, VINE_SPRITE_RES);
+    g.translate(-VINE_THORN_BOX.x0, side < 0 ? -VINE_THORN_BOX.y0 : VINE_THORN_BOX.y0 + VINE_THORN_BOX.h);
+    g.lineJoin = 'round';
+    g.fillStyle = CREEP_VINE.thorn; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(0, 2 * side); g.lineTo(1.5, 5.5 * side); g.lineTo(2.5, 0); g.closePath(); g.fill(); g.stroke();
+}
+const getVineThornUp = spriteOnce(VINE_THORN_BOX.w * VINE_SPRITE_RES, VINE_THORN_BOX.h * VINE_SPRITE_RES, g => paintVineThorn(g, -1));
+const getVineThornDown = spriteOnce(VINE_THORN_BOX.w * VINE_SPRITE_RES, VINE_THORN_BOX.h * VINE_SPRITE_RES, g => paintVineThorn(g, 1));
 
 // ---------- 四派的第六種卡：藤籬（聖林）、撕裂（狼群）、蜂群（巨熊）、毒菇（荒野） ----------
 // 藤籬：怪離最近的橡樹的距離落在籬笆那一圈上（碰到身體就算）就扎；林子裡面、外面都不扎
@@ -1380,10 +1404,12 @@ function updateShrooms(dt, d) {
     }
 }
 // 一朵蘑菇：奶白的菇柄、棕色圓菇傘（底下一圈淺色菌褶、傘上三顆奶白斑點、一點亮光），長出來時先冒過頭再縮回；快枯時淡掉
-function drawShroom(ctx, x, y, s, tilt) {
+// 先畫成一張小圖（菇柄底部在原點），地上每朵只貼一次：一朵十幾條路徑，一片蘑菇田每格重畫太貴
+const SHROOM_RES = 3;
+const SHROOM_BOX = { x0: -10, y0: -15, w: 20, h: 19 };
+const getShroomSprite = spriteOnce(SHROOM_BOX.w * SHROOM_RES, SHROOM_BOX.h * SHROOM_RES, ctx => {
     const M = MUSHROOM;
-    ctx.save();
-    ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(s, s);
+    ctx.scale(SHROOM_RES, SHROOM_RES); ctx.translate(-SHROOM_BOX.x0, -SHROOM_BOX.y0);
     ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.3; ctx.lineJoin = 'round';
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; ctx.beginPath(); ctx.ellipse(0, 1, 7, 2.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = M.stem;
@@ -1395,18 +1421,17 @@ function drawShroom(ctx, x, y, s, tilt) {
     ctx.beginPath(); ctx.moveTo(-8.5, -6); ctx.quadraticCurveTo(0, -4.2, 8.5, -6); ctx.quadraticCurveTo(0, -7.6, -8.5, -6); ctx.fill();
     ctx.globalAlpha = 1; ctx.fillStyle = M.spot; ctx.lineWidth = 0.8;
     for (const [sx, sy, r] of [[-3.5, -9.5, 1.5], [2, -11, 1.2], [4.8, -8, 1]]) { ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-    ctx.restore();
-}
+});
 function drawShrooms(ctx, shrooms) {
-    const M = MUSHROOM;
+    const M = MUSHROOM, B = SHROOM_BOX, img = getShroomSprite(), base = ctx.getTransform();
     for (const s of shrooms) {
         if (!inView(s)) continue;
         const g = Math.min(1, s.age / M.grow), pop = g < 1 ? g * (1 + 0.25 * Math.sin(g * Math.PI)) : 1;
-        ctx.save();
         ctx.globalAlpha = Math.min(1, (M.life - s.age) / M.fade);
-        drawShroom(ctx, s.x, s.y, pop, s.tilt);
-        ctx.restore();
+        drawImageAt(ctx, base, img, s.x, s.y, s.tilt, pop, B.x0, B.y0, B.w, B.h);
     }
+    ctx.globalAlpha = 1;
+    ctx.setTransform(base);
 }
 // 孢子：一團黃綠的孢子雲從蘑菇的位置往外鼓（幾團圓圓的煙互相疊著、深色細描邊），飄起一些小孢子點，散開淡掉
 class SporeEffect extends TimedEffect {

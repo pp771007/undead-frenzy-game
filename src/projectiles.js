@@ -3,7 +3,7 @@ import { getIconImage } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, formatNumberK, normalizeVector, randomInRange } from './util.js';
-import { ctx, scratchCanvas, spriteCache } from './view.js';
+import { ctx, scratchCanvas, spriteCache, spriteOnce } from './view.js';
 import { spawnFloatText } from './fx.js';
 import { Sfx } from './sfx.js';
 import { devHooks } from './state.js';
@@ -210,7 +210,6 @@ export class SoulOrb {
         }
     }
     draw(ctx) {
-        const orbSprite = getOrbSprite(), orbGlowSprite = getOrbGlow();
         const flying = this.attracted && this.pullTime > 0;
         // 越靠近法師越小，像被吸進身體裡
         const shrink = flying ? Math.max(0.35, Math.min(1, this.dist / 45)) : 1;
@@ -218,23 +217,23 @@ export class SoulOrb {
         const x = this.pos.x;
         const bob = flying || this.z > 0 ? 0 : Math.sin(this.age * 5 + this.spin) * 1.5;
         const y = this.pos.y - this.z + bob;
+        const pulseK = 0.5 + 0.5 * Math.sin(this.age * 7 + this.spin * 2);
+        const g = s * ORB_GLOW_SCALE;
         if (!flying) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-            ctx.beginPath(); ctx.ellipse(x, this.pos.y + s * 0.45, s * 0.35, s * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+            // 躺在地上的（場上常駐幾百顆）：影子、光暈＋本體各貼一張預先畫好的圖，不畫路徑、不切透明度
+            ctx.drawImage(getOrbShadow(), x - s * ORB_SHADOW_RX, this.pos.y + s * (ORB_SHADOW_Y - ORB_SHADOW_RY), s * ORB_SHADOW_RX * 2, s * ORB_SHADOW_RY * 2);
+            ctx.drawImage(restingOrbSprites()[Math.round(pulseK * (ORB_PULSE_LEVELS - 1))], x - g / 2, y - g / 2, g, g);
+            return;
         }
-        if (flying) {
-            // 拖尾：沿著來的方向放幾團越來越淡、越來越小的光
-            for (let i = 1; i <= ORB_TRAIL_GHOSTS; i++) {
-                const k = i * ORB_TRAIL_STEP;
-                const gs = s * (1.6 - i * 0.35);
-                ctx.globalAlpha = 0.5 - i * 0.15;
-                ctx.drawImage(orbGlowSprite, x - this.vel.x * k - gs / 2, y - this.vel.y * k - gs / 2, gs, gs);
-            }
-            ctx.globalAlpha = 1;
+        const orbSprite = getOrbSprite(), orbGlowSprite = getOrbGlow();
+        // 拖尾：沿著來的方向放幾團越來越淡、越來越小的光
+        for (let i = 1; i <= ORB_TRAIL_GHOSTS; i++) {
+            const k = i * ORB_TRAIL_STEP;
+            const gs = s * (1.6 - i * 0.35);
+            ctx.globalAlpha = 0.5 - i * 0.15;
+            ctx.drawImage(orbGlowSprite, x - this.vel.x * k - gs / 2, y - this.vel.y * k - gs / 2, gs, gs);
         }
-        const pulse = 0.55 + 0.2 * Math.sin(this.age * 7 + this.spin * 2);
-        const g = s * 2.2;
-        ctx.globalAlpha = pulse;
+        ctx.globalAlpha = ORB_PULSE_MIN + (ORB_PULSE_MAX - ORB_PULSE_MIN) * pulseK;
         ctx.drawImage(orbGlowSprite, x - g / 2, y - g / 2, g, g);
         ctx.globalAlpha = 1;
         ctx.drawImage(orbSprite, x - s / 2, y - s / 2, s, s);
@@ -250,6 +249,38 @@ const ORB_SPRITE_PX = 48;
 const ORB_TRAIL_GHOSTS = 3;
 const ORB_TRAIL_STEP = 0.014;
 const SOUL_ORB_GLOW = [77, 208, 225];
+// 光暈的呼吸：透明度在 MIN～MAX 之間；躺在地上的球把呼吸分成 ORB_PULSE_LEVELS 檔、每檔預先畫好「光暈＋本體」一張圖
+// （一檔差 0.06 的透明度，看不出跳格）。上百顆一起畫時每顆省掉一次路徑填色和兩次透明度切換
+const ORB_PULSE_MIN = 0.35, ORB_PULSE_MAX = 0.75, ORB_PULSE_LEVELS = 8;
+const ORB_GLOW_SCALE = 2.2;
+const ORB_RESTING_PX = Math.ceil(ORB_SPRITE_PX * ORB_GLOW_SCALE);
+// 影子：球心下方 ORB_SHADOW_Y 個球寬處的扁橢圓（半寬 RX、半高 RY，以球寬為單位）
+const ORB_SHADOW_Y = 0.45, ORB_SHADOW_RX = 0.35, ORB_SHADOW_RY = 0.13, ORB_SHADOW_ALPHA = 0.3;
+const ORB_SHADOW_W = 64, ORB_SHADOW_H = Math.round(ORB_SHADOW_W * ORB_SHADOW_RY / ORB_SHADOW_RX);
+const getOrbShadow = spriteOnce(ORB_SHADOW_W, ORB_SHADOW_H, g => {
+    g.fillStyle = `rgba(0, 0, 0, ${ORB_SHADOW_ALPHA})`;
+    g.beginPath(); g.ellipse(ORB_SHADOW_W / 2, ORB_SHADOW_H / 2, ORB_SHADOW_W / 2, ORB_SHADOW_H / 2, 0, 0, Math.PI * 2); g.fill();
+});
+const orbResting = spriteCache(), orbRestingSets = new Map();
+function restingOrbSprites() {
+    const icon = currencyIcon();
+    let set = orbRestingSets.get(icon);
+    if (set) return set;
+    // 光暈、本體先取好再登記這幾張：貼圖重畫時照登記順序，它們要先畫好才能被貼進來
+    const glow = getOrbGlow(), body = getOrbSprite();
+    const P = ORB_RESTING_PX, b = P / ORB_GLOW_SCALE, o = (P - b) / 2;
+    set = [];
+    for (let i = 0; i < ORB_PULSE_LEVELS; i++) {
+        set.push(orbResting.canvas(`${icon}|${i}`, P, P, gc => {
+            gc.globalAlpha = ORB_PULSE_MIN + (ORB_PULSE_MAX - ORB_PULSE_MIN) * i / (ORB_PULSE_LEVELS - 1);
+            gc.drawImage(glow, 0, 0, P, P);
+            gc.globalAlpha = 1;
+            gc.drawImage(body, o, o, b, b);
+        }));
+    }
+    orbRestingSets.set(icon, set);
+    return set;
+}
 // 每種貨幣圖示各一張球本體、一張光暈
 const orbBodies = spriteCache(), orbGlows = spriteCache();
 export function getOrbSprite() {

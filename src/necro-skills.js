@@ -3,7 +3,7 @@ import { GHOST_PATH } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, leadPoint, normalizeVector } from './util.js';
-import { ctx, inView, spriteCache, spriteOnce } from './view.js';
+import { ctx, drawImageAt, inView, spriteCache, spriteOnce } from './view.js';
 import { monsterGrid, touchesBand } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
@@ -430,10 +430,22 @@ export function updateWraithChains(wraiths, dt) {
 // 冥鏈的樣子：一串青綠色的鏈環，鏈上有一顆顆光點從一頭流到另一頭；外面一層淡淡的光
 const WRAITH_CHAIN_COLORS = { glow: 'rgba(77, 182, 172, 0.25)', link: '#80CBC4', light: '#E0F2F1' };
 const WRAITH_CHAIN_LINK = 9, WRAITH_CHAIN_FLOW = 60;
+// 鏈環（橫的、豎的兩種，長軸朝 +x）先畫成小圖：一條鏈十幾個環、每環兩次描邊，每格重畫太貴
+const CHAIN_LINK_RES = 3, CHAIN_LINK_RX = WRAITH_CHAIN_LINK * 0.62, CHAIN_LINK_PAD = 2;
+const CHAIN_LINK_BOX = { x0: -CHAIN_LINK_RX - CHAIN_LINK_PAD, y0: -3.4 - CHAIN_LINK_PAD, w: (CHAIN_LINK_RX + CHAIN_LINK_PAD) * 2, h: (3.4 + CHAIN_LINK_PAD) * 2 };
+function paintChainLink(g, ry) {
+    g.scale(CHAIN_LINK_RES, CHAIN_LINK_RES); g.translate(-CHAIN_LINK_BOX.x0, -CHAIN_LINK_BOX.y0);
+    g.strokeStyle = TEXT_OUTLINE; g.lineWidth = 3.5;
+    g.beginPath(); g.ellipse(0, 0, CHAIN_LINK_RX, ry, 0, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = WRAITH_CHAIN_COLORS.link; g.lineWidth = 1.8;
+    g.beginPath(); g.ellipse(0, 0, CHAIN_LINK_RX, ry, 0, 0, Math.PI * 2); g.stroke();
+}
+const getChainLinks = [3.4, 1.6].map(ry => spriteOnce(CHAIN_LINK_BOX.w * CHAIN_LINK_RES, CHAIN_LINK_BOX.h * CHAIN_LINK_RES, g => paintChainLink(g, ry)));
 function drawWraithChains(ctx) {
     const chains = gameState.wraithChains;
     if (!chains || !chains.length) return;
     ctx.save();
+    const base = ctx.getTransform(), links = getChainLinks.map(f => f()), B = CHAIN_LINK_BOX;
     for (const [a, b] of chains) {
         if (!inView(a.pos) && !inView(b.pos)) continue;
         const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
@@ -443,14 +455,9 @@ function drawWraithChains(ctx) {
         // 鏈環：橢圓一個橫、一個豎地交錯，沿著鏈的方向排
         const ang = Math.atan2(dy, dx);
         for (let s = WRAITH_CHAIN_LINK, i = 0; s < len - WRAITH_CHAIN_LINK / 2; s += WRAITH_CHAIN_LINK, i++) {
-            const x = a.pos.x + ux * s, y = a.pos.y + uy * s;
-            ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-            ctx.strokeStyle = TEXT_OUTLINE; ctx.lineWidth = 3.5;
-            ctx.beginPath(); ctx.ellipse(0, 0, WRAITH_CHAIN_LINK * 0.62, i % 2 ? 1.6 : 3.4, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = WRAITH_CHAIN_COLORS.link; ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.ellipse(0, 0, WRAITH_CHAIN_LINK * 0.62, i % 2 ? 1.6 : 3.4, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.restore();
+            drawImageAt(ctx, base, links[i % 2], a.pos.x + ux * s, a.pos.y + uy * s, ang, 1, B.x0, B.y0, B.w, B.h);
         }
+        ctx.setTransform(base);
         // 流動的光點
         ctx.fillStyle = WRAITH_CHAIN_COLORS.light;
         const off = (worldTime * WRAITH_CHAIN_FLOW) % (WRAITH_CHAIN_LINK * 4);
@@ -971,28 +978,42 @@ export function wraithWisps(w, dt) {
 }
 // 鬼火的樣子：一團青色的火苗（深色描邊、白芯，火尖朝轉的反方向甩），身後兩團越來越小越淡的殘影
 const WISP_FX = { size: 9, trail: 2, gap: 0.22, body: '#4DD0E1', core: '#E0F7FA', glow: '#7FF0F0' };
+// 一團魂火（尾巴朝 +x、大小 WISP_FX.size）先畫成小圖：每隻怨靈幾團、每團還拖兩個殘影，每格重畫路徑太貴。
+// head：有描邊、有亮芯；ghost：拖在後面的殘影，只有本體顏色
+const WISP_SPRITE_RES = 3, WISP_PAD = 1.5;
+const WISP_BOX = { x0: -WISP_FX.size * 0.7 - WISP_PAD, y0: -WISP_FX.size * 0.7 - WISP_PAD, w: WISP_FX.size * 2.7 + WISP_PAD * 2, h: WISP_FX.size * 1.4 + WISP_PAD * 2 };
+function paintWisp(g, head) {
+    const F = WISP_FX, s = F.size;
+    g.scale(WISP_SPRITE_RES, WISP_SPRITE_RES); g.translate(-WISP_BOX.x0, -WISP_BOX.y0);
+    g.lineJoin = 'round';
+    g.fillStyle = F.body; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2;
+    g.beginPath();
+    g.arc(0, 0, s * 0.7, Math.PI / 2, -Math.PI / 2);
+    g.quadraticCurveTo(s * 1.2, -s * 0.4, s * 2, 0);
+    g.closePath();
+    g.fill();
+    if (!head) return;
+    g.stroke();
+    g.fillStyle = F.core; g.beginPath(); g.arc(0, 0, s * 0.32, 0, Math.PI * 2); g.fill();
+}
+const getWispHead = spriteOnce(WISP_BOX.w * WISP_SPRITE_RES, WISP_BOX.h * WISP_SPRITE_RES, g => paintWisp(g, true));
+const getWispGhost = spriteOnce(WISP_BOX.w * WISP_SPRITE_RES, WISP_BOX.h * WISP_SPRITE_RES, g => paintWisp(g, false));
 function drawWraithWisps(ctx, w) {
-    const S = WRAITH_WISP, F = WISP_FX, n = wraithWispCount(), R = w.slowRadius * S.ring;
-    ctx.save();
-    ctx.lineJoin = 'round';
+    const S = WRAITH_WISP, F = WISP_FX, B = WISP_BOX, n = wraithWispCount(), R = w.slowRadius * S.ring;
+    const base = ctx.getTransform(), glow = getGlowSprite(F.glow), head = getWispHead(), ghost = getWispGhost();
     for (let i = 0; i < n; i++) {
         const a0 = w.wispA + i * Math.PI * 2 / n;
         for (let j = F.trail; j >= 0; j--) {
-            const a = a0 - j * F.gap, x = w.pos.x + Math.cos(a) * R, y = w.pos.y + Math.sin(a) * R, s = F.size * (1 - j * 0.28);
-            const back = a - Math.PI / 2, bx = Math.cos(back), by = Math.sin(back);
+            const a = a0 - j * F.gap, x = w.pos.x + Math.cos(a) * R, y = w.pos.y + Math.sin(a) * R, k = 1 - j * 0.28, s = F.size * k;
+            ctx.setTransform(base);
             ctx.globalAlpha = j ? 0.35 / j : 0.6;
-            ctx.drawImage(getGlowSprite(F.glow), x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
+            ctx.drawImage(glow, x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
             ctx.globalAlpha = j ? 0.45 / j : 1;
-            ctx.fillStyle = F.body; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = j ? 0 : 2;
-            ctx.beginPath();
-            ctx.arc(x, y, s * 0.7, Math.atan2(by, bx) + Math.PI / 2, Math.atan2(by, bx) - Math.PI / 2);
-            ctx.quadraticCurveTo(x + bx * s * 1.2 + by * s * 0.4, y + by * s * 1.2 - bx * s * 0.4, x + bx * s * 2, y + by * s * 2);
-            ctx.closePath();
-            ctx.fill(); if (!j) ctx.stroke();
-            if (!j) { ctx.fillStyle = F.core; ctx.beginPath(); ctx.arc(x, y, s * 0.32, 0, Math.PI * 2); ctx.fill(); }
+            drawImageAt(ctx, base, j ? ghost : head, x, y, a - Math.PI / 2, k, B.x0, B.y0, B.w, B.h);
         }
     }
-    ctx.restore();
+    ctx.globalAlpha = 1;
+    ctx.setTransform(base);
 }
 
 // ---------- 魂蝕（死靈術）：魂彈打中同一隻怪疊層，疊滿炸開 ----------
