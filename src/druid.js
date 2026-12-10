@@ -21,7 +21,7 @@ import { SummonUnit } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_RADIUS, RELIC_TYPES, introduceOnce } from './relics.js';
-import { OPTIONAL_ART, UNIT_TYPES, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
+import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images, setHeroImage } from './classes.js';
 import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, secText, stepUp, timesText } from './blessings.js';
 // 樹蔭的卡面寫成「每 OAK_HEAL_TEXT_EVERY 秒回幾 %」：每秒 0.8% 是小數，卡面不寫小數
 const OAK_HEAL_TEXT_EVERY = 5;
@@ -236,6 +236,27 @@ const SEED_BOUNCE_REACH = 110;
 const HUNGRY_WOLF = 0.25;
 // 稀有「狼王」：每幾隻狼出一隻、攻擊血量倍率、叫多遠的狼跟著咬、體型
 const RES_KING_EVERY = 6, RES_KING_MULT = 2, RES_KING_RADIUS = 120, RES_KING_SCALE = 1.35;
+// ---- 每派補到 4 張的傳說 ----
+// 雷擊木（聖林）：每 every 秒最高（一樣高取最老）的那棵橡樹引下一道雷，電光從樹上連跳 hops 下（每下 = 橡樹攻擊力 × mult）：
+// 第一跳找樹旁 first 內最近的怪，之後每跳找 reach 內還沒挨過的；旁邊沒有別隻（單挑首領）就再劈同一隻，跳數不縮水
+const THUNDER_OAK = { every: 6, hops: 8, first: 200, reach: 140, mult: 2, gap: 0.05, linger: 0.35, sky: 300, jag: 10, glow: '#B3E5FC', core: '#FFFFFF', canopy: 0.62 };
+// 哀嚎（狼群）：一隻狼倒下時，其他狼長嚎 time 秒，出手快 rate 倍
+const MOURN_HOWL = { time: 5, rate: 2, color: '#E1F5FE', glow: 34, waves: 3, wave: 0.7 };
+// 圍獵（狼群）：你走了 moveMin 秒以上再停下來，全部的狼各撲向你身邊 reach 內一隻怪（一隻分一隻，狼比怪多就輪著分），撲到咬一口 × mult；cd 秒一次
+const PACK_HUNT = { moveMin: 0.5, cd: 4, reach: 260, mult: 2, ring: 70 };
+// 熊衛（巨熊）：你挨打時，離打你的怪最近的熊（reach 內、沒在睡）撲過去一掌拍下（熊的攻擊力 × mult、碰到 radius 內的都挨、往外震 knock）；cd 秒一次
+const BEAR_GUARD = { reach: 420, cd: 3, mult: 4, radius: 40, knock: 260, time: 0.5 };
+// 大熊座（巨熊）：熊每拍中 hits 下（全部的熊合計），那隻熊頭上亮起北斗七星，七顆一顆接一顆砸向熊身邊 reach 內的怪（每顆 = 熊攻擊力 × mult、炸 radius）
+const URSA = { hits: 12, mult: 2.5, radius: 40, reach: 200, show: 0.55, gap: 0.13, fall: 0.28, lift: 170, scale: 1.25, star: '#FFF59D', line: '#FFF8E1' };
+// 北斗七星的位置（斗柄三顆、斗口四顆，以中心為原點）與連線順序
+const DIPPER = [[-62, -14], [-40, -8], [-20, -2], [0, 4], [6, 24], [34, 28], [38, 6]], DIPPER_LINES = [0, 1, 2, 3, 4, 5, 6, 3];
+// 巨籽（荒野）：每丟第 every 顆種子是一顆巨大的種子：範圍 × size、傷害 × mult，飛得高一點
+const GIANT_SEED = { every: 5, size: 2.2, mult: 4, arc: 1.8, shake: 4 };
+// 寄生（荒野）：種子砸中的怪身上發芽（一隻一株，場上最多 max 株），grow 秒後豆莢爆開：那隻怪挨一下（種子傷害 × mult），
+// 再朝 reach 內最近的另一隻射一顆種子（旁邊沒別隻就射回牠自己），那顆砸到的怪又發芽 —— 寄生在怪群裡一路傳下去，株數上限壓著總量
+const SPROUT = { grow: 2.5, mult: 1.5, reach: 170, max: 12, pop: 0.35, stem: '#7CB342', leaf: '#9CCC65', pod: '#C0CA33', podDark: '#827717', seed: '#F1EAD6' };
+// 風滾草（荒野）：每 every 秒從你身邊朝最近的怪滾出一團荊棘風滾草，滾 dist 遠；碾過的怪各挨一下（種子傷害 × mult）、纏住 root 秒（首領不吃纏）
+const TUMBLE = { every: 7, dist: 380, speed: 230, radius: 22, mult: 5, root: 1.2, hop: 7, hopRate: 9, spin: 6, fade: 0.3, dust: '#BCAAA4' };
 
 // ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS，加一張稀有祝福（blessings.js 從 rareFx 產生）。圖示名稱 = 祝福 id（icons.js） ----------
 // 四大節（每波輪一個節氣）是德魯伊本來就會的，不是一個流派：只走節氣的話沒有東西在打，是陷阱。
@@ -331,6 +352,22 @@ Object.assign(BLESSINGS, {
     hungryWolf: { school: 'pack', name: '餓狼', legendary: true, max: 1, per: HUNGRY_WOLF, desc: b => `狼把血量 ${pct(b.per)} 以下的怪一口咬死` },
     // 綠人：凱爾特的葉面人，死去之處長出新芽。被纏住的怪一倒，種子就往旁邊迸，一路連鎖
     greenMan: { school: 'wild', name: '綠人', legendary: true, max: 1, per: GREEN_MAN_SEEDS, desc: b => `被纏住的怪死掉時迸出 ${b.per} 顆種子，把旁邊的怪也纏住` },
+    // 雷擊木：凱爾特的雷神塔拉尼斯與橡樹，最高的那棵最常被雷劈。林子長得越高，雷越常有樹可劈
+    thunderOak: { school: 'grove', name: '雷擊木', legendary: true, max: 1, per: THUNDER_OAK.hops, desc: b => `每${secText(THUNDER_OAK.every)}最高的橡樹引下一道雷，電光在怪之間連跳 ${b.per} 下` },
+    // 哀嚎：狼群越大，倒下的那一隻換來的反撲越多
+    mournHowl: { school: 'pack', name: '哀嚎', legendary: true, max: 1, per: MOURN_HOWL.rate, desc: () => `一隻狼倒下時，其他狼仰天長嚎，${secText(MOURN_HOWL.time)}內出手快一倍` },
+    // 圍獵：狼群聽你號令 —— 走位閃完一停下，整群一起撲出去
+    packHunt: { school: 'pack', name: '圍獵', legendary: true, max: 1, per: PACK_HUNT.mult, desc: () => '你走一段再停下腳步時，所有的狼同時撲向你身邊的怪' },
+    // 熊衛：熊不只站在前面挨打，誰敢動你，熊就撲到誰身上
+    bearGuard: { school: 'bear', name: '熊衛', legendary: true, max: 1, per: BEAR_GUARD.mult, desc: () => '你挨打時，最近的熊撲過去一掌拍飛打你的怪' },
+    // 大熊座：熊拍得越多，天上的大熊越常把星星砸下來
+    ursaMajor: { school: 'bear', name: '大熊座', legendary: true, max: 1, per: URSA.hits, desc: b => `熊每拍中 ${b.per} 下，北斗七星一顆顆砸向熊身邊的怪` },
+    // 巨籽：撒得越多（撒種、疾播），巨籽來得越快
+    giantSeed: { school: 'wild', name: '巨籽', legendary: true, max: 1, per: GIANT_SEED.every, desc: b => `每第 ${b.per} 顆種子是一顆巨大的種子，砸得又大又重` },
+    // 寄生：種子砸過的怪自己變成下一顆種子的來處
+    sprout: { school: 'wild', name: '寄生', legendary: true, max: 1, per: SPROUT.grow, desc: () => '種子砸中的怪身上發芽，結出豆莢爆開，再射出一顆種子' },
+    // 風滾草：荒野的種子不只丟出去，整團荊棘自己滾過戰場
+    tumbleweed: { school: 'wild', name: '風滾草', legendary: true, max: 1, per: TUMBLE.mult, desc: () => `每${secText(TUMBLE.every)}一團荊棘風滾草從你身邊滾出去，碾過的怪都被纏住` },
     // ---- 雙流派傳說 ----
     groveBears: { school: DUO_SCHOOL, duo: ['grove', 'bear'], name: '熊之林', legendary: true, max: 1, per: 1, desc: () => '橡樹倒下時，原地站起一隻熊（不佔林地）' },
     thornWolves: { school: DUO_SCHOOL, duo: ['pack', 'wild'], name: '荊棘狼', legendary: true, max: 1, per: THORN_WOLF_ROOT, desc: () => '狼咬到的怪被藤蔓纏住一下' },
@@ -376,6 +413,7 @@ CLASSES.druid = {
     onRunStart: () => { if (DRUID.startOak) { plantOak(0, true); gameState.totalSummons.SacredOak++; } },
     onWaveStart: () => druidWaveStart(),
     onMonsterKill: (m) => { if (bl('greenMan') && m.rootedUntil > worldTime) greenManBurst(m); },
+    onHeroHurt: (frac, source) => { if (bl('bearGuard')) bearGuard(source); },
     onWaveEnd: () => {
         const d = druidState();
         d.evergreen = d.oakLostThisWave ? 0 : d.evergreen + 1;
@@ -465,7 +503,8 @@ CLASSES.druid = {
 function newDruidState() {
     return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, hugged: [],
         patches: [], sickles: [], boostWave: -1, evergreen: 0, oakLostThisWave: false, planted: 0, oakSeq: 0, henge: null, greenLive: 0,
-        hedgeT: 0, swarms: [], shrooms: [], seedN: 0, vines: [], vineN: 0 };
+        hedgeT: 0, swarms: [], shrooms: [], seedN: 0, vines: [], vineN: 0,
+        thunderT: 0, howlUntil: 0, walkT: 0, huntCd: 0, guardCd: 0, ursaN: 0, giantN: 0, sprouts: [], tumbleT: 0, tumbles: [] };
 }
 function druidState() { return gameState.druid || (gameState.druid = newDruidState()); }
 
@@ -612,6 +651,10 @@ function druidUpdate(dt) {
         if (t.life <= 0) d.patches.splice(i, 1);
     }
     updateHedge(dt, d);
+    if (bl('thunderOak')) updateThunderOak(dt, d);
+    if (bl('packHunt')) updatePackHunt(dt, d, p);
+    if (d.sprouts.length) updateSprouts(dt, d);
+    if (bl('tumbleweed')) updateTumbles(dt, d, p);
     updateSwarms(dt, d);
     updateShrooms(dt, d);
     if (d.vines.length) updateVines(dt, d);
@@ -649,7 +692,10 @@ function druidAttack(p, dt) {
     // 只剩一隻（首領）時每顆都砸牠：多丟的種子不會因為目標少就白丟
     for (let i = 0; i < n; i++) {
         const t = seedTargets[Math.min(i * 2, seedTargets.length - 1)].m;
-        gameState.visualEffects.push(new SeedEffect(p.pos, { x: t.pos.x, y: t.pos.y }, dmg, radius, bl('seedBounce')));
+        const giant = bl('giantSeed') && ++d.giantN % GIANT_SEED.every === 0;
+        const fx = new SeedEffect(p.pos, { x: t.pos.x, y: t.pos.y }, giant ? dmg * GIANT_SEED.mult : dmg, giant ? radius * GIANT_SEED.size : radius, bl('seedBounce'));
+        if (giant) { fx.giant = true; fx.arc *= GIANT_SEED.arc; }
+        gameState.visualEffects.push(fx);
     }
     Sfx.play('mageBolt');
 }
@@ -703,6 +749,9 @@ class SeedEffect extends TimedEffect {
             if (!(m instanceof BossMonster)) { m.applySlow(S.root, rootTime); m.rootedUntil = worldTime + rootTime; }
         });
         if (this.bounces > 0) this.bounce(first, hit);
+        // 寄生：砸到的怪裡挑一隻還沒發芽的（種子常連砸最近那隻，只認第一隻的話一直長在同一隻身上）
+        if (bl('sprout')) for (const m of hit) if (m.isAlive && !m.sprouted) { plantSprout(m, this.dmg); break; }
+        if (this.giant) { addShake(GIANT_SEED.shake); spawnParticles(this.to.x, this.to.y, '#7CB342', 16, 110, 0.5, 3); spawnParticles(this.to.x, this.to.y, BRAMBLE_CLOD, 10, 90, 0.5, 3); }
         if (bl('thornBloom')) gameState.visualEffects.push(new ThornBloomEffect(this.to, this.dmg * THORN_BLOOM.share, hit));
         if (bl('mushroom') && ++druidState().seedN % MUSHROOM.every === 0) growShroom(this.to, this.dmg);
         if (bl('creepVine') && ++druidState().vineN % CREEP_VINE.every === 0) growVines(this.to, this.dmg, hit);
@@ -731,14 +780,16 @@ class SeedEffect extends TimedEffect {
             ctx.strokeStyle = '#9CCC65'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.arc(this.to.x, this.to.y, this.radius * k, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
-            drawShaped('thornSeed', x, y, 0, this.from.x);
+            // 巨籽：同一顆種球放大畫（一次只有一兩顆，直接縮放）
+            if (this.giant) { ctx.save(); ctx.translate(x, y); ctx.scale(GIANT_SEED.size, GIANT_SEED.size); drawShaped('thornSeed', 0, 0, 0, this.from.x); ctx.restore(); }
+            else drawShaped('thornSeed', x, y, 0, this.from.x);
             return;
         }
         // 落地：藤蔓從地面竄出來再縮回去（竄到 radius 的正圓，就是砸得到的範圍）
         const g = 1 - (this.life / SEED_LAND_TIME);
         ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - g);
-        ctx.strokeStyle = '#7CB342'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.strokeStyle = '#7CB342'; ctx.lineWidth = this.giant ? 6 : 3; ctx.lineCap = 'round';
         for (let i = 0; i < 6; i++) {
             const a = i / 6 * Math.PI * 2, r = this.radius * (0.4 + 0.6 * Math.min(1, g * 2));
             ctx.beginPath();
@@ -966,6 +1017,7 @@ function drawThornPatches(ctx, patches) {
 }
 function drawDruidGround(ctx) {
     const d = druidState();
+    if (d.howlUntil > worldTime) drawHowlGlow(ctx, d);
     if (d.patches.length) drawThornPatches(ctx, d.patches);
     if (bl('vineHedge')) drawHedge(ctx);
     if (d.shrooms.length) drawShrooms(ctx, d.shrooms);
@@ -1497,6 +1549,8 @@ function drawChargeLines(ctx, s) {
 }
 function drawDruidWorld(ctx) {
     const d = druidState();
+    if (d.tumbles.length) drawTumbles(ctx, d.tumbles);
+    if (d.sprouts.length) drawSprouts(ctx, d.sprouts);
     for (const s of d.hugged) if (inView(s.m.pos)) drawHugPaw(ctx, s);
     if (d.swarms.length) drawSwarms(ctx, d.swarms);
     if (bl('wolfMark')) for (const m of gameState.monsters) if (m.isAlive && m.preyUntil > worldTime && inView(m.pos)) drawPreyMark(ctx, m);
@@ -1508,6 +1562,443 @@ function drawDruidWorld(ctx) {
         ctx.drawImage(getGlowSprite('#FFF59D'), k.x - 16, k.y - 16 + bob, 32, 32);
         ctx.drawImage(mist, k.x - 9, k.y - 9 + bob, 18, 18);
     }
+}
+
+// ---------- 傳說「雷擊木」：最高的橡樹引雷，電光在怪之間連跳 ----------
+function updateThunderOak(dt, d) {
+    if ((d.thunderT -= dt) > 0) return;
+    const T = THUNDER_OAK;
+    let oak = null;
+    for (const o of oaks()) if (!oak || o.stage > oak.stage || (o.stage === oak.stage && o.seq < oak.seq)) oak = o;
+    if (!oak || !monsterGrid.nearest(oak.pos, T.first)) { d.thunderT = 0.5; return; }
+    d.thunderT = T.every;
+    const top = { x: oak.pos.x, y: oak.pos.y - oak.imageHeight * T.canopy };
+    const pts = [top], hit = new Set();
+    let from = oak.pos, cur = null;
+    for (let i = 0; i < T.hops; i++) {
+        const R = i ? T.reach : T.first;
+        let best = null, bd = R * R;
+        monsterGrid.forEachInRadius(from, R, m => {
+            if (!m.isAlive || m.stealthed || hit.has(m)) return;
+            const dd = distanceSq(m.pos, from);
+            if (dd < bd) { bd = dd; best = m; }
+        });
+        const t = best || (cur && cur.isAlive ? cur : null);
+        if (!t) break;
+        hit.add(t); cur = t; from = t.pos;
+        pts.push({ x: t.pos.x, y: t.pos.y - t.imageHeight * 0.3, m: t });
+    }
+    gameState.visualEffects.push(new ThunderOakEffect(top, pts, oak.attack * T.mult));
+    addShake(3);
+    Sfx.play('nova');
+}
+// 一條鋸齒閃電的折點（每次畫都重抖，看起來在劈啪閃）
+function jagLine(ctx, a, b, jag) {
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, n = Math.max(2, Math.round(len / 18)), nx = -dy / len, ny = dx / len;
+    ctx.moveTo(a.x, a.y);
+    for (let i = 1; i < n; i++) { const k = i / n, o = (Math.random() * 2 - 1) * jag; ctx.lineTo(a.x + dx * k + nx * o, a.y + dy * k + ny * o); }
+    ctx.lineTo(b.x, b.y);
+}
+// 雷擊木的樣子：天上一道粗的白芯淡藍閃電劈進樹冠，樹冠一團白光；接著電光從樹上一跳一跳接到每隻怪身上，每跳到一隻那裡炸一團光，整條電鏈閃著淡掉
+class ThunderOakEffect extends TimedEffect {
+    constructor(top, pts, dmg) {
+        const T = THUNDER_OAK;
+        super(top, (pts.length - 1) * T.gap + T.linger);
+        this.pts = pts; this.dmg = dmg; this.done = 1;
+        this.sky = { x: top.x + randomInRange(-30, 30), y: top.y - T.sky };
+        spawnParticles(top.x, top.y, '#C5E1A5', 12, 90, 0.6, 3);
+        spawnParticles(top.x, top.y, T.glow, 10, 120, 0.4, 2);
+    }
+    update(dt) {
+        super.update(dt);
+        const T = THUNDER_OAK, age = this.duration - this.life;
+        while (this.done < this.pts.length && age >= this.done * T.gap) {
+            const q = this.pts[this.done++];
+            if (q.m.isAlive) { q.x = q.m.pos.x; q.y = q.m.pos.y - q.m.imageHeight * 0.3; q.m.takeDamage(this.dmg); }
+            if (inView(q)) spawnParticles(q.x, q.y, T.glow, 4, 70, 0.3, 2);
+        }
+    }
+    draw(ctx) {
+        const T = THUNDER_OAK, age = this.duration - this.life, fade = Math.min(1, this.life / T.linger), top = this.pts[0];
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.globalAlpha = fade;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(getGlowSprite(T.glow), top.x - 40, top.y - 40, 80, 80);
+        for (let i = 1; i < this.done; i++) { const q = this.pts[i]; ctx.drawImage(getGlowSprite(T.glow), q.x - 22, q.y - 22, 44, 44); }
+        ctx.globalCompositeOperation = 'source-over';
+        // 天上劈下來那道（前半段最亮），再畫電鏈
+        const strokes = [[this.sky, top, T.jag * 1.6, 1.6]];
+        for (let i = 1; i < this.done; i++) strokes.push([this.pts[i - 1], this.pts[i], T.jag, 1]);
+        for (const [a, b, jag, w] of strokes) {
+            ctx.beginPath(); jagLine(ctx, a, b, jag);
+            ctx.strokeStyle = '#0D47A1'; ctx.lineWidth = 6 * w; ctx.globalAlpha = fade * 0.5; ctx.stroke();
+            ctx.strokeStyle = T.glow; ctx.lineWidth = 4 * w; ctx.globalAlpha = fade; ctx.stroke();
+            ctx.strokeStyle = T.core; ctx.lineWidth = 1.6 * w; ctx.stroke();
+        }
+        if (age < 0.08) { ctx.globalAlpha = 0.35 * (1 - age / 0.08); ctx.fillStyle = T.core; ctx.beginPath(); ctx.arc(top.x, top.y, 60, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+    }
+}
+
+// ---------- 傳說「哀嚎」：一隻狼倒下，其他狼長嚎、出手快一倍 ----------
+function mournHowl(dead) {
+    const d = druidState();
+    d.howlUntil = worldTime + MOURN_HOWL.time;
+    for (const s of gameState.summons) if (s.isAlive && s instanceof Wolf && inView(s.pos)) gameState.visualEffects.push(new HowlEffect(s));
+    if (inView(dead.pos)) spawnFloatText(dead.pos.x, dead.pos.y - 24, '哀嚎', MOURN_HOWL.color, 13, 1.2, 'mournHowl');
+}
+// 長嚎的樣子：每隻狼頭上往上冒三道彎彎的聲波（淡月白、深色描邊），一道接一道往外擴、淡掉
+class HowlEffect extends TimedEffect {
+    constructor(w) { super(w.pos, MOURN_HOWL.wave + 0.3); this.w = w; }
+    draw(ctx) {
+        const H = MOURN_HOWL, w = this.w, age = this.duration - this.life;
+        const x = w.pos.x + w.facingDirection * w.radius * 0.6, y = w.pos.y - w.imageHeight * 0.45;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < H.waves; i++) {
+            const k = (age - i * 0.12) / H.wave;
+            if (k <= 0 || k >= 1) continue;
+            const r = 6 + 20 * k;
+            ctx.globalAlpha = 1 - k;
+            for (const [col, lw] of [[SHAPE_OUTLINE, 4.5], [H.color, 2.2]]) {
+                ctx.strokeStyle = col; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2 - 0.9, -Math.PI / 2 + 0.9); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 長嚎期間：每隻狼腳下一團一明一暗的月白光
+function drawHowlGlow(ctx, d) {
+    const H = MOURN_HOWL, img = getGlowSprite(H.color), left = d.howlUntil - worldTime;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, left / 0.5) * (0.65 + 0.25 * Math.sin(worldTime * 10));
+    for (const s of gameState.summons) if (s.isAlive && s instanceof Wolf && inView(s.pos)) ctx.drawImage(img, s.pos.x - H.glow, s.pos.y - H.glow * 0.6, H.glow * 2, H.glow * 1.4);
+    ctx.restore();
+}
+
+// ---------- 傳說「圍獵」：走一段再停下，整群狼一起撲出去 ----------
+function updatePackHunt(dt, d, p) {
+    const mv = getMoveVector();
+    d.huntCd -= dt;
+    if (Math.hypot(mv.x, mv.y) > 0.1) { d.walkT += dt; return; }
+    const walked = d.walkT;
+    d.walkT = 0;
+    if (walked < PACK_HUNT.moveMin || d.huntCd > 0) return;
+    const wolves = gameState.summons.filter(s => s.isAlive && s instanceof Wolf && !s.licking);
+    if (!wolves.length) return;
+    const ms = [], rSq = PACK_HUNT.reach * PACK_HUNT.reach;
+    monsterGrid.forEachInRadius(p.pos, PACK_HUNT.reach, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, p.pos) <= rSq) ms.push(m); });
+    if (!ms.length) return;
+    d.huntCd = PACK_HUNT.cd;
+    ms.sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos));
+    wolves.forEach((w, i) => {
+        const m = ms[i % ms.length], from = { x: w.pos.x, y: w.pos.y };
+        const dir = normalizeVector({ x: from.x - m.pos.x, y: from.y - m.pos.y }), gap = m.radius + w.radius;
+        w.pos.x = m.pos.x + dir.x * gap; w.pos.y = m.pos.y + dir.y * gap;
+        w.facingDirection = m.pos.x < w.pos.x ? -1 : 1;
+        w.target = m; w.isReturning = false; w.isWandering = false;
+        if (inView(from) || inView(w.pos)) gameState.visualEffects.push(new LeapEffect(w, from, w.pos));
+        w.huntBite = true; w.attackTarget(); w.huntBite = false;
+    });
+    addWorldFx({ kind: 'ring', x: p.pos.x, y: p.pos.y, r0: 10, r1: PACK_HUNT.ring, life: 0.4, color: SCHOOLS.pack.color, width: 4 });
+    spawnFloatText(p.pos.x, p.pos.y - 34, '圍獵！', '#ECEFF1', 14, 1.0, 'packHunt');
+    Sfx.play('hit');
+}
+
+// ---------- 傳說「熊衛」：你挨打，最近的熊撲到打你的怪身上一掌拍下 ----------
+function bearGuard(src) {
+    const d = druidState(), p = gameState.player;
+    if (d.guardCd > worldTime || !p) return;
+    const m = src && src.isAlive && src.pos && gameState.monsters.includes(src) ? src : monsterGrid.nearest(p.pos, BEAR_GUARD.reach);
+    if (!m) return;
+    let bear = null, bd = BEAR_GUARD.reach * BEAR_GUARD.reach;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Bear) || s.sleepT > 0) continue;
+        const dd = distanceSq(s.pos, m.pos);
+        if (dd < bd) { bd = dd; bear = s; }
+    }
+    if (!bear) return;
+    d.guardCd = worldTime + BEAR_GUARD.cd;
+    const from = { x: bear.pos.x, y: bear.pos.y }, dir = normalizeVector({ x: from.x - m.pos.x, y: from.y - m.pos.y }), gap = m.radius + bear.radius;
+    bear.pos.x = m.pos.x + dir.x * gap; bear.pos.y = m.pos.y + dir.y * gap;
+    bear.facingDirection = m.pos.x < bear.pos.x ? -1 : 1;
+    bear.target = m; bear.charging = null; bear.isReturning = false; bear.isWandering = false;
+    if (inView(from) || inView(bear.pos)) gameState.visualEffects.push(new LeapEffect(bear, from, bear.pos));
+    const c = { x: m.pos.x, y: m.pos.y }, dmg = bear.attack * groveMult(bear.pos) * BEAR_GUARD.mult;
+    afterDelay(LEAP_DRAW.time * 0.7, () => {
+        monsterGrid.forEachTouching(c, BEAR_GUARD.radius, o => {
+            if (!o.isAlive) return;
+            o.takeDamage(dmg);
+            if (!o.isAlive) return;
+            const k = normalizeVector({ x: o.pos.x - p.pos.x, y: o.pos.y - p.pos.y });
+            o.knockVel = { x: k.x * BEAR_GUARD.knock, y: k.y * BEAR_GUARD.knock };
+        });
+        gameState.visualEffects.push(new BearGuardEffect(c));
+        addShake(4);
+        Sfx.play('slam');
+    });
+}
+// 熊衛那一掌：一隻大熊掌從上往下蓋下來（棕色肉墊、四個趾墊、米白爪尖），蓋到地上揚起一圈土、裂開幾道短縫，掌印留一下再淡掉
+const GUARD_PAW = { size: 1.9, drop: 34, press: 0.14, dust: '#A1887F', pad: '#8D6E63', padLight: '#D7CCC8', claw: '#F1EAD6' };
+const getGuardPaw = spriteOnce(60, 64, g => {
+    const P = GUARD_PAW;
+    g.translate(30, 36); g.scale(1.5, 1.5);
+    g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    for (const [tx, ty, a] of [[-12, -9, -0.5], [-4.5, -14, -0.15], [4.5, -14, 0.15], [12, -9, 0.5]]) {
+        g.save(); g.translate(tx, ty); g.rotate(a);
+        g.fillStyle = P.claw; g.beginPath(); g.moveTo(-1.6, -3.5); g.quadraticCurveTo(0, -9, 1.6, -3.5); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = P.pad; g.beginPath(); g.ellipse(0, 0, 3.8, 4.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.restore();
+    }
+    g.fillStyle = P.pad; g.beginPath(); g.ellipse(0, 4, 11, 8.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = P.padLight; g.beginPath(); g.ellipse(0, 5, 6, 4.2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255, 255, 255, 0.35)'; g.beginPath(); g.ellipse(-4, 0.5, 3, 1.6, -0.4, 0, Math.PI * 2); g.fill();
+});
+class BearGuardEffect extends TimedEffect {
+    constructor(at) {
+        super({ x: at.x, y: at.y }, BEAR_GUARD.time);
+        this.cracks = Array.from({ length: 5 }, (_, i) => ({ a: i / 5 * Math.PI * 2 + Math.random() * 0.6, l: randomInRange(14, 24) }));
+        spawnParticles(at.x, at.y + 6, GUARD_PAW.dust, 14, 110, 0.5, 4);
+    }
+    draw(ctx) {
+        const P = GUARD_PAW, age = this.duration - this.life, k = Math.min(1, age / P.press), { x, y } = this.pos;
+        const fade = Math.min(1, this.life / (this.duration * 0.5));
+        ctx.save();
+        ctx.globalAlpha = fade;
+        if (k >= 1) {
+            ctx.lineCap = 'round';
+            for (const c of this.cracks) {
+                ctx.beginPath(); ctx.moveTo(x + Math.cos(c.a) * 12, y + Math.sin(c.a) * 6); ctx.lineTo(x + Math.cos(c.a) * (12 + c.l), y + Math.sin(c.a) * (6 + c.l * 0.5));
+                ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3; ctx.stroke();
+            }
+            ctx.strokeStyle = P.dust; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(x, y, BEAR_GUARD.radius * (0.6 + 0.6 * Math.min(1, (age - P.press) / 0.2)), BEAR_GUARD.radius * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        const s = P.size * (1.25 - 0.25 * k), w = 60 * s * 0.5, h = 64 * s * 0.5;
+        ctx.drawImage(getGuardPaw(), x - w / 2, y - h * 0.65 - P.drop * (1 - k), w, h);
+        ctx.restore();
+    }
+}
+
+// ---------- 傳說「大熊座」：北斗七星一顆顆砸向熊身邊的怪 ----------
+function castUrsa(bear, t) {
+    const ms = [], rSq = URSA.reach * URSA.reach;
+    monsterGrid.forEachInRadius(bear.pos, URSA.reach, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, bear.pos) <= rSq) ms.push(m); });
+    ms.sort((a, b) => distanceSq(a.pos, bear.pos) - distanceSq(b.pos, bear.pos));
+    if (!ms.length) ms.push(t);
+    gameState.visualEffects.push(new UrsaEffect({ x: bear.pos.x, y: bear.pos.y - URSA.lift }, DIPPER.map((_, i) => ms[i % ms.length]), bear.attack * URSA.mult));
+}
+// 大熊座的樣子：熊頭上浮現北斗七星（淡金的星、細細的連線），停一下，七顆星照斗柄到斗口的順序一顆接一顆拖著光尾砸下去，落地炸一圈金白的光
+class UrsaEffect extends TimedEffect {
+    constructor(c, targets, dmg) {
+        super(c, URSA.show + DIPPER.length * URSA.gap + URSA.fall + 0.3);
+        this.dmg = dmg;
+        this.stars = DIPPER.map(([dx, dy], i) => ({ x: c.x + dx * URSA.scale, y: c.y + dy * URSA.scale, m: targets[i], to: null, landed: false, at: URSA.show + i * URSA.gap }));
+    }
+    update(dt) {
+        super.update(dt);
+        const U = URSA, age = this.duration - this.life;
+        for (const s of this.stars) {
+            if (!s.to && age >= s.at) s.to = { x: s.m.pos.x, y: s.m.pos.y };
+            if (s.landed || age < s.at + U.fall) continue;
+            s.landed = true;
+            monsterGrid.forEachTouching(s.to, U.radius, m => { if (m.isAlive) m.takeDamage(this.dmg); });
+            addWorldFx({ kind: 'ring', x: s.to.x, y: s.to.y, r0: 6, r1: U.radius, life: 0.35, color: U.star, width: 5 });
+            if (inView(s.to)) spawnParticles(s.to.x, s.to.y, U.star, 8, 90, 0.4, 2.5);
+        }
+    }
+    draw(ctx) {
+        const U = URSA, age = this.duration - this.life, show = Math.min(1, age / (U.show * 0.6)), glow = getGlowSprite(U.star);
+        ctx.save();
+        ctx.lineCap = 'round';
+        // 還掛在天上的星之間的連線
+        ctx.globalAlpha = show * 0.7;
+        ctx.strokeStyle = U.line; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for (let i = 1; i < DIPPER_LINES.length; i++) {
+            const a = this.stars[DIPPER_LINES[i - 1]], b = this.stars[DIPPER_LINES[i]];
+            if (a.to || b.to) continue;
+            ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        }
+        ctx.stroke(); ctx.setLineDash([]);
+        for (const s of this.stars) {
+            if (s.landed) continue;
+            let x = s.x, y = s.y;
+            if (s.to) {
+                const k = Math.min(1, (age - s.at) / U.fall), e = k * k;
+                x = s.x + (s.to.x - s.x) * e; y = s.y + (s.to.y - s.y) * e;
+                ctx.globalAlpha = 0.8;
+                ctx.strokeStyle = U.line; ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(s.x + (s.to.x - s.x) * Math.max(0, e - 0.35), s.y + (s.to.y - s.y) * Math.max(0, e - 0.35)); ctx.lineTo(x, y); ctx.stroke();
+            }
+            ctx.globalAlpha = show;
+            ctx.drawImage(glow, x - 16, y - 16, 32, 32);
+            drawStar(ctx, x, y, 7, U.star);
+        }
+        ctx.restore();
+    }
+}
+// 五角星（深色描邊、淡金填色、中間一點白）
+function drawStar(ctx, x, y, r, fill) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, r * 0.25, 0, Math.PI * 2); ctx.fill();
+}
+
+// ---------- 傳說「寄生」：怪身上發芽、結豆莢，爆開再射一顆種子 ----------
+function plantSprout(m, dmg) {
+    const d = druidState();
+    if (m.sprouted || d.sprouts.length >= SPROUT.max) return;
+    m.sprouted = true;
+    d.sprouts.push({ m, t: 0, dmg, tilt: randomInRange(-0.35, 0.35) });
+}
+function updateSprouts(dt, d) {
+    for (let i = d.sprouts.length - 1; i >= 0; i--) {
+        const s = d.sprouts[i], m = s.m;
+        if (!m.isAlive) { d.sprouts.splice(i, 1); m.sprouted = false; continue; }
+        if ((s.t += dt) < SPROUT.grow) continue;
+        d.sprouts.splice(i, 1);
+        m.sprouted = false;
+        const at = { x: m.pos.x, y: m.pos.y - m.imageHeight * 0.5 };
+        m.takeDamage(s.dmg * SPROUT.mult);
+        let best = null, bd = SPROUT.reach * SPROUT.reach;
+        monsterGrid.forEachInRadius(m.pos, SPROUT.reach, o => {
+            if (o === m || !o.isAlive || o.stealthed) return;
+            const dd = distanceSq(o.pos, m.pos);
+            if (dd < bd) { bd = dd; best = o; }
+        });
+        const t = best || (m.isAlive ? m : null);
+        if (t) gameState.visualEffects.push(new SeedEffect(at, { x: t.pos.x, y: t.pos.y }, s.dmg, seedRadius()));
+        if (inView(at)) gameState.visualEffects.push(new SproutPopEffect(at));
+    }
+}
+// 寄生芽：從怪頭頂冒出來的一根綠莖、兩片葉子，莖頂一顆黃綠豆莢（深色描邊、縫線、亮部）；長大時整株從小放大，快爆時豆莢鼓脹抖動
+const SPROUT_BOX = { x0: -9, y0: -24, w: 18, h: 25 }, SPROUT_RES = 3;
+const getSproutSprite = spriteOnce(SPROUT_BOX.w * SPROUT_RES, SPROUT_BOX.h * SPROUT_RES, g => {
+    const S = SPROUT;
+    g.scale(SPROUT_RES, SPROUT_RES); g.translate(-SPROUT_BOX.x0, -SPROUT_BOX.y0);
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE;
+    g.lineWidth = 3.2; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-2, -6, 0, -12); g.stroke();
+    g.strokeStyle = S.stem; g.lineWidth = 1.6; g.stroke();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.1;
+    for (const side of [-1, 1]) {
+        g.fillStyle = S.leaf;
+        g.beginPath(); g.moveTo(0, -6); g.quadraticCurveTo(side * 5, -11, side * 8, -6); g.quadraticCurveTo(side * 4, -4, 0, -6); g.closePath(); g.fill(); g.stroke();
+    }
+    g.fillStyle = S.pod;
+    g.beginPath(); g.moveTo(0, -11); g.bezierCurveTo(5, -13, 5, -21, 0, -23); g.bezierCurveTo(-5, -21, -5, -13, 0, -11); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = S.podDark; g.globalAlpha = 0.45;
+    g.beginPath(); g.moveTo(0, -11); g.bezierCurveTo(5, -13, 5, -21, 0, -23); g.bezierCurveTo(2, -19, 2, -14, 0, -11); g.fill();
+    g.globalAlpha = 1; g.strokeStyle = S.podDark; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(0, -12.5); g.lineTo(0, -21.5); g.stroke();
+    g.fillStyle = 'rgba(255, 255, 255, 0.5)'; g.beginPath(); g.ellipse(-2, -18, 1, 2, 0.2, 0, Math.PI * 2); g.fill();
+});
+function drawSprouts(ctx, sprouts) {
+    const B = SPROUT_BOX, img = getSproutSprite(), base = ctx.getTransform();
+    for (const s of sprouts) {
+        const m = s.m;
+        if (!inView(m.pos)) continue;
+        const k = s.t / SPROUT.grow, grow = Math.min(1, k * 2.5), shake = k > 0.75 ? Math.sin(worldTime * 50) * 0.12 * (k - 0.75) * 4 : 0;
+        const sc = (0.5 + 0.7 * grow) * (k > 0.75 ? 1 + 0.25 * (k - 0.75) * 4 : 1);
+        drawImageAt(ctx, base, img, m.pos.x, m.pos.y - m.imageHeight * 0.42, s.tilt + shake, sc, B.x0, B.y0, B.w, B.h);
+    }
+    ctx.setTransform(base);
+}
+// 豆莢爆開：兩半豆莢殼往兩邊翻飛、幾顆米白種籽散開、一圈淡綠的爆光
+class SproutPopEffect extends TimedEffect {
+    constructor(at) {
+        super({ x: at.x, y: at.y - 14 }, SPROUT.pop);
+        spawnParticles(at.x, at.y - 14, SPROUT.seed, 6, 80, 0.4, 2);
+        spawnParticles(at.x, at.y - 14, SPROUT.leaf, 5, 60, 0.5, 2.5);
+    }
+    draw(ctx) {
+        const S = SPROUT, k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
+        for (const side of [-1, 1]) {
+            ctx.save(); ctx.translate(x + side * 14 * k, y - 6 * k + 18 * k * k); ctx.rotate(side * (0.4 + 3 * k));
+            ctx.fillStyle = S.pod;
+            ctx.beginPath(); ctx.moveTo(0, 5); ctx.bezierCurveTo(side * 5, 3, side * 5, -4, 0, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+        ctx.strokeStyle = S.leaf; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, 6 + 18 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+
+// ---------- 傳說「風滾草」：一團荊棘滾過戰場 ----------
+function updateTumbles(dt, d, p) {
+    const T = TUMBLE;
+    if ((d.tumbleT -= dt) <= 0) {
+        const m = monsterGrid.nearest(p.pos, T.dist);
+        if (!m) d.tumbleT = 0.5;
+        else {
+            d.tumbleT = T.every;
+            const dir = normalizeVector({ x: m.pos.x - p.pos.x, y: m.pos.y - p.pos.y });
+            d.tumbles.push({ x: p.pos.x - dir.x * 10, y: p.pos.y - dir.y * 10, dx: dir.x, dy: dir.y, left: T.dist, hit: new Set(), rot: 0, t: 0, out: 0 });
+        }
+    }
+    const dmg = seedDamage() * T.mult, S = DRUID.seed;
+    for (let i = d.tumbles.length - 1; i >= 0; i--) {
+        const w = d.tumbles[i];
+        w.t += dt;
+        if (w.left <= 0) { if ((w.out += dt) >= T.fade) d.tumbles.splice(i, 1); continue; }
+        const step = Math.min(w.left, T.speed * dt);
+        w.x += w.dx * step; w.y += w.dy * step; w.left -= step;
+        w.rot += (w.dx < 0 ? -1 : 1) * T.spin * dt;
+        monsterGrid.forEachTouching(w, T.radius, m => {
+            if (!m.isAlive || w.hit.has(m)) return;
+            w.hit.add(m);
+            m.takeDamage(dmg);
+            if (!m.isAlive || m instanceof BossMonster) return;
+            m.applySlow(S.root, T.root); m.rootedUntil = worldTime + T.root;
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, BRAMBLE_THORN, 3, 50, 0.3, 2);
+        });
+        if (inView(w) && (frameNo + i) % 3 === 0) spawnParticles(w.x - w.dx * T.radius, w.y + T.radius * 0.6, T.dust, 1, 30, 0.4, 3);
+    }
+}
+// 風滾草：一團乾枯的荊棘糾成一顆球（褐色枯枝、幾根綠藤、米白尖刺、深色描邊），邊滾邊轉、一蹦一蹦，地上一片影子
+const TUMBLE_PX = 56, TUMBLE_RES = 2;
+const getTumbleSprite = spriteOnce(TUMBLE_PX * TUMBLE_RES, TUMBLE_PX * TUMBLE_RES, g => {
+    g.scale(TUMBLE_RES, TUMBLE_RES); g.translate(TUMBLE_PX / 2, TUMBLE_PX / 2);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const R = TUMBLE.radius, loops = [];
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; loops.push([a, R * (0.55 + 0.4 * ((i * 7) % 5) / 4)]); }
+    g.fillStyle = 'rgba(93, 64, 55, 0.55)'; g.beginPath(); g.arc(0, 0, R * 0.85, 0, Math.PI * 2); g.fill();
+    for (const [col, lw] of [[SHAPE_OUTLINE, 4], ['#8D6E63', 2.2]]) {
+        g.strokeStyle = col; g.lineWidth = lw;
+        for (const [a, r] of loops) { g.beginPath(); g.ellipse(Math.cos(a) * r * 0.2, Math.sin(a) * r * 0.2, r, r * 0.45, a, 0, Math.PI * 2); g.stroke(); }
+    }
+    for (const [col, lw] of [[SHAPE_OUTLINE, 3.4], [BRAMBLE_VINE, 1.8]]) {
+        g.strokeStyle = col; g.lineWidth = lw;
+        for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; g.beginPath(); g.arc(0, 0, R * (0.5 + i * 0.15), a, a + 2.2); g.stroke(); }
+    }
+    g.fillStyle = BRAMBLE_THORN; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2 + 0.2, r = R * 0.92, c = Math.cos(a), n = Math.sin(a);
+        g.beginPath(); g.moveTo(c * r - n * 2, n * r + c * 2); g.lineTo(c * (r + 6), n * (r + 6)); g.lineTo(c * r + n * 2, n * r - c * 2); g.closePath(); g.fill(); g.stroke();
+    }
+    g.fillStyle = 'rgba(255, 255, 255, 0.25)'; g.beginPath(); g.ellipse(-R * 0.35, -R * 0.4, R * 0.3, R * 0.16, -0.5, 0, Math.PI * 2); g.fill();
+});
+function drawTumbles(ctx, tumbles) {
+    const T = TUMBLE, img = getTumbleSprite(), base = ctx.getTransform(), h = TUMBLE_PX / 2;
+    for (const w of tumbles) {
+        if (!inView(w)) continue;
+        const hop = Math.abs(Math.sin(w.t * T.hopRate)) * T.hop;
+        ctx.globalAlpha = 1 - w.out / T.fade;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.beginPath(); ctx.ellipse(w.x, w.y + T.radius * 0.8, T.radius * (1 - hop / 30), T.radius * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+        drawImageAt(ctx, base, img, w.x, w.y - hop, w.rot, 1, -h, -h, TUMBLE_PX, TUMBLE_PX);
+        ctx.setTransform(base);
+    }
+    ctx.globalAlpha = 1;
 }
 
 // ---------- 傳說「狼母」：成狼生小狼 ----------
@@ -2325,6 +2816,7 @@ class Beast extends SummonUnit {
                 if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, WOLF_POUNCE_COLOR, 6, 80, 0.3, 2);
             }
             if (bl('wolfMark') && t.preyUntil > worldTime) dmg *= 1 + blessVal('wolfMark');
+            if (this.huntBite) dmg *= PACK_HUNT.mult;
             if (bl('thornWolves')) thornSnare(t);
         }
         this.lastTarget = t;
@@ -2358,6 +2850,7 @@ class Beast extends SummonUnit {
             if (inView(t.pos)) gameState.visualEffects.push(new BearSwipeEffect(t.pos, this.facingDirection));
         }
         if (type === 'Bear' && bl('bearBees') && (this.beeN = (this.beeN || 0) + 1) % BEAR_BEES.every === 0) releaseBees(t, dmg * BEAR_BEES.share);
+        if (type === 'Bear' && bl('ursaMajor') && ++druidState().ursaN % URSA.hits === 0) castUrsa(this, t);
         if (type === 'Bear' && bl('bearBoulder') && (this.rockN = (this.rockN || 0) + 1) % BEAR_BOULDER.every === 0) {
             const from = { x: this.pos.x, y: this.pos.y - this.imageHeight * BOULDER_FX.lift };
             pickFar(this.pos, BEAR_BOULDER.reach, BEAR_BOULDER.min, boulderCount(), t).forEach((m, i) => gameState.visualEffects.push(new BoulderEffect(from, m.pos, dmg * BEAR_BOULDER.mult, i * BEAR_BOULDER.stagger)));
@@ -2365,7 +2858,7 @@ class Beast extends SummonUnit {
         if (festivalStrength('beltane') > 0 && Math.random() < 0.3) spawnParticles(t.pos.x, t.pos.y, '#FF7043', 3, 40, 0.35, 2);
         const fx = getVisualEffectFromPool(SlashEffect);
         if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
-        this.attackCooldown = 1 / this.attackSpeed;
+        this.attackCooldown = 1 / this.attackSpeed / (type === 'Wolf' && druidState().howlUntil > worldTime ? MOURN_HOWL.rate : 1);
         // 傳說「震地」：熊定時震一下，把身邊的怪震飛（首領只推一點）
         if (type === 'Bear' && bl('bearQuake')) {
             this.slamT -= 1 / this.attackSpeed;
@@ -2412,6 +2905,7 @@ class Beast extends SummonUnit {
         }
         this.isAlive = false;
         if (!this.pup) gameState.units[this.config.type].count--;
+        if (this.config.type === 'Wolf' && bl('mournHowl')) mournHowl(this);
         if (this.config.type === 'Bear' && bl('whiteBull') && druidState().boostWave !== gameState.currentWave) {
             druidState().boostWave = gameState.currentWave;
             spawnFloatText(this.pos.x, this.pos.y - 24, '白牛獻祭', '#FFF8E1', 14, 1.4, 'whiteBull');
