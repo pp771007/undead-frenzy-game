@@ -157,11 +157,14 @@ const SPLIT_DART = { split: 2, mult: 0.7, range: 160 };
 // 鏈子幾乎永遠是鬆的（量過：三張抖鏈整個第 2 大波一次都沒抖），「越長越痛」變成玩家管不到的條件
 // 拉得比鏈長遠：小怪被拖著走（主角的位置只有玩家能動，動的是怪）；首領釘不住也拖不動，超過鏈長 snap 倍就拉斷收回
 // damage 的份量：拉直的鏈子掃過去，第 1 大波的小怪兩下倒；之後靠多幾條鏈、抖鏈、收鐮跟上怪的血量
+// cooldown 從丟出去那一刻算，勾著的時候不再丟：前期的小怪勾住半秒內就被割死，冷卻 4 秒時收回來要空等三秒多，
+// 前兩大波只有 5～20% 的時間勾著（_scratch hook-probe，rg7a 種子；輸得最早的幾局 0～9%），整派的傷害都靠勾著、拉直。
+// 後期勾的是大怪、首領，一勾很久，冷卻幾乎不影響（第 4、5 大波 75～85% 勾著）
 // 鐵鏈：一節節橢圓環，平放的和側立的輪流（側立的畫成一條短粗線），沿著一條往下垂的弧線排；sag 是垂多深。
 // 鏈環沿著鏈子轉，垂直鏈子那一邊的半寬 = ry＋描邊 outline 的一半；側立的那節線寬 side
 const LINK = { gap: 9, rx: 5, ry: 2.8, outline: 3.6, side: 4.5 };
 // width：鏈子的半寬，從鏈環算（拉直時的光也畫這麼寬），碰到鏈子的怪挨掃
-const KUSARI = { cooldown: 4, reach: 240, length: 220, tick: 0.25, damage: 10, hookMult: 1.5, width: LINK.ry + LINK.outline / 2, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
+const KUSARI = { cooldown: 1.5, reach: 240, length: 220, tick: 0.25, damage: 10, hookMult: 1.5, width: LINK.ry + LINK.outline / 2, snap: 1.6, flySpeed: 700, returnSpeed: 800, minPull: 0.15 };
 // 奪命鐮（傳說）：甩出鐮刀時先繞刺客轉一整圈（time 秒），圈裡的怪各挨一刀 mult 倍
 const REAPER = { time: 0.35, mult: 3 };
 // 抖鏈：鐵鏈拉到 taut 成以上時每 every 秒抖一下，一道波從手上沿著鏈子衝到鐮刀（speed），碰到鏈子的怪挨 per 倍（每張多 per 倍，
