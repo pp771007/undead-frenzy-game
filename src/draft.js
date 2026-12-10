@@ -1,4 +1,4 @@
-// 三選一：什麼時候抽、抽哪些（流派權重、稀有度、放逐）、抽卡畫面與選了之後
+// 三選一：什麼時候抽、抽哪些（稀有度、放逐）、抽卡畫面與選了之後
 import { iconHtml } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState } from './state.js';
@@ -9,7 +9,7 @@ import { saveGameState } from './runlog.js';
 import { showScreen } from './screens.js';
 import { updateUI } from './hud.js';
 import { UNIT_TYPES, classDef, runClass } from './classes.js';
-import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, blessTotalText, hasUlt, isClassSchool, noSchoolLearned, refreshRareTiers, schoolLearned, schoolSkillPending, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
+import { ARMY_SCHOOL, BLESSINGS, DUO_SCHOOL, SCHOOLS, UNIT_SCHOOL, bl, blessIcon, blessTotalText, hasUlt, isClassSchool, noSchoolLearned, refreshRareTiers, schoolLearned, schoolSkillPending, skillId, syncUnitLevels, unitCardId, unitGainText, unitOfSchool, unitStacks } from './blessings.js';
 import { metaVal, stats, upgradeLv } from './meta.js';
 import { uiElements } from './camera.js';
 import { BOOST_MAX_UNITS, BOOST_RIPPLE_SPEED, BoostEffect } from './effects.js';
@@ -41,9 +41,11 @@ function blessingInClass(id) {
     if (BLESSINGS[id].only && BLESSINGS[id].only !== runClass()) return false;
     if (lockedByMeta(id)) return false;
     if (s === UNIT_SCHOOL) return !classDef().cardGrowth && classDef().cards.includes(BLESSINGS[id].unitCard);
-    if (unitSchoolLocked(s)) return false;
+    // 傳說不看下面兩條：那一派還沒學的話，拿了連入門卡一起學會（見 legendBringsIn）
+    const legend = !!BLESSINGS[id].legendary;
+    if (unitSchoolLocked(s) && !legend) return false;
     // 有招式的流派：招式卡拿了才出這一派其他的卡（拿到「血沼」卻還沒有血爆等於空卡）
-    if (!BLESSINGS[id].skill && schoolSkillPending(s)) return false;
+    if (!BLESSINGS[id].skill && !legend && schoolSkillPending(s)) return false;
     if (BLESSINGS[id].needsSummon && !classCanSummon()) return false;
     // needsUlt：只對招式有用的卡（化身時間…），學會之前抽到等於空卡
     if (BLESSINGS[id].needsUlt && !hasUlt()) return false;
@@ -57,6 +59,17 @@ function unitSchoolLocked(s) {
     if (classDef().cardGrowth) return false;
     const type = classDef().cards.find(t => UNIT_TYPES[t].school === s);
     return !!type && bl(unitCardId(type)) === 0;
+}
+// 首領一定是傳說三選一，不做保底、不動機率（docs/core-design.md 第 16 條），所以傳說不因為「那一派還沒學」就不出：
+// 那一派還沒學的話，拿了連那一派的入門卡一起學會（有招式的流派是招式卡，帶兵職業的兵種流派是召喚卡），卡上多一行寫出來。
+// 不這樣做的話，只走一派的人首領能選的傳說只剩那一派的一兩張：精靈只走森林之友，第一隻首領 2 張、第三隻起 0 張，三選一湊不滿
+export function legendBringsIn(id) {
+    const B = BLESSINGS[id], s = B.school;
+    if (!B.legendary || !isClassSchool(s)) return [];
+    const out = [];
+    if (unitSchoolLocked(s)) out.push(unitCardId(classDef().cards.find(t => UNIT_TYPES[t].school === s)));
+    if (schoolSkillPending(s)) out.push(skillId(s));
+    return out;
 }
 // 職業專精裡有「解鎖」這張卡的項目、而且還沒買
 function lockedByMeta(id) {
@@ -145,7 +158,8 @@ export function renderDraftCards() {
         const tier = blessingTier(id);
         card.className = `draft-card panel${tier === 'common' ? '' : ` tier-${tier}`}`;
         const tierTag = tier === 'common' ? '' : `<span class="card-tier">${TIER_LABELS[tier]}</span>`;
-        card.innerHTML = `${tierTag}${schoolChipHtml(id)}${iconHtml(blessIcon(id), 'icon card-icon')}<span class="draft-name">${b.name}</span>${levelHtml(bl(id), b.max, true)}<span class="draft-desc">${b.desc(b)}${unitGainText(id) ? `<span class="unit-gain">${unitGainText(id)}</span>` : ''}</span>`;
+        const gains = [...legendBringsIn(id).map(x => `連同學會「${BLESSINGS[x].name}」`), unitGainText(id)].filter(Boolean);
+        card.innerHTML = `${tierTag}${schoolChipHtml(id)}${iconHtml(blessIcon(id), 'icon card-icon')}<span class="draft-name">${b.name}</span>${levelHtml(bl(id), b.max, true)}<span class="draft-desc">${b.desc(b)}${gains.map(g => `<span class="unit-gain">${g}</span>`).join('')}</span>`;
         // 用 pointerup 不用 click：另一隻手指還按著搖桿時瀏覽器不會合成 click。
         // 不用 pointerdown，是因為祝福選了收不回來，按下去還能滑開反悔
         // 觸控的 pointerup 一定回到按下的那張卡（隱式捕捉），所以要自己看放開時手指還在不在卡上
@@ -186,10 +200,12 @@ export function rerollDraft() {
 // 放逐：這張整局不再出現，原位換一張同稀有度的新卡
 export function pickBlessing(id) {
     if (!gameState.pendingDraft || !gameState.pendingDraft.options.includes(id)) return;
-    gameState.blessings[id] = bl(id) + 1;
+    for (const x of [...legendBringsIn(id), id]) {
+        gameState.blessings[x] = bl(x) + 1;
+        // 新學會的兵種：下一格就生第一隻，不用等一整個間隔
+        if (BLESSINGS[x].unitCard && bl(x) === 1) gameState.summonTimers[BLESSINGS[x].unitCard] = Infinity;
+    }
     gameState.run.picks++;
-    // 新學會的兵種：下一格就生第一隻，不用等一整個間隔
-    if (BLESSINGS[id].unitCard && bl(id) === 1) gameState.summonTimers[BLESSINGS[id].unitCard] = Infinity;
     const learned = classDef().cardGrowth && unitOfSchool(BLESSINGS[id].school);
     if (learned && unitStacks(learned) === 1) gameState.summonTimers[learned] = Infinity;
     // 有些祝福讓兵種跟著主角升得更快（戰士的軍餉）：拿到當下就補上該有的等級
