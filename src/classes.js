@@ -52,6 +52,7 @@ export const UNIT_TYPES = {
 //   saveExtra()／loadExtra(data)：存檔時多存、讀檔重建召喚物後還原的東西
 //   onRunStart()：開新局（不是讀檔）時跑一次，例如開局就帶的兵
 //   blockBolt(bolt)：射向主角的血彈飛行途中每格問一次，回傳 true 就被擋下（戰士的盾兵）
+//   boltSlow(bolt)：血彈這一格的速度倍率（精靈的月紗：飛進月光圈的子彈變慢）
 //   onUpgrade(type)：兵種升一級之後（跟著主角等級、或寶棺開出來的）
 //   onWaveStart()／onWaveEnd()：每一波開始時、清完時
 //   onBossKill(boss)：打倒首領時；onRelic(relic)：遺跡讀條完成時，回傳 true 就取代預設效果
