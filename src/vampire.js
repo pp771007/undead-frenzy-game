@@ -24,7 +24,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, SWARM_REFILL, UNIT_TYPES, getMoveVector, getProjectileFromPool, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, secText, stepUp, summonCap, timesText, unitStacks } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolLearned, secText, stepUp, summonCap, timesText, unitStacks } from './blessings.js';
 // 卡面不寫小數：饗宴（每隻回 0.4%）寫成「每打倒 KIN_FEAST_TEXT_KILLS 隻回幾 %」，長夜（每隻晚 0.15 秒）寫成「每打倒 LONG_NIGHT_TEXT_KILLS 隻晚幾秒」
 const KIN_FEAST_TEXT_KILLS = 5;
 const LONG_NIGHT_TEXT_KILLS = 20;
@@ -246,15 +246,20 @@ const MOON_FALL = { radius: 170, mult: 60, fall: 0.55, after: 0.6, drop: 300, si
 // 外觀：身後每 ghostGap 秒留一個夜紫的殘影（留 ghostLife 秒），被劃到的怪身上一道爪痕
 const NIGHT_WALK = { reach: 36, gap: 0.5, mult: 1, minMove: 0.5, ghostGap: 0.07, ghostLife: 0.32, tint: '#4527A0', strength: 0.7, cut: 0.26 };
 
-// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS，一段稀有（blessings.js 從 rareFx 產生），兩張傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS / SCHOOL_RARES / SCHOOL_LEGENDS。圖示名稱 = 祝福 id（icons.js） ----------
 // 血魔法＝站在怪堆裡掉血換傷害；眷屬＝這局遇到什麼怪就帶什麼兵；蝠群＝一大群吸血的小兵；月夜＝等天黑、天黑就是你的
 Object.assign(SCHOOLS, {
-    bloodmagic: { name: '血魔法', icon: 'bloodmagic', color: '#B388FF', rareFx: [{ name: '血崩', desc: '血爆炸死的怪原地再炸開一圈，一圈接一圈' }] },
-    kin: { name: '眷屬', icon: 'kin', color: '#CE93D8', rareFx: [{ name: '血親', desc: '精英怪也能轉化，而且保留精英的強度' }] },
-    bats: { name: '蝠群', img: 'blood_bat.webp', color: '#9575CD', rareFx: [{ name: '夜幕', desc: '蝙蝠擋下射向你的飛彈' }] },
-    night: { name: '月夜', icon: 'moon', color: '#B39DDB', rareFx: [{ name: '永生', desc: '每局可以從棺木復活一次' }] },
+    bloodmagic: { name: '血魔法', icon: 'bloodmagic', color: '#B388FF' },
+    kin: { name: '眷屬', icon: 'kin', color: '#CE93D8' },
+    bats: { name: '蝠群', img: 'blood_bat.webp', color: '#9575CD' },
+    night: { name: '月夜', icon: 'moon', color: '#B39DDB' },
 });
 Object.assign(BLESSINGS, {
+    // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    bloodCascade: { school: 'bloodmagic', name: '血崩', rare: true, max: 1, achvIcon: 'vampire_res_bloodmagic', desc: () => '血爆炸死的怪原地再炸開一圈，一圈接一圈' },
+    bloodKin: { school: 'kin', name: '血親', rare: true, max: 1, achvIcon: 'vampire_res_kin', desc: () => '精英怪也能轉化，而且保留精英的強度' },
+    nightVeil: { school: 'bats', name: '夜幕', rare: true, max: 1, achvIcon: 'vampire_res_bats', desc: () => '蝙蝠擋下射向你的飛彈' },
+    undying: { school: 'night', name: '永生', rare: true, max: 1, achvIcon: 'vampire_res_night', desc: () => '每局可以從棺木復活一次' },
     bmMark: { school: 'bloodmagic', name: '血印', max: 6, per: 0.5, desc: () => bl('bmMark') ? '血印炸得更痛' : '血爆打中的怪留下血印，被飛刃打中時炸開',
         totalDesc: () => '血爆打中的怪留下血印，被飛刃打中時炸開' },
     bmLeech: { school: 'bloodmagic', name: '回流', max: 6, per: 0.05, desc: b => `血爆傷害的 ${pct(b.per)} 回到你身上` },
@@ -428,7 +433,7 @@ CLASSES.vampire = {
     // 永生：每局一次，從棺木裡站起來
     preventDeath: () => {
         const v = vampState(), p = gameState.player;
-        if (rareLv('night') < 1 || v.reborn) return false;
+        if (!bl('undying') || v.reborn) return false;
         v.reborn = true;
         gameState.run.flags.vampReborn = true;
         p.currentHealth = Math.round(p.maxHealth * RES_REBORN_HP);
@@ -438,7 +443,7 @@ CLASSES.vampire = {
         return true;
     },
     blockBolt: (b) => {
-        if (rareLv('bats') < 1) return false;
+        if (!bl('nightVeil')) return false;
         let blocker = null;
         const rSq = RES_NIGHTVEIL_RADIUS * RES_NIGHTVEIL_RADIUS;
         summonGrid.forEachInRadius(b.pos, RES_NIGHTVEIL_RADIUS, s => { if (!blocker && s.isAlive && s instanceof BloodBat && distanceSq(s.pos, b.pos) <= rSq) blocker = s; });
@@ -1037,7 +1042,7 @@ function burstAt(center, radius, dmg) {
             if (leech) healHero(dmg * leech);
             if (m.isAlive && bl('bmMark')) { m.bloodMarkUntil = worldTime + BLOOD_MARK.time; m.bloodMarkDmg = dmg * blessVal('bmMark'); }
             if (m.isAlive && bl('bmDebt')) { if (!(m.bloodDebtUntil > worldTime)) vampState().debtors.push(m); m.bloodDebtUntil = worldTime + BLOOD_DEBT.time; }
-            if (!m.isAlive && rareLv('bloodmagic') >= 1) burstAt(m.pos, burstRadius() * BURST_CHAIN.radius, dmg * BURST_CHAIN.mult);
+            if (!m.isAlive && bl('bloodCascade')) burstAt(m.pos, burstRadius() * BURST_CHAIN.radius, dmg * BURST_CHAIN.mult);
         });
     });
     gameState.visualEffects.push(new BloodBurstEffect(c, radius));
@@ -1437,7 +1442,7 @@ function useBloodMoon() {
 function convertOnKill(m) {
     if (m instanceof BossMonster) { if (bl('dracula')) { raiseThrall(m, gameState.units.Thrall.level, true); return true; } return false; }
     // 竊賊不會打人，轉成眷屬只是白佔一個名額
-    if (m instanceof ThiefMonster || gameState.units.Thrall.count >= thrallCap() || (m.isElite && rareLv('kin') < 1)) return false;
+    if (m instanceof ThiefMonster || gameState.units.Thrall.count >= thrallCap() || (m.isElite && !bl('bloodKin'))) return false;
     // 雙流派「狼群初擁」：入夜時親手打倒的一定轉化
     if (bl('wolfEmbrace') && vampState().night && m.heroBlowAt === worldTime) {
         raiseThrall(m, gameState.units.Thrall.level);
@@ -1449,10 +1454,10 @@ function convertOnKill(m) {
 }
 // 血疫：眷屬打倒、又沒轉成正式眷屬的怪站起來當臨時眷屬（不佔上限、不算在兵數裡）
 function plagueRise(m) {
-    if (!bl('kinPlague') || !m.lastThrall || m instanceof BossMonster || m instanceof ThiefMonster || (m.isElite && rareLv('kin') < 1)) return;
+    if (!bl('kinPlague') || !m.lastThrall || m instanceof BossMonster || m instanceof ThiefMonster || (m.isElite && !bl('bloodKin'))) return;
     const t = new Thrall(m.pos.x, m.pos.y, gameState.units.Thrall.level, gameState.player);
     t.plagueUntil = worldTime + kinPlagueTime();
-    t.setSource(configKeyOf(m.config), m.isElite && rareLv('kin') >= 2, false);
+    t.setSource(configKeyOf(m.config), m.isElite && bl('bloodKin'), false);
     t.currentHealth = t.maxHealth;
     gameState.summons.push(t);
     if (inView(m.pos)) { gameState.visualEffects.push(new ThrallRiseEffect(m.pos)); spawnParticles(m.pos.x, m.pos.y, KIN_PLAGUE.mist, 8, 60, 0.5, 3); }
@@ -1463,14 +1468,14 @@ function convertTarget() {
     let best = null, bd = VAMPIRE.convertRange * VAMPIRE.convertRange;
     for (const m of gameState.monsters) {
         // 竊賊被轉化就憑空消失、大把經驗跟著沒了
-        if (!m.isAlive || m instanceof BossMonster || m instanceof ThiefMonster || m.stealthed || (m.isElite && rareLv('kin') < 2)) continue;
+        if (!m.isAlive || m instanceof BossMonster || m instanceof ThiefMonster || m.stealthed || (m.isElite && !bl('bloodKin'))) continue;
         const d = distanceSq(m.pos, p.pos);
         if (d < bd) { bd = d; best = m; }
     }
     return best;
 }
 function raiseThrall(m, level, boss = false) {
-    const s = spawnThrall(m.pos.x, m.pos.y, configKeyOf(m.config), level, m.isElite && rareLv('kin') >= 2, boss);
+    const s = spawnThrall(m.pos.x, m.pos.y, configKeyOf(m.config), level, m.isElite && bl('bloodKin'), boss);
     spawnParticles(m.pos.x, m.pos.y, '#CE93D8', 14, 80, 0.6, 3);
     if (boss) spawnFloatText(m.pos.x, m.pos.y - 30, `${m.config.name}向你下跪`, '#E1BEE7', 16, 1.8, 'dracula');
     return s;

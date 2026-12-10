@@ -19,7 +19,7 @@ import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { RELIC_RADIUS, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, secText, stepUp } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolLearned, secText, stepUp } from './blessings.js';
 // 卡面不寫小數：步步生蓮（每朵回 0.1%）寫成「每 LOTUS_TEXT_COUNT 朵回幾 %」，聚氣（每縷 0.15 秒）寫成「每 QI_GATHER_TEXT_COUNT 縷蓄幾秒」
 const LOTUS_TEXT_COUNT = 10;
 const QI_GATHER_TEXT_COUNT = 10;
@@ -223,16 +223,21 @@ const DENSE_CANDIDATES = 12;
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
-    external: { name: '外功', icon: 'external', color: '#FFB74D', rareFx: [{ name: '勢如破竹', desc: '打飛的怪撞到別的怪不會停下，把牠們一起捲著往前飛' }] },
-    hardstyle: { name: '硬功', icon: 'hardstyle', color: '#BCAAA4', rareFx: [{ name: '鐵布衫', desc: '被打中也不會斷連擊' }] },
-    lightfoot: { name: '輕功', icon: 'lightfoot', color: '#C5E1A5', rareFx: [{ name: '踏雪無痕', desc: '你每出一拳，每個殘影也跟著出一拳' }] },
-    qigong: { name: '氣功', icon: 'qigong', color: '#80DEEA', rareFx: [{ name: '氣旋', desc: '蓄氣時身邊捲起氣旋，靠近的怪被彈開、受傷' }] },
+    external: { name: '外功', icon: 'external', color: '#FFB74D' },
+    hardstyle: { name: '硬功', icon: 'hardstyle', color: '#BCAAA4' },
+    lightfoot: { name: '輕功', icon: 'lightfoot', color: '#C5E1A5' },
+    qigong: { name: '氣功', icon: 'qigong', color: '#80DEEA' },
 });
 // 身法（輕功）：一直走、走滿 time 秒時殘影傷害 ×(1 + bonus)；一停下來每秒掉 decay 秒的量，很快就散掉
 const FLOW = { time: 3, bonus: 1, decay: 4 };
 // 風痕：身後幾道速度線，高度分在身體不同位置（imageHeight 的比例），走越久越長
 const FLOW_STREAKS = [-0.22, 0.02, 0.26], FLOW_LEN = 56, FLOW_WIDTH = 3.2, FLOW_SAMPLES = 8, FLOW_COLOR = '#F1F8E9', FLOW_EDGE = '#33691E';
 Object.assign(BLESSINGS, {
+    // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    unstoppable: { school: 'external', name: '勢如破竹', rare: true, max: 1, achvIcon: 'monk_res_external', desc: () => '打飛的怪撞到別的怪不會停下，把牠們一起捲著往前飛' },
+    ironShirt: { school: 'hardstyle', name: '鐵布衫', rare: true, max: 1, achvIcon: 'monk_res_hardstyle', desc: () => '被打中也不會斷連擊' },
+    snowStep: { school: 'lightfoot', name: '踏雪無痕', rare: true, max: 1, achvIcon: 'monk_res_lightfoot', desc: () => '你每出一拳，每個殘影也跟著出一拳' },
+    qiCyclone: { school: 'qigong', name: '氣旋', rare: true, max: 1, achvIcon: 'monk_res_qigong', desc: () => '蓄氣時身邊捲起氣旋，靠近的怪被彈開、受傷' },
     // ---- 外功：找角度，把怪往怪堆裡打 ----
     heavyFist: { school: 'external', name: '崩拳', max: 7, per: HEAVY_FIST.radiusPer, desc: () => bl('heavyFist') ? '拳影震開的範圍再大一圈，拳影變大' : '拳影打中時震開一圈，圈裡的怪再挨一下',
         totalDesc: () => '拳影打中時震開一圈，圈裡的怪再挨一下' },
@@ -388,7 +393,7 @@ CLASSES.monk = {
         k.waveHit = true;
         k.zenT = 0; k.stillT = 0;
         if (bl('bronzeMen')) bronzeHit(k, p);
-        if (rareLv('hardstyle') >= 1) { if (k.combo >= 10) ironSkinHold(p); }
+        if (bl('ironShirt')) { if (k.combo >= 10) ironSkinHold(p); }
         else {
             if (bl('vajraWrath') && k.combo >= VAJRA_MIN_COMBO) vajraBlast(k.combo);
             else if (k.combo >= 20) spawnFloatText(p.pos.x, p.pos.y - 40, '斷', '#90A4AE', 14, 0.7);
@@ -870,7 +875,7 @@ function monkPunch(p, dt) {
     for (const t of targets) throwFist(p.pos, t, dmg, 'hero', fistScale());
     if (bl('dragonFist') && k.punches % DRAGON.every === 0) releaseDragon(p, targets[0]);
     // 踏雪無痕：每個殘影跟著出一拳
-    if (rareLv('lightfoot') >= 1) for (const im of k.images) imagePunch(im);
+    if (bl('snowStep')) for (const im of k.images) imagePunch(im);
     Sfx.play('hit');
 }
 // 離 pos 最近的 n 隻（range 內、看得到的）
@@ -977,7 +982,7 @@ function updateFlying(dt) {
             addShake(1.5);
             if (!o.isAlive) return;
             // 勢如破竹：一起捲著飛（同一團、同樣的速度）
-            if (rareLv('external') >= 1) launchMonster(o, ux, uy, sp, f.impact, f.group);
+            if (bl('unstoppable')) launchMonster(o, ux, uy, sp, f.impact, f.group);
         });
     }
 }
@@ -1416,7 +1421,7 @@ function updateCharge(dt, p, moving) {
         if (k.chargeT < CHARGE.delay) return;
         k.charge = Math.min(chargeMax(), k.charge + dt + k.qiBank);
         k.qiBank = 0;
-        if (rareLv('qigong') >= 1) qiSwirl(dt, p);
+        if (bl('qiCyclone')) qiSwirl(dt, p);
         if (bl('oneFinger')) oneFinger(dt, p, k);
         return;
     }
@@ -2293,7 +2298,7 @@ function drawMonkUnder(ctx, p) {
     if (k.diamondT > 0) drawDiamondHalo(ctx, x, y);
     if (k.charge > 0) drawCharge(ctx, k, x, y, feet);
     if (k.zenT > 0) drawZenLotus(ctx, k, x, feet);
-    if (k.charge > 0 && rareLv('qigong') >= 1) drawQiSwirl(ctx, x, y);
+    if (k.charge > 0 && bl('qiCyclone')) drawQiSwirl(ctx, x, y);
     if (bl('bulldoze') && k.moving) drawBullWall(ctx, k, p);
     if (k.flowT > 0) drawFlowStreaks(ctx, k, p);
     if (bl('reedCross') && k.flowT >= FLOW.time && k.moving) drawReed(ctx, k, x, feet);

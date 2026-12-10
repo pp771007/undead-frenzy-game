@@ -22,7 +22,7 @@ import { onSummonDeath } from './corpse.js';
 import { WORLD_FX_RING_EASE, addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, getMoveVector, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, secText, stepUp } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolLearned, secText, stepUp } from './blessings.js';
 import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { SlashEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -112,14 +112,14 @@ const HAWK_DIVE = { time: 0.5, per: 0.15 };
 const FEATHER = { count: 2, per: 1, reach: 160, share: 0.5, speed: 420, turn: 9, spread: 0.9, life: 0.9, size: 24, hit: 10 };
 function featherCount() { return FEATHER.count + Math.max(0, bl('hawkFeather') - 1) * FEATHER.per; }
 
-// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS，一段稀有（blessings.js 從 rareFx 產生），傳說。圖示名稱 = 祝福 id（icons.js） ----------
+// ---------- 四個流派：每派幾種、幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS / SCHOOL_RARES / SCHOOL_LEGENDS。圖示名稱 = 祝福 id（icons.js） ----------
 // 每派綁一種走法，成長只在照那派走法時生效（見 docs/characters.md 第 7 節）：
 // 風行＝一直跑（只有跑著射的青箭會長）；陷阱＝停一下、再跑開（每停下來一次佈一次）；月光＝帶著月光圈慢慢走（圈以你一半的走速跟在後面，跑太快就出圈、沒傷害）；森林之友＝靈狐、鷹、鹿群幫你打
 Object.assign(SCHOOLS, {
-    windrunner: { name: '風行', icon: 'windrunner', color: '#80DEEA', rareFx: [{ name: '穿雲箭', desc: '移動中射的箭穿透所有怪' }] },
-    trapper: { name: '陷阱', icon: 'trapper', color: '#FFCC80', rareFx: [{ name: '獵場', desc: '捕獸夾夾完，原地再補一個' }] },
-    moonlight: { name: '月光', icon: 'moonlight', color: '#E1F5FE', rareFx: [{ name: '雙月', desc: '地上多一圈月光' }] },
-    wildfriends: { name: '森林之友', img: 'spirit_fox.webp', color: '#FFE082', rareFx: [{ name: '靈狐之舞', desc: '夥伴每擊多打一次' }] },
+    windrunner: { name: '風行', icon: 'windrunner', color: '#80DEEA' },
+    trapper: { name: '陷阱', icon: 'trapper', color: '#FFCC80' },
+    moonlight: { name: '月光', icon: 'moonlight', color: '#E1F5FE' },
+    wildfriends: { name: '森林之友', img: 'spirit_fox.webp', color: '#FFE082' },
 });
 
 // ---- 風行 ----
@@ -267,6 +267,11 @@ const FOX_DART = { every: 4, reach: 120, reachPer: 30, hitW: 14, through: 50, ti
 function foxDartReach() { return FOX_DART.reach + FOX_DART.reachPer * Math.max(0, bl('foxDart') - 1); }
 
 Object.assign(BLESSINGS, {
+    // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    cloudPierce: { school: 'windrunner', name: '穿雲箭', rare: true, max: 1, achvIcon: 'elf_res_windrunner', desc: () => '移動中射的箭穿透所有怪' },
+    huntingGround: { school: 'trapper', name: '獵場', rare: true, max: 1, achvIcon: 'elf_res_trapper', desc: () => '捕獸夾夾完，原地再補一個' },
+    twinMoon: { school: 'moonlight', name: '雙月', rare: true, max: 1, achvIcon: 'elf_res_moonlight', desc: () => '地上多一圈月光' },
+    foxDance: { school: 'wildfriends', name: '靈狐之舞', rare: true, max: 1, achvIcon: 'elf_res_wildfriends', desc: () => '夥伴每擊多打一次' },
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
     windArrow: { school: 'windrunner', name: '疾風箭', max: 6, per: WIND_ARROW.burstPer, desc: () => bl('windArrow') ? '疾風箭炸開的範圍再大一圈' : `移動中每 ${WIND_ARROW.every} 支箭射出一支疾風箭，炸開風刃`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭射出一支疾風箭，炸開風刃` },
@@ -611,7 +616,7 @@ function fireArrow(x, y, target, run) {
     const dir = { x: dx / d, y: dy / d };
     const e = elfState();
     const wind = run && bl('windArrow') > 0 && ++e.windN % WIND_ARROW.every === 0;
-    const pierce = run && rareLv('windrunner') >= 1 ? Infinity : 0;
+    const pierce = run && bl('cloudPierce') ? Infinity : 0;
     const dmg = heroStrike(ELF.bow.damage);
     const a = new Arrow(x, y, dir, target, dmg, pierce, run, run && bl('thunderArrow') > 0, bl('windBow') && run, run && bl('noReturn') ? BLESSINGS.noReturn.per : 0);
     a.wind = wind;
@@ -866,7 +871,7 @@ function snapBear(t, m) {
         const next = nearestMonsters(t, CHAIN_TRAP_RADIUS, Infinity).find(o => o !== m && !isFlying(o));
         if (next) placeBear(next.pos.x, next.pos.y, 1, t, next).chained = true;
     }
-    if (rareLv('trapper') >= 1 && !t.regrown && t.scale >= 1) {
+    if (bl('huntingGround') && !t.regrown && t.scale >= 1) {
         const n = placeBear(t.x, t.y, t.scale);
         n.regrown = true; n.armT = BEAR_REARM;
     }
@@ -1073,7 +1078,7 @@ function updateNestBows(dt) {
 
 // ---------- 月光：地上的月光圈，站在圈裡才發威 ----------
 const MOON_SILVER = '#E1F5FE', MOON_RIM = '#B3E5FC', MOON_FULL = '#FFF8E1', STAR_GOLD = '#FFF59D', STAR_CORE = '#FFFDE7';
-function moonCount() { return 1 + (rareLv('moonlight') >= 1 ? 1 : 0); }
+function moonCount() { return 1 + (bl('twinMoon') ? 1 : 0); }
 export function moonR() { return MOON.radius * (elfState().fullLeft > 0 ? FULL_MOON.scale : 1); }
 function inMoon(pos) { const R = moonR(); return elfState().moons.some(o => distanceSq(o, pos) <= R * R); }
 // 兩圈月光（雙月）之間至少隔多遠（半徑的倍數），疊在一起看起來像一圈
@@ -2918,7 +2923,7 @@ class Companion extends SummonUnit {
     attackTarget() {
         const t = this.target;
         if (!t || !t.isAlive) return;
-        const hits = 1 + (rareLv('wildfriends') >= 1 ? 1 : 0);
+        const hits = 1 + (bl('foxDance') ? 1 : 0);
         for (let i = 0; i < hits && t.isAlive; i++) t.takeDamage(this.attack);
         this.healFromDamage(this.attack);
         if (this.kind === 'hawk') {

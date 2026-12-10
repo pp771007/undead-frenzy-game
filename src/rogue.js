@@ -23,7 +23,7 @@ import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, traceBlob } from './projectil
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, getMoveVector, getProjectileFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolCardStacks, schoolLearned, secText, timesText } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolCardStacks, schoolLearned, secText, timesText } from './blessings.js';
 // 飲刃的卡面寫成「每割倒 BLADE_DRINK_TEXT_KILLS 隻回幾 %」：每隻回 0.3% 是小數，卡面不寫小數
 const BLADE_DRINK_TEXT_KILLS = 10;
 import { classMeta, heroStrike, stats } from './meta.js';
@@ -208,10 +208,10 @@ const TARGET_PRIORITY = { WitchDoctor: 1, GravePriest: 1, Tombstone: 1, Assassin
 
 // ---------- 四個流派：四種走法 ----------
 Object.assign(SCHOOLS, {
-    venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581', rareFx: [{ name: '腐蝕', desc: `站在毒跡上的怪被腐蝕：受到你的傷害多 ${pct(CORRODE_TAKEN - 1)}` }] },
-    bladedance: { name: '刀舞', icon: 'bladedance', color: '#E0E0E0', rareFx: [{ name: '刀暴', desc: `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害${timesText(BLADE_STORM.mult)}` }] },
-    sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA', rareFx: [{ name: '暴雨梨花', desc: '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' }] },
-    kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5', rareFx: [{ name: '迴旋鐮', desc: '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' }] },
+    venomschool: { name: '劇毒', icon: 'venomschool', color: '#AED581' },
+    bladedance: { name: '刀舞', icon: 'bladedance', color: '#E0E0E0' },
+    sleevebow: { name: '袖箭', icon: 'sleevebow', color: '#80DEEA' },
+    kusarigama: { name: '鎖鐮', icon: 'kusarigama', color: '#B0BEC5' },
 });
 // 黏毒：中毒的怪腳被毒液黏住、走得慢（每跳一次毒補一次緩速，毒退了就不慢）；首領照 applySlow 的抗性減半。
 // 劇毒是繞著怪群走的派、沒有回血：輸的局是整局被近戰一口口磨掉（death-probe），怪追不上就少挨咬
@@ -257,6 +257,11 @@ const SHATTER = { every: 0.3, taut: 0.75, seek: 130, mult: 3, speed: 520 };
 // 每派幾種卡、上限合計幾張照 blessings.js 的 SCHOOL_KINDS / SCHOOL_SLOTS（開頁面時檢查）。
 // 疊多會壞的給 3 張（毒深跟局外的毒層上限相加、絆鏈緩速疊到怪走不動；刀幕擋子彈疊到首領的彈幕沒用；穿心疊太多只剩秒殺），核心傷害卡、數量型的補足
 Object.assign(BLESSINGS, {
+    // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    corrode: { school: 'venomschool', name: '腐蝕', rare: true, max: 1, achvIcon: 'rogue_res_venomschool', desc: () => `站在毒跡上的怪被腐蝕：受到你的傷害多 ${pct(CORRODE_TAKEN - 1)}` },
+    bladeTempest: { school: 'bladedance', name: '刀暴', rare: true, max: 1, achvIcon: 'rogue_res_bladedance', desc: () => `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害${timesText(BLADE_STORM.mult)}` },
+    pearRain: { school: 'sleevebow', name: '暴雨梨花', rare: true, max: 1, achvIcon: 'rogue_res_sleevebow', desc: () => '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' },
+    returnSickle: { school: 'kusarigama', name: '迴旋鐮', rare: true, max: 1, achvIcon: 'rogue_res_kusarigama', desc: () => '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' },
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
     venomKnife: { school: 'venomschool', name: '淬毒', max: 6, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
         totalDesc: () => `飛刀命中疊 ${bl('venomKnife')} 層毒` },
@@ -426,7 +431,7 @@ function knifeDamage() { return heroStrike(ROGUE.knife.damage); }
 function ambushMult() { return ROGUE.ambushMult; }
 function onTrail(m) { return m.onTrailUntil > worldTime; }
 // 刺客這邊的傷害打在怪身上前乘的：腐蝕（劇毒的稀有）
-function hitMult(m) { return rareLv('venomschool') >= 1 && onTrail(m) ? CORRODE_TAKEN : 1; }
+function hitMult(m) { return bl('corrode') && onTrail(m) ? CORRODE_TAKEN : 1; }
 function slipping() { return rogueState().slipT > 0; }
 // 正在追你的怪追丟 t 秒：頭上冒問號，轉去打 decoy（殘影）
 function loseChasers(t, decoy) {
@@ -950,7 +955,7 @@ function bladeDamage() { return BLADE.damage; }
 function scarCap() { return BLADE.scarCap + classMeta('scarStacks'); }
 function scarPer() { return BLADE.scarPer; }
 function bladeRadius(n) { return (BLADE.r0 + BLADE.grow * Math.sqrt(n)) * (1 + blessVal('bladeReach')); }
-function bladeStorm() { return rareLv('bladedance') >= 1 && rogueState().bladeN >= BLADE_STORM.at; }
+function bladeStorm() { return bl('bladeTempest') && rogueState().bladeN >= BLADE_STORM.at; }
 // 旋風的轉速：基本 spin、身邊每多一隻快 spinPer（看得出「被圍越多轉越兇」）；圈長大、縮小時跟過去而不是一格跳到
 const BLADE_SPIN = { base: 6, per: 0.5, ease: 6 };
 // 每一下最多畫幾道刀光（一圈幾十隻怪每隻都畫會蓋滿畫面）
@@ -1149,7 +1154,7 @@ const SLEEVE_COLOR = '#80DEEA';
 // 那一圈是扇形支數的 RAIN_RING_SHARE：一樣多支時配上追魂（袖箭轉彎追怪）一圈全部打中＝傷害翻倍，局外不點 12 局通關 2 局
 const RAIN_RING_SHARE = 0.75;
 function fireVolley(p, mv, r) {
-    const n = r.loaded, ring = rareLv('sleevebow') >= 1 && n >= sleeveCap();
+    const n = r.loaded, ring = bl('pearRain') && n >= sleeveCap();
     r.loaded = 0;
     shootVolley(p, mv, r, n, ring);
     if (bl('dartBox')) placeDartBox(p, r, n);
@@ -1492,7 +1497,7 @@ function chainWave(p, h, L) {
 }
 // 被勾的倒下：收回（迴旋鐮：直接甩向下一隻，不用等冷卻）
 function releaseHook(h, p) {
-    if (rareLv('kusarigama') >= 1) {
+    if (bl('returnSickle')) {
         const next = hookCandidate(p.pos);
         if (next) { h.slot = hookCount(next); h.m = next; h.state = 'fly'; h.slash = true; h.hit = new Set(); h.x = h.x || p.pos.x; spawnFloatText(h.x, h.y - 20, '迴旋鐮', '#B0BEC5', 12, 0.7, 'kusarigama'); return; }
     }
@@ -2229,7 +2234,7 @@ function drawRogueWorld(ctx) {
         ctx.restore();
     }
     // 中毒的怪：身上一層綠光（層數越多越濃），頭上一串往上飄的毒泡（層數越多越多顆）；腐蝕中的往下滴毒
-    const glow = getGlowSprite(POISON_GREEN), corrode = rareLv('venomschool') >= 1, sticky = bl('stickyVenom') > 0;
+    const glow = getGlowSprite(POISON_GREEN), corrode = bl('corrode'), sticky = bl('stickyVenom') > 0;
     for (const m of r.poisoned) {
         if (!m.isAlive || !(m.poisonStacks > 0) || !inView(m.pos)) continue;
         const g = m.imageWidth * POISON_GLOW_SIZE;

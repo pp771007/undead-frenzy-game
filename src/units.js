@@ -19,7 +19,7 @@ import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SO
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, images } from './classes.js';
-import { BLESSINGS, BONE_LANCE, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, EYE_TEARS, EYE_TENTACLE, GRAVE_HANDS, WRAITH_CHAIN_RANGE, EYE_ALOFT, bl, wraithWailEvery, blessVal, boneTauntTime, rareLv } from './blessings.js';
+import { BLESSINGS, BONE_LANCE, BONE_THROW, FROST, frostCap, schoolCardStacks, SOUL_SEEK, EYE_RAY_DAMAGE, boneThrowEvery, cleaveRadius, EYE_RAY_EVERY, GRUDGE_BONES, GIANT_SCALE_MULT, GIANT_STAT_MULT, POSSESS_REACH, SKEL_EXECUTE_HP, EYE_TEARS, EYE_TENTACLE, GRAVE_HANDS, WRAITH_CHAIN_RANGE, EYE_ALOFT, bl, wraithWailEvery, blessVal, boneTauntTime } from './blessings.js';
 import { META_UPGRADES, monsterScale, REVIVE_HP, REVIVE_PUSH_DIST, REVIVE_PUSH_RADIUS, REVIVE_SHIELD_SECONDS, classMeta, metaVal } from './meta.js';
 import { ExplosionEffect, SlashEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -102,7 +102,7 @@ export function castSoulVolley(center, tip) {
 // 一顆法師魂彈從 from 射向 target（偏 spread 弧度出手，再由追蹤彎回去）。一輪魂彈、魂環放出去的都走這裡：稀有「魂彈分裂」、噬魂、魂蝕、穿魂才一樣
 export function launchSoulBolt(from, target, dmg, spread = 0) {
     const pr = getProjectileFromPool();
-    pr.init(from.x, from.y, target, CONFIG.player.bolt, dmg, rareLv('mage') >= 1 ? soulSplitOwner : null);
+    pr.init(from.x, from.y, target, CONFIG.player.bolt, dmg, bl('soulSplit') ? soulSplitOwner : null);
     const c = Math.cos(spread), s = Math.sin(spread), d = pr.direction;
     pr.direction = { x: d.x * c - d.y * s, y: d.x * s + d.y * c };
     pr.homing = true;
@@ -769,7 +769,7 @@ export class SummonUnit extends GameObject {
                 projectile.init(this.pos.x, this.pos.y - lift, t, this.config, currentAttackDamage, this, bounces, blast);
                 gameState.projectiles.push(projectile);
             });
-            if (rareLv('eye') >= 1) {
+            if (bl('deathRay')) {
                 // 每隻從隨機的計數起跳：同時補出來的幾隻才不會三道光束一起射
                 this.rayCount = (this.rayCount ?? Math.floor(Math.random() * EYE_RAY_EVERY)) + 1;
                 if (this.rayCount % EYE_RAY_EVERY === 0) fireDeathRay(this, this.target, currentAttackDamage * EYE_RAY_DAMAGE);
@@ -783,7 +783,7 @@ export class SummonUnit extends GameObject {
             if (bl('boneTaunt') && mainTarget.isAlive && !(mainTarget.tauntT > 0)) mainTarget.taunt(this, boneTauntTime());
             // 稀有祝福「斬首」：砍完還剩一點血的直接倒下（直接倒，不經過受傷減免：骨盾衛兵的盾陣也擋不住）。
             // 首領也砍得倒（只有最後一階段的血會低到門檻），但護甲還在時砍不穿
-            if (rareLv('skel') >= 1 && mainTarget.isAlive && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
+            if (bl('behead') && mainTarget.isAlive && mainTarget.currentHealth <= mainTarget.maxHealth * SKEL_EXECUTE_HP) {
                 gameState.visualEffects.push(new ExecuteEffect(mainTarget.pos, mainTarget.pos.x >= this.pos.x ? 1 : -1));
                 spawnParticles(mainTarget.pos.x, mainTarget.pos.y, EXECUTE_COLORS.shard, EXECUTE_SHARDS, 120, 0.45, 3);
                 mainTarget.currentHealth = 0;

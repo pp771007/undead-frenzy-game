@@ -303,29 +303,26 @@ export const SOUL_SHOCK_EVERY = 30, SOUL_SHOCK_RADIUS = 110;
 // 眼魔流派已經有「多射一發」「彈射」「炸開」，貫穿一整條線是另一種形狀，不是把那幾張再拼一次
 export const EYE_RAY_EVERY = 3, EYE_RAY_DAMAGE = 3, EYE_RAY_LENGTH = 320, EYE_RAY_HALF_WIDTH = 10;
 export const SCHOOLS = {
-    skel: { name: '骷髏', img: 'skeleton_warrior.webp', color: '#ECEFF1', rareFx: [{ name: '斬首', desc: `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒` }] },
-    eye: { name: '眼魔', img: 'eye_monster.webp', color: '#FFD54F', rareFx: [{ name: '死光', desc: `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` }] },
-    wraith: { name: '怨靈', img: 'wraith.webp', color: '#80CBC4', rareFx: [{ name: '冥鏈', desc: '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' }] },
-    mage: { name: '死靈術', img: 'player.webp', color: '#80DEEA', rareFx: [{ name: '魂彈分裂', desc: `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` }] },
-    soul: { name: '經驗', icon: 'soulSchool', color: '#B2EBF2', rareFx: [{ name: '魂潮', desc: '每段怪海結束時，地上的經驗全部飛到你身上' }] },
+    skel: { name: '骷髏', img: 'skeleton_warrior.webp', color: '#ECEFF1' },
+    eye: { name: '眼魔', img: 'eye_monster.webp', color: '#FFD54F' },
+    wraith: { name: '怨靈', img: 'wraith.webp', color: '#80CBC4' },
+    mage: { name: '死靈術', img: 'player.webp', color: '#80DEEA' },
+    soul: { name: '經驗', icon: 'soulSchool', color: '#B2EBF2' },
 };
+// 稀有祝福（只從寶棺出）；achvIcon：卡上的圖借那張稀有在成就裡的圖
+Object.assign(BLESSINGS, {
+    behead: { school: 'skel', name: '斬首', rare: true, max: 1, achvIcon: 'res_skel', desc: () => `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒` },
+    deathRay: { school: 'eye', name: '死光', rare: true, max: 1, achvIcon: 'res_eye', desc: () => `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` },
+    wraithChain: { school: 'wraith', name: '冥鏈', rare: true, max: 1, achvIcon: 'res_wraith', desc: () => '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' },
+    soulSplit: { school: 'mage', name: '魂彈分裂', rare: true, max: 1, achvIcon: 'res_mage', desc: () => `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` },
+    soulTide: { school: 'soul', name: '魂潮', rare: true, max: 1, achvIcon: 'res_soul', desc: () => '每段怪海結束時，地上的經驗全部飛到你身上' },
+});
 export function schoolPoints(school) {
     if (school === ARMY_SCHOOL || school === DUO_SCHOOL || school === UNIT_SCHOOL) return 0;
     let n = 0;
     for (const id in BLESSINGS) if (BLESSINGS[id].school === school) n += bl(id);
     return n;
 }
-// rareLv(流派)：那個流派的稀有祝福效果開到第幾段（SCHOOLS[流派].rareFx 的兩段；只有一個效果的流派只看 >= 1）。拿到稀有卡就兩段全開（效果程式裡寫的是 rareLv(s) >= 1、>= 2）。
-// 熱路徑（每隻召喚物算數值、每發飛彈）直接查快取，祝福變動時才重算
-export const RARE_TIERS = 2;
-export function rareId(school) { return `rare_${school}`; }
-export function rareLv(school) { return gameState.rareTiers[school] || 0; }
-export function refreshRareTiers() {
-    const r = {};
-    for (const s in SCHOOLS) r[s] = bl(rareId(s)) > 0 ? RARE_TIERS : 0;
-    gameState.rareTiers = r;
-}
-// 各職業的流派都登記完才建得出來（init 一開始呼叫）。圖示借那個流派在成就裡的圖：畫的就是這個效果
 // ---------- 經驗與升級：撿到的靈魂就是經驗值，集滿升一級、跳一次三選一 ----------
 // 升下一級要 XP_SCALE × 等級^XP_POW：開局幾秒就第一次升級（馬上選到第一張卡），之後每一大波約 5 級，一局約 24 級。
 // 一局的升級次數比一派的卡（20 張）多不了多少，三選一又不一定出自己那一派：一派拿不滿，每局才會長得不一樣（docs/core-design.md）。
@@ -407,8 +404,13 @@ export function summonEvery(type, n) {
 // docs/core-design.md 第 17 條：一派的卡一局拿不滿。照 draft.js 的抽法模擬（局外點滿 4 選 1、重抽 2＋3＋每隻首領 1、放逐 3 張別派的卡），
 // 選卡次數 = 升級＋寶棺（轉盤開三選一、兩次三選一）。真人會把遺跡讀完，一局開十座上下的寶棺：
 // 通關的局普通卡一共選 28～42 次（中位 33；機器人會讀遺跡之後量的，刺客四派 16 局×4）。一派 30 張時專心的局 7～9 成拿滿；
-// 照抽卡模擬，選到 40 次時 40 張以上才拿不滿，所以是 42 張（7 種 × 6）。亂選拿最多的那一派約 13 張
-export const SCHOOL_KINDS = 7, SCHOOL_SLOTS = 42;
+// 一派 14 種：7 種時專心一派每局拿到 6.8/7 種、兩局重疊 94%（每局都一樣）；14 種×6 級拿到 11.3/14、重疊 68%，拿滿 0.1 種（第 17 條拿不滿）。
+// 舊的 7 種等級不動、新的 7 種各 6 級，所以每選一次加的量不變，只是分散到不同的卡（抽卡模擬，種類 Jaccard）
+export const SCHOOL_KINDS = 14, SCHOOL_SLOTS = 84;
+// 每派稀有 3 張：1 張的時候寶棺開出的稀有每局都是同一張
+export const SCHOOL_RARES = 3;
+// 還沒補到 14 種、3 張稀有的職業（補完一個拿掉一個，全部補完連這個清單一起拿掉）
+const POOL_PENDING = ['necro', 'elf', 'warrior', 'druid', 'vampire', 'rogue', 'monk'];
 // 每個流派的傳說張數（雙流派、全軍、經驗另計），全職業一樣。一局打四隻首領、每隻 3～4 選 1，傳說決定這局走向（docs/core-design.md 第 16 條）：
 // 照首領的抽法模擬，一個職業能抽的傳說 8 張時兩局拿到的 4 張重疊約 31%，16 張時約 16%。所以一派 4 張、一個職業 16 張。
 export const SCHOOL_LEGENDS = 4;
@@ -421,7 +423,10 @@ export function checkSchoolSlots() {
             if (Object.values(CLASSES).filter(c => c.schools.includes(s)).length > 1) continue;
             const ids = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && !BLESSINGS[id].legendary && !BLESSINGS[id].rare && !BLESSINGS[id].skill);
             const slots = ids.reduce((a, id) => a + BLESSINGS[id].max, 0);
+            if (POOL_PENDING.includes(cls)) continue;
             if (ids.length !== SCHOOL_KINDS || slots !== SCHOOL_SLOTS) throw new Error(`${cls} 的 ${s} 派有 ${ids.length} 種卡、合計 ${slots} 張，要 ${SCHOOL_KINDS} 種、${SCHOOL_SLOTS} 張`);
+            const rares = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && BLESSINGS[id].rare).length;
+            if (rares !== SCHOOL_RARES) throw new Error(`${cls} 的 ${s} 派有 ${rares} 張稀有，要 ${SCHOOL_RARES} 張`);
             const legends = Object.keys(BLESSINGS).filter(id => BLESSINGS[id].school === s && BLESSINGS[id].legendary).length;
             if (legends !== SCHOOL_LEGENDS) throw new Error(`${cls} 的 ${s} 派有 ${legends} 張傳說，要 ${SCHOOL_LEGENDS} 張`);
         }
@@ -469,7 +474,6 @@ export function checkBlessingText() {
         }
         for (const s of Object.values(SCHOOLS)) {
             if (s.text) flag(s.name, s, plain(s.text), NUMBER_RULES);
-            for (const r of s.rareFx || []) flag(r.name, r, plain(r.desc), NUMBER_RULES);
         }
     } finally { gameState.blessings = saved; }
     if (bad.length) throw new Error(`祝福的卡面文字不合 docs/balance.md 第七節：\n${bad.join('\n')}`);
@@ -552,14 +556,9 @@ export function updateSummonProduction(dt) {
     }
 }
 
-export function buildRareBlessings() {
-    for (const [cid, c] of Object.entries(CLASSES)) for (const s of c.schools) {
-        const id = rareId(s);
-        if (BLESSINGS[id]) continue;
-        const S = SCHOOLS[s];
-        ICON_SVGS[id] = ACHV_ICON_SVGS[`${cid}_res_${s}`] || ACHV_ICON_SVGS[`res_${s}`];
-        BLESSINGS[id] = { school: s, rare: true, name: S.rareFx[S.rareFx.length - 1].name, max: 1, desc: () => S.rareFx.map(r => r.desc).join('<br>') };
-    }
+// 原本那張稀有的卡圖借它在成就裡的圖（畫的就是這個效果）；成就圖是另一個模組建的，所以 init 時才搬
+export function adoptAchvIcons() {
+    for (const id in BLESSINGS) if (BLESSINGS[id].achvIcon) ICON_SVGS[id] = ACHV_ICON_SVGS[BLESSINGS[id].achvIcon];
 }
 // 傳說的細部數值（說明文字只講會影響選擇的那一個數）
 export const GIANT_STAT_MULT = 3;

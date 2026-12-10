@@ -25,7 +25,7 @@ import { updateWorldFx } from './worldfx.js';
 import { RELIC_FIRST_DELAY_MAX, RELIC_FIRST_DELAY_MIN, RELIC_LIFE, updateRelics } from './relics.js';
 import { invalidateRunMods } from './rules.js';
 import { DEFAULT_CLASS, UNIT_TYPES, classDef, emptyKillStats, emptySummonStats, emptyUnits, getMoveVector, getRandomSpawnPosNearPlayer, images, projectilePool, returnProjectileToPool, returnVisualEffectToPool, runClass, selectedClass, visualEffectPool } from './classes.js';
-import { BLESSINGS, refreshRareTiers, unitCardId, updateSummonProduction } from './blessings.js';
+import { BLESSINGS, unitCardId, updateSummonProduction } from './blessings.js';
 import { checkAchievements, emptyRunStats, heroHpGain, metaLv, metaScopes, metaVal, releaseAchvToasts, saveMeta, stats, upgradeLevels } from './meta.js';
 import { snapCamera, uiElements, updateCamera } from './camera.js';
 import { SPRITE_RES, getSprite } from './sprites.js';
@@ -224,7 +224,6 @@ export function applyLoadout(s, pos = { x: 0, y: 0 }) {
     for (const type in s.units) if (gameState.units[type]) Object.assign(gameState.units[type], s.units[type]);
     // 拿掉或改名的祝福丟掉：舊存檔裡的 id 在新版找不到，留著會在顯示祝福的地方出錯
     gameState.blessings = Object.fromEntries(Object.entries(s.blessings ?? {}).filter(([id]) => BLESSINGS[id]));
-    refreshRareTiers();
     gameState.banished = s.banished ?? [];
     gameState.revivesLeft = s.revivesLeft ?? metaVal('revive');
     gameState.rerollsLeft = s.rerollsLeft ?? REROLLS_PER_RUN + metaVal('freeReroll');
@@ -373,7 +372,7 @@ function resetGameInternalState() {
         blessings: {}, pendingDraft: null, draftOpen: false, ultCooldown: 0, ultCooldownMax: 0, frenzyTimer: 0, bossIntro: null, ownedTombs: [], wardTimer: 0, altarSlowTimer: 0, altarSlowTick: 0, extraDrafts: 0, extraBossDrafts: 0,
         waveEvent: null, lastEventWave: 0,
         hazards: [], enemyBolts: [], bossMarks: [], worldFx: [], bonePiles: [], boneBlasts: [], turned: [], pendingBoss: null, bossEntrance: null, bossLandFade: 0, duel: null, duelResult: null, duelFlash: 0, bossForfeit: 0, bossOrder: null, bannerQueue: [], delayedHits: [], curse: 0, endless: false, victoryOpen: false,
-        rareTiers: {}, banished: [], rerollsLeft: 0,
+        banished: [], rerollsLeft: 0,
         relics: [], relicTimer: 0, relicDrafts: 0, tierDrafts: [], wheelOpen: false, runLog: emptyRunLog(),
         bossKills: {}, achvCrystals: 0, achvCount: 0, run: emptyRunStats(), runTime: 0,
     });

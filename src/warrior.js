@@ -24,7 +24,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, classDef, getMoveVector, getProjectileFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, rareLv, schoolLearned, schoolPoints, secText, stepUp } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolLearned, schoolPoints, secText, stepUp } from './blessings.js';
 import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -363,12 +363,17 @@ const RAGE_SPREAD = { radius: 160, rate: 2, glow: 44 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
-    shieldwall: { name: '盾牆', img: 'soldier_shield.webp', color: '#B0BEC5', rareFx: [{ name: '龜甲陣', desc: `站定時盾兵圍圈舉盾：全軍受傷 -${pct(1 - TURTLE.taken)}、你每秒回 ${pct(TURTLE.regen)} 血` }] },
-    phalanx: { name: '長槍方陣', img: 'soldier_spear.webp', color: '#CFD8DC', rareFx: [{ name: '槍林', desc: `每 ${SPEAR_WALL.every} 秒陣型前方整排長槍一起刺出` }] },
-    crossbow: { name: '弩陣', img: 'soldier_crossbow.webp', color: '#BCAAA4', rareFx: [{ name: '箭雨', desc: `每 ${ARROW_RAIN.every} 秒弩手對最密的一群怪齊射` }] },
-    berserk: { name: '狂戰', icon: 'rage', color: '#FFAB40', rareFx: [{ name: '連斬', desc: '狂怒中大劍每砍死怪，馬上再砍一刀' }] },
+    shieldwall: { name: '盾牆', img: 'soldier_shield.webp', color: '#B0BEC5' },
+    phalanx: { name: '長槍方陣', img: 'soldier_spear.webp', color: '#CFD8DC' },
+    crossbow: { name: '弩陣', img: 'soldier_crossbow.webp', color: '#BCAAA4' },
+    berserk: { name: '狂戰', icon: 'rage', color: '#FFAB40' },
 });
 Object.assign(BLESSINGS, {
+    // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    testudo: { school: 'shieldwall', name: '龜甲陣', rare: true, max: 1, achvIcon: 'warrior_res_shieldwall', desc: () => `站定時盾兵圍圈舉盾：全軍受傷 -${pct(1 - TURTLE.taken)}、你每秒回 ${pct(TURTLE.regen)} 血` },
+    spearForest: { school: 'phalanx', name: '槍林', rare: true, max: 1, achvIcon: 'warrior_res_phalanx', desc: () => `每 ${SPEAR_WALL.every} 秒陣型前方整排長槍一起刺出` },
+    arrowRain: { school: 'crossbow', name: '箭雨', rare: true, max: 1, achvIcon: 'warrior_res_crossbow', desc: () => `每 ${ARROW_RAIN.every} 秒弩手對最密的一群怪齊射` },
+    chainSlash: { school: 'berserk', name: '連斬', rare: true, max: 1, achvIcon: 'warrior_res_berserk', desc: () => '狂怒中大劍每砍死怪，馬上再砍一刀' },
     // ---- 盾牆：站定，盾兵擋在前面 ----
     // 第 2～5 張每張快 1.1 秒，第 6 張只快 0.6 秒（每 2 秒）：照 1.1 加的話第 6 張每 1.5 秒擋一次，幾個盾兵輪流擋就幾乎不會被打到
     // 每層少整數秒，卡面才寫得成「少 1 秒」（原本每層 1.1 秒）
@@ -686,7 +691,7 @@ function drawPhalanxCover(ctx, p) {
     }
     ctx.restore();
 }
-function turtleTaken() { return rareLv('shieldwall') >= 1 && warState().still ? TURTLE.taken : 1; }
+function turtleTaken() { return bl('testudo') && warState().still ? TURTLE.taken : 1; }
 // 被撞、被推（首領不吃控制，見 bosses.js 的 showImmune）
 function shove(m, dx, dy, speed) {
     if (!m.isAlive) return;
@@ -754,8 +759,8 @@ function warriorUpdate(dt) {
         const step = Math.sign(d) * Math.min(Math.abs(d), WARRIOR.turnRate * dt);
         w.fx = Math.cos(cur + step); w.fy = Math.sin(cur + step);
     }
-    if (rareLv('phalanx') >= 1) { w.spearT -= dt; if (w.spearT <= 0) { w.spearT = SPEAR_WALL.every; spearWall(p, w); } }
-    if (rareLv('crossbow') >= 1) { w.rainT -= dt; if (w.rainT <= 0) { w.rainT = ARROW_RAIN.every; arrowRain(p); } }
+    if (bl('spearForest')) { w.spearT -= dt; if (w.spearT <= 0) { w.spearT = SPEAR_WALL.every; spearWall(p, w); } }
+    if (bl('arrowRain')) { w.rainT -= dt; if (w.rainT <= 0) { w.rainT = ARROW_RAIN.every; arrowRain(p); } }
     if (bl('phalanxCharge') && !w.still) { w.assaultT -= dt; if (w.assaultT <= 0 && phalanxAssault(w)) w.assaultT = ASSAULT.every; }
     if (bl('ballista')) { w.ballistaT -= dt; if (w.ballistaT <= 0 && fireBallista(p, w)) w.ballistaT = BALLISTA.every; }
     if (bl('reinforce') && w.still) { w.reinT -= dt; if (w.reinT <= 0) { w.reinT = REINFORCE.every; callReinforcement(p, w); } }
@@ -784,12 +789,12 @@ function warriorUpdate(dt) {
         }
     }
     // 龜甲陣：站著不動時戰士回血（身上冒小小的綠色光點）
-    if (rareLv('shieldwall') >= 1 && w.still && p.currentHealth < p.maxHealth) {
+    if (bl('testudo') && w.still && p.currentHealth < p.maxHealth) {
         p.heal(p.maxHealth * TURTLE.regen * dt);
         if (Math.random() < dt * 6) spawnParticles(p.pos.x + randomInRange(-10, 10), p.pos.y, '#A5D6A7', 1, 25, 0.6, 3);
     }
     // 龜甲陣：站著不動時，前排的盾兵收攏成一圈圍住戰士（從面向那一側開始排）
-    if (rareLv('shieldwall') >= 1 && w.still && groups[0].length) {
+    if (bl('testudo') && w.still && groups[0].length) {
         const ring = groups[0].sort((a, b) => a.uid - b.uid), R = TURTLE.ringR + ring.length * TURTLE.ringPer, a0 = Math.atan2(w.fy, w.fx);
         ring.forEach((s, i) => { const a = a0 + i * Math.PI * 2 / ring.length; s.slot.x = p.pos.x + Math.cos(a) * R; s.slot.y = p.pos.y + Math.sin(a) * R; });
         groups[0] = [];
@@ -843,10 +848,10 @@ function warriorSwing(p, dt) {
         spawnFloatText(p.pos.x, p.pos.y - 26, `+${formatNumberK(heal)}`, '#81C784', 12, 0.6);
     }
     // 連斬：狂怒中砍死了怪，下一刀馬上接上
-    if (rage && rareLv('berserk') >= 1 && kills > 0) {
+    if (rage && bl('chainSlash') && kills > 0) {
         w.swingT = CHAIN_CUT_DELAY;
         w.chain++;
-        if (w.chain % 3 === 0) spawnFloatText(p.pos.x, p.pos.y - 48, `連斬 ×${w.chain}`, BERSERK_COLOR, 14, 0.7, 'rare_berserk');
+        if (w.chain % 3 === 0) spawnFloatText(p.pos.x, p.pos.y - 48, `連斬 ×${w.chain}`, BERSERK_COLOR, 14, 0.7, 'chainSlash');
     } else w.chain = 0;
     addRage(hits.length * WARRIOR.ragePerHit);
     if (bl('whirlwind') && w.swings % WHIRLWIND.every === 0) whirlwind(p, range);
@@ -2376,7 +2381,7 @@ function drawWarriorHud(ctx, p) {
 }
 function drawWarriorWorld(ctx) {
     const w = warState(), p = gameState.player;
-    if (rareLv('shieldwall') >= 1 && w.still) drawTestudoRoof(ctx);
+    if (bl('testudo') && w.still) drawTestudoRoof(ctx);
     drawDashingSpears(ctx);
     if (p && bl('ballista')) drawBallista(ctx, p, w);
     drawShots(ctx);
