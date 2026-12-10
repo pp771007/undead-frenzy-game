@@ -1,5 +1,7 @@
 # tools/ 的自動遊玩輸出與它需要的 playwright（見 tools/README.md）
 logs/
 node_modules/
+# 量測紀錄、截圖、跑一次的腳本等暫存產物（tools/bal.sh 也寫在這裡）
+.scratch/
 # npm run build 的輸出，由 GitHub Actions 建置後部署
 dist/
