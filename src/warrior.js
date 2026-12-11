@@ -24,7 +24,7 @@ import { onSummonDeath } from './corpse.js';
 import { addWorldFx } from './worldfx.js';
 import { RELIC_TYPES, introduceOnce } from './relics.js';
 import { OPTIONAL_ART, UNIT_TYPES, classDef, getMoveVector, getProjectileFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolLearned, schoolPoints, secText, stepUp } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolLearned, schoolPoints, secText, stepUp, timesText } from './blessings.js';
 import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
@@ -380,6 +380,25 @@ function crushPer() { return SHIELD_CRUSH.per + SHIELD_CRUSH.perStep * Math.max(
 const TOWER_SHIELD = { every: 10, dist: 170, time: 2.2, start: 26, half: 30, thick: 14, tick: 0.25, mult: 2, push: 260, size: 56 };
 // 磐石（稀有）：站定時盾兵 grow 秒長到最大：體型 ×(1+scale)、攻擊 ×(1+atk)；走動時 shrink 秒縮回
 const BEDROCK = { grow: 4, shrink: 1, scale: 0.6, atk: 1.5 };
+// ---- 方陣補到 14 種：傷害都是那個長槍兵攻擊的倍數 ----
+// 火槍：每個長槍兵每刺 every 下，槍頭綁的火筒朝刺的方向噴 steps 口火（隔 gap 秒），reach 長、張開 arc 的扇形裡的怪各挨 mult 倍
+const FIRE_LANCE = { every: 6, steps: [1, 2, 3, 4, 5, 6], reach: 80, arc: 0.9, mult: 2.5, gap: 0.16, time: 0.3 };
+// 齊步：你走動時每 every 秒，長槍兵一起重踏 steps 步（隔 gap 秒），每個長槍兵身邊 r 內的怪各挨 mult 倍
+const LOCKSTEP = { every: 3, steps: [1, 2, 3, 4, 5, 6], r: 42, mult: 2, gap: 0.3 };
+// 回馬槍：每個長槍兵每 every 秒看一次背後（陣型背面那一側）reach 內有沒有怪，有就回身用槍尾捅 steps 下（隔 gap 秒），每下 mult 倍
+const TURN_STAB = { every: 2, reach: 52, steps: [1, 2, 3, 4, 5, 6], mult: 3, gap: 0.14, time: 0.22 };
+// 鉤鐮：每個長槍兵每 every 秒用鉤鐮鉤倒貼到身邊 near 內的 steps 隻怪：各挨 mult 倍、倒地 stun 秒（首領不吃倒地，傷害照吃）
+const HOOK_SPEAR = { every: 3, near: 34, steps: [1, 2, 3, 4, 5, 6], mult: 3, stun: 1, time: 0.3 };
+// 槍花：每個長槍兵每刺 every 下抖出一朵槍花，面前 arc 扇形、reach 內最近的 steps 隻怪各挨一槍（mult 倍）
+const SPEAR_FLOWER = { every: 4, steps: [3, 4, 5, 6, 7, 8], arc: 1.6, pad: 24, mult: 1.5, time: 0.35 };
+// 磨槍：站定時每 every 秒磨一次槍，每個長槍兵接下來 steps 槍各重 mult 倍（沒用完的不會疊上去）
+const WHET_SPEAR = { every: 3, steps: [2, 3, 4, 5, 6, 7], mult: 3 };
+// 隨刺：大劍每砍一刀，你身邊 reach 內最近的 steps 個長槍兵跟著朝被砍的怪刺一槍（mult 倍），刺得到 pad 外
+const FOLLOW_STAB = { reach: 140, steps: [1, 2, 3, 4, 5, 6], mult: 2, pad: 30 };
+// 英靈（稀有）：長槍兵倒下後化成英靈再戰 time 秒：每 every 秒刺 reach 內最近的怪（mult 倍），走 speed 去追
+const HEROIC_SPIRIT = { time: 8, every: 0.6, reach: 52, mult: 2, speed: 110, fade: 1 };
+// 鐵索（稀有）：每個長槍兵跟 reach 內最近的長槍兵拉一條鐵索；每 tick 秒碰到鐵索的怪挨 mult 倍（兩端長槍兵攻擊的平均）
+const IRON_CHAIN = { reach: 110, tick: 0.3, mult: 1, width: 7, link: 8 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -396,6 +415,8 @@ Object.assign(BLESSINGS, {
     chainSlash: { school: 'berserk', name: '連斬', rare: true, max: 1, achvIcon: 'warrior_res_berserk', desc: () => '狂怒中大劍每砍死怪，馬上再砍一刀' },
     towerShield: { school: 'shieldwall', name: '巨盾', rare: true, max: 1, desc: () => `站定時每${secText(TOWER_SHIELD.every)}推出一面巨盾，輾開陣前的怪` },
     bedrock: { school: 'shieldwall', name: '磐石', rare: true, max: 1, desc: () => '站定越久，盾兵長得越大、打得越重' },
+    heroicSpirit: { school: 'phalanx', name: '英靈', rare: true, max: 1, desc: () => `長槍兵倒下後化成英靈，再戰${secText(HEROIC_SPIRIT.time)}` },
+    ironChain: { school: 'phalanx', name: '鐵索', rare: true, max: 1, desc: () => '長槍兵之間拉起鐵索，碰到鐵索的怪持續受傷' },
     // ---- 盾牆：站定，盾兵擋在前面 ----
     // 第 2～5 張每張快 1.1 秒，第 6 張只快 0.6 秒（每 2 秒）：照 1.1 加的話第 6 張每 1.5 秒擋一次，幾個盾兵輪流擋就幾乎不會被打到
     // 每層少整數秒，卡面才寫得成「少 1 秒」（原本每層 1.1 秒）
@@ -455,6 +476,20 @@ Object.assign(BLESSINGS, {
     // 連刺：長槍一刺一隻，每幾下接一串快刺 —— 挺進出槍越快，連刺越密
     spearFlurry: { school: 'phalanx', name: '連刺', max: 6, per: SPEAR_FLURRY.countPer, desc: b => bl('spearFlurry') ? `多刺 ${b.per} 下` : `長槍兵每刺 ${SPEAR_FLURRY.every} 下，接著連刺 ${SPEAR_FLURRY.count} 下`,
         totalDesc: () => `長槍兵每刺 ${SPEAR_FLURRY.every} 下，接著連刺 ${flurryCount()} 下` },
+    fireLance: { school: 'phalanx', name: '火槍', max: 6, steps: FIRE_LANCE.steps, desc: () => bl('fireLance') ? `多噴 ${stepUp('fireLance')} 口` : `長槍兵每刺 ${FIRE_LANCE.every} 下，槍頭的火筒噴 ${FIRE_LANCE.steps[0]} 口火`,
+        totalDesc: () => `長槍兵每刺 ${FIRE_LANCE.every} 下，槍頭的火筒噴 ${blessVal('fireLance')} 口火` },
+    lockstep: { school: 'phalanx', name: '齊步', max: 6, steps: LOCKSTEP.steps, desc: () => bl('lockstep') ? `多踏 ${stepUp('lockstep')} 步` : `你走動時每${secText(LOCKSTEP.every)}，長槍兵一起重踏 ${LOCKSTEP.steps[0]} 步，震傷身邊的怪`,
+        totalDesc: () => `你走動時每${secText(LOCKSTEP.every)}，長槍兵一起重踏 ${blessVal('lockstep')} 步，震傷身邊的怪` },
+    turnStab: { school: 'phalanx', name: '回馬槍', max: 6, steps: TURN_STAB.steps, desc: () => bl('turnStab') ? `多捅 ${stepUp('turnStab')} 下` : `陣型背後有怪時，長槍兵每${secText(TURN_STAB.every)}回身用槍尾捅 ${TURN_STAB.steps[0]} 下`,
+        totalDesc: () => `陣型背後有怪時，長槍兵每${secText(TURN_STAB.every)}回身用槍尾捅 ${blessVal('turnStab')} 下` },
+    hookSpear: { school: 'phalanx', name: '鉤鐮', max: 6, steps: HOOK_SPEAR.steps, desc: () => bl('hookSpear') ? `多鉤 ${stepUp('hookSpear')} 隻` : `長槍兵每${secText(HOOK_SPEAR.every)}鉤倒貼身的 ${HOOK_SPEAR.steps[0]} 隻怪`,
+        totalDesc: () => `長槍兵每${secText(HOOK_SPEAR.every)}鉤倒貼身的 ${blessVal('hookSpear')} 隻怪` },
+    spearFlower: { school: 'phalanx', name: '槍花', max: 6, steps: SPEAR_FLOWER.steps, desc: () => bl('spearFlower') ? `多刺 ${stepUp('spearFlower')} 隻` : `長槍兵每刺 ${SPEAR_FLOWER.every} 下抖出槍花，面前 ${SPEAR_FLOWER.steps[0]} 隻怪各挨一槍`,
+        totalDesc: () => `長槍兵每刺 ${SPEAR_FLOWER.every} 下抖出槍花，面前 ${blessVal('spearFlower')} 隻怪各挨一槍` },
+    whetSpear: { school: 'phalanx', name: '磨槍', max: 6, steps: WHET_SPEAR.steps, desc: () => bl('whetSpear') ? `多 ${stepUp('whetSpear')} 槍` : `站定時每${secText(WHET_SPEAR.every)}磨槍，長槍兵接下來 ${WHET_SPEAR.steps[0]} 槍傷害${timesText(WHET_SPEAR.mult)}`,
+        totalDesc: () => `站定時每${secText(WHET_SPEAR.every)}磨槍，長槍兵接下來 ${blessVal('whetSpear')} 槍傷害${timesText(WHET_SPEAR.mult)}` },
+    followStab: { school: 'phalanx', name: '隨刺', max: 6, steps: FOLLOW_STAB.steps, desc: () => bl('followStab') ? `多 ${stepUp('followStab')} 個長槍兵跟刺` : `大劍每砍一刀，身邊 ${FOLLOW_STAB.steps[0]} 個長槍兵跟著刺那隻怪`,
+        totalDesc: () => `大劍每砍一刀，身邊 ${blessVal('followStab')} 個長槍兵跟著刺那隻怪` },
     // ---- 弩陣：邊退邊射（陣型面向你走的方向，往後退時弩手就在最靠近怪的那一排） ----
     bowVolley: { school: 'crossbow', name: '連弩', max: 4, per: 1, desc: b => `弩手每次多射 ${b.per} 支` },
     // 火矢：換掉「快速裝填」（弩手攻速 +X%，docs/balance.md 第七節）。連弩多射幾支就點燃幾隻，陷在瀝青裡的怪走得慢，還沒走到兵面前就燒完了
@@ -616,7 +651,7 @@ CLASSES.warrior = {
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
     drawHeroOver: (ctx, p) => drawIronHideFlash(ctx, p),
     drawWorld: (ctx) => drawWarriorWorld(ctx),
-    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); drawWallGround(ctx); drawSoldierRings(ctx); },
+    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); drawWallGround(ctx); if (bl('ironChain')) drawChains(ctx, warState().lance); drawSoldierRings(ctx); },
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
@@ -663,7 +698,8 @@ function newWarState() {
         shots: [], flyShields: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [], caltrops: [], caltropT: 0,
         reinT: 0, swingRefA: null, pikeT: 0, gleamHit: new WeakMap(), snipeT: MARKSMAN.every, snipe: null, rocketT: 0, rockets: [],
         wall: { drumT: WAR_DRUM.every, beatAt: -9, hornT: RALLY_HORN.every, pitT: PITFALL.every, pits: [], toothT: WOLF_TOOTH.every, pincerT: PINCER.every,
-            crushT: SHIELD_CRUSH.tick, crushTick: 0, towerT: TOWER_SHIELD.every, towers: [], rock: 0 } };
+            crushT: SHIELD_CRUSH.tick, crushTick: 0, towerT: TOWER_SHIELD.every, towers: [], rock: 0 },
+        lance: { stepT: LOCKSTEP.every, whetT: WHET_SPEAR.every, spirits: [], chainT: 0, chains: [] } };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -813,6 +849,7 @@ function warriorUpdate(dt) {
     updateScars(dt, w);
     updateCaltrops(dt, w, p);
     updateWallExtras(dt, w, p);
+    updateLanceExtras(dt, w, p);
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -880,6 +917,7 @@ function warriorSwing(p, dt) {
         if (!m.isAlive) kills++;
         else if (chop) shove(m, m.pos.x - p.pos.x, m.pos.y - p.pos.y, HEAVY_CHOP.knock);
     }
+    if (bl('followStab')) followStab(p, hits);
     // 大劍親手砍死的怪回血：站最前線又沒有波間回血，戰士要靠打下去撐住
     if (kills > 0 && p.currentHealth < p.maxHealth) {
         const heal = Math.max(1, Math.round(p.maxHealth * Math.min(WARRIOR.killHealMax, kills * WARRIOR.killHeal)));
@@ -1098,6 +1136,8 @@ class Soldier extends SummonUnit {
         if (type === 'Shieldman' && bl('shieldBash') && !this.resting) this.tryBash(deltaTime);
         if (type === 'Shieldman' && bl('shieldThrow') && !this.resting) this.tryShieldThrow(deltaTime);
         if (type === 'Spearman' && bl('spearThrow')) this.tryThrow(deltaTime);
+        if (type === 'Spearman' && bl('turnStab')) this.tryTurnStab(deltaTime, w);
+        if (type === 'Spearman' && bl('hookSpear')) this.tryHook(deltaTime);
         if (ranged && bl('fanShot')) this.tryFanShot(deltaTime);
         // 移動：近戰走到目標身邊，其他時候回自己的位置；離位置太遠加速歸隊，遠到出了畫面直接傳送
         let gx = this.slot.x, gy = this.slot.y;
@@ -1251,6 +1291,11 @@ class Soldier extends SummonUnit {
             }
         } else {
             if (c.bigMult && (isBoss(t) || t.flying || t.radius >= c.bigRadius)) dmg *= c.bigMult;
+            if (this.whet > 0) {
+                this.whet--;
+                dmg *= WHET_SPEAR.mult;
+                if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y - 6, LEGION_GOLD, 6, 90, 0.3, 2.5);
+            }
             t.takeDamage(dmg);
             this.healFromDamage(dmg);
             this.onHit(t);
@@ -1260,6 +1305,8 @@ class Soldier extends SummonUnit {
                 if (bl('spearBrace') && ++warState().braceN % BRACE.every === 0) plantBrace(t.pos, Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x) + Math.PI / 2, this.attack * braceDps());
                 if (bl('spearRam') && (this.ramN = (this.ramN || 0) + 1) % SPEAR_RAM.every === 0) spearRam(this, t);
                 if (bl('spearFlurry') && (this.flurryN = (this.flurryN || 0) + 1) % SPEAR_FLURRY.every === 0) this.spearFlurry(t);
+                if (bl('fireLance') && (this.fireN = (this.fireN || 0) + 1) % FIRE_LANCE.every === 0) this.fireLance(t);
+                if (bl('spearFlower') && (this.flowerN = (this.flowerN || 0) + 1) % SPEAR_FLOWER.every === 0) this.spearFlower(t);
                 const pierce = bl('spearSweep');
                 if (pierce > 0) {
                     // 掃槍：順著刺的方向再串起後面的怪
@@ -1294,6 +1341,66 @@ class Soldier extends SummonUnit {
             const a = Math.atan2(m.pos.y - this.pos.y, m.pos.x - this.pos.x), off = (i % 2 ? 1 : -1) * F.jitter;
             gameState.visualEffects.push(new SpearThrustEffect(this.pos, { x: m.pos.x - Math.sin(a) * off, y: m.pos.y + Math.cos(a) * off }));
         });
+    }
+    // 火槍：規則見 FIRE_LANCE；朝這一槍的方向噴
+    fireLance(t) {
+        const F = FIRE_LANCE, a = Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x), dmg = this.attack * F.mult, n = blessVal('fireLance');
+        for (let i = 0; i < n; i++) afterDelay(i * F.gap, () => {
+            if (!this.isAlive) return;
+            const fx = Math.cos(a), fy = Math.sin(a);
+            monsterGrid.forEachTouching(this.pos, F.reach, m => {
+                if (m.isAlive && !m.stealthed && touchesSector(this.pos, fx, fy, F.arc / 2, F.reach, m)) m.takeDamage(dmg);
+            });
+            if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new FireLanceEffect(this.pos, a));
+        });
+    }
+    // 槍花：面前扇形裡最近的幾隻各挨一槍
+    spearFlower(t) {
+        const F = SPEAR_FLOWER, a = Math.atan2(t.pos.y - this.pos.y, t.pos.x - this.pos.x), fx = Math.cos(a), fy = Math.sin(a), R = this.attackRange + F.pad;
+        const list = [];
+        monsterGrid.forEachTouching(this.pos, R, m => { if (m.isAlive && !m.stealthed && touchesSector(this.pos, fx, fy, F.arc / 2, R, m)) list.push(m); });
+        if (!list.length) return;
+        list.sort((p, q) => distanceSq(this.pos, p.pos) - distanceSq(this.pos, q.pos));
+        const hit = list.slice(0, blessVal('spearFlower')), dmg = this.attack * F.mult;
+        for (const m of hit) { m.takeDamage(dmg); this.onHit(m); }
+        if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new SpearFlowerEffect(this.pos, hit.map(m => ({ x: m.pos.x, y: m.pos.y })), a));
+    }
+    // 回馬槍：背後（陣型背面那一側）有怪就回身捅
+    tryTurnStab(dt, w) {
+        if ((this.turnT = (this.turnT ?? Math.random() * TURN_STAB.every) - dt) > 0) return;
+        this.turnT = TURN_STAB.every;
+        const R = TURN_STAB.reach;
+        let best = null, bd = Infinity;
+        monsterGrid.forEachTouching(this.pos, R, m => {
+            if (!m.isAlive || m.stealthed) return;
+            const dx = m.pos.x - this.pos.x, dy = m.pos.y - this.pos.y, d = dx * dx + dy * dy;
+            if (dx * w.fx + dy * w.fy >= 0 || d > (R + m.radius) ** 2 || d >= bd) return;
+            best = m; bd = d;
+        });
+        if (!best) return;
+        const n = blessVal('turnStab'), dmg = this.attack * TURN_STAB.mult;
+        for (let i = 0; i < n; i++) afterDelay(i * TURN_STAB.gap, () => {
+            if (!this.isAlive || !best.isAlive) return;
+            best.takeDamage(dmg);
+            this.onHit(best);
+            if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new TurnStabEffect(this.pos, best.pos));
+        });
+    }
+    // 鉤鐮：鉤倒貼到身邊的怪
+    tryHook(dt) {
+        if ((this.hookT = (this.hookT ?? Math.random() * HOOK_SPEAR.every) - dt) > 0) return;
+        const H = HOOK_SPEAR, list = [];
+        monsterGrid.forEachTouching(this.pos, H.near, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, this.pos) <= (H.near + m.radius) ** 2) list.push(m); });
+        if (!list.length) return;
+        this.hookT = H.every;
+        list.sort((p, q) => distanceSq(this.pos, p.pos) - distanceSq(this.pos, q.pos));
+        const dmg = this.attack * H.mult;
+        for (const m of list.slice(0, blessVal('hookSpear'))) {
+            m.takeDamage(dmg);
+            this.onHit(m);
+            if (m.isAlive) m.stun(H.stun);
+            if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new HookEffect(this.pos, m.pos));
+        }
     }
     // 扇射：規則見 FAN_SHOT
     tryFanShot(dt) {
@@ -1406,6 +1513,7 @@ class Soldier extends SummonUnit {
         gameState.units[this.config.type].count--;
         warState().waveLosses++;
         onSummonDeath(this);
+        if (this.config.type === 'Spearman' && bl('heroicSpirit')) raiseSpirit(this);
         addRage(WARRIOR.ragePerFallen);
         spawnParticles(this.pos.x, this.pos.y, '#B0BEC5', 10, 70, 0.45);
     }
@@ -1815,6 +1923,318 @@ function drawWallExtras(ctx, w, p) {
         ctx.drawImage(towerSprite(), q.x - S * 0.34, q.y - S / 2, S * 0.68, S);
         ctx.restore();
     }
+}
+
+// ---------- 方陣補的卡（規則在檔頭 FIRE_LANCE 那一段） ----------
+function activeSpearmen() { return gameState.summons.filter(s => s.isAlive && s instanceof Spearman && !s.charge && !s.dash); }
+function updateLanceExtras(dt, w, p) {
+    const L = w.lance, fight = p.isAlive && !gameState.betweenWaves;
+    if (fight && !w.still && bl('lockstep') && (L.stepT -= dt) <= 0) {
+        L.stepT = LOCKSTEP.every;
+        const n = blessVal('lockstep');
+        for (let i = 0; i < n; i++) afterDelay(i * LOCKSTEP.gap, lockstepStomp);
+    }
+    if (fight && w.still && bl('whetSpear') && (L.whetT -= dt) <= 0) {
+        L.whetT = WHET_SPEAR.every;
+        const n = blessVal('whetSpear');
+        for (const s of activeSpearmen()) {
+            s.whet = n;
+            if (inView(s.pos)) spawnParticles(s.pos.x + (s.facingDirection || 1) * 10, s.pos.y - 12, '#FFF59D', 5, 80, 0.3, 2);
+        }
+    }
+    for (let i = L.spirits.length - 1; i >= 0; i--) {
+        const g = L.spirits[i];
+        g.t += dt;
+        if (g.t >= HEROIC_SPIRIT.time) { L.spirits.splice(i, 1); continue; }
+        if (g.t > HEROIC_SPIRIT.time - HEROIC_SPIRIT.fade) continue;
+        const m = monsterGrid.nearestShared(g, STRAGGLER_SEARCH_RADIUS);
+        if (!m || !m.isAlive || m.stealthed) continue;
+        const dx = m.pos.x - g.x, dy = m.pos.y - g.y, d = Math.hypot(dx, dy) || 1;
+        g.face = dx >= 0 ? 1 : -1;
+        if (d > HEROIC_SPIRIT.reach + m.radius) { const step = Math.min(d - HEROIC_SPIRIT.reach * 0.8, HEROIC_SPIRIT.speed * dt); g.x += dx / d * step; g.y += dy / d * step; continue; }
+        if ((g.cd -= dt) > 0) continue;
+        g.cd = HEROIC_SPIRIT.every;
+        m.takeDamage(g.atk * HEROIC_SPIRIT.mult);
+        if (inView(g) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new SpiritThrustEffect(g, m.pos));
+    }
+    if (bl('ironChain') && fight && (L.chainT -= dt) <= 0) {
+        L.chainT = IRON_CHAIN.tick;
+        L.chains = chainPairs();
+        const W = IRON_CHAIN.width;
+        for (const [a, b] of L.chains) {
+            const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+            const dmg = (a.attack + b.attack) / 2 * IRON_CHAIN.mult;
+            monsterGrid.forEachTouching({ x: (a.pos.x + b.pos.x) / 2, y: (a.pos.y + b.pos.y) / 2 }, len / 2 + W, m => {
+                if (!m.isAlive || m.stealthed || !touchesBand(a.pos, ux, uy, len, W, m)) return;
+                m.takeDamage(dmg);
+                if (inView(m.pos) && Math.random() < 0.3) spawnParticles(m.pos.x, m.pos.y - 4, STEEL_LIGHT, 2, 60, 0.2, 2);
+            });
+        }
+    } else if (!bl('ironChain') || !fight) L.chains.length = 0;
+}
+// 鐵索：每個長槍兵跟最近的另一個長槍兵連一條（同一對只連一次）
+function chainPairs() {
+    const list = activeSpearmen(), R = IRON_CHAIN.reach, pairs = [], seen = new Set();
+    for (const s of list) {
+        let best = null, bd = R * R;
+        for (const o of list) { if (o === s) continue; const d = distanceSq(o.pos, s.pos); if (d < bd) { bd = d; best = o; } }
+        if (!best) continue;
+        const key = s.uid < best.uid ? `${s.uid}:${best.uid}` : `${best.uid}:${s.uid}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        pairs.push([s, best]);
+    }
+    return pairs;
+}
+function lockstepStomp() {
+    const R = LOCKSTEP.r, seen = new Set();
+    for (const s of activeSpearmen()) {
+        const dmg = s.attack * LOCKSTEP.mult;
+        monsterGrid.forEachTouching(s.pos, R, m => {
+            if (!m.isAlive || m.stealthed || seen.has(m) || distanceSq(m.pos, s.pos) > (R + m.radius) ** 2) return;
+            seen.add(m);
+            m.takeDamage(dmg);
+        });
+        if (inView(s.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new StompEffect(s));
+    }
+}
+// 隨刺：被砍的怪裡，挑離每個長槍兵最近的一隻刺
+function followStab(p, hits) {
+    const R = FOLLOW_STAB.reach, near = [];
+    summonGrid.forEachInRadius(p.pos, R, s => { if (s.isAlive && s instanceof Spearman && !s.charge && !s.dash && distanceSq(s.pos, p.pos) <= R * R) near.push(s); });
+    near.sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos));
+    for (const s of near.slice(0, blessVal('followStab'))) {
+        const reach = s.attackRange + FOLLOW_STAB.pad;
+        let t = null, bd = reach * reach;
+        for (const m of hits) { if (!m.isAlive) continue; const d = distanceSq(m.pos, s.pos); if (d <= bd) { bd = d; t = m; } }
+        if (!t) continue;
+        t.takeDamage(s.attack * FOLLOW_STAB.mult);
+        s.onHit(t);
+        s.facingDirection = t.pos.x >= s.pos.x ? 1 : -1;
+        if (inView(s.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new FollowStabEffect(s.pos, t.pos));
+    }
+}
+function raiseSpirit(s) {
+    if (!s.image) return;
+    warState().lance.spirits.push({ x: s.pos.x, y: s.pos.y, t: 0, cd: 0, atk: s.attack, face: s.facingDirection || 1, img: s.image, w: s.imageWidth * (s.drawScale || 1), h: s.imageHeight * (s.drawScale || 1), iw: s.imageWidth, ih: s.imageHeight });
+    if (inView(s.pos)) spawnParticles(s.pos.x, s.pos.y - 8, SPIRIT_COLOR, 12, 70, 0.6, 3);
+}
+// 火槍：槍頭綁著一支竹火筒，筒口朝前噴出三層火舌（外橘、中黃、芯白），火舌邊緣抖動，前端噴出火星
+const FIRE_OUTER = '#FB8C00', FIRE_MID = '#FFC107', FIRE_CORE = '#FFF8E1';
+class FireLanceEffect extends TimedEffect {
+    constructor(from, a) { super({ x: from.x, y: from.y }, FIRE_LANCE.time); this.a = a; this.seed = Math.random() * 10; }
+    draw(ctx) {
+        const F = FIRE_LANCE, k = 1 - this.life / this.duration, grow = Math.min(1, k / 0.35), fade = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+        const base = ctx.getTransform();
+        ctx.save();
+        ctx.translate(this.pos.x, this.pos.y - 6); ctx.rotate(this.a);
+        // 火筒：竹節、兩道銅箍
+        ctx.fillStyle = '#A1887F'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.rect(10, -3.5, 13, 7); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = BRASS; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(13, -3.5); ctx.lineTo(13, 3.5); ctx.moveTo(20, -3.5); ctx.lineTo(20, 3.5); ctx.stroke();
+        ctx.globalAlpha = fade;
+        const L = F.reach * grow, half = Math.tan(F.arc / 2);
+        for (const [col, s] of [[FIRE_OUTER, 1], [FIRE_MID, 0.68], [FIRE_CORE, 0.36]]) {
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.moveTo(22, -2.5 * s);
+            for (let i = 1; i <= 6; i++) {
+                const x = 22 + (L * s) * i / 6, w = half * (x - 22) * (s < 1 ? s + 0.2 : 1) + 3 * s, wob = Math.sin(this.seed + i * 1.9 + k * 18) * 4 * s;
+                ctx.lineTo(x, -w + wob);
+            }
+            ctx.quadraticCurveTo(22 + L * s * 1.08, 0, 22 + L * s, half * L * s * (s < 1 ? s + 0.2 : 1));
+            for (let i = 5; i >= 1; i--) {
+                const x = 22 + (L * s) * i / 6, w = half * (x - 22) * (s < 1 ? s + 0.2 : 1) + 3 * s, wob = Math.sin(this.seed + i * 2.3 + k * 16) * 4 * s;
+                ctx.lineTo(x, w + wob);
+            }
+            ctx.lineTo(22, 2.5 * s); ctx.closePath(); ctx.fill();
+            if (s === 1) { ctx.strokeStyle = 'rgba(62, 39, 35, 0.6)'; ctx.lineWidth = 1.2; ctx.stroke(); }
+        }
+        ctx.setTransform(base);
+        ctx.restore();
+        if (k < 0.5 && Math.random() < 0.5) {
+            const d = 22 + F.reach * grow, x = this.pos.x + Math.cos(this.a) * d, y = this.pos.y - 6 + Math.sin(this.a) * d;
+            spawnParticles(x, y, FIRE_MID, 2, 80, 0.3, 2);
+        }
+    }
+}
+// 槍花：每隻被刺的怪各一道槍，槍頭那一端抖出一朵白梅（五瓣、金蕊），轉著散開
+const plumSprite = spriteOnce(24 * 3, 24 * 3, g => {
+    g.scale(3, 3); g.translate(12, 12);
+    g.fillStyle = '#FFFDF5'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.1;
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2; g.beginPath(); g.arc(Math.cos(a) * 5.5, Math.sin(a) * 5.5, 4.4, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#FFFDF5'; g.beginPath(); g.arc(0, 0, 4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = LEGION_GOLD; g.strokeStyle = '#F9A825'; g.lineWidth = 0.7;
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2 + 0.6; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 3.4, Math.sin(a) * 3.4); g.stroke(); g.beginPath(); g.arc(Math.cos(a) * 3.6, Math.sin(a) * 3.6, 0.9, 0, Math.PI * 2); g.fill(); }
+    g.beginPath(); g.arc(0, 0, 1.4, 0, Math.PI * 2); g.fill();
+});
+class SpearFlowerEffect extends TimedEffect {
+    constructor(from, tos, a) {
+        super({ x: from.x, y: from.y }, SPEAR_FLOWER.time);
+        this.thrusts = tos.map(t => new SpearThrustEffect(from, t));
+        this.a = a;
+    }
+    update(dt) { super.update(dt); for (const t of this.thrusts) t.update(dt); }
+    draw(ctx) {
+        for (const t of this.thrusts) if (t.life > 0) t.draw(ctx);
+        const k = 1 - this.life / this.duration, x = this.pos.x + Math.cos(this.a) * 30, y = this.pos.y - 8 + Math.sin(this.a) * 30;
+        const base = ctx.getTransform(), S = 14 + 12 * Math.sin(Math.min(1, k * 2) * Math.PI / 2);
+        ctx.save();
+        ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+        drawImageAt(ctx, base, plumSprite(), x, y, k * 2.4, 1, -S / 2, -S / 2, S, S);
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+}
+// 回馬槍：長槍倒過來，槍尾的銅錐往背後捅出去，身邊一道白色的回身弧
+const sauroterSprite = spriteOnce(44 * 3, 10 * 3, g => {
+    g.scale(3, 3); g.translate(2, 5);
+    g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 3.4; g.beginPath(); g.moveTo(0, 0); g.lineTo(30, 0); g.stroke();
+    g.strokeStyle = WOOD; g.lineWidth = 1.8; g.beginPath(); g.moveTo(0, 0); g.lineTo(30, 0); g.stroke();
+    g.fillStyle = BRASS; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.1;
+    g.beginPath(); g.moveTo(28, -2.6); g.lineTo(32, -2.6); g.lineTo(32, -1.6); g.lineTo(40, 0); g.lineTo(32, 1.6); g.lineTo(32, 2.6); g.lineTo(28, 2.6); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#FFF3C4'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(32.5, -0.6); g.lineTo(37.5, -0.2); g.stroke();
+});
+class TurnStabEffect extends TimedEffect {
+    constructor(from, to) { super({ x: from.x, y: from.y }, TURN_STAB.time); this.a = Math.atan2(to.y - from.y, to.x - from.x); this.len = Math.hypot(to.x - from.x, to.y - from.y); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, ext = Math.sin(Math.min(1, k * 1.8) * Math.PI / 2) * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
+        const base = ctx.getTransform(), tip = Math.max(0, this.len * ext - 40);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ext * 1.5);
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y - 6, 16, this.a + Math.PI * 0.35, this.a + Math.PI * 1.05); ctx.stroke();
+        drawImageAt(ctx, base, sauroterSprite(), this.pos.x, this.pos.y - 5, this.a, 1, tip - 2, -5, 44, 10);
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+}
+// 鉤鐮：長槍側邊的彎鉤從怪的腳下掃過去再往回一扯，扯的那一下腳邊揚起塵土
+const hookSprite = spriteOnce(40 * 3, 20 * 3, g => {
+    g.scale(3, 3); g.translate(2, 12);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 3.4; g.beginPath(); g.moveTo(0, 0); g.lineTo(28, 0); g.stroke();
+    g.strokeStyle = WOOD; g.lineWidth = 1.8; g.beginPath(); g.moveTo(0, 0); g.lineTo(28, 0); g.stroke();
+    g.fillStyle = STEEL_LIGHT; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(27, -1.8); g.lineTo(37, 0); g.lineTo(27, 1.8); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(26, -1); g.quadraticCurveTo(30, -9, 24, -10.5); g.quadraticCurveTo(27, -6, 23, -1.5); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(26.5, -3); g.quadraticCurveTo(28, -7, 25.5, -8.8); g.stroke();
+});
+class HookEffect extends TimedEffect {
+    constructor(from, to) { super({ x: from.x, y: from.y }, HOOK_SPEAR.time); this.to = { x: to.x, y: to.y }; this.a = Math.atan2(to.y - from.y, to.x - from.x); this.len = Math.hypot(to.x - from.x, to.y - from.y); this.dust = false; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, reach = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55 * 0.7;
+        const base = ctx.getTransform(), tip = Math.max(-8, this.len + 6 - 36 + (reach - 1) * 20), dip = Math.sin(Math.min(1, k / 0.45) * Math.PI) * 0.35;
+        if (k > 0.45 && !this.dust) { this.dust = true; if (inView(this.to)) spawnParticles(this.to.x, this.to.y + 6, CHARGE_DUST, 6, 60, 0.35, 3); }
+        ctx.save();
+        ctx.globalAlpha = k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2;
+        drawImageAt(ctx, base, hookSprite(), this.pos.x, this.pos.y + 4, this.a + dip, 1, tip - 2, -12, 40, 20);
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+}
+// 齊步：每個長槍兵腳下踏出一個釘靴印（鞋底一排鞋釘），一圈塵土往外推
+const bootSprite = spriteOnce(16 * 3, 24 * 3, g => {
+    g.scale(3, 3); g.translate(8, 12);
+    g.fillStyle = 'rgba(62, 39, 35, 0.75)'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.ellipse(0, -4, 5, 6.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(0, 7, 3.8, 3.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = STEEL_LIGHT;
+    for (const [x, y] of [[-2.6, -7], [0, -8], [2.6, -7], [-3, -3.5], [0, -3.5], [3, -3.5], [-2, 0], [2, 0], [-1.6, 7], [1.6, 7]]) { g.beginPath(); g.arc(x, y, 0.8, 0, Math.PI * 2); g.fill(); }
+});
+class StompEffect extends TimedEffect {
+    constructor(s) { super({ x: s.pos.x, y: s.pos.y + s.imageHeight * 0.36 }, 0.45); this.side = Math.random() < 0.5 ? -1 : 1; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, R = LOCKSTEP.r * (0.4 + 0.6 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2));
+        ctx.save();
+        ctx.globalAlpha = 0.7 * (1 - k);
+        ctx.strokeStyle = '#D7CCC8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y, R, R * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.drawImage(bootSprite(), this.pos.x + this.side * 5 - 6, this.pos.y - 9, 12, 18);
+        ctx.restore();
+    }
+}
+// 英靈：倒下的長槍兵變成淡青色的半透明身影（身上一層光暈、腳下漸淡、往上飄小光點），出槍時槍也是淡青的
+const SPIRIT_COLOR = '#B3E5FC';
+class SpiritThrustEffect extends TimedEffect {
+    constructor(from, to) { super({ x: from.x, y: from.y }, THRUST_TIME); this.to = { x: to.x, y: to.y }; this.a = Math.atan2(to.y - from.y, to.x - from.x); this.len = Math.hypot(to.x - from.x, to.y - from.y); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, ext = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
+        const ux = Math.cos(this.a), uy = Math.sin(this.a), tip = this.len * ext;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (const [c, wd, al] of [[SPIRIT_COLOR, 7, 0.35], ['#E1F5FE', 3, 0.9]]) {
+            ctx.globalAlpha = al * ext; ctx.strokeStyle = c; ctx.lineWidth = wd;
+            ctx.beginPath(); ctx.moveTo(this.pos.x + ux * 4, this.pos.y + uy * 4 - 6); ctx.lineTo(this.pos.x + ux * tip, this.pos.y + uy * tip - 6); ctx.stroke();
+        }
+        ctx.globalAlpha = ext; ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.moveTo(this.pos.x + ux * (tip + 8), this.pos.y + uy * (tip + 8) - 6);
+        ctx.lineTo(this.pos.x + ux * tip - uy * 3.5, this.pos.y + uy * tip + ux * 3.5 - 6); ctx.lineTo(this.pos.x + ux * tip + uy * 3.5, this.pos.y + uy * tip - ux * 3.5 - 6); ctx.closePath(); ctx.fill();
+        ctx.restore();
+    }
+}
+function drawSpirits(ctx, L) {
+    for (const g of L.spirits) {
+        if (!inView(g)) continue;
+        const left = HEROIC_SPIRIT.time - g.t, fade = Math.min(1, left / HEROIC_SPIRIT.fade, g.t / 0.4), bob = Math.sin(g.t * 4) * 2;
+        ctx.globalAlpha = 0.5 * fade;
+        const glow = getGlowSprite(SPIRIT_COLOR);
+        ctx.drawImage(glow, g.x - g.w * 0.75, g.y - g.h * 0.7 + bob, g.w * 1.5, g.h * 1.4);
+        ctx.globalAlpha = 0.75 * fade;
+        ctx.drawImage(getSprite(g.img, g.iw, g.ih, SPIRIT_COLOR, 0.85, g.face < 0), g.x - g.w / 2, g.y - g.h / 2 - 6 + bob, g.w, g.h);
+        ctx.globalAlpha = 1;
+        if (Math.random() < 0.15) spawnParticles(g.x + randomInRange(-8, 8), g.y + 8, '#E1F5FE', 1, 30, 0.7, 2);
+    }
+}
+// 鐵索：兩個長槍兵之間一串鐵環（正面的橢圓環、側面的扁環交替），中間微微下垂
+const linkFace = spriteOnce(12 * 3, 8 * 3, g => {
+    g.scale(3, 3); g.translate(6, 4);
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.8; g.beginPath(); g.ellipse(0, 0, 4, 2.2, 0, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = STEEL_DARK; g.lineWidth = 1.3; g.beginPath(); g.ellipse(0, 0, 4, 2.2, 0, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = STEEL_LIGHT; g.lineWidth = 0.6; g.beginPath(); g.ellipse(0, 0, 4, 2.2, 0, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
+});
+const linkSide = spriteOnce(12 * 3, 6 * 3, g => {
+    g.scale(3, 3); g.translate(6, 3);
+    g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 3.4; g.beginPath(); g.moveTo(-4.4, 0); g.lineTo(4.4, 0); g.stroke();
+    g.strokeStyle = STEEL_DARK; g.lineWidth = 1.8; g.beginPath(); g.moveTo(-4.4, 0); g.lineTo(4.4, 0); g.stroke();
+    g.strokeStyle = STEEL_LIGHT; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-3, -0.5); g.lineTo(2, -0.5); g.stroke();
+});
+function drawChains(ctx, L) {
+    if (!L.chains.length) return;
+    const base = ctx.getTransform(), face = linkFace(), side = linkSide(), step = IRON_CHAIN.link;
+    for (const [a, b] of L.chains) {
+        if (!a.isAlive || !b.isAlive || (!inView(a.pos) && !inView(b.pos))) continue;
+        // 拉在小腿的高度、畫在士兵底下：拉在腰上的話整串橫過士兵的身體，一群兵擠在一起時看不出誰是誰
+        const fy = a.imageHeight * 0.28, x0 = a.pos.x, y0 = a.pos.y + fy, x1 = b.pos.x, y1 = b.pos.y + fy, len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(len / step)), ang = Math.atan2(y1 - y0, x1 - x0);
+        const sag = Math.min(10, len * 0.08);
+        for (let i = 0; i <= n; i++) {
+            const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag;
+            if (i % 2) drawImageAt(ctx, base, side, x, y, ang, 1, -6, -3, 12, 6);
+            else drawImageAt(ctx, base, face, x, y, ang, 1, -6, -4, 12, 8);
+        }
+    }
+    ctx.setTransform(base);
+}
+// 磨好的槍：槍尖一閃一閃的金色四角星（每個長槍兵一顆，貼圖分 4 檔亮度）
+const whetGlint = spriteOnce(16 * 3, 16 * 3, g => {
+    g.scale(3, 3); g.translate(8, 8);
+    g.fillStyle = '#FFF59D'; g.strokeStyle = '#F9A825'; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(0, -7); g.quadraticCurveTo(1, -1, 7, 0); g.quadraticCurveTo(1, 1, 0, 7); g.quadraticCurveTo(-1, 1, -7, 0); g.quadraticCurveTo(-1, -1, 0, -7); g.fill(); g.stroke();
+    g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(0, 0, 1.6, 0, Math.PI * 2); g.fill();
+});
+function drawWhetGlints(ctx) {
+    const img = whetGlint();
+    for (const s of gameState.summons) {
+        if (!s.whet || !s.isAlive || !(s instanceof Spearman) || !inView(s.pos)) continue;
+        const sc = s.drawScale || 1, S = 9 + 3 * Math.sin(worldTime * 9 + s.uid);
+        ctx.drawImage(img, s.pos.x + (s.facingDirection || 1) * 13 * sc - S / 2, s.pos.y - s.imageHeight * 0.42 * sc - S / 2, S, S);
+    }
+}
+function drawLanceExtras(ctx, w) {
+    const L = w.lance;
+    if (bl('whetSpear')) drawWhetGlints(ctx);
+    if (L.spirits.length) drawSpirits(ctx, L);
 }
 
 // ---------- 會貫穿的直線飛彈：反射的血彈、巨弩的巨箭、怒射 ----------
@@ -2839,6 +3259,7 @@ function drawWarriorWorld(ctx) {
     drawRockets(ctx, w);
     if (bl('marksman')) drawMarksman(ctx, w);
     drawWallExtras(ctx, w, p);
+    drawLanceExtras(ctx, w);
 }
 // 龜甲陣：每個圍在身邊的盾兵頭頂舉著一面盾（羅馬長方盾從斜上方看），往外傾，拼成一圈殼
 const TESTUDO_SHIELD = '#1E88E5', TESTUDO_RIM = '#FFD54F';
@@ -3224,6 +3645,18 @@ class SpearThrustEffect extends TimedEffect {
         ctx.beginPath(); ctx.moveTo(this.pos.x + ux * 8, this.pos.y + uy * 8 - 4); ctx.lineTo(this.pos.x + ux * tip, this.pos.y + uy * tip - 4); ctx.stroke();
         ctx.restore();
         drawShaped('longSpear', this.pos.x + ux * (tip - half + 4), this.pos.y + uy * (tip - half + 4) - 4, this.a, 0);
+    }
+}
+// 隨刺：一道普通的長槍刺擊，再加一圈金色的「跟上」光環在槍尖（要寫在 SpearThrustEffect 後面：載入當下就要它）
+class FollowStabEffect extends SpearThrustEffect {
+    draw(ctx) {
+        super.draw(ctx);
+        const k = 1 - this.life / this.duration;
+        if (k < 0.3) return;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(this.to.x, this.to.y - 4, 6 + 14 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
     }
 }
 // 槍林：前排一整排長槍同時刺出到最遠再收回，每支槍尖後拖一道白光
