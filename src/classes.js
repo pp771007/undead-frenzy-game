@@ -31,8 +31,9 @@ export const UNIT_TYPES = {
     // face：左邊兵種頭像對準圖的哪裡、放多大（見 UNIT_FACE_DEFAULT）
     // 每張卡至少多一隻（capPer 1），越後面的卡給越多（capAccel）：亂選三派各幾張的兵加起來，不會跟專心一派一樣多
     SkeletonWarrior: { school: 'skel', card: { cap: 10, capPer: 1, capAccel: 0.1, every: 0.5, refill: SWARM_REFILL }, cfg: () => CONFIG.skeletonWarrior, Cls: () => SkeletonWarrior, name: '骷髏', img: 'skeleton_warrior.webp', face: [60, 0, 150] },
-    // 怨靈第一張 3 隻：2 隻時只走怨靈的局外不點有一半倒在第 5 波首領（怨靈不攻擊，靠光環和陣亡爆炸）
-    Wraith: { school: 'wraith', card: { cap: 3, capPer: 1, every: 2 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.webp', face: [50, 15, 130] },
+    // 怨靈第一張 3 隻：2 隻時只走怨靈的局外不點有一半倒在第 5 波首領（怨靈不攻擊，靠光環和陣亡爆炸）。
+    // 之後每張 2 隻：一派 14 種卡時召喚卡抽到的次數約一半，每張 1 隻的話專心怨靈最大兵力中位 36（補卡前 62）、一局吃 3 條血（補卡前 0.9）
+    Wraith: { school: 'wraith', card: { cap: 3, capPer: 2, every: 2 }, cfg: () => CONFIG.wraith, Cls: () => Wraith, name: '怨靈', img: 'wraith.webp', face: [50, 15, 130] },
     EyeMonster: { school: 'eye', card: { cap: 3, capPer: 1, every: 1.2 }, cfg: () => CONFIG.eyeMonster, Cls: () => EyeMonster, name: '眼魔', img: 'eye_monster.webp', face: [50, 25, 120] },
 };
 // 職業：這一局的三張卡是哪三種兵（或修練）、有哪幾個流派（祝福池跟著流派走）、主角的立繪與基本數值、普攻、大招。規劃見 docs/characters.md
