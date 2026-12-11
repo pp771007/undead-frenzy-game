@@ -147,7 +147,10 @@ const BLOOD_DEBT = { time: 4, per: 100, beamGap: 0.3, beamW: 2.4, color: '#9575C
 const KIN_PLAGUE = { time: 4, per: 2, color: '#9575CD', mist: '#D1C4E9', mistChance: 0.08 };
 function kinPlagueTime() { return KIN_PLAGUE.time + Math.max(0, bl('kinPlague') - 1) * KIN_PLAGUE.per; }
 
-const BAT_DRAIN = 0.25;
+// 蝙蝠咬怪本身不回你血：回血全在「血線」這張卡上（卡上寫的就是全部，祝福規則第 11 條不加看不到的能力）。
+// 原本天生回 25%、卡上寫「多 10%」：亂選拿幾張蝠群卡就有一群會回血的蝙蝠，探針量到亂選吸血鬼的回血六七成是它（詛咒 8 一大波回到 10 條血），
+// 亂選不用搭就撐得住。傳說「蝠群風暴」卡上寫明吸血，那一段照它自己的 STORM_DRAIN
+const STORM_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
 const UNDYING_THRALL_CHANCE = 0.5, UNDYING_THRALL_HP = 0.5, UNDYING_RING = '#E1BEE7';
 
@@ -442,7 +445,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `每隻眷屬跟最近的 ${chainLinks()} 隻眷屬牽起血線，每秒割 ${Math.round(1 / KIN_CHAIN.tick)} 下碰到線的怪` },
     batDive: { school: 'bats', name: '俯衝', max: 6, per: BAT_DIVE.per, desc: b => bl('batDive') ? `俯衝要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_DIVE.every} 口俯衝一次，翅膀割傷一路上的怪`,
         totalDesc: () => `蝙蝠每咬 ${batDiveEvery()} 口俯衝一次，翅膀割傷一路上的怪` },
-    batDrain: { school: 'bats', name: '血線', max: 6, per: 0.1, desc: b => `蝙蝠咬到的傷害多 ${pct(b.per)} 順著血線回給你` },
+    batDrain: { school: 'bats', name: '血線', max: 6, per: 0.15, desc: b => bl('batDrain') ? `多回 ${pct(b.per)}` : `蝙蝠咬到的傷害 ${pct(b.per)} 順著血線回給你` },
     batCarry: { school: 'bats', name: '叼走', max: 6, per: BAT_CARRY.per, desc: b => bl('batCarry') ? `叼走要咬的口數少 ${b.per} 口` : `蝙蝠每咬 ${BAT_CARRY.every} 口把小怪叼起來，丟到離你遠一點的地方`,
         totalDesc: () => `蝙蝠每咬 ${batCarryEvery()} 口把小怪叼起來，丟到離你遠一點的地方` },
     batSonic: { school: 'bats', name: '超音波', max: 6, per: BAT_SONIC.per,
@@ -1104,7 +1107,7 @@ function stormBat(b, dt) {
     const dmg = b.attack * STORM_MULT;
     let hit = 0;
     monsterGrid.forEachTouching(b.pos, STORM_HIT_RADIUS, m => { if (m.isAlive) { m.takeDamage(dmg); m.lastHitByThrall = true; hit += dmg; } });
-    if (hit > 0) { healHero(hit * (BAT_DRAIN + blessVal('batDrain'))); if (inView(b.pos)) spawnParticles(b.pos.x, b.pos.y, VAMP_ATTACK_COLOR, 2, 40, 0.3, 2); }
+    if (hit > 0) { healHero(hit * (STORM_DRAIN + blessVal('batDrain'))); if (inView(b.pos)) spawnParticles(b.pos.x, b.pos.y, VAMP_ATTACK_COLOR, 2, 40, 0.3, 2); }
 }
 // 風暴：繞著吸血鬼的幾道紫色氣旋（蝙蝠本身照常畫，氣旋讓「一圈在轉」一眼看得出來）
 const STORM_ARCS = 4, STORM_TRAIL = 0.7;
@@ -3069,8 +3072,7 @@ class BloodBat extends SummonUnit {
         if (!t || !t.isAlive) return;
         t.takeDamage(this.attack);
         if (bl('drainDry') && t.isAlive && t.currentHealth <= t.maxHealth * DRAIN_DRY.below) drainDry(t);
-        const drain = this.attack * (BAT_DRAIN + blessVal('batDrain'));
-        healHero(drain);
+        if (bl('batDrain')) healHero(this.attack * blessVal('batDrain'));
         if (bl('batDrain') && Math.random() < BAT_THREAD_CHANCE && inView(this.pos)) bloodThread(this);
         this.attackCooldown = 1 / this.attackSpeed;
         if (Math.random() < 0.25) spawnParticles(t.pos.x, t.pos.y, VAMP_ATTACK_COLOR, 2, 40, 0.3, 2);
