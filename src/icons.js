@@ -2342,6 +2342,45 @@ Object.assign(ICON_BODIES, {
         + `<path d="M48 14 C52 18 52 22 50 24 C48 26 46 24 47 21 C47 19 49 18 48 14 Z" fill="#7c4dff" stroke-width="1.8"/>${shine(22, 18, 3, 1.6)}`,
     // ---- 吸血鬼（vampire.js）的流派卡 ----
     // 血影：左邊一個半透明、虛線描邊的吸血鬼剪影站在一圈血爆裡，頭上三顆血滴（還剩幾炸）；本人在右邊往外走，中間兩道速度線
+    // 血盾（血魔法）：吸血鬼披風人影外面一層淡紫六角護殼，一隻怪的爪子打在殼上被彈開，殼上兩顆紫血珠
+    bmWard: vampCapeAt(32, 38, 1.05, '#7e57c2')
+        + `<path d="M32 4 L56 17 L56 45 L32 58 L8 45 L8 17 Z" fill="#7c4dff" fill-opacity="0.18" stroke-width="5"/><path d="M32 4 L56 17 L56 45 L32 58 L8 45 L8 17 Z" stroke="#b388ff" stroke-width="2.6"/>`
+        + `<path d="M14 18 Q20 10 28 8" stroke="#ede7f6" stroke-width="2"/>`
+        + duoStroke('M60 22 L52 28 M62 30 L54 33 M60 38 L53 38', '#ce93d8', 2.2)
+        + [[24, 6], [40, 6]].map(([x, y]) => `<path d="M${x} ${y - 5} Q${x + 3.6} ${y} ${x} ${y + 3.2} Q${x - 3.6} ${y} ${x} ${y - 5} Z" fill="#7c4dff" stroke-width="1.8"/>`).join(''),
+    // 血矛（血魔法）：一根結晶的血矛（深紫長桿、白亮矛尖）斜斜刺穿一排兩隻小怪
+    bmLance: foe(30, 34, 0.42) + foe(46, 20, 0.36)
+        + `<path d="M4 60 L50 14" stroke-width="8"/><path d="M4 60 L50 14" stroke="#4527a0" stroke-width="5"/><path d="M6 56 L48 14" stroke="#b388ff" stroke-width="1.8"/>`
+        + `<path d="M62 2 L44 12 L48 16 L52 20 Z" fill="#ede7f6" stroke-width="2.2"/>`,
+    // 血步（血魔法）：一排紫血的尖頭靴腳印走過去，最後一個被一隻小怪踩到，炸開一圈紫光
+    bmStride: [[8, 56, -30], [20, 46, -30], [30, 38, -30]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M9 0 Q6 -4 -1 -3.4 L-1 3.4 Q6 4 9 0 Z" fill="#512da8" stroke-width="1.6"/><ellipse cx="-6" cy="0" rx="3" ry="3" fill="#512da8" stroke-width="1.6"/></g>`).join('')
+        + `<circle cx="46" cy="30" r="15" fill="#7c4dff" fill-opacity="0.25" stroke-width="2"/>` + `<path d="${starPath(46, 30, 13, 5, 8)}" fill="#b388ff" stroke-width="2"/>` + foe(48, 22, 0.36),
+    // 血陣（血魔法）：地上一圈紫色的法陣（兩圈環、六芒星），吸血鬼人影站在中間，陣裡一隻小怪被割一刀
+    bmCircle: `<ellipse cx="32" cy="46" rx="29" ry="15" fill="#311b92" fill-opacity="0.35" stroke="#b388ff" stroke-width="2.6"/><ellipse cx="32" cy="46" rx="23" ry="11.5" stroke="#7c4dff" stroke-width="2"/>`
+        + `<path d="M32 34.5 L52 52 L12 52 Z M32 57.5 L12 40 L52 40 Z" stroke="#9575cd" stroke-width="1.8"/>`
+        + vampCapeAt(26, 30, 0.8, '#7e57c2') + foe(50, 34, 0.32) + duoStroke('M44 26 L56 40', '#ede7f6', 2),
+    // 血針（血魔法）：一隻月牙飛刃打中怪的瞬間，旁邊一圈四根紫色結晶針指向外面，正要射出去
+    bmNeedle: foe(46, 40, 0.5) + `<path d="M28 28 A10 10 0 1 0 38 38 A7 7 0 1 1 28 28 Z" fill="#7c4dff" stroke-width="2"/>`
+        + [[16, 14, 225], [8, 30, 180], [16, 46, 135], [28, 54, 100]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M9 0 L-6 -2.4 L-8 0 L-6 2.4 Z" fill="#9575cd" stroke-width="1.6"/><path d="M9 0 L3 -1 L3 1 Z" fill="#ede7f6" stroke="none"/></g>`).join(''),
+    // 血沸（血魔法）：一隻小怪身上冒著一顆顆鼓起來的紫色血泡，頭上兩顆正在破
+    bmBoil: foe(32, 38, 0.78)
+        + [[20, 44, 5], [40, 46, 4], [30, 52, 3.5], [44, 34, 3], [22, 30, 3.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#7c4dff" stroke-width="1.6"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${r * 0.3}" fill="#ede7f6" stroke="none"/>`).join('')
+        + duoStroke('M24 8 L26 14 M32 4 L32 12 M40 8 L38 14', '#b388ff', 2),
+    // 血鏡（血魔法）：吸血鬼人影被爪子抓了一下，一串紫色鏡面碎片從他身上飛回去，扎在打他的小怪身上
+    bmMirror: vampCapeAt(16, 38, 0.95, '#7e57c2') + foe(50, 36, 0.5)
+        + duoStroke('M26 24 L34 32 M24 30 L32 38', '#ce93d8', 2)
+        + [[30, 18, 20], [38, 22, 40], [44, 26, 60]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M6 0 L-3 -4 L-5 2 Z" fill="#d1c4e9" stroke-width="1.5"/></g>`).join('')
+        + duoStroke('M50 22 L56 16 M54 26 L62 24', '#ede7f6', 1.8),
+    // 血浪（稀有，血魔法）：吸血鬼人影腳下掀起一道高高的紫色血浪往外捲，浪頭上一排白沫，兩隻小怪被浪捲飛
+    bloodTide: vampCapeAt(14, 40, 0.8, '#7e57c2')
+        + `<path d="M24 62 C26 40 36 18 52 14 C60 12 62 20 56 22 C50 24 50 30 56 30 L58 62 Z" fill="#4527a0" stroke-width="2.8"/><path d="M30 60 C32 42 40 26 50 20" stroke="#b388ff" stroke-width="2.4"/>`
+        + `<path d="M52 14 C58 10 64 16 58 22" stroke="#ede7f6" stroke-width="2.4"/>` + [[46, 16], [40, 22], [56, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#ede7f6" stroke="none"/>`).join('')
+        + `<g transform="rotate(-30 40 8)">${foe(40, 8, 0.24)}</g>`,
+    // 血心（稀有，血魔法）：一顆深紫的心臟（頂上兩條血管、左上亮光），往外一圈圈跳動的紫環
+    bloodHeart: `<circle cx="32" cy="34" r="27" stroke="#7c4dff" stroke-width="2.4" stroke-dasharray="5 5"/><circle cx="32" cy="34" r="21" stroke="#b388ff" stroke-width="2"/>`
+        + `<path d="M28 14 Q26 8 22 7 M36 14 Q38 9 43 9" stroke-width="5"/><path d="M28 14 Q26 8 22 7 M36 14 Q38 9 43 9" stroke="#9575cd" stroke-width="2.6"/>`
+        + `<path d="M32 52 C12 38 16 16 28 20 Q32 22 36 20 C48 16 52 38 32 52 Z" fill="#6a1b9a" stroke-width="2.6"/><path d="M32 48 C18 38 20 22 28 24 Q31 26 33 24 C29 30 29 40 32 48 Z" fill="#7c4dff" stroke="none"/>`
+        + `<ellipse cx="23" cy="28" rx="2.6" ry="3.8" fill="#ede7f6" stroke="none" transform="rotate(25 23 28)"/>`,
     bmEcho: `<ellipse cx="22" cy="56" rx="20" ry="7" fill="#311b92" fill-opacity="0.5" stroke="none"/>`
         + `<ellipse cx="22" cy="56" rx="20" ry="7" stroke-width="6.5"/><ellipse cx="22" cy="56" rx="20" ry="7" stroke="#7c4dff" stroke-width="3.2"/>`
         + vampCapeAt(22, 36, 1.1, '#b388ff', true)
