@@ -393,8 +393,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `受傷的狼回來舔傷時也舔你，回 ${pct(blessVal('wolfTend'))} 血` },
     wolfAmbush: { school: 'pack', name: '伏擊', max: 6, steps: WOLF_AMBUSH.steps, desc: () => bl('wolfAmbush') ? `多咬 ${stepUp('wolfAmbush')} 口` : `狼每${secText(WOLF_AMBUSH.every)}伏進草裡，從怪背後撲出連咬 ${WOLF_AMBUSH.steps[0]} 口`,
         totalDesc: () => `狼每${secText(WOLF_AMBUSH.every)}伏進草裡，從怪背後撲出連咬 ${blessVal('wolfAmbush')} 口` },
-    wolfJaw: { school: 'pack', name: '碎甲', max: 6, steps: WOLF_JAW.steps, desc: () => bl('wolfJaw') ? `碎甲多${secText(stepUp('wolfJaw'))}` : `狼每咬 ${WOLF_JAW.every} 口咬碎怪的甲，${secText(WOLF_JAW.steps[0])}內牠挨打更痛`,
-        totalDesc: () => `狼每咬 ${WOLF_JAW.every} 口咬碎怪的甲，${secText(blessVal('wolfJaw'))}內牠挨打更痛` },
+    wolfJaw: { school: 'pack', name: '碎甲', max: 6, steps: WOLF_JAW.steps, desc: () => bl('wolfJaw') ? `碎甲多${secText(stepUp('wolfJaw'))}` : `狼每咬 ${WOLF_JAW.every} 口咬碎怪的甲，${secText(WOLF_JAW.steps[0]).trim()}內牠挨打更痛`,
+        totalDesc: () => `狼每咬 ${WOLF_JAW.every} 口咬碎怪的甲，${secText(blessVal('wolfJaw')).trim()}內牠挨打更痛` },
     wolfSentinel: { school: 'pack', name: '守望', max: 6, steps: WOLF_SENTINEL.steps, desc: () => bl('wolfSentinel') ? `間隔少${secText(-stepUp('wolfSentinel'))}` : `你挨打時，最近的狼撲過來替你擋一下（每${secText(WOLF_SENTINEL.steps[0])}）`,
         totalDesc: () => `你挨打時，最近的狼撲過來替你擋一下（每${secText(blessVal('wolfSentinel'))}）` },
     wolfSeed: { school: 'pack', name: '銜種', max: 6, steps: WOLF_SEED.steps, desc: () => bl('wolfSeed') ? `多吐 ${stepUp('wolfSeed')} 顆` : `狼每咬 ${WOLF_SEED.every} 口，吐出 ${WOLF_SEED.steps[0]} 顆荊棘種子砸向身邊的怪`,
@@ -473,8 +473,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `熊每拍中 ${BEAR_MAUL.every} 下咬住那隻怪，連咬 ${blessVal('bearMaul')} 口` },
     bearWhet: { school: 'bear', name: '磨爪', max: 6, steps: BEAR_WHET.steps, desc: () => bl('bearWhet') ? `多 ${stepUp('bearWhet')} 掌` : `熊每${secText(BEAR_WHET.every)}磨一次爪，接下來 ${BEAR_WHET.steps[0]} 掌傷害${timesText(BEAR_WHET.mult)}`,
         totalDesc: () => `熊每${secText(BEAR_WHET.every)}磨一次爪，接下來 ${blessVal('bearWhet')} 掌傷害${timesText(BEAR_WHET.mult)}` },
-    bearMud: { school: 'bear', name: '泥浴', max: 6, steps: BEAR_MUD.steps, desc: () => bl('bearMud') ? `多裹${secText(stepUp('bearMud'))}` : `熊每${secText(BEAR_MUD.every)}打滾裹上泥巴，${secText(BEAR_MUD.steps[0])}內受傷減半`,
-        totalDesc: () => `熊每${secText(BEAR_MUD.every)}打滾裹上泥巴，${secText(blessVal('bearMud'))}內受傷減半` },
+    bearMud: { school: 'bear', name: '泥浴', max: 6, steps: BEAR_MUD.steps, desc: () => bl('bearMud') ? `多裹${secText(stepUp('bearMud'))}` : `熊每${secText(BEAR_MUD.every)}打滾裹上泥巴，${secText(BEAR_MUD.steps[0]).trim()}內受傷減半`,
+        totalDesc: () => `熊每${secText(BEAR_MUD.every)}打滾裹上泥巴，${secText(blessVal('bearMud')).trim()}內受傷減半` },
     bearEcho: { school: 'bear', name: '同心', max: 6, per: BEAR_ECHO.perStep, desc: () => bl('bearEcho') ? '熊拍得更痛' : '化身時你拍一下，每隻熊也跟著拍身邊一圈',
         totalDesc: () => '化身時你拍一下，每隻熊也跟著拍身邊一圈' },
     pawMark: { school: 'bear', name: '掌印', max: 6, per: PAW_MARK.perStep, desc: () => bl('pawMark') ? '炸得更痛' : '種子砸中的怪留下熊掌印，熊拍到就炸開',
@@ -510,7 +510,7 @@ Object.assign(BLESSINGS, {
     // 雷擊木：凱爾特的雷神塔拉尼斯與橡樹，最高的那棵最常被雷劈。林子長得越高，雷越常有樹可劈
     thunderOak: { school: 'grove', name: '雷擊木', legendary: true, max: 1, per: THUNDER_OAK.hops, desc: b => `每${secText(THUNDER_OAK.every)}最高的橡樹引下一道雷，電光在怪之間連跳 ${b.per} 下` },
     // 哀嚎：狼群越大，倒下的那一隻換來的反撲越多
-    mournHowl: { school: 'pack', name: '哀嚎', legendary: true, max: 1, per: MOURN_HOWL.rate, desc: () => `一隻狼倒下時，其他狼仰天長嚎，${secText(MOURN_HOWL.time)}內出手快一倍` },
+    mournHowl: { school: 'pack', name: '哀嚎', legendary: true, max: 1, per: MOURN_HOWL.rate, desc: () => `一隻狼倒下時，其他狼仰天長嚎，${secText(MOURN_HOWL.time).trim()}內出手快一倍` },
     // 圍獵：狼群聽你號令 —— 走位閃完一停下，整群一起撲出去
     packHunt: { school: 'pack', name: '圍獵', legendary: true, max: 1, per: PACK_HUNT.mult, desc: () => '你走一段再停下腳步時，所有的狼同時撲向你身邊的怪' },
     // 熊衛：熊不只站在前面挨打，誰敢動你，熊就撲到誰身上

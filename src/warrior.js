@@ -583,8 +583,8 @@ Object.assign(BLESSINGS, {
     // 旋風斬：平常只砍前面，背後的怪要等狂怒才砍得到 —— 這張每幾刀轉一圈
     whirlwind: { school: 'berserk', name: '旋風斬', max: 6, per: WHIRLWIND.countPer, desc: b => bl('whirlwind') ? `多轉 ${b.per} 圈` : `大劍每砍 ${WHIRLWIND.every} 刀，原地轉一圈砍身邊整圈的怪`,
         totalDesc: () => `大劍每砍 ${WHIRLWIND.every} 刀，原地轉 ${whirlCount()} 圈` },
-    rageWard: { school: 'berserk', name: '怒甲', max: 6, steps: RAGE_WARD.steps, desc: () => bl('rageWard') ? `多擋 ${stepUp('rageWard')} 下` : `狂怒結束時披上怒甲，${secText(RAGE_WARD.time)}內擋下 ${RAGE_WARD.steps[0]} 下攻擊`,
-        totalDesc: () => `狂怒結束時披上怒甲，${secText(RAGE_WARD.time)}內擋下 ${blessVal('rageWard')} 下攻擊` },
+    rageWard: { school: 'berserk', name: '怒甲', max: 6, steps: RAGE_WARD.steps, desc: () => bl('rageWard') ? `多擋 ${stepUp('rageWard')} 下` : `狂怒結束時披上怒甲，${secText(RAGE_WARD.time).trim()}內擋下 ${RAGE_WARD.steps[0]} 下攻擊`,
+        totalDesc: () => `狂怒結束時披上怒甲，${secText(RAGE_WARD.time).trim()}內擋下 ${blessVal('rageWard')} 下攻擊` },
     throwAxe: { school: 'berserk', name: '飛斧', max: 6, steps: THROW_AXE.steps, desc: () => bl('throwAxe') ? `多甩 ${stepUp('throwAxe')} 把` : `大劍每砍 ${THROW_AXE.every} 刀，甩出 ${THROW_AXE.steps[0]} 把飛斧，飛出去再飛回來`,
         totalDesc: () => `大劍每砍 ${THROW_AXE.every} 刀，甩出 ${blessVal('throwAxe')} 把飛斧，飛出去再飛回來` },
     thunderChop: { school: 'berserk', name: '雷擊', max: 6, steps: THUNDER_CHOP.steps, desc: () => bl('thunderChop') ? `多劈 ${stepUp('thunderChop')} 道` : `狂怒中大劍每砍 ${THUNDER_CHOP.every} 刀，天降 ${THUNDER_CHOP.steps[0]} 道雷劈身邊的怪`,
