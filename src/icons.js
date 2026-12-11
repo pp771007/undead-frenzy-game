@@ -738,6 +738,55 @@ export const ICON_BODIES = {
         <path d="M32 24 L32 36 L41 41" stroke-width="4"/>${[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2; return `<circle cx="${(32 + Math.cos(a) * 13).toFixed(1)}" cy="${(36 + Math.sin(a) * 13).toFixed(1)}" r="1.6" fill="#1b1424" stroke="none"/>`; }).join('')}`,
     // 荒野
     // 纏根：從地裡竄出的根把一隻怪的下半身綁住
+    // 蒲公英（野性）：一朵白絨球的蒲公英，絨毛一團團被吹走，飛向右邊一隻小怪
+    dandelion: `<path d="M8 62 Q10 56 6 52 L12 56 Q12 50 16 48 L16 56 Q20 52 24 54 Q18 58 16 62 Z" fill="#7cb342" stroke-width="2"/>`
+        + `<path d="M16 62 Q20 44 18 30" stroke-width="5"/><path d="M16 62 Q20 44 18 30" stroke="#9ccc65" stroke-width="2.6"/>`
+        + `<circle cx="18" cy="22" r="13" fill="#ffffff" fill-opacity="0.35" stroke-width="2"/>`
+        + Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2, x = 18 + Math.cos(a) * 12, y = 22 + Math.sin(a) * 12; return `<path d="M${(18 + Math.cos(a) * 3).toFixed(1)} ${(22 + Math.sin(a) * 3).toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#ffffff" stroke-width="1.2"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.3" fill="#ffffff" stroke="none"/>`; }).join('')
+        + `<circle cx="18" cy="22" r="3" fill="#fff59d" stroke-width="1.4"/>`
+        + [[38, 16], [46, 26], [40, 34]].map(([x, y]) => `<g transform="translate(${x} ${y}) rotate(30)"><path d="M0 -6 L-5 -9 M0 -6 L-2 -10.5 M0 -6 L2 -10.5 M0 -6 L5 -9 M0 -6 L0 2" stroke="#ffffff" stroke-width="1.3"/><ellipse cx="0" cy="3" rx="1.4" ry="2.2" fill="#8d6e63" stroke-width="0.9"/></g>`).join('')
+        + foe(54, 52, 0.42),
+    // 種雨（野性）：一朵深色的雲，下面三顆荊棘種子直直落下（後面拖著淡綠的落痕），砸向地上的小怪
+    seedRain: `<path d="M10 22 C4 22 4 12 12 12 C12 4 24 2 28 8 C32 2 46 4 46 12 C56 12 56 22 48 22 Z" fill="#78909c" stroke-width="2.6"/><path d="M14 14 C16 10 22 9 24 12" stroke="#cfd8dc" stroke-width="2"/>`
+        + [[16, 38], [32, 46], [46, 34]].map(([x, y]) => `<path d="M${x} ${y - 14} L${x} ${y - 4}" stroke="#c5e1a5" stroke-width="2.4" stroke-dasharray="2.5 2.5"/>` + burrAt(x, y, 0.4)).join('')
+        + foe(30, 58, 0.3) + `<ellipse cx="30" cy="62" rx="22" ry="2.5" fill="#5d4037" stroke="none"/>`,
+    // 常春藤（野性）：一隻小怪身上爬滿常春藤（深綠的心形葉、一條藤繞了兩圈），頭上冒一滴汁
+    ivy: foe(32, 34, 0.8)
+        + duoStroke('M10 56 C20 62 40 44 54 50 M12 42 C24 48 40 34 52 40', '#33691e', 3)
+        + [[14, 54, 200], [26, 54, -30], [40, 46, 160], [50, 50, 20], [18, 44, 150], [32, 40, -20], [46, 38, 170]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0 Q-6 1 -5.5 5 L-2 4 L0 8.5 L2 4 L5.5 5 Q6 1 0 0 Z" fill="#2e7d32" stroke-width="1.5"/><path d="M0 1 L0 6" stroke="#a5d6a7" stroke-width="0.9"/></g>`).join(''),
+    // 向日葵（野性）：一朵向日葵（黃花瓣、深褐花盤）站在地上，朝右邊一隻小怪噴出三顆黑白條紋的瓜子
+    sunflower: `<ellipse cx="18" cy="60" rx="14" ry="3" fill="#5d4037" stroke="none"/><path d="M18 60 Q16 44 18 30" stroke-width="5"/><path d="M18 60 Q16 44 18 30" stroke="#7cb342" stroke-width="2.8"/>`
+        + leafAt(17, 48, 13, 200, '#689f38') + leafAt(18, 42, 13, -20, '#7cb342')
+        + Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return `<path d="M${(18 + c * 6 - s * 3).toFixed(1)} ${(22 + s * 6 + c * 3).toFixed(1)} L${(18 + c * 15).toFixed(1)} ${(22 + s * 15).toFixed(1)} L${(18 + c * 6 + s * 3).toFixed(1)} ${(22 + s * 6 - c * 3).toFixed(1)} Z" fill="${i % 2 ? '#fdd835' : '#f9a825'}" stroke-width="1.5"/>`; }).join('')
+        + `<circle cx="18" cy="22" r="7.5" fill="#5d4037" stroke-width="2"/><path d="M13 19 L23 25 M13 25 L23 19 M18 15 L18 29" stroke="#8d6e63" stroke-width="1"/>`
+        + [[36, 22, 10], [44, 28, 20], [38, 36, 30]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M5 0 Q0 -3.4 -4.5 -1.2 Q-5.5 0 -4.5 1.2 Q0 3.4 5 0 Z" fill="#263238" stroke-width="1.2"/><path d="M-3.4 0 L3.4 0" stroke="#eceff1" stroke-width="1"/></g>`).join('')
+        + foe(54, 44, 0.42),
+    // 護身藤（野性）：德魯伊（綠斗篷小人）腳下竄出兩條帶刺的藤，彎彎地抽向左右兩隻小怪
+    snareGuard: foe(10, 26, 0.38) + foe(54, 26, 0.38)
+        + `<ellipse cx="32" cy="60" rx="14" ry="3" fill="#5d4037" stroke="none"/>`
+        + duoStroke('M28 60 C18 58 10 48 12 36', '#558b2f', 4) + duoStroke('M36 60 C46 58 54 48 52 36', '#558b2f', 4)
+        + [[16, 52, -1], [12, 44, -1], [48, 52, 1], [52, 44, 1]].map(([x, y, s]) => `<path d="M${x} ${y - 2} L${x + s * 5} ${y - 3} L${x} ${y + 2} Z" fill="#f1ead6" stroke-width="1.2"/>`).join('')
+        + `<path d="M24 60 L27 38 Q32 32 37 38 L40 60 Z" fill="#558b2f" stroke-width="2.4"/><circle cx="32" cy="32" r="5.5" fill="#ffcc80" stroke-width="2"/><path d="M26.5 32 Q32 22 37.5 32 Q32 28 26.5 32 Z" fill="#33691e" stroke-width="1.8"/>`,
+    // 荊鞭（野性）：一條帶米白尖刺的粗綠藤鞭甩成 S 形，鞭梢抽中一隻小怪，啪一顆星
+    thornWhip: `<path d="M2 62 L5 44 Q10 38 15 44 L18 62 Z" fill="#558b2f" stroke-width="2.4"/><circle cx="10" cy="38" r="5.5" fill="#ffcc80" stroke-width="2"/><path d="M4.5 38 Q10 28 15.5 38 Q10 34 4.5 38 Z" fill="#33691e" stroke-width="1.8"/>`
+        + `<path d="M16 48 C30 52 22 30 34 28 C46 26 40 12 54 12" stroke-width="9"/><path d="M16 48 C30 52 22 30 34 28 C46 26 40 12 54 12" stroke="#33691e" stroke-width="6"/><path d="M16 48 C30 52 22 30 34 28 C46 26 40 12 54 12" stroke="#7cb342" stroke-width="2.6"/>`
+        + `<circle cx="16" cy="48" r="3.5" fill="#ffcc80" stroke-width="1.8"/>` + duoStroke('M8 22 Q16 14 26 16 M4 28 Q10 22 18 22', '#dcedc8', 1.8)
+        + [[24, 46, 0, 6], [27, 36, -6, 0], [38, 27, 0, -6], [44, 20, 6, 2], [50, 13, 0, -6]].map(([x, y, dx, dy]) => `<path d="M${x - 2} ${y} L${x + dx} ${y + dy} L${x + 2} ${y} Z" fill="#f1ead6" stroke-width="1.2"/>`).join('')
+        + foe(54, 34, 0.36) + `<path d="${starPath(58, 20, 6, 2.4, 5)}" fill="#fff59d" stroke-width="1.6"/>`,
+    // 根矛（野性）：地面裂開，一根尖頭米白的褐色樹根往上戳穿一隻小怪，旁邊兩顆荊棘種子（是種子砸出來的）
+    rootSpike: `<ellipse cx="32" cy="58" rx="24" ry="4.5" fill="#3e2723" stroke-width="2.4"/><path d="M12 58 L22 56 L28 59 L38 56 L50 58" stroke="#1b0f0b" stroke-width="1.6"/>`
+        + foe(32, 36, 0.6)
+        + `<path d="M26 58 Q28 34 32 8 Q36 34 38 58 Z" fill="#6d4c41" stroke-width="2.4"/><path d="M30 54 Q31 34 32 16" stroke="#a1887f" stroke-width="1.6"/>`
+        + `<path d="M29 18 L32 6 L35 18 Z" fill="#f1ead6" stroke-width="1.6"/>`
+        + burrAt(12, 30, 0.32) + burrAt(52, 22, 0.32),
+    // 刺環（稀有，野性）：德魯伊（綠斗篷小人）身邊一圈淡綠虛線軌道，上面六顆荊棘種球繞著轉
+    burrRing: `<ellipse cx="32" cy="38" rx="27" ry="20" fill="none" stroke="#c5e1a5" stroke-width="2.2" stroke-dasharray="4 4"/>`
+        + `<path d="M24 58 L27 36 Q32 30 37 36 L40 58 Z" fill="#558b2f" stroke-width="2.4"/><circle cx="32" cy="30" r="5.5" fill="#ffcc80" stroke-width="2"/><path d="M26.5 30 Q32 20 37.5 30 Q32 26 26.5 30 Z" fill="#33691e" stroke-width="1.8"/>`
+        + Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2 + 0.3; return burrAt(32 + Math.cos(a) * 27, 38 + Math.sin(a) * 20, 0.34); }).join(''),
+    // 根海（稀有，野性）：一排四隻小怪，每隻腳下都裂開竄出一叢尖樹根，地面整片龜裂
+    rootSea: `<rect x="2" y="52" width="60" height="10" rx="3" fill="#3e2723" stroke-width="2.4"/><path d="M4 56 L14 54 L22 58 L32 54 L42 58 L50 54 L60 57" stroke="#1b0f0b" stroke-width="1.6"/>`
+        + [[12, 30], [32, 20], [52, 30]].map(([x, y]) => foe(x, y, 0.4)).join('')
+        + [12, 32, 52].map(x => [[-6, 16, -3], [0, 24, 0], [6, 16, 3]].map(([dx, h, l]) => `<path d="M${x + dx - 2.6} 56 Q${x + dx} ${56 - h * 0.5} ${x + dx + l} ${56 - h} Q${x + dx + 1} ${56 - h * 0.5} ${x + dx + 2.6} 56 Z" fill="#6d4c41" stroke-width="1.6"/>`).join('')).join(''),
     seedRoot: `<ellipse cx="32" cy="58" rx="26" ry="4.5" fill="#5d4037" stroke-width="2.5"/>` + foe(32, 28, 0.85)
         + duoStroke('M10 58 C12 48 22 50 26 42 C30 36 40 40 44 34 C46 30 50 30 52 32', '#8d6e63', 3.5) + duoStroke('M54 58 C52 48 42 50 38 44 C34 38 24 42 18 36 C16 34 13 34 12 36', '#7cb342', 3.5)
         + `${[[52, 32], [12, 36], [30, 39]].map(([x, y]) => `<ellipse cx="${x}" cy="${y - 4}" rx="2.4" ry="4" transform="rotate(30 ${x} ${y - 4})" fill="#9ccc65" stroke-width="1.6"/>`).join('')}`,
