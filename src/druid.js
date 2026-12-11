@@ -310,6 +310,27 @@ function lightPer() { return FOREST_LIGHT.per + FOREST_LIGHT.perStep * Math.max(
 const ROOT_WEB = { reach: 220, links: 2, tick: 0.5, width: 8, mult: 0.5, refresh: 0.5 };
 // 紮根（稀有）：你站定 still 秒就紮根成一棵第 3 階的橡樹（落橡、飛葉、林鴞、掃枝、松鼠、鍬形蟲都從你身上出），一走動就拔根
 const ROOTED = { still: 1.2, crown: 0.55 };
+// ---- 野性補到 14 種：傷害都是種子傷害（seedDamage）的倍數，纏住跟種子同一套（首領不吃） ----
+// 蒲公英：你每走 walk 的路，腳邊冒出一朵蒲公英，吹出 steps 團絨毛飄向 reach 內最近的怪，各砸 mult 倍、纏住 root 秒
+const DANDELION = { walk: 150, steps: [2, 3, 4, 5, 6, 7], reach: 220, mult: 0.8, root: 0.6, flight: 0.7, maxStep: 50 };
+// 種雨：每 every 秒，天上落下 steps 顆種子砸你身邊（種子射程內）隨機的怪，跟丟出去的種子一樣
+const SEED_RAIN = { every: 8, steps: [2, 3, 4, 5, 6, 7], lift: 260, gap: 0.08, retry: 0.5 };
+// 常春藤：種子砸中的怪身上爬滿常春藤，steps 秒內每跳 tick 倍（再砸中重新計時，不疊）
+const IVY = { steps: [2, 3, 4, 5, 6, 7], tick: 0.2 };
+// 向日葵：你站著不動 still 秒，腳邊長出一朵向日葵，每 every 秒朝 reach 內最近的怪射 steps 顆瓜子（各 mult 倍）；你一走開就謝
+const SUNFLOWER = { still: 1, every: 1.2, steps: [1, 2, 3, 4, 5, 6], reach: 260, mult: 0.7, side: 24, flight: 0.3, gap: 0.08, grow: 0.3 };
+// 護身藤：你挨打時，腳下竄出 steps 條藤，先抽打你的那隻、再抽 reach 內最近的幾隻，各 mult 倍、纏住 root 秒
+const SNARE_GUARD = { steps: [1, 2, 3, 4, 5, 6], reach: 170, mult: 1.2, root: 1 };
+// 荊鞭：每丟第 every 次種子，同時朝最近的怪甩出一條荊棘鞭（長 len、寬 width），鞭到的怪都挨 per 倍（每張多 perStep）
+const THORN_WHIP = { every: 4, len: 210, width: 14, per: 1, perStep: 0.5, time: 0.32 };
+function whipPer() { return THORN_WHIP.per + THORN_WHIP.perStep * Math.max(0, bl('thornWhip') - 1); }
+// 根矛：同一隻怪每挨 every 顆種子，地下竄出一根根矛刺牠（per 倍，每張多 perStep）
+const ROOT_SPIKE = { every: 3, per: 1.5, perStep: 0.6, time: 0.45 };
+function spikePer() { return ROOT_SPIKE.per + ROOT_SPIKE.perStep * Math.max(0, bl('rootSpike') - 1); }
+// 刺環（稀有）：count 顆荊棘刺球繞著你轉（半徑 r、每秒 spin 弧度），碰到的怪挨 mult 倍、纏住 root 秒；同一隻怪 again 秒才會再被刺
+const BURR_RING = { count: 6, r: 66, squash: 0.8, spin: 2.4, hit: 9, mult: 0.8, root: 0.6, again: 0.5 };
+// 根海（稀有）：每 every 秒，畫面上每一隻怪腳下都竄出樹根，各挨 mult 倍、纏住 root 秒
+const ROOT_SEA = { every: 14, mult: 1.5, root: 2, time: 0.6, retry: 1 };
 // ---- 狼群補到 14 種：傷害都是那隻狼這一口（含林地衰減、篝火）的倍數 ----
 // 反咬：狼挨打時反咬打牠的怪一口（per 倍，每張多 perStep）；同一隻狼每 cd 秒最多一次
 const WOLF_RETORT = { per: 1, perStep: 0.5, cd: 0.8 };
@@ -343,11 +364,27 @@ Object.assign(BLESSINGS, {
     bearHide: { school: 'bear', name: '熊皮', rare: true, max: 1, achvIcon: 'druid_res_bear', desc: () => '熊會嘲諷身邊的怪' },
     thornLand: { school: 'wild', name: '荊棘之地', rare: true, max: 1, achvIcon: 'druid_res_wild', desc: () => '種子落地留下一片荊棘，持續刺傷' },
     bearGiant: { school: 'bear', name: '巨熊', rare: true, max: 1, desc: () => '長到第 3 階的熊變成巨熊，一掌拍身邊整圈' },
+    burrRing: { school: 'wild', name: '刺環', rare: true, max: 1, desc: () => '身邊繞著一圈荊棘刺球，碰到的怪被刺、被纏住' },
+    rootSea: { school: 'wild', name: '根海', rare: true, max: 1, desc: () => `每${secText(ROOT_SEA.every)}畫面上每一隻怪腳下竄出樹根纏住牠` },
     wolfTide: { school: 'pack', name: '狼潮', rare: true, max: 1, desc: () => `每${secText(WOLF_TIDE.every)}一大群野狼奔過戰場，沿路咬過每一隻怪` },
     wolfShade: { school: 'pack', name: '影狼', rare: true, max: 1, desc: () => '每隻狼身後跟一隻影狼，狼咬一口牠也咬一口' },
     rootWeb: { school: 'grove', name: '根脈', rare: true, max: 1, desc: () => '相鄰的橡樹地下連起樹根，碰到根的怪持續挨扎' },
     rootedSage: { school: 'grove', name: '紮根', rare: true, max: 1, desc: () => '你站著不動就紮根成樹，橡樹的招你也會' },
     bearThorns: { school: 'bear', name: '荊甲', rare: true, max: 1, desc: () => '熊身上長滿荊棘，打熊的怪被扎回一樣痛' },
+    dandelion: { school: 'wild', name: '蒲公英', max: 6, steps: DANDELION.steps, desc: () => bl('dandelion') ? `多吹 ${stepUp('dandelion')} 團絨毛` : `你每走一段路，蒲公英吹出 ${DANDELION.steps[0]} 團絨毛纏住怪`,
+        totalDesc: () => `你每走一段路，蒲公英吹出 ${blessVal('dandelion')} 團絨毛纏住怪` },
+    seedRain: { school: 'wild', name: '種雨', max: 6, steps: SEED_RAIN.steps, desc: () => bl('seedRain') ? `多落 ${stepUp('seedRain')} 顆` : `每${secText(SEED_RAIN.every)}天上落下 ${SEED_RAIN.steps[0]} 顆種子砸身邊的怪`,
+        totalDesc: () => `每${secText(SEED_RAIN.every)}天上落下 ${blessVal('seedRain')} 顆種子砸身邊的怪` },
+    ivy: { school: 'wild', name: '常春藤', max: 6, steps: IVY.steps, desc: () => bl('ivy') ? `多爬${secText(stepUp('ivy'))}` : `種子砸中的怪爬滿常春藤，${secText(IVY.steps[0]).trim()}內一直掉血`,
+        totalDesc: () => `種子砸中的怪爬滿常春藤，${secText(blessVal('ivy')).trim()}內一直掉血` },
+    sunflower: { school: 'wild', name: '向日葵', max: 6, steps: SUNFLOWER.steps, desc: () => bl('sunflower') ? `每次多射 ${stepUp('sunflower')} 顆瓜子` : '站著不動時腳邊長出向日葵，朝怪射瓜子',
+        totalDesc: () => `站著不動時腳邊長出向日葵，每次射 ${blessVal('sunflower')} 顆瓜子` },
+    snareGuard: { school: 'wild', name: '護身藤', max: 6, steps: SNARE_GUARD.steps, desc: () => bl('snareGuard') ? `多 ${stepUp('snareGuard')} 條藤` : '你挨打時，腳下竄出藤蔓抽打你的怪',
+        totalDesc: () => `你挨打時，腳下竄出 ${blessVal('snareGuard')} 條藤抽向身邊的怪` },
+    thornWhip: { school: 'wild', name: '荊鞭', max: 6, per: THORN_WHIP.perStep, desc: () => bl('thornWhip') ? '鞭得更痛' : `每丟 ${THORN_WHIP.every} 次種子，朝怪甩出一條荊棘鞭`,
+        totalDesc: () => `每丟 ${THORN_WHIP.every} 次種子，朝怪甩出一條荊棘鞭` },
+    rootSpike: { school: 'wild', name: '根矛', max: 6, per: ROOT_SPIKE.perStep, desc: () => bl('rootSpike') ? '根矛刺得更痛' : `同一隻怪每挨 ${ROOT_SPIKE.every} 顆種子，地下竄出根矛刺牠`,
+        totalDesc: () => `同一隻怪每挨 ${ROOT_SPIKE.every} 顆種子，地下竄出根矛刺牠` },
     wolfRetort: { school: 'pack', name: '反咬', max: 6, per: WOLF_RETORT.perStep, desc: () => bl('wolfRetort') ? '反咬得更痛' : '狼挨打時，馬上反咬打牠的怪一口',
         totalDesc: () => '狼挨打時，馬上反咬打牠的怪一口' },
     wolfDrag: { school: 'pack', name: '拖行', max: 6, per: WOLF_DRAG.perStep, desc: () => bl('wolfDrag') ? '甩出去撞得更痛' : `狼每咬 ${WOLF_DRAG.every} 口，叼起那隻怪甩出去撞別的怪`,
@@ -531,7 +568,7 @@ CLASSES.druid = {
     onRunStart: () => { if (DRUID.startOak) { plantOak(0, true); gameState.totalSummons.SacredOak++; } },
     onWaveStart: () => druidWaveStart(),
     onMonsterKill: (m) => { if (bl('greenMan') && m.rootedUntil > worldTime) greenManBurst(m); },
-    onHeroHurt: (frac, source) => { if (bl('bearGuard')) bearGuard(source); },
+    onHeroHurt: (frac, source) => { if (bl('bearGuard')) bearGuard(source); if (bl('snareGuard')) snareGuard(source); },
     blockHeroHit: (p, src) => bl('wolfSentinel') > 0 && wolfSentinel(p, src),
     onWaveEnd: () => {
         const d = druidState();
@@ -623,7 +660,7 @@ function newDruidState() {
     return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, hugged: [],
         patches: [], sickles: [], boostWave: -1, evergreen: 0, oakLostThisWave: false, planted: 0, oakSeq: 0, henge: null, greenLive: 0,
         hedgeT: 0, swarms: [], shrooms: [], seedN: 0, vines: [], vineN: 0, logs: [], fish: [], fishT: BEAR_SALMON.every, maulN: 0,
-        squirrels: [], beetles: [], packN: 0, sentinelAt: -99, tideT: WOLF_TIDE.every, tide: null, windT: 0, saplingT: SAPLING.every, webT: 0, webs: [], webTick: 0, stillT: 0, heroOak: null,
+        squirrels: [], beetles: [], packN: 0, dandWalk: 0, lastX: 0, lastY: 0, rainT: SEED_RAIN.every, sun: null, sunStill: 0, burrA: 0, seaT: ROOT_SEA.every, whipN: 0, sentinelAt: -99, tideT: WOLF_TIDE.every, tide: null, windT: 0, saplingT: SAPLING.every, webT: 0, webs: [], webTick: 0, stillT: 0, heroOak: null,
         thunderT: 0, howlUntil: 0, walkT: 0, huntCd: 0, guardCd: 0, ursaN: 0, giantN: 0, sprouts: [], tumbleT: 0, tumbles: [] };
 }
 function druidState() { return gameState.druid || (gameState.druid = newDruidState()); }
@@ -774,6 +811,7 @@ function druidUpdate(dt) {
     updateBearExtras(dt, d, p);
     updateGroveExtras(dt, d, p);
     if (bl('wolfTide') && p.isAlive) updateWolfTide(dt, d, p);
+    updateWildExtras(dt, d, p);
     if (bl('thunderOak')) updateThunderOak(dt, d);
     if (bl('packHunt')) updatePackHunt(dt, d, p);
     if (d.sprouts.length) updateSprouts(dt, d);
@@ -820,6 +858,7 @@ function druidAttack(p, dt) {
         if (giant) { fx.giant = true; fx.arc *= GIANT_SEED.arc; }
         gameState.visualEffects.push(fx);
     }
+    if (bl('thornWhip') && ++d.whipN % THORN_WHIP.every === 0) thornWhip(p, seedTargets[0].m);
     Sfx.play('mageBolt');
 }
 // 荊棘種子：一顆帶米白彎刺的橄欖綠種球，發著淡綠光，邊飛邊轉（同荒野卡圖示的 burrAt；橡樹掉的是橡實，兩個分得開）
@@ -871,6 +910,7 @@ class SeedEffect extends TimedEffect {
             if (prey) m.preyUntil = worldTime + WOLF_MARK.time;
             if (!(m instanceof BossMonster)) { m.applySlow(S.root, rootTime); m.rootedUntil = worldTime + rootTime; }
         });
+        if (bl('ivy') || bl('rootSpike')) for (const m of hit) if (m.isAlive) seedHitExtras(m);
         if (this.bounces > 0) this.bounce(first, hit);
         // 寄生：砸到的怪裡挑一隻還沒發芽的（種子常連砸最近那隻，只認第一隻的話一直長在同一隻身上）
         if (bl('sprout')) for (const m of hit) if (m.isAlive && !m.sprouted) { plantSprout(m, this.dmg); break; }
@@ -1688,6 +1728,8 @@ function drawDruidWorld(ctx) {
     if (bl('wolfJaw')) for (const m of gameState.monsters) if (m.isAlive && m.exposedUntil > worldTime && inView(m.pos)) drawExposed(ctx, m);
     if (d.beetles.length) drawBeetles(ctx, d.beetles);
     if (d.tide) drawWolfTide(ctx, d.tide);
+    if (d.sun) drawSunflower(ctx, d.sun);
+    if (bl('burrRing') && gameState.player.isAlive) drawBurrRing(ctx, d, gameState.player);
     if (bl('wolfAmbush')) for (const s of gameState.summons) if (s.isAlive && s.ambushT > 0 && inView(s.pos)) drawAmbushGrass(ctx, s);
     if (d.squirrels.length) drawSquirrels(ctx, d.squirrels);
     const mist = getIconImage('goldenSickle');
@@ -3225,6 +3267,343 @@ class Bear extends Beast {
 }
 
 
+// ---------- 野性補的卡（規則在 DANDELION 那一段） ----------
+function wildRoot(m, time) {
+    if (m instanceof BossMonster) return;
+    m.applySlow(DRUID.seed.root, time);
+    m.rootedUntil = Math.max(m.rootedUntil || 0, worldTime + time);
+}
+const wildPt = { x: 0, y: 0 };
+function updateWildExtras(dt, d, p) {
+    if (!p.isAlive) return;
+    const mv = getMoveVector(), moving = Math.hypot(mv.x, mv.y) > 0.1;
+    // 蒲公英量的是真的走了多遠（被擋住原地踏步不算），一格最多算 maxStep（傳送、換關不算一大段路）
+    const step = Math.min(DANDELION.maxStep, Math.hypot(p.pos.x - d.lastX, p.pos.y - d.lastY));
+    d.lastX = p.pos.x; d.lastY = p.pos.y;
+    if (bl('dandelion') && (d.dandWalk += step) >= DANDELION.walk) { d.dandWalk -= DANDELION.walk; blowDandelion(p); }
+    if (bl('seedRain') && (d.rainT -= dt) <= 0) seedRain(d, p);
+    if (bl('sunflower')) updateSunflower(dt, d, p, moving);
+    if (bl('burrRing')) {
+        const B = BURR_RING, dmg = seedDamage() * B.mult;
+        d.burrA += B.spin * dt;
+        for (let i = 0; i < B.count; i++) {
+            const a = d.burrA + i * Math.PI * 2 / B.count;
+            wildPt.x = p.pos.x + Math.cos(a) * B.r; wildPt.y = p.pos.y + Math.sin(a) * B.r * B.squash;
+            monsterGrid.forEachTouching(wildPt, B.hit, m => {
+                if (!m.isAlive || m.burrAt > worldTime - B.again || distanceSq(m.pos, wildPt) > (B.hit + m.radius) ** 2) return;
+                m.burrAt = worldTime;
+                m.takeDamage(dmg);
+                if (m.isAlive) wildRoot(m, B.root);
+                if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, BRAMBLE_THORN, 3, 60, 0.25, 2);
+            });
+        }
+    }
+    if (bl('rootSea') && (d.seaT -= dt) <= 0) rootSea(d, p);
+}
+function blowDandelion(p) {
+    const D = DANDELION, at = { x: p.pos.x, y: p.pos.y + 8 }, list = [];
+    gameState.visualEffects.push(new DandelionPopEffect(at));
+    monsterGrid.forEachInRadius(at, D.reach, m => { if (m.isAlive && !m.stealthed) list.push(m); });
+    if (!list.length) return;
+    list.sort((a, b) => distanceSq(a.pos, at) - distanceSq(b.pos, at));
+    // 只剩一隻（首領）時每團都飄向牠
+    const n = blessVal('dandelion'), dmg = seedDamage() * D.mult;
+    for (let i = 0; i < n; i++) gameState.visualEffects.push(new FluffEffect(at, list[i % list.length], dmg, i));
+}
+function seedRain(d, p) {
+    const R = SEED_RAIN, list = [];
+    monsterGrid.forEachInRadius(p.pos, DRUID.seed.range, m => { if (m.isAlive && !m.stealthed) list.push(m); });
+    if (!list.length) { d.rainT = R.retry; return; }
+    d.rainT = R.every;
+    const n = blessVal('seedRain'), dmg = seedDamage(), radius = seedRadius();
+    for (let i = 0; i < n; i++) afterDelay(i * R.gap, () => {
+        const m = list[Math.floor(Math.random() * list.length)], to = { x: m.pos.x, y: m.pos.y };
+        const fx = new SeedEffect({ x: to.x + randomInRange(-30, 30), y: to.y - R.lift }, to, dmg, radius, bl('seedBounce'));
+        fx.arc = 0;
+        gameState.visualEffects.push(fx);
+    });
+}
+function seedHitExtras(m) {
+    if (bl('ivy')) afflictMonster(m, 'ivy', seedDamage() * IVY.tick, blessVal('ivy'), null);
+    if (bl('rootSpike') && (m.spikeN = (m.spikeN || 0) + 1) % ROOT_SPIKE.every === 0) {
+        m.takeDamage(seedDamage() * spikePer());
+        if (inView(m.pos)) gameState.visualEffects.push(new RootSpikeEffect(m.pos));
+    }
+}
+function updateSunflower(dt, d, p, moving) {
+    const S = SUNFLOWER;
+    d.sunStill = moving ? 0 : d.sunStill + dt;
+    if (d.sun && moving) { gameState.visualEffects.push(new SunWiltEffect(d.sun)); d.sun = null; }
+    if (!d.sun && d.sunStill >= S.still) d.sun = { x: p.pos.x - S.side, y: p.pos.y + 6, t: 0, shotT: S.grow, nod: 0 };
+    const s = d.sun;
+    if (!s) return;
+    s.t += dt; s.nod = Math.max(0, s.nod - dt);
+    if ((s.shotT -= dt) > 0) return;
+    const m = monsterGrid.nearest(s, S.reach);
+    if (!m) { s.shotT = S.grow; return; }
+    s.shotT = S.every; s.nod = 0.2;
+    const n = blessVal('sunflower'), dmg = seedDamage() * S.mult, head = { x: s.x, y: s.y - 30 };
+    for (let i = 0; i < n; i++) afterDelay(i * S.gap, () => { if (m.isAlive) gameState.visualEffects.push(new SunSeedEffect(head, m, dmg)); });
+}
+function snareGuard(src) {
+    const p = gameState.player, S = SNARE_GUARD, first = src && src.isAlive && src.pos && gameState.monsters.includes(src) ? src : null, rest = [];
+    monsterGrid.forEachInRadius(p.pos, S.reach, m => { if (m.isAlive && m !== first && !m.stealthed) rest.push(m); });
+    rest.sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos));
+    const list = first ? [first, ...rest] : rest, n = Math.min(list.length, blessVal('snareGuard')), dmg = seedDamage() * S.mult;
+    for (let i = 0; i < n; i++) {
+        const m = list[i];
+        gameState.visualEffects.push(new VineLashEffect(p.pos, m.pos, i));
+        m.takeDamage(dmg);
+        if (m.isAlive) wildRoot(m, S.root);
+    }
+}
+function thornWhip(p, t) {
+    const W = THORN_WHIP, dir = normalizeVector({ x: t.pos.x - p.pos.x, y: t.pos.y - p.pos.y }), dmg = seedDamage() * whipPer(), from = { x: p.pos.x, y: p.pos.y };
+    monsterGrid.forEachTouching({ x: from.x + dir.x * W.len / 2, y: from.y + dir.y * W.len / 2 }, W.len / 2 + W.width, m => {
+        if (m.isAlive && touchesSeg(from, dir.x, dir.y, W.len, W.width, m)) m.takeDamage(dmg);
+    });
+    gameState.visualEffects.push(new ThornWhipEffect(from, dir));
+}
+function rootSea(d, p) {
+    const R = ROOT_SEA, dmg = seedDamage() * R.mult;
+    let n = 0;
+    for (const m of gameState.monsters) {
+        if (!m.isAlive || !inView(m.pos)) continue;
+        n++;
+        gameState.visualEffects.push(new RootBurstEffect(m.pos, m.radius));
+        m.takeDamage(dmg);
+        if (m.isAlive) wildRoot(m, R.root);
+    }
+    if (!n) { d.seaT = R.retry; return; }
+    d.seaT = R.every;
+    addShake(4);
+    spawnFloatText(p.pos.x, p.pos.y - 46, '根海', '#C5E1A5', 16, 1.0, 'rootSea');
+    Sfx.play('boss');
+}
+// 蒲公英：細莖頂著一顆白絨球（一根根放射的白絲、中心淡黃），兩片鋸齒葉貼地
+const dandelionSpr = spriteOnce(26 * 3, 40 * 3, g => {
+    g.scale(3, 3); g.translate(13, 38);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    for (const s of [-1, 1]) {
+        g.fillStyle = '#7CB342'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(s * 4, -3); g.lineTo(s * 5, -1.5); g.lineTo(s * 8, -4); g.lineTo(s * 9, -2); g.lineTo(s * 12, -3.5); g.quadraticCurveTo(s * 8, 1, 0, 0); g.closePath(); g.fill(); g.stroke();
+    }
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.4; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(1.5, -12, 0, -24); g.stroke();
+    g.strokeStyle = '#9CCC65'; g.lineWidth = 1.2; g.stroke();
+    g.fillStyle = 'rgba(255, 255, 255, 0.35)'; g.beginPath(); g.arc(0, -28, 9, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.6;
+    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; g.beginPath(); g.moveTo(Math.cos(a) * 2, -28 + Math.sin(a) * 2); g.lineTo(Math.cos(a) * 8.5, -28 + Math.sin(a) * 8.5); g.stroke(); g.beginPath(); g.arc(Math.cos(a) * 8.5, -28 + Math.sin(a) * 8.5, 0.7, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill(); }
+    g.fillStyle = '#FFF59D'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.7; g.beginPath(); g.arc(0, -28, 2.2, 0, Math.PI * 2); g.fill(); g.stroke();
+});
+class DandelionPopEffect extends TimedEffect {
+    constructor(at) { super(at, 0.6); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, grow = Math.min(1, k * 5);
+        ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+        ctx.drawImage(dandelionSpr(), this.pos.x - 13 * grow, this.pos.y - 38 * grow, 26 * grow, 40 * grow);
+        ctx.globalAlpha = 1;
+    }
+}
+// 絨毛：一顆褐色小種子，上面一根細梗撐開一把白絲傘（降落傘那樣），一路晃著飄過去
+const fluffSpr = spriteOnce(16 * 3, 18 * 3, g => {
+    g.scale(3, 3); g.translate(8, 15);
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.lineWidth = 0.6;
+    for (let i = 0; i < 11; i++) { const a = Math.PI + i / 10 * Math.PI; g.beginPath(); g.moveTo(0, -8); g.lineTo(Math.cos(a) * 7, -8 + Math.sin(a) * 5); g.stroke(); }
+    g.fillStyle = 'rgba(255, 255, 255, 0.4)'; g.beginPath(); g.ellipse(0, -10, 7, 4, 0, Math.PI, 0); g.fill();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4; g.beginPath(); g.moveTo(0, -8); g.lineTo(0, 0); g.stroke();
+    g.strokeStyle = '#EFEBE9'; g.lineWidth = 0.6; g.stroke();
+    g.fillStyle = '#8D6E63'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8; g.beginPath(); g.ellipse(0, 1, 1.4, 2.4, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+});
+class FluffEffect extends TimedEffect {
+    constructor(from, m, dmg, i) { super(from, DANDELION.flight + i * 0.05); this.from = { ...from }; this.m = m; this.dmg = dmg; this.last = { x: m.pos.x, y: m.pos.y }; this.ph = Math.random() * 6; }
+    update(dt) {
+        super.update(dt);
+        if (this.m.isAlive) { this.last.x = this.m.pos.x; this.last.y = this.m.pos.y; }
+        if (this.life > 0 || this.done) return;
+        this.done = true;
+        if (this.m.isAlive) { this.m.takeDamage(this.dmg); if (this.m.isAlive) wildRoot(this.m, DANDELION.root); }
+        if (inView(this.last)) spawnParticles(this.last.x, this.last.y - 6, '#FFFFFF', 5, 40, 0.4, 2);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, x = this.from.x + (this.last.x - this.from.x) * k + Math.sin(k * 9 + this.ph) * 8, y = this.from.y + (this.last.y - this.from.y) * k - Math.sin(k * Math.PI) * 50;
+        ctx.drawImage(fluffSpr(), x - 8, y - 15, 16, 18);
+    }
+}
+// 常春藤：怪身上纏一圈深綠的藤，掛著幾片三角心形的常春藤葉（同時會有很多隻，畫成貼圖）
+const ivyCoat = spriteOnce(32 * 3, 22 * 3, g => {
+    g.scale(3, 3); g.translate(16, 11);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-14, 2); g.bezierCurveTo(-6, 9, 6, -7, 14, 0); g.stroke();
+    g.strokeStyle = '#33691E'; g.lineWidth = 1.3; g.stroke();
+    for (const [x, y, a] of [[-11, 4, 2.4], [-4, 3, -0.6], [3, -1, 2.8], [10, -1, -0.3], [-7, -2, -2.4], [7, 4, 0.6]]) {
+        g.save(); g.translate(x, y); g.rotate(a);
+        g.fillStyle = '#2E7D32'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.7;
+        g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-3.6, 0.6, -3.2, 3); g.lineTo(-1.2, 2.4); g.lineTo(0, 5); g.lineTo(1.2, 2.4); g.lineTo(3.2, 3); g.quadraticCurveTo(3.6, 0.6, 0, 0); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#A5D6A7'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(0, 0.6); g.lineTo(0, 3.6); g.stroke();
+        g.restore();
+    }
+});
+registerDot('ivy', (ctx, m, d) => {
+    const w = Math.max(22, Math.min(40, m.radius * 2.4)), h = w * 22 / 32;
+    ctx.globalAlpha = Math.min(1, (d.until - worldTime) / 0.4);
+    ctx.drawImage(ivyCoat(), m.pos.x - w / 2, m.pos.y - h / 2 + m.radius * 0.2, w, h);
+    ctx.globalAlpha = 1;
+});
+// 根矛：怪腳下裂開一道縫，一根尖尖的褐色樹根往上戳（底部粗、上緣淺色、尖端米白），戳到頂再縮回去
+const rootSpear = spriteOnce(16 * 3, 40 * 3, g => {
+    g.scale(3, 3); g.translate(8, 38);
+    g.lineJoin = 'round';
+    g.fillStyle = '#3E2723'; g.beginPath(); g.ellipse(0, 0, 7, 2.2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#6D4C41'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(-5, 0); g.quadraticCurveTo(-3, -18, 0, -36); g.quadraticCurveTo(2.4, -18, 5, 0); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#A1887F'; g.beginPath(); g.moveTo(-1.6, -4); g.quadraticCurveTo(-1, -18, 0, -30); g.quadraticCurveTo(-0.2, -16, 0.4, -4); g.closePath(); g.fill();
+    g.fillStyle = '#F1EAD6'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-1.6, -27); g.lineTo(0, -36); g.lineTo(1.6, -27); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#4E342E'; g.lineWidth = 0.8; for (const y of [-8, -15, -21]) { g.beginPath(); g.moveTo(-3 + y * -0.05, y); g.lineTo(2 + y * 0.03, y - 1.5); g.stroke(); }
+});
+class RootSpikeEffect extends TimedEffect {
+    constructor(at) { super({ x: at.x, y: at.y }, ROOT_SPIKE.time); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, up = k < 0.25 ? k / 0.25 : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3, h = 40 * up;
+        if (h < 1) return;
+        ctx.drawImage(rootSpear(), 0, 0, 48, 120 * up, this.pos.x - 8, this.pos.y + 10 - h, 16, h);
+    }
+}
+// 向日葵：綠莖兩片大葉，頂著一朵黃花（兩圈尖花瓣、深褐花盤上一格格瓜子紋）
+const sunflowerSpr = spriteOnce(30 * 3, 46 * 3, g => {
+    g.scale(3, 3); g.translate(15, 44);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-1.5, -14, 0, -28); g.stroke();
+    g.strokeStyle = '#7CB342'; g.lineWidth = 1.6; g.stroke();
+    for (const [s, y] of [[-1, -10], [1, -16]]) {
+        g.fillStyle = '#689F38'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(s * 6, y - 6, s * 11, y - 2); g.quadraticCurveTo(s * 6, y + 3, 0, y); g.closePath(); g.fill(); g.stroke();
+    }
+    const cy = -32;
+    for (const [n, r, off, c] of [[12, 12, 0, '#F9A825'], [12, 10, Math.PI / 12, '#FDD835']]) {
+        for (let i = 0; i < n; i++) {
+            const a = off + i / n * Math.PI * 2, c1 = Math.cos(a), s1 = Math.sin(a);
+            g.fillStyle = c; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.7;
+            g.beginPath(); g.moveTo(c1 * 4 - s1 * 2, cy + s1 * 4 + c1 * 2); g.lineTo(c1 * r, cy + s1 * r); g.lineTo(c1 * 4 + s1 * 2, cy + s1 * 4 - c1 * 2); g.closePath(); g.fill(); g.stroke();
+        }
+    }
+    g.fillStyle = '#5D4037'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1; g.beginPath(); g.arc(0, cy, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = '#8D6E63'; g.lineWidth = 0.5;
+    for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 2 - 3, cy - 4); g.lineTo(i * 2 + 3, cy + 4); g.stroke(); g.beginPath(); g.moveTo(i * 2 + 3, cy - 4); g.lineTo(i * 2 - 3, cy + 4); g.stroke(); }
+});
+function drawSunflower(ctx, s) {
+    const k = Math.min(1, s.t / SUNFLOWER.grow), sway = Math.sin(worldTime * 2) * 1.2 + (s.nod > 0 ? 2 : 0);
+    ctx.drawImage(sunflowerSpr(), s.x - 15 * k + sway, s.y - 46 * k, 30 * k, 46 * k);
+}
+class SunWiltEffect extends TimedEffect {
+    constructor(s) { super({ x: s.x, y: s.y }, 0.4); this.k0 = Math.min(1, s.t / SUNFLOWER.grow); }
+    draw(ctx) {
+        const k = this.k0 * (this.life / this.duration);
+        ctx.globalAlpha = this.life / this.duration;
+        ctx.drawImage(sunflowerSpr(), this.pos.x - 15 * k, this.pos.y - 46 * k, 30 * k, 46 * k);
+        ctx.globalAlpha = 1;
+    }
+}
+// 瓜子：一顆黑底白條紋的葵花子，尖頭朝前、一路轉著飛
+const sunSeedSpr = spriteOnce(12 * 3, 8 * 3, g => {
+    g.scale(3, 3); g.translate(6, 4);
+    g.fillStyle = '#263238'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(5.5, 0); g.quadraticCurveTo(0, -3.6, -5, -1.2); g.quadraticCurveTo(-6, 0, -5, 1.2); g.quadraticCurveTo(0, 3.6, 5.5, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#ECEFF1'; g.lineWidth = 0.7; for (const y of [-1.2, 0, 1.2]) { g.beginPath(); g.moveTo(-4, y * 0.8); g.lineTo(3.6, y * 0.4); g.stroke(); }
+});
+class SunSeedEffect extends TimedEffect {
+    constructor(from, m, dmg) { super(from, SUNFLOWER.flight); this.from = { ...from }; this.m = m; this.dmg = dmg; this.last = { x: m.pos.x, y: m.pos.y }; }
+    update(dt) {
+        super.update(dt);
+        if (this.m.isAlive) { this.last.x = this.m.pos.x; this.last.y = this.m.pos.y; }
+        if (this.life > 0 || this.done) return;
+        this.done = true;
+        if (this.m.isAlive) this.m.takeDamage(this.dmg);
+        if (inView(this.last)) spawnParticles(this.last.x, this.last.y, '#FDD835', 3, 50, 0.25, 2);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, x = this.from.x + (this.last.x - this.from.x) * k, y = this.from.y + (this.last.y - this.from.y) * k - Math.sin(k * Math.PI) * 14;
+        const base = ctx.getTransform();
+        drawImageAt(ctx, base, sunSeedSpr(), x, y, Math.atan2(this.last.y - this.from.y, this.last.x - this.from.x), 1, -6, -4, 12, 8);
+        ctx.setTransform(base);
+    }
+}
+// 護身藤：從你腳下一條帶刺的綠藤彎彎地抽向那隻怪（深色描邊、綠藤、米白刺），抽到之後縮回去
+class VineLashEffect extends TimedEffect {
+    constructor(from, to, i) { super({ x: from.x, y: from.y }, 0.4); this.from = { x: from.x, y: from.y + 10 }; this.to = { x: to.x, y: to.y }; this.bend = (i % 2 ? 1 : -1) * (14 + i * 4); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, reach = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65 * 0.9, a = this.from, b = this.to;
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, cx = a.x + dx / 2 + nx * this.bend, cy = a.y + dy / 2 + ny * this.bend;
+        const pt = t => { const u = 1 - t; return [u * u * a.x + 2 * u * t * cx + t * t * b.x, u * u * a.y + 2 * u * t * cy + t * t * b.y]; };
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const [c, w] of [[SHAPE_OUTLINE, 6], [BRAMBLE_VINE, 3.4]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y);
+            for (let i = 1; i <= 12; i++) { const [x, y] = pt(i / 12 * reach); ctx.lineTo(x, y); }
+            ctx.stroke();
+        }
+        ctx.fillStyle = BRAMBLE_THORN; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 0.8;
+        for (let i = 1; i < 6; i++) {
+            const t = i / 6 * reach, [x, y] = pt(t), s = i % 2 ? 1 : -1;
+            ctx.beginPath(); ctx.moveTo(x - 2, y); ctx.lineTo(x + nx * s * 6, y + ny * s * 6); ctx.lineTo(x + 2, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 荊鞭：一條帶刺的粗藤從你身前甩出去，像鞭子一樣甩成一道 S 形再抽直，鞭梢一團碎葉
+class ThornWhipEffect extends TimedEffect {
+    constructor(from, dir) { super(from, THORN_WHIP.time); this.from = { ...from }; this.dir = dir; }
+    draw(ctx) {
+        const W = THORN_WHIP, k = 1 - this.life / this.duration, ext = Math.min(1, k / 0.45), wave = (1 - ext) * 22, d = this.dir, nx = -d.y, ny = d.x;
+        const pt = t => { const s = t * W.len * ext, off = Math.sin(t * Math.PI * 2) * wave * t; return [this.from.x + d.x * s + nx * off, this.from.y + d.y * s + ny * off]; };
+        ctx.save();
+        ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const [c, w0] of [[SHAPE_OUTLINE, 9], [BRAMBLE_VINE_DARK, 6], [BRAMBLE_VINE, 3]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w0; ctx.beginPath();
+            for (let i = 0; i <= 16; i++) { const [x, y] = pt(i / 16); ctx[i ? 'lineTo' : 'moveTo'](x, y); }
+            ctx.stroke();
+        }
+        ctx.fillStyle = BRAMBLE_THORN; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 0.9;
+        for (let i = 1; i < 10; i++) {
+            const [x, y] = pt(i / 10), s = i % 2 ? 1 : -1;
+            ctx.beginPath(); ctx.moveTo(x - d.x * 3, y - d.y * 3); ctx.lineTo(x + nx * s * 8 + d.x * 2, y + ny * s * 8 + d.y * 2); ctx.lineTo(x + d.x * 3, y + d.y * 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 刺環：六顆荊棘種球（同丟出去的種子）繞著你轉，地上一圈淡綠的虛線軌道
+function drawBurrRing(ctx, d, p) {
+    const B = BURR_RING;
+    ctx.save();
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = '#C5E1A5'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
+    ctx.beginPath(); ctx.ellipse(p.pos.x, p.pos.y, B.r, B.r * B.squash, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    for (let i = 0; i < B.count; i++) {
+        const a = d.burrA + i * Math.PI * 2 / B.count;
+        drawShaped('thornSeed', p.pos.x + Math.cos(a) * B.r, p.pos.y + Math.sin(a) * B.r * B.squash, 0, i * 7);
+    }
+}
+// 根海：每隻怪腳下的地面裂開，五根尖樹根往上竄（畫成一張貼圖，一次幾十份）
+const rootBurstSpr = spriteOnce(40 * 3, 34 * 3, g => {
+    g.scale(3, 3); g.translate(20, 30);
+    g.lineJoin = 'round';
+    g.fillStyle = '#3E2723'; g.beginPath(); g.ellipse(0, 0, 16, 4, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#1B0F0B'; g.lineWidth = 1; g.beginPath(); g.moveTo(-14, 0); g.lineTo(-7, 1); g.lineTo(-2, -1); g.lineTo(5, 1.5); g.lineTo(13, -0.5); g.stroke();
+    for (const [x, h, lean] of [[-11, 14, -4], [-5, 22, -2], [1, 28, 0.5], [7, 20, 2.5], [12, 12, 4]]) {
+        g.fillStyle = '#6D4C41'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(x - 2.6, 0); g.quadraticCurveTo(x - 1.6 + lean * 0.3, -h * 0.5, x + lean, -h); g.quadraticCurveTo(x + 1.6 + lean * 0.3, -h * 0.5, x + 2.6, 0); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#A1887F'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(x - 0.8, -2); g.quadraticCurveTo(x - 0.6 + lean * 0.3, -h * 0.5, x + lean * 0.9, -h * 0.85); g.stroke();
+    }
+});
+class RootBurstEffect extends TimedEffect {
+    constructor(at, r) { super({ x: at.x, y: at.y }, ROOT_SEA.time); this.s = Math.max(1, Math.min(2, r / 14)); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, up = k < 0.2 ? k / 0.2 : k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4, w = 40 * this.s, h = 34 * this.s * up;
+        if (h < 1) return;
+        ctx.drawImage(rootBurstSpr(), 0, 0, 120, 102 * up, this.pos.x - w / 2, this.pos.y + 8 * this.s - h, w, h);
+    }
+}
 // ---------- 狼群補的卡（規則在 WOLF_RETORT 那一段） ----------
 function wolfTend(w) {
     w.tendPending = false;
