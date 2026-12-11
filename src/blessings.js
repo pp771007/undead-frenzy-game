@@ -170,9 +170,8 @@ export function wraithMistLife() { return WRAITH_MIST.life + WRAITH_MIST.per * M
 // 勾魂：每隻怨靈每 every 秒（每張快 per），把光環外 reach 倍光環內最近的一隻怪勾進光環裡（勾到離怨靈 into 倍光環），挨 share
 export const WRAITH_HOOK = { every: 5, per: 0.5, reach: 1.8, into: 0.4, share: 0.5 };
 export function wraithHookEvery() { return WRAITH_HOOK.every - WRAITH_HOOK.per * Math.max(0, bl('wraithHook') - 1); }
-// 鬼爪：每隻怨靈每 every 秒，從光環裡最近那隻怪腳下伸出鬼爪抓住 hold 秒（每張多 per），挨 share（首領抓不住，照樣挨）
-export const WRAITH_CLAW = { every: 5, hold: 1, per: 0.5, share: 0.5 };
-export function wraithClawHold() { return WRAITH_CLAW.hold + WRAITH_CLAW.per * Math.max(0, bl('wraithClaw') - 1); }
+// 鬼域交疊：怪 window 秒內被兩隻不同的怨靈光環跳到（站在兩圈光環重疊的地方），多挨 steps 下（每下 share）；同一隻怪 cd 秒最多一次
+export const WRAITH_OVERLAP = { steps: [1, 2, 3, 4, 5, 6], share: 0.25, window: 1, cd: 0.9 };
 // 分魂：怨靈爆炸時分出 steps 隻小鬼魂，飛向 reach 內最近的怪，撞上炸一小圈（r）share
 export const WRAITH_SPLIT = { steps: [1, 2, 3, 4, 5, 6], reach: 200, speed: 220, r: 34, share: 0.5, size: 16 };
 // 冥袍：你身邊也罩一圈怨靈光環（半徑 r，每張大 per），每 tick 秒跟怨靈光環一樣減速、扣怨靈光環的傷害（霜、冥火都認）
@@ -264,8 +263,8 @@ export const BLESSINGS = {
         totalDesc: () => `怨靈走過的地方留下冥霧${secText(wraithMistLife())}，霧裡的怪變慢、扣血` },
     wraithHook: { school: 'wraith', name: '勾魂', max: 6, per: WRAITH_HOOK.per, desc: () => bl('wraithHook') ? '勾得更勤' : `每${secText(WRAITH_HOOK.every)}怨靈把光環外最近的怪勾進光環`,
         totalDesc: () => `每${secText(wraithHookEvery())}怨靈把光環外最近的怪勾進光環` },
-    wraithClaw: { school: 'wraith', name: '鬼爪', max: 6, per: WRAITH_CLAW.per, desc: b => bl('wraithClaw') ? `多抓${secText(b.per)}` : `每${secText(WRAITH_CLAW.every)}光環裡伸出鬼爪，抓住一隻怪${secText(WRAITH_CLAW.hold)}`,
-        totalDesc: () => `每${secText(WRAITH_CLAW.every)}光環裡伸出鬼爪，抓住一隻怪${secText(wraithClawHold())}` },
+    wraithOverlap: { school: 'wraith', name: '鬼域交疊', max: 6, steps: WRAITH_OVERLAP.steps, desc: () => bl('wraithOverlap') ? `多挨 ${stepUp('wraithOverlap')} 下` : `兩圈光環重疊處的怪，每跳一次多挨 ${WRAITH_OVERLAP.steps[0]} 下`,
+        totalDesc: () => `兩圈光環重疊處的怪，每跳一次多挨 ${blessVal('wraithOverlap')} 下` },
     wraithSplit: { school: 'wraith', name: '分魂', max: 6, steps: WRAITH_SPLIT.steps, desc: () => bl('wraithSplit') ? `多分 ${stepUp('wraithSplit')} 隻` : `怨靈爆炸時分出 ${WRAITH_SPLIT.steps[0]} 隻小鬼魂，撞向附近的怪`,
         totalDesc: () => `怨靈爆炸時分出 ${blessVal('wraithSplit')} 隻小鬼魂，撞向附近的怪` },
     wraithMantle: { school: 'wraith', name: '冥袍', max: 6, per: WRAITH_MANTLE.per, desc: () => bl('wraithMantle') ? '罩得更大' : '你身邊也罩一圈怨靈光環',

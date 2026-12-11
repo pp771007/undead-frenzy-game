@@ -1592,9 +1592,11 @@ Object.assign(ICON_BODIES, {
         + `<path d="M42 22 L48 26 A5 5 0 1 1 42 32" stroke-width="6"/><path d="M42 22 L48 26 A5 5 0 1 1 42 32" stroke="#e0f7fa" stroke-width="3"/>`
         + duoStroke('M58 34 L50 38 M54 30 L46 32', '#b2ebf2', 2),
     // 鬼爪（怨靈）：地上伸出一隻青色的骷髏手（掌骨、四根彎起的指骨），抓住一隻小怪
-    wraithClaw: foe(32, 22, 0.55) + `<ellipse cx="32" cy="58" rx="24" ry="5" fill="#4db6ac" fill-opacity="0.7" stroke-width="2.4"/>`
-        + duoStroke('M32 60 L32 50 M32 50 L16 46 L10 36 L14 28 M32 50 L24 40 L22 30 L26 24 M32 50 L40 40 L42 30 L38 24 M32 50 L48 46 L54 36 L50 28', '#b2ebf2', 4.2)
-        + [[16, 46], [10, 36], [24, 40], [22, 30], [40, 40], [42, 30], [48, 46], [54, 36]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#e0f7fa" stroke-width="1.4"/>`).join(''),
+    // 鬼域交疊（怨靈）：兩圈青色光環左右交疊，兩隻小怨靈各在一圈中間，重疊的那片亮起來，裡面一隻小怪被交叉的兩道波打中
+    wraithOverlap: `<circle cx="20" cy="36" r="18" fill="#4db6ac" fill-opacity="0.55" stroke-width="2.6" stroke-dasharray="5 3"/><circle cx="44" cy="36" r="18" fill="#4db6ac" fill-opacity="0.55" stroke-width="2.6" stroke-dasharray="5 3"/>`
+        + `<path d="M32 22 A18 18 0 0 1 32 50 A18 18 0 0 1 32 22 Z" fill="#b2ebf2" stroke-width="2.4"/>`
+        + wraithAt(12, 24, 0.26) + wraithAt(52, 24, 0.26) + foe(32, 38, 0.3)
+        + `<path d="${starPath(32, 30, 7, 2.6, 4)}" fill="#e0f7fa" stroke-width="1.6"/>`,
     // 分魂（怨靈）：中間炸開一團青色的光，四隻小怨靈往四個方向飛出去，右上那隻正撞上一隻小怪
     wraithSplit: `<path d="${starPath(30, 34, 15, 7, 8)}" fill="#b2ebf2" stroke-width="2.4"/>`
         + wraithAt(12, 16, 0.32) + wraithAt(12, 52, 0.32) + wraithAt(46, 54, 0.32) + wraithAt(44, 20, 0.32)
