@@ -2445,6 +2445,53 @@ Object.assign(ICON_BODIES, {
         + shine(32, 56, 1.2, 2.2, 20)
         + `<g transform="rotate(-25 51 15)">${batAt(51, 15, 0.72)}</g>`,
     // 影噬：左上一彎淺月，左下吸血鬼本人，腳下的影子沿地面拉長到右邊，前端化成一副張開的狼顎咬住小怪
+    // 血瞳（月夜）：左上一彎月；吸血鬼人影的雙眼射出兩道淡紫光，會合在右下一隻小怪身上，牠身上一圈燒灼的光
+    crimsonEye: `<path d="M15 3 C8 3 3 8 3 15 C3 22 8 27 15 27 C11 24 9 20 9 15 C9 10 11 6 15 3 Z" fill="#fff3c4" stroke-width="2.4"/>`
+        + vampCapeAt(20, 40, 0.75, '#4527a0')
+        + `<path d="M19 32 L48 46 M22 32 L48 46" stroke="#b388ff" stroke-width="5" opacity="0.5"/><path d="M19 32 L48 46 M22 32 L48 46" stroke="#f3e5f5" stroke-width="1.6"/>`
+        + `<circle cx="50" cy="48" r="10" fill="#b388ff" fill-opacity="0.35" stroke="none"/>` + foe(50, 50, 0.4),
+    // 夜臨（月夜）：一面深紫的夜幕從左往右推過來，前緣一條淡紫的亮邊和一排星點，夜幕裡兩隻小怪身上有割痕
+    nightfall: `<path d="M2 4 L36 4 L36 60 L2 60 Z" fill="#311b92" stroke="none" opacity="0.85"/><path d="M36 4 L36 60" stroke="#d1c4e9" stroke-width="3"/>`
+        + [10, 22, 34, 46, 56].map((y, i) => `<circle cx="${30 - (i % 2) * 6}" cy="${y}" r="1.8" fill="#ede7f6" stroke="none"/>`).join('')
+        + `<path d="M15 8 C9 8 5 12 5 18 C5 24 9 28 15 28 C12 25 11 22 11 18 C11 14 12 11 15 8 Z" fill="#fff3c4" stroke-width="2"/>`
+        + foe(20, 44, 0.32) + foe(50, 40, 0.36) + duoStroke('M14 38 L26 50', '#ede7f6', 1.8),
+    // 月鐮（月夜）：一把巨大的月白鐮刀（深紫長柄、彎刃）繞著中間的吸血鬼人影掃，後面一道弧形殘影
+    moonSickle: `<path d="M8 40 A26 18 0 0 1 56 26" stroke="#b39ddb" stroke-width="9" opacity="0.5"/>`
+        + vampCapeAt(32, 42, 0.62, '#4527a0')
+        + `<path d="M32 30 L52 12" stroke-width="5"/><path d="M32 30 L52 12" stroke="#4527a0" stroke-width="2.6"/>`
+        + `<path d="M52 12 Q44 -2 22 4 Q40 4 50 16 Z" fill="#eceff1" stroke-width="2.2"/>`,
+    // 夜染（月夜）：撕咬的一排白牙咬住一隻小怪，牠身上伸出墨黑的觸鬚，纏到旁邊兩隻小怪身上
+    nightTaint: foe(32, 40, 0.5) + foe(10, 50, 0.34) + foe(54, 50, 0.34)
+        + `<path d="M24 44 Q16 40 12 46 M40 44 Q48 40 52 46" stroke="#1a0f3d" stroke-width="4.5"/><path d="M24 44 Q16 40 12 46 M40 44 Q48 40 52 46" stroke="#5e35b1" stroke-width="2"/>`
+        + `<path d="M20 12 L44 12 L40 20 L36 14 L32 20 L28 14 L24 20 Z" fill="#fafafa" stroke-width="2"/><path d="M20 30 L24 24 L28 30 L32 24 L36 30 L40 24 L44 30 Z" fill="#fafafa" stroke-width="2"/>`,
+    // 夜環（月夜）：吸血鬼人影腳下一圈深紫的環（環上一圈朝外的尖刺），一隻小怪跨進環的地方亮一道割痕
+    nightRing: `<ellipse cx="32" cy="46" rx="28" ry="14" stroke="#1a0f3d" stroke-width="7"/><ellipse cx="32" cy="46" rx="28" ry="14" stroke="#7e57c2" stroke-width="3"/>`
+        + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i / 8 * Math.PI * 2, x = 32 + Math.cos(a) * 28, y = 46 + Math.sin(a) * 14; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#d1c4e9" stroke-width="1"/>`; }).join('')
+        + vampCapeAt(32, 34, 0.6, '#4527a0') + foe(56, 30, 0.3) + duoStroke('M50 40 L58 50', '#ede7f6', 2.2),
+    // 月照（月夜）：正上方一輪滿月，一道上寬下窄的月光柱直直照下來，罩住地上一隻小怪，腳下一圈月白的光
+    moonShaft: `<path d="M22 16 L42 16 L38 56 L26 56 Z" fill="#d1c4e9" fill-opacity="0.45" stroke="none"/><path d="M29 16 L35 16 L33 54 L31 54 Z" fill="#fafafa" stroke="none"/>`
+        + `<circle cx="32" cy="11" r="9" fill="#fff3c4" stroke-width="2.4"/><circle cx="29" cy="9" r="2" fill="#ffe082" stroke="none"/><circle cx="35" cy="13" r="1.5" fill="#ffe082" stroke="none"/>`
+        + `<ellipse cx="32" cy="57" rx="16" ry="5" stroke="#ede7f6" stroke-width="2.4"/>` + foe(32, 48, 0.4),
+    // 夜梟（月夜）：一隻灰褐色的貓頭鷹（耳羽、金黃大眼）張爪往左下撲，爪下一隻小怪
+    nightOwl: `<path d="M15 3 C8 3 3 8 3 15 C3 22 8 27 15 27 C11 24 9 20 9 15 C9 10 11 6 15 3 Z" fill="#fff3c4" stroke-width="2.4"/>`
+        + foe(18, 50, 0.38)
+        + `<path d="M24 28 Q30 18 44 20 Q38 26 30 36 Z M60 28 Q54 18 44 20 Q50 30 52 38 Z" fill="#5d4037" stroke-width="2"/>`
+        + `<ellipse cx="44" cy="30" rx="9" ry="11" fill="#6d4c41" stroke-width="2.4"/><path d="M37 22 L35 14 L41 20 Z M51 22 L53 14 L47 20 Z" fill="#6d4c41" stroke-width="2"/>`
+        + `<ellipse cx="44" cy="26" rx="7.5" ry="6" fill="#d7ccc8" stroke-width="1.8"/><circle cx="40.6" cy="26" r="2.6" fill="#ffd54f" stroke-width="1.2"/><circle cx="47.4" cy="26" r="2.6" fill="#ffd54f" stroke-width="1.2"/>`
+        + `<circle cx="40.6" cy="26" r="1.1" fill="#1a0f3d" stroke="none"/><circle cx="47.4" cy="26" r="1.1" fill="#1a0f3d" stroke="none"/><path d="M43 29 L45 29 L44 31.5 Z" fill="#ffb300" stroke="none"/>`
+        + `<path d="M40 40 L30 44 M44 41 L36 48 M48 40 L42 50" stroke-width="2.4"/>`,
+    // 月輪（稀有，月夜）：一輪轉著飛的銀白月牙（淡紫光邊），弧形箭頭表示飛出去再飛回來，路上兩隻小怪
+    moonDisc: `<path d="M12 50 Q32 10 54 22" stroke="#b39ddb" stroke-width="2.4" stroke-dasharray="4 4"/><path d="M14 56 Q38 36 54 40" stroke="#b39ddb" stroke-width="2.4" stroke-dasharray="4 4"/>`
+        + `<path d="M8 58 L12 50 L16 58" stroke="#ede7f6" stroke-width="2.4"/>`
+        + foe(28, 30, 0.3) + foe(40, 46, 0.3)
+        + `<circle cx="50" cy="26" r="14" fill="#b39ddb" fill-opacity="0.3" stroke="none"/><path d="M50 13 A13 13 0 1 0 63 26 A10 10 0 1 1 50 13 Z" fill="#eceff1" stroke-width="2.4"/>`,
+    // 月晷（稀有，月夜）：一座日晷（石盤、刻度），晷針的影子轉得飛快（幾道殘影），盤邊一個太陽正往下沉、一彎月正升起
+    moonDial: `<ellipse cx="32" cy="44" rx="26" ry="13" fill="#78909c" stroke-width="2.6"/><ellipse cx="32" cy="42" rx="22" ry="10" fill="#b0bec5" stroke-width="1.8"/>`
+        + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i / 8 * Math.PI * 2; return `<path d="M${(32 + Math.cos(a) * 18).toFixed(1)} ${(42 + Math.sin(a) * 8).toFixed(1)} L${(32 + Math.cos(a) * 21).toFixed(1)} ${(42 + Math.sin(a) * 9.5).toFixed(1)}" stroke-width="1.6"/>`; }).join('')
+        + `<path d="M32 42 L46 38" stroke="#4527a0" stroke-width="3" opacity="0.35"/><path d="M32 42 L44 46" stroke="#4527a0" stroke-width="3" opacity="0.6"/><path d="M32 42 L36 50" stroke="#4527a0" stroke-width="3.4"/>`
+        + `<path d="M32 42 L32 26 L40 42 Z" fill="#455a64" stroke-width="2"/>`
+        + `<circle cx="10" cy="14" r="6" fill="#ffd54f" stroke-width="2"/><path d="M4 22 L16 22" stroke-width="2"/>`
+        + `<path d="M56 6 C51 6 48 9 48 14 C48 19 51 22 56 22 C53 20 52 17 52 14 C52 11 53 8 56 6 Z" fill="#fff3c4" stroke-width="2"/>`,
     nightShade: `<path d="M15 3 C8 3 3 8 3 15 C3 22 8 27 15 27 C11 24 9 20 9 15 C9 10 11 6 15 3 Z" fill="#fff3c4" stroke-width="2.4"/>`
         + `<path d="M8 61 C20 63 33 58 42 51 L44 45 C35 50 22 55 9 56 Z" fill="#311b92" stroke-width="2.4"/>`
         + `<path d="M15 58 C24 58 32 55 38 51" stroke="#b39ddb" stroke-width="1.6" stroke-dasharray="2.5 3"/>`

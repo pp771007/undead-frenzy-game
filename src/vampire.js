@@ -10,7 +10,7 @@ import { gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { spawnFloatText, spawnParticles } from './fx.js';
 import { monsterGrid, summonGrid, touchesBand, touchesBlob, touchesSector, wavyEdge } from './spatial.js';
-import { drawImageAt, inView, spriteOnce, view } from './view.js';
+import { camera, drawImageAt, inView, spriteOnce, view } from './view.js';
 import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
@@ -261,6 +261,30 @@ const BAT_KISS = { time: 2, steps: [0.15, 0.2, 0.25, 0.3, 0.35, 0.4] };
 const BAT_WING = { time: 2, hop: 0.3, reach: 140, mult: 1 };
 // 蝠巢（稀有）：蝙蝠倒下 delay 秒後，從你背上的蝠巢飛回來（不用等補）
 const BAT_HIVE = { delay: 1 };
+// ---- 月夜補到 14 種：傷害都是飛刃傷害（bladeDamage，入夜、血月照樣加）的倍數 ----
+// 血瞳：入夜後站著不動 still 秒，眼睛射出一道凝視，盯著 reach 內最近的怪，每 tick 秒 per 倍（每張多 perStep）
+const NIGHT_GAZE = { still: 1, reach: 240, tick: 0.2, per: 0.25, perStep: 0.12 };
+function gazePer() { return NIGHT_GAZE.per + NIGHT_GAZE.perStep * Math.max(0, bl('crimsonEye') - 1); }
+// 夜臨：入夜那一刻，一片夜色從畫面左邊掃到右邊（time 秒），掃過的怪各挨 per 倍（每張多 perStep）
+const NIGHTFALL = { time: 0.6, per: 2, perStep: 1, band: 70 };
+function nightfallPer() { return NIGHTFALL.per + NIGHTFALL.perStep * Math.max(0, bl('nightfall') - 1); }
+// 月鐮：放血月時，一把巨大的月鐮繞著你掃 steps 圈（每圈 time 秒、半徑 r），每圈每隻怪挨一下 mult 倍
+const MOON_SICKLE = { steps: [1, 2, 3, 4, 5, 6], time: 0.45, r: 170, mult: 1.5 };
+// 夜染：入夜後飛刃打中、撕咬咬到的怪，貼著牠的怪也挨到 steps 的傷害
+const NIGHT_TAINT = { steps: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8], touch: 10 };
+// 夜環：入夜後你身邊一圈半徑 r 的黑環，怪從外面跨進來的那一刻挨 per 倍（每張多 perStep）；同一隻每 cd 秒最多一次
+const NIGHT_RING = { r: 110, per: 1, perStep: 0.5, cd: 1, scan: 60, spin: 0.5 };
+function nightRingPer() { return NIGHT_RING.per + NIGHT_RING.perStep * Math.max(0, bl('nightRing') - 1); }
+// 月照：入夜後每 every 秒，月光照在畫面上離你最遠的 steps 隻怪身上（mult 倍）
+const MOON_ARROW = { every: 3, steps: [1, 2, 3, 4, 5, 6], mult: 2, time: 0.35 };
+// 夜梟：入夜後肩上停一隻夜梟，你一轉身（面向換邊），牠就撲向你背後（剛轉離的那一側）reach 內最近的怪，抓一下 per 倍（每張多 perStep）；
+// 跟影噬（每秒自己咬）分開：這張要玩家左右走位才會發動。抓完 cd 秒內轉身不算，免得原地抖動一直抓
+const NIGHT_OWL = { cd: 0.5, reach: 160, per: 3, perStep: 1.5, time: 0.3 };
+function owlPer() { return NIGHT_OWL.per + NIGHT_OWL.perStep * Math.max(0, bl('nightOwl') - 1); }
+// 月輪（稀有）：入夜後丟飛刃時，同時甩出一輪月輪，飛出去 reach 再飛回你身上（各 time 秒），來回各割一次碰到的怪（mult 倍）
+const MOON_DISC = { reach: 240, time: 0.4, r: 18, mult: 1, spin: 18 };
+// 月晷（稀有）：白天過得比較快：快 1 + (1 - 血量比例) × speed 倍（血剩一半時快一倍）
+const MOON_DIAL = { speed: 2 };
 function leapCount() { return BAT_LEAP.count + (bl('batLeap') - 1) * BAT_LEAP.countPer; }
 // 裂爪（卡）：撕咬咬下去的那一刻撕出 count 道影爪（每張多 countPer 道）：第幾道就朝第幾近的那隻被咬的怪，被咬的不夠就在最近那隻兩側散開 fan，
 // 每道一條從你身上往外長 reach、寬 half×2 的直線，碰到的怪各挨撕咬的 share 倍（吃夜裡和血月的倍率，算你親手打的：長夜認）。
@@ -320,6 +344,8 @@ Object.assign(SCHOOLS, {
 });
 Object.assign(BLESSINGS, {
     // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    moonDisc: { school: 'night', name: '月輪', rare: true, max: 1, desc: () => '入夜後丟飛刃時，同時甩出一輪月輪，飛出去再飛回來' },
+    moonDial: { school: 'night', name: '月晷', rare: true, max: 1, desc: () => '血越少，白天過得越快（剩一半時快一倍）' },
     batWing: { school: 'bats', name: '夜翼', rare: true, max: 1, desc: () => '飛刃打中時化成一隻蝙蝠，在怪群裡亂咬一陣' },
     batHive: { school: 'bats', name: '蝠巢', rare: true, max: 1, desc: () => `蝙蝠倒下${secText(BAT_HIVE.delay)}後，從你背上的蝠巢飛回來` },
     kinBond: { school: 'kin', name: '血脈', rare: true, max: 1, desc: () => `身邊有眷屬時，你受的傷一半分給牠們` },
@@ -356,6 +382,20 @@ Object.assign(BLESSINGS, {
         totalDesc: () => '站著不動時腳下畫出血陣，一直割陣裡的怪' },
     bmNeedle: { school: 'bloodmagic', name: '血針', max: 6, steps: BLOOD_NEEDLE.steps, desc: () => bl('bmNeedle') ? `多 ${stepUp('bmNeedle')} 根血針` : `飛刃每打中 ${BLOOD_NEEDLE.every} 下，凝出 ${BLOOD_NEEDLE.steps[0]} 根血針射向怪`,
         totalDesc: () => `飛刃每打中 ${BLOOD_NEEDLE.every} 下，凝出 ${blessVal('bmNeedle')} 根血針射向怪` },
+    crimsonEye: { school: 'night', name: '血瞳', max: 6, per: NIGHT_GAZE.perStep, desc: () => bl('crimsonEye') ? '瞪得更痛' : '入夜後站著不動時，眼睛盯著最近的怪一直燒',
+        totalDesc: () => '入夜後站著不動時，眼睛盯著最近的怪一直燒' },
+    nightfall: { school: 'night', name: '夜臨', max: 6, per: NIGHTFALL.perStep, desc: () => bl('nightfall') ? '夜色掃得更痛' : '入夜那一刻，夜色掃過整個畫面，割傷每一隻怪',
+        totalDesc: () => '入夜那一刻，夜色掃過整個畫面，割傷每一隻怪' },
+    moonSickle: { school: 'night', name: '月鐮', max: 6, steps: MOON_SICKLE.steps, desc: () => bl('moonSickle') ? `多掃 ${stepUp('moonSickle')} 圈` : '放血月時，一把巨大的月鐮繞著你掃一圈',
+        totalDesc: () => `放血月時，一把巨大的月鐮繞著你掃 ${blessVal('moonSickle')} 圈` },
+    nightTaint: { school: 'night', name: '夜染', max: 6, steps: NIGHT_TAINT.steps, desc: () => bl('nightTaint') ? `貼著的多受 ${pct(stepUp('nightTaint'))}` : `入夜後你打中的怪，貼著牠的怪也挨到 ${pct(NIGHT_TAINT.steps[0])}`,
+        totalDesc: () => `入夜後你打中的怪，貼著牠的怪也挨到 ${pct(blessVal('nightTaint'))}` },
+    nightRing: { school: 'night', name: '夜環', max: 6, per: NIGHT_RING.perStep, desc: () => bl('nightRing') ? '夜環割得更痛' : '入夜後身邊一圈黑環，怪跨進來就被割一刀',
+        totalDesc: () => '入夜後身邊一圈黑環，怪跨進來就被割一刀' },
+    moonShaft: { school: 'night', name: '月照', max: 6, steps: MOON_ARROW.steps, desc: () => bl('moonShaft') ? `多照 ${stepUp('moonShaft')} 隻` : `入夜後每${secText(MOON_ARROW.every)}，月光照下來打離你最遠的怪`,
+        totalDesc: () => `入夜後每${secText(MOON_ARROW.every)}，月光照下來打離你最遠的 ${blessVal('moonShaft')} 隻怪` },
+    nightOwl: { school: 'night', name: '夜梟', max: 6, per: NIGHT_OWL.perStep, desc: () => bl('nightOwl') ? '夜梟抓得更痛' : '入夜後你一轉身，肩上的夜梟就撲向背後的怪',
+        totalDesc: () => '入夜後你一轉身，肩上的夜梟就撲向背後的怪' },
     batScatter: { school: 'bats', name: '驚飛', max: 6, steps: BAT_SCATTER.steps, desc: () => bl('batScatter') ? `多飛 ${stepUp('batScatter')} 隻` : `你挨打時，${BAT_SCATTER.steps[0]} 隻蝙蝠從你身上往外飛，割傷一路上的怪`,
         totalDesc: () => `你挨打時，${blessVal('batScatter')} 隻蝙蝠從你身上往外飛，割傷一路上的怪` },
     batFetch: { school: 'bats', name: '叼珠', max: 6, steps: BAT_FETCH.steps, desc: () => bl('batFetch') ? `多叼 ${stepUp('batFetch')} 顆` : `每${secText(BAT_FETCH.every)}，蝙蝠把遠處 ${BAT_FETCH.steps[0]} 顆經驗球叼回來`,
@@ -589,10 +629,10 @@ CLASSES.vampire = {
         return true;
     },
     blockHeroHit: () => bl('bmWard') > 0 && bloodWardBlock(),
-    drawHero: (ctx, p) => { drawCocoon(ctx, p); drawBloodWard(ctx, p); drawBloodHeart(ctx, p); drawVampHud(ctx, p); },
+    drawHero: (ctx, p) => { drawNightOwl(ctx, p); drawCocoon(ctx, p); drawBloodWard(ctx, p); drawBloodHeart(ctx, p); drawVampHud(ctx, p); },
     drawHeroUnder: (ctx, p) => { drawBatHive(ctx, p); drawNightGhosts(ctx, p); drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
-    drawWorld: (ctx) => { drawKinExtras(ctx); drawBatExtras(ctx); drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); drawKinChains(ctx); drawGiantBats(ctx); },
-    drawGround: (ctx) => { drawVampGround(ctx); drawBloodGround(ctx); },
+    drawWorld: (ctx) => { drawKinExtras(ctx); drawBatExtras(ctx); drawNightExtras(ctx); drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); drawKinChains(ctx); drawGiantBats(ctx); },
+    drawGround: (ctx) => { drawVampGround(ctx); drawBloodGround(ctx); drawNightRing(ctx); },
     drawScreen: (ctx) => drawVampSky(ctx),
     saveExtra: () => {
         const v = vampState();
@@ -628,7 +668,7 @@ const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageNa
 // cycle：晝夜走到哪（0～dayTime+nightTime()）；moonT：血月或棺木強制入夜的剩餘秒數；night：這一格是不是黑夜；
 // pools：地上的血沼；mists：蝙蝠倒下化成的血霧；surgeCd：血湧還要等幾秒
 function newVampState() {
-    return { commandT: 0, commandOn: null, sacrificeAt: -99, fangN: 0, armorT: KIN_ARMOR.every, scatterAt: -99, fetchT: 0, whirlN: 0, whirls: [], plowT: 0, plowOn: 0, rainT: BAT_RAIN.every, swell: 0, burstN: 0, wardUntil: 0, wardLeft: 0, stepWalk: 0, lastX: 0, lastY: 0, prints: [], stillT: 0, circle: null, bladeN: 0, tides: [], heartT: BLOOD_HEART.beat, heartPulse: 0,
+    return { commandT: 0, commandOn: null, sacrificeAt: -99, fangN: 0, armorT: KIN_ARMOR.every, gazeT: 0, gazeOn: null, falls: [], sickles: [], arrowT: 0, owlT: 0, owlDive: null, discs: [], scatterAt: -99, fetchT: 0, whirlN: 0, whirls: [], plowT: 0, plowOn: 0, rainT: BAT_RAIN.every, swell: 0, burstN: 0, wardUntil: 0, wardLeft: 0, stepWalk: 0, lastX: 0, lastY: 0, prints: [], stillT: 0, circle: null, bladeN: 0, tides: [], heartT: BLOOD_HEART.beat, heartPulse: 0,
         cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, bloodLost: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], debtors: [], mists: [], fallen: [],
         echoes: [], bleeders: [], shadeT: 0, shades: [], chainT: 0, chains: [], chainFlash: 0,
         cocoonLost: 0, cocoonT: 0, lordT: LORD_CALL.every, colossusT: 0, giantBatT: GIANT_BAT.every, giantBats: [], ghostT: 0, ghosts: [] };
@@ -672,7 +712,7 @@ function vampUpdate(dt) {
     const v = vampState(), p = gameState.player;
     if (!p) return;
     const fighting = !gameState.betweenWaves;
-    if (fighting) v.cycle = (v.cycle + dt) % (VAMPIRE.dayTime + nightTime());
+    if (fighting) v.cycle = (v.cycle + dt * dialSpeed(v, p)) % (VAMPIRE.dayTime + nightTime());
     const hadMoon = v.moonT > 0;
     v.moonT = Math.max(0, v.moonT - dt);
     if (hadMoon && v.moonT <= 0 && fighting && bl('moonFall')) moonFall(p);
@@ -681,6 +721,7 @@ function vampUpdate(dt) {
     if (wasNight !== v.night && fighting) spawnFloatText(p.pos.x, p.pos.y - 44, v.night ? '入夜' : '天亮了', v.night ? '#B39DDB' : '#FFE082', 15, 1.2, v.night ? 'moon' : 'sun');
     if (!wasNight && v.night && fighting) {
         if (bl('batStorm')) startBatStorm();
+        if (bl('nightfall')) startNightfall(v);
         if (bl('moonWolf')) { spawnFloatText(p.pos.x, p.pos.y - 60, '月狼', MOONWOLF_SILVER, 15, 1.2, 'moonWolf'); spawnParticles(p.pos.x, p.pos.y, MOONWOLF_SILVER, 20, 120, 0.6, 3); }
         v.howlT = 0;
         if (bl('nightGuard')) introduceOnce('nightGuard', '夜之軀', '入夜後你受的傷變少', '#B39DDB', 'night');
@@ -701,6 +742,7 @@ function vampUpdate(dt) {
     updateBloodExtras(dt, v, p, fighting);
     updateKinExtras(dt, v, p, fighting);
     updateBatExtras(dt, v, p, fighting);
+    updateNightExtras(dt, v, p, fighting);
     updateEchoes(dt);
     updatePools(dt);
     updateMists(dt);
@@ -886,6 +928,7 @@ function vampBite(p, dt) {
         m.heroBlowAt = worldTime;
         m.takeDamage(dmg);
         healHero(dmg * (bladeLeech() + VW_BITE_LEECH));
+        if (bl('nightTaint') && v.night) nightTaint(m, dmg);
         const fx = getVisualEffectFromPool(SlashEffect);
         if (fx) { fx.init(p.pos, m.pos); gameState.visualEffects.push(fx); }
     }
@@ -960,6 +1003,7 @@ function vampAttack(p, dt) {
     const pr = getProjectileFromPool();
     pr.init(p.pos.x, p.pos.y - 6, vampTargets[0].m, VAMP_BLADE, bladeDamage(), vampBladeOwner, 0, false);
     gameState.projectiles.push(pr);
+    if (bl('moonDisc') && vampState().night) throwMoonDisc(p, vampTargets[0].m);
     if (bl('kinVolley')) kinVolley();
     Sfx.play('mageBolt');
 }
@@ -1176,6 +1220,288 @@ function burstAt(center, radius, dmg) {
         });
     });
     gameState.visualEffects.push(new BloodBurstEffect(c, radius));
+}
+// ---------- 月夜補的卡（規則在 NIGHT_GAZE 那一段） ----------
+function dialSpeed(v, p) {
+    if (!bl('moonDial') || v.cycle >= VAMPIRE.dayTime) return 1;
+    return 1 + (1 - Math.max(0, Math.min(1, p.currentHealth / p.maxHealth))) * MOON_DIAL.speed;
+}
+function startNightfall(v) {
+    v.falls.push({ t: 0, x0: camera.x - NIGHTFALL.band, w: view.w + NIGHTFALL.band * 2, hit: new Set(), dmg: bladeDamage() * nightfallPer() });
+}
+function nightTaint(m, dmg) {
+    const share = dmg * blessVal('nightTaint'), T = NIGHT_TAINT.touch;
+    monsterGrid.forEachTouching(m.pos, m.radius + T, o => {
+        if (o === m || !o.isAlive || distanceSq(o.pos, m.pos) > (o.radius + m.radius + T) ** 2) return;
+        o.takeDamage(share);
+        if (inView(o.pos) && Math.random() < 0.5) gameState.visualEffects.push(new TaintEffect(m.pos, o.pos));
+    });
+}
+function throwMoonDisc(p, t) {
+    let ux = t.pos.x - p.pos.x, uy = t.pos.y - p.pos.y;
+    const d = Math.hypot(ux, uy) || 1;
+    ux /= d; uy /= d;
+    vampState().discs.push({ t: 0, ux, uy, x: p.pos.x, y: p.pos.y - 6, out: new Set(), back: new Set(), dmg: bladeDamage() * MOON_DISC.mult });
+}
+function updateNightExtras(dt, v, p, fighting) {
+    if (!p.isAlive) return;
+    // 血瞳：夜裡站定才瞪，瞪著最近的那隻
+    v.gazeOn = null;
+    if (bl('crimsonEye') && fighting && v.night && v.stillT >= NIGHT_GAZE.still) {
+        const m = monsterGrid.nearest(p.pos, NIGHT_GAZE.reach);
+        if (m && m.isAlive && distanceSq(m.pos, p.pos) <= NIGHT_GAZE.reach ** 2) {
+            v.gazeOn = m;
+            if ((v.gazeT -= dt) <= 0) { v.gazeT = NIGHT_GAZE.tick; m.takeDamage(bladeDamage() * gazePer()); }
+        }
+    }
+    // 夜臨：一條夜色從左掃到右
+    for (let i = v.falls.length - 1; i >= 0; i--) {
+        const f = v.falls[i];
+        f.t += dt;
+        const edge = f.x0 + f.w * Math.min(1, f.t / NIGHTFALL.time);
+        for (const m of gameState.monsters) {
+            if (!m.isAlive || f.hit.has(m) || m.pos.x > edge || m.pos.x < f.x0 || m.pos.y < camera.y - 40 || m.pos.y > camera.y + view.h + 40) continue;
+            f.hit.add(m);
+            m.takeDamage(f.dmg);
+        }
+        if (f.t >= NIGHTFALL.time + 0.4) v.falls.splice(i, 1);
+    }
+    // 月鐮：一圈一圈掃，每圈每隻一下
+    for (let i = v.sickles.length - 1; i >= 0; i--) {
+        const s = v.sickles[i], S = MOON_SICKLE, a0 = s.a0 + (s.t / S.time) * Math.PI * 2;
+        s.t += dt;
+        const a1 = s.a0 + (s.t / S.time) * Math.PI * 2, lap = Math.floor(s.t / S.time);
+        if (lap !== s.lap) { s.lap = lap; s.hit.clear(); }
+        if (lap >= s.n) { v.sickles.splice(i, 1); continue; }
+        const dmg = bladeDamage() * S.mult;
+        monsterGrid.forEachTouching(p.pos, S.r, m => {
+            if (!m.isAlive || s.hit.has(m)) return;
+            let a = Math.atan2(m.pos.y - p.pos.y, m.pos.x - p.pos.x);
+            while (a < a0) a += Math.PI * 2;
+            while (a - Math.PI * 2 >= a0) a -= Math.PI * 2;
+            if (a > a1 + 0.2) return;
+            s.hit.add(m);
+            m.takeDamage(dmg);
+        });
+    }
+    // 夜環：跨進來的那一刻
+    if (bl('nightRing') && fighting && v.night) {
+        const R = NIGHT_RING, dmg = bladeDamage() * nightRingPer();
+        monsterGrid.forEachInRadius(p.pos, R.r + R.scan, m => {
+            if (!m.isAlive) return;
+            const inside = distanceSq(m.pos, p.pos) <= R.r * R.r;
+            if (inside && m.ringOut && !(m.ringCd > worldTime)) {
+                m.ringCd = worldTime + R.cd;
+                m.takeDamage(dmg);
+                if (inView(m.pos)) gameState.visualEffects.push(new RingCutEffect(p.pos, m.pos));
+            }
+            m.ringOut = !inside;
+        });
+    }
+    // 月照：最遠的幾隻
+    if (bl('moonShaft') && fighting && v.night && (v.arrowT -= dt) <= 0) {
+        v.arrowT = MOON_ARROW.every;
+        const list = gameState.monsters.filter(m => m.isAlive && m.pos.x > camera.x && m.pos.x < camera.x + view.w && m.pos.y > camera.y && m.pos.y < camera.y + view.h);
+        list.sort((a, b) => distanceSq(b.pos, p.pos) - distanceSq(a.pos, p.pos));
+        const dmg = bladeDamage() * MOON_ARROW.mult;
+        for (const m of list.slice(0, blessVal('moonShaft'))) gameState.visualEffects.push(new MoonArrowEffect(m, dmg));
+    }
+    // 夜梟：背後來的
+    const face = p.facingDirection < 0 ? -1 : 1, turned = v.owlFace !== undefined && face !== v.owlFace;
+    v.owlFace = face;
+    v.owlT -= dt;
+    if (bl('nightOwl') && fighting && v.night && !v.owlDive && turned && v.owlT <= 0) {
+        const f = face;
+        let best = null, bd = NIGHT_OWL.reach ** 2;
+        monsterGrid.forEachInRadius(p.pos, NIGHT_OWL.reach, m => {
+            if (!m.isAlive || (m.pos.x - p.pos.x) * f > 0) return;
+            const d = distanceSq(m.pos, p.pos);
+            if (d < bd) { bd = d; best = m; }
+        });
+        if (best) { v.owlT = NIGHT_OWL.cd; v.owlDive = { m: best, t: 0, x: best.pos.x, y: best.pos.y, hit: false }; }
+    }
+    if (v.owlDive) {
+        const o = v.owlDive;
+        o.t += dt;
+        if (o.m.isAlive) { o.x = o.m.pos.x; o.y = o.m.pos.y; }
+        if (!o.hit && o.t >= NIGHT_OWL.time * 0.5) { o.hit = true; if (o.m.isAlive) o.m.takeDamage(bladeDamage() * owlPer()); if (inView(o)) spawnParticles(o.x, o.y - 8, '#D7CCC8', 5, 60, 0.3, 2); }
+        if (o.t >= NIGHT_OWL.time) v.owlDive = null;
+    }
+    // 月輪：飛出去、飛回你身上
+    for (let i = v.discs.length - 1; i >= 0; i--) {
+        const d = v.discs[i], D = MOON_DISC;
+        d.t += dt;
+        let k, set;
+        if (d.t < D.time) { k = 1 - (1 - d.t / D.time) ** 2; set = d.out; d.x = p.pos.x + d.ux * D.reach * k; d.y = p.pos.y - 6 + d.uy * D.reach * k; d.tx = d.x; d.ty = d.y; }
+        else {
+            const b = Math.min(1, (d.t - D.time) / D.time); set = d.back;
+            d.x = d.tx + (p.pos.x - d.tx) * b * b; d.y = d.ty + (p.pos.y - 6 - d.ty) * b * b;
+            if (b >= 1) { v.discs.splice(i, 1); continue; }
+        }
+        monsterGrid.forEachTouching(d, D.r, m => { if (m.isAlive && !set.has(m) && distanceSq(m.pos, d) <= (D.r + m.radius) ** 2) { set.add(m); m.takeDamage(d.dmg); } });
+    }
+}
+// 夜染：被咬的那隻往貼著牠的怪伸出一道墨黑的觸鬚
+class TaintEffect extends TimedEffect {
+    constructor(a, b) { super({ x: b.x, y: b.y }, 0.3); this.a = { x: a.x, y: a.y - 8 }; this.b = { x: b.x, y: b.y - 8 }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, a = this.a, b = this.b, mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.3, my = (a.y + b.y) / 2 - (b.x - a.x) * 0.3;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, w] of [['#1A0F3D', 5], ['#5E35B1', 2.2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, b.x, b.y); ctx.stroke(); }
+        ctx.fillStyle = '#1A0F3D'; ctx.beginPath(); ctx.arc(b.x, b.y, 4 + k * 3, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+}
+// 夜環：怪跨進來的地方，環上亮起一道淡紫的割痕
+class RingCutEffect extends TimedEffect {
+    constructor(c, m) { super({ x: m.x, y: m.y }, 0.3); this.a = Math.atan2(m.y - c.y, m.x - c.x); this.at = { x: c.x + Math.cos(this.a) * NIGHT_RING.r, y: c.y + Math.sin(this.a) * NIGHT_RING.r * 0.62 }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, n = this.a + Math.PI / 2, L = 14 + k * 8, x = this.at.x, y = this.at.y - 6;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, w] of [[SHAPE_OUTLINE, 5], ['#EDE7F6', 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - Math.cos(n) * L, y - Math.sin(n) * L); ctx.lineTo(x + Math.cos(n) * L, y + Math.sin(n) * L); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 月照：一道銀紫的月光從畫面上方直直照下來，打在那隻怪身上，落地一圈月白的光
+class MoonArrowEffect extends TimedEffect {
+    constructor(m, dmg) { super({ x: m.pos.x, y: m.pos.y }, MOON_ARROW.time + 0.25); this.m = m; this.dmg = dmg; this.x = m.pos.x; this.y = m.pos.y; }
+    update(dt) {
+        super.update(dt);
+        if (this.m.isAlive && !this.hit) { this.x = this.m.pos.x; this.y = this.m.pos.y; }
+        if (this.hit || this.duration - this.life < MOON_ARROW.time) return;
+        this.hit = true;
+        if (this.m.isAlive) this.m.takeDamage(this.dmg);
+    }
+    draw(ctx) {
+        const t = this.duration - this.life, T = MOON_ARROW.time, top = camera.y - 20, x = this.x, y = this.y - 8;
+        ctx.save();
+        ctx.lineCap = 'round';
+        if (t < T) {
+            const k = t / T, head = top + (y - top) * k;
+            ctx.globalAlpha = 0.85;
+            for (const [c, w] of [['rgba(179, 157, 219, 0.35)', 10], ['#D1C4E9', 3.2], ['#FAFAFA', 1.4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, Math.max(top, head - 120)); ctx.lineTo(x, head); ctx.stroke(); }
+            ctx.fillStyle = '#FAFAFA'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(x, head + 10); ctx.lineTo(x - 5, head - 2); ctx.lineTo(x + 5, head - 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else {
+            const k = (t - T) / 0.25;
+            ctx.globalAlpha = 1 - k;
+            ctx.strokeStyle = '#EDE7F6'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(x, y + 8, 10 + k * 16, (10 + k * 16) * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = '#B39DDB'; ctx.lineWidth = 6 * (1 - k);
+            ctx.beginPath(); ctx.moveTo(x, y - 60 * (1 - k)); ctx.lineTo(x, y + 4); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 夜環：腳下一圈深紫的環，環上一圈尖刺朝外，慢慢轉（同時只有一個）
+const nightRingSpr = spriteOnce(240, 240, g => {
+    g.translate(120, 120);
+    g.strokeStyle = 'rgba(26, 15, 61, 0.85)'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 110, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(126, 87, 194, 0.95)'; g.lineWidth = 3.5; g.beginPath(); g.arc(0, 0, 110, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = 'rgba(209, 196, 233, 0.95)'; g.strokeStyle = 'rgba(26, 15, 61, 0.9)'; g.lineWidth = 1.5;
+    for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        g.beginPath(); g.moveTo(c * 106 - s * 4, s * 106 + c * 4); g.lineTo(c * 118, s * 118); g.lineTo(c * 106 + s * 4, s * 106 - c * 4); g.closePath(); g.fill(); g.stroke();
+    }
+});
+function drawNightRing(ctx) {
+    const v = vampState(), p = gameState.player;
+    if (!bl('nightRing') || !v.night || !p || gameState.betweenWaves) return;
+    const base = ctx.getTransform(), R = NIGHT_RING.r;
+    ctx.globalAlpha = 0.8;
+    ctx.translate(p.pos.x, p.pos.y); ctx.scale(1, 0.62); ctx.rotate(worldTime * NIGHT_RING.spin);
+    ctx.drawImage(nightRingSpr(), -R - 10, -R - 10, R * 2 + 20, R * 2 + 20);
+    ctx.setTransform(base);
+    ctx.globalAlpha = 1;
+}
+// 月輪：一輪銀白的月牙，外緣一圈淡紫光，轉著飛
+const moonDiscSpr = spriteOnce(40 * 2, 40 * 2, g => {
+    g.scale(2, 2); g.translate(20, 20);
+    g.shadowColor = '#B39DDB'; g.shadowBlur = 6;
+    g.fillStyle = '#ECEFF1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.arc(5, -3, 12, Math.PI * 2, 0, true); g.fill(); g.stroke();
+    g.shadowBlur = 0;
+    g.strokeStyle = '#B39DDB'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, 12, Math.PI * 0.55, Math.PI * 1.3); g.stroke();
+});
+// 月鐮：一把巨大的月白鐮刃（深紫的柄從你身上伸出去，鐮刃彎向掃的方向），身後一道淡紫的弧形殘影
+function drawSickle(ctx, p, s) {
+    const S = MOON_SICKLE, a = s.a0 + (s.t / S.time) * Math.PI * 2, x = p.pos.x, y = p.pos.y - 10, R = S.r;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = '#B39DDB'; ctx.lineWidth = 26;
+    ctx.beginPath(); ctx.ellipse(x, y, R * 0.85, R * 0.85 * 0.7, 0, a - 1.4, a); ctx.stroke();
+    ctx.globalAlpha = 1;
+    const ex = x + Math.cos(a) * R * 0.85, ey = y + Math.sin(a) * R * 0.85 * 0.7;
+    for (const [c, w] of [[SHAPE_OUTLINE, 7], ['#4527A0', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke(); }
+    ctx.translate(ex, ey); ctx.rotate(a + Math.PI / 2);
+    ctx.fillStyle = '#ECEFF1'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(30, -30, 70, -8); ctx.quadraticCurveTo(34, -14, 0, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#B39DDB'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(8, -2); ctx.quadraticCurveTo(32, -20, 60, -8); ctx.stroke();
+    ctx.restore();
+}
+function drawNightExtras(ctx) {
+    const v = vampState(), p = gameState.player;
+    if (!p) return;
+    // 血瞳：兩道從眼睛射出去的淡紫光，在怪身上會合，怪身上一圈燒灼的光
+    if (v.gazeOn && v.gazeOn.isAlive) {
+        const m = v.gazeOn, ey = p.pos.y - p.imageHeight * 0.36, tx = m.pos.x, ty = m.pos.y - m.imageHeight * 0.2, fl = 0.8 + 0.2 * Math.sin(worldTime * 40);
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (const ox of [-3, 3]) for (const [c, w] of [['rgba(179, 136, 255, 0.35)', 8], ['#B388FF', 3], ['#F3E5F5', 1.2]]) {
+            ctx.globalAlpha = fl; ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.moveTo(p.pos.x + ox, ey); ctx.lineTo(tx, ty); ctx.stroke();
+        }
+        ctx.drawImage(getGlowSprite('#B388FF'), tx - 18, ty - 18, 36, 36);
+        ctx.restore();
+    }
+    // 夜臨：一面深紫的夜幕從左往右推過畫面，前緣一排淡紫的星點
+    for (const f of v.falls) {
+        const edge = f.x0 + f.w * Math.min(1, f.t / NIGHTFALL.time), fade = f.t > NIGHTFALL.time ? 1 - (f.t - NIGHTFALL.time) / 0.4 : 1, top = camera.y - 20, h = view.h + 40;
+        ctx.save();
+        const g = ctx.createLinearGradient(edge - NIGHTFALL.band * 3, 0, edge, 0);
+        g.addColorStop(0, 'rgba(26, 15, 61, 0)'); g.addColorStop(0.7, 'rgba(26, 15, 61, 0.45)'); g.addColorStop(1, 'rgba(69, 39, 160, 0.7)');
+        ctx.globalAlpha = fade; ctx.fillStyle = g;
+        ctx.fillRect(edge - NIGHTFALL.band * 3, top, NIGHTFALL.band * 3, h);
+        ctx.strokeStyle = '#D1C4E9'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(edge, top); ctx.lineTo(edge, top + h); ctx.stroke();
+        ctx.fillStyle = '#EDE7F6';
+        for (let i = 0; i < 12; i++) { const yy = top + (i + 0.5) * h / 12; ctx.beginPath(); ctx.arc(edge - 6 - (i % 3) * 8, yy, 2, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+    }
+    for (const s of v.sickles) drawSickle(ctx, p, s);
+    if (v.discs.length) {
+        const base = ctx.getTransform();
+        for (const d of v.discs) if (inView(d)) drawImageAt(ctx, base, moonDiscSpr(), d.x, d.y, worldTime * MOON_DISC.spin, 1, -20, -20, 40, 40);
+        ctx.setTransform(base);
+    }
+    // 夜梟撲下去：從肩上斜飛到那隻怪身上再飛回來
+    if (v.owlDive) {
+        const o = v.owlDive, k = o.t / NIGHT_OWL.time, b = k < 0.5 ? k * 2 : 2 - k * 2, sx = p.pos.x - (p.facingDirection < 0 ? -1 : 1) * 14, sy = p.pos.y - p.imageHeight * 0.45;
+        const x = sx + (o.x - sx) * b, y = sy + (o.y - 10 - sy) * b - Math.sin(b * Math.PI) * 20;
+        ctx.drawImage(owlSpr(), x - 14, y - 14, 28, 28);
+        if (k >= 0.4 && k <= 0.7) for (const ox of [-5, 0, 5]) { ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(o.x - 6 + ox, o.y - 18); ctx.lineTo(o.x + 4 + ox, o.y - 2); ctx.stroke(); ctx.strokeStyle = '#EDE7F6'; ctx.lineWidth = 1.6; ctx.stroke(); }
+    }
+}
+// 夜梟：灰褐色的貓頭鷹（圓臉盤、兩撮耳羽、金黃大眼、翅膀收著），停在你背後那側的肩上
+const owlSpr = spriteOnce(28 * 3, 28 * 3, g => {
+    g.scale(3, 3); g.translate(14, 15);
+    g.fillStyle = '#6D4C41'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(0, 3, 8, 10, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-7, -5); g.lineTo(-9, -12); g.lineTo(-3, -7); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(7, -5); g.lineTo(9, -12); g.lineTo(3, -7); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#D7CCC8'; g.beginPath(); g.ellipse(0, -2, 7, 5.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#A1887F'; g.beginPath(); g.ellipse(0, 7, 5, 5, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#5D4037'; g.lineWidth = 0.6; for (const y of [5, 8, 11]) { g.beginPath(); g.moveTo(-2.5, y); g.lineTo(0, y + 1); g.lineTo(2.5, y); g.stroke(); }
+    g.fillStyle = '#FFD54F'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8;
+    for (const x of [-3.2, 3.2]) { g.beginPath(); g.arc(x, -2, 2.4, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#1A0F3D'; g.beginPath(); g.arc(x, -2, 1.1, 0, Math.PI * 2); g.fill(); g.fillStyle = '#FFD54F'; }
+    g.fillStyle = '#FFB300'; g.beginPath(); g.moveTo(-1, 0.4); g.lineTo(1, 0.4); g.lineTo(0, 2.6); g.closePath(); g.fill();
+});
+function drawNightOwl(ctx, p) {
+    const v = vampState();
+    if (!bl('nightOwl') || !v.night || v.owlDive || gameState.betweenWaves) return;
+    const f = p.facingDirection < 0 ? -1 : 1, bob = Math.sin(worldTime * 3) * 1.5;
+    ctx.drawImage(owlSpr(), p.pos.x - f * 14 - 11, p.pos.y - p.imageHeight * 0.45 - 11 + bob, 22, 22);
 }
 // ---------- 蝠群補的卡（規則在 BAT_SCATTER 那一段） ----------
 function batBite() {
@@ -1654,6 +1980,7 @@ function bloodWardBlock() {
 function bladeHit(m) {
     popBloodMark(m);
     if (bl('batWing') && m.isAlive) gameState.visualEffects.push(new NightWingEffect(m));
+    if (bl('nightTaint') && vampState().night) nightTaint(m, bladeDamage());
     if (!bl('bmNeedle')) return;
     const v = vampState();
     if (++v.bladeN % BLOOD_NEEDLE.every) return;
@@ -2322,6 +2649,7 @@ function useBloodMoon() {
     addShake(7);
     Sfx.play('boss');
     gameState.ultCooldown = M.cooldown * (1 - blessVal('moonCall'));
+    if (bl('moonSickle')) v.sickles.push({ t: 0, n: blessVal('moonSickle'), a0: Math.random() * Math.PI * 2, hit: new Set(), lap: 0 });
     gameState.run.novas++;
     stats().novas++;
     return true;
@@ -2823,6 +3151,21 @@ function drawVampHud(ctx, p) {
     const v = vampState();
     const icon = getIconImage(v.night ? (v.moonT > 0 ? 'bloodmoon' : 'moon') : 'sun');
     if (icon) ctx.drawImage(icon, p.pos.x + 22, p.pos.y + p.imageHeight * 0.5 - 4, 14, 14);
+    // 月晷：白天被催快時，太陽外圈三道淡紫的指針影子跟著轉，催得越快轉得越快
+    const dial = dialSpeed(v, p);
+    if (dial > 1 && !v.night && !gameState.betweenWaves) {
+        const cx = p.pos.x + 29, cy = p.pos.y + p.imageHeight * 0.5 + 3;
+        v.dialA = (v.dialA || 0) + dial * 0.05;
+        ctx.save(); ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const a = v.dialA - i * 0.5;
+            ctx.globalAlpha = 1 - i * 0.3;
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.4;
+            ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8); ctx.lineTo(cx + Math.cos(a) * 13, cy + Math.sin(a) * 13); ctx.stroke();
+            ctx.strokeStyle = '#B39DDB'; ctx.lineWidth = 1.8; ctx.stroke();
+        }
+        ctx.restore();
+    }
     // 長夜：月亮外圈一道銀紫弧，剩多少夜晚就剩多長；打倒怪時看得到它變長
     if (bl('longNight') && v.night && v.cycle >= VAMPIRE.dayTime && !gameState.betweenWaves) {
         const left = (VAMPIRE.dayTime + nightTime() - v.cycle) / nightTime(), cx = p.pos.x + 29, cy = p.pos.y + p.imageHeight * 0.5 + 3;
