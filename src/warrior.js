@@ -11,7 +11,7 @@ import { frameNo, gameState, worldTime } from './state.js';
 import { Sfx } from './sfx.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { TARGET_SEARCH_FRAMES, monsterGrid, summonGrid, touchesBand, touchesBlob, touchesSector, wavyEdge } from './spatial.js';
-import { inView } from './view.js';
+import { drawImageAt, inView, spriteOnce } from './view.js';
 import { distanceSq, formatNumberK, leadPoint, randomInRange } from './util.js';
 import { CONFIG, clearedText, stageOf } from './config.js';
 import { getSurvivedWaves } from './hud.js';
@@ -360,6 +360,26 @@ const ROCKET_NEST = { every: 7, count: 16, range: 260, pool: 10, speed: 300, tur
 const WAR_CRY = { radius: 140, mult: 6, knock: 380, time: 0.6, rings: 3 };
 // 燎原：主角狂怒時，身邊 radius 內的士兵也狂怒，出手快 rate 倍（腳下一圈金色怒焰）
 const RAGE_SPREAD = { radius: 160, rate: 2, glow: 44 };
+// ---- 盾牆補到 14 種：傷害都是盾兵攻擊的倍數（shieldAtk：場上盾兵的平均）；照盾牆的走法，多半是站定時的節奏 ----
+// 鼓點：站定時每 every 秒擂鼓，每個手邊有怪的盾兵跟著鼓點打 steps 下（隔 gap 秒），每下盾兵攻擊的 mult 倍
+const WAR_DRUM = { every: 4, steps: [1, 2, 3, 4, 5, 6], mult: 3, gap: 0.14, pad: 12, swing: 0.25 };
+// 連盾：盾兵挨打時，身邊 reach 內最近的 steps 個盾兵一起扛（這一下平分）
+const SHIELD_LINK = { reach: 60, steps: [1, 2, 3, 4, 5, 6], time: 0.3 };
+// 號角：站定時每 every 秒吹號，你身邊 reach 內的士兵回最大血量的 steps
+const RALLY_HORN = { every: 6, reach: 170, steps: [0.1, 0.14, 0.18, 0.22, 0.26, 0.3], time: 0.9 };
+// 陷坑：站定時每 every 秒在陣前 ahead 處挖 steps 個陷坑（左右散開 spread），第一隻踩到的怪挨盾兵攻擊的 mult 倍；沒人踩的留 life 秒
+const PITFALL = { every: 5, steps: [1, 2, 3, 4, 5, 6], ahead: 70, spread: 60, r: 13, mult: 15, life: 15, open: 0.6 };
+// 狼牙拍：站定時每 every 秒，steps 個盾兵把釘滿鐵釘的木板往前拍下，面前 len 長、width 寬的怪挨盾兵攻擊的 mult 倍
+const WOLF_TOOTH = { every: 6, steps: [1, 2, 3, 4, 5, 6], len: 46, width: 26, mult: 12, drop: 0.2, hold: 0.45, from: 6 };
+// 鉗形：站定時每 every 秒兩翼往內一夾，陣前 from～to、左右 halfW 內的怪挨盾兵攻擊的 mult 倍；一次夾 steps 下（隔 gap 秒）
+const PINCER = { every: 5, steps: [1, 2, 3, 4, 5, 6], from: 20, to: 90, halfW: 70, mult: 6, gap: 0.3, time: 0.26 };
+// 壓陣：貼著盾的怪（盾兵攻擊距離＋pad 內）每 tick 秒挨盾兵攻擊的 crushPer() × 已經貼了幾下；離開就重算
+const SHIELD_CRUSH = { tick: 1, per: 1, perStep: 0.5, pad: 6 };
+function crushPer() { return SHIELD_CRUSH.per + SHIELD_CRUSH.perStep * Math.max(0, bl('shieldCrush') - 1); }
+// 巨盾（稀有）：站定時每 every 秒陣前推出一面巨盾，time 秒往前推 dist；碰到的怪每 tick 秒挨盾兵攻擊的 mult 倍、被推著走
+const TOWER_SHIELD = { every: 10, dist: 170, time: 2.2, start: 26, half: 30, thick: 14, tick: 0.25, mult: 2, push: 260, size: 56 };
+// 磐石（稀有）：站定時盾兵 grow 秒長到最大：體型 ×(1+scale)、攻擊 ×(1+atk)；走動時 shrink 秒縮回
+const BEDROCK = { grow: 4, shrink: 1, scale: 0.6, atk: 1.5 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -374,6 +394,8 @@ Object.assign(BLESSINGS, {
     spearForest: { school: 'phalanx', name: '槍林', rare: true, max: 1, achvIcon: 'warrior_res_phalanx', desc: () => `每 ${SPEAR_WALL.every} 秒陣型前方整排長槍一起刺出` },
     arrowRain: { school: 'crossbow', name: '箭雨', rare: true, max: 1, achvIcon: 'warrior_res_crossbow', desc: () => `每 ${ARROW_RAIN.every} 秒弩手對最密的一群怪齊射` },
     chainSlash: { school: 'berserk', name: '連斬', rare: true, max: 1, achvIcon: 'warrior_res_berserk', desc: () => '狂怒中大劍每砍死怪，馬上再砍一刀' },
+    towerShield: { school: 'shieldwall', name: '巨盾', rare: true, max: 1, desc: () => `站定時每${secText(TOWER_SHIELD.every)}推出一面巨盾，輾開陣前的怪` },
+    bedrock: { school: 'shieldwall', name: '磐石', rare: true, max: 1, desc: () => '站定越久，盾兵長得越大、打得越重' },
     // ---- 盾牆：站定，盾兵擋在前面 ----
     // 第 2～5 張每張快 1.1 秒，第 6 張只快 0.6 秒（每 2 秒）：照 1.1 加的話第 6 張每 1.5 秒擋一次，幾個盾兵輪流擋就幾乎不會被打到
     // 每層少整數秒，卡面才寫得成「少 1 秒」（原本每層 1.1 秒）
@@ -398,6 +420,20 @@ Object.assign(BLESSINGS, {
     // 盾刺：盾兵從「挨打」多了「每一下都扎回去」—— 挑釁拉來的怪越多，扎得越多
     shieldSpike: { school: 'shieldwall', name: '盾刺', max: 6, per: SHIELD_SPIKE.countPer, desc: b => bl('shieldSpike') ? `多扎 ${b.per} 隻` : '盾兵每挨一下，盾上的尖刺扎回打他的那隻怪',
         totalDesc: () => `盾兵每挨一下，尖刺扎回打他的怪和身邊共 ${spikeCount()} 隻` },
+    warDrum: { school: 'shieldwall', name: '鼓點', max: 6, steps: WAR_DRUM.steps, desc: () => bl('warDrum') ? `多打 ${stepUp('warDrum')} 下` : `站定時每${secText(WAR_DRUM.every)}擂鼓，盾兵跟著鼓點多打 ${WAR_DRUM.steps[0]} 下`,
+        totalDesc: () => `站定時每${secText(WAR_DRUM.every)}擂鼓，盾兵跟著鼓點多打 ${blessVal('warDrum')} 下` },
+    shieldLink: { school: 'shieldwall', name: '連盾', max: 6, steps: SHIELD_LINK.steps, desc: () => bl('shieldLink') ? `多 ${stepUp('shieldLink')} 個盾兵分擔` : '盾兵挨打時，身邊 1 個盾兵分去一半的痛',
+        totalDesc: () => `盾兵挨打時，身邊 ${blessVal('shieldLink')} 個盾兵一起扛` },
+    rallyHorn: { school: 'shieldwall', name: '號角', max: 6, steps: RALLY_HORN.steps, desc: () => bl('rallyHorn') ? `多回 ${pct(stepUp('rallyHorn'))}` : `站定時每${secText(RALLY_HORN.every)}吹號，身邊的士兵回 ${pct(RALLY_HORN.steps[0])} 血`,
+        totalDesc: () => `站定時每${secText(RALLY_HORN.every)}吹號，身邊的士兵回 ${pct(blessVal('rallyHorn'))} 血` },
+    pitfall: { school: 'shieldwall', name: '陷坑', max: 6, steps: PITFALL.steps, desc: () => bl('pitfall') ? `多挖 ${stepUp('pitfall')} 個` : `站定時每${secText(PITFALL.every)}在陣前挖 ${PITFALL.steps[0]} 個陷坑，踩到的怪重傷`,
+        totalDesc: () => `站定時每${secText(PITFALL.every)}在陣前挖 ${blessVal('pitfall')} 個陷坑，踩到的怪重傷` },
+    wolfTooth: { school: 'shieldwall', name: '狼牙拍', max: 6, steps: WOLF_TOOTH.steps, desc: () => bl('wolfTooth') ? `多拍 ${stepUp('wolfTooth')} 塊` : `站定時每${secText(WOLF_TOOTH.every)}，盾兵拍下 ${WOLF_TOOTH.steps[0]} 塊狼牙拍壓扁面前的怪`,
+        totalDesc: () => `站定時每${secText(WOLF_TOOTH.every)}，盾兵拍下 ${blessVal('wolfTooth')} 塊狼牙拍壓扁面前的怪` },
+    pincer: { school: 'shieldwall', name: '鉗形', max: 6, steps: PINCER.steps, desc: () => bl('pincer') ? `多夾 ${stepUp('pincer')} 下` : `站定時每${secText(PINCER.every)}，兩翼盾兵往內夾陣前的怪 ${PINCER.steps[0]} 下`,
+        totalDesc: () => `站定時每${secText(PINCER.every)}，兩翼盾兵往內夾陣前的怪 ${blessVal('pincer')} 下` },
+    shieldCrush: { school: 'shieldwall', name: '壓陣', max: 6, per: SHIELD_CRUSH.perStep, desc: () => bl('shieldCrush') ? '擠得更痛' : '貼著盾的怪每秒被擠傷，貼越久越痛',
+        totalDesc: () => '貼著盾的怪每秒被擠傷，貼越久越痛' },
     // ---- 長槍方陣：迎上去推進 ----
     // 並肩的條件「身邊有幾個長槍兵」玩家自己掌控（docs/balance.md 第七節第 8 條）：長槍兵照陣型排在戰士前方幾十格內、不會自己跑遠，
     // 所以數的是「還活著幾個」；把兵帶進會被掃到的地方、或自己衝出陣型，減傷才會掉
@@ -580,7 +616,7 @@ CLASSES.warrior = {
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
     drawHeroOver: (ctx, p) => drawIronHideFlash(ctx, p),
     drawWorld: (ctx) => drawWarriorWorld(ctx),
-    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); drawSoldierRings(ctx); },
+    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); drawWallGround(ctx); drawSoldierRings(ctx); },
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
@@ -625,7 +661,9 @@ function newWarState() {
     return { waveLosses: 0, rage: 0, berserkT: 0, exhaustT: 0, berserkAt: -1, fx: 1, fy: 0, swingT: 0, swings: 0, chain: 0, chargeT: 0, tauntT: 0, tauntN: 0,
         still: false, spearT: 0, rainT: 0, assaultT: 0, ballistaT: 0, ballistaAim: 0, ballistaFiredAt: -9, aquilaAt: -9,
         shots: [], flyShields: [], tars: [], tarN: 0, braces: [], braceN: 0, skirmishN: 0, scars: [], caltrops: [], caltropT: 0,
-        reinT: 0, swingRefA: null, pikeT: 0, gleamHit: new WeakMap(), snipeT: MARKSMAN.every, snipe: null, rocketT: 0, rockets: [] };
+        reinT: 0, swingRefA: null, pikeT: 0, gleamHit: new WeakMap(), snipeT: MARKSMAN.every, snipe: null, rocketT: 0, rockets: [],
+        wall: { drumT: WAR_DRUM.every, beatAt: -9, hornT: RALLY_HORN.every, pitT: PITFALL.every, pits: [], toothT: WOLF_TOOTH.every, pincerT: PINCER.every,
+            crushT: SHIELD_CRUSH.tick, crushTick: 0, towerT: TOWER_SHIELD.every, towers: [], rock: 0 } };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -774,6 +812,7 @@ function warriorUpdate(dt) {
     updateBraces(dt);
     updateScars(dt, w);
     updateCaltrops(dt, w, p);
+    updateWallExtras(dt, w, p);
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -1001,6 +1040,9 @@ class Soldier extends SummonUnit {
         this.attack *= v;
         if (bl('spartans')) this.drawScale *= SPARTAN_SCALE;
         this.attackRangeSq = this.attackRange * this.attackRange;
+        // 磐石每格從這兩個基準放大（update 裡），重算數值（升老兵）時跟著更新
+        this.atkBase = this.attack;
+        this.scaleBase = this.drawScale;
     }
     // 燕尾箭：從打中的地方往最近的幾隻別的怪各射一支小箭（像燕子尾巴一樣散開）；附近沒有別的怪就不裂
     splitBolt(hit) {
@@ -1025,6 +1067,11 @@ class Soldier extends SummonUnit {
         if (this.temp && worldTime >= this.temp) { this.leave(); return; }
         if (this.charge) { this.updateCharge(deltaTime); return; }
         const w = warState(), p = this.playerTransform, type = this.config.type;
+        if (type === 'Shieldman' && bl('bedrock')) {
+            const g = w.wall.rock;
+            this.attack = this.atkBase * (1 + BEDROCK.atk * g);
+            this.drawScale = this.scaleBase * (1 + BEDROCK.scale * g);
+        }
         // 挺進：戰士在走的時候長槍出得快
         const advance = type === 'Spearman' && !w.still ? 1 + blessVal('spearAdvance') : 1;
         this.attackCooldown -= deltaTime * (gameState.frenzyTimer > 0 ? CONFIG.nova.frenzyAttackRate : 1) * advance * (raging(this) ? RAGE_SPREAD.rate : 1);
@@ -1103,6 +1150,16 @@ class Soldier extends SummonUnit {
         shove(t, t.pos.x - this.pos.x, t.pos.y - this.pos.y, BASH.knock);
         if (t.isAlive) t.stun(BASH.stun);
         if (inView(this.pos)) gameState.visualEffects.push(new ShieldBashEffect(this, t.pos));
+    }
+    // 鼓點：跟著鼓點朝手邊的怪補一下（盾刃照樣掃）；手邊沒怪就不打
+    drumStrike() {
+        if (!this.isAlive || this.resting) return;
+        const t = this.target, reach = this.attackRange + WAR_DRUM.pad;
+        if (!t || !t.isAlive || t.stealthed || distanceSq(this.pos, t.pos) > (reach + t.radius) ** 2) return;
+        t.takeDamage(this.attack * WAR_DRUM.mult);
+        this.onHit(t);
+        if (bl('shieldEdge')) this.edgeSweep(t, this.attack * SHIELD_EDGE.share);
+        if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ShieldBashEffect(this, t.pos));
     }
     // 投槍：刺不到的怪就擲一根短槍過去，落地才扣血。投得到首領就先投首領（同弩兵）：
     // 最終首領站在遠處一直叫骷髏，投最近的話全投在骷髏身上
@@ -1328,8 +1385,10 @@ class Soldier extends SummonUnit {
             const w = warState(), p = gameState.player;
             if ((source.pos.x - p.pos.x) * w.fx + (source.pos.y - p.pos.y) * w.fy < 0) k *= WARRIOR.flankMult;
         }
+        let take = amount * k;
+        if (shield && bl('shieldLink') && !this.resting) take = linkShare(this, take);
         // 鷹旗：戰士身邊的士兵受致命傷時，每波撐住一次
-        if (bl('aquila') && !this.aquilaUsed && this.currentHealth - amount * k <= 0 && distanceSq(this.pos, gameState.player.pos) <= AQUILA.radius * AQUILA.radius) {
+        if (bl('aquila') && !this.aquilaUsed && this.currentHealth - take <= 0 && distanceSq(this.pos, gameState.player.pos) <= AQUILA.radius * AQUILA.radius) {
             this.aquilaUsed = true;
             this.currentHealth = Math.max(1, Math.round(this.maxHealth * AQUILA.hp));
             this.hitFlash = CONFIG.visuals.hitFlashDuration;
@@ -1338,7 +1397,7 @@ class Soldier extends SummonUnit {
             spawnFloatText(this.pos.x, this.pos.y - 20, '鷹旗', '#FFE082', 12, 1.0, 'aquila');
             return;
         }
-        super.takeDamage(amount * k);
+        super.takeDamage(take);
     }
     die() {
         if (!this.isAlive) return;
@@ -1369,6 +1428,394 @@ class Spearman extends Soldier {
     }
 }
 class Crossbowman extends Soldier { constructor(x, y, level, p) { super(x, y, CONFIG.crossbowman, level, p); } }
+
+// ---------- 盾牆補的卡（規則在檔頭 WAR_DRUM 那一段） ----------
+function activeShieldmen() { return gameState.summons.filter(s => s.isAlive && s instanceof Shieldman && !s.resting && !s.charge); }
+function shieldAtk(list) { return list.length ? list.reduce((n, s) => n + s.attack, 0) / list.length : CONFIG.shieldman.baseAttack; }
+// 連盾：身邊最近的幾個盾兵各扛一份（直接扣血，不再觸發他們的盾震、盾刺、格擋），回傳自己扛的那份
+function linkShare(s, take) {
+    const R = SHIELD_LINK.reach, mates = [];
+    summonGrid.forEachInRadius(s.pos, R, o => { if (o !== s && o.isAlive && o instanceof Shieldman && !o.resting && distanceSq(o.pos, s.pos) <= R * R) mates.push(o); });
+    if (!mates.length) return take;
+    mates.sort((a, b) => distanceSq(a.pos, s.pos) - distanceSq(b.pos, s.pos));
+    const use = mates.slice(0, blessVal('shieldLink')), part = take / (use.length + 1);
+    for (const o of use) SummonUnit.prototype.takeDamage.call(o, part);
+    if (inView(s.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ShieldLinkEffect(s, use));
+    return part;
+}
+// 陣型前方的單位向量與橫向
+function formFront(w) { return { fx: w.fx, fy: w.fy, rx: -w.fy, ry: w.fx }; }
+function updateWallExtras(dt, w, p) {
+    const X = w.wall, fight = p.isAlive && !gameState.betweenWaves;
+    if (bl('bedrock')) X.rock = Math.max(0, Math.min(1, X.rock + (w.still ? dt / BEDROCK.grow : -dt / BEDROCK.shrink)));
+    const stand = w.still && fight;
+    if (stand && bl('warDrum') && (X.drumT -= dt) <= 0) {
+        X.drumT = WAR_DRUM.every;
+        X.beatAt = worldTime;
+        const n = blessVal('warDrum');
+        for (const s of activeShieldmen()) for (let i = 0; i < n; i++) afterDelay(i * WAR_DRUM.gap, () => s.drumStrike());
+        const d = drumPos(p, w);
+        if (inView(d)) addWorldFx({ kind: 'ring', x: d.x, y: d.y - 6, r0: 10, r1: 64, width: 4, color: LEGION_GOLD, life: 0.35 });
+    }
+    if (stand && bl('rallyHorn') && (X.hornT -= dt) <= 0) {
+        X.hornT = RALLY_HORN.every;
+        const v = blessVal('rallyHorn'), rSq = RALLY_HORN.reach ** 2;
+        for (const s of gameState.summons) {
+            if (!s.isAlive || !(s instanceof Soldier) || distanceSq(s.pos, p.pos) > rSq || s.currentHealth >= s.maxHealth) continue;
+            s.currentHealth = Math.min(s.maxHealth, s.currentHealth + s.maxHealth * v);
+            if (inView(s.pos)) spawnParticles(s.pos.x, s.pos.y - 6, '#A5D6A7', 4, 40, 0.6, 2.5);
+        }
+        if (inView(p.pos)) gameState.visualEffects.push(new HornEffect(p));
+    }
+    if (stand && bl('pitfall') && (X.pitT -= dt) <= 0) {
+        X.pitT = PITFALL.every;
+        const P = PITFALL, f = formFront(w), n = blessVal('pitfall');
+        for (let i = 0; i < n; i++) {
+            const lat = n > 1 ? (i / (n - 1) - 0.5) * 2 * P.spread : 0, ahead = P.ahead + Math.random() * 30;
+            X.pits.push({ x: p.pos.x + f.fx * ahead + f.rx * (lat + randomInRange(-8, 8)), y: p.pos.y + f.fy * ahead + f.ry * (lat + randomInRange(-8, 8)), t: 0, sprung: -1 });
+        }
+    }
+    for (let i = X.pits.length - 1; i >= 0; i--) {
+        const q = X.pits[i];
+        q.t += dt;
+        if (q.sprung >= 0) { if (worldTime - q.sprung > PITFALL.open) X.pits.splice(i, 1); continue; }
+        if (q.t > PITFALL.life) { X.pits.splice(i, 1); continue; }
+        let hit = null;
+        monsterGrid.forEachTouching(q, PITFALL.r, m => { if (!hit && m.isAlive && !m.flying && !m.stealthed) hit = m; });
+        if (!hit) continue;
+        q.sprung = worldTime;
+        hit.takeDamage(shieldAtk(activeShieldmen()) * PITFALL.mult);
+        if (inView(q)) { spawnParticles(q.x, q.y, CHARGE_DUST, 10, 80, 0.45, 3.5); spawnParticles(q.x, q.y, WOOD, 5, 70, 0.4, 2); }
+    }
+    if (stand && bl('wolfTooth') && (X.toothT -= dt) <= 0) {
+        const busy = activeShieldmen().filter(s => s.target && s.target.isAlive);
+        if (busy.length) {
+            X.toothT = WOLF_TOOTH.every;
+            busy.sort(() => Math.random() - 0.5);
+            const n = blessVal('wolfTooth'), dmg = shieldAtk(busy) * WOLF_TOOTH.mult;
+            for (let i = 0; i < n; i++) wolfTooth(busy[i % busy.length], dmg, i >= busy.length ? (Math.random() - 0.5) * 1.2 : 0, Math.floor(i / busy.length) * WOLF_TOOTH.drop);
+        }
+    }
+    if (stand && bl('pincer') && (X.pincerT -= dt) <= 0) {
+        X.pincerT = PINCER.every;
+        const P = PINCER, f = formFront(w), at = { x: p.pos.x, y: p.pos.y }, n = blessVal('pincer'), dmg = shieldAtk(activeShieldmen()) * P.mult;
+        for (let i = 0; i < n; i++) afterDelay(i * P.gap, () => {
+            const mid = (P.from + P.to) / 2;
+            monsterGrid.forEachTouching({ x: at.x + f.fx * mid, y: at.y + f.fy * mid }, Math.hypot(P.halfW, (P.to - P.from) / 2), m => {
+                if (!m.isAlive || m.stealthed) return;
+                const dx = m.pos.x - at.x, dy = m.pos.y - at.y, along = dx * f.fx + dy * f.fy, lat = dx * f.rx + dy * f.ry;
+                if (along < P.from - m.radius || along > P.to + m.radius || Math.abs(lat) > P.halfW + m.radius) return;
+                m.takeDamage(dmg);
+            });
+            if (inView(at)) gameState.visualEffects.push(new PincerEffect(at, f));
+        });
+    }
+    if (bl('shieldCrush') && fight && (X.crushT -= dt) <= 0) {
+        X.crushT = SHIELD_CRUSH.tick;
+        const tick = ++X.crushTick, list = activeShieldmen(), dmg = shieldAtk(list) * crushPer(), seen = new Set();
+        for (const s of list) {
+            const R = s.attackRange + SHIELD_CRUSH.pad;
+            monsterGrid.forEachTouching(s.pos, R, m => {
+                if (!m.isAlive || m.stealthed || seen.has(m) || distanceSq(m.pos, s.pos) > (R + m.radius) ** 2) return;
+                seen.add(m);
+                m.crushN = m.crushTick === tick - 1 ? m.crushN + 1 : 1;
+                m.crushTick = tick;
+                m.takeDamage(dmg * m.crushN);
+                if (inView(m.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new CrushEffect(m, s, m.crushN));
+            });
+        }
+    }
+    if (stand && bl('towerShield') && (X.towerT -= dt) <= 0) {
+        X.towerT = TOWER_SHIELD.every;
+        const T = TOWER_SHIELD;
+        X.towers.push({ x: p.pos.x + w.fx * T.start, y: p.pos.y + w.fy * T.start, fx: w.fx, fy: w.fy, t: 0, tickT: 0, dmg: shieldAtk(activeShieldmen()) * T.mult });
+    }
+    for (let i = X.towers.length - 1; i >= 0; i--) {
+        const q = X.towers[i], T = TOWER_SHIELD;
+        q.t += dt;
+        if (q.t >= T.time + 0.4) { X.towers.splice(i, 1); continue; }
+        if (q.t >= T.time) continue;
+        q.x += q.fx * T.dist / T.time * dt; q.y += q.fy * T.dist / T.time * dt;
+        if ((q.tickT -= dt) > 0) continue;
+        q.tickT = T.tick;
+        const back = { x: q.x - q.fx * T.thick, y: q.y - q.fy * T.thick };
+        monsterGrid.forEachTouching(q, T.half + T.thick, m => {
+            if (!m.isAlive || m.stealthed || !touchesWall(q, back, m)) return;
+            m.takeDamage(q.dmg);
+            shove(m, q.fx, q.fy, T.push);
+        });
+        if (inView(q)) spawnParticles(q.x - q.fx * 10, q.y + 8, CHARGE_DUST, 3, 40, 0.5, 4);
+    }
+}
+// 巨盾碰到的範圍：盾面前後 thick、左右 half 的一塊
+function touchesWall(q, back, m) {
+    const T = TOWER_SHIELD, dx = m.pos.x - back.x, dy = m.pos.y - back.y, along = dx * q.fx + dy * q.fy, lat = dx * -q.fy + dy * q.fx;
+    return along >= -m.radius && along <= T.thick * 2 + m.radius && Math.abs(lat) <= T.half + m.radius;
+}
+// 狼牙拍：盾兵朝手邊的怪那邊拍下（off：同一個盾兵拍第二塊時偏一點角度、delay：晚一點拍）
+function wolfTooth(s, dmg, off, delay) {
+    const t = s.target, a = Math.atan2(t.pos.y - s.pos.y, t.pos.x - s.pos.x) + off, ux = Math.cos(a), uy = Math.sin(a), W = WOLF_TOOTH;
+    afterDelay(delay, () => {
+        if (!s.isAlive) return;
+        const start = { x: s.pos.x + ux * W.from, y: s.pos.y + uy * W.from };
+        if (inView(start)) gameState.visualEffects.push(new WolfToothEffect(start, a));
+        afterDelay(W.drop, () => {
+            monsterGrid.forEachTouching({ x: start.x + ux * W.len / 2, y: start.y + uy * W.len / 2 }, W.len / 2 + W.width, m => {
+                if (m.isAlive && !m.stealthed && touchesBand(start, ux, uy, W.len, W.width / 2, m)) m.takeDamage(dmg);
+            });
+            if (inView(start)) { spawnParticles(start.x + ux * W.len * 0.6, start.y + uy * W.len * 0.6, CHARGE_DUST, 8, 70, 0.4, 3.5); addShake(1.2); }
+        });
+    });
+}
+// 鼓的位置：戰士身後偏一邊
+function drumPos(p, w) { return { x: p.pos.x - w.fx * 20 - w.fy * 16, y: p.pos.y - w.fy * 20 + w.fx * 16 + 6 }; }
+// 戰鼓：一面大鼓（褐木鼓身、兩道金箍、一圈銅釘、米黃鼓皮），鼓架兩根木腳；鼓槌另外畫
+const drumSprite = spriteOnce(30 * 3, 30 * 3, g => {
+    g.scale(3, 3); g.translate(15, 15);
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = SHAPE_OUTLINE;
+    g.lineWidth = 2.4; g.beginPath(); g.moveTo(-9, 4); g.lineTo(-12, 14); g.moveTo(9, 4); g.lineTo(12, 14); g.stroke();
+    g.strokeStyle = WOOD_DARK; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-9, 4); g.lineTo(-12, 14); g.moveTo(9, 4); g.lineTo(12, 14); g.stroke();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.fillStyle = WOOD; g.beginPath(); g.moveTo(-11, -4); g.quadraticCurveTo(-13, 3, -10, 9); g.lineTo(10, 9); g.quadraticCurveTo(13, 3, 11, -4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(0, 0, 0, 0.18)'; g.beginPath(); g.moveTo(4, -4); g.lineTo(11, -4); g.quadraticCurveTo(13, 3, 10, 9); g.lineTo(5, 9); g.closePath(); g.fill();
+    g.strokeStyle = BRASS; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-11.8, 0); g.lineTo(11.8, 0); g.moveTo(-11.2, 6); g.lineTo(11.2, 6); g.stroke();
+    g.fillStyle = '#F5E6C8'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(0, -4, 11, 4.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255, 255, 255, 0.5)'; g.beginPath(); g.ellipse(-3, -5, 4, 1.4, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = LEGION_GOLD;
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (0.05 + 0.9 * i / 8); g.beginPath(); g.arc(-Math.cos(a) * 10.6, -4 + Math.sin(a) * 4.6 + 0.6, 0.8, 0, Math.PI * 2); g.fill(); }
+});
+// 鼓槌：木柄、頭上一團纏布
+function drawDrumStick(ctx, x, y, a) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(13, 0); ctx.stroke();
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(13, 0); ctx.stroke();
+    ctx.fillStyle = '#ECEFF1'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(14, 0, 2.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+}
+function drawWarDrum(ctx, p, w) {
+    const d = drumPos(p, w), k = Math.min(1, (worldTime - w.wall.beatAt) / WAR_DRUM.swing), hit = Math.sin(k * Math.PI);
+    ctx.drawImage(drumSprite(), d.x - 15, d.y - 15, 30, 30);
+    // 兩根鼓槌：平常懸在鼓面上方，鼓點那一下交替砸下去
+    drawDrumStick(ctx, d.x - 13, d.y - 14 + hit * 4, 0.5 + hit * 0.5);
+    drawDrumStick(ctx, d.x + 13, d.y - 14, Math.PI - 0.5);
+    if (hit > 0.6) {
+        ctx.save(); ctx.globalAlpha = hit; ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d.x + s * 14, d.y - 10); ctx.lineTo(d.x + s * 20, d.y - 14); ctx.moveTo(d.x + s * 14, d.y - 4); ctx.lineTo(d.x + s * 21, d.y - 4); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 連盾：挨打的盾兵跟分擔的盾兵之間閃一道藍金的連線，中間一顆金點
+class ShieldLinkEffect extends TimedEffect {
+    constructor(s, mates) { super(s.pos, SHIELD_LINK.time); this.s = s; this.mates = mates; }
+    draw(ctx) {
+        const k = this.life / this.duration, a = this.s.pos;
+        ctx.save();
+        ctx.globalAlpha = k; ctx.lineCap = 'round';
+        for (const o of this.mates) {
+            const b = o.pos;
+            for (const [c, wd] of [[SHAPE_OUTLINE, 5], [LEGION_BLUE, 3], [LEGION_GOLD, 1]]) { ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(a.x, a.y - 6); ctx.lineTo(b.x, b.y - 6); ctx.stroke(); }
+            ctx.fillStyle = LEGION_GOLD; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.arc((a.x + b.x) / 2, (a.y + b.y) / 2 - 6, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 號角：戰士肩上舉起一支羅馬號角（銅管彎成一個大圈、喇叭口朝前、中間一根木撐），喇叭口噴出一圈圈金色聲波
+function drawCornu(g) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [c, wd] of [[SHAPE_OUTLINE, 5], [BRASS, 3], ['#FFF3C4', 0.9]]) {
+        g.strokeStyle = c; g.lineWidth = wd;
+        g.beginPath(); g.moveTo(-10, 10); g.arc(0, 0, 11, Math.PI * 0.75, Math.PI * 2.35); g.stroke();
+    }
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 3.2; g.beginPath(); g.moveTo(-7, 7); g.lineTo(7, -7); g.stroke();
+    g.strokeStyle = WOOD; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-7, 7); g.lineTo(7, -7); g.stroke();
+    g.fillStyle = BRASS; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(9, -6); g.lineTo(17, -12); g.quadraticCurveTo(19, -6, 15, -1); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#5D4037'; g.beginPath(); g.ellipse(16.2, -6.6, 1.5, 5, 0.6, 0, Math.PI * 2); g.fill();
+}
+const cornuSprite = spriteOnce(40 * 3, 34 * 3, g => { g.scale(3, 3); g.translate(18, 18); drawCornu(g); });
+class HornEffect extends TimedEffect {
+    constructor(p) { super(p.pos, RALLY_HORN.time); this.p = p; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, p = this.p, x = p.pos.x + 10, y = p.pos.y - p.imageHeight * 0.45;
+        const rise = Math.min(1, k / 0.2), fade = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.drawImage(cornuSprite(), x - 18, y - 18 + (1 - rise) * 8, 40, 34);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const kk = k * 1.4 - i * 0.18;
+            if (kk <= 0 || kk >= 1) continue;
+            const r = 8 + kk * 60;
+            ctx.globalAlpha = fade * (1 - kk);
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.arc(x + 15, y - 6, r, -1.1, 0.5); ctx.stroke();
+            ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x + 15, y - 6, r, -1.1, 0.5); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 陷坑：沒踩到之前是一張樹枝編的蓋子（交叉的枝條、幾片葉子）蓋在黑坑上；踩到就塌開，坑底露出削尖的木樁
+const pitCoverSprite = spriteOnce(30 * 3, 18 * 3, g => {
+    g.scale(3, 3); g.translate(15, 9);
+    g.fillStyle = 'rgba(20, 14, 10, 0.75)'; g.beginPath(); g.ellipse(0, 0, 13, 7.5, 0, 0, Math.PI * 2); g.fill();
+    g.lineCap = 'round';
+    for (const [c, wd] of [[SHAPE_OUTLINE, 2.6], [WOOD, 1.4]]) {
+        g.strokeStyle = c; g.lineWidth = wd; g.beginPath();
+        for (const x of [-8, -3, 2, 7]) { g.moveTo(x - 3, -6.5); g.lineTo(x + 3, 6.5); }
+        for (const y of [-3.5, 0.5, 4]) { g.moveTo(-12, y - 1); g.lineTo(12, y + 1); }
+        g.stroke();
+    }
+    g.fillStyle = '#8D9A4E'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8;
+    for (const [x, y, a] of [[-6, -2, 0.5], [5, 3, -0.8], [1, -4, 2.2]]) { g.beginPath(); g.ellipse(x, y, 2.6, 1.2, a, 0, Math.PI * 2); g.fill(); g.stroke(); }
+});
+const pitOpenSprite = spriteOnce(30 * 3, 22 * 3, g => {
+    g.scale(3, 3); g.translate(15, 12);
+    g.fillStyle = '#6D4C41'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+    g.beginPath(); g.ellipse(0, 0, 14, 8.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#120D0A'; g.beginPath(); g.ellipse(0, 0.8, 11, 6.2, 0, 0, Math.PI * 2); g.fill();
+    for (const x of [-6, -2, 2.5, 6.5]) {
+        g.fillStyle = '#D7CCC8'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(x - 1.6, 5); g.lineTo(x, -3.5 - Math.abs(x) * 0.2); g.lineTo(x + 1.6, 5); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = WOOD; g.fillRect(x - 1.5, 2.5, 3, 2.5);
+    }
+});
+// 狼牙拍：一塊厚木板（三道鐵箍、正面兩排鐵釘），從立著往前倒下拍在地上 —— 長度從短（立著、只看到頂端）拉到全長
+const toothBoardSprite = spriteOnce(48 * 3, 26 * 3, g => {
+    g.scale(3, 3); g.translate(2, 13);
+    g.lineJoin = 'round';
+    g.fillStyle = WOOD; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.rect(0, -10, 44, 20); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(62, 39, 35, 0.55)'; g.lineWidth = 0.7;
+    for (const y of [-5, 0, 5]) { g.beginPath(); g.moveTo(1, y); g.lineTo(43, y); g.stroke(); }
+    g.fillStyle = STEEL_DARK; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    for (const x of [4, 22, 40]) { g.beginPath(); g.rect(x - 1.3, -10, 2.6, 20); g.fill(); g.stroke(); }
+    for (let i = 0; i < 6; i++) for (const y of [-5.5, 5.5]) {
+        const x = 8 + i * 5.6 + (y > 0 ? 2.8 : 0);
+        g.fillStyle = STEEL_LIGHT; g.beginPath(); g.moveTo(x - 1.8, y + 1.6); g.lineTo(x, y - 2.6); g.lineTo(x + 1.8, y + 1.6); g.closePath(); g.fill(); g.stroke();
+    }
+});
+class WolfToothEffect extends TimedEffect {
+    constructor(start, a) { super(start, WOLF_TOOTH.drop + WOLF_TOOTH.hold + 0.25); this.a = a; }
+    draw(ctx) {
+        const W = WOLF_TOOTH, age = this.duration - this.life, fall = Math.min(1, age / W.drop), out = Math.max(0, (age - W.drop - W.hold) / 0.25);
+        const base = ctx.getTransform(), L = W.len * (0.25 + 0.75 * fall * fall);
+        ctx.save();
+        ctx.globalAlpha = 1 - out;
+        // 板子底下的影子：跟著板子倒下越拉越長
+        ctx.translate(this.pos.x, this.pos.y + 4); ctx.rotate(this.a);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'; ctx.fillRect(0, -W.width / 2, L, W.width);
+        ctx.setTransform(base);
+        drawImageAt(ctx, base, toothBoardSprite(), this.pos.x, this.pos.y - (1 - fall) * 14, this.a, 1, 0, -W.width / 2, L, W.width);
+        ctx.setTransform(base);
+        if (fall >= 1 && age < W.drop + 0.12) {
+            const cx = this.pos.x + Math.cos(this.a) * W.len * 0.6, cy = this.pos.y + Math.sin(this.a) * W.len * 0.6;
+            ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 3; ctx.globalAlpha = 1 - (age - W.drop) / 0.12;
+            ctx.beginPath(); ctx.ellipse(cx, cy + 4, W.len * 0.55, W.width * 0.5, this.a, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 鉗形：陣前兩翼各一面方盾從左右往中間猛夾，夾到中間迸一顆金星，兩道速度線拖在盾後
+class PincerEffect extends TimedEffect {
+    constructor(at, f) { super({ x: at.x, y: at.y }, PINCER.time); this.f = f; }
+    draw(ctx) {
+        const P = PINCER, f = this.f, k = 1 - this.life / this.duration, close = k < 0.5 ? Math.sin(k / 0.5 * Math.PI / 2) : 1 - (k - 0.5) / 0.5 * 0.6;
+        const mid = (P.from + P.to) / 2, cx = this.pos.x + f.fx * mid, cy = this.pos.y + f.fy * mid, lat = P.halfW * (1 - close) + 10;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (const s of [-1, 1]) {
+            const x = cx + f.rx * lat * s, y = cy + f.ry * lat * s;
+            ctx.globalAlpha = 0.6 * close; ctx.strokeStyle = STEEL_LIGHT; ctx.lineWidth = 2;
+            for (const o of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(x + f.rx * s * 6 + f.fx * o, y + f.ry * s * 6 + f.fy * o); ctx.lineTo(x + f.rx * s * (6 + 22 * close) + f.fx * o, y + f.ry * s * (6 + 22 * close) + f.fy * o); ctx.stroke(); }
+            ctx.globalAlpha = 1;
+            ctx.save(); ctx.translate(x, y - 4); drawScutum(ctx, 1.25); ctx.restore();
+        }
+        if (k > 0.4 && k < 0.8) {
+            const kk = (k - 0.4) / 0.4, r = 8 + 14 * kk;
+            ctx.globalAlpha = 1 - kk; ctx.fillStyle = LEGION_GOLD; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, rr = i % 2 ? r * 0.45 : r; ctx[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy - 4 + Math.sin(a) * rr); }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 壓陣：被擠住的怪兩側各一道往內壓的鋼色括弧，貼越久括弧越粗、越亮（第 3 下起變金）
+class CrushEffect extends TimedEffect {
+    constructor(m, s, n) { super(m.pos, 0.35); this.m = m; this.a = Math.atan2(m.pos.y - s.pos.y, m.pos.x - s.pos.x); this.n = n; }
+    draw(ctx) {
+        const m = this.m, k = 1 - this.life / this.duration, r = (m.radius || 12) + 8 - 5 * Math.sin(Math.min(1, k * 3) * Math.PI / 2);
+        const x = m.isAlive ? m.pos.x : this.pos.x, y = (m.isAlive ? m.pos.y : this.pos.y) - (m.imageHeight || 20) * 0.2;
+        const wd = Math.min(6, 3 + this.n * 0.8), col = this.n >= 3 ? LEGION_GOLD : STEEL_LIGHT;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const s of [0, Math.PI]) {
+            const a = this.a + s;
+            for (const [c, lw] of [[SHAPE_OUTLINE, wd + 2.5], [col, wd]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, a - 0.55, a + 0.55); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 巨盾：一面比人還高的方盾（藍底、金邊、金色十字盾脊、大盾心），立著往前推，底下拖一道塵
+const towerSprite = spriteOnce(40 * 3, 60 * 3, g => {
+    g.scale(3, 3); g.translate(20, 30);
+    g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.2;
+    g.fillStyle = '#1565C0';
+    g.beginPath(); g.moveTo(-15, -27); g.quadraticCurveTo(-19, 0, -15, 27); g.lineTo(15, 27); g.quadraticCurveTo(19, 0, 15, -27); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = LEGION_BLUE; g.beginPath(); g.moveTo(-15, -27); g.quadraticCurveTo(-19, 0, -15, 27); g.lineTo(0, 27); g.lineTo(0, -27); g.closePath(); g.fill();
+    g.strokeStyle = LEGION_GOLD; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(-12, -23); g.quadraticCurveTo(-15.5, 0, -12, 23); g.lineTo(12, 23); g.quadraticCurveTo(15.5, 0, 12, -23); g.closePath(); g.stroke();
+    g.lineWidth = 2.4; g.beginPath(); g.moveTo(0, -23); g.lineTo(0, 23); g.moveTo(-13, 0); g.lineTo(13, 0); g.stroke();
+    g.fillStyle = LEGION_GOLD; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.arc(0, 0, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    for (const [x, y] of [[-9, -18], [9, -18], [-9, 18], [9, 18]]) { g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(255, 255, 255, 0.3)'; g.beginPath(); g.ellipse(-8, -12, 2, 8, 0.15, 0, Math.PI * 2); g.fill();
+});
+// 磐石：長大的盾兵腳下壓出一塊裂開的灰石地
+const rockBaseSprite = spriteOnce(40 * 3, 16 * 3, g => {
+    g.scale(3, 3); g.translate(20, 8);
+    g.fillStyle = '#78909C'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(0, 0, 18, 6.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#B0BEC5'; g.beginPath(); g.ellipse(-3, -1.5, 12, 3.5, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#37474F'; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(-10, -1); g.lineTo(-5, 1); g.lineTo(-1, -1.5); g.moveTo(3, 2); g.lineTo(7, -1); g.lineTo(12, 1); g.moveTo(-1, -1.5); g.lineTo(1, 3.5); g.stroke();
+});
+function drawWallGround(ctx) {
+    const w = warState(), X = w.wall;
+    for (const q of X.pits) {
+        if (!inView(q)) continue;
+        if (q.sprung < 0) { ctx.globalAlpha = Math.min(1, q.t / 0.3); ctx.drawImage(pitCoverSprite(), q.x - 15, q.y - 9, 30, 18); }
+        else { ctx.globalAlpha = 1 - Math.max(0, (worldTime - q.sprung - PITFALL.open * 0.6) / (PITFALL.open * 0.4)); ctx.drawImage(pitOpenSprite(), q.x - 15, q.y - 11, 30, 22); }
+    }
+    ctx.globalAlpha = 1;
+    if (bl('bedrock') && X.rock > 0.05) {
+        const spr = rockBaseSprite(), k = X.rock;
+        ctx.globalAlpha = k;
+        for (const s of gameState.summons) {
+            if (!s.isAlive || !(s instanceof Shieldman) || !inView(s.pos)) continue;
+            const sc = s.drawScale || 1, wd = 30 * sc;
+            ctx.drawImage(spr, s.pos.x - wd / 2, s.pos.y + s.imageHeight * 0.32 * sc - wd * 0.2, wd, wd * 0.4);
+        }
+        ctx.globalAlpha = 1;
+    }
+}
+function drawWallExtras(ctx, w, p) {
+    const X = w.wall;
+    if (p && bl('warDrum') && w.still) drawWarDrum(ctx, p, w);
+    for (const q of X.towers) {
+        if (!inView(q)) continue;
+        const T = TOWER_SHIELD, out = Math.max(0, (q.t - T.time) / 0.4), S = T.size;
+        ctx.save();
+        ctx.globalAlpha = 1 - out;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'; ctx.beginPath(); ctx.ellipse(q.x, q.y + S * 0.42, S * 0.36, S * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(207, 216, 220, 0.5)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        for (const o of [-14, 0, 14]) { ctx.beginPath(); ctx.moveTo(q.x - q.fx * 12 - q.fy * o, q.y - q.fy * 12 + q.fx * o); ctx.lineTo(q.x - q.fx * 34 - q.fy * o, q.y - q.fy * 34 + q.fx * o); ctx.stroke(); }
+        ctx.drawImage(towerSprite(), q.x - S * 0.34, q.y - S / 2, S * 0.68, S);
+        ctx.restore();
+    }
+}
 
 // ---------- 會貫穿的直線飛彈：反射的血彈、巨弩的巨箭、怒射 ----------
 // 每格往前飛，掃過的這一段碰到的怪各挨一次（同一隻不會挨兩次）
@@ -2391,6 +2838,7 @@ function drawWarriorWorld(ctx) {
     if (bl('lanceGleam')) drawLanceGleam(ctx);
     drawRockets(ctx, w);
     if (bl('marksman')) drawMarksman(ctx, w);
+    drawWallExtras(ctx, w, p);
 }
 // 龜甲陣：每個圍在身邊的盾兵頭頂舉著一面盾（羅馬長方盾從斜上方看），往外傾，拼成一圈殼
 const TESTUDO_SHIELD = '#1E88E5', TESTUDO_RIM = '#FFD54F';
