@@ -1494,13 +1494,14 @@ Object.assign(ICON_BODIES, {
         + foe(10, 54, 0.32) + foe(30, 46, 0.32) + `<path d="${starPath(30, 38, 6, 2.4, 5)}" fill="#ffe0b2" stroke-width="1.6"/>`
         + foe(52, 52, 0.32)
         + placeAt(46, 22, 20, skullAt(0, 0, 0.5) + `<path d="M-9 8 L9 8 L8 16 L-8 16 Z" fill="#f1ead6" stroke-width="2.4"/><path d="M-4 8 L-4 13 M0 8 L0 13 M4 8 L4 13" stroke-width="1.6"/>`),
-    // 骨籠（骷髏）：一隻小怪被關在地上豎起來的肋骨籠裡（脊骨在後面，左右各兩根肋骨彎過來，怪從肋骨縫裡看得到）
-    ribCage: `<ellipse cx="32" cy="57" rx="26" ry="5" fill="#6d4c41"/>`
-        + `<path d="M32 56 L32 9" stroke-width="7"/><path d="M32 56 L32 9" stroke="#f1ead6" stroke-width="4"/>`
-        + [10, 19].map(y => `<ellipse cx="32" cy="${y}" rx="4" ry="2.6" fill="#f1ead6" stroke-width="2"/>`).join('')
-        + foe(32, 40, 0.42)
-        + [[-1, 1], [1, 1], [-1, 0.55], [1, 0.55]].map(([sd, k]) => duoStroke(`M${32 + sd * 24 * k} 57 Q${32 + sd * 28 * k} 22 ${32 + sd * 3} 10`, '#f1ead6', 2.6)).join('')
-        + shine(29, 9, 2, 1),
+    // 骨錘（骷髏）：左下一顆骷髏頭掄起一根大腿骨（握把兩顆小骨節、錘頭三顆大骨節），把一隻小怪往右上打飛（速度線），飛出去撞上另一隻
+    skelSmash: `<path d="M4 38 A26 26 0 0 1 26 14" stroke="#fffdf5" stroke-width="4" stroke-opacity="0.7" stroke-dasharray="3 3"/>`
+        + `<g transform="translate(2 0) rotate(-45 16 44)"><path d="M16 41 Q30 39.5 40 39.3 L40 48.7 Q30 48.5 16 47 Z" fill="#f1ead6" stroke-width="2.4"/>`
+        + [[15, 41.4, 3.2], [15, 46.6, 3.2], [43, 38.6, 5], [43, 49.4, 5], [46.5, 44, 4.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f1ead6" stroke-width="2.4"/>`).join('')
+        + `<path d="M19 46 Q30 47 39 47" stroke="#c9b78f" stroke-width="1.6"/></g>`
+        + skullAt(10, 54, 0.28)
+        + foe(50, 22, 0.3) + duoStroke('M38 30 L32 34 M42 34 L36 38', '#fffdf5', 2)
+        + foe(60, 6, 0.22) + `<path d="${starPath(55, 12, 5, 2, 5)}" fill="#fff8e1" stroke-width="1.4"/>`,
     // 衝鋒（骷髏）：骷髏頭帶著三道速度線往右衝，撞上的小怪往旁邊飛開
     skelCharge: duoStroke('M4 22 L24 22 M2 32 L22 32 M6 42 L24 42', '#f1ead6', 3)
         + `<path d="M24 20 L40 20 L40 46 L24 46 Q20 33 24 20 Z" fill="#c9b78f" stroke-width="3"/>` + skullAt(36, 30, 0.5)
@@ -1555,11 +1556,11 @@ Object.assign(ICON_BODIES, {
     eyeMine: `<ellipse cx="24" cy="46" rx="20" ry="8" fill="#6d4c41"/><path d="M6 46 L2 50 M42 46 L46 50 M24 54 L24 58" stroke="#ffc400" stroke-width="2.4"/>`
         + `<path d="M12 44 A12 12 0 0 1 36 44 Q24 50 12 44 Z" fill="#f1ead6" stroke-width="2.6"/><circle cx="24" cy="38" r="5" fill="#26a69a" stroke-width="2"/><circle cx="24" cy="37.5" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`
         + foe(50, 22, 0.4) + `<path d="${starPath(46, 34, 7, 3, 6)}" fill="#fff8e1" stroke-width="1.6"/>` + duoStroke('M36 30 L42 26', '#ffc400', 2),
-    // 繞瞳（眼魔）：中間一顆大眼珠，外面一圈虛線軌道，三顆小眼珠沿著軌道轉，右下那顆正撞上一隻小怪
-    eyeOrbit: `<ellipse cx="30" cy="32" rx="25" ry="16" stroke="#fff8e1" stroke-width="2" stroke-dasharray="4 4"/>` + eyeballAt(30, 32, 11)
-        + foe(58, 48, 0.3) + `<path d="${starPath(50, 44, 6, 2.4, 5)}" fill="#ffe0b2" stroke-width="1.6"/>`
-        // 小眼珠用細一點的描邊：eyeballAt 的粗描邊在這麼小的球上會把眼白吃光，一顆顆變黑點
-        + [[8, 30], [34, 15], [46, 45]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#f1ead6" stroke-width="2"/><circle cx="${x + 1}" cy="${y + 0.6}" r="3" fill="#26a69a" stroke-width="1.4"/><circle cx="${x + 1}" cy="${y + 0.6}" r="1.2" fill="${ICON_OUTLINE}" stroke="none"/>`).join(''),
+    // 漩瞳（眼魔）：地上一團金色的漩渦（三條旋臂往中心捲），中心一顆小眼珠，左右兩隻小怪被捲進來（彎的拖曳線）
+    eyeVortex: `<ellipse cx="32" cy="38" rx="28" ry="17" fill="#ffc400" fill-opacity="0.22" stroke="none"/>`
+        + [0, 1, 2].map(i => { const pts = Array.from({ length: 11 }, (_, j) => { const rr = 26 * (1 - j / 11), a = i * Math.PI * 2 / 3 + j * 0.4; return `${j ? 'L' : 'M'}${(32 + Math.cos(a) * rr).toFixed(1)} ${(38 + Math.sin(a) * rr * 0.62).toFixed(1)}`; }).join(' '); return duoStroke(pts, '#ffc400', 3); }).join('')
+        + `<circle cx="32" cy="38" r="7" fill="#f1ead6" stroke-width="2"/><circle cx="33" cy="38.5" r="3.6" fill="#26a69a" stroke-width="1.6"/><circle cx="33" cy="38.5" r="1.5" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + foe(8, 16, 0.3) + foe(56, 56, 0.3) + duoStroke('M14 22 Q20 30 24 32 M50 52 Q44 46 40 44', '#fff8e1', 1.8),
     // 怒視（眼魔）：左下一顆眼珠壓低了眼皮（怒），兩道金色視線打在右上伸爪的小怪身上
     eyeGlare: foe(48, 18, 0.45) + duoStroke('M38 26 L32 32 M42 30 L36 36', '#b39ddb', 2.6)
         + `<path d="M22 40 L44 22 M26 44 L48 26" stroke-width="7"/><path d="M22 40 L44 22 M26 44 L48 26" stroke="#ffc400" stroke-width="3.6"/><path d="M22 40 L44 22 M26 44 L48 26" stroke="#ffffff" stroke-width="1.2"/>`
@@ -1597,11 +1598,12 @@ Object.assign(ICON_BODIES, {
         + `<path d="M32 22 A18 18 0 0 1 32 50 A18 18 0 0 1 32 22 Z" fill="#b2ebf2" stroke-width="2.4"/>`
         + wraithAt(12, 24, 0.26) + wraithAt(52, 24, 0.26) + foe(32, 38, 0.3)
         + `<path d="${starPath(32, 30, 7, 2.6, 4)}" fill="#e0f7fa" stroke-width="1.6"/>`,
-    // 分魂（怨靈）：中間炸開一團青色的光，四隻小怨靈往四個方向飛出去，右上那隻正撞上一隻小怪
-    wraithSplit: `<path d="${starPath(30, 34, 15, 7, 8)}" fill="#b2ebf2" stroke-width="2.4"/>`
-        + wraithAt(12, 16, 0.32) + wraithAt(12, 52, 0.32) + wraithAt(46, 54, 0.32) + wraithAt(44, 20, 0.32)
-        + duoStroke('M22 26 L18 22 M22 42 L18 46 M38 44 L42 48 M36 26 L40 22', '#b2ebf2', 1.8)
-        + foe(58, 10, 0.26),
+    // 怨咒（怨靈）：一隻小怪頭上浮著一枚青色的咒印（符環、四個刻痕、哭嚎的鬼臉），左下一顆魂彈拖著尾巴飛來正要打中
+    wraithCurse: foe(36, 44, 0.5)
+        + `<circle cx="36" cy="16" r="12" fill="#004d40" stroke-width="2.6"/><circle cx="36" cy="16" r="9" stroke="#b2ebf2" stroke-width="2"/>`
+        + duoStroke('M27 7 L24 4 M45 7 L48 4 M27 25 L24 28 M45 25 L48 28', '#b2ebf2', 2)
+        + `<ellipse cx="32.5" cy="14" rx="2" ry="2.6" fill="#e0f7fa" stroke="none"/><ellipse cx="39.5" cy="14" rx="2" ry="2.6" fill="#e0f7fa" stroke="none"/><ellipse cx="36" cy="20" rx="2" ry="3" fill="#e0f7fa" stroke="none"/>`
+        + duoStroke('M2 58 L12 48', '#80deea', 4) + `<circle cx="15" cy="45" r="6" fill="#80deea" stroke-width="2.4"/><circle cx="14" cy="44" r="2.4" fill="#ffffff" stroke="none"/>`,
     // 冥袍（怨靈）：法師的兜帽身影站在一圈青色的怨靈光環裡，光環邊上兩隻小怪變慢
     wraithMantle: `<ellipse cx="32" cy="48" rx="28" ry="11" fill="#4db6ac" fill-opacity="0.6" stroke-width="3" stroke-dasharray="6 4"/>`
         + `<path d="M32 10 Q20 14 20 30 L16 52 L48 52 L44 30 Q44 14 32 10 Z" fill="#5e35b1" stroke-width="3"/><path d="M32 16 Q24 18 25 28 L39 28 Q40 18 32 16 Z" fill="#311b92" stroke="none"/>`

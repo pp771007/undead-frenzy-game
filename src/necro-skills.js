@@ -13,7 +13,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { EyeMonster, SkeletonWarrior, Wraith, wraithAuraDamage, castSoulVolley, frostBite, frostLayers, launchSoulBolt, mageVolleyCount } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool, images } from './classes.js';
-import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, SKULL_TOSS, RIB_CAGE, ribCageHold, SKEL_CHARGE, skelChargeEvery, SKEL_FLURRY, BONE_SHRAPNEL, GRAVE_STONE, graveStoneLife, SKEL_HOWL, skelHowlRadius, BONE_LINK, BONE_THORNS, EYE_SLOW, eyeSlowTime, EYE_FLASH, eyeFlashReach, EYE_TRAIL, eyeTrailLife, EYE_SPLINTER, EYE_MINE, eyeMineRadius, EYE_ORBIT, EYE_GLARE, EYE_HATCH, EYE_STONE, WRAITH_CLING, wraithClingTime, WRAITH_MIST, wraithMistLife, WRAITH_HOOK, wraithHookEvery, WRAITH_OVERLAP, WRAITH_SPLIT, WRAITH_MANTLE, wraithMantleRadius, WRAITH_STARTLE, WRAITH_GATE, WRAITH_PARADE, bl, blessVal, hasUlt } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, SKULL_TOSS, SKEL_SMASH, skelSmashDist, SKEL_CHARGE, skelChargeEvery, SKEL_FLURRY, BONE_SHRAPNEL, GRAVE_STONE, graveStoneLife, SKEL_HOWL, skelHowlRadius, BONE_LINK, BONE_THORNS, EYE_SLOW, eyeSlowTime, EYE_FLASH, eyeFlashReach, EYE_TRAIL, eyeTrailLife, EYE_SPLINTER, EYE_MINE, eyeMineRadius, EYE_VORTEX, eyeVortexRadius, EYE_GLARE, EYE_HATCH, EYE_STONE, WRAITH_CLING, wraithClingTime, WRAITH_MIST, wraithMistLife, WRAITH_HOOK, wraithHookEvery, WRAITH_OVERLAP, WRAITH_GHOST, WRAITH_CURSE, wraithCurseShare, WRAITH_MANTLE, wraithMantleRadius, WRAITH_STARTLE, WRAITH_GATE, WRAITH_PARADE, bl, blessVal, hasUlt } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -117,6 +117,7 @@ export function updateNecroEffects(dt) {
     updateSkelExtras(dt);
     updateEyeExtras(dt);
     updateWraithExtras(dt);
+    updateVortex(dt);
 }
 // 新的一局：場上留著的東西清掉（職業的 reset）
 export function clearNecroEffects() {
@@ -124,9 +125,9 @@ export function clearNecroEffects() {
     soulEchoes = []; echoWalk = 0; echoLast = null;
     eyeTears = [];
     clearNecroLegends();
-    skelFx.skulls = []; skelFx.cages = []; skelFx.shards = []; skelFx.stones = []; skelFx.linkT = 0; skelFx.pairT = 0; skelFx.links = [];
+    skelFx.skulls = []; skelFx.smashes = []; skelFx.shards = []; skelFx.stones = []; skelFx.linkT = 0; skelFx.pairT = 0; skelFx.links = [];
     eyeFx.trails = []; eyeFx.trailT = 0; eyeFx.splinters = []; eyeFx.mines = [];
-    wraithFx.mists = []; wraithFx.mistT = 0; wraithFx.clung = new Set(); wraithFx.clingT = 0; wraithFx.ghosts = []; wraithFx.gate = null; wraithFx.gateT = WRAITH_GATE.every; wraithFx.mantleT = 0; wraithFx.paradeT = WRAITH_PARADE.every; eyeFx.hatch = []; eyeFx.hatchBolts = []; eyeFx.hatchN = 0;
+    wraithFx.mists = []; wraithFx.mistT = 0; wraithFx.clung = new Set(); wraithFx.clingT = 0; wraithFx.cursed = new Set(); wraithFx.ghosts = []; wraithFx.gate = null; wraithFx.gateT = WRAITH_GATE.every; wraithFx.mantleT = 0; wraithFx.paradeT = WRAITH_PARADE.every; eyeFx.hatch = []; eyeFx.hatchBolts = []; eyeFx.hatchN = 0; eyeFx.vortex = []; eyeFx.vortexN = 0;
 }
 // ---------- 邪淚（眼魔）：眼魔打中幾發，一顆黃綠的腐蝕淚落在怪腳下，積成一灘冒泡的淚，燙站在裡面的怪 ----------
 // 黃綠不用眼魔的金黃：金黃的水滴跟灼視的火苗分不開
@@ -647,7 +648,7 @@ function nearestMonsters(c, range, n, except = null) {
 }
 
 // ---------- 骷髏補到 14 種 ----------
-const skelFx = { skulls: [], cages: [], shards: [], stones: [], linkT: 0, pairT: 0, links: [] };
+const skelFx = { skulls: [], smashes: [], shards: [], stones: [], linkT: 0, pairT: 0, links: [] };
 const SKEL_PX = 3, skelSprites = spriteCache();
 function skelSprite(key, size, draw) {
     return skelSprites.get(key) || skelSprites.canvas(key, size * SKEL_PX, size * SKEL_PX, (g, c) => {
@@ -657,18 +658,25 @@ function skelSprite(key, size, draw) {
     });
 }
 const BONE_WHITE = '#f1ead6', BONE_SHADE = '#c9b78f', BONE_LIGHT = '#fffdf5';
-// 每砍一刀：擲顱、骨籠、連斬、怨吼
+// 每砍一刀：擲顱、骨錘、連斬、怨吼
 export function skelSwingExtras(s, t) {
     if (bl('skullToss') && (s.skullN = (s.skullN || 0) + 1) % SKULL_TOSS.every === 0) skelFx.skulls.push({ x: s.pos.x, y: s.pos.y - 10, t, left: blessVal('skullToss'), dmg: Math.round(s.attack * SKULL_TOSS.mult), hit: new Set(), spin: 0, chomp: 0 });
-    if (bl('ribCage') && t.isAlive && (s.cageN = (s.cageN || 0) + 1) % RIB_CAGE.every === 0 && !skelFx.cages.some(c => c.m === t)) {
-        const hold = ribCageHold();
-        t.takeDamage(Math.round(s.attack * RIB_CAGE.mult));
-        if (t.isAlive) t.stun(hold, { stars: false });
-        skelFx.cages.push({ m: t, x: t.pos.x, y: t.pos.y, t: 0, life: hold + RIB_CAGE.rise, w: Math.max(30, t.radius * 2.6) });
-        if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, BONE_WHITE, 6, 60, 0.3, 2);
-    }
+    if (bl('skelSmash') && t.isAlive && (s.smashN = (s.smashN || 0) + 1) % SKEL_SMASH.every === 0) skelSmash(s, t);
     if (bl('skelFlurry') && (s.flurryN = (s.flurryN || 0) + 1) % SKEL_FLURRY.every === 0) skelFlurry(s, t);
     if (bl('skelHowl') && !t.isAlive) skelHowl(s);
+}
+// 骨錘：掄起一根大腿骨把怪打飛；飛出去的那隻撞到誰誰挨（首領打不飛，只挨那一錘）
+function skelSmash(s, t) {
+    const S = SKEL_SMASH;
+    t.takeDamage(Math.round(s.attack * S.mult));
+    const dx = t.pos.x - s.pos.x, dy = t.pos.y - s.pos.y, d = Math.hypot(dx, dy) || 1, f = CONFIG.nova.knockbackFriction, go = skelSmashDist();
+    const k = { m: null, t: 0, hit: new Set([t]), dmg: Math.round(s.attack * S.share), ang: Math.atan2(dy, dx), x: s.pos.x, y: s.pos.y - 8, dust: 0 };
+    if (t.isAlive) { t.knockVel = { x: dx / d * go * f, y: dy / d * go * f }; if (t.knockVel) k.m = t; }
+    skelFx.smashes.push(k);
+    if (inView(t.pos)) {
+        boneShards(t.pos.x, t.pos.y, 4, 90, 0.35);
+        addWorldFx({ kind: 'ring', x: t.pos.x, y: t.pos.y, r0: 6, r1: 22, width: 3, color: BONE_LIGHT, life: 0.2 });
+    }
 }
 // 連斬：一刀接一刀（gap 秒一刀）砍身邊的怪，每刀一道刀光
 function skelFlurry(s, t) {
@@ -813,11 +821,20 @@ function updateSkelExtras(dt) {
         if (--k.left <= 0) { skelFx.skulls.splice(i, 1); if (inView(k)) boneShards(k.x, k.y, 4, 90, 0.4); continue; }
         k.t = nearestMonsters(k, S.reach, 8).find(m => !k.hit.has(m)) || null;
     }
-    for (let i = skelFx.cages.length - 1; i >= 0; i--) {
-        const c = skelFx.cages[i];
-        c.t += dt;
-        if (c.m.isAlive) { c.x = c.m.pos.x; c.y = c.m.pos.y; }
-        if (c.t >= c.life + RIB_CAGE.fade) skelFx.cages.splice(i, 1);
+    // 骨錘：被打飛的那隻還在飛（knockVel 還沒停）就看牠撞到誰
+    for (let i = skelFx.smashes.length - 1; i >= 0; i--) {
+        const k = skelFx.smashes[i], m = k.m;
+        k.t += dt;
+        if (m && m.isAlive && m.knockVel && k.t < 0.6) {
+            monsterGrid.forEachTouching(m.pos, m.radius + 4, o => {
+                if (o === m || !o.isAlive || k.hit.has(o)) return;
+                k.hit.add(o);
+                o.takeDamage(k.dmg);
+                if (inView(o.pos)) { boneShards(o.pos.x, o.pos.y, 3, 70, 0.3); addWorldFx({ kind: 'ring', x: o.pos.x, y: o.pos.y, r0: 4, r1: 16, width: 2.5, color: BONE_LIGHT, life: 0.18 }); }
+            });
+            if (inView(m.pos) && (k.dust -= dt) <= 0) { k.dust = 0.04; spawnParticles(m.pos.x, m.pos.y + m.radius * 0.5, BONE_SHADE, 1, 20, 0.35, 2.5); }
+        } else k.m = null;
+        if (!k.m && k.t >= SKEL_SMASH.swing + 0.1) skelFx.smashes.splice(i, 1);
     }
     const B = BONE_SHRAPNEL;
     for (let i = skelFx.shards.length - 1; i >= 0; i--) {
@@ -905,23 +922,16 @@ function drawSkull(g, bite) {
     g.fillStyle = BONE_SHADE; g.beginPath(); g.moveTo(6.5, 1); g.quadraticCurveTo(7, -4, 4, -6.5); g.quadraticCurveTo(5.5, -2, 4, 3); g.closePath(); g.fill();
     g.fillStyle = BONE_LIGHT; g.beginPath(); g.ellipse(-3, -5.3, 2.4, 1.1, -0.4, 0, Math.PI * 2); g.fill();
 }
-// 肋骨籠：一根脊骨從地上往上彎、六根肋骨左右各三根彎成籠子（骨白、深色描邊）；front＝前面那半（畫在怪身上）
-function drawRibCage(g, front) {
-    g.lineCap = 'round';
-    const ribs = front ? [[-1, 0.9], [1, 0.9], [-1, 0.55], [1, 0.55]] : [[-1, 1], [1, 1], [0, 1]];
-    for (const [w, c] of [[4.4, SHAPE_OUTLINE], [2.4, BONE_WHITE]]) {
-        g.strokeStyle = c; g.lineWidth = w;
-        for (const [side, s] of ribs) {
-            g.beginPath();
-            if (side === 0) { g.moveTo(0, 14); g.quadraticCurveTo(0, -4, 0, -15); }
-            else { g.moveTo(side * 15 * s, 14); g.quadraticCurveTo(side * 18 * s, -6, side * 2, -15); }
-            g.stroke();
-        }
-    }
-    if (!front) {
-        g.fillStyle = BONE_WHITE; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
-        for (const y of [-15, -8, -1, 6]) { g.beginPath(); g.ellipse(0, y, 2.6, 1.8, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
-    }
+// 骨錘：一根大腿骨（握的那頭兩顆小骨節、打的那頭三顆大骨節），朝 +x，握把在 x=-15
+function drawBoneClub(g) {
+    g.lineWidth = 1.6; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = BONE_WHITE;
+    g.beginPath(); g.moveTo(-14, -2); g.quadraticCurveTo(0, -3.2, 10, -3.4); g.lineTo(10, 3.4); g.quadraticCurveTo(0, 3.2, -14, 2); g.closePath(); g.fill(); g.stroke();
+    for (const [x, y, r] of [[-15, -2.4, 2.6], [-15, 2.4, 2.6], [12, -4.6, 4.4], [12, 4.6, 4.4], [15, 0, 4]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = BONE_SHADE;
+    g.beginPath(); g.moveTo(-12, 1.2); g.quadraticCurveTo(0, 2.2, 9, 2.4); g.lineTo(9, 3); g.quadraticCurveTo(0, 2.9, -12, 1.8); g.closePath(); g.fill();
+    g.beginPath(); g.arc(12, 4.6, 3, 0.2, 2.2); g.fill();
+    g.fillStyle = BONE_LIGHT; g.beginPath(); g.ellipse(-2, -1.6, 7, 0.8, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(11, -5.6, 1.5, 0, Math.PI * 2); g.fill();
 }
 // 骨片：一小截尖尖的碎骨（一頭骨節、一頭斷口），朝 +x
 function drawBoneShard(g) {
@@ -1013,16 +1023,30 @@ function drawSkelExtras(ctx) {
         ctx.drawImage(skelSprite('graveStone', S, drawGraveStone), -S / 2, -S * 0.75, S, S);
         ctx.restore();
     }
-    for (const c of skelFx.cages) {
-        if (!inView(c)) continue;
-        const R = RIB_CAGE, up = Math.min(1, c.t / R.rise), out = c.t > c.life ? (c.t - c.life) / R.fade : 0, w = c.w;
-        ctx.save();
-        ctx.globalAlpha = 1 - out;
-        ctx.beginPath(); ctx.rect(c.x - w, c.y - w * 2, w * 2, w * 2 + w * 0.45); ctx.clip();
-        const y = c.y + w * 0.1 + (1 - up) * w * 0.8;
-        ctx.drawImage(skelSprite('cageBack', R.size, g => drawRibCage(g, false)), c.x - w / 2, y - w * 0.7, w, w);
-        ctx.drawImage(skelSprite('cageFront', R.size, g => drawRibCage(g, true)), c.x - w / 2, y - w * 0.7, w, w);
-        ctx.restore();
+    // 骨錘：骷髏手上那根大腿骨從後往前掄過去（身後一道白色的揮擊弧），被打飛的怪身後拖兩道速度線
+    for (const k of skelFx.smashes) {
+        const S = SKEL_SMASH, e = Math.min(1, k.t / S.swing);
+        if (e < 1 && inView(k)) {
+            const ease = 1 - (1 - e) * (1 - e), a0 = k.ang - 1.7, rot = a0 + 2.1 * ease;
+            ctx.save();
+            ctx.globalAlpha = 0.55 * (1 - e * 0.6);
+            ctx.strokeStyle = BONE_LIGHT; ctx.lineWidth = 6; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(k.x, k.y, 26, a0, rot); ctx.stroke();
+            ctx.restore();
+            drawImageAt(ctx, base, skelSprite('boneClub', S.size, drawBoneClub), k.x, k.y, rot, 1, -2, -S.size / 2, S.size, S.size);
+            ctx.setTransform(base);
+        }
+        const m = k.m;
+        if (m && inView(m.pos)) {
+            const v = m.knockVel, sp = Math.hypot(v.x, v.y) || 1, ux = v.x / sp, uy = v.y / sp, L = Math.min(22, sp * 0.05);
+            ctx.strokeStyle = BONE_LIGHT; ctx.lineWidth = 2; ctx.lineCap = 'round';
+            ctx.beginPath();
+            for (const o of [-0.5, 0.5]) {
+                const sx = m.pos.x - ux * m.radius - uy * o * m.radius, sy = m.pos.y - uy * m.radius + ux * o * m.radius;
+                ctx.moveTo(sx, sy); ctx.lineTo(sx - ux * L, sy - uy * L);
+            }
+            ctx.stroke();
+        }
     }
     if (skelFx.shards.length) {
         const spr = skelSprite('boneShard', BONE_SHRAPNEL.size, drawBoneShard), S = BONE_SHRAPNEL.size;
@@ -1041,7 +1065,7 @@ function drawSkelExtras(ctx) {
 }
 
 // ---------- 眼魔補到 14 種 ----------
-const eyeFx = { trails: [], trailT: 0, splinters: [], mines: [], hatch: [], hatchBolts: [], hatchN: 0 };
+const eyeFx = { trails: [], trailT: 0, splinters: [], mines: [], hatch: [], hatchBolts: [], hatchN: 0, vortex: [], vortexN: 0 };
 const EYE_GOLD = '#ffc400', EYE_GOLD_LIGHT = '#fff8e1', EYE_IRIS = '#26a69a', EYE_SCLERA = '#f1ead6', STONE = '#90a4ae', STONE_DARK = '#546e7a';
 const EYE_PX = 3, eyeSprites = spriteCache();
 function eyeSprite(key, w, h, draw) {
@@ -1051,10 +1075,11 @@ function eyeSprite(key, w, h, draw) {
         draw(g);
     });
 }
-// 眼魔的彈打中（含觸手、爆裂、天眼那些算打中的）：石化、孵眼、瞳裂、僵視
+// 眼魔的彈打中（含觸手、爆裂、天眼那些算打中的）：石化、孵眼、漩瞳、瞳裂、僵視
 export function eyeHitExtras(eye, m) {
     if (bl('eyeStone')) eyeStoneHit(eye, m);
     if (bl('eyeHatch') && ++eyeFx.hatchN % EYE_HATCH.every === 0) hatchEye(eye, m);
+    if (bl('eyeVortex') && ++eyeFx.vortexN % EYE_VORTEX.every === 0) eyeFx.vortex.push({ x: m.pos.x, y: m.pos.y, t: 0, r: eyeVortexRadius(), dmg: Math.round(eye.attack * EYE_VORTEX.share), pulled: false, done: false });
     if (!m.isAlive) { if (bl('eyeSplinter')) eyeSplinter(eye, m); return; }
     if (bl('eyeSlow')) { const t = eyeSlowTime(); m.applySlow(EYE_SLOW.amount, t); m.eyeSlowUntil = Math.max(m.eyeSlowUntil || 0, worldTime + t); }
 }
@@ -1063,14 +1088,13 @@ export function eyeAttackExtras(eye, t) {
     if (bl('eyeFlash') && t && (eye.flashN = (eye.flashN || 0) + 1) % EYE_FLASH.every === 0) eyeFlash(eye, t);
     if (bl('eyeMine') && (eye.mineN = (eye.mineN || 0) + 1) % EYE_MINE.every === 0) eyeFx.mines.push({ x: eye.pos.x, y: eye.pos.y, t: 0, dmg: Math.round(eye.attack * EYE_MINE.share), seed: Math.random() * 6 });
 }
-// 每隻眼魔每格：怒視、繞瞳
-export function eyeTick(eye, dt) {
+// 每隻眼魔每格：怒視
+export function eyeTick(eye) {
     if (gameState.betweenWaves) return;
     if (bl('eyeGlare') && !(eye.glareAt > worldTime)) {
         const m = nearestMonsters(eye.playerTransform.pos, EYE_GLARE.near, 1)[0];
         if (m) eyeGlare(eye, m);
     }
-    if (bl('eyeOrbit')) eyeOrbitTick(eye, dt);
 }
 // 石化：同一隻怪 window 秒內第 hits 發
 function eyeStoneHit(eye, m) {
@@ -1183,25 +1207,27 @@ class EyeMinePopEffect extends TimedEffect {
         ctx.restore();
     }
 }
-// 繞瞳：眼珠的位置（眼魔身體四周一圈；畫的和撞的都用這個）
-function orbAt(eye, i, n) {
-    const a = worldTime * EYE_ORBIT.spin + i * Math.PI * 2 / n + (eye.bobSeed || 0);
-    return { x: eye.pos.x + Math.cos(a) * EYE_ORBIT.r, y: eye.pos.y + Math.sin(a) * EYE_ORBIT.r * 0.6 };
-}
-function eyeOrbitTick(eye, dt) {
-    const O = EYE_ORBIT;
-    if ((eye.orbT = (eye.orbT ?? Math.random() * O.tick) - dt) > 0) return;
-    eye.orbT += O.tick;
-    const n = blessVal('eyeOrbit'), dmg = Math.round(eye.attack * O.share), hits = eye.orbHits || (eye.orbHits = new Map());
-    for (let i = 0; i < n; i++) {
-        monsterGrid.forEachTouching(orbAt(eye, i, n), O.hit, m => {
-            if (!m.isAlive || (hits.get(m) || 0) > worldTime) return;
-            hits.set(m, worldTime + O.cd);
-            m.takeDamage(dmg);
-            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, EYE_SCLERA, 2, 40, 0.2, 1.6);
-        });
+// 漩瞳：開的那一下把圈裡的怪往中心捲（首領捲不動），收攏時中心那一小圈挨
+function updateVortex(dt) {
+    const V = EYE_VORTEX, f = CONFIG.nova.knockbackFriction;
+    for (let i = eyeFx.vortex.length - 1; i >= 0; i--) {
+        const v = eyeFx.vortex[i];
+        v.t += dt;
+        if (!v.pulled) {
+            v.pulled = true;
+            monsterGrid.forEachTouching(v, v.r, m => {
+                if (!m.isAlive) return;
+                const dx = v.x - m.pos.x, dy = v.y - m.pos.y, d = Math.hypot(dx, dy);
+                if (d > 8) m.knockVel = { x: dx / d * (d - 8) * f, y: dy / d * (d - 8) * f };
+            });
+        }
+        if (!v.done && v.t >= V.life) {
+            v.done = true;
+            monsterGrid.forEachTouching(v, V.core, m => { if (m.isAlive) m.takeDamage(v.dmg); });
+            if (inView(v)) { addWorldFx({ kind: 'ring', x: v.x, y: v.y, r0: 4, r1: V.core, width: 3, color: EYE_GOLD_LIGHT, life: 0.22 }); spawnParticles(v.x, v.y, EYE_GOLD, 8, 90, 0.3, 2); }
+        }
+        if (v.t >= V.life + 0.2) eyeFx.vortex.splice(i, 1);
     }
-    if (hits.size > 64) for (const [m, t] of hits) if (t <= worldTime || !m.isAlive) hits.delete(m);
 }
 // 怒視：瞪貼近法師的那隻怪
 function eyeGlare(eye, src) {
@@ -1333,6 +1359,11 @@ export function wraithAuraHit(w, m) {
         }
         m.auraBy = w; m.auraAt = worldTime;
     }
+    if (bl('wraithCurse') && m.isAlive) {
+        m.curseUntil = worldTime + WRAITH_CURSE.time;
+        m.curseDmg = Math.max(1, Math.round(E * wraithCurseShare()));
+        wraithFx.cursed.add(m);
+    }
     if (bl('wraithCling') && m.isAlive) {
         m.clingUntil = worldTime + wraithClingTime();
         m.clingDmg = Math.max(1, Math.round(E * WRAITH_CLING.share));
@@ -1370,13 +1401,14 @@ function wraithHook(w) {
     if (best.isAlive) best.knockVel = { x: (w.pos.x - best.pos.x) / d * go * f, y: (w.pos.y - best.pos.y) / d * go * f };
     if (inView(w.pos) || inView(best.pos)) gameState.visualEffects.push(new SoulHookEffect(w, best));
 }
-// 分魂：爆炸時分出小鬼魂
-export function wraithSplit(w) {
-    const n = blessVal('wraithSplit'), dmg = Math.round(w.explosionDamage() * WRAITH_SPLIT.share);
-    for (let i = 0; i < n; i++) {
-        const a = i * Math.PI * 2 / n + Math.random() * 0.5;
-        wraithFx.ghosts.push({ x: w.pos.x, y: w.pos.y, vx: Math.cos(a), vy: Math.sin(a), t: null, age: 0, dmg });
-    }
+// 怨咒：你的魂彈打中下了咒的怪就引爆
+export function wraithCursePop(m) {
+    if (!m.isAlive || !(m.curseUntil > worldTime)) return;
+    m.curseUntil = 0;
+    wraithFx.cursed.delete(m);
+    const at = { x: m.pos.x, y: m.pos.y - m.imageHeight * 0.5 - 8 };
+    m.takeDamage(m.curseDmg);
+    if (inView(at) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new CursePopEffect(at));
 }
 // 怪最擠的地方：c 身邊 reach 內，身邊 r 內怪最多的那隻怪的位置
 function crowdSpot(c, reach, r) {
@@ -1420,8 +1452,10 @@ function updateWraithExtras(dt) {
             if (fight) m.takeDamage(m.clingDmg);
         }
     }
-    // 小鬼魂（分魂、鬼門）：先往外飄一下再轉向最近的怪
-    const S = WRAITH_SPLIT;
+    // 怨咒：咒到期或怪死了就拿掉
+    if (wraithFx.cursed.size) for (const m of wraithFx.cursed) if (!m.isAlive || !(m.curseUntil > worldTime)) wraithFx.cursed.delete(m);
+    // 小鬼魂（鬼門）：先往外飄一下再轉向最近的怪
+    const S = WRAITH_GHOST;
     for (let i = wraithFx.ghosts.length - 1; i >= 0; i--) {
         const g = wraithFx.ghosts[i];
         g.age += dt;
@@ -1647,9 +1681,47 @@ export function drawWraithGround(ctx) {
         ctx.restore();
     }
 }
+// 咒印：外圈一道青色的符環（四個刻痕）、裡面一張深色的哭嚎鬼臉（兩個眼洞、一張往下拉的嘴）
+function drawCurseSigil(g) {
+    g.lineWidth = 1; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = 'rgba(0, 77, 64, 0.85)'; g.beginPath(); g.arc(0, 0, 6.4, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = WRAITH_LIGHT; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(0, 0, 5, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 1;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.beginPath(); g.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); g.lineTo(Math.cos(a) * 7.2, Math.sin(a) * 7.2); g.stroke(); }
+    g.fillStyle = WRAITH_PALE;
+    g.beginPath(); g.ellipse(-1.6, -1, 1, 1.3, 0, 0, Math.PI * 2); g.ellipse(1.6, -1, 1, 1.3, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(0, 2.2, 1, 1.5, 0, 0, Math.PI * 2); g.fill();
+}
+const curseSprite = spriteOnce(16 * 3, 16 * 3, g => { g.translate(24, 24); g.scale(3, 3); drawCurseSigil(g); });
+// 怨咒引爆：咒印撐大碎開，一圈青光、四片符紋往外飛
+class CursePopEffect extends TimedEffect {
+    constructor(at) { super(at, 0.3); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, S = WRAITH_CURSE.size * (1 + k);
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.drawImage(curseSprite(), x - S / 2, y - S / 2, S, S);
+        ctx.strokeStyle = WRAITH_LIGHT; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, 6 + k * 18, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = WRAITH_PALE;
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, r = 8 + k * 16; ctx.fillRect(x + Math.cos(a) * r - 1.5, y + Math.sin(a) * r - 1.5, 3, 3); }
+        ctx.restore();
+    }
+}
 const mistSprite = spriteOnce(48 * 3, 28 * 3, g => { g.translate(72, 42); g.scale(3, 3 * 28 / 48); drawMistPuff(g); });
 const clingSprite = spriteOnce(24 * 3, 24 * 3, g => { g.translate(36, 36); g.scale(3, 3); drawCling(g); });
 function drawWraithExtras(ctx) {
+    // 怨咒：怪頭上浮著一枚青色的咒印（一圈符紋、中間一張哭嚎的鬼臉），快到期時淡掉
+    if (wraithFx.cursed.size) {
+        const spr = curseSprite(), S = WRAITH_CURSE.size;
+        for (const m of wraithFx.cursed) {
+            if (!m.isAlive || !inView(m.pos)) continue;
+            ctx.globalAlpha = Math.min(1, (m.curseUntil - worldTime) / 0.3);
+            ctx.drawImage(spr, m.pos.x - S / 2, m.pos.y - m.imageHeight * 0.5 - 8 - S / 2 + Math.sin(worldTime * 4 + m.pos.x) * 1.2, S, S);
+        }
+        ctx.globalAlpha = 1;
+    }
     if (wraithFx.clung.size) {
         const spr = clingSprite();
         for (const m of wraithFx.clung) {
@@ -1662,13 +1734,13 @@ function drawWraithExtras(ctx) {
     }
     if (wraithFx.gate) drawGate(ctx, wraithFx.gate);
     if (wraithFx.ghosts.length) {
-        const spr = ghostSprite(), S = WRAITH_SPLIT.size;
+        const spr = ghostSprite(), S = WRAITH_GHOST.size;
         for (const g of wraithFx.ghosts) if (inView(g)) ctx.drawImage(spr, g.x - S / 2, g.y - S / 2 + Math.sin(g.age * 12) * 1.5, S, S);
     }
 }
 
 // ---- 眼魔補的卡的畫法 ----
-// 小眼珠：骨白的眼球（暗面、亮點）、青綠虹膜、深色瞳孔，深色描邊
+// 小眼珠（漩瞳的中心）：骨白的眼球（暗面、亮點）、青綠虹膜、深色瞳孔，深色描邊
 function drawOrbEye(g) {
     g.lineWidth = 0.9; g.strokeStyle = SHAPE_OUTLINE;
     g.fillStyle = EYE_SCLERA; g.beginPath(); g.arc(0, 0, 4, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -1768,13 +1840,28 @@ function drawEyeExtras(ctx) {
         }
         ctx.globalAlpha = 1;
     }
-    if (bl('eyeOrbit')) {
-        const n = blessVal('eyeOrbit'), S = EYE_ORBIT.size, spr = eyeSprite('orb', S, S, drawOrbEye);
-        for (const s of gameState.summons) {
-            if (!s.isAlive || !(s instanceof EyeMonster) || !inView(s.pos)) continue;
-            const lift = s.lift || 0;
-            for (let i = 0; i < n; i++) { const p = orbAt(s, i, n); ctx.drawImage(spr, p.x - S / 2, p.y - lift - S / 2, S, S); }
+    // 漩瞳：地上一團金色的漩渦（三條旋臂往中心捲、越轉越小），中間一顆小眼珠盯著
+    for (const v of eyeFx.vortex) {
+        if (!inView(v)) continue;
+        const V = EYE_VORTEX, k = Math.min(1, v.t / V.life), out = v.t > V.life ? (v.t - V.life) / 0.2 : 0, R = v.r * (1 - 0.5 * k), a0 = -worldTime * 9;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, v.t / 0.1) * (1 - out);
+        ctx.translate(v.x, v.y); ctx.scale(1, 0.6);
+        ctx.fillStyle = 'rgba(255, 196, 0, 0.16)'; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+        ctx.lineCap = 'round';
+        for (const [w, c] of [[6.5, SHAPE_OUTLINE], [3.6, EYE_GOLD], [1.2, EYE_GOLD_LIGHT]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath();
+            for (let arm = 0; arm < 3; arm++) {
+                for (let j = 0; j <= 10; j++) {
+                    const rr = R * (1 - j / 11), a = a0 + arm * Math.PI * 2 / 3 + j * 0.35;
+                    if (j === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+                }
+            }
+            ctx.stroke();
         }
+        ctx.restore();
+        ctx.drawImage(eyeSprite('orb', 10, 10, drawOrbEye), v.x - 6, v.y - 6, 12, 12);
     }
     // 眼雷：一顆半埋在地上的眼珠（底下一圈金色的土裂），一呼一吸地睜閉；快到時間的開始閃
     if (eyeFx.mines.length) {
@@ -2492,6 +2579,7 @@ export class Projectile {
                 if (this.owner) this.owner.healFromDamage(this.damage);
                 if (this.mage && bl('soulLeech')) soulLeechHeal();
                 if (this.mage && bl('soulRot') && hit.isAlive) soulRotHit(hit, this.damage);
+                if (this.mage && bl('wraithCurse')) wraithCursePop(hit);
                 // 光痕：從出手（或上一次彈開）的地方到這一下，留一道金光
                 if (bl('eyeTrail') && this.owner instanceof EyeMonster) { addEyeTrail(this.from, hit.pos, this.owner.attack); this.from = { x: hit.pos.x, y: hit.pos.y }; }
                 if (this.owner && this.owner.onHit) this.owner.onHit(hit);

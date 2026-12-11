@@ -109,8 +109,9 @@ export function boneLanceCount() { return bl('boneLance') ? BONE_LANCE.count + (
 // 擲顱：每砍 every 刀擲出一顆骷髏頭，在射程（reach）裡的怪之間彈跳，一共咬 steps 隻（不重複）
 export const SKULL_TOSS = { every: 5, steps: [2, 3, 4, 5, 6, 7], reach: 140, speed: 360, mult: 0.8, size: 16 };
 // 骨籠：每砍 every 刀，那隻怪腳下豎起肋骨籠，合上時扎一下（mult）、關住 hold 秒（每張多 per 秒；首領不吃，只挨扎）
-export const RIB_CAGE = { every: 6, hold: 1, per: 0.5, mult: 1, size: 40, rise: 0.15, fade: 0.25 };
-export function ribCageHold() { return RIB_CAGE.hold + RIB_CAGE.per * Math.max(0, bl('ribCage') - 1); }
+// 骨錘：骷髏每砍 every 刀掄一錘（被打的挨 mult），把那隻怪打飛 dist（每張遠 per）；飛出去的怪撞到的怪各挨 share（每隻只撞一次）
+export const SKEL_SMASH = { every: 5, dist: 60, per: 15, mult: 1.5, share: 0.8, size: 34, swing: 0.22 };
+export function skelSmashDist() { return SKEL_SMASH.dist + SKEL_SMASH.per * Math.max(0, bl('skelSmash') - 1); }
 // 衝鋒：每隻骷髏每 every 秒（每張快 per 秒），朝射程（reach）裡最近的怪衝 time 秒，路上碰到（half）的怪各挨 mult、被撞開 push 格
 export const SKEL_CHARGE = { every: 6, per: 0.5, reach: 200, time: 0.3, half: 14, mult: 1, push: 50 };
 export function skelChargeEvery() { return SKEL_CHARGE.every - SKEL_CHARGE.per * Math.max(0, bl('skelCharge') - 1); }
@@ -151,7 +152,9 @@ export const EYE_SPLINTER = { steps: [1, 2, 3, 4, 5, 6], reach: 120, speed: 380,
 export const EYE_MINE = { every: 5, life: 8, trigger: 26, r: 44, per: 8, share: 1.5, size: 14 };
 export function eyeMineRadius() { return EYE_MINE.r + EYE_MINE.per * Math.max(0, bl('eyeMine') - 1); }
 // 繞瞳：每隻眼魔身邊繞 steps 顆小眼珠（半徑 r、每秒 spin 弧度），每 tick 秒看一次碰到（hit）的怪，同一隻眼魔的眼珠每 cd 秒撞同一隻怪一下 share
-export const EYE_ORBIT = { steps: [1, 2, 3, 4, 5, 6], r: 22, spin: 3, hit: 6, tick: 0.1, cd: 0.5, share: 0.4, size: 10 };
+// 漩瞳：全部眼魔每打中 every 發，被打的怪身上開一個金色漩渦 life 秒，把半徑 r（每張大 per）裡的怪捲到中心，收攏時中心 core 內的怪挨 share
+export const EYE_VORTEX = { every: 6, life: 0.8, r: 60, per: 10, core: 34, share: 1 };
+export function eyeVortexRadius() { return EYE_VORTEX.r + EYE_VORTEX.per * Math.max(0, bl('eyeVortex') - 1); }
 // 怒視：眼魔被怪打時瞪回去，打牠的那隻挨 steps 道視線（每道 share）、被頂開 push 格；每隻 cd 秒一次
 // 怒視：有怪貼近法師（near 內）時，每隻眼魔每 cd 秒瞪最貼近的那隻一下：挨 steps 道視線（每道 share）、被頂開 push 格
 export const EYE_GLARE = { steps: [1, 2, 3, 4, 5, 6], near: 70, share: 0.6, push: 40, cd: 1 };
@@ -172,8 +175,11 @@ export const WRAITH_HOOK = { every: 5, per: 0.5, reach: 1.8, into: 0.4, share: 0
 export function wraithHookEvery() { return WRAITH_HOOK.every - WRAITH_HOOK.per * Math.max(0, bl('wraithHook') - 1); }
 // 鬼域交疊：怪 window 秒內被兩隻不同的怨靈光環跳到（站在兩圈光環重疊的地方），多挨 steps 下（每下 share）；同一隻怪 cd 秒最多一次
 export const WRAITH_OVERLAP = { steps: [1, 2, 3, 4, 5, 6], share: 0.25, window: 1, cd: 0.9 };
-// 分魂：怨靈爆炸時分出 steps 隻小鬼魂，飛向 reach 內最近的怪，撞上炸一小圈（r）share
-export const WRAITH_SPLIT = { steps: [1, 2, 3, 4, 5, 6], reach: 200, speed: 220, r: 34, share: 0.5, size: 16 };
+// 鬼門衝出的小鬼魂：飛向 reach 內最近的怪，撞上炸一小圈（r）share
+export const WRAITH_GHOST = { reach: 200, speed: 220, r: 34, share: 0.5, size: 16 };
+// 怨咒：光環跳到的怪被下咒 time 秒；你的魂彈打中下了咒的怪就引爆，挨那隻怨靈爆炸傷害的 share（每張多 per）
+export const WRAITH_CURSE = { time: 2, share: 0.5, per: 0.25, size: 14 };
+export function wraithCurseShare() { return WRAITH_CURSE.share + WRAITH_CURSE.per * Math.max(0, bl('wraithCurse') - 1); }
 // 冥袍：你身邊也罩一圈怨靈光環（半徑 r，每張大 per），每 tick 秒跟怨靈光環一樣減速、扣怨靈光環的傷害（霜、冥火都認）
 export const WRAITH_MANTLE = { r: 50, per: 10, tick: 1, slow: 0.4 };
 export function wraithMantleRadius() { return WRAITH_MANTLE.r + WRAITH_MANTLE.per * Math.max(0, bl('wraithMantle') - 1); }
@@ -245,8 +251,8 @@ export const BLESSINGS = {
         totalDesc: () => `骷髏每砍 ${BONE_LANCE.every} 刀，往前刺出 ${boneLanceCount()} 根骨槍` },
     skullToss: { school: 'skel', name: '擲顱', max: 6, steps: SKULL_TOSS.steps, desc: () => bl('skullToss') ? `多彈 ${stepUp('skullToss')} 隻` : `骷髏每砍 ${SKULL_TOSS.every} 刀擲出一顆骷髏頭，在怪之間彈跳咬 ${SKULL_TOSS.steps[0]} 隻`,
         totalDesc: () => `骷髏每砍 ${SKULL_TOSS.every} 刀擲出一顆骷髏頭，在怪之間彈跳咬 ${blessVal('skullToss')} 隻` },
-    ribCage: { school: 'skel', name: '骨籠', max: 6, per: RIB_CAGE.per, desc: b => bl('ribCage') ? `多關${secText(b.per)}` : `骷髏每砍 ${RIB_CAGE.every} 刀，地上豎起肋骨籠關住那隻怪${secText(RIB_CAGE.hold)}`,
-        totalDesc: () => `骷髏每砍 ${RIB_CAGE.every} 刀，地上豎起肋骨籠關住那隻怪${secText(ribCageHold())}` },
+    skelSmash: { school: 'skel', name: '骨錘', max: 6, per: SKEL_SMASH.per, desc: () => bl('skelSmash') ? '打得更遠' : `骷髏每砍 ${SKEL_SMASH.every} 刀掄一錘，把怪打飛、撞傷路上的怪`,
+        totalDesc: () => `骷髏每砍 ${SKEL_SMASH.every} 刀掄一錘，把怪打飛、撞傷路上的怪` },
     skelCharge: { school: 'skel', name: '衝鋒', max: 6, per: SKEL_CHARGE.per, desc: () => bl('skelCharge') ? '衝得更勤' : `每${secText(SKEL_CHARGE.every)}骷髏朝怪衝過去，撞開路上的怪`,
         totalDesc: () => `每${secText(skelChargeEvery())}骷髏朝怪衝過去，撞開路上的怪` },
     skelFlurry: { school: 'skel', name: '連斬', max: 6, steps: SKEL_FLURRY.steps, desc: () => bl('skelFlurry') ? `多砍 ${stepUp('skelFlurry')} 刀` : `骷髏每砍 ${SKEL_FLURRY.every} 刀，回身多砍旁邊的怪 ${SKEL_FLURRY.steps[0]} 刀`,
@@ -265,8 +271,8 @@ export const BLESSINGS = {
         totalDesc: () => `每${secText(wraithHookEvery())}怨靈把光環外最近的怪勾進光環` },
     wraithOverlap: { school: 'wraith', name: '鬼域交疊', max: 6, steps: WRAITH_OVERLAP.steps, desc: () => bl('wraithOverlap') ? `多挨 ${stepUp('wraithOverlap')} 下` : `兩圈光環重疊處的怪，每跳一次多挨 ${WRAITH_OVERLAP.steps[0]} 下`,
         totalDesc: () => `兩圈光環重疊處的怪，每跳一次多挨 ${blessVal('wraithOverlap')} 下` },
-    wraithSplit: { school: 'wraith', name: '分魂', max: 6, steps: WRAITH_SPLIT.steps, desc: () => bl('wraithSplit') ? `多分 ${stepUp('wraithSplit')} 隻` : `怨靈爆炸時分出 ${WRAITH_SPLIT.steps[0]} 隻小鬼魂，撞向附近的怪`,
-        totalDesc: () => `怨靈爆炸時分出 ${blessVal('wraithSplit')} 隻小鬼魂，撞向附近的怪` },
+    wraithCurse: { school: 'wraith', name: '怨咒', max: 6, per: WRAITH_CURSE.per, desc: () => bl('wraithCurse') ? '引爆更痛' : '光環裡的怪被下咒，你的魂彈打中就引爆',
+        totalDesc: () => '光環裡的怪被下咒，你的魂彈打中就引爆' },
     wraithMantle: { school: 'wraith', name: '冥袍', max: 6, per: WRAITH_MANTLE.per, desc: () => bl('wraithMantle') ? '罩得更大' : '你身邊也罩一圈怨靈光環',
         totalDesc: () => '你身邊也罩一圈怨靈光環' },
     wraithStartle: { school: 'wraith', name: '驚魂', max: 6, steps: WRAITH_STARTLE.steps, desc: () => bl('wraithStartle') ? `多嚇 ${stepUp('wraithStartle')} 下` : `怪剛走進光環時嚇一跳，挨 ${WRAITH_STARTLE.steps[0]} 下`,
@@ -300,8 +306,8 @@ export const BLESSINGS = {
         totalDesc: () => `眼魔打倒的怪炸出 ${blessVal('eyeSplinter')} 顆碎瞳，射向附近的怪` },
     eyeMine: { school: 'eye', name: '眼雷', max: 6, per: EYE_MINE.per, desc: () => bl('eyeMine') ? '炸得更大' : `眼魔每攻擊 ${EYE_MINE.every} 次在原地留一顆眼雷，怪走近就炸開`,
         totalDesc: () => `眼魔每攻擊 ${EYE_MINE.every} 次在原地留一顆眼雷，怪走近就炸開` },
-    eyeOrbit: { school: 'eye', name: '繞瞳', max: 6, steps: EYE_ORBIT.steps, desc: () => bl('eyeOrbit') ? `多繞 ${stepUp('eyeOrbit')} 顆` : `每隻眼魔身邊繞著 ${EYE_ORBIT.steps[0]} 顆小眼珠，撞傷碰到的怪`,
-        totalDesc: () => `每隻眼魔身邊繞著 ${blessVal('eyeOrbit')} 顆小眼珠，撞傷碰到的怪` },
+    eyeVortex: { school: 'eye', name: '漩瞳', max: 6, per: EYE_VORTEX.per, desc: () => bl('eyeVortex') ? '捲得更廣' : `眼魔每打中 ${EYE_VORTEX.every} 發，在怪身上開漩渦，把旁邊的怪捲過去`,
+        totalDesc: () => `眼魔每打中 ${EYE_VORTEX.every} 發，在怪身上開漩渦，把旁邊的怪捲過去` },
     eyeGlare: { school: 'eye', name: '怒視', max: 6, steps: EYE_GLARE.steps, desc: () => bl('eyeGlare') ? `多瞪 ${stepUp('eyeGlare')} 道` : `怪貼近你時，眼魔一起瞪牠，每隻 ${EYE_GLARE.steps[0]} 道視線`,
         totalDesc: () => `怪貼近你時，眼魔一起瞪牠，每隻 ${blessVal('eyeGlare')} 道視線` },
     // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（留下的光環照樣結霜）疊在一起
