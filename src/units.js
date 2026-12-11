@@ -882,7 +882,7 @@ export class SummonUnit extends GameObject {
 export const STRAGGLER_MAX = 3;
 // 要小於 SUMMON_TELEPORT_DIST：追出去的召喚物不能被當成「落後太遠」傳送回法師身邊
 export const STRAGGLER_SEARCH_RADIUS = 400;
-function summonSearchRadius(config) {
+export function summonSearchRadius(config) {
     return gameState.straggling ? STRAGGLER_SEARCH_RADIUS : config.targetSearchRadius;
 }
 const SUMMON_CATCHUP_DIST = 140;

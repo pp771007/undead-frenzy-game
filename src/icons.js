@@ -3031,6 +3031,74 @@ Object.assign(ICON_BODIES, {
         + `<path d="M38 22 L42 30 L39 38 M42 30 L48 32" stroke="#ffffff" stroke-width="1.6"/>`
         + [[56, 10, 30], [60, 32, 0], [6, 12, 150], [4, 34, 190]].map(([x, y, d]) => `<g transform="translate(${x} ${y}) rotate(${d})"><path d="M-5 0 L0 -2.6 L5 0 L0 2.6 Z" fill="${MOON_BLUE}" stroke-width="1.6"/></g>`).join(''),
 });
+// 蜷成球的刺蝟（同遊戲裡的 drawHogBall）
+function hogBallAt(x, y, s) {
+    const spikes = Array.from({ length: 28 }, (_, i) => { const a = i * Math.PI / 14, r = i % 2 ? 7 : 10.5; return `${i ? 'L' : 'M'}${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join(' ');
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="${spikes} Z" fill="#5d4037" stroke-width="${(2 / s).toFixed(1)}"/>`
+        + `<circle cx="0" cy="0" r="6" fill="#8d6e63" stroke-width="${(1.6 / s).toFixed(1)}"/><ellipse cx="1.5" cy="1" rx="3" ry="2.6" fill="#ffe0b2" stroke-width="${(1.4 / s).toFixed(1)}"/>`
+        + `<circle cx="4" cy="1.5" r="0.9" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="1.2" cy="-0.3" r="0.6" fill="${ICON_OUTLINE}" stroke="none"/></g>`;
+}
+// 靈狐小崽（小狐那張）：側身坐著的白狐，淡青耳內與尾尖
+function foxCubAt(x, y, s, flip = false) {
+    return `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})"><path d="M-8 6 C-16 4 -18 -6 -12 -10 C-12 -4 -9 0 -4 2 Z" fill="#f1fbff" stroke-width="2"/><path d="M-14 -8 C-15 -10 -13 -12 -12 -10 Z" fill="#4dd0e1" stroke="none"/>`
+        + `<ellipse cx="0" cy="3" rx="7" ry="6" fill="#f1fbff" stroke-width="2"/><path d="M1 -4 L2 -13 L6 -7 L9 -13 L10 -4 C10 2 2 2 1 -4 Z" fill="#f1fbff" stroke-width="2"/>`
+        + `<path d="M3 -10 L3.5 -7 L5 -7.5 Z M8.5 -10 L8 -7 L6.5 -7.5 Z" fill="#4dd0e1" stroke="none"/><circle cx="4" cy="-4" r="0.9" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="8" cy="-4" r="0.9" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<circle cx="6" cy="-1.5" r="1" fill="${ICON_OUTLINE}" stroke="none"/></g>`;
+}
+Object.assign(ICON_BODIES, {
+    // ---- 精靈森林之友補到 14 種 ----
+    // 刺蝟：兩隻蜷成球的刺蝟從左下滾向右上（後面滾動的速度線），撞上一隻怪炸開一圈尖刺
+    hedgehog: duoStroke('M2 50 L12 50 M4 58 L14 58 M18 30 L26 30', '#d7ccc8', 2.2)
+        + foe(48, 20, 0.36) + [0, 45, 90, 135, 180, 225, 270, 315].map(d => placeAt(48, 22, d, `<path d="M14 0 L24 0" stroke-width="4.2"/><path d="M14 0 L24 0" stroke="#d7ccc8" stroke-width="2"/>`)).join('')
+        + hogBallAt(24, 50, 1.25) + hogBallAt(38, 36, 1.1),
+    // 青蛇：一隻怪身上盤著一條青綠色的蛇（背上深色斑點），蛇頭抬起張嘴咬下去，咬處兩道白色牙印
+    greenSnake: foe(32, 26, 0.5)
+        + [[7, '#1b1424'], [5, '#66bb6a']].map(([w, c]) => `<ellipse cx="32" cy="46" rx="20" ry="7" stroke="${c}" stroke-width="${w}"/><path d="M14 42 Q32 30 48 38" stroke="${c}" stroke-width="${w}"/>`).join('')
+        + [[14, 47], [24, 52], [40, 52], [50, 46], [22, 37], [36, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#2e7d32" stroke="none"/>`).join('')
+        + [[7, '#1b1424'], [5, '#66bb6a']].map(([w, c]) => `<path d="M48 38 Q56 32 54 22" stroke="${c}" stroke-width="${w}"/>`).join('')
+        + `<ellipse cx="52" cy="18" rx="7" ry="5" transform="rotate(-30 52 18)" fill="#81c784" stroke-width="2.4"/><path d="M47 14 L42 12 L46 17 Z" fill="#fff9c4" stroke-width="1.6"/>`
+        + `<circle cx="54" cy="15" r="1.8" fill="#ffeb3b" stroke="none"/><circle cx="54.3" cy="15" r="0.8" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + `<path d="M38 18 L40 22 M42 16 L44 20" stroke="#ffffff" stroke-width="2"/>`,
+    // 穿山甲：地上掀開一個土洞，穿山甲（一排排褐色鱗甲、尖鼻）從洞裡探出上半身，兩隻怪被掀飛、土塊往外噴
+    pangolin: `<ellipse cx="32" cy="54" rx="26" ry="8" fill="#5d4037" stroke-width="3"/><ellipse cx="32" cy="52" rx="16" ry="5" fill="#3e2723" stroke-width="2.4"/>`
+        + `<path d="M18 52 Q16 26 32 22 Q46 22 46 40 L44 52 Z" fill="#8d6e63" stroke-width="3"/>`
+        + [[24, 30], [32, 28], [40, 32], [22, 38], [30, 36], [38, 40], [26, 46], [34, 44]].map(([x, y]) => `<path d="M${x - 4} ${y} Q${x} ${y - 4.5} ${x + 4} ${y} Q${x} ${y + 4.5} ${x - 4} ${y} Z" fill="#a1887f" stroke-width="2"/>`).join('')
+        + `<path d="M42 28 Q54 28 58 34 Q52 38 42 37 Z" fill="#d7ccc8" stroke-width="2.4"/><circle cx="47" cy="31" r="1.5" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + flungFoe(8, 16, 0.32, -1, -20) + flungFoe(56, 12, 0.3, 1, 20)
+        + [[12, 44, 3], [52, 46, 2.6], [8, 34, 2.2], [58, 38, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#8d6e63" stroke-width="1.6"/>`).join(''),
+    // 抓摔：鷹抓著一隻怪沿虛線弧飛起，弧線的終點是地上一堆怪，落點一圈裂紋
+    hawkSlam: `<path d="M8 50 Q20 0 46 44" stroke="#eceff1" stroke-width="2.4" stroke-dasharray="4 4"/>`
+        + foe(40, 52, 0.3) + foe(54, 52, 0.3)
+        + `<path d="M36 58 L30 62 M48 58 L48 63 M56 58 L62 61 M44 58 L40 62" stroke-width="2.4"/>`
+        + placeAt(22, 14, 160, `<g transform="scale(0.8)">${hawkDiveL()}</g>`) + foe(22, 30, 0.34),
+    // 螢火：精靈腳邊繞著一圈黃綠色發光的螢火蟲，其中三隻拖著光尾飛向右上的怪
+    firefly: elfArcherAt(20, 40, 0.55, '#66bb6a', '#43a047') + foe(52, 16, 0.34)
+        + [[8, 50], [30, 52], [6, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#dce775" opacity="0.45" stroke="none"/><circle cx="${x}" cy="${y}" r="2.6" fill="#eeff41" stroke-width="1.6"/>`).join('')
+        + [[36, 30, 28, 38], [44, 36, 36, 44], [42, 22, 32, 26]].map(([x, y, x0, y0]) => `<path d="M${x0} ${y0} L${x} ${y}" stroke="#dce775" stroke-width="3" opacity="0.7"/><circle cx="${x}" cy="${y}" r="6" fill="#dce775" opacity="0.45" stroke="none"/><circle cx="${x}" cy="${y}" r="2.8" fill="#eeff41" stroke-width="1.6"/>`).join(''),
+    // 小狐：靈狐頭旁邊蹦出兩隻小白狐，撲向下面一隻怪
+    foxCubs: foxHeadAt(2, 0, 0.55) + foe(46, 50, 0.34) + foxCubAt(44, 26, 1.15) + foxCubAt(20, 48, 1.05)
+        + duoStroke('M30 22 L36 22 M10 44 L14 44', '#e0f7fa', 2),
+    // 蟾蜍：左下一隻胖蟾蜍（橄欖綠背、金眼）伸出長長的橘黃舌頭，黏住右上的一隻怪
+    toad: foe(50, 18, 0.38)
+        + `<path d="M28 42 Q40 30 48 24" stroke-width="7"/><path d="M28 42 Q40 30 48 24" stroke="#ffcc80" stroke-width="4"/><circle cx="48" cy="24" r="5" fill="#ffcc80" stroke-width="2.4"/>`
+        + `<ellipse cx="10" cy="56" rx="7" ry="4" fill="#7cb342" stroke-width="2.4"/><ellipse cx="34" cy="56" rx="7" ry="4" fill="#7cb342" stroke-width="2.4"/>`
+        + `<ellipse cx="22" cy="46" rx="18" ry="13" fill="#827717" stroke-width="3"/>`
+        + [[14, 42, 2.2], [22, 38, 2], [30, 44, 1.8], [12, 50, 1.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#5d6b10" stroke="none"/>`).join('')
+        + `<ellipse cx="28" cy="52" rx="9" ry="5" fill="#f0f4c3" stroke-width="2.4"/>`
+        + [20, 30].map(x => `<circle cx="${x}" cy="34" r="5.5" fill="#827717" stroke-width="2.6"/><circle cx="${x + 0.6}" cy="33.4" r="3.6" fill="#ffca28" stroke="none"/><ellipse cx="${x + 0.8}" cy="33.4" rx="2.2" ry="1.1" fill="${ICON_OUTLINE}" stroke="none"/>`).join(''),
+    // 白鹿（稀有）：一頭白鹿（金白鹿角）繞著精靈奔跑（虛線圈），頭頂撞開一隻怪
+    whiteStag: `<ellipse cx="32" cy="44" rx="28" ry="14" stroke="#b2ebf2" stroke-width="2.4" stroke-dasharray="4 4"/>`
+        + elfArcherAt(12, 46, 0.4, '#66bb6a', '#43a047') + flungFoe(56, 16, 0.3, 1, 20)
+        + `<g transform="translate(30 30) scale(1.05)">`
+        + [[-8, -12, 10], [-5, -2, 12], [6, 2, 11], [9, 13, 10]].map(([x, fx, len]) => `<path d="M${x} 2 L${fx} ${2 + len}" stroke-width="3.8"/><path d="M${x} 2 L${fx} ${2 + len}" stroke="#eceff1" stroke-width="2"/>`).join('')
+        + `<ellipse cx="0" cy="0" rx="13" ry="6.5" fill="#fafafa" stroke-width="1.8"/><path d="M8 -3 L13 -12 L18 -10 L12 1 Z" fill="#fafafa" stroke-width="1.8"/><ellipse cx="17" cy="-12" rx="5" ry="3.2" transform="rotate(14 17 -12)" fill="#fafafa" stroke-width="1.8"/>`
+        + `<path d="M15 -15 L12 -22 L9 -27 M12 -22 L16 -26 M17 -15 L19 -22 L18 -28 M19 -22 L23 -25" stroke-width="3.4"/><path d="M15 -15 L12 -22 L9 -27 M12 -22 L16 -26 M17 -15 L19 -22 L18 -28 M19 -22 L23 -25" stroke="#fff8e1" stroke-width="1.6"/>`
+        + `<circle cx="18" cy="-13" r="0.9" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="-3" cy="-3" rx="6" ry="1.6" fill="#ffffff" stroke="none"/></g>`,
+    // 獵號（稀有）：一支箭射中一隻怪，怪頭上一個淡綠獸掌印、腳下一圈虛線，兩隻夥伴（靈狐、鷹）從兩邊撲向牠
+    preyCall: `<ellipse cx="32" cy="50" rx="16" ry="6" stroke="#c5e1a5" stroke-width="2.6" stroke-dasharray="4 3"/>`
+        + foe(32, 38, 0.42) + pawPrintAt(32, 12, 0.85, '#c5e1a5') + arrow(4, 54, 24, 42, STEEL, '#a5d6a7', 0.8)
+        + foxCubAt(8, 30, 0.95) + placeAt(56, 32, 210, `<g transform="scale(0.6)">${hawkDiveL()}</g>`),
+});
 export const ICON_SVGS =Object.fromEntries(Object.entries(ICON_BODIES).map(([k, v]) => [k, iconSvg(v)]));
 
 // 名字寫成「img:網址」就直接用那張圖（召喚卡用那種兵的立繪當圖示，見 src/blessings.js 的 buildSummonBlessings）
