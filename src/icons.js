@@ -2781,6 +2781,27 @@ export function chainCurve(x0, y0, cx, cy, x1, y1, n, color = STEEL_DARK) {
     }
     return s;
 }
+// 鐵鏈沿著任意一條曲線排：at(t) 給 [x, y]，排 n+1 節
+function chainAlong(at, n) {
+    let s = '';
+    for (let i = 0; i <= n; i++) {
+        const [x, y] = at(i / n), [x2, y2] = at(Math.min(1, (i + 0.5) / n)), [x0, y0] = at(Math.max(0, (i - 0.5) / n));
+        s += placeAt(+x.toFixed(1), +y.toFixed(1), Math.atan2(y2 - y0, x2 - x0) * 180 / Math.PI, i % 2
+            ? `<path d="M-3.4 0 L3.4 0" stroke-width="4.6"/><path d="M-2.6 0 L2.6 0" stroke="${STEEL_DARK}" stroke-width="1.8"/>`
+            : `<ellipse cx="0" cy="0" rx="3.8" ry="2.3" stroke-width="3.8"/><ellipse cx="0" cy="0" rx="3.8" ry="2.3" stroke="${STEEL_DARK}" stroke-width="1.6"/>`);
+    }
+    return s;
+}
+// 分銅：六角鐵錘，頂上一個吊環、上緣亮面
+function weightAt(x, y, s) {
+    const hex = [...Array(6)].map((_, i) => { const a = i * Math.PI / 3 + Math.PI / 6; return `${(x + Math.cos(a) * s).toFixed(1)} ${(y + Math.sin(a) * s * 1.1).toFixed(1)}`; }).join(' L');
+    return `<circle cx="${x}" cy="${y - s * 1.1}" r="${s * 0.38}" fill="none" stroke-width="2.4"/><path d="M${hex} Z" fill="#546e7a" stroke-width="2.4"/>`
+        + `<path d="M${x - s * 0.85} ${y - s * 0.5} L${x} ${y - s * 1.08} L${x + s * 0.85} ${y - s * 0.5} L${x} ${y - s * 0.2} Z" fill="#90a4ae" stroke="none"/>` + shine(x - s * 0.3, y - s * 0.7, s * 0.3, s * 0.15);
+}
+// 白骨：骨幹兩頭各兩顆骨節（len 長、r 骨節半徑）
+function boneAt(x, y, len, r, rot) {
+    return placeAt(x, y, rot, `<path d="M${-len / 2} ${-r * 0.7} L${len / 2} ${-r * 0.7} A${r} ${r} 0 1 1 ${len / 2 + r * 0.6} 0 A${r} ${r} 0 1 1 ${len / 2} ${r * 0.7} L${-len / 2} ${r * 0.7} A${r} ${r} 0 1 1 ${-len / 2 - r * 0.6} 0 A${r} ${r} 0 1 1 ${-len / 2} ${-r * 0.7} Z" fill="#fff8e1" stroke-width="2.2"/>`);
+}
 // 纏在怪身上的一圈鐵鏈（橢圓、前半圈畫在怪前面）
 function chainLoop(cx, cy, rx, ry) {
     const n = Math.round((rx + ry) * 0.9);
@@ -2938,6 +2959,37 @@ Object.assign(ICON_BODIES, {
         + duoStroke('M33 49 L43 61 M40 44 L50 56 M47 39 L57 51', '#fff59d', 3)
         + dart(23, 37, 43, 23) + `<path d="${starPath(44, 23, 6, 2.4, 4)}" fill="#e0f7fa" stroke-width="1.6"/>`,
     // 鎖鐮（招式卡、流派）：鐮刀的柄尾拖著一條鐵鏈，鏈子另一頭是一顆鐵錘
+    // 分銅（鎖鐮）：鐵鏈另一頭的六角分銅甩出去，砸中右邊的怪、迸出白星
+    chainWeight: chainCurve(4, 60, 8, 34, 26, 26, 6) + foe(50, 38, 0.46, '#9e9e9e')
+        + `<path d="${starPath(40, 28, 9, 4, 8)}" fill="#ffffff" stroke-width="1.8"/>` + weightAt(30, 24, 8.5)
+        + duoStroke('M14 14 Q20 8 28 10', '#eceff1', 2),
+    // 繃鏈（鎖鐮）：拉成一直線的鐵鏈整條發亮、兩邊迸出白色裂紋，鐮刀那頭勾著一隻怪
+    chainSnap: `<path d="M6 58 L46 18" stroke="#e0f7fa" stroke-width="11" opacity="0.5"/>` + chainCurve(6, 58, 26, 38, 46, 18, 8)
+        + duoStroke('M14 42 L8 36 L12 33 M24 32 L18 25 L23 23 M28 46 L34 52 L31 56 M38 36 L44 42 L42 46', '#ffffff', 2)
+        + foe(52, 14, 0.36, '#9e9e9e') + placeAt(44, 22, -45, sickleL(0.5)),
+    // 碎骨（鎖鐮）：鐮刀勾住的怪頭上，一根白骨頭斷成兩截往兩邊翻，中間迸出裂紋
+    chainCrack: foe(32, 46, 0.5, '#9e9e9e') + placeAt(22, 52, -30, sickleL(0.55)) + chainCurve(2, 62, 8, 60, 14, 56, 3)
+        + boneAt(19, 18, 12, 4, 20) + boneAt(45, 18, 12, 4, -20)
+        + duoStroke('M32 6 L32 12 M26 9 L29 13 M38 9 L35 13', '#ffffff', 2),
+    // 撕扯（鎖鐮）：怪被鐵鏈往左拖（腳下拖痕），鐮刀咬住的地方噴出灰色碎布
+    chainTear: chainCurve(2, 30, 14, 34, 26, 32, 4) + foe(40, 34, 0.5, '#9e9e9e') + placeAt(30, 33, 180, sickleL(0.5))
+        + duoStroke('M44 54 L62 54 M48 60 L60 60', '#bcaaa4', 2.2)
+        + `<path d="M48 16 L56 12 L55 16 L60 17 L52 21 Z M54 26 L62 25 L59 29 L63 31 L55 31 Z M44 10 L48 3 L49 7 L53 6 L48 12 Z" fill="#9e9e9e" stroke-width="1.6"/>`,
+    // 抽鐮（鎖鐮）：鐮刀從怪身上拔出來高舉，一刀往下劈，身後一道白色月牙
+    sickleRecut: foe(36, 44, 0.52, '#9e9e9e') + `<path d="M12 40 A26 26 0 0 1 46 10" fill="none" stroke-width="9"/><path d="M12 40 A26 26 0 0 1 46 10" fill="none" stroke="#ffffff" stroke-width="5"/>`
+        + placeAt(30, 10, 10, sickleL(0.75, true)) + chainCurve(2, 62, 2, 30, 14, 40, 5),
+    // 擰鐮（鎖鐮）：鐮刀插在怪身上，三道白弧繞著刀口轉一圈（擰）
+    sickleTwist: foe(32, 36, 0.56, '#9e9e9e') + placeAt(22, 46, -60, sickleL(0.6))
+        + [0, 120, 240].map(r => placeAt(32, 34, r, `<path d="M0 -17 A17 17 0 0 1 14.7 8.5" fill="none" stroke-width="5"/><path d="M0 -17 A17 17 0 0 1 14.7 8.5" fill="none" stroke="#ffffff" stroke-width="2.4"/><path d="M14.7 8.5 L10 2 L18 4 Z" fill="#ffffff" stroke-width="1.4"/>`)).join(''),
+    // 繞斬（鎖鐮）：鐵鏈繞著中間那隻怪掃過半圈（白色刀光帶箭頭），掃完牠身上一個交叉斬痕
+    chainCircle: foe(32, 34, 0.46, '#9e9e9e') + `<path d="M8 34 A24 24 0 0 1 56 34" fill="none" stroke-width="8"/><path d="M8 34 A24 24 0 0 1 56 34" fill="none" stroke="#ffffff" stroke-width="4"/><path d="M50 30 L60 30 L56 40 Z" fill="#ffffff" stroke-width="1.6"/>`
+        + duoStroke('M26 30 L38 42 M38 30 L26 42', '#ffffff', 2.4) + chainCurve(2, 62, 4, 50, 8, 38, 4),
+    // 無盡鏈（稀有，鎖鐮）：一條鐵鏈繞成橫躺的 8 字（沒有盡頭），一頭掛著鐮刀
+    endlessChain: chainAlong(t => { const a = t * Math.PI * 2; const d = 1 + Math.sin(a) ** 2; return [32 + 26 * Math.cos(a) / d, 32 + 26 * Math.sin(a) * Math.cos(a) / d]; }, 22)
+        + `<ellipse cx="32" cy="32" rx="30" ry="16" fill="#e0f7fa" opacity="0.18" stroke="none"/>` + placeAt(54, 40, 40, sickleL(0.5)),
+    // 絞索（稀有，鎖鐮）：一整圈鐵鏈套住中間的怪往裡收，外圈四個往內的白色箭頭
+    chainNoose: foe(32, 34, 0.4, '#9e9e9e') + chainAlong(t => [32 + 19 * Math.cos(t * Math.PI * 2), 32 + 19 * Math.sin(t * Math.PI * 2)], 18)
+        + [0, 90, 180, 270].map(r => placeAt(32, 32, r, `<path d="M0 -23 L-5 -29 L5 -29 Z" fill="#ffffff" stroke-width="1.6"/>`)).join(''),
     kusarigama: chainCurve(14, 56, 34, 64, 50, 50, 9)
         + `<circle cx="52" cy="47" r="7.5" fill="#78909c" stroke-width="2.5"/>${shine(49.5, 44.5, 2.4, 1.5)}`
         + placeAt(17, 54, -72, sickleL(1.2, true)),
