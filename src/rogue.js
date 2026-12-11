@@ -263,6 +263,28 @@ const RIPOSTE = { mult: 12, time: 0.28 };
 // 輪刃（刀舞）：旋風外圈 n 個刀輪繞著你轉（離你旋風半徑的 dist 倍、每秒轉 spin 弧度），跟旋風同一個節拍割碰到（半徑 r）的怪：
 // 旋風一刀的 share 倍，吃刀痕。外觀：銀色的環刃（六個刃齒、金色握環）邊繞邊自轉
 const WHEEL = { n: 3, dist: 1.45, spin: 2.6, r: 20, share: 1.5, size: 30, self: 14 };
+// ---- 刀舞補到 14 種 ----
+// 連舞：旋風每連續割到怪 1 秒快 rate，最多快 steps（卡上寫的上限）；idle 秒沒割到怪就歸零
+const BLADE_COMBO = { rate: 0.1, steps: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7], idle: 1 };
+// 穿梭：你走動時，擦過身邊（碰到身體再 reach）的怪各挨一刀：旋風一刀的 per 倍（每張多 perStep），同一隻 cd 秒一次
+const BLADE_WEAVE = { reach: 14, per: 3, perStep: 1.5, cd: 0.8 };
+function weavePer() { return BLADE_WEAVE.per + BLADE_WEAVE.perStep * Math.max(0, bl('bladeWeave') - 1); }
+// 刻痕：飛刀打中的怪也疊 steps 層刀痕
+const KNIFE_SCAR = { steps: [1, 2, 3, 4, 5, 6] };
+// 破陣：怪剛走進旋風的那一下，多割 steps 刀（離開旋風 gap 秒以上再進來才算新的一次）
+const BLADE_BREACH = { steps: [1, 2, 3, 4, 5, 6], gap: 0.6 };
+// 嵌刃：刀痕疊滿的怪身上插滿刀片，每 every 秒割碰到牠的怪：旋風一刀的 per 倍（每張多 perStep）
+const BLADE_SHARD = { every: 0.5, touch: 10, per: 1, perStep: 0.5 };
+function shardPer() { return BLADE_SHARD.per + BLADE_SHARD.perStep * Math.max(0, bl('bladeShard') - 1); }
+// 頓刀：走動中停下腳步的那一刻，旋風裡的怪各多 steps 層刀痕；cd 秒一次
+const BLADE_HALT = { steps: [1, 2, 3, 4, 5, 6], cd: 1, time: 0.3 };
+// 拾刃：刀痕疊滿的怪被旋風割倒時掉一把刀（留 life 秒），你走過去撿起來，旋風立刻多割 steps 刀
+const BLADE_PICKUP = { steps: [1, 2, 3, 4, 5, 6], life: 6, reach: 30 };
+// 承痕（稀有）：旋風割倒的怪，牠的刀痕留給旋風裡刀痕最淺的那隻
+const SCAR_INHERIT = { time: 0.25 };
+// 脫手（稀有）：每 every 秒，旋風脫手飛去 reach 內刀痕最深的怪（飛 fly 秒），黏在牠身上轉 spin 秒再飛回來；
+// 這段時間你身邊沒有旋風（刀幕格不了、餘刃不留）
+const BLADE_LOOSE = { every: 6, reach: 320, fly: 0.35, spin: 2, retry: 1 };
 // 機關匣（袖箭）：邁步齊射時原地留下一個機關匣（life 秒，arm 秒後才會觸發），怪走進 trigger 內就炸開，
 // 往四面八方射出一整圈袖箭，支數＝那一輪齊射的支數。怪是追著你來的：你剛剛站的地方就是牠們等一下會經過的地方
 const DART_BOX = { life: 8, arm: 0.3, trigger: 46, size: 24, burst: 0.4 };
@@ -282,6 +304,8 @@ Object.assign(BLESSINGS, {
     corrode: { school: 'venomschool', name: '腐蝕', rare: true, max: 1, achvIcon: 'rogue_res_venomschool', desc: () => `站在毒跡上的怪被腐蝕：受到你的傷害多 ${pct(CORRODE_TAKEN - 1)}` },
     bladeTempest: { school: 'bladedance', name: '刀暴', rare: true, max: 1, achvIcon: 'rogue_res_bladedance', desc: () => `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害${timesText(BLADE_STORM.mult)}` },
     pearRain: { school: 'sleevebow', name: '暴雨梨花', rare: true, max: 1, achvIcon: 'rogue_res_sleevebow', desc: () => '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' },
+    scarInherit: { school: 'bladedance', name: '承痕', rare: true, max: 1, desc: () => '旋風割倒的怪，牠的刀痕留給旋風裡刀痕最淺的那隻' },
+    bladeLoose: { school: 'bladedance', name: '脫手', rare: true, max: 1, desc: () => `每${secText(BLADE_LOOSE.every)}，旋風脫手飛去刀痕最深的怪身上轉，再飛回來` },
     knifeTrail: { school: 'venomschool', name: '毒鏢', rare: true, max: 1, desc: () => '飛刀飛過的地方也留下一道毒跡' },
     venomGu: { school: 'venomschool', name: '蠱母', rare: true, max: 1, desc: () => '刺殺目標中毒時變成蠱母，不停把毒傳給身邊的怪' },
     returnSickle: { school: 'kusarigama', name: '迴旋鐮', rare: true, max: 1, achvIcon: 'rogue_res_kusarigama', desc: () => '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' },
@@ -330,6 +354,20 @@ Object.assign(BLESSINGS, {
     // 落刃：刀痕疊得越深的那隻越會被砸，打首領時就是首領；落下來炸一圈，鑽在怪群裡一砸一片
     bladeDrop: { school: 'bladedance', name: '落刃', max: 6, per: BLADE_DROP.radiusPer, desc: () => bl('bladeDrop') ? '落刃炸開的範圍再大一圈' : `旋風每 ${BLADE_DROP.every} 秒甩一把刀上天，砸在刀痕最深的怪身上`,
         totalDesc: () => `旋風每 ${BLADE_DROP.every} 秒甩一把刀上天，砸在刀痕最深的怪身上` },
+    bladeCombo: { school: 'bladedance', name: '連舞', max: 6, steps: BLADE_COMBO.steps, desc: () => bl('bladeCombo') ? `最多再快 ${pct(stepUp('bladeCombo'))}` : `旋風一直割到怪就越轉越快，最多快 ${pct(BLADE_COMBO.steps[0])}`,
+        totalDesc: () => `旋風一直割到怪就越轉越快，最多快 ${pct(blessVal('bladeCombo'))}` },
+    bladeWeave: { school: 'bladedance', name: '穿梭', max: 6, per: BLADE_WEAVE.perStep, desc: () => bl('bladeWeave') ? '擦身那刀更痛' : '你走動時，擦身而過的怪各挨一刀',
+        totalDesc: () => '你走動時，擦身而過的怪各挨一刀' },
+    knifeScar: { school: 'bladedance', name: '刻痕', max: 6, steps: KNIFE_SCAR.steps, desc: () => bl('knifeScar') ? `多刻 ${stepUp('knifeScar')} 層` : `飛刀打中的怪也刻上 ${KNIFE_SCAR.steps[0]} 層刀痕`,
+        totalDesc: () => `飛刀打中的怪也刻上 ${blessVal('knifeScar')} 層刀痕` },
+    bladeBreach: { school: 'bladedance', name: '破陣', max: 6, steps: BLADE_BREACH.steps, desc: () => bl('bladeBreach') ? `多割 ${stepUp('bladeBreach')} 刀` : `怪一走進旋風，先多挨 ${BLADE_BREACH.steps[0]} 刀`,
+        totalDesc: () => `怪一走進旋風，先多挨 ${blessVal('bladeBreach')} 刀` },
+    bladeShard: { school: 'bladedance', name: '嵌刃', max: 6, per: BLADE_SHARD.perStep, desc: () => bl('bladeShard') ? '嵌刃割得更痛' : '刀痕疊滿的怪插滿刀片，割傷碰到牠的怪',
+        totalDesc: () => '刀痕疊滿的怪插滿刀片，割傷碰到牠的怪' },
+    bladeHalt: { school: 'bladedance', name: '頓刀', max: 6, steps: BLADE_HALT.steps, desc: () => bl('bladeHalt') ? `多刻 ${stepUp('bladeHalt')} 層` : `停下腳步那一刻，旋風裡的怪多 ${BLADE_HALT.steps[0]} 層刀痕`,
+        totalDesc: () => `停下腳步那一刻，旋風裡的怪多 ${blessVal('bladeHalt')} 層刀痕` },
+    bladePickup: { school: 'bladedance', name: '拾刃', max: 6, steps: BLADE_PICKUP.steps, desc: () => bl('bladePickup') ? `多割 ${stepUp('bladePickup')} 刀` : '刀痕疊滿的怪倒下時掉一把刀，撿起來旋風多割一刀',
+        totalDesc: () => `刀痕疊滿的怪倒下時掉一把刀，撿起來旋風多割 ${blessVal('bladePickup')} 刀` },
     bladeWave: { school: 'bladedance', name: '刀氣', max: 6, per: BLADE_WAVE.per, desc: () => bl('bladeWave') ? '刀氣更痛' : `旋風每割 ${BLADE_WAVE.every} 刀，往你走的方向劈出一道刀氣`,
         totalDesc: () => `旋風每割 ${BLADE_WAVE.every} 刀，往你走的方向劈出一道刀氣` },
     // ---- 袖箭：停一停、走一步（招式卡是袖箭） ----
@@ -457,6 +495,7 @@ const RELIC_SLIP_CHANNEL = 3;
 function newRogueState() {
     return { targets: [], markT: 0, knifeT: 0, slipT: 0, slipMax: 1, afterimages: [], lost: [], ambush: false, waveTargets: 0,
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [], chainFlingAt: -Infinity,
+        comboT: 0, comboIdle: 0, shardT: 0, haltCd: 0, wasMoving: false, halts: [], blades: [], loose: null, looseT: BLADE_LOOSE.every, inherits: [],
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
         hooks: [], hookTick: 0, sickles: [], tripped: [], snakeT: 0, snakes: [],
@@ -647,6 +686,7 @@ function knifeHit(m) {
         spawnFloatText(x, y - 20, '處決', '#FFE57F', 12, 0.8);
     }
     if (!m.isAlive) return;
+    if (bl('knifeScar')) addScar(m, blessVal('knifeScar'));
     if (bl('venomRicochet') && m.poisonStacks > 0) ricochet(m, blessVal('venomRicochet'));
     const stacks = bl('venomKnife');
     if (stacks > 0) {
@@ -1252,25 +1292,29 @@ const BLADE_CUT_FX = 6;
 function updateBlade(dt, p) {
     const r = rogueState();
     if (!schoolLearned('bladedance')) { r.bladeR = 0; r.echoes.length = 0; return; }
+    updateLoose(dt, p, r);
+    const h = whirlHost(p);
     let n = 0;
     const S = BLADE.sense;
-    monsterGrid.forEachInRadius(p.pos, S, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, p.pos) <= S * S) n++; });
+    monsterGrid.forEachInRadius(h.pos, S, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, h.pos) <= S * S) n++; });
     r.bladeN = n;
     r.bladeR += (bladeRadius(n) - r.bladeR) * Math.min(1, dt * BLADE_SPIN.ease);
-    r.bladeSpin += dt * (BLADE_SPIN.base + BLADE_SPIN.per * n);
+    const fast = 1 + comboBonus(r);
+    r.bladeSpin += dt * (BLADE_SPIN.base + BLADE_SPIN.per * n) * fast;
+    updateBladeExtras(dt, p, r);
     if (bl('wheelBlades')) r.wheelSpin += dt * WHEEL.spin;
     if (bl('bladeScreen')) {
         r.screenT -= dt;
         if (r.screenT <= 0) { r.screenT = 1; r.screenLeft = blessVal('bladeScreen'); }
     }
     for (let i = r.cuts.length - 1; i >= 0; i--) { r.cuts[i].life -= dt; if (r.cuts[i].life <= 0) r.cuts.splice(i, 1); }
-    if (bl('bladeEcho')) dropBladeEcho(p, r);
+    if (bl('bladeEcho') && !r.loose) dropBladeEcho(p, r);
     for (const o of r.echoes) { o.t -= dt; o.spin += dt * BLADE_SPIN.base; driftEcho(o, dt); }
     if (r.echoes.length) r.echoes = r.echoes.filter(o => o.t > 0);
     r.bladeT -= dt;
-    if (r.bladeT <= 0) { r.bladeT = BLADE.tick; bladeCut(p, r); echoCut(r); if (bl('wheelBlades')) wheelCut(p, r); }
-    if (bl('bladeFling')) { r.flingT -= dt; if (r.flingT <= 0) { r.flingT = BLADE_FLING.every; bladeFling(p, r); } }
-    if (bl('stormEye')) { r.eyeT -= dt; if (r.eyeT <= 0) { r.eyeT = STORM_EYE.every; stormEye(p, r); } }
+    if (r.bladeT <= 0) { r.bladeT = BLADE.tick / fast; bladeCut(h, r); echoCut(r); if (bl('wheelBlades')) wheelCut(p, r); }
+    if (bl('bladeFling')) { r.flingT -= dt; if (r.flingT <= 0) { r.flingT = BLADE_FLING.every; bladeFling(h, r); } }
+    if (bl('stormEye')) { r.eyeT -= dt; if (r.eyeT <= 0) { r.eyeT = STORM_EYE.every; stormEye(h, r); } }
     if (bl('bladeDrop') && r.bladeR > 0) { r.dropT -= dt; if (r.dropT <= 0) { r.dropT = BLADE_DROP.every; bladeDrop(p); } }
 }
 function bladeCut(p, r) {
@@ -1281,15 +1325,21 @@ function bladeCut(p, r) {
         const rr = R + m.radius;
         if (distanceSq(m.pos, p.pos) > rr * rr) return;
         hits++;
-        m.takeDamage(base * (1 + per * (m.scar || 0)) * hitMult(m));
+        const fresh = !(m.whirlSeen > worldTime - BLADE_BREACH.gap);
+        m.whirlSeen = worldTime;
+        const extra = fresh && bl('bladeBreach') ? blessVal('bladeBreach') : 0;
+        m.takeDamage(base * (1 + extra) * (1 + per * (m.scar || 0)) * hitMult(m));
+        if (extra)
+        if (extra && inView(m.pos)) gameState.visualEffects.push(new BreachEffect(m, extra));
         if (hits <= BLADE_CUT_FX && inView(m.pos)) r.cuts.push({ m, a: Math.random() * Math.PI, life: BLADE_CUT_LIFE });
-        if (!m.isAlive) { bladeKill(p); return; }
+        if (!m.isAlive) { bladeKill(p); whirlKilled(m, p, r, cap); return; }
         if (bl('venomWhirl')) addPoison(m, 1);
         if (!m.scarListed) { m.scarListed = true; m.scar = 0; r.scarred.push(m); }
         m.scarFade = BLADE.fade;
         if (m.scar < cap) m.scar++;
         else if (bl('thousandBlades') && !(m.thousandT > worldTime)) { m.thousandT = worldTime + THOUSAND.again; thousandBlades(m); }
     });
+    if (hits) { r.comboIdle = 0; }
     if (hits && bl('bladeWave')) {
         r.waveCuts = (r.waveCuts || 0) + hits;
         const n = Math.floor(r.waveCuts / BLADE_WAVE.every);
@@ -1338,6 +1388,200 @@ function echoCut(r) {
         if (inView(m.pos) && Math.random() < 0.3) r.cuts.push({ m, a: Math.random() * Math.PI, life: BLADE_CUT_LIFE });
     });
 }
+// ---------- 刀舞補的卡（規則在 BLADE_COMBO 那一段） ----------
+// 旋風現在在哪：平常在你身上；脫手時在飛出去的那個位置
+const looseHost = { pos: { x: 0, y: 0 } };
+function whirlHost(p) {
+    const L = rogueState().loose;
+    if (!L) return p;
+    looseHost.pos.x = L.x; looseHost.pos.y = L.y; looseHost.imageHeight = p.imageHeight; looseHost.imageWidth = p.imageWidth; looseHost.radius = p.radius;
+    return looseHost;
+}
+function comboBonus(r) { return bl('bladeCombo') ? Math.min(blessVal('bladeCombo'), r.comboT * BLADE_COMBO.rate) : 0; }
+function addScar(m, n) {
+    const r = rogueState();
+    if (!m.isAlive) return;
+    if (!m.scarListed) { m.scarListed = true; m.scar = 0; r.scarred.push(m); }
+    m.scarFade = BLADE.fade;
+    m.scar = Math.min(scarCap(), m.scar + n);
+}
+// 旋風割倒一隻：拾刃掉刀、承痕把刀痕傳下去
+function whirlKilled(m, p, r, cap) {
+    if (bl('bladePickup') && m.scar >= cap) r.blades.push({ x: m.pos.x, y: m.pos.y, t: worldTime, a: Math.random() * 0.6 - 0.3 });
+    if (bl('scarInherit') && m.scar > 0) {
+        const h = whirlHost(p), R = r.bladeR;
+        let best = null;
+        monsterGrid.forEachTouching(h.pos, R, o => {
+            if (o === m || !o.isAlive || o.stealthed || distanceSq(o.pos, h.pos) > (R + o.radius) ** 2) return;
+            if (!best || (o.scar || 0) < (best.scar || 0)) best = o;
+        });
+        if (best)
+        if (best) { addScar(best, m.scar); if (inView(best.pos)) r.inherits.push({ x: m.pos.x, y: m.pos.y, m: best, t: 0 }); }
+    }
+}
+function updateBladeExtras(dt, p, r) {
+    const fighting = !gameState.betweenWaves && p.isAlive;
+    // 連舞：一直割到怪就累積，斷了 idle 秒歸零
+    r.comboIdle += dt;
+    if (r.comboIdle > BLADE_COMBO.idle) r.comboT = 0;
+    else r.comboT += dt;
+    const mv = getMoveVector(), moving = Math.hypot(mv.x, mv.y) > 0.1;
+    // 穿梭：走動中擦身而過的怪
+    if (bl('bladeWeave') && fighting && moving) {
+        const dmg = bladeDamage() * weavePer(), R = p.radius + BLADE_WEAVE.reach, per = scarPer();
+        monsterGrid.forEachTouching(p.pos, R, m => {
+            if (!m.isAlive || m.stealthed || m.weaveCd > worldTime || distanceSq(m.pos, p.pos) > (R + m.radius) ** 2) return;
+            m.weaveCd = worldTime + BLADE_WEAVE.cd;
+            m.takeDamage(dmg * (1 + per * (m.scar || 0)) * hitMult(m));
+            if (inView(m.pos)) addWorldFx({ kind: 'slash', x: m.pos.x, y: m.pos.y - 6, a: Math.atan2(mv.y, mv.x), arc: Math.PI * 0.5, r: 18, width: 5, life: 0.22, color: '#ECEFF1' });
+        });
+    }
+    // 頓刀：走著走著停下來
+    if (r.haltCd > 0) r.haltCd -= dt;
+    if (bl('bladeHalt') && fighting && r.wasMoving && !moving && r.haltCd <= 0 && r.bladeR > 0 && !r.loose) {
+        r.haltCd = BLADE_HALT.cd;
+        const n = blessVal('bladeHalt'), R = r.bladeR;
+        monsterGrid.forEachTouching(p.pos, R, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, p.pos) <= (R + m.radius) ** 2) addScar(m, n); });
+        r.halts.push({ x: p.pos.x, y: p.pos.y, R, t: 0 });
+    }
+    r.wasMoving = moving;
+    for (const o of r.halts) o.t += dt;
+    if (r.halts.length) r.halts = r.halts.filter(o => o.t < BLADE_HALT.time);
+    // 嵌刃：刀痕疊滿的怪割碰到牠的怪
+    if (bl('bladeShard') && fighting && (r.shardT -= dt) <= 0) {
+        r.shardT = BLADE_SHARD.every;
+        const cap = scarCap(), dmg = bladeDamage() * shardPer();
+        for (const s of r.scarred) {
+            if (!s.isAlive || s.scar < cap) continue;
+            const R = s.radius + BLADE_SHARD.touch;
+            monsterGrid.forEachTouching(s.pos, R, o => {
+                if (o === s || !o.isAlive || distanceSq(o.pos, s.pos) > (R + o.radius) ** 2) return;
+                o.takeDamage(dmg * hitMult(o));
+                if (inView(o.pos) && Math.random() < 0.3) spawnParticles(o.pos.x, o.pos.y - 6, '#ECEFF1', 2, 60, 0.2, 2);
+            });
+        }
+    }
+    // 拾刃：走過去撿
+    if (r.blades.length) {
+        const RR = BLADE_PICKUP.reach * BLADE_PICKUP.reach;
+        for (let i = r.blades.length - 1; i >= 0; i--) {
+            const b = r.blades[i];
+            if (worldTime - b.t > BLADE_PICKUP.life) { r.blades.splice(i, 1); continue; }
+            if (!fighting || distanceSq(b, { x: p.pos.x, y: p.pos.y + 10 }) > RR) continue;
+            r.blades.splice(i, 1);
+            const h = whirlHost(p);
+            for (let k = 0; k < blessVal('bladePickup'); k++) bladeCut(h, r);
+            spawnParticles(b.x, b.y, '#ECEFF1', 8, 90, 0.3, 2);
+            Sfx.play('hit');
+        }
+    }
+    for (const o of r.inherits) o.t += dt;
+    if (r.inherits.length) r.inherits = r.inherits.filter(o => o.t < SCAR_INHERIT.time && o.m.isAlive);
+}
+// 脫手：飛出去、黏著轉、飛回來（out → spin → back），旋風的中心跟著走
+function updateLoose(dt, p, r) {
+    const B = BLADE_LOOSE;
+    if (!r.loose) {
+        if (!bl('bladeLoose') || gameState.betweenWaves || (r.looseT -= dt) > 0) return;
+        let best = null;
+        for (const m of r.scarred) if (m.isAlive && !m.stealthed && m.scar > 0 && distanceSq(m.pos, p.pos) <= B.reach * B.reach && (!best || m.scar > best.scar)) best = m;
+        if (!best) { r.looseT = B.retry; return; }
+        r.looseT = B.every;
+        r.loose = { m: best, t: 0, x: p.pos.x, y: p.pos.y, fx: p.pos.x, fy: p.pos.y };
+        return;
+    }
+    const L = r.loose;
+    L.t += dt;
+    if (L.m.isAlive) { L.tx = L.m.pos.x; L.ty = L.m.pos.y; }
+    else if (L.tx === undefined) { L.tx = L.x; L.ty = L.y; }
+    if (L.t < B.fly) { const k = L.t / B.fly; L.x = L.fx + (L.tx - L.fx) * k; L.y = L.fy + (L.ty - L.fy) * k; }
+    else if (L.t < B.fly + B.spin && L.m.isAlive) { L.x = L.tx; L.y = L.ty; L.bx = L.x; L.by = L.y; }
+    else {
+        if (L.backAt === undefined) { L.backAt = L.t; L.bx = L.x; L.by = L.y; }
+        const k = Math.min(1, (L.t - L.backAt) / B.fly);
+        L.x = L.bx + (p.pos.x - L.bx) * k; L.y = L.by + (p.pos.y - L.by) * k;
+        if (k >= 1) r.loose = null;
+    }
+}
+// 破陣：怪剛進旋風那一下，身上一個銀白的 X（多割幾刀就多幾道）
+class BreachEffect extends TimedEffect {
+    constructor(m, n) { super({ x: m.pos.x, y: m.pos.y - (m.imageHeight || 30) * 0.15 }, 0.3); this.n = Math.min(n, 4); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, L = 10 + k * 6;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (let i = 0; i < this.n + 1; i++) {
+            const a = Math.PI / 4 + i * Math.PI / (this.n + 1);
+            for (const [c, w] of [[SHAPE_OUTLINE, 5], ['#FFFFFF', 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 拾刃：插在地上的一把彎刀（刀尖朝下，刀柄纏布），一閃一閃提醒去撿
+const groundBladeSpr = spriteOnce(20 * 3, 30 * 3, g => {
+    g.scale(3, 3); g.translate(10, 4);
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.fillStyle = '#ECEFF1'; g.beginPath(); g.moveTo(-3, 8); g.quadraticCurveTo(-4, 18, 0, 25); g.quadraticCurveTo(3, 18, 3, 8); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-1.4, 10); g.quadraticCurveTo(-2, 17, 0, 22); g.stroke();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.fillStyle = '#FFCA28'; g.beginPath(); g.rect(-5, 6, 10, 2.4); g.fill(); g.stroke();
+    g.fillStyle = '#4E342E'; g.beginPath(); g.rect(-1.6, -1, 3.2, 7); g.fill(); g.stroke();
+    g.strokeStyle = '#A1887F'; g.lineWidth = 0.7; for (const y of [0.5, 2.5, 4.5]) { g.beginPath(); g.moveTo(-1.6, y); g.lineTo(1.6, y + 1); g.stroke(); }
+});
+// 嵌刃：刀痕疊滿的怪身上斜插三片小刀片
+const shardSpr = spriteOnce(24 * 3, 16 * 3, g => {
+    g.scale(3, 3); g.translate(12, 8);
+    for (const [x, a] of [[-6, -0.5], [0, 0.1], [6, 0.6]]) {
+        g.save(); g.translate(x, 0); g.rotate(a);
+        g.fillStyle = '#ECEFF1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-1.6, 3); g.lineTo(0, -6); g.lineTo(1.6, 3); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#5D4037'; g.beginPath(); g.rect(-1.8, 3, 3.6, 2.2); g.fill(); g.stroke();
+        g.restore();
+    }
+});
+function drawBladeGround(ctx, r) {
+    // 拾刃：地上插著的刀，下面一圈淡淡的白光
+    for (const b of r.blades) {
+        if (!inView(b)) continue;
+        const left = BLADE_PICKUP.life - (worldTime - b.t), blink = left < 1.5 ? 0.5 + 0.5 * Math.sin(worldTime * 20) : 1;
+        ctx.globalAlpha = 0.5 * blink;
+        ctx.drawImage(getGlowSprite('#ECEFF1'), b.x - 18, b.y - 4, 36, 20);
+        ctx.globalAlpha = blink;
+        ctx.drawImage(groundBladeSpr(), b.x - 10, b.y - 22, 20, 30);
+    }
+    ctx.globalAlpha = 1;
+}
+function drawBladeExtras(ctx, p, r) {
+    // 嵌刃：疊滿的怪背上插著刀片
+    if (bl('bladeShard')) {
+        const cap = scarCap();
+        for (const m of r.scarred) if (m.isAlive && m.scar >= cap && inView(m.pos)) ctx.drawImage(shardSpr(), m.pos.x - 12, m.pos.y - (m.imageHeight || 30) * 0.5 - 6, 24, 16);
+    }
+    // 頓刀：旋風往內一縮，一圈刀光收緊
+    for (const o of r.halts) {
+        const k = o.t / BLADE_HALT.time, R = o.R * (1 - 0.35 * k);
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineWidth = 5 * (1 - k) + 1.5;
+        ctx.strokeStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(o.x, o.y, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(o.x, o.y, R + 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+    // 承痕：一道銀白的刀痕光從倒下的那隻飛到接手的那隻身上
+    for (const o of r.inherits) {
+        const k = o.t / SCAR_INHERIT.time, x = o.x + (o.m.pos.x - o.x) * k, y = o.y + (o.m.pos.y - o.y) * k - 8;
+        ctx.save(); ctx.lineCap = 'round';
+        for (const [c, w] of [[SHAPE_OUTLINE, 5], ['#ECEFF1', 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(o.x, o.y - 8); ctx.lineTo(x, y); ctx.stroke(); }
+        ctx.drawImage(getGlowSprite('#FFFFFF'), x - 10, y - 10, 20, 20);
+        ctx.restore();
+    }
+    // 脫手：旋風離開時，你跟旋風之間一條淡淡的虛線（看得出它是你的、會回來）
+    if (r.loose) {
+        ctx.save();
+        ctx.globalAlpha = 0.5; ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.moveTo(p.pos.x, p.pos.y); ctx.lineTo(r.loose.x, r.loose.y); ctx.stroke();
+        ctx.restore();
+    }
+}
 // 飲刃：割倒一隻回一點血，一縷綠光飄回身上（回血用綠，我方不用紅）
 const DRINK_COLOR = '#A5D6A7';
 function bladeKill(p) {
@@ -1364,7 +1608,7 @@ function updateScars(dt) {
 // 刀幕：敵方子彈碰到旋風就被劈碎（這一秒還砍得動的話）
 function bladeBlock(b) {
     const r = rogueState(), p = gameState.player;
-    if (!bl('bladeScreen') || r.screenLeft <= 0 || !p || r.bladeR <= 0) return false;
+    if (!bl('bladeScreen') || r.screenLeft <= 0 || !p || r.bladeR <= 0 || r.loose) return false;
     if (distanceSq(b.pos, p.pos) > r.bladeR * r.bladeR) return false;
     r.screenLeft--;
     addWorldFx({ kind: 'slash', x: b.pos.x, y: b.pos.y, a: Math.atan2(b.dir.y, b.dir.x) + Math.PI / 2, arc: Math.PI * 0.7, r: 12, width: 5, life: 0.22, color: '#ECEFF1' });
@@ -1373,7 +1617,7 @@ function bladeBlock(b) {
 // 刀幕格開近身的一擊：刀光在主角跟那隻怪中間「鏘」一下，白色火花
 function bladeParry(p, src) {
     const r = rogueState();
-    if (!bl('bladeScreen') || r.screenLeft <= 0 || r.bladeR <= 0 || !src || !src.pos) return false;
+    if (!bl('bladeScreen') || r.screenLeft <= 0 || r.bladeR <= 0 || r.loose || !src || !src.pos) return false;
     const reach = r.bladeR + (src.radius || 0);
     if (distanceSq(src.pos, p.pos) > reach * reach) return false;
     r.screenLeft--;
@@ -2302,7 +2546,8 @@ function drawRogueGround(ctx) {
     drawVenomPools(ctx);
     if (r.boxes.length) drawBoxes(ctx, r);
     if (p && r.shadeAt) drawShade(ctx, p, r);
-    if (p && r.bladeR > 0) drawWhirlGround(ctx, p, r);
+    if (p && r.bladeR > 0) drawWhirlGround(ctx, whirlHost(p), r);
+    if (p) drawBladeGround(ctx, r);
 }
 // 殘影：刺客的身影留在原地，腳下一圈紫光、身上往上飄紫煙，慢慢淡掉（追丟的怪在砍它）
 function drawAfterimage(ctx, a) {
@@ -2558,7 +2803,8 @@ function drawRogueWorld(ctx) {
     for (const l of r.lost) if (inView(l.m.pos)) drawLostMark(ctx, l.m);
     if (p) {
         if (r.hooks.length) drawHooks(ctx, p, r);
-        if (r.bladeR > 0) drawWhirl(ctx, p, r);
+        if (r.bladeR > 0) drawWhirl(ctx, whirlHost(p), r);
+        drawBladeExtras(ctx, p, r);
         if (r.bladeR > 0 && bl('wheelBlades')) drawWheels(ctx, p, r);
     }
     if (r.centis.length) drawCentipedes(ctx, r);
