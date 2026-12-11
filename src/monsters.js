@@ -352,7 +352,10 @@ export class Monster extends GameObject {
         // 打在怪身上的傷害都是我方造成的：局外的「全軍傷害」與骨盾衛兵的盾陣都在這裡統一算，主角、召喚物、大招、反傷都算
         const cut = shieldWallCut(this);
         if (cut > 0 && gameState.particles.length < particleCap()) spawnParticles(this.pos.x, this.pos.y, SHIELD_WALL_SPARK, 2, 50, 0.2, 2);
-        this.currentHealth -= this.dealtDamage(amount, cut);
+        const dealt = this.dealtDamage(amount, cut);
+        this.currentHealth -= dealt;
+        // 冥鎖（亡靈法師）：鎖在一起的怪分著痛 —— 鎖鏈物件自己知道怎麼分，這裡只轉交
+        if (this.shackle) this.shackle.pass(this, dealt);
         this.currentHealth = Math.max(0, Math.round(this.currentHealth));
         this.hitFlash = CONFIG.visuals.hitFlashDuration;
         Sfx.play('hit');

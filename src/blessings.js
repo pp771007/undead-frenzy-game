@@ -185,6 +185,29 @@ export const WRAITH_MANTLE = { r: 50, per: 10, tick: 1, slow: 0.4 };
 export function wraithMantleRadius() { return WRAITH_MANTLE.r + WRAITH_MANTLE.per * Math.max(0, bl('wraithMantle') - 1); }
 // 驚魂：怪剛走進光環（上一跳不在任何光環裡）時嚇一跳，挨 steps 下（每下 share）
 export const WRAITH_STARTLE = { steps: [1, 2, 3, 4, 5, 6], share: 0.3, gone: 1.2 };
+// ---- 法師派（主角自己）補到 14 種：傷害照魂彈（mageBoltDamage）或新星（getNovaDamage）的倍數 ----
+// 餘震：新星炸完 delay 秒，從同一個地方再滾出一圈 reach 倍（每張大 per）的餘震，挨新星的 share
+export const NOVA_ECHO = { delay: 0.4, reach: 1.3, per: 0.15, share: 0.6 };
+export function novaEchoReach() { return NOVA_ECHO.reach + NOVA_ECHO.per * Math.max(0, bl('novaEcho') - 1); }
+// 死亡宣告：每 every 秒宣告你身邊 reach 內血最多的怪，time 秒後咬牠一口（魂彈的 mult 倍，每張多 per）
+export const DOOM_MARK = { every: 8, reach: 220, time: 3, mult: 6, per: 2, size: 22 };
+export function doomMult() { return DOOM_MARK.mult + DOOM_MARK.per * Math.max(0, bl('doomMark') - 1); }
+// 魂珠：魂彈每打中 every 發，被打的怪掉一顆魂珠（留 life 秒）；你走過去撿到，往四周射 steps 顆魂彈
+export const SOUL_MOTE = { every: 12, life: 8, pick: 24, steps: [3, 4, 5, 6, 7, 8], size: 20 };
+// 落棺：每 every 秒，天上砸下 steps 口棺材到你身邊 reach 內的怪頭上，落地壓扁半徑 r 的怪（魂彈的 share 倍）
+export const COFFIN_DROP = { every: 6, reach: 200, steps: [2, 3, 4, 5, 6, 7], fall: 0.5, r: 30, share: 1.5, size: 34 };
+// 冥鎖：每 every 秒用鎖鏈鎖住你身邊 reach 內最近的 n 隻怪 time 秒（每張久 per），鎖上那下挨魂彈的 bind 倍；鎖著時一隻挨打，其他幾隻挨 share
+export const SHACKLE = { every: 6, n: 3, reach: 160, time: 2, per: 0.5, bind: 1, share: 0.3 };
+export function shackleTime() { return SHACKLE.time + SHACKLE.per * Math.max(0, bl('soulShackle') - 1); }
+// 骨潮：每 every 秒往你身邊怪最擠的方向湧出一道扇形（arc 弧度）的骨潮，湧到 reach（每張遠 per）；碰到的怪挨魂彈的 share、被往外推 push
+export const BONE_SURGE = { every: 7, reach: 140, per: 20, speed: 300, arc: 1.4, band: 16, share: 1.5, push: 40 };
+export function boneSurgeReach() { return BONE_SURGE.reach + BONE_SURGE.per * Math.max(0, bl('boneSurge') - 1); }
+// 冥紙：每 every 秒從你身上往四周灑出 steps 張燒著的冥紙，飄 life 秒；碰到的怪各挨魂彈的 share（每張紙每隻怪一次）
+export const JOSS_PAPER = { every: 6, steps: [4, 5, 6, 7, 8, 9], life: 2.2, speed: 75, r: 12, share: 0.8, size: 18 };
+// 骨蛇（稀有）：每 every 秒你身邊鑽出一條骨蛇 life 秒，往怪最擠的地方鑽；每 tick 秒蛇頭和身體碰到的怪挨魂彈的 share
+export const BONE_SERPENT = { every: 12, life: 4, speed: 160, turn: 3.2, segs: 12, gap: 8, tick: 0.5, r: 13, share: 1.2, size: 22 };
+// 死神降臨（稀有）：每 every 秒死神在你身邊現身 life 秒，每 swing 秒朝最近的怪揮一鐮（半徑 reach、arc 弧度），挨魂彈的 share
+export const REAPER = { every: 15, life: 4, swing: 0.8, sweep: 0.25, reach: 80, arc: 2.4, share: 2.5, size: 60 };
 // 鬼門（稀有）：每 every 秒在你身邊 reach 內怪最擠的地方開一道鬼門 life 秒，每 rate 秒衝出一隻小鬼魂撞最近的怪（同分魂的鬼魂）
 export const WRAITH_GATE = { every: 10, life: 3, rate: 0.3, reach: 240 };
 // 百鬼夜行（稀有）：每 every 秒全部怨靈一起衝向你身邊 reach 內怪最擠的地方（time 秒衝到），一到就跳一次光環
@@ -277,6 +300,20 @@ export const BLESSINGS = {
         totalDesc: () => '你身邊也罩一圈怨靈光環' },
     wraithStartle: { school: 'wraith', name: '驚魂', max: 6, steps: WRAITH_STARTLE.steps, desc: () => bl('wraithStartle') ? `多嚇 ${stepUp('wraithStartle')} 下` : `怪剛走進光環時嚇一跳，挨 ${WRAITH_STARTLE.steps[0]} 下`,
         totalDesc: () => `怪剛走進光環時嚇一跳，挨 ${blessVal('wraithStartle')} 下` },
+    novaEcho: { school: 'mage', name: '餘震', max: 6, per: NOVA_ECHO.per, desc: () => bl('novaEcho') ? '震得更遠' : '新星炸完，再滾出一圈更大的餘震',
+        totalDesc: () => '新星炸完，再滾出一圈更大的餘震' },
+    doomMark: { school: 'mage', name: '死亡宣告', max: 6, per: DOOM_MARK.per, desc: () => bl('doomMark') ? '咬得更痛' : `每${secText(DOOM_MARK.every)}宣告身邊最硬的怪，${secText(DOOM_MARK.time).trim()}後咬牠一大口`,
+        totalDesc: () => `每${secText(DOOM_MARK.every)}宣告身邊最硬的怪，${secText(DOOM_MARK.time).trim()}後咬牠一大口` },
+    soulMote: { school: 'mage', name: '魂珠', max: 6, steps: SOUL_MOTE.steps, desc: () => bl('soulMote') ? `多射 ${stepUp('soulMote')} 顆` : `魂彈每中 ${SOUL_MOTE.every} 發掉魂珠，撿到就往四周射 ${SOUL_MOTE.steps[0]} 顆`,
+        totalDesc: () => `魂彈每中 ${SOUL_MOTE.every} 發掉魂珠，撿到就往四周射 ${blessVal('soulMote')} 顆` },
+    coffinDrop: { school: 'mage', name: '落棺', max: 6, steps: COFFIN_DROP.steps, desc: () => bl('coffinDrop') ? `多砸 ${stepUp('coffinDrop')} 口` : `每${secText(COFFIN_DROP.every)}天上砸下 ${COFFIN_DROP.steps[0]} 口棺材，壓扁身邊的怪`,
+        totalDesc: () => `每${secText(COFFIN_DROP.every)}天上砸下 ${blessVal('coffinDrop')} 口棺材，壓扁身邊的怪` },
+    soulShackle: { school: 'mage', name: '冥鎖', max: 6, per: SHACKLE.per, desc: () => bl('soulShackle') ? '鎖得更久' : `每${secText(SHACKLE.every)}鎖住身邊 ${SHACKLE.n} 隻怪${secText(SHACKLE.time)}，打一隻其他的也痛`,
+        totalDesc: () => `每${secText(SHACKLE.every)}鎖住身邊 ${SHACKLE.n} 隻怪${secText(shackleTime())}，打一隻其他的也痛` },
+    boneSurge: { school: 'mage', name: '骨潮', max: 6, per: BONE_SURGE.per, desc: () => bl('boneSurge') ? '湧得更遠' : `每${secText(BONE_SURGE.every)}往怪多的那邊湧出骨潮，撞開路上的怪`,
+        totalDesc: () => `每${secText(BONE_SURGE.every)}往怪多的那邊湧出骨潮，撞開路上的怪` },
+    jossPaper: { school: 'mage', name: '冥紙', max: 6, steps: JOSS_PAPER.steps, desc: () => bl('jossPaper') ? `多灑 ${stepUp('jossPaper')} 張` : `每${secText(JOSS_PAPER.every)}灑出 ${JOSS_PAPER.steps[0]} 張冥紙，飄過的怪被燒傷`,
+        totalDesc: () => `每${secText(JOSS_PAPER.every)}灑出 ${blessVal('jossPaper')} 張冥紙，飄過的怪被燒傷` },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
     splitGaze: { school: 'eye', name: '分裂凝視', max: 5, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
     // 寄生眼：眼魔打到的怪變成替你開火的砲台，怪越密射得越多
@@ -432,6 +469,8 @@ export const SCHOOLS = {
 };
 // 稀有祝福（只從寶棺出）；achvIcon：卡上的圖借那張稀有在成就裡的圖
 Object.assign(BLESSINGS, {
+    boneSerpent: { school: 'mage', name: '骨蛇', rare: true, max: 1, desc: () => `每${secText(BONE_SERPENT.every)}地下鑽出骨蛇，在怪群裡穿梭咬人` },
+    reaperDescend: { school: 'mage', name: '死神降臨', rare: true, max: 1, desc: () => `每${secText(REAPER.every)}死神現身${secText(REAPER.life)}，揮鐮收割你身邊的怪` },
     wraithGate: { school: 'wraith', name: '鬼門', rare: true, max: 1, desc: () => `每${secText(WRAITH_GATE.every)}在怪最擠的地方開鬼門，衝出一群小鬼魂` },
     wraithParade: { school: 'wraith', name: '百鬼夜行', rare: true, max: 1, desc: () => `每${secText(WRAITH_PARADE.every)}怨靈一起衝進怪最擠的地方` },
     behead: { school: 'skel', name: '斬首', rare: true, max: 1, achvIcon: 'res_skel', desc: () => `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒` },
@@ -537,7 +576,7 @@ export const SCHOOL_KINDS = 14, SCHOOL_SLOTS = 84;
 // 每派稀有 3 張：1 張的時候寶棺開出的稀有每局都是同一張
 export const SCHOOL_RARES = 3;
 // 還沒補到 14 種、3 張稀有的職業（補完一個拿掉一個，全部補完連這個清單一起拿掉）
-const POOL_PENDING = ['necro', 'warrior', 'druid', 'vampire', 'rogue', 'monk'];
+const POOL_PENDING = ['warrior', 'druid', 'vampire', 'rogue', 'monk'];
 // 每個流派的傳說張數（雙流派、全軍、經驗另計），全職業一樣。一局打四隻首領、每隻 3～4 選 1，傳說決定這局走向（docs/core-design.md 第 16 條）：
 // 照首領的抽法模擬，一個職業能抽的傳說 8 張時兩局拿到的 4 張重疊約 31%，16 張時約 16%。所以一派 4 張、一個職業 16 張。
 export const SCHOOL_LEGENDS = 4;
