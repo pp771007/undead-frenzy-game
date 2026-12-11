@@ -287,6 +287,29 @@ const SCAR_INHERIT = { time: 0.25 };
 const BLADE_LOOSE = { every: 6, reach: 320, fly: 0.35, spin: 2, retry: 1 };
 // 機關匣（袖箭）：邁步齊射時原地留下一個機關匣（life 秒，arm 秒後才會觸發），怪走進 trigger 內就炸開，
 // 往四面八方射出一整圈袖箭，支數＝那一輪齊射的支數。怪是追著你來的：你剛剛站的地方就是牠們等一下會經過的地方
+// ---- 袖箭補到 14 種 ----
+// 撿箭：被打中掉的那支留在地上 life 秒，走過去撿起來，手腕裝回 steps 支（不超過上限）
+const SLEEVE_RECOVER = { life: 5, reach: 30, steps: [1, 2, 3, 4, 5, 6] };
+// 退射：邁步的方向背對射擊方向（往後退著射，夾角 back 以上）時，這輪多射 steps 支
+const SLEEVE_RETREAT = { back: 0.3, steps: [2, 3, 4, 5, 6, 7] };
+// 攢心：同一輪齊射接連打中同一隻，第 2 支起每支多 steps（打單獨一隻首領時整把扇子都落在牠身上）。
+// 試過「撞擊」（被推開的怪撞到別隻，兩隻都受傷）沒留：首領不吃推、身邊沒別隻時撞不起來，打單獨一隻首領是空卡（第 16 條）
+const SLEEVE_FOCUS = { steps: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7] };
+// 殘箭：脫身時，殘影朝最近的怪射一輪 steps 支袖箭
+const SLEEVE_GHOST = { steps: [3, 4, 5, 6, 7, 8], spread: 12 };
+// 滿弦：裝滿之後還站著，每 every 秒自己朝最近的怪射 steps 支（不用掉手腕上的）
+const SLEEVE_OVERFLOW = { every: 0.5, steps: [1, 2, 3, 4, 5, 6] };
+// 破空：齊射的袖箭飛得越遠越痛，飛到射程盡頭多 steps
+const SLEEVE_FAR = { steps: [0.5, 0.75, 1, 1.25, 1.5, 1.75], glowFrom: 0.4 };
+// 絆索：每輪齊射最外側兩支之間拉一條細索，跟著箭一起飛，碰到的怪各挨袖箭一支的 per 倍（每張多 perStep）。
+// 箭停下了（打中怪或飛到盡頭），索就綁在那一點，整條索撐到 life 秒：箭飛的那段割得到的大多已經被箭射中，
+// 索要靠「留在地上、怪走過去」才有份量（只在箭飛行時才有索：30 秒 17 輪只割到 6 隻）
+const SLEEVE_WIRE = { per: 1, perStep: 0.5, life: 1.5 };
+function wirePer() { return SLEEVE_WIRE.per + SLEEVE_WIRE.perStep * Math.max(0, bl('sleeveWire') - 1); }
+// 行裝（稀有）：走路時也會裝箭，慢 slow 倍，一裝好就朝最近的怪射出去
+const SLEEVE_WALK = { slow: 3 };
+// 千鈞（稀有）：整輪袖箭合成一支巨箭：傷害是支數 × 一支，穿透全部、越多支越粗（hitR 每支加 grow）
+const SLEEVE_MERGE = { hitR: 14, grow: 1.2, drawGrow: 0.07 };
 const DART_BOX = { life: 8, arm: 0.3, trigger: 46, size: 24, burst: 0.4 };
 // 刺王箭（袖箭）：每輪齊射（連發那幾輪不算）多射一支金箭，不管多遠都直取刺殺目標（路上的怪不擋、每秒最多轉 turn 弧度），
 // 傷害是袖箭一支的 share 倍 × 那一輪的支數：袖箭越多支，這一箭越重。沒有目標就不射
@@ -304,6 +327,8 @@ Object.assign(BLESSINGS, {
     corrode: { school: 'venomschool', name: '腐蝕', rare: true, max: 1, achvIcon: 'rogue_res_venomschool', desc: () => `站在毒跡上的怪被腐蝕：受到你的傷害多 ${pct(CORRODE_TAKEN - 1)}` },
     bladeTempest: { school: 'bladedance', name: '刀暴', rare: true, max: 1, achvIcon: 'rogue_res_bladedance', desc: () => `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害${timesText(BLADE_STORM.mult)}` },
     pearRain: { school: 'sleevebow', name: '暴雨梨花', rare: true, max: 1, achvIcon: 'rogue_res_sleevebow', desc: () => '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' },
+    sleeveWalkLoad: { school: 'sleevebow', name: '行裝', rare: true, max: 1, desc: () => '走路時也會慢慢裝箭，一裝好就射出去' },
+    sleeveMerge: { school: 'sleevebow', name: '千鈞', rare: true, max: 1, desc: () => '整輪袖箭合成一支貫穿的巨箭，支數越多越粗越痛' },
     scarInherit: { school: 'bladedance', name: '承痕', rare: true, max: 1, desc: () => '旋風割倒的怪，牠的刀痕留給旋風裡刀痕最淺的那隻' },
     bladeLoose: { school: 'bladedance', name: '脫手', rare: true, max: 1, desc: () => `每${secText(BLADE_LOOSE.every)}，旋風脫手飛去刀痕最深的怪身上轉，再飛回來` },
     knifeTrail: { school: 'venomschool', name: '毒鏢', rare: true, max: 1, desc: () => '飛刀飛過的地方也留下一道毒跡' },
@@ -384,6 +409,20 @@ Object.assign(BLESSINGS, {
     // 倒鉤：射中之後還在痛 —— 被齊射推開的那一下、追過來的每一步都在撕，首領身上插越多支撕越兇
     barbDart: { school: 'sleevebow', name: '倒鉤', max: 6, per: BARB.per, desc: b => bl('barbDart') ? `倒鉤多留${secText(b.per)}` : '袖箭射中的怪留下倒鉤，牠一走動就被撕傷',
         totalDesc: () => `袖箭射中的怪留下倒鉤${secText(barbTime())}，牠一走動就被撕傷` },
+    sleeveRecover: { school: 'sleevebow', name: '撿箭', max: 6, steps: SLEEVE_RECOVER.steps, desc: () => bl('sleeveRecover') ? `撿一次多裝 ${stepUp('sleeveRecover')} 支` : '被打掉的袖箭留在地上，撿回來直接裝上',
+        totalDesc: () => `被打掉的袖箭留在地上，撿回來裝 ${blessVal('sleeveRecover')} 支` },
+    sleeveRetreat: { school: 'sleevebow', name: '退射', max: 6, steps: SLEEVE_RETREAT.steps, desc: () => bl('sleeveRetreat') ? `多射 ${stepUp('sleeveRetreat')} 支` : `往後退著邁步時，這輪多射 ${SLEEVE_RETREAT.steps[0]} 支`,
+        totalDesc: () => `往後退著邁步時，這輪多射 ${blessVal('sleeveRetreat')} 支` },
+    sleeveFocus: { school: 'sleevebow', name: '攢心', max: 6, steps: SLEEVE_FOCUS.steps, desc: () => bl('sleeveFocus') ? `再痛 ${pct(stepUp('sleeveFocus'))}` : `同一輪齊射接連打中同一隻，第二支起每支多 ${pct(SLEEVE_FOCUS.steps[0])}`,
+        totalDesc: () => `同一輪齊射接連打中同一隻，第二支起每支多 ${pct(blessVal('sleeveFocus'))}` },
+    sleeveGhost: { school: 'sleevebow', name: '殘箭', max: 6, steps: SLEEVE_GHOST.steps, desc: () => bl('sleeveGhost') ? `多射 ${stepUp('sleeveGhost')} 支` : `脫身時，殘影也射出 ${SLEEVE_GHOST.steps[0]} 支袖箭`,
+        totalDesc: () => `脫身時，殘影也射出 ${blessVal('sleeveGhost')} 支袖箭` },
+    sleeveOverflow: { school: 'sleevebow', name: '滿弦', max: 6, steps: SLEEVE_OVERFLOW.steps, desc: () => bl('sleeveOverflow') ? `多射 ${stepUp('sleeveOverflow')} 支` : '裝滿之後還站著，袖箭會自己一支支射出去',
+        totalDesc: () => `裝滿之後還站著，每${secText(SLEEVE_OVERFLOW.every)}自己射出 ${blessVal('sleeveOverflow')} 支` },
+    sleeveFar: { school: 'sleevebow', name: '破空', max: 6, steps: SLEEVE_FAR.steps, desc: () => bl('sleeveFar') ? `盡頭再痛 ${pct(stepUp('sleeveFar'))}` : `袖箭飛得越遠越痛，飛到盡頭多 ${pct(SLEEVE_FAR.steps[0])}`,
+        totalDesc: () => `袖箭飛得越遠越痛，飛到盡頭多 ${pct(blessVal('sleeveFar'))}` },
+    sleeveWire: { school: 'sleevebow', name: '絆索', max: 6, per: SLEEVE_WIRE.perStep, desc: () => bl('sleeveWire') ? '絆索割得更痛' : '齊射最外側兩支之間拉一條細索，割過路的怪',
+        totalDesc: () => '齊射最外側兩支之間拉一條細索，割過路的怪' },
     returnDart: { school: 'sleevebow', name: '迴箭', max: 6, per: RETURN_DART.per, desc: b => bl('returnDart') ? `多 ${b.per} 支折返` : `每輪齊射有 ${b.per} 支袖箭折返，回程再打一次`,
         totalDesc: () => `每輪齊射有 ${blessVal('returnDart')} 支袖箭折返` },
     // ---- 鎖鐮：勾住大怪拉開距離（招式卡是鎖鐮） ----
@@ -495,6 +534,7 @@ const RELIC_SLIP_CHANNEL = 3;
 function newRogueState() {
     return { targets: [], markT: 0, knifeT: 0, slipT: 0, slipMax: 1, afterimages: [], lost: [], ambush: false, waveTargets: 0,
         poisoned: [], poisonT: 0, trail: [], trailDist: 0, lastPos: null, cageCd: 0, trailTick: 0, pools: [], chainFlingAt: -Infinity,
+        groundDarts: [], wires: [], overT: 0, walkT: 0,
         comboT: 0, comboIdle: 0, shardT: 0, haltCd: 0, wasMoving: false, halts: [], blades: [], loose: null, looseT: BLADE_LOOSE.every, inherits: [],
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
@@ -531,6 +571,7 @@ function slipAway(dur) {
     r.afterimages.push(img);
     loseChasers(dur, img);
     if (bl('venomMolt')) venomMolt(img);
+    if (bl('sleeveGhost')) aimedDarts(img.pos, blessVal('sleeveGhost'), SLEEVE_GHOST.spread);
     r.ambush = true;
     spawnParticles(p.pos.x, p.pos.y, '#7E57C2', 22, 110, 0.6, 4);
     spawnParticles(p.pos.x, p.pos.y, '#B0BEC5', 10, 60, 0.8, 5);
@@ -1663,16 +1704,24 @@ function updateSleeve(dt, p) {
     const r = rogueState();
     for (let i = r.dropped.length - 1; i >= 0; i--) { r.dropped[i].life -= dt; if (r.dropped[i].life <= 0) r.dropped.splice(i, 1); }
     if (!schoolLearned('sleevebow')) { r.loaded = 0; return; }
+    updateSleeveExtras(dt, p, r);
     const mv = getMoveVector(), moving = Math.hypot(mv.x, mv.y) > 0.1;
+    const cap = sleeveCap(), every = SLEEVE.fill / cap / (1 + blessVal('sleeveQuick'));
     if (moving) {
         if (r.loaded > 0) fireVolley(p, mv, r);
-        r.stillT = 0; r.loadT = 0;
+        r.stillT = 0; r.loadT = 0; r.overT = 0;
+        // 行裝：走著也裝，慢幾倍，裝好一支就射
+        if (bl('sleeveWalkLoad') && !gameState.betweenWaves && (r.walkT += dt) >= every * SLEEVE_WALK.slow) { r.walkT = 0; aimedDarts(p.pos, 1, 0); }
         return;
     }
     r.stillT += dt;
     if (r.stillT < SLEEVE.still || gameState.betweenWaves) return;
-    const cap = sleeveCap(), every = SLEEVE.fill / cap / (1 + blessVal('sleeveQuick'));
-    if (r.loaded >= cap) { r.loadT = 0; return; }
+    if (r.loaded >= cap) {
+        r.loadT = 0;
+        // 滿弦：裝滿還站著，自己往外射
+        if (bl('sleeveOverflow') && (r.overT += dt) >= SLEEVE_OVERFLOW.every) { r.overT = 0; aimedDarts(p.pos, blessVal('sleeveOverflow'), 6); }
+        return;
+    }
     r.loadT += dt;
     while (r.loadT >= every && r.loaded < cap) {
         r.loadT -= every;
@@ -1687,8 +1736,19 @@ const SLEEVE_COLOR = '#80DEEA';
 // 那一圈是扇形支數的 RAIN_RING_SHARE：一樣多支時配上追魂（袖箭轉彎追怪）一圈全部打中＝傷害翻倍，局外不點 12 局通關 2 局
 const RAIN_RING_SHARE = 0.75;
 function fireVolley(p, mv, r) {
-    const n = r.loaded, ring = bl('pearRain') && n >= sleeveCap();
+    let n = r.loaded;
+    const ring = bl('pearRain') && n >= sleeveCap();
     r.loaded = 0;
+    if (bl('sleeveRetreat')) {
+        const m = monsterGrid.nearest(p.pos, SLEEVE.range);
+        if (m && m.isAlive) {
+            const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1, ml = Math.hypot(mv.x, mv.y) || 1;
+            if ((dx * mv.x + dy * mv.y) / (d * ml) < -SLEEVE_RETREAT.back) {
+                n += blessVal('sleeveRetreat');
+                spawnFloatText(p.pos.x, p.pos.y - 40, '退射', SLEEVE_COLOR, 12, 0.7, 'sleeveRetreat');
+            }
+        }
+    }
     shootVolley(p, mv, r, n, ring);
     if (bl('dartBox')) placeDartBox(p, r, n);
     if (bl('regicide')) regicideDart(p, r, n);
@@ -1704,7 +1764,12 @@ function shootVolley(p, mv, r, n, ring) {
     const dmg = dartDamage(), pierce = SLEEVE.pierce + blessVal('sleevePierce'), homing = bl('homingDarts') > 0;
     const mid = bl('sleevePowder') ? Math.floor((n - 1) / 2) : -1;
     const back = blessVal('returnDart'), lo = Math.floor((n - back) / 2);
-    for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, i === mid ? 'powderDart' : 'sleeveDart', dartHit, { homing, powder: i === mid, back: i >= lo && i < lo + back });
+    if (bl('sleeveMerge')) flyBlade(p.pos.x, p.pos.y - 6, a0, SLEEVE.speed, SLEEVE.range, dmg * n, Infinity, 'sleeveBolt', dartHit, { homing, powder: mid >= 0, far: true, hitR: SLEEVE_MERGE.hitR + SLEEVE_MERGE.grow * n, bolt: n });
+    else {
+        const first = r.flyBlades.length, vol = new Map();
+        for (let i = 0; i < n; i++) flyBlade(p.pos.x, p.pos.y - 6, start + i * step, SLEEVE.speed, SLEEVE.range, dmg, pierce, i === mid ? 'powderDart' : 'sleeveDart', dartHit, { homing, powder: i === mid, back: i >= lo && i < lo + back, far: true, vol });
+        if (bl('sleeveWire') && n >= 2) r.wires.push({ a: r.flyBlades[first], b: r.flyBlades[first + n - 1], hit: new Set(), dmg: dmg * wirePer(), t: worldTime });
+    }
     const nRing = ring ? Math.ceil(n * RAIN_RING_SHARE) : 0;
     for (let i = 0; i < nRing; i++) flyBlade(p.pos.x, p.pos.y - 6, a0 + (i + 0.5) * Math.PI * 2 / nRing, SLEEVE.speed, SLEEVE.range, dmg, pierce, 'sleeveDart', dartHit, { homing });
     gameState.visualEffects.push(new VolleyFlashEffect({ x: p.pos.x, y: p.pos.y - 6 }, a0, ring ? Math.PI : Math.max(total / 2, 0.2)));
@@ -1713,7 +1778,7 @@ function shootVolley(p, mv, r, n, ring) {
 }
 function dartHit(m, k) {
     const r = rogueState();
-    m.takeDamage(k.dmg * hitMult(m));
+    m.takeDamage(k.dmg * hitMult(m) * (k.far && bl('sleeveFar') ? 1 + blessVal('sleeveFar') * Math.max(0, 1 - k.left / SLEEVE.range) : 1) * focusMult(m, k));
     spawnParticles(m.pos.x, m.pos.y, SLEEVE_COLOR, 3, 60, 0.25, 2);
     if (bl('barbDart') && m.isAlive) hookBarb(r, m);
     // 火藥箭只炸一次：穿透過去打到的第二隻不再炸，也換回普通袖箭的樣子
@@ -1842,13 +1907,121 @@ function returnDart(k) {
     if (inView(k)) spawnParticles(k.x, k.y, SLEEVE_COLOR, 4, 50, 0.25, 2);
     introduceOnce('returnDart', '迴箭', '袖箭飛到盡頭折返，回程再打一次', SLEEVE_COLOR, 'returnDart');
 }
+// ---------- 袖箭補的卡（規則在 SLEEVE_RECOVER 那一段） ----------
+// 從 at 朝射程內最近的怪射 n 支（錯開 spread 度）；沒有怪就不射
+function aimedDarts(at, n, spread) {
+    const m = monsterGrid.nearest(at, SLEEVE.range);
+    if (!m || !m.isAlive) return;
+    const a0 = Math.atan2(m.pos.y - at.y, m.pos.x - at.x), step = spread * Math.PI / 180, pierce = SLEEVE.pierce + blessVal('sleevePierce'), homing = bl('homingDarts') > 0;
+    for (let i = 0; i < n; i++) flyBlade(at.x, at.y - 6, a0 + (i - (n - 1) / 2) * step, SLEEVE.speed, SLEEVE.range, dartDamage(), pierce, 'sleeveDart', dartHit, { homing, far: true });
+    if (inView(at)) gameState.visualEffects.push(new VolleyFlashEffect({ x: at.x, y: at.y - 6 }, a0, Math.max(0.15, (n - 1) * step / 2)));
+}
+function distToSeg(px, py, a, b) {
+    const vx = b.x - a.x, vy = b.y - a.y, L = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - a.x) * vx + (py - a.y) * vy) / L));
+    return Math.hypot(px - a.x - vx * t, py - a.y - vy * t);
+}
+function updateSleeveExtras(dt, p, r) {
+    // 撿箭
+    if (r.groundDarts.length) {
+        const RR = SLEEVE_RECOVER.reach ** 2, cap = sleeveCap();
+        for (let i = r.groundDarts.length - 1; i >= 0; i--) {
+            const g = r.groundDarts[i];
+            if (worldTime - g.t > SLEEVE_RECOVER.life) { r.groundDarts.splice(i, 1); continue; }
+            if (!p.isAlive || distanceSq(g, { x: p.pos.x, y: p.pos.y + 16 }) > RR) continue;
+            r.groundDarts.splice(i, 1);
+            r.loaded = Math.min(cap, r.loaded + blessVal('sleeveRecover'));
+            spawnParticles(g.x, g.y - 6, SLEEVE_COLOR, 6, 60, 0.3, 2);
+            Sfx.play('click');
+        }
+    }
+    // 絆索：撐 life 秒（停下的那一端留在停下的地方）
+    for (let i = r.wires.length - 1; i >= 0; i--) {
+        const w = r.wires[i];
+        if (worldTime - w.t > SLEEVE_WIRE.life) { r.wires.splice(i, 1); continue; }
+        const cx = (w.a.x + w.b.x) / 2, cy = (w.a.y + w.b.y) / 2, half = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) / 2;
+        monsterGrid.forEachTouching({ x: cx, y: cy }, half + 4, m => {
+            if (!m.isAlive || w.hit.has(m) || distToSeg(m.pos.x, m.pos.y, w.a, w.b) > m.radius + 3) return;
+            w.hit.add(m);
+            m.takeDamage(w.dmg * hitMult(m));
+            if (inView(m.pos) && Math.random() < 0.5) spawnParticles(m.pos.x, m.pos.y - 6, '#E0F7FA', 2, 50, 0.2, 2);
+        });
+    }
+}
+// 攢心：這一輪的第幾支打中這隻（k.vol 是同一輪齊射共用的表），第二支起多 blessVal
+function focusMult(m, k) {
+    if (!k.vol || !bl('sleeveFocus')) return 1;
+    const c = (k.vol.get(m) || 0) + 1;
+    k.vol.set(m, c);
+    if (c < 2) return 1;
+    if (inView(m.pos)) gameState.visualEffects.push(new FocusEffect({ x: m.pos.x, y: m.pos.y - 6 }, Math.atan2(k.vy, k.vx), c));
+    return 1 + blessVal('sleeveFocus');
+}
+// 攢心：命中點上一個收緊的準心環（四個往內指的箭頭），疊越多支環越大越亮
+class FocusEffect extends TimedEffect {
+    constructor(at, a, c) { super(at, 0.28); this.a = a; this.c = Math.min(c, 6); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = (10 + this.c * 3) * (1.3 - 0.6 * k);
+        ctx.save();
+        ctx.globalAlpha = 1 - k * k; ctx.lineJoin = 'round';
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4], [SLEEVE_COLOR, 2]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.fillStyle = '#E0F7FA'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
+        for (let i = 0; i < 4; i++) {
+            const a = this.a + i * Math.PI / 2, ox = x + Math.cos(a) * (R + 7), oy = y + Math.sin(a) * (R + 7), ux = -Math.cos(a), uy = -Math.sin(a);
+            ctx.beginPath(); ctx.moveTo(ox + ux * 7, oy + uy * 7); ctx.lineTo(ox - uy * 4, oy + ux * 4); ctx.lineTo(ox + uy * 4, oy - ux * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, 3 + this.c * 0.6, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+}
+// 千鈞的巨箭：粗鐵桿、三片大青羽、黃銅箍、寬菱形箭頭
+SHAPE_SPRITES.sleeveBolt = {
+    len: 44, wid: 14, spin: 0, streak: 30, streakColor: SLEEVE_COLOR,
+    draw(g) {
+        g.lineWidth = 1.8; g.strokeStyle = SHAPE_OUTLINE; g.lineJoin = 'round';
+        g.fillStyle = '#4DD0E1';
+        for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-10, 0); g.lineTo(-20, s * 6.5); g.lineTo(-22, s * 5.5); g.lineTo(-16, 0); g.closePath(); g.fill(); g.stroke(); }
+        g.fillStyle = '#78909C'; g.beginPath(); g.rect(-20, -1.8, 30, 3.6); g.fill(); g.stroke();
+        g.fillStyle = '#FFCA28'; for (const x of [-12, 4]) { g.beginPath(); g.rect(x, -2.6, 2.6, 5.2); g.fill(); g.stroke(); }
+        g.fillStyle = '#ECEFF1'; g.beginPath(); g.moveTo(9, -5.5); g.lineTo(22, 0); g.lineTo(9, 5.5); g.lineTo(11.5, 0); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#FFFFFF'; g.lineWidth = 1; g.beginPath(); g.moveTo(12, -2.4); g.lineTo(19, -0.4); g.stroke();
+    },
+};
+// 撿箭：插在地上的袖箭（斜插、流蘇朝上），下面一圈青光、快消失時閃
+function drawSleeveExtras(ctx, r) {
+    for (const g of r.groundDarts) {
+        if (!inView(g)) continue;
+        const left = SLEEVE_RECOVER.life - (worldTime - g.t);
+        ctx.globalAlpha = left < 1.2 ? 0.5 + 0.5 * Math.sin(worldTime * 20) : 1;
+        ctx.drawImage(getGlowSprite(SLEEVE_COLOR), g.x - 14, g.y - 6, 28, 14);
+        drawShaped('sleeveDart', g.x, g.y - 9, Math.PI / 2 + g.a, 0);
+    }
+    ctx.globalAlpha = 1;
+    // 絆索：兩支箭之間一條繃緊的細索（深色描邊、淡青的芯）
+    if (r.wires.length) {
+        ctx.save(); ctx.lineCap = 'round';
+        for (const w of r.wires) for (const [c, lw] of [[SHAPE_OUTLINE, 3], ['#B2EBF2', 1.4]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(w.a.x, w.a.y); ctx.lineTo(w.b.x, w.b.y); ctx.stroke(); }
+        ctx.restore();
+    }
+    // 破空：飛過射程一半以上的袖箭身上多一團青光，越遠越亮
+    if (bl('sleeveFar')) for (const k of r.flyBlades) {
+        if (!k.far || !inView(k)) continue;
+        const f = 1 - k.left / SLEEVE.range;
+        if (f < SLEEVE_FAR.glowFrom) continue;
+        ctx.globalAlpha = (f - SLEEVE_FAR.glowFrom) / (1 - SLEEVE_FAR.glowFrom);
+        const s = 16 + 10 * f;
+        ctx.drawImage(getGlowSprite('#E0F7FA'), k.x - s / 2, k.y - s / 2, s, s);
+    }
+    ctx.globalAlpha = 1;
+}
 // 被打中掉一支：一支袖箭從手腕掉到地上
 const DROP_LIFE = 0.6;
 function dropDart() {
     const r = rogueState(), p = gameState.player;
     if (r.loaded <= 0 || !p) return;
     r.loaded--;
-    r.dropped.push({ x: p.pos.x + 12, y: p.pos.y - 4, vx: randomInRange(-30, 30), spin: randomInRange(-8, 8), life: DROP_LIFE });
+    const vx = randomInRange(-30, 30);
+    r.dropped.push({ x: p.pos.x + 12, y: p.pos.y - 4, vx, spin: randomInRange(-8, 8), life: DROP_LIFE });
+    if (bl('sleeveRecover')) r.groundDarts.push({ x: p.pos.x + 12 + vx, y: p.pos.y + 22, t: worldTime, a: randomInRange(-0.5, 0.5) });
 }
 
 // ---------- 鎖鐮（招式）：勾住大怪，跑遠拉直鐵鏈割怪 ----------
@@ -2811,8 +2984,14 @@ function drawRogueWorld(ctx) {
     for (const n of r.nets) if (inView(n)) drawNet(ctx, n);
     if (r.echoes.length) drawBladeEchoes(ctx, r);
     drawDropped(ctx, r);
+    drawSleeveExtras(ctx, r);
     // 直線飛的刀、袖箭
-    for (const k of r.flyBlades) if (inView(k)) drawShaped(k.sprite, k.x, k.y, Math.atan2(k.vy, k.vx), k.seed);
+    for (const k of r.flyBlades) {
+        if (!inView(k)) continue;
+        // 千鈞的巨箭照合了幾支放大（同時只有一兩支，不用畫成貼圖）
+        if (k.bolt) { const s = 1 + k.bolt * SLEEVE_MERGE.drawGrow; ctx.save(); ctx.translate(k.x, k.y); ctx.scale(s, s); drawShaped(k.sprite, 0, 0, Math.atan2(k.vy, k.vx), k.seed); ctx.restore(); }
+        else drawShaped(k.sprite, k.x, k.y, Math.atan2(k.vy, k.vx), k.seed);
+    }
 }
 // ---------- 四派的第六種卡：毒泉、落刃、倒鉤、旋鐮 ----------
 function venomSpring(at) {
