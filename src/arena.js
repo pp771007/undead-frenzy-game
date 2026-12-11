@@ -45,6 +45,13 @@ const CRACKS = (() => {
 })();
 
 export function duelOf() { return gameState.duel; }
+// 打贏首領要帶回怪海的東西（德古拉收的首領）：收場會還原成進場前的樣子，在平台上直接加的會被洗掉，
+// 所以排到還原之後才做；輸了就不給。最終首領不還原，直接做
+export function afterDuelWin(fn) {
+    const d = gameState.duel;
+    if (d && !d.final) d.rewards.push(fn);
+    else fn();
+}
 // 這一場已經分出輸贏、正在收場：主角這段時間不再受傷
 export function duelSettling() { return !!(gameState.duel && gameState.duel.result); }
 // 這一場輸了、正在收場：戰場整個停住（見 runlog.js 的 updateGame）
@@ -63,7 +70,7 @@ export function enterDuel() {
     }
     gameState.duel = {
         cx: p.pos.x, cy: p.pos.y, r: A.radius, t: 0, final, seaT: A.final.seaEvery, result: null, how: null, outroT: 0, flash: A.flashTime, chunks: [], chunkT: 0,
-        snap: final ? null : JSON.parse(JSON.stringify(captureLoadout())),
+        snap: final ? null : JSON.parse(JSON.stringify(captureLoadout())), rewards: [],
         orbs: final ? null : gameState.orbs,
     };
     if (!final) { gameState.orbs = []; gameState.relics = []; }
@@ -184,7 +191,10 @@ function leaveDuel() {
     applyLoadout(d.snap, { x: d.cx, y: d.cy });
     restoreSummonsFromLoad();
     gameState.orbs = d.orbs;
-    if (d.result === 'won') gameState.rerollsLeft += REROLLS_PER_BOSS;
+    if (d.result === 'won') {
+        gameState.rerollsLeft += REROLLS_PER_BOSS;
+        for (const fn of d.rewards) fn();
+    }
     updateUI();
 }
 // ---------- 畫：星空、浮在半空的岩台、快塌的那一圈、掉下去的碎塊 ----------

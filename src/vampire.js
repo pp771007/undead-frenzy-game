@@ -15,8 +15,9 @@ import { distanceSq, normalizeVector, randomInRange } from './util.js';
 import { CONFIG } from './config.js';
 import { updateUI } from './hud.js';
 import { afterDelay, ringReach } from './skills.js';
-import { BossMonster } from './bosses.js';
+import { BOSS_CONFIG_BY_ID, BOSS_ID_OF, BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
+import { afterDuelWin } from './arena.js';
 import { monsterLook } from './monsters.js';
 import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, traceBlob } from './projectiles.js';
 import { SummonUnit, healHero } from './units.js';
@@ -105,7 +106,7 @@ function kinPlagueTime() { return KIN_PLAGUE.time + Math.max(0, bl('kinPlague') 
 
 const BAT_DRAIN = 0.25;
 // 傳說「不滅眷屬」：眷屬倒下時站起來的機率、站起來剩幾成血
-const UNDYING_THRALL_CHANCE = 0.5, UNDYING_THRALL_HP = 0.5;
+const UNDYING_THRALL_CHANCE = 0.5, UNDYING_THRALL_HP = 0.5, UNDYING_RING = '#E1BEE7';
 
 // 蝠群風暴：轉幾秒、繞多遠（每隻蝙蝠半徑錯開一點，看起來是一團不是一條線）、轉多快、每隻多久咬一次、咬的傷害倍率
 const STORM_TIME = 5, STORM_RADIUS = 52, STORM_SPREAD = 22, STORM_SPIN = 3.2, STORM_BITE_EVERY = 0.3, STORM_HIT_RADIUS = 18, STORM_MULT = 1.5;
@@ -325,7 +326,7 @@ Object.assign(BLESSINGS, {
         desc: b => bl('nightClaw') ? `多撕 ${b.per} 道影爪` : '撕咬時撕出一道影爪，劃傷後面整排怪',
         totalDesc: () => `撕咬時往外撕出 ${clawCount()} 道影爪，劃傷後面整排的怪` },
     dracula: { school: 'kin', name: '德古拉', legendary: true, max: 1, per: 0.5, desc: () => '打倒的首領會站起來成為你的眷屬' },
-    undyingThrall: { school: 'kin', name: '不滅眷屬', legendary: true, max: 1, per: UNDYING_THRALL_CHANCE, desc: b => `眷屬倒下時，${pct(b.per)} 機率再站起來一次` },
+    undyingThrall: { school: 'kin', name: '不滅眷屬', legendary: true, max: 1, per: UNDYING_THRALL_CHANCE, desc: b => `眷屬倒下時，${pct(b.per)} 機率再站起來一次（不佔上限）` },
     countess: { school: 'bloodmagic', name: '血伯爵夫人', legendary: true, max: 1, per: 0.2, desc: b => `補到滿血以上的部分，${pct(b.per)} 變成最大血量` },
     freeBlood: { school: 'bloodmagic', name: '無償血祭', legendary: true, max: 1, per: 1, desc: () => `血爆花的血 ${FREE_BLOOD_BACK} 秒後全部補回來` },
     garlic: { school: 'night', name: '蒜也不怕', legendary: true, max: 1, per: 1, desc: () => '白天不再曬傷，眷屬白天也不變弱' },
@@ -479,7 +480,8 @@ CLASSES.vampire = {
     drawScreen: (ctx) => drawVampSky(ctx),
     saveExtra: () => {
         const v = vampState();
-        return { thralls: gameState.summons.filter(s => s.isAlive && s instanceof Thrall).map(s => [s.config.srcType, s.elite ? 1 : 0, s.isBoss ? 1 : 0, s.colossus ? 1 : 0]),
+        // 只存佔名額的：讀檔照名額數生回眷屬再依序套上種類，血疫、不滅站起來的混進來會把種類往後錯開
+        return { thralls: gameState.summons.filter(s => s.isAlive && s instanceof Thrall && !s.plagueUntil && !s.revived).map(s => [s.config.srcType, s.elite ? 1 : 0, s.isBoss ? 1 : 0, s.colossus ? 1 : 0]),
             cycle: v.cycle, reborn: v.reborn, bonusHp: v.bonusHp };
     },
     loadExtra: (data) => {
@@ -1440,7 +1442,19 @@ function useBloodMoon() {
 // ---------- 轉化 ----------
 // 打倒的怪轉成正式眷屬（佔上限）；回傳有沒有轉
 function convertOnKill(m) {
-    if (m instanceof BossMonster) { if (bl('dracula')) { raiseThrall(m, gameState.units.Thrall.level, true); return true; } return false; }
+    if (m instanceof BossMonster) {
+        if (!bl('dracula')) return false;
+        // 首領戰收場會還原成進場前的樣子：在平台上收的眷屬會被洗掉，回到怪海後才站起來
+        const src = BOSS_SRC + BOSS_ID_OF.get(m.constructor), elite = m.isElite && bl('bloodKin'), name = m.config.name;
+        afterDuelWin(() => {
+            const at = gameState.player.getSummonPosition();
+            spawnThrall(at.x, at.y, src, gameState.units.Thrall.level, elite, true);
+            gameState.visualEffects.push(new ThrallRiseEffect(at));
+            spawnParticles(at.x, at.y, '#CE93D8', 14, 80, 0.6, 3);
+            spawnFloatText(at.x, at.y - 30, `${name}向你下跪`, '#E1BEE7', 16, 1.8, 'dracula');
+        });
+        return true;
+    }
     // 竊賊不會打人，轉成眷屬只是白佔一個名額
     if (m instanceof ThiefMonster || gameState.units.Thrall.count >= thrallCap() || (m.isElite && !bl('bloodKin'))) return false;
     // 雙流派「狼群初擁」：入夜時親手打倒的一定轉化
@@ -1474,13 +1488,12 @@ function convertTarget() {
     }
     return best;
 }
-function raiseThrall(m, level, boss = false) {
-    const s = spawnThrall(m.pos.x, m.pos.y, configKeyOf(m.config), level, m.isElite && bl('bloodKin'), boss);
+function raiseThrall(m, level) {
+    const s = spawnThrall(m.pos.x, m.pos.y, configKeyOf(m.config), level, m.isElite && bl('bloodKin'));
     spawnParticles(m.pos.x, m.pos.y, '#CE93D8', 14, 80, 0.6, 3);
-    if (boss) spawnFloatText(m.pos.x, m.pos.y - 30, `${m.config.name}向你下跪`, '#E1BEE7', 16, 1.8, 'dracula');
     return s;
 }
-// src：牠生前是哪一種怪（CONFIG 的鍵；首領們的 type 都叫 Boss，只能用鍵分）
+// src：牠生前是哪一種怪（CONFIG 的鍵；首領是 BOSS_SRC 加首領代號：外觀首領的設定不在 CONFIG 第一層，用 configKeyOf 會變成殭屍）
 function spawnThrall(x, y, src, level, elite = false, boss = false) {
     const t = new Thrall(x, y, level, gameState.player);
     t.setSource(src, elite, boss);
@@ -1492,6 +1505,7 @@ function spawnThrall(x, y, src, level, elite = false, boss = false) {
 
 // 每種怪轉化後的設定（同一種怪共用一份）
 const thrallCfgCache = {};
+const BOSS_SRC = 'boss:';
 // 狼伴：不是怪變的，有自己的圖（黑毛紫紋的血月之狼）
 const THRALL_WOLF = { type: 'wolf', name: '狼', baseHealth: 30, baseAttack: 7, radius: 10, attackRange: 22, attackSpeed: 1.3, moveSpeed: 120, imageName: 'blood_wolf', imgScaleMultiplier: 4.1 };
 const configKeys = new Map();
@@ -1501,7 +1515,9 @@ function configKeyOf(config) {
 }
 function thrallConfig(srcKey) {
     if (thrallCfgCache[srcKey]) return thrallCfgCache[srcKey];
-    const src = srcKey === 'wolf' ? THRALL_WOLF : (CONFIG[srcKey] || CONFIG.basicMeleeMonster);
+    const src = srcKey === 'wolf' ? THRALL_WOLF
+        : srcKey.startsWith(BOSS_SRC) ? BOSS_CONFIG_BY_ID.get(srcKey.slice(BOSS_SRC.length))()
+            : (CONFIG[srcKey] || CONFIG.basicMeleeMonster);
     const srcType = srcKey;
     const look = src === THRALL_WOLF ? { imageName: src.imageName, scale: src.imgScaleMultiplier } : monsterLook(src);
     const arche = THRALL_ARCHE[src.type] || ((src.attackRange || 0) >= 60 ? 'ranged' : 'melee');
@@ -1636,15 +1652,17 @@ class Thrall extends SummonUnit {
     preHit(m) { m.lastThrall = this; }
     die() {
         if (!this.isAlive) return;
-        if (bl('undyingThrall') && !this.revived && Math.random() < UNDYING_THRALL_CHANCE) {
+        if (bl('undyingThrall') && !this.revived && !this.plagueUntil && Math.random() < UNDYING_THRALL_CHANCE) {
             this.revived = true;
             this.currentHealth = Math.round(this.maxHealth * UNDYING_THRALL_HP);
+            // 站起來的不佔名額：佔著的話，空出來的位子本來就會被新轉化的怪補上，復活等於沒有效果
+            gameState.units.Thrall.count--;
             gameState.visualEffects.push(new ThrallRiseEffect(this.pos));
             return;
         }
         this.isAlive = false;
-        // 血疫站起來的不佔名額，也不記進倒下名單（不會被喚回）
-        if (!this.plagueUntil) {
+        // 血疫、不滅站起來的不佔名額，也不記進倒下名單（不會被喚回）
+        if (!this.plagueUntil && !this.revived) {
             gameState.units.Thrall.count--;
             // 記住倒下的是哪種怪：沒怪可以轉化時從這裡喚回（首領變的不算，那是德古拉一隻一隻收的）
             if (!this.isBoss) { const f = vampState().fallen; f.push(this.src); if (f.length > FALLEN_KEEP) f.shift(); }
@@ -1669,6 +1687,14 @@ class Thrall extends SummonUnit {
             ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4;
             ctx.beginPath(); ctx.ellipse(this.pos.x, fy, this.radius * 1.2, this.radius * 0.45, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
             ctx.strokeStyle = KIN_PLAGUE.color; ctx.lineWidth = 2.2; ctx.stroke();
+        } else if (this.revived) {
+            // 不滅站起來的（多出來、不佔名額）：腳下一圈淡紫虛線，跟佔名額的眷屬分得開
+            ctx.save();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(this.pos.x, fy, this.radius * 1.2, this.radius * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = UNDYING_RING; ctx.lineWidth = 2.2; ctx.stroke();
+            ctx.restore();
         } else if (this.colossus) {
             // 巨像：腳下一圈粗的血環（深紫描邊＋淡紫），比一般眷屬那一圈大
             const rx = this.radius * 1.1 * COLOSSUS.scale;

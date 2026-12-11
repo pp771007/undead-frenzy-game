@@ -1137,13 +1137,15 @@ for (const [Cls, names] of [[ColossusBoss, ['actFissure', 'spikeLine']], [Plague
 }
 // 每套行為（BOSS_KINDS 的代號）的類別。這裡的鍵是寫死的字串，建置壓縮不會動到
 const BOSS_CLASSES = { ColossusBoss, PlagueBoss, HunterBoss, DragonBoss, BaphometBoss, DeathKnightBoss, LichBoss };
-export const BOSS_CONFIG_OF = new Map(), BOSS_ID_OF = new Map();
+// BOSS_CONFIG_BY_ID：首領代號 → 設定。外觀的設定不在 CONFIG 的第一層（接在那套行為後面），要找某隻首領的設定只能用代號
+export const BOSS_CONFIG_OF = new Map(), BOSS_ID_OF = new Map(), BOSS_CONFIG_BY_ID = new Map();
 // 前四大波輪替的首領：每套行為一格，裡面是用這套招式的每一隻（第一隻是原本那隻，其餘是外觀）
 const BOSS_ROSTER = {};
 for (const [id, key] of Object.entries(BOSS_KINDS)) {
     const Cls = BOSS_CLASSES[id];
     if (!Cls) throw new Error(`BOSS_KINDS 的 ${id} 在 bosses.js 沒有類別`);
     BOSS_CONFIG_OF.set(Cls, () => CONFIG[key]);
+    BOSS_CONFIG_BY_ID.set(id, () => CONFIG[key]);
     BOSS_ID_OF.set(Cls, id);
     if (id !== FINAL_BOSS_ID) BOSS_ROSTER[id] = [Cls];
 }
@@ -1154,6 +1156,7 @@ for (const [id, { base, ...look }] of Object.entries(BOSS_SKINS)) {
     const getConfig = () => config || (config = Object.assign(Object.create(CONFIG[BOSS_KINDS[base]]), look));
     const Cls = class extends BOSS_CLASSES[base] { constructor(x, y, waveNumber) { super(x, y, waveNumber, getConfig()); } };
     BOSS_CONFIG_OF.set(Cls, getConfig);
+    BOSS_CONFIG_BY_ID.set(id, getConfig);
     BOSS_ID_OF.set(Cls, id);
     BOSS_ROSTER[base].push(Cls);
 }
