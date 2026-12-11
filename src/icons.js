@@ -1223,6 +1223,37 @@ export const ICON_BODIES = {
     pushMountain: monkAt(16, 40, 1.3) + foe(38, 44, 0.32, '#9e9e9e') + foe(52, 44, 0.32, '#9e9e9e') + foe(45, 26, 0.32, '#9e9e9e')
         + `<path d="M26 30 Q31 38 28 50" fill="none" stroke-width="6"/><path d="M26 30 Q31 38 28 50" fill="none" stroke="#bcaaa4" stroke-width="3.4"/>`
         + `<ellipse cx="8" cy="58" rx="6" ry="3" fill="#d7ccc8" stroke-width="1.6"/><ellipse cx="18" cy="60" rx="4" ry="2.4" fill="#d7ccc8" stroke-width="1.4"/>` + duoStroke('M2 32 L8 32 M2 40 L6 40', '#bcaaa4', 2),
+    // 連影（輕功）：右邊的武僧和身後三個竹青殘影之間各連一道淡綠的勁，一隻怪卡在其中一道上
+    linkedShadows: [[10, 14], [8, 38], [18, 58]].map(([x, y]) => `<path d="M48 34 L${x} ${y - 4}" fill="none" stroke="#33691e" stroke-width="6"/><path d="M48 34 L${x} ${y - 4}" fill="none" stroke="#aed581" stroke-width="3.4"/>`).join('')
+        + monkTint(10, 18, 0.6, 0.75) + monkTint(8, 42, 0.6, 0.85) + monkTint(18, 60, 0.6, 0.95) + monkAt(50, 38, 1.1)
+        + foe(30, 26, 0.24, '#9e9e9e') + `<path d="${starPath(30, 17, 4, 1.8, 5)}" fill="#f1f8e9" stroke-width="1.2"/>`,
+    // 飛葉（輕功）：左下一個殘影，彈出兩片細長的竹葉朝右上的怪飛去（葉後面幾道風痕）
+    flyingLeaf: monkTint(14, 46, 1.1, 0.85) + foe(54, 14, 0.3, '#9e9e9e')
+        + [[34, 30, -40], [44, 22, -40]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-11 0 Q0 -7 11 0 Q0 7 -11 0 Z" fill="#9ccc65" stroke-width="2"/><path d="M-8 0 L8 0" stroke="#f1f8e9" stroke-width="1.2"/></g>`).join('')
+        + duoStroke('M24 44 L30 38 M30 46 L35 41', '#dcedc8', 1.8),
+    // 疾風（輕功）：一道朝右凸的大月牙風刃，後面拖三道風痕
+    gust: `<path d="M30 8 Q58 32 30 56" fill="none" stroke-width="11"/><path d="M30 8 Q58 32 30 56" fill="none" stroke="#c5e1a5" stroke-width="7"/><path d="M33 14 Q52 32 33 50" fill="none" stroke="#f1f8e9" stroke-width="2.4"/>`
+        + duoStroke('M4 22 L22 22 M2 32 L26 32 M4 42 L22 42', '#dcedc8', 2.6),
+    // 踏影（輕功）：武僧的腳踩在一個殘影上（腳下一圈綠光），殘影朝三個方向打出三記拳
+    imageStep: `<path d="M58 30 Q58 6 40 8 Q26 10 28 26" fill="none" stroke="#ffcc80" stroke-width="2.6" stroke-dasharray="4 4"/><path d="M24 22 L28 28 L33 23" fill="none" stroke="#ffcc80" stroke-width="2.6"/>`
+        + `<ellipse cx="30" cy="56" rx="18" ry="5" fill="none" stroke-width="5"/><ellipse cx="30" cy="56" rx="18" ry="5" fill="none" stroke="#c5e1a5" stroke-width="2.6"/>` + monkTint(30, 40, 1.3, 0.9)
+        + [[8, 34], [52, 44], [12, 54]].map(([x, y]) => `<path d="${starPath(x, y, 6, 2.6, 6)}" fill="#dcedc8" stroke-width="1.6"/>`).join(''),
+    // 步步連環（輕功）：一串腳下帶金色漣漪的小殘影往右上走，越後面越淡，最前面一串金色的連擊點
+    stepCombo: [0, 1, 2].map(i => monkTint(10 + i * 16, 52 - i * 12, 0.8, 0.5 + i * 0.2) + `<ellipse cx="${10 + i * 16}" cy="${64 - i * 12}" rx="7" ry="2.4" fill="none" stroke="#ffe082" stroke-width="2"/>`).join('')
+        + [[46, 14, 2.4], [53, 10, 3], [60, 6, 3.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffe082" stroke-width="1.6"/>`).join(''),
+    // 纏影（輕功）：一個竹青殘影用幾道淡綠的絲黏在一隻怪身邊，跟著牠走（怪後面有速度線）
+    stickyShadow: foe(42, 32, 0.55, '#9e9e9e') + duoStroke('M50 46 L60 46 M52 52 L62 52', '#bdbdbd', 1.8)
+        + [-4, 4].map(o => `<path d="M18 ${32 + o} Q26 ${26 + o} 34 ${32 + o}" fill="none" stroke-width="4"/><path d="M18 ${32 + o} Q26 ${26 + o} 34 ${32 + o}" fill="none" stroke="#dcedc8" stroke-width="1.8"/>`).join('')
+        + monkTint(14, 36, 1.0, 0.9),
+    // 護影（輕功）：一隻怪撲到武僧身邊，牠背後冒出一個竹青殘影朝牠揮拳（殘影一圈冒出來的煙）
+    guardShadow: monkAt(14, 40, 1.2) + foe(34, 34, 0.42, '#9e9e9e') + `<circle cx="52" cy="30" r="12" fill="none" stroke="#dcedc8" stroke-width="2" stroke-dasharray="3 3"/>` + monkTint(52, 34, 0.9, 0.9)
+        + `<circle cx="42" cy="28" r="4.5" fill="#c5e1a5" stroke-width="1.8"/><path d="${starPath(38, 26, 5, 2.2, 6)}" fill="#f1f8e9" stroke-width="1.4"/>`,
+    // 靜中生影（稀有，輕功）：武僧盤腿坐著不動，身邊一圈冒出好幾個竹青殘影
+    stillImages: [0, 1, 2, 3, 4].map(i => { const a = -Math.PI / 2 + i / 5 * Math.PI * 2; return monkTint(32 + Math.cos(a) * 22, 34 + Math.sin(a) * 20, 0.7, 0.8); }).join('')
+        + `<ellipse cx="32" cy="42" rx="10" ry="4" fill="#ffa726" stroke-width="2"/>` + monkAt(32, 36, 0.9),
+    // 風捲殘雲（稀有，輕功）：一個殘影腳下捲著一團往上轉的旋風，朝右衝過兩隻怪
+    windSweep: [0, 1, 2].map(i => `<ellipse cx="22" cy="${56 - i * 10}" rx="${10 + i * 5}" ry="${3.5 + i * 1.5}" fill="none" stroke-width="5"/><ellipse cx="22" cy="${56 - i * 10}" rx="${10 + i * 5}" ry="${3.5 + i * 1.5}" fill="none" stroke="#dcedc8" stroke-width="2.4"/>`).join('')
+        + monkTint(22, 28, 1.0, 0.9) + foe(48, 26, 0.26, '#9e9e9e') + foe(56, 46, 0.26, '#9e9e9e') + duoStroke('M36 16 L44 14 M36 40 L44 42', '#dcedc8', 2),
     heavyFist: duoStroke('M2 24 L10 24 M2 34 L7 34 M2 44 L10 44', '#ffb74d', 2.5)
         + `<path d="M46 12 L44 6 L48 2 M62 24 L58 21 M61 46 L64 50 M47 56 L45 62 M32 50 L28 54" stroke-width="2.5"/>`
         + `<circle cx="46" cy="34" r="15" stroke-width="8"/><circle cx="46" cy="34" r="15" stroke="#ffb74d" stroke-width="4"/>`

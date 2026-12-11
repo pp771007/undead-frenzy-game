@@ -260,6 +260,30 @@ const IRON_RING = { every: 2, reach: 210, speed: 380, hit: 14, mult: 1, size: 13
 const SWALLOW = { max: 5, per: 1, time: 0.4 };
 // 推山（稀有）：衝撞不把怪撞開，推著往前走（比主角快 speed 倍，才會一直頂在前面被衝撞打）
 const PUSH_MOUNTAIN = { speed: 1.15 };
+// ---- 輕功補到 14 種：殘影是這一派的身體，新卡讓殘影多做一件事；單挑首領時繞著首領走，殘影就留在首領身邊 ----
+// 連影：你和 max 以內每個走路留下的殘影之間連一道勁，碰到的怪每秒挨殘影一拳的 blessVal 倍（tick 秒結算一次）。
+// 不連「相鄰兩個殘影」：那條線拖在身後，怪多半從前面撲上來，自動遊玩到第 15 波只打到 15 下；連到主角的線，追你的怪一定會穿過。
+// 黏住怪的、被風捲走的殘影也照連：拿掉的話纏影點滿時，靠近怪的殘影全黏走了
+const LINKED = { max: 150, half: 8, per: 1, tick: 0.25 };
+// 飛葉：走路每留一個殘影，殘影朝 reach 內最近的怪彈出一片竹葉：殘影一拳的 blessVal 倍
+const LEAF = { reach: 200, speed: 460, per: 1, size: 12 };
+// 疾風：身法走滿、還在走時，每 every 秒朝走的方向颳出一道風刃（飛 len、半寬 half），一路碰到的怪挨殘影一拳的 blessVal 倍
+const GUST = { every: 1, len: 240, speed: 520, half: 26, per: 3 };
+// 踏影：你走到自己的殘影上（距離 reach）時，那個殘影朝身邊（IMAGE.reach）最近的 hits 隻各打一記重拳：殘影一拳的 blessVal 倍；每個殘影一次
+// reach 原本 16：自動遊玩到第 15 波只踩到 14 次（走回頭的路很少剛好踩中），放寬到 30
+const IMAGE_STEP = { reach: 30, hits: 3, per: 2, age: 0.4 };
+// 步步連環：走路每留一個殘影，連擊 +blessVal
+const STEP_COMBO = { per: 1 };
+// 纏影：殘影出拳後黏住那一隻，跟著牠走（貼在牠身邊 gap），黏住後多留 blessVal 秒
+const STICKY = { per: 0.5, gap: 10 };
+// 護影：每 every 秒，靠近你（邊緣差 reach 以內）最近的那隻怪背後（離你那一側 gap）冒出 blessVal 個殘影，馬上出拳。
+// 不用「被打中時散出殘影」（散影）：輕功一直在走，自動遊玩一整局只被打中觸發 9 次。
+// reach 原本 20（貼身）：一整局 18 次，輕功一直走，怪很少貼上來；50 是追在身後的距離
+const GUARD = { every: 1, reach: 50, gap: 14, spread: 0.7 };
+// 靜中生影（稀有）：站著不動時，每 every 秒在身邊（r）冒出一個殘影
+const STILL_IMAGES = { every: 0.5, r: 54 };
+// 風捲殘雲（稀有）：走路留下的殘影化成旋風，朝你走的方向捲出去（每秒 speed），一路碰到的怪各挨一次殘影一拳的 mult 倍
+const WIND_SWEEP = { speed: 170, hit: 16, mult: 2 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -279,6 +303,8 @@ Object.assign(BLESSINGS, {
     inchForce: { school: 'external', name: '寸勁', rare: true, max: 1, desc: () => `拳不再把怪打飛，勁道全打進身體：每拳傷害${timesText(INCH_FORCE.mult)}` },
     immovable: { school: 'hardstyle', name: '不動明王', rare: true, max: 1, desc: () => '站著不動也能衝撞：貼上來的怪整圈被撞開、撞傷' },
     pushMountain: { school: 'hardstyle', name: '推山', rare: true, max: 1, desc: () => '衝撞的怪不會被撞開，被你推著往前走，一路一直挨撞' },
+    stillImages: { school: 'lightfoot', name: '靜中生影', rare: true, max: 1, desc: () => '站著不動時，身邊也會一直冒出殘影' },
+    windSweep: { school: 'lightfoot', name: '風捲殘雲', rare: true, max: 1, desc: () => '走路留下的殘影化成旋風往前捲，一路打過去' },
     ironShirt: { school: 'hardstyle', name: '鐵布衫', rare: true, max: 1, achvIcon: 'monk_res_hardstyle', desc: () => '被打中也不會斷連擊' },
     snowStep: { school: 'lightfoot', name: '踏雪無痕', rare: true, max: 1, achvIcon: 'monk_res_lightfoot', desc: () => '你每出一拳，每個殘影也跟著出一拳' },
     qiCyclone: { school: 'qigong', name: '氣旋', rare: true, max: 1, achvIcon: 'monk_res_qigong', desc: () => '蓄氣時身邊捲起氣旋，靠近的怪被彈開、受傷' },
@@ -313,6 +339,20 @@ Object.assign(BLESSINGS, {
     groundCrack: { school: 'external', name: '裂地', max: 6, per: GROUND_CRACK.countPer, desc: b => bl('groundCrack') ? `多裂 ${b.per} 道地縫` : `拳影每打中 ${GROUND_CRACK.every} 下，被打的怪腳下裂出一道地縫往外竄`,
         totalDesc: () => `拳影每打中 ${GROUND_CRACK.every} 下，裂出 ${crackCount()} 道地縫` },
     // ---- 輕功：一直走，走過的路留下會出拳的殘影 ----
+    linkedShadows: { school: 'lightfoot', name: '連影', max: 6, per: LINKED.per, desc: () => bl('linkedShadows') ? '連影更痛' : '你和身後的殘影之間連著一道勁，穿過的怪一直挨打',
+        totalDesc: () => '你和身後的殘影之間連著一道勁，穿過的怪一直挨打' },
+    flyingLeaf: { school: 'lightfoot', name: '飛葉', max: 6, per: LEAF.per, desc: () => bl('flyingLeaf') ? '竹葉更痛' : '每留下一個殘影，殘影朝最近的怪彈出一片竹葉',
+        totalDesc: () => '每留下一個殘影，殘影朝最近的怪彈出一片竹葉' },
+    gust: { school: 'lightfoot', name: '疾風', max: 6, per: GUST.per, desc: () => bl('gust') ? '風刃更痛' : `身法走滿後，每${secText(GUST.every)}朝走的方向颳出一道風刃`,
+        totalDesc: () => `身法走滿後，每${secText(GUST.every)}朝走的方向颳出一道風刃` },
+    imageStep: { school: 'lightfoot', name: '踏影', max: 6, per: IMAGE_STEP.per, desc: () => bl('imageStep') ? '踏影的重拳更痛' : `走回自己的殘影上，那個殘影朝身邊 ${IMAGE_STEP.hits} 隻怪各打一記重拳`,
+        totalDesc: () => `走回自己的殘影上，那個殘影朝身邊 ${IMAGE_STEP.hits} 隻怪各打一記重拳` },
+    stepCombo: { school: 'lightfoot', name: '步步連環', max: 6, per: STEP_COMBO.per, desc: b => bl('stepCombo') ? `每個殘影再 +${b.per} 連擊` : `每留下一個殘影，連擊 +${b.per}`,
+        totalDesc: () => `每留下一個殘影，連擊 +${blessVal('stepCombo')}` },
+    stickyShadow: { school: 'lightfoot', name: '纏影', max: 6, per: STICKY.per, desc: () => bl('stickyShadow') ? `黏住的殘影多留${secText(STICKY.per)}` : `殘影出拳就黏住那隻怪跟著牠走，多留${secText(STICKY.per)}`,
+        totalDesc: () => `殘影出拳就黏住那隻怪跟著牠走，多留${secText(blessVal('stickyShadow'))}` },
+    guardShadow: { school: 'lightfoot', name: '護影', max: 6, per: 1, desc: b => bl('guardShadow') ? `多冒出 ${b.per} 個` : `追到你身邊的怪，每${secText(GUARD.every)}背後冒出一個殘影揍牠`,
+        totalDesc: () => `追到你身邊的怪，每${secText(GUARD.every)}背後冒出 ${blessVal('guardShadow')} 個殘影揍牠` },
     moreImages: { school: 'lightfoot', name: '幻影', max: 7, steps: MORE_IMAGES_STEPS, desc: () => `殘影留得更密（間距 -${pct(stepUp('moreImages'))}）`,
         totalDesc: () => `殘影間距 ${Math.round(imageGap())}` },
     imageZen: { school: 'lightfoot', name: '步步生蓮', max: 5, per: IMAGE_ZEN.heal, desc: b => `殘影散去的地方開一朵蓮花，每 ${LOTUS_TEXT_COUNT} 朵替你回 ${pct(b.per * LOTUS_TEXT_COUNT)} 血` },
@@ -530,6 +570,7 @@ function newMonkState() {
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
         cracks: [], crackN: 0, kicks: [], palms: [], palmT: 0, pearls: [],
         seals: [], sanded: [], sandT: 0, rushT: 0, rushReady: false, elbowT: 0,
+        leaves: [], gusts: [], gustT: 0, linkT: 0, stillImageT: 0, guardT: 0,
         lockHits: [], cracked: [], prints: [], printT: 0, printDist: 0, cauldrons: [], cauldronN: 0, rings: [], ringT: 0, swallow: 0,
         fists: [], flying: [], points: [], walls: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null,
@@ -1595,13 +1636,15 @@ function updateImages(dt, p) {
     if (schoolLearned('lightfoot') && k.lastX !== null) {
         k.imageDist += Math.hypot(p.pos.x - k.lastX, p.pos.y - k.lastY);
         const gap = imageGap();
-        while (k.imageDist >= gap) { k.imageDist -= gap; spawnImage(p); }
+        while (k.imageDist >= gap) { k.imageDist -= gap; spawnImage(p); walkImage(p, k, k.images[k.images.length - 1]); }
     }
+    updateLightExtras(dt, p, k);
     if (k.moving) k.chaseT -= dt;
     if (bl('shadowChase') && k.moving && k.chaseT <= 0 && chaseImage(p)) k.chaseT = chaseEvery();
     for (let i = k.images.length - 1; i >= 0; i--) {
         const im = k.images[i];
         im.life -= dt; im.punchT -= dt; im.flash = Math.max(0, im.flash - dt);
+        moveImage(im, dt);
         if (im.life <= 0) {
             im.isAlive = false;
             k.images.splice(i, 1);
@@ -1652,6 +1695,198 @@ function imagePunch(im) {
     im.face = t.pos.x >= im.pos.x ? 1 : -1;
     im.flash = IMAGE_PUNCH_FLASH;
     throwFist(im.pos, t, imageDamage() * comboMult(), 'image', IMAGE_FIST_SCALE);
+    if (bl('stickyShadow') && !im.stick) stickImage(im, t);
+}
+// ---------- 輕功補的卡（規則在 LINKED 那一段） ----------
+// 走路留下的殘影：記下是走出來的（連影只連這種）、飛葉、步步連環、風捲殘雲
+function walkImage(p, k, im) {
+    im.walk = true;
+    im.age = 0;
+    if (bl('windSweep')) im.vel = { x: k.moveDir.x * WIND_SWEEP.speed, y: k.moveDir.y * WIND_SWEEP.speed, hit: new Set() };
+    if (bl('stepCombo')) { addCombo(blessVal('stepCombo')); if (inView(im.pos)) gameState.visualEffects.push(new StepComboEffect({ x: im.pos.x, y: im.pos.y + STOMP_FEET })); }
+    if (bl('flyingLeaf')) {
+        const t = nearestMonsters(im.pos, LEAF.reach, 1)[0];
+        if (t) k.leaves.push({ x: im.pos.x, y: im.pos.y - 8, t, a: 0, spin: Math.random() * 6 });
+    }
+}
+function stickImage(im, t) {
+    const dx = im.pos.x - t.pos.x, dy = im.pos.y - t.pos.y, d = Math.hypot(dx, dy) || 1, r = t.radius + STICKY.gap;
+    im.stick = t; im.off = { x: dx / d * r, y: dy / d * r };
+    im.life += blessVal('stickyShadow'); im.maxLife += blessVal('stickyShadow');
+}
+function moveImage(im, dt) {
+    if (im.age !== undefined) im.age += dt;
+    if (im.stick) {
+        if (im.stick.isAlive) { im.pos.x = im.stick.pos.x + im.off.x; im.pos.y = im.stick.pos.y + im.off.y; return; }
+        im.stick = null;
+    }
+    const v = im.vel;
+    if (!v) return;
+    im.pos.x += v.x * dt; im.pos.y += v.y * dt;
+    const dmg = imageDamage() * comboMult() * WIND_SWEEP.mult;
+    monsterGrid.forEachTouching(im.pos, WIND_SWEEP.hit, m => {
+        if (!m.isAlive || m.stealthed || v.hit.has(m)) return;
+        v.hit.add(m);
+        m.takeDamage(dmg);
+        addCombo(1);
+        if (inView(m.pos)) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(v.y, v.x), IMAGE_FIST_SCALE, 'image'));
+    });
+}
+// 護影：挑靠近你、離你最近的那隻，殘影冒在牠背後（扇開 spread 弧度）
+function guardShadow(p) {
+    let best = null, bd = Infinity;
+    monsterGrid.forEachTouching(p.pos, p.radius + GUARD.reach, m => {
+        if (!m.isAlive || m.stealthed) return;
+        const edge = Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius - p.radius;
+        if (edge <= GUARD.reach && edge < bd) { bd = edge; best = m; }
+    });
+    if (!best) return false;
+    const n = blessVal('guardShadow'), a0 = Math.atan2(best.pos.y - p.pos.y, best.pos.x - p.pos.x), r = best.radius + GUARD.gap;
+    for (let i = 0; i < n; i++) {
+        const a = a0 + (i - (n - 1) / 2) * GUARD.spread, at = { x: best.pos.x + Math.cos(a) * r, y: best.pos.y + Math.sin(a) * r };
+        spawnImage(p, at, best.pos.x >= at.x ? 1 : -1, 0);
+        if (inView(at)) gameState.visualEffects.push(new SwapEffect(at));
+    }
+    return true;
+}
+function updateLightExtras(dt, p, k) {
+    // 連影：相鄰的走路殘影連成一條條的勁
+    if (bl('linkedShadows') && (k.linkT -= dt) <= 0) {
+        k.linkT = LINKED.tick;
+        const dmg = imageDamage() * comboMult() * blessVal('linkedShadows') * LINKED.tick;
+        forEachLink(k, p, (a, b) => {
+            const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+            monsterGrid.forEachTouching({ x: (a.pos.x + b.pos.x) / 2, y: (a.pos.y + b.pos.y) / 2 }, L / 2 + LINKED.half, m => {
+                if (m.isAlive && !m.stealthed && touchesBand(a.pos, ux, uy, L, LINKED.half, m)) m.takeDamage(dmg);
+            });
+        });
+    }
+    // 踏影：走到夠老的殘影上
+    if (bl('imageStep')) for (const im of k.images) {
+        if (im.stepped || !(im.age >= IMAGE_STEP.age) || distanceSq(im.pos, p.pos) > IMAGE_STEP.reach * IMAGE_STEP.reach) continue;
+        im.stepped = true;
+        const near = nearestMonsters(im.pos, IMAGE.reach, IMAGE_STEP.hits), dmg = imageDamage() * comboMult() * blessVal('imageStep');
+        if (!near.length) continue;
+        im.flash = IMAGE_PUNCH_FLASH;
+        for (const m of near) throwFist(im.pos, m, dmg, 'image', IMAGE_FIST_SCALE * 1.5);
+        gameState.visualEffects.push(new ImageStepEffect(im));
+    }
+    if (bl('guardShadow') && (k.guardT -= dt) <= 0 && guardShadow(p)) k.guardT = GUARD.every;
+    // 靜中生影
+    if (bl('stillImages') && !k.moving && (k.stillImageT -= dt) <= 0) {
+        k.stillImageT = STILL_IMAGES.every;
+        const a = Math.random() * Math.PI * 2, at = { x: p.pos.x + Math.cos(a) * STILL_IMAGES.r, y: p.pos.y + Math.sin(a) * STILL_IMAGES.r };
+        spawnImage(p, at, Math.cos(a) >= 0 ? 1 : -1, 0);
+        gameState.visualEffects.push(new SwapEffect(at));
+    }
+    // 飛葉：追著目標飛
+    for (let i = k.leaves.length - 1; i >= 0; i--) {
+        const f = k.leaves[i];
+        if (!f.t.isAlive) { k.leaves.splice(i, 1); continue; }
+        const dx = f.t.pos.x - f.x, dy = f.t.pos.y - f.y, d = Math.hypot(dx, dy), step = LEAF.speed * dt;
+        f.a = Math.atan2(dy, dx); f.spin += dt * 12;
+        if (d > step + f.t.radius) { f.x += dx / d * step; f.y += dy / d * step; continue; }
+        k.leaves.splice(i, 1);
+        f.t.takeDamage(imageDamage() * comboMult() * blessVal('flyingLeaf'));
+        addCombo(1);
+        if (inView(f.t.pos)) spawnParticles(f.t.pos.x, f.t.pos.y, '#AED581', 4, 60, 0.3, 2);
+    }
+    // 疾風
+    if (bl('gust') && k.moving && k.flowT >= FLOW.time && (k.gustT -= dt) <= 0) {
+        k.gustT = GUST.every;
+        k.gusts.push({ x: p.pos.x, y: p.pos.y, ux: k.moveDir.x, uy: k.moveDir.y, went: 0, hit: new Set() });
+    }
+    for (let i = k.gusts.length - 1; i >= 0; i--) {
+        const g = k.gusts[i], step = GUST.speed * dt;
+        g.x += g.ux * step; g.y += g.uy * step; g.went += step;
+        if (g.went >= GUST.len) { k.gusts.splice(i, 1); continue; }
+        const dmg = imageDamage() * comboMult() * blessVal('gust');
+        monsterGrid.forEachTouching(g, GUST.half, m => {
+            if (!m.isAlive || m.stealthed || g.hit.has(m)) return;
+            g.hit.add(m);
+            m.takeDamage(dmg);
+            addCombo(1);
+            if (inView(m.pos)) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(g.uy, g.ux), IMAGE_FIST_SCALE, 'image'));
+        });
+    }
+}
+// 主角和 LINKED.max 以內每個走路殘影一對（a 是主角）
+function forEachLink(k, p, fn) {
+    const hero = { pos: p.pos, life: 1 };
+    for (const im of k.images) if (im.walk && distanceSq(p.pos, im.pos) <= LINKED.max * LINKED.max) fn(hero, im);
+}
+// 連影：主角和殘影之間一道淡綠的勁（深綠描邊、白芯，中間一點波動）
+function drawLinks(ctx, k, p) {
+    ctx.save(); ctx.lineCap = 'round';
+    forEachLink(k, p, (a, b) => {
+        if (!inView(a.pos) && !inView(b.pos)) return;
+        const mx = (a.pos.x + b.pos.x) / 2, my = (a.pos.y + b.pos.y) / 2 + Math.sin(worldTime * 10 + a.pos.x * 0.05) * 3, y0 = a.pos.y - 4, y1 = b.pos.y - 4;
+        ctx.globalAlpha = Math.min(1, Math.min(a.life, b.life) * 2) * 0.85;
+        for (const [col, lw] of [[FLOW_EDGE, 5], ['#AED581', 3], ['#F1F8E9', 1.2]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a.pos.x, y0); ctx.quadraticCurveTo(mx, my - 4, b.pos.x, y1); ctx.stroke(); }
+    });
+    ctx.restore();
+}
+// 飛葉：一片細長的竹葉（深綠描邊、淺綠葉面、一條葉脈），邊飛邊轉
+const leafSprite = spriteOnce(24 * 2, 12 * 2, g => {
+    g.scale(2, 2); g.lineJoin = 'round';
+    g.fillStyle = '#9CCC65'; g.strokeStyle = FLOW_EDGE; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(1, 6); g.quadraticCurveTo(10, -1, 23, 6); g.quadraticCurveTo(10, 13, 1, 6); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#F1F8E9'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(3, 6); g.lineTo(20, 6); g.stroke();
+});
+function drawLeaves(ctx, k) {
+    const img = leafSprite(), base = ctx.getTransform(), S = LEAF.size;
+    for (const f of k.leaves) if (inView(f)) drawImageAt(ctx, base, img, f.x, f.y, f.a + Math.sin(f.spin) * 0.6, 1, -S, -S / 4, S * 2, S / 2);
+    ctx.setTransform(base);
+}
+// 疾風：一道彎彎的風刃（朝前凸的月牙，淡綠到白），後面三道細風痕
+function drawGust(ctx, g) {
+    const a = Math.atan2(g.uy, g.ux), H = GUST.half, fade = 1 - g.went / GUST.len;
+    ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(a);
+    ctx.globalAlpha = Math.min(1, fade * 2.5); ctx.lineCap = 'round';
+    for (const [col, lw] of [[FLOW_EDGE, 11], ['#C5E1A5', 7], ['#F1F8E9', 2.6]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(-6, -H); ctx.quadraticCurveTo(16, 0, -6, H); ctx.stroke(); }
+    ctx.strokeStyle = '#F1F8E9'; ctx.lineWidth = 2;
+    for (const o of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.moveTo(-14, o * H); ctx.lineTo(-34 + Math.abs(o) * 10, o * H); ctx.stroke(); }
+    ctx.restore();
+}
+// 風捲殘雲：殘影腳下一團往上捲的淡綠旋風
+function drawWindImage(ctx, im) {
+    const x = im.pos.x, y = im.pos.y + 10;
+    ctx.save(); ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+        const r = 8 + i * 6, t = worldTime * 9 + i;
+        for (const [col, lw] of [[FLOW_EDGE, 4], ['#DCEDC8', 2]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(x, y - i * 9, r, r * 0.35, 0, t, t + Math.PI * 1.3); ctx.stroke(); }
+    }
+    ctx.restore();
+}
+// 纏影：殘影和黏住的那隻之間幾道淡綠的絲
+function drawSticky(ctx, im) {
+    const t = im.stick;
+    ctx.save(); ctx.globalAlpha = 0.7; ctx.lineCap = 'round';
+    for (const o of [-4, 4]) for (const [col, lw] of [[FLOW_EDGE, 3], ['#DCEDC8', 1.4]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(im.pos.x, im.pos.y + o); ctx.quadraticCurveTo((im.pos.x + t.pos.x) / 2 + o, (im.pos.y + t.pos.y) / 2 - 6, t.pos.x, t.pos.y + o); ctx.stroke();
+    }
+    ctx.restore();
+}
+// 步步連環：殘影腳下一圈小小的金綠漣漪
+class StepComboEffect extends TimedEffect {
+    constructor(at) { super(at, 0.35); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save(); ctx.globalAlpha = 1 - k;
+        for (const [col, lw] of [[FLOW_EDGE, 4], ['#FFE082', 2]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(x, y, 8 + k * 14, (8 + k * 14) * 0.4, 0, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 踏影：被踩到的殘影全身亮一下，腳下一圈綠光往外炸
+class ImageStepEffect extends TimedEffect {
+    constructor(im) { super({ x: im.pos.x, y: im.pos.y }, 0.4); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = 10 + k * 30;
+        ctx.save(); ctx.globalAlpha = 1 - k;
+        ctx.drawImage(getGlowSprite('#C5E1A5'), x - R, y - R, R * 2, R * 2);
+        for (const [col, lw] of [[FLOW_EDGE, 5], ['#F1F8E9', 2.4]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(x, y + 12, R, R * 0.4, 0, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+    }
 }
 const IMAGE_PUNCH_FLASH = 0.15, IMAGE_FIST_SCALE = 0.75;
 // 旋風腿：腿掃的那一圈（殘影腰間為圓心、鞋尖到 r）碰到的每一隻挨一腳；一隻都沒有就不踢（回 false，照常出拳）
@@ -2817,6 +3052,11 @@ function drawMonkGround(ctx) {
     if (!p) return;
     ctx.save();
     if (k.prints.length) drawPrints(ctx, k);
+    if (bl('linkedShadows') && p.isAlive) drawLinks(ctx, k, p);
+    for (const im of k.images) {
+        if (im.vel && inView(im.pos)) drawWindImage(ctx, im);
+        if (im.stick && inView(im.pos)) drawSticky(ctx, im);
+    }
     for (const im of k.images) drawFigure(ctx, p, im, IMAGE_TINT, IMAGE_ALPHA * im.life / im.maxLife);
     for (const c of k.clones) drawFigure(ctx, p, c, CLONE_TINT, CLONE_ALPHA);
     if (k.arhatT > 0) {
@@ -3301,6 +3541,8 @@ function drawMonkWorld(ctx) {
     if (k.seals.length) drawSeals(ctx, k);
     if (k.cracked.length) drawCracked(ctx, k);
     for (const c of k.cauldrons) if (inView(c)) drawCauldron(ctx, c);
+    if (k.leaves.length) drawLeaves(ctx, k);
+    for (const g of k.gusts) if (inView(g)) drawGust(ctx, g);
     for (const r of k.rings) if (inView(r)) drawIronRing(ctx, r);
     for (const w of k.qiWisps) if (inView(w)) drawQiWisp(ctx, w);
     const p = gameState.player;
