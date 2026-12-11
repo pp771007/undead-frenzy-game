@@ -2878,6 +2878,39 @@ Object.assign(ICON_BODIES, {
         + `<path d="${arrowHeadAt(14, 30, 105, 8, 5.5)}" fill="#eceff1" stroke-width="2"/>`
         + flungFoe(52, 50, 0.32, 0.7, 0.7, '#9e9e9e') + flungFoe(12, 50, 0.3, -0.7, 0.7, '#9e9e9e') + flungFoe(54, 12, 0.28, 0.7, -0.7, '#9e9e9e'),
     // 袖箭（招式卡、流派）：皮護腕上的鋼管機括扇形射出三支袖箭
+    // 撿箭（袖箭）：地上斜插一支袖箭（下面一圈青光），刺客的手往下伸去撿，旁邊一個往上的弧形箭頭（裝回手腕）
+    sleeveRecover: `<ellipse cx="34" cy="54" rx="16" ry="5" fill="#80deea" opacity="0.35" stroke="none"/>` + dart(40, 24, 32, 54)
+        + placeAt(8, 30, -20, `<g transform="scale(0.7)">${bracerL()}</g>`)
+        + `<path d="M50 50 Q60 30 46 16" stroke-width="5"/><path d="M50 50 Q60 30 46 16" stroke="#80deea" stroke-width="2.6"/><path d="M40 16 L48 10 L50 20 Z" fill="#80deea" stroke-width="1.8"/>`,
+    // 退射（袖箭）：刺客往左退（腳邊往左的速度線），袖箭卻往右射向追來的怪，一扇多支
+    sleeveRetreat: duoStroke('M2 44 L14 44 M4 52 L16 52', '#ffffff', 2.4) + shadeAt(22, 38, 0.62, '#37474f')
+        + dart(30, 32, 50, 22) + dart(30, 34, 54, 32) + dart(30, 36, 50, 44) + foe(58, 30, 0.3, '#9e9e9e')
+        + `<path d="M18 16 L6 16 L10 11 M6 16 L10 21" stroke="#ffffff" stroke-width="2.6"/>`,
+    // 攢心（袖箭）：四支袖箭從四面八方同時射進中間那一隻的心口，心口一顆白星、外面一圈青色準心環
+    sleeveFocus: foe(32, 34, 0.5, '#9e9e9e') + `<circle cx="32" cy="34" r="19" fill="none" stroke-width="4"/><circle cx="32" cy="34" r="19" fill="none" stroke="#80deea" stroke-width="2"/>`
+        + dart(2, 8, 24, 28) + dart(62, 8, 40, 28) + dart(2, 60, 24, 40) + dart(62, 60, 40, 40)
+        + `<path d="${starPath(32, 34, 7, 3, 5)}" fill="#ffffff" stroke-width="1.6"/>`,
+    // 殘箭（袖箭）：刺客的紫色殘影手腕射出一扇袖箭，射向右邊的怪
+    sleeveGhost: `<g opacity="0.75">${shadeAt(18, 36, 0.7, '#7e57c2')}</g>` + `<ellipse cx="18" cy="38" rx="14" ry="20" fill="#b39ddb" opacity="0.2" stroke="none"/>`
+        + dart(28, 30, 50, 18) + dart(28, 32, 54, 32) + dart(28, 34, 50, 46) + foe(58, 32, 0.28, '#9e9e9e'),
+    // 滿弦（袖箭）：護腕上一排袖箭裝得滿滿的（上面一圈亮光），最前面那支自己飛了出去
+    sleeveOverflow: placeAt(10, 50, -30, bracerL()) + `<circle cx="22" cy="40" r="14" fill="#80deea" opacity="0.25" stroke="none"/>`
+        + dart(16, 34, 30, 26) + dart(18, 38, 32, 30) + dart(20, 42, 34, 34) + dart(40, 22, 58, 10)
+        + duoStroke('M36 30 L40 26 M38 36 L44 32', '#e0f7fa', 1.8),
+    // 破空（袖箭）：一支袖箭從左到右飛很遠，身後拖長的速度線，越往右身上的青光越大越亮
+    sleeveFar: `<circle cx="20" cy="32" r="4" fill="#e0f7fa" opacity="0.3" stroke="none"/><circle cx="34" cy="32" r="8" fill="#e0f7fa" opacity="0.45" stroke="none"/><circle cx="50" cy="32" r="14" fill="#e0f7fa" opacity="0.6" stroke="none"/>`
+        + duoStroke('M4 32 L36 32 M10 24 L30 24 M10 40 L30 40', '#80deea', 2) + dart(38, 32, 60, 32),
+    // 絆索（袖箭）：上下兩支袖箭並排往右飛，中間一條繃緊的細索，索上割過一隻怪
+    sleeveWire: dart(8, 14, 30, 14) + dart(8, 52, 30, 52) + `<path d="M28 14 L28 52" stroke-width="4"/><path d="M28 14 L28 52" stroke="#b2ebf2" stroke-width="1.8"/>`
+        + foe(40, 34, 0.42, '#9e9e9e') + duoStroke('M30 28 L48 40', '#e0f7fa', 2.4),
+    // 行裝（稀有，袖箭）：刺客邊走邊射（腳下走路的速度線），護腕射出一支袖箭，後面跟著一支正在裝上的（半透明）
+    sleeveWalkLoad: duoStroke('M2 50 L12 50 M4 58 L14 58', '#ffffff', 2.2) + shadeAt(22, 36, 0.62, '#37474f')
+        + `<g opacity="0.45">${dart(26, 34, 40, 30)}</g>` + dart(40, 26, 60, 18)
+        + `<path d="M6 20 Q14 10 24 14" stroke="#80deea" stroke-width="2.4" stroke-dasharray="3 3"/>`,
+    // 千鈞（稀有，袖箭）：一支粗大的巨箭（三片大青羽、黃銅箍）貫穿一整排三隻怪
+    sleeveMerge: foe(22, 30, 0.32, '#9e9e9e') + foe(36, 30, 0.32, '#9e9e9e') + foe(50, 30, 0.32, '#9e9e9e')
+        + `<path d="M4 34 L-2 26 L10 34 L-2 42 Z" fill="#4dd0e1" stroke-width="2"/><rect x="4" y="31" width="46" height="6" fill="#78909c" stroke-width="2.2"/>`
+        + `<rect x="14" y="30" width="3" height="8" fill="#ffca28" stroke-width="1.6"/><path d="M48 26 L62 34 L48 42 L51 34 Z" fill="#eceff1" stroke-width="2.2"/>`,
     sleevebow: placeAt(27, 47, -25, bracerL())
         + dart(36, 29, 48, 7) + dart(37, 30, 58, 16) + dart(37, 32, 61, 32),
     // 連發：左下的護腕往右上一支接一支射出袖箭：兩支前後拉開一大段（後面那支淡），前面那支打中小怪；每支旁邊一個「•」記一下是第幾發
