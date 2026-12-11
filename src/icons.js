@@ -1254,6 +1254,47 @@ export const ICON_BODIES = {
     // 風捲殘雲（稀有，輕功）：一個殘影腳下捲著一團往上轉的旋風，朝右衝過兩隻怪
     windSweep: [0, 1, 2].map(i => `<ellipse cx="22" cy="${56 - i * 10}" rx="${10 + i * 5}" ry="${3.5 + i * 1.5}" fill="none" stroke-width="5"/><ellipse cx="22" cy="${56 - i * 10}" rx="${10 + i * 5}" ry="${3.5 + i * 1.5}" fill="none" stroke="#dcedc8" stroke-width="2.4"/>`).join('')
         + monkTint(22, 28, 1.0, 0.9) + foe(48, 26, 0.26, '#9e9e9e') + foe(56, 46, 0.26, '#9e9e9e') + duoStroke('M36 16 L44 14 M36 40 L44 42', '#dcedc8', 2),
+    // 埋勁（氣功）：一隻怪胸口埋著一團三道勾起的青色氣結，左邊一隻氣掌正要打上去，氣結往外迸出幾道光
+    buriedForce: foe(40, 32, 0.62, '#9e9e9e')
+        + [0, 1, 2].map(i => { const a = i * Math.PI * 2 / 3, c = Math.cos, s = Math.sin; return `<path d="M${40 + c(a) * 2} ${36 + s(a) * 2} Q${40 + c(a + 0.9) * 9} ${36 + s(a + 0.9) * 9} ${40 + c(a + 1.9) * 10} ${36 + s(a + 1.9) * 10}" fill="none" stroke-width="5"/><path d="M${40 + c(a) * 2} ${36 + s(a) * 2} Q${40 + c(a + 0.9) * 9} ${36 + s(a + 0.9) * 9} ${40 + c(a + 1.9) * 10} ${36 + s(a + 1.9) * 10}" fill="none" stroke="#80deea" stroke-width="3"/>`; }).join('')
+        + `<circle cx="40" cy="36" r="3" fill="#ffffff" stroke-width="1.4"/>` + duoStroke('M54 22 L60 16 M56 38 L63 38 M53 50 L59 56', '#e0f7fa', 2)
+        + qiPalm(12, 40, 0.42, 90),
+    // 八卦掌（氣功）：武僧站在地上一圈撐開的青色氣環中間，環的外緣八道氣往上崩，兩隻怪被震得往外飛
+    baguaPalm: `<ellipse cx="32" cy="50" rx="28" ry="11" fill="#80deea" fill-opacity="0.25" stroke-width="5"/><ellipse cx="32" cy="50" rx="28" ry="11" fill="none" stroke="#80deea" stroke-width="3"/><ellipse cx="32" cy="50" rx="15" ry="6" fill="none" stroke="#e0f7fa" stroke-width="1.8"/>`
+        + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + Math.PI / 8, x = 32 + Math.cos(a) * 28, y = 50 + Math.sin(a) * 11; return duoStroke(`M${x} ${y} L${x + Math.cos(a) * 3} ${y - 10}`, '#e0f7fa', 2.2); }).join('')
+        + monkAt(32, 44, 0.95) + foe(6, 18, 0.24, '#9e9e9e') + foe(58, 16, 0.24, '#9e9e9e'),
+    // 八門（氣功）：武僧往八個方向射出青色氣線，每條線頭一個三爻卦象
+    eightGates: [0, 1, 2, 3, 4, 5, 6, 7].map(i => {
+        const a = i * Math.PI / 4, ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux, L = 21;
+        const tri = [[1, 1, 1], [0, 1, 1], [1, 0, 1], [0, 0, 1], [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]][i];
+        const bars = tri.map((yang, j) => {
+            const d = L + 3 + j * 3.4, cx = 32 + ux * d, cy = 32 + uy * d;
+            return yang ? `M${cx - px * 4} ${cy - py * 4} L${cx + px * 4} ${cy + py * 4}`
+                : `M${cx - px * 4} ${cy - py * 4} L${cx - px * 1.2} ${cy - py * 1.2} M${cx + px * 1.2} ${cy + py * 1.2} L${cx + px * 4} ${cy + py * 4}`;
+        }).join(' ');
+        return duoStroke(`M${32 + ux * 9} ${32 + uy * 9} L${32 + ux * L} ${32 + uy * L}`, '#80deea', 2.6) + duoStroke(bars, '#e0f7fa', 1.4);
+    }).join('') + monkAt(32, 36, 0.7),
+    // 留掌（氣功）：一隻立起來的青色氣掌浮在一圈地上氣環上，外面一道白光繞了大半圈，右下的武僧已經走開
+    lingeringPalm: `<ellipse cx="24" cy="54" rx="16" ry="6" fill="none" stroke-width="5"/><ellipse cx="24" cy="54" rx="16" ry="6" fill="none" stroke="#80deea" stroke-width="2.6"/>`
+        + `<path d="M24 6 A20 20 0 1 1 6.7 36" fill="none" stroke-width="5"/><path d="M24 6 A20 20 0 1 1 6.7 36" fill="none" stroke="#ffffff" stroke-width="2.4"/>`
+        + qiPalm(24, 27, 0.6, 0) + monkAt(54, 50, 0.75) + duoStroke('M42 56 L46 56 M40 50 L44 50', '#ffcc80', 1.8),
+    // 分浪（氣功）：一隻氣掌往右飛，飛到盡頭分成上下兩道浪（各一隻小氣掌），分岔的地方一團青光
+    splitWave: `<path d="M4 32 L30 32" stroke-width="9"/><path d="M4 32 L30 32" stroke="#80deea" stroke-width="5"/><path d="M30 32 Q40 30 50 14 M30 32 Q40 34 50 50" fill="none" stroke-width="8"/><path d="M30 32 Q40 30 50 14 M30 32 Q40 34 50 50" fill="none" stroke="#80deea" stroke-width="4"/>`
+        + `<circle cx="30" cy="32" r="6" fill="#e0f7fa" stroke-width="2"/>` + qiPalm(52, 12, 0.36, 45) + qiPalm(52, 52, 0.36, 135) + qiPalm(14, 32, 0.38, 90),
+    // 氣雲（氣功）：一團青色的雲（底下深、頂上亮）飄在一隻怪頭上往下灑氣，後面幾道風痕
+    qiCloud: foe(36, 46, 0.42, '#9e9e9e')
+        + [[18, 26, 11], [30, 18, 13], [44, 20, 12], [52, 28, 9], [34, 30, 12]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#26c6da" stroke-width="2.4"/>`).join('')
+        + [[18, 26, 11], [30, 18, 13], [44, 20, 12], [52, 28, 9], [34, 30, 12]].map(([x, y, r]) => `<circle cx="${x}" cy="${y - 2}" r="${r - 2.5}" fill="#80deea" stroke="none"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.45}" r="${r * 0.35}" fill="#e0f7fa" stroke="none"/>`).join('')
+        + duoStroke('M2 18 L10 18 M2 28 L7 28', '#e0f7fa', 2) + duoStroke('M30 50 L30 58 M42 50 L42 58', '#80deea', 1.6),
+    // 氣絲（氣功）：武僧胸口牽出一條彎彎的青色細絲，另一頭纏在一隻怪身上（怪身上一團青光）
+    qiThread: monkAt(14, 42, 1.1) + `<circle cx="50" cy="26" r="12" fill="#80deea" fill-opacity="0.35" stroke="none"/>` + foe(50, 24, 0.4, '#9e9e9e')
+        + `<path d="M20 34 Q30 18 36 30 T50 28" fill="none" stroke-width="5"/><path d="M20 34 Q30 18 36 30 T50 28" fill="none" stroke="#80deea" stroke-width="2.8"/><path d="M20 34 Q30 18 36 30 T50 28" fill="none" stroke="#ffffff" stroke-width="1"/>`,
+    // 周天（稀有，氣功）：八隻小氣掌繞著武僧排成一圈，全都朝外推出去
+    qiRing: [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return qiPalm(32 + Math.cos(a) * 22, 32 + Math.sin(a) * 22, 0.27, a * 180 / Math.PI + 90); }).join('')
+        + `<circle cx="32" cy="32" r="13" fill="none" stroke="#80deea" stroke-width="2" stroke-dasharray="3 3"/>` + monkAt(32, 36, 0.62),
+    // 御氣（稀有，氣功）：一隻氣掌拖著一條彎回來的青色氣帶，轉了個大彎追向右上角的怪
+    guidedQi: `<path d="M6 54 Q34 62 40 40 T56 14" fill="none" stroke-width="11"/><path d="M6 54 Q34 62 40 40 T56 14" fill="none" stroke="#80deea" stroke-width="7" stroke-opacity="0.7"/><path d="M6 54 Q34 62 40 40 T56 14" fill="none" stroke="#e0f7fa" stroke-width="2"/>`
+        + foe(54, 10, 0.26, '#9e9e9e') + qiPalm(44, 28, 0.42, 30) + duoStroke('M12 40 L18 42 M24 46 L28 50', '#e0f7fa', 1.8),
     heavyFist: duoStroke('M2 24 L10 24 M2 34 L7 34 M2 44 L10 44', '#ffb74d', 2.5)
         + `<path d="M46 12 L44 6 L48 2 M62 24 L58 21 M61 46 L64 50 M47 56 L45 62 M32 50 L28 54" stroke-width="2.5"/>`
         + `<circle cx="46" cy="34" r="15" stroke-width="8"/><circle cx="46" cy="34" r="15" stroke="#ffb74d" stroke-width="4"/>`
