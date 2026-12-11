@@ -227,6 +227,24 @@ const CHAIN_YANK = { every: 2, taut: 0.75, per: 8, time: 0.25 };
 // 甩到圈外的怪正好落在鏈子拉直的距離。換掉「絞殺」（前三大波 0～1%，最後才 5～6%）。
 // 觸發條件量過（_scratch hit-probe，rg7a 種子）：贏的局每分鐘被打 2～15 下，輸的那一波 25～37 下
 const CHAIN_FLING = { cd: 1.5, count: 3, countPer: 1, radius: 70, push: 260, mult: 2, time: 0.3 };
+// ---- 鎖鐮補到 14 種：每張都打得到被勾的那隻（首領戰身邊沒別隻，只打鏈上小怪的卡單挑時是空卡，第 16 條） ----
+// 分銅：鐵鏈另一頭的分銅，每 every 秒砸 reach 內最近的一隻（鏈子割一下的 blessVal 倍）
+const CHAIN_WEIGHT = { every: 1, reach: 90, per: 4, time: 0.3 };
+// 繃鏈：剛勾上的鏈子是鬆的，或鬆到離被勾的怪不到鏈長 slack 成，再拉到 taut 成以上，猛地一繃
+// （只算「鬆到 slack 成再拉直」的話，一局只繃 3 次：機器人勾上就拉直、小怪撐不到第二次鬆開）：被勾的那隻挨 blessVal×hookMult 倍、鏈上的怪各挨 blessVal 倍
+const CHAIN_SNAP = { slack: 0.5, taut: 0.75, per: 6, time: 0.3 };
+// 碎骨：被勾的那隻每挨 every 下鐮刀割，那一下多挨 blessVal 倍
+const CHAIN_CRACK = { every: 4, per: 4, time: 0.45 };
+// 撕扯：被勾的怪每被拖動或自己走 dist，鐮刀撕牠一下（blessVal 倍）
+const CHAIN_TEAR = { dist: 40, per: 2, time: 0.35, shreds: 4 };
+// 抽鐮：鐮刀都勾著怪時按甩鐮，每把鐮刀抽出來重砍一次（blessVal×hookMult 倍），冷卻照算
+const SICKLE_RECUT = { per: 6, time: 0.35 };
+// 擰鐮：跑的方向跟 ref 秒內最早那一刻比轉了 turn 以上（急轉彎），每把勾住的鐮刀在傷口裡擰一下（blessVal 倍），cd 秒最多一次
+const SICKLE_TWIST = { turn: 1.75, ref: 0.25, cd: 0.4, per: 4, time: 0.3 };
+// 繞斬：繞著被勾的怪跑，鏈子每繞過半圈砍牠一刀（blessVal×hookMult 倍）
+const CHAIN_CIRCLE = { per: 6, time: 0.35 };
+// 絞索（稀有）：繞滿一整圈，鏈子收成圈套往被勾的怪收緊（time 秒收到 shrink 成），圈裡的怪各挨鏈子一下的 mult 倍、被勾的那隻再乘 hookMult
+const CHAIN_NOOSE = { mult: 12, time: 0.5, shrink: 0.85 };
 function flingCount() { return CHAIN_FLING.count + CHAIN_FLING.countPer * Math.max(0, bl('chainFling') - 1); }
 // ---- 每派補到 4 張的傳說：百足、毒影（劇毒）、反刃、輪刃（刀舞）、機關匣、刺王箭（袖箭）、天網、碎鏈（鎖鐮） ----
 // 百足（劇毒）：每 every 秒，毒跡最舊的那一端鑽出一條巨大的蜈蚣，照你走過的順序順著毒跡爬到最新的那一端、再鑽回地裡；
@@ -327,6 +345,8 @@ Object.assign(BLESSINGS, {
     corrode: { school: 'venomschool', name: '腐蝕', rare: true, max: 1, achvIcon: 'rogue_res_venomschool', desc: () => `站在毒跡上的怪被腐蝕：受到你的傷害多 ${pct(CORRODE_TAKEN - 1)}` },
     bladeTempest: { school: 'bladedance', name: '刀暴', rare: true, max: 1, achvIcon: 'rogue_res_bladedance', desc: () => `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害${timesText(BLADE_STORM.mult)}` },
     pearRain: { school: 'sleevebow', name: '暴雨梨花', rare: true, max: 1, achvIcon: 'rogue_res_sleevebow', desc: () => '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' },
+    endlessChain: { school: 'kusarigama', name: '無盡鏈', rare: true, max: 1, desc: () => '鐵鏈沒有盡頭：跑多遠拉多長，越遠越痛' },
+    chainNoose: { school: 'kusarigama', name: '絞索', rare: true, max: 1, desc: () => '繞著被勾的怪跑滿一圈，鐵鏈收成圈套絞緊，圈裡的怪全部重傷' },
     sleeveWalkLoad: { school: 'sleevebow', name: '行裝', rare: true, max: 1, desc: () => '走路時也會慢慢裝箭，一裝好就射出去' },
     sleeveMerge: { school: 'sleevebow', name: '千鈞', rare: true, max: 1, desc: () => '整輪袖箭合成一支貫穿的巨箭，支數越多越粗越痛' },
     scarInherit: { school: 'bladedance', name: '承痕', rare: true, max: 1, desc: () => '旋風割倒的怪，牠的刀痕留給旋風裡刀痕最淺的那隻' },
@@ -440,6 +460,20 @@ Object.assign(BLESSINGS, {
     // 旋鐮：勾住的那隻變成一個圓心，牠身邊擠著的怪跟著挨；鏈子鬆著、貼近時也割得到
     sickleSpin: { school: 'kusarigama', name: '旋鐮', max: 6, per: SICKLE_SPIN.radiusPer, desc: () => bl('sickleSpin') ? '旋鐮圈再大一圈' : `勾住怪的鐮刀每${secText(SICKLE_SPIN.every)}繞牠轉一圈，割牠身邊的怪`,
         totalDesc: () => `勾住怪的鐮刀每${secText(SICKLE_SPIN.every)}繞牠轉一圈，割牠身邊的怪` },
+    chainWeight: { school: 'kusarigama', name: '分銅', max: 6, per: CHAIN_WEIGHT.per, desc: () => bl('chainWeight') ? '分銅砸得更痛' : `鐵鏈另一頭的分銅每${secText(CHAIN_WEIGHT.every)}甩出去，砸你身邊最近的一隻`,
+        totalDesc: () => `鐵鏈另一頭的分銅每${secText(CHAIN_WEIGHT.every)}甩出去，砸你身邊最近的一隻` },
+    chainSnap: { school: 'kusarigama', name: '繃鏈', max: 6, per: CHAIN_SNAP.per, desc: () => bl('chainSnap') ? '繃鏈更痛' : '把鬆著的鐵鏈一口氣拉直，鏈子猛地一繃，重傷被勾的怪和鏈上的怪',
+        totalDesc: () => '把鬆著的鐵鏈一口氣拉直，鏈子猛地一繃，重傷被勾的怪和鏈上的怪' },
+    chainCrack: { school: 'kusarigama', name: '碎骨', max: 6, per: CHAIN_CRACK.per, desc: () => bl('chainCrack') ? '碎骨更痛' : `鐮刀每割被勾的怪 ${CHAIN_CRACK.every} 下，那一下砍碎骨頭、重傷一次`,
+        totalDesc: () => `鐮刀每割被勾的怪 ${CHAIN_CRACK.every} 下，那一下砍碎骨頭、重傷一次` },
+    chainTear: { school: 'kusarigama', name: '撕扯', max: 6, per: CHAIN_TEAR.per, desc: () => bl('chainTear') ? '撕得更痛' : '被勾的怪每被拖動或自己走一段，鐮刀撕牠一下',
+        totalDesc: () => '被勾的怪每被拖動或自己走一段，鐮刀撕牠一下' },
+    sickleRecut: { school: 'kusarigama', name: '抽鐮', max: 6, per: SICKLE_RECUT.per, desc: () => bl('sickleRecut') ? '抽鐮更痛' : '鐮刀都勾著怪時再甩鐮，每把鐮刀抽出來重砍一次',
+        totalDesc: () => '鐮刀都勾著怪時再甩鐮，每把鐮刀抽出來重砍一次' },
+    sickleTwist: { school: 'kusarigama', name: '擰鐮', max: 6, per: SICKLE_TWIST.per, desc: () => bl('sickleTwist') ? '擰得更痛' : '急轉彎時，勾住的鐮刀在傷口裡一擰，重傷被勾的怪',
+        totalDesc: () => '急轉彎時，勾住的鐮刀在傷口裡一擰，重傷被勾的怪' },
+    chainCircle: { school: 'kusarigama', name: '繞斬', max: 6, per: CHAIN_CIRCLE.per, desc: () => bl('chainCircle') ? '繞斬更痛' : '繞著被勾的怪跑，每繞半圈鐮刀砍牠一刀',
+        totalDesc: () => '繞著被勾的怪跑，每繞半圈鐮刀砍牠一刀' },
     chainYank: { school: 'kusarigama', name: '猛扯', max: 6, per: CHAIN_YANK.per, desc: () => bl('chainYank') ? '猛扯更痛' : `鐵鏈拉直時每 ${CHAIN_YANK.every} 秒猛扯一下，重傷被勾的怪`,
         totalDesc: () => `鐵鏈拉直時每 ${CHAIN_YANK.every} 秒猛扯一下，重傷被勾的怪` },
     // ---- 傳說 ----
@@ -538,6 +572,7 @@ function newRogueState() {
         comboT: 0, comboIdle: 0, shardT: 0, haltCd: 0, wasMoving: false, halts: [], blades: [], loose: null, looseT: BLADE_LOOSE.every, inherits: [],
         flyBlades: [], scarred: [], bladeT: 0, bladeR: 0, bladeN: 0, bladeSpin: 0, flingT: 0, eyeT: STORM_EYE.every, screenLeft: 0, screenT: 0, cuts: [], echoes: [], echoAt: null,
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
+        weightT: 0, twistHist: [], twistAt: -9,
         hooks: [], hookTick: 0, sickles: [], tripped: [], snakeT: 0, snakes: [],
         springCd: 0, dropT: BLADE_DROP.every, barbed: [],
         knifeTrail: [], drool: [], onOwnTrail: false, breathT: VENOM_BREATH.every, breathAng: 0, flaskT: VENOM_FLASK.every, flasks: [], guT: 0,
@@ -2058,7 +2093,7 @@ function useKusari() {
         r.hooks.push({ m, slot: hookCount(m), state: 'fly', x: p.pos.x, y: p.pos.y - 6, spin: 0, hit: new Set(), cutAt: new WeakMap(), ang: 0, waveT: CHAIN_WAVE.every });
         cast++;
     }
-    if (!cast) return false;
+    if (!cast) return bl('sickleRecut') && recutSickles(r);
     if (bl('reaperSpin')) reaperSpin(p);
     gameState.ultCooldown = KUSARI.cooldown;
     gameState.run.novas++;
@@ -2068,6 +2103,7 @@ function useKusari() {
 }
 function updateHooks(dt, p) {
     const r = rogueState(), L = chainLength();
+    updateKusariExtras(dt, p, r);
     for (let i = r.tripped.length - 1; i >= 0; i--) {
         const o = r.tripped[i];
         if (o.isAlive && o.tripUntil > worldTime) continue;
@@ -2092,8 +2128,8 @@ function updateHooks(dt, p) {
             if (bl('meteorFlail') && !isBoss(m)) { if (!h.slot) swingFlail(h, p, L, dt); }
             else {
                 const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
-                if (d > L) {
-                    // 首領拖不動：拉太遠就斷；小怪被拖著走
+                if (d > L && !bl('endlessChain')) {
+                    // 首領拖不動：拉太遠就斷；小怪被拖著走（無盡鏈：鏈子沒有盡頭，不拖也不斷）
                     if (isBoss(m)) { if (d > L * KUSARI.snap) { h.state = 'back'; spawnFloatText(m.pos.x, m.pos.y - 40, '拉斷', '#B0BEC5', 13, 0.8, 'kusarigama'); } }
                     else { m.pos.x = p.pos.x + dx / d * L; m.pos.y = p.pos.y + dy / d * L; }
                 }
@@ -2106,6 +2142,7 @@ function updateHooks(dt, p) {
             if (bl('chainYank') && (h.yankT = (h.yankT ?? 0) - dt) <= 0 && chainPull(p, m, L) >= CHAIN_YANK.taut) { h.yankT = CHAIN_YANK.every; chainYank(p, h); }
             if (bl('sickleSpin') && m.isAlive && (h.spinT = (h.spinT ?? SICKLE_SPIN.every) - dt) <= 0) { h.spinT = SICKLE_SPIN.every; sickleSpin(h); }
             if (bl('shatterLinks') && m.isAlive && (h.shatterT = (h.shatterT ?? 0) - dt) <= 0 && chainPull(p, m, L) >= SHATTER.taut) { h.shatterT = SHATTER.every; shatterLink(p, h, L); }
+            if (m.isAlive) hookExtras(p, h, L);
             if (m.isAlive) chainSweep(p, h, L);
         } else {
             // 收回：飛回手上
@@ -2141,12 +2178,22 @@ function moveToward(o, to, step) {
 // 被勾住的小怪每一格補 HOOK_PIN 秒的定身（走不動、照樣能咬）
 const HOOK_PIN = 0.3;
 // 鏈子越長越痛：照「拉出去多長」算（拉直到鏈長為止），不是照「拉了幾成」—— 鐵鏈每長一截，拉直時就痛一截
-function chainPull(p, m, L) { return Math.max(KUSARI.minPull, Math.min(L, Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y)) / KUSARI.length); }
+function chainPull(p, m, L) {
+    const d = Math.hypot(m.pos.x - p.pos.x, m.pos.y - p.pos.y);
+    return Math.max(KUSARI.minPull, (bl('endlessChain') ? d : Math.min(L, d)) / KUSARI.length);
+}
+// 鏈子垂多少：拉到鏈長以上（局外放長、無盡鏈）就是直的，不會往上拱
+function chainSag(pull) { return CHAIN_SAG * Math.max(0, 1 - pull); }
 // 被勾的那隻：每 tick 秒挨 hookMult 倍
 function chainCut(p, h, L) {
     const m = h.m;
     m.takeDamage(chainDamage() * chainPull(p, m, L) * KUSARI.hookMult * hitMult(m));
     if (bl('venomChain') && m.isAlive) addPoison(m, 1);
+    // 碎骨：每 every 下那一下砍碎骨頭
+    if (bl('chainCrack') && m.isAlive && (h.crackN = (h.crackN || 0) + 1) % CHAIN_CRACK.every === 0) {
+        m.takeDamage(chainDamage() * blessVal('chainCrack') * hitMult(m));
+        if (inView(m.pos)) gameState.visualEffects.push(new BoneCrackEffect(m));
+    }
 }
 // 鏈子掃到的怪：每一格都看誰碰到鏈子，碰到就割（h.cutAt 記這條鏈下次能再割牠的時間）。
 // 每 tick 秒才看一次的話，鏈子掃得快時（跑動中、流星錘一秒轉大半圈）怪在兩次之間穿過去，整下沒割到
@@ -2154,7 +2201,7 @@ function chainCut(p, h, L) {
 const CHAIN_HIT_SEGS = 6;
 function chainSweep(p, h, L) {
     const m = h.m, pull = chainPull(p, m, L), dmg = chainDamage() * pull, trip = blessVal('chainTrip'), W = KUSARI.width;
-    const x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y, sag = CHAIN_SAG * (1 - pull);
+    const x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y, sag = chainSag(pull);
     const at = chainCurve(x0, y0, h.x, h.y, sag), pts = Array.from({ length: CHAIN_HIT_SEGS + 1 }, (_, i) => at(i / CHAIN_HIT_SEGS));
     monsterGrid.forEachTouching(at(0.5), Math.hypot(h.x - x0, h.y - y0) / 2 + sag + W, o => {
         if (!o.isAlive || o === m || o.stealthed) return;
@@ -2200,6 +2247,277 @@ function chainWave(p, h, L) {
     });
     if (inView(p.pos) || inView(m.pos)) gameState.visualEffects.push(new ChainWaveEffect(p, h, d / W.speed));
     Sfx.play('click');
+}
+// ---------- 鎖鐮補的卡（規則在 CHAIN_WEIGHT 那一段） ----------
+function hookedList(r) { return r.hooks.filter(h => h.state === 'hooked' && h.m.isAlive); }
+// 分銅、擰鐮：跟哪一把鐮刀無關、看主角的
+function updateKusariExtras(dt, p, r) {
+    if (bl('chainWeight') && (r.weightT -= dt) <= 0) {
+        const m = monsterGrid.nearest(p.pos, CHAIN_WEIGHT.reach);
+        if (m && !m.stealthed) {
+            r.weightT = CHAIN_WEIGHT.every;
+            m.takeDamage(chainDamage() * blessVal('chainWeight') * hitMult(m));
+            gameState.visualEffects.push(new WeightEffect(p, m));
+            Sfx.play('hit');
+        }
+    }
+    if (!bl('sickleTwist')) return;
+    const mv = getMoveVector();
+    if (Math.hypot(mv.x, mv.y) <= 0.1) { r.twistHist.length = 0; return; }
+    const a = Math.atan2(mv.y, mv.x);
+    r.twistHist.push({ t: worldTime, a });
+    while (worldTime - r.twistHist[0].t > SICKLE_TWIST.ref) r.twistHist.shift();
+    let da = Math.abs(a - r.twistHist[0].a) % (Math.PI * 2);
+    if (da > Math.PI) da = Math.PI * 2 - da;
+    if (da < SICKLE_TWIST.turn || worldTime - r.twistAt < SICKLE_TWIST.cd) return;
+    const held = hookedList(r);
+    if (!held.length) return;
+    r.twistAt = worldTime; r.twistHist.length = 0;
+    for (const h of held) {
+        h.m.takeDamage(chainDamage() * blessVal('sickleTwist') * hitMult(h.m));
+        if (inView(h)) gameState.visualEffects.push(new TwistEffect(h));
+    }
+    Sfx.play('click');
+}
+// 繃鏈、撕扯、繞斬、絞索：每一把勾住的鐮刀自己記（換勾了一隻就重算）
+function hookExtras(p, h, L) {
+    const m = h.m, dx = p.pos.x - m.pos.x, dy = p.pos.y - m.pos.y, d = Math.hypot(dx, dy);
+    if (h.exM !== m) { h.exM = m; h.slack = true; h.tearX = m.pos.x; h.tearY = m.pos.y; h.tearD = 0; h.circA = Math.atan2(dy, dx); h.circSum = 0; h.nooseSum = 0; }
+    if (bl('chainSnap')) {
+        if (d < L * CHAIN_SNAP.slack) h.slack = true;
+        else if (h.slack && d >= L * CHAIN_SNAP.taut) { h.slack = false; chainSnap(p, h); }
+    }
+    if (bl('chainTear')) {
+        h.tearD += Math.hypot(m.pos.x - h.tearX, m.pos.y - h.tearY); h.tearX = m.pos.x; h.tearY = m.pos.y;
+        while (h.tearD >= CHAIN_TEAR.dist && m.isAlive) {
+            h.tearD -= CHAIN_TEAR.dist;
+            m.takeDamage(chainDamage() * blessVal('chainTear') * hitMult(m));
+            if (inView(m.pos)) gameState.visualEffects.push(new TearEffect(h, Math.atan2(-dy, -dx)));
+        }
+    }
+    if (!bl('chainCircle') && !bl('chainNoose')) return;
+    // 鏈子繞著被勾的怪轉過的角度（帶正負：來回晃不算）
+    const a = Math.atan2(dy, dx), da = (a - h.circA + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    h.circA = a; h.circSum += da; h.nooseSum += da;
+    if (bl('chainCircle') && Math.abs(h.circSum) >= Math.PI && m.isAlive) {
+        m.takeDamage(chainDamage() * blessVal('chainCircle') * KUSARI.hookMult * hitMult(m));
+        if (inView(m.pos)) gameState.visualEffects.push(new CircleSlashEffect(m, a, Math.sign(h.circSum)));
+        h.circSum = 0;
+    }
+    if (bl('chainNoose') && Math.abs(h.nooseSum) >= Math.PI * 2 && m.isAlive) { h.nooseSum = 0; chainNoose(m, Math.min(d, L)); }
+}
+function chainSnap(p, h) {
+    const m = h.m, dmg = chainDamage() * blessVal('chainSnap');
+    const x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y, dx = h.x - x0, dy = h.y - y0, d = Math.hypot(dx, dy) || 1, hand = { x: x0, y: y0 };
+    monsterGrid.forEachTouching({ x: x0 + dx / 2, y: y0 + dy / 2 }, d / 2 + KUSARI.width, o => {
+        if (!o.isAlive || o === m || o.stealthed || !touchesBand(hand, dx / d, dy / d, d, KUSARI.width, o)) return;
+        o.takeDamage(dmg * hitMult(o));
+    });
+    m.takeDamage(dmg * KUSARI.hookMult * hitMult(m));
+    if (inView(p.pos) || inView(m.pos)) gameState.visualEffects.push(new SnapEffect(p, h));
+    Sfx.play('hit');
+}
+function recutSickles(r) {
+    const held = hookedList(r);
+    if (!held.length) return false;
+    for (const h of held) {
+        h.m.takeDamage(chainDamage() * blessVal('sickleRecut') * KUSARI.hookMult * hitMult(h.m));
+        if (inView(h)) gameState.visualEffects.push(new RecutEffect(h));
+    }
+    gameState.ultCooldown = KUSARI.cooldown;
+    Sfx.play('hit');
+    return true;
+}
+// 絞索：圈套從 R0 收緊到 R0×(1-shrink)，收過誰就割誰；被勾的那隻在收到最緊時挨
+function chainNoose(m, R0) {
+    const N = CHAIN_NOOSE, dmg = chainDamage() * N.mult, at = { x: m.pos.x, y: m.pos.y };
+    monsterGrid.forEachTouching(at, R0, o => {
+        if (!o.isAlive || o === m || o.stealthed) return;
+        const k = Math.max(0, Math.min(1, (R0 - Math.hypot(o.pos.x - at.x, o.pos.y - at.y)) / (R0 * N.shrink)));
+        afterDelay(k * N.time, () => { if (o.isAlive) o.takeDamage(dmg * hitMult(o)); });
+    });
+    afterDelay(N.time, () => {
+        if (!m.isAlive) return;
+        m.takeDamage(dmg * KUSARI.hookMult * hitMult(m));
+        if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - 8, '#ECEFF1', 10, 120, 0.3, 3);
+    });
+    gameState.visualEffects.push(new NooseEffect(m, R0));
+    spawnFloatText(m.pos.x, m.pos.y - 46, '絞索', '#ECEFF1', 14, 0.9, 'chainNoose');
+    Sfx.play('click');
+}
+// 分銅：六角鐵錘（暗鐵色、上緣亮邊、頂上一個吊環）
+function drawWeight(ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2;
+    ctx.fillStyle = '#B0BEC5'; ctx.beginPath(); ctx.arc(0, -s * 1.05, s * 0.35, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#546E7A';
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; i ? ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s * 1.1) : ctx.moveTo(Math.cos(a) * s, Math.sin(a) * s * 1.1); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#90A4AE'; ctx.beginPath(); ctx.moveTo(-s * 0.85, -s * 0.5); ctx.lineTo(0, -s * 1.05); ctx.lineTo(s * 0.85, -s * 0.5); ctx.lineTo(0, -s * 0.2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.75); ctx.lineTo(s * 0.1, -s * 0.95); ctx.stroke();
+    ctx.restore();
+}
+// 分銅：從手上甩出去砸到那隻、再收回來，砸中的那一刻一顆白星
+class WeightEffect extends TimedEffect {
+    constructor(p, m) { super(m.pos, CHAIN_WEIGHT.time); this.p = p; this.at = { x: m.pos.x, y: m.pos.y - 8 }; }
+    draw(ctx) {
+        const p = this.p, k = 1 - this.life / this.duration, out = k < 0.5 ? k / 0.5 : 1 - (k - 0.5) / 0.5;
+        const hx = p.pos.x - CHAIN_HAND.x, hy = p.pos.y + CHAIN_HAND.y, x = hx + (this.at.x - hx) * out, y = hy + (this.at.y - hy) * out;
+        if (!inView({ x, y })) return;
+        drawChain(ctx, hx, hy, x, y, 4, 0);
+        drawWeight(ctx, x, y, 10);
+        if (k > 0.4 && k < 0.75) {
+            const R = 8 + (k - 0.4) * 40;
+            ctx.save(); ctx.globalAlpha = 1 - (k - 0.4) / 0.35;
+            ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, rr = i % 2 ? R * 0.45 : R; i ? ctx.lineTo(this.at.x + Math.cos(a) * rr, this.at.y + Math.sin(a) * rr) : ctx.moveTo(this.at.x + rr, this.at.y); }
+            ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+        }
+    }
+}
+// 碎骨：怪頭上一根白骨頭，先裂一道縫，再斷成兩截往兩邊翻落
+class BoneCrackEffect extends TimedEffect {
+    constructor(m) { super(m.pos, CHAIN_CRACK.time); this.m = m; this.at = { x: m.pos.x, y: m.pos.y - (m.imageHeight || 30) * 0.5 - 10 }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, split = Math.max(0, (k - 0.3) / 0.7), x = 0, y = 0;
+        ctx.save();
+        ctx.translate(this.at.x, this.at.y); ctx.scale(1.5, 1.5);
+        ctx.globalAlpha = 1 - split * split; ctx.lineJoin = 'round';
+        for (const s of [-1, 1]) {
+            ctx.save();
+            ctx.translate(x + s * (2 + split * 10), y + split * split * 14);
+            ctx.rotate(s * split * 0.9);
+            // 半截骨頭：骨幹＋末端兩顆骨節，斷口是鋸齒
+            ctx.fillStyle = '#FFF8E1'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(0, -2.6); ctx.lineTo(s * 9, -2.6);
+            ctx.arc(s * 11, -3.4, 3, Math.PI * (s > 0 ? 1.2 : -0.2), Math.PI * (s > 0 ? 0.4 : 0.6), s < 0);
+            ctx.arc(s * 11, 3.4, 3, Math.PI * (s > 0 ? -0.4 : 1.4), Math.PI * (s > 0 ? 0.8 : 0.2), s < 0);
+            ctx.lineTo(0, 2.6); ctx.lineTo(s * 2, 1); ctx.lineTo(0, -0.6); ctx.lineTo(s * 2, -1.8);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+        // 裂開那一刻的白線
+        if (k < 0.45) {
+            ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+            for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5, r0 = 6, r1 = 6 + k * 30; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 撕扯：鐮刀咬住的地方往拖動的反方向噴出幾條灰色碎布，邊飛邊轉
+class TearEffect extends TimedEffect {
+    constructor(h, a) {
+        super({ x: h.x, y: h.y }, CHAIN_TEAR.time);
+        this.bits = Array.from({ length: CHAIN_TEAR.shreds }, () => ({ a: a + randomInRange(-0.7, 0.7), s: randomInRange(18, 34), spin: randomInRange(-10, 10), w: randomInRange(5, 8) }));
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+        for (const b of this.bits) {
+            ctx.save();
+            ctx.translate(x + Math.cos(b.a) * b.s * k, y + Math.sin(b.a) * b.s * k + k * k * 8);
+            ctx.rotate(b.a + b.spin * k);
+            ctx.fillStyle = '#9E9E9E';
+            ctx.beginPath(); ctx.moveTo(-b.w / 2, -1.6); ctx.lineTo(b.w / 2, -2.2); ctx.lineTo(b.w / 2 - 1.5, 0); ctx.lineTo(b.w / 2, 2); ctx.lineTo(-b.w / 2, 1.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+        // 撕開的那一道：一條白色的鋸齒
+        if (k < 0.5) {
+            ctx.globalAlpha = 1 - k * 2; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x - 7, y - 4); ctx.lineTo(x - 2, y + 2); ctx.lineTo(x + 2, y - 3); ctx.lineTo(x + 7, y + 3); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 擰鐮：鐮刀咬住的地方三道白弧繞著轉、越轉越緊
+class TwistEffect extends TimedEffect {
+    constructor(h) { super(h, SICKLE_TWIST.time); this.h = h; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, h = this.h, R = 18 * (1 - 0.6 * k), rot = k * Math.PI * 2.5;
+        ctx.save();
+        ctx.globalAlpha = 1 - k * 0.8; ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const a = rot + i * Math.PI * 2 / 3;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 4.5], ['#FFFFFF', 2.2]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(h.x, h.y, R, a, a + 1.4); ctx.stroke(); }
+        }
+        drawShaped('sickle', h.x, h.y, rot, 0);
+        ctx.restore();
+    }
+}
+// 繃鏈：鏈子一瞬間拉成一直線、整條發亮，兩邊炸出一道道白色裂紋，兩頭各一圈震波
+class SnapEffect extends TimedEffect {
+    constructor(p, h) { super(h, CHAIN_SNAP.time); this.p = p; this.h = h; this.seed = Math.random() * 100; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, p = this.p, h = this.h;
+        const x0 = p.pos.x + CHAIN_HAND.x, y0 = p.pos.y + CHAIN_HAND.y, dx = h.x - x0, dy = h.y - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        drawChain(ctx, x0, y0, h.x, h.y, 0, 1);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const n = Math.floor(d / 24);
+        for (let i = 1; i < n; i++) {
+            const t = i / n, s = (i % 2 ? 1 : -1) * (12 + 14 * k) * (0.6 + 0.4 * Math.sin(this.seed + i * 2.1)), cx = x0 + dx * t, cy = y0 + dy * t;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 4], ['#FFFFFF', 2]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.moveTo(cx - uy * 3 * Math.sign(s), cy + ux * 3 * Math.sign(s)); ctx.lineTo(cx - uy * s + ux * 4, cy + ux * s + uy * 4); ctx.lineTo(cx - uy * s * 1.4 - ux * 2, cy + ux * s * 1.4 - uy * 2); ctx.stroke();
+            }
+        }
+        for (const [x, y] of [[x0, y0], [h.x, h.y]]) for (const [c, lw] of [[SHAPE_OUTLINE, 4], ['#ECEFF1', 2]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, 8 + k * 22, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 抽鐮：鐮刀拔出來舉高（放大），一刀往下劈，身後拖一道白色月牙
+class RecutEffect extends TimedEffect {
+    constructor(h) { super({ x: h.x, y: h.y }, SICKLE_RECUT.time); this.h = h; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, h = this.h, x = h.x, y = h.y, R = 30;
+        const lift = k < 0.35 ? k / 0.35 : 1, chop = k < 0.35 ? 0 : Math.min(1, (k - 0.35) / 0.35);
+        const a = -Math.PI * 0.85 + chop * Math.PI * 0.95;
+        const sx = x + Math.cos(a) * R * lift, sy = y - 6 + Math.sin(a) * R * lift;
+        ctx.save();
+        if (chop > 0) {
+            ctx.globalAlpha = 1 - Math.max(0, k - 0.7) / 0.3; ctx.lineCap = 'round';
+            for (const [c, lw] of [[SHAPE_OUTLINE, 9], ['#FFFFFF', 5]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y - 6, R, -Math.PI * 0.85, a); ctx.stroke(); }
+        }
+        ctx.globalAlpha = 1 - Math.max(0, k - 0.75) / 0.25;
+        ctx.translate(sx, sy); ctx.scale(1.6, 1.6);
+        drawShaped('sickle', 0, 0, a + Math.PI / 2, 0);
+        ctx.restore();
+    }
+}
+// 繞斬：被勾的怪身邊半圈白色刀光（照你繞的方向掃過去），掃完牠身上兩道交叉的斬痕
+class CircleSlashEffect extends TimedEffect {
+    constructor(m, a, dir) { super(m.pos, CHAIN_CIRCLE.time); this.m = m; this.at = { x: m.pos.x, y: m.pos.y - 8 }; this.a0 = a - dir * Math.PI; this.dir = dir; this.R = (m.radius || 14) + 18; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.at, sweep = Math.min(1, k / 0.5), a1 = this.a0 + this.dir * Math.PI * sweep, tail = Math.max(0, sweep - 0.6);
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.globalAlpha = 1 - Math.max(0, k - 0.5) / 0.5;
+        const from = this.a0 + this.dir * Math.PI * tail;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 8], ['#FFFFFF', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, this.R, Math.min(from, a1), Math.max(from, a1)); ctx.stroke(); }
+        if (k > 0.45) {
+            const s = 12 * Math.min(1, (k - 0.45) / 0.15);
+            for (const [c, lw] of [[SHAPE_OUTLINE, 5], ['#FFFFFF', 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 絞索：一圈鐵鏈套住被勾的怪往裡收，收到最緊時一圈白光
+class NooseEffect extends TimedEffect {
+    constructor(m, R0) { super(m.pos, CHAIN_NOOSE.time + 0.2); this.at = { x: m.pos.x, y: m.pos.y - 6 }; this.R0 = R0; }
+    draw(ctx) {
+        const N = CHAIN_NOOSE, t = Math.min(1, (this.duration - this.life) / N.time), { x, y } = this.at, R = this.R0 * (1 - N.shrink * t * t);
+        ctx.save();
+        if (t >= 1) ctx.globalAlpha = this.life / 0.2;
+        const n = Math.max(8, Math.floor(Math.PI * 2 * R / LINK.gap)), spin = t * 1.5;
+        for (let i = 0; i < n; i++) { const a = spin + i * Math.PI * 2 / n; drawLink(ctx, x + Math.cos(a) * R, y + Math.sin(a) * R, a + Math.PI / 2, i % 2, t > 0.7); }
+        if (t >= 1) for (const [c, lw] of [[SHAPE_OUTLINE, 5], ['#FFFFFF', 2.5]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R + (1 - this.life / 0.2) * 16, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+    }
 }
 // 被勾的倒下：收回（迴旋鐮：直接甩向下一隻，不用等冷卻）
 function releaseHook(h, p) {
@@ -2908,7 +3226,7 @@ function drawHooks(ctx, p, r) {
     for (const h of r.hooks) {
         if (h.state === 'hooked' && h.m.isAlive) {
             const pull = chainPull(p, h.m, L), glow = Math.max(0, (pull - CHAIN_GLOW_FROM) / (1 - CHAIN_GLOW_FROM));
-            drawChain(ctx, hx, hy, h.x, h.y, CHAIN_SAG * (1 - pull), glow);
+            drawChain(ctx, hx, hy, h.x, h.y, chainSag(pull), Math.min(1, glow));
             drawShaped('sickle', h.x, h.y, Math.atan2(h.y - hy, h.x - hx) - Math.PI / 2, 0);
         } else {
             drawChain(ctx, hx, hy, h.x, h.y, 4, 0);
