@@ -420,6 +420,26 @@ function quillPer() { return PORCUPINE.per + PORCUPINE.perStep * Math.max(0, bl(
 const AMBUSH = { every: 3, life: 8, side: 26 };
 // 風箏（稀有）：一隻風箏用 len 長的線跟在你身後（站著時繞著你飄），每 tick 秒碰到風箏線的怪挨 mult 倍
 const KITE = { len: 130, tick: 0.25, mult: 1.2, width: 6, follow: 2.2, orbit: 0.8, size: 34 };
+// ---- 狂戰補到 14 種：傷害都是大劍傷害（swordDamage）的倍數 ----
+// 怒甲：狂怒結束的那一刻披上怒甲，time 秒內整下擋掉 steps 下攻擊
+const RAGE_WARD = { steps: [1, 2, 3, 4, 5, 6], time: 4 };
+// 飛斧：大劍每砍 every 刀，朝 reach 內的怪甩出 steps 把飛斧（飛出去 reach、再飛回你手上，來回各砍一次碰到的怪，mult 倍）
+const THROW_AXE = { every: 4, steps: [1, 2, 3, 4, 5, 6], reach: 190, out: 0.42, back: 0.42, r: 16, mult: 1, spin: 18, size: 26 };
+// 雷擊：狂怒中大劍每砍 every 刀，天降 steps 道雷劈 reach 內的怪（每道劈中落點 r 內的怪，mult 倍）
+const THUNDER_CHOP = { every: 3, steps: [1, 2, 3, 4, 5, 6], reach: 170, r: 34, mult: 2, time: 0.32 };
+// 衝撞：狂怒中碰到你的怪（你的半徑 + pad 內）挨 rushPer() 倍、被撞開 knock；同一隻每 cd 秒最多撞一次
+const BULL_RUSH = { pad: 10, per: 1, perStep: 0.5, knock: 380, cd: 0.6, time: 0.3 };
+function rushPer() { return BULL_RUSH.per + BULL_RUSH.perStep * Math.max(0, bl('bullRush') - 1); }
+// 頭槌：大劍每砍 every 刀，用頭撞面前 reach 內最近的怪（mult 倍），連牠身邊 near 內共 steps 隻怪暈 stun 秒（首領不吃暈）
+const HEADBUTT = { every: 5, steps: [1, 2, 3, 4, 5, 6], reach: 70, near: 50, mult: 2, stun: 1.2, time: 0.35 };
+// 迸裂：被大劍砍死的怪迸出碎片，射向 reach 內最近的 steps 隻怪（各 mult 倍）
+const SHATTER = { steps: [1, 2, 3, 4, 5, 6], reach: 80, mult: 0.5, time: 0.22 };
+// 背水：被打到血量剩 below 以下時立刻狂怒（虛脫中也一樣）；每波 steps 次
+const LAST_STAND = { below: 0.3, steps: [1, 2, 3, 4, 5, 6] };
+// 怒影（稀有）：狂怒時身後 back、身側 side 處站著一個影子，你每砍一刀它也在自己身邊砍一整圈（mult 倍）
+const SHADOW_BERSERKER = { back: 30, side: 34, mult: 1, follow: 8 };
+// 劍陣（稀有）：狂怒時 count 把大劍繞著你轉（半徑 r、每秒 spin 弧度），劍身碰到的怪挨 mult 倍；同一把劍砍同一隻每 every 秒最多一次
+const SWORD_STORM = { count: 4, r: 74, spin: 2.6, len: 40, width: 12, mult: 0.6, every: 0.35, size: 46 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -440,6 +460,8 @@ Object.assign(BLESSINGS, {
     ironChain: { school: 'phalanx', name: '鐵索', rare: true, max: 1, desc: () => '長槍兵之間拉起鐵索，碰到鐵索的怪持續受傷' },
     ambushers: { school: 'crossbow', name: '伏兵', rare: true, max: 1, desc: () => `你走動時每${secText(AMBUSH.every)}在路邊留下一名弩手，埋伏${secText(AMBUSH.life)}` },
     kiteString: { school: 'crossbow', name: '風箏', rare: true, max: 1, desc: () => '一隻風箏跟在你身後，風箏線割傷碰到的怪' },
+    shadowBerserker: { school: 'berserk', name: '怒影', rare: true, max: 1, desc: () => '狂怒時身邊多一個影子，你砍一刀它也跟著砍一圈' },
+    swordStorm: { school: 'berserk', name: '劍陣', rare: true, max: 1, desc: () => `狂怒時 ${SWORD_STORM.count} 把大劍繞著你轉，砍碰到的怪` },
     // ---- 盾牆：站定，盾兵擋在前面 ----
     // 第 2～5 張每張快 1.1 秒，第 6 張只快 0.6 秒（每 2 秒）：照 1.1 加的話第 6 張每 1.5 秒擋一次，幾個盾兵輪流擋就幾乎不會被打到
     // 每層少整數秒，卡面才寫得成「少 1 秒」（原本每層 1.1 秒）
@@ -561,6 +583,20 @@ Object.assign(BLESSINGS, {
     // 旋風斬：平常只砍前面，背後的怪要等狂怒才砍得到 —— 這張每幾刀轉一圈
     whirlwind: { school: 'berserk', name: '旋風斬', max: 6, per: WHIRLWIND.countPer, desc: b => bl('whirlwind') ? `多轉 ${b.per} 圈` : `大劍每砍 ${WHIRLWIND.every} 刀，原地轉一圈砍身邊整圈的怪`,
         totalDesc: () => `大劍每砍 ${WHIRLWIND.every} 刀，原地轉 ${whirlCount()} 圈` },
+    rageWard: { school: 'berserk', name: '怒甲', max: 6, steps: RAGE_WARD.steps, desc: () => bl('rageWard') ? `多擋 ${stepUp('rageWard')} 下` : `狂怒結束時披上怒甲，${secText(RAGE_WARD.time)}內擋下 ${RAGE_WARD.steps[0]} 下攻擊`,
+        totalDesc: () => `狂怒結束時披上怒甲，${secText(RAGE_WARD.time)}內擋下 ${blessVal('rageWard')} 下攻擊` },
+    throwAxe: { school: 'berserk', name: '飛斧', max: 6, steps: THROW_AXE.steps, desc: () => bl('throwAxe') ? `多甩 ${stepUp('throwAxe')} 把` : `大劍每砍 ${THROW_AXE.every} 刀，甩出 ${THROW_AXE.steps[0]} 把飛斧，飛出去再飛回來`,
+        totalDesc: () => `大劍每砍 ${THROW_AXE.every} 刀，甩出 ${blessVal('throwAxe')} 把飛斧，飛出去再飛回來` },
+    thunderChop: { school: 'berserk', name: '雷擊', max: 6, steps: THUNDER_CHOP.steps, desc: () => bl('thunderChop') ? `多劈 ${stepUp('thunderChop')} 道` : `狂怒中大劍每砍 ${THUNDER_CHOP.every} 刀，天降 ${THUNDER_CHOP.steps[0]} 道雷劈身邊的怪`,
+        totalDesc: () => `狂怒中大劍每砍 ${THUNDER_CHOP.every} 刀，天降 ${blessVal('thunderChop')} 道雷劈身邊的怪` },
+    bullRush: { school: 'berserk', name: '衝撞', max: 6, per: BULL_RUSH.perStep, desc: () => bl('bullRush') ? '撞得更痛' : '狂怒中碰到你的怪被撞傷、撞飛',
+        totalDesc: () => '狂怒中碰到你的怪被撞傷、撞飛' },
+    headbutt: { school: 'berserk', name: '頭槌', max: 6, steps: HEADBUTT.steps, desc: () => bl('headbutt') ? `多撞暈 ${stepUp('headbutt')} 隻` : `大劍每砍 ${HEADBUTT.every} 刀，一頭撞暈面前 ${HEADBUTT.steps[0]} 隻怪`,
+        totalDesc: () => `大劍每砍 ${HEADBUTT.every} 刀，一頭撞暈面前 ${blessVal('headbutt')} 隻怪` },
+    shatter: { school: 'berserk', name: '迸裂', max: 6, steps: SHATTER.steps, desc: () => bl('shatter') ? `多濺 ${stepUp('shatter')} 隻` : `被大劍砍死的怪迸出碎片，濺傷身邊 ${SHATTER.steps[0]} 隻怪`,
+        totalDesc: () => `被大劍砍死的怪迸出碎片，濺傷身邊 ${blessVal('shatter')} 隻怪` },
+    lastStand: { school: 'berserk', name: '背水', max: 6, steps: LAST_STAND.steps, desc: () => bl('lastStand') ? `每波多 ${stepUp('lastStand')} 次` : `血量掉到 ${pct(LAST_STAND.below)} 以下時立刻狂怒（每波 ${LAST_STAND.steps[0]} 次）`,
+        totalDesc: () => `血量掉到 ${pct(LAST_STAND.below)} 以下時立刻狂怒（每波 ${blessVal('lastStand')} 次）` },
     // ---- 傳說 ----
     // 鷹旗：軍團的魂。保住老兵比補新兵重要，這張讓「快死的那一個」撐下來
     aquila: { school: 'shieldwall', name: '鷹旗', legendary: true, max: 1, per: AQUILA.hp, desc: b => `你身邊的士兵受致命傷時撐住一次（每段怪海），留 ${pct(b.per)} 血` },
@@ -642,7 +678,7 @@ CLASSES.warrior = {
         unlockBallista: { icon: 'ballista', name: '巨弩', unlock: 'ballista', max: 1, per: 1, costBase: 150, desc: () => '傳說「巨弩」加入卡池' },
         unlockSpartans: { icon: 'spartans', name: '三百壯士', unlock: 'spartans', max: 1, per: 1, costBase: 150, desc: () => '傳說「三百壯士」加入卡池' },
     },
-    blockHeroHit: (p, src) => guardHero(p, src),
+    blockHeroHit: (p, src) => guardHero(p, src) || rageWardBlock(p),
     attack: (p, dt) => warriorSwing(p, dt),
     update: (dt) => warriorUpdate(dt),
     reset: () => { gameState.war = newWarState(); },
@@ -682,7 +718,7 @@ CLASSES.warrior = {
     },
     heroSpeedMult: () => warState().berserkT > 0 ? WARRIOR.berserkSpeed : warState().exhaustT > 0 ? WARRIOR.exhaustSpeed : 1,
     heroDamageTakenMult: () => ironHideTaken() * (1 - classMeta('armor')) * (warState().berserkT > 0 ? WARRIOR.berserkTaken : 1) * turtleTaken() * coverTaken(),
-    onHeroHurt: (lostFrac, source) => { addRage(lostFrac * 100 * WARRIOR.ragePerHp); if (source && bl('coverFire')) coverFire(source); },
+    onHeroHurt: (lostFrac, source) => { addRage(lostFrac * 100 * WARRIOR.ragePerHp); if (source && bl('coverFire')) coverFire(source); if (bl('lastStand')) lastStand(); },
     preventDeath: () => unbreakableSave(),
     drawHero: (ctx, p) => drawWarriorHud(ctx, p),
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
@@ -737,7 +773,8 @@ function newWarState() {
         wall: { drumT: WAR_DRUM.every, beatAt: -9, hornT: RALLY_HORN.every, pitT: PITFALL.every, pits: [], toothT: WOLF_TOOTH.every, pincerT: PINCER.every,
             crushT: SHIELD_CRUSH.tick, crushTick: 0, towerT: TOWER_SHIELD.every, towers: [], rock: 0 },
         lance: { stepT: LOCKSTEP.every, whetT: WHET_SPEAR.every, spirits: [], chainT: 0, chains: [] },
-        bow: { recoverN: 0, heavyN: 0, heavyLeft: 0, drops: [], moveT: 0, whistleT: WHISTLE.every, whistles: [], coverAt: -9, quillT: 0, ambushT: AMBUSH.every, kite: null } };
+        bow: { recoverN: 0, heavyN: 0, heavyLeft: 0, drops: [], moveT: 0, whistleT: WHISTLE.every, whistles: [], coverAt: -9, quillT: 0, ambushT: AMBUSH.every, kite: null },
+        fury: { ward: 0, wardT: 0, axes: [], standWave: -1, standUsed: 0, shadow: null, stormA: 0, stormHit: [new WeakMap(), new WeakMap(), new WeakMap(), new WeakMap()] } };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -822,7 +859,11 @@ function addRage(amount) {
     if (!schoolLearned('berserk') || w.berserkT > 0 || w.exhaustT > 0) return;
     w.rage = Math.min(WARRIOR.rageMax, w.rage + amount * (1 + blessVal('rageGain')));
     if (w.rage < WARRIOR.rageMax) return;
+    startBerserk(w);
+}
+function startBerserk(w) {
     w.rage = 0;
+    w.exhaustT = 0;
     w.berserkT = berserkDuration();
     w.berserkAt = worldTime;
     const p = gameState.player;
@@ -845,6 +886,7 @@ function warriorUpdate(dt) {
             w.berserkT = 0;
             w.exhaustT = WARRIOR.exhaustTime;
             spawnFloatText(p.pos.x, p.pos.y - 40, '虛脫', '#B0BEC5', 15, 1.2);
+            if (bl('rageWard')) { w.fury.ward = blessVal('rageWard'); w.fury.wardT = RAGE_WARD.time; }
         }
     }
     else if (w.exhaustT > 0) w.exhaustT = Math.max(0, w.exhaustT - dt);
@@ -889,6 +931,7 @@ function warriorUpdate(dt) {
     updateWallExtras(dt, w, p);
     updateLanceExtras(dt, w, p);
     updateBowExtras(dt, w, p);
+    updateFuryExtras(dt, w, p);
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -953,7 +996,7 @@ function warriorSwing(p, dt) {
     for (const m of hits) {
         m.takeDamage(dmg);
         if (rage && bl('rageScar')) carveScar(w, m);
-        if (!m.isAlive) kills++;
+        if (!m.isAlive) { kills++; if (bl('shatter')) shatter(m.pos); }
         else if (chop) shove(m, m.pos.x - p.pos.x, m.pos.y - p.pos.y, HEAVY_CHOP.knock);
     }
     if (bl('followStab')) followStab(p, hits);
@@ -971,6 +1014,10 @@ function warriorSwing(p, dt) {
     } else w.chain = 0;
     addRage(hits.length * WARRIOR.ragePerHit);
     if (bl('whirlwind') && w.swings % WHIRLWIND.every === 0) whirlwind(p, range);
+    if (bl('throwAxe') && w.swings % THROW_AXE.every === 0) throwAxes(p, w);
+    if (rage && bl('thunderChop') && w.swings % THUNDER_CHOP.every === 0) thunderChop(p);
+    if (bl('headbutt') && w.swings % HEADBUTT.every === 0) headbutt(p);
+    if (rage && bl('shadowBerserker') && w.fury.shadow) shadowSwing(w.fury.shadow, range);
     const a = Math.atan2(w.fy, w.fx);
     gameState.visualEffects.push(new GreatswordSweepEffect(p, a, halfArc, range, rage, w.swings % 2 === 0));
     if (rage && bl('swordWave')) swordWave(p, w);
@@ -2655,6 +2702,336 @@ function drawBowExtras(ctx, w, p) {
     if (p && B.kite && bl('kiteString')) drawKite(ctx, B.kite, p);
 }
 
+// ---------- 狂戰補的卡（規則在檔頭 RAGE_WARD 那一段） ----------
+
+function rageWardBlock(p) {
+    const F = warState().fury;
+    if (F.ward <= 0) return false;
+    F.ward--;
+    if (inView(p.pos)) { gameState.visualEffects.push(new WardBreakEffect(p)); spawnParticles(p.pos.x, p.pos.y - 8, BERSERK_COLOR, 8, 90, 0.3, 2.5); }
+    Sfx.play('hit');
+    return true;
+}
+function lastStand() {
+    const w = warState(), F = w.fury, p = gameState.player;
+    if (w.berserkT > 0 || !p.isAlive || p.currentHealth > p.maxHealth * LAST_STAND.below) return;
+    if (F.standWave !== gameState.currentWave) { F.standWave = gameState.currentWave; F.standUsed = 0; }
+    if (F.standUsed >= blessVal('lastStand')) return;
+    F.standUsed++;
+    startBerserk(w);
+    spawnFloatText(p.pos.x, p.pos.y - 58, '背水', BERSERK_COLOR, 15, 1.0, 'lastStand');
+}
+function shatter(at) {
+    const S = SHATTER, list = [];
+    monsterGrid.forEachTouching(at, S.reach, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, at) <= (S.reach + m.radius) ** 2) list.push(m); });
+    if (!list.length) return;
+    list.sort((a, b) => distanceSq(a.pos, at) - distanceSq(b.pos, at));
+    const hit = list.slice(0, blessVal('shatter')), dmg = swordDamage() * S.mult;
+    for (const m of hit) m.takeDamage(dmg);
+    if (inView(at) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ShardEffect(at, hit.map(m => ({ x: m.pos.x, y: m.pos.y }))));
+}
+function throwAxes(p, w) {
+    const T = THROW_AXE, list = [];
+    monsterGrid.forEachTouching(p.pos, T.reach, m => { if (m.isAlive && !m.stealthed) list.push(m); });
+    if (!list.length) return;
+    list.sort((a, b) => distanceSq(b.pos, p.pos) - distanceSq(a.pos, p.pos));
+    const n = blessVal('throwAxe'), dmg = swordDamage() * T.mult;
+    for (let i = 0; i < n; i++) {
+        const m = list[Math.floor(i * list.length / n)], dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
+        w.fury.axes.push({ x: p.pos.x, y: p.pos.y, ux: dx / d, uy: dy / d, t: -i * 0.06, dmg, hit: new Set(), back: false });
+    }
+}
+function updateAxes(dt, F, p) {
+    const T = THROW_AXE;
+    for (let i = F.axes.length - 1; i >= 0; i--) {
+        const a = F.axes[i];
+        a.t += dt;
+        if (a.t < 0) { a.x = p.pos.x; a.y = p.pos.y; continue; }
+        let x, y;
+        if (a.t < T.out) { const k = Math.sin(a.t / T.out * Math.PI / 2); x = p.pos.x + a.ux * T.reach * k; y = p.pos.y + a.uy * T.reach * k; a.far = { x, y }; }
+        else {
+            if (!a.back) { a.back = true; a.hit.clear(); }
+            const k = Math.min(1, (a.t - T.out) / T.back), e = k * k;
+            x = a.far.x + (p.pos.x - a.far.x) * e; y = a.far.y + (p.pos.y - a.far.y) * e;
+            if (k >= 1) { F.axes.splice(i, 1); continue; }
+        }
+        a.x = x; a.y = y;
+        monsterGrid.forEachTouching(a, T.r, m => {
+            if (!m.isAlive || m.stealthed || a.hit.has(m) || distanceSq(m.pos, a) > (T.r + m.radius) ** 2) return;
+            a.hit.add(m);
+            m.takeDamage(a.dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, STEEL_LIGHT, 3, 70, 0.2, 2);
+        });
+    }
+}
+function thunderChop(p) {
+    const T = THUNDER_CHOP, list = [];
+    monsterGrid.forEachTouching(p.pos, T.reach, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, p.pos) <= T.reach * T.reach) list.push(m); });
+    if (!list.length) return;
+    list.sort(() => Math.random() - 0.5);
+    const n = blessVal('thunderChop'), dmg = swordDamage() * T.mult;
+    for (let i = 0; i < n; i++) afterDelay(i * 0.07, () => {
+        const m = list[i % list.length], at = { x: m.pos.x, y: m.pos.y };
+        monsterGrid.forEachTouching(at, T.r, o => { if (o.isAlive && !o.stealthed && distanceSq(o.pos, at) <= (T.r + o.radius) ** 2) o.takeDamage(dmg); });
+        if (inView(at)) { gameState.visualEffects.push(new ThunderEffect(at)); spawnParticles(at.x, at.y, '#FFF59D', 8, 120, 0.3, 2.5); }
+    });
+    addShake(2);
+}
+function headbutt(p) {
+    const H = HEADBUTT;
+    let t = null, bd = Infinity;
+    monsterGrid.forEachTouching(p.pos, H.reach, m => {
+        if (!m.isAlive || m.stealthed) return;
+        const d = distanceSq(m.pos, p.pos);
+        if (d <= (H.reach + m.radius) ** 2 && d < bd) { bd = d; t = m; }
+    });
+    if (!t) return;
+    t.takeDamage(swordDamage() * H.mult);
+    const near = [];
+    monsterGrid.forEachTouching(t.pos, H.near, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, t.pos) <= (H.near + m.radius) ** 2) near.push(m); });
+    near.sort((a, b) => distanceSq(a.pos, t.pos) - distanceSq(b.pos, t.pos));
+    for (const m of near.slice(0, blessVal('headbutt'))) m.stun(H.stun);
+    if (inView(t.pos)) gameState.visualEffects.push(new HeadbuttEffect(p, t.pos));
+    addShake(2);
+}
+function shadowSwing(s, range) {
+    const dmg = swordDamage() * SHADOW_BERSERKER.mult;
+    monsterGrid.forEachTouching(s, range, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, s) <= (range + m.radius) ** 2) m.takeDamage(dmg); });
+    if (inView(s)) gameState.visualEffects.push(new GreatswordSweepEffect({ pos: s }, s.a, Math.PI, range, true, Math.random() < 0.5));
+}
+function updateFuryExtras(dt, w, p) {
+    const F = w.fury;
+    if (F.ward > 0 && (F.wardT -= dt) <= 0) F.ward = 0;
+    if (F.axes.length) updateAxes(dt, F, p);
+    const rage = w.berserkT > 0 && p.isAlive;
+    if (rage && bl('bullRush')) {
+        const R = p.radius + BULL_RUSH.pad, dmg = swordDamage() * rushPer();
+        monsterGrid.forEachTouching(p.pos, R, m => {
+            if (!m.isAlive || m.stealthed || (m.rushAt || -9) > worldTime - BULL_RUSH.cd || distanceSq(m.pos, p.pos) > (R + m.radius) ** 2) return;
+            m.rushAt = worldTime;
+            m.takeDamage(dmg);
+            if (m.isAlive) shove(m, m.pos.x - p.pos.x, m.pos.y - p.pos.y, BULL_RUSH.knock);
+            if (inView(m.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new RushEffect(p, m.pos));
+        });
+    }
+    // 怒影站在你身後偏一側，跟著你走
+    if (rage && bl('shadowBerserker')) {
+        const S = SHADOW_BERSERKER, tx = p.pos.x - w.fx * S.back - w.fy * S.side, ty = p.pos.y - w.fy * S.back + w.fx * S.side;
+        if (!F.shadow) { F.shadow = { x: tx, y: ty, a: Math.atan2(w.fy, w.fx), t: 0 }; if (inView(p.pos)) spawnParticles(tx, ty, '#5E35B1', 14, 80, 0.5, 3); }
+        const f = Math.min(1, S.follow * dt);
+        F.shadow.x += (tx - F.shadow.x) * f; F.shadow.y += (ty - F.shadow.y) * f; F.shadow.a = Math.atan2(w.fy, w.fx); F.shadow.t += dt;
+    } else F.shadow = null;
+    if (rage && bl('swordStorm')) {
+        const S = SWORD_STORM, dmg = swordDamage() * S.mult;
+        F.stormA += S.spin * dt;
+        for (let i = 0; i < S.count; i++) {
+            const a = F.stormA + i * Math.PI * 2 / S.count, ux = Math.cos(a), uy = Math.sin(a), from = { x: p.pos.x + ux * (S.r - S.len / 2), y: p.pos.y + uy * (S.r - S.len / 2) }, seen = F.stormHit[i];
+            monsterGrid.forEachTouching({ x: p.pos.x + ux * S.r, y: p.pos.y + uy * S.r }, S.len / 2 + S.width, m => {
+                if (!m.isAlive || m.stealthed || (seen.get(m) || -9) > worldTime - S.every || !touchesBand(from, ux, uy, S.len, S.width, m)) return;
+                seen.set(m, worldTime);
+                m.takeDamage(dmg);
+                if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, STEEL_LIGHT, 3, 80, 0.2, 2);
+            });
+        }
+    }
+}
+// 怒甲：戰士身上罩一層金色的鱗甲殼（六角片拼成的半透明罩），還能擋幾下就在頭上亮幾片甲片；被擋下時一片碎掉
+const wardPlate = spriteOnce(14 * 3, 16 * 3, g => {
+    g.scale(3, 3); g.translate(7, 8);
+    g.fillStyle = '#FFE082'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; g.lineTo(Math.cos(a) * 6, Math.sin(a) * 7); } g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFF8E1'; g.beginPath(); g.moveTo(-3, -3); g.lineTo(0, -5); g.lineTo(1, -2); g.closePath(); g.fill();
+    g.strokeStyle = '#F9A825'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, -5); g.lineTo(0, 5); g.stroke();
+});
+function drawRageWard(ctx, p, F) {
+    const n = F.ward, R = p.imageHeight * 0.55, cy = p.pos.y - 4, pulse = 0.85 + 0.15 * Math.sin(worldTime * 10);
+    ctx.save();
+    ctx.globalAlpha = 0.28 * pulse; ctx.fillStyle = BERSERK_COLOR;
+    ctx.beginPath(); ctx.ellipse(p.pos.x, cy, R * 0.8, R, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = '#FFE082'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(p.pos.x, cy, R * 0.8, R, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    const img = wardPlate(), y = p.pos.y - p.imageHeight * 0.62 - 12;
+    for (let i = 0; i < n; i++) ctx.drawImage(img, p.pos.x + (i - (n - 1) / 2) * 11 - 6, y, 12, 14);
+    ctx.restore();
+}
+class WardBreakEffect extends TimedEffect {
+    constructor(p) { super(p.pos, 0.35); this.p = p; this.bits = Array.from({ length: 5 }, (_, i) => i * Math.PI * 2 / 5 + Math.random() * 0.6); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, p = this.p, img = wardPlate();
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        for (const a of this.bits) ctx.drawImage(img, p.pos.x + Math.cos(a) * (14 + 30 * k) - 4, p.pos.y - 8 + Math.sin(a) * (14 + 30 * k) - 5, 8, 10);
+        ctx.restore();
+    }
+}
+// 飛斧：一把單刃手斧（木柄、鋼刃、刃口一道亮線），飛的時候轉圈，後面拖一圈白色旋痕
+const axeSprite = spriteOnce(28 * 3, 28 * 3, g => {
+    g.scale(3, 3); g.translate(14, 14);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 4; g.beginPath(); g.moveTo(-9, 9); g.lineTo(6, -6); g.stroke();
+    g.strokeStyle = WOOD; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-9, 9); g.lineTo(6, -6); g.stroke();
+    g.fillStyle = STEEL_MID; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(2, -8); g.quadraticCurveTo(8, -13, 12, -6); g.quadraticCurveTo(13, 0, 8, 3); g.lineTo(4, -2); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 1; g.beginPath(); g.moveTo(9, -11); g.quadraticCurveTo(13, -6, 9.5, 1); g.stroke();
+    g.fillStyle = BRASS; g.beginPath(); g.arc(-9, 9, 1.8, 0, Math.PI * 2); g.fill(); g.stroke();
+});
+function drawAxes(ctx, F) {
+    const base = ctx.getTransform(), img = axeSprite(), S = THROW_AXE.size;
+    for (const a of F.axes) {
+        if (a.t < 0 || !inView(a)) continue;
+        const rot = a.t * THROW_AXE.spin;
+        ctx.globalAlpha = 0.5; ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(a.x, a.y - 6, S * 0.45, rot + Math.PI * 0.3, rot + Math.PI * 1.2); ctx.stroke();
+        ctx.globalAlpha = 1;
+        drawImageAt(ctx, base, img, a.x, a.y - 6, rot, 1, -S / 2, -S / 2, S, S);
+        ctx.setTransform(base);
+    }
+}
+// 雷擊：一道從畫面上方劈下來的鋸齒閃電（外層淡黃、芯白），落點一圈電光和幾道小電弧
+class ThunderEffect extends TimedEffect {
+    constructor(at) {
+        super(at, THUNDER_CHOP.time);
+        const pts = [];
+        let x = at.x;
+        for (let y = at.y - 220; y < at.y; y += 22) { pts.push({ x, y }); x += randomInRange(-14, 14); }
+        pts.push({ x: at.x, y: at.y });
+        this.pts = pts;
+        this.arcs = Array.from({ length: 4 }, () => randomInRange(0, Math.PI * 2));
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, a = k < 0.15 ? 1 : 1 - (k - 0.15) / 0.85;
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const [c, lw, al] of [['#FFF59D', 9, 0.45], ['#FFF176', 4.5, 0.9], ['#FFFFFF', 2, 1]]) {
+            ctx.globalAlpha = al * a; ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath(); this.pts.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](q.x, q.y)); ctx.stroke();
+        }
+        ctx.globalAlpha = a; ctx.strokeStyle = '#FFF176'; ctx.lineWidth = 2;
+        const R = THUNDER_CHOP.r * (0.5 + 0.5 * k);
+        ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y, R, R * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        for (const b of this.arcs) {
+            ctx.beginPath(); ctx.moveTo(this.pos.x, this.pos.y);
+            ctx.lineTo(this.pos.x + Math.cos(b) * R * 0.5 + 4, this.pos.y + Math.sin(b) * R * 0.25 - 4); ctx.lineTo(this.pos.x + Math.cos(b) * R, this.pos.y + Math.sin(b) * R * 0.45);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 衝撞：撞到的地方炸開兩道往外彎的金色牛角形衝擊弧，中間一團塵
+class RushEffect extends TimedEffect {
+    constructor(p, at) { super(at, BULL_RUSH.time); this.a = Math.atan2(at.y - p.pos.y, at.x - p.pos.x); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, r = 10 + 18 * k, x = this.pos.x, y = this.pos.y - 6, a = this.a;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, lw] of [[SHAPE_OUTLINE, 6], [BERSERK_COLOR, 3]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(x - Math.cos(a) * 6, y - Math.sin(a) * 6, r, a + s * 0.35, a + s * 1.25); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 頭槌：戰士朝那隻怪點一下頭（身前一個鋼盔頭撞過去），撞到的地方一顆大金星、一圈震波
+const helmSprite = spriteOnce(24 * 3, 22 * 3, g => {
+    g.scale(3, 3); g.translate(12, 12);
+    g.fillStyle = STEEL_MID; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(-9, 6); g.quadraticCurveTo(-10, -9, 0, -10); g.quadraticCurveTo(10, -9, 9, 6); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = STEEL_DARK; g.fillRect(-8, 0, 16, 3);
+    g.fillStyle = STEEL_LIGHT; g.beginPath(); g.ellipse(-4, -5, 2.5, 3.5, -0.4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ECEFF1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 7, -4); g.quadraticCurveTo(s * 13, -8, s * 12, -14); g.quadraticCurveTo(s * 10, -9, s * 6, -7); g.closePath(); g.fill(); g.stroke(); }
+});
+class HeadbuttEffect extends TimedEffect {
+    constructor(p, at) { super(at, HEADBUTT.time); this.from = { x: p.pos.x, y: p.pos.y - p.imageHeight * 0.3 }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, go = k < 0.35 ? Math.sin(k / 0.35 * Math.PI / 2) : 1 - (k - 0.35) / 0.65;
+        const x = this.from.x + (this.pos.x - this.from.x) * go * 0.85, y = this.from.y + (this.pos.y - 10 - this.from.y) * go * 0.85;
+        ctx.save();
+        ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        ctx.drawImage(helmSprite(), x - 12, y - 11, 24, 22);
+        if (k > 0.3) {
+            const kk = (k - 0.3) / 0.7, r = 10 + 16 * kk;
+            ctx.globalAlpha = 1 - kk; ctx.fillStyle = '#FFF59D'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(this.pos.x + Math.cos(a) * rr, this.pos.y - 14 + Math.sin(a) * rr); }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y - 10, 14 + 22 * kk, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 迸裂：砍死的地方往外噴出幾片灰白的碎片（不規則的小多邊形，轉著飛），各自飛到被濺到的怪身上
+const shardSprite = spriteOnce(10 * 3, 10 * 3, g => {
+    g.scale(3, 3); g.translate(5, 5);
+    g.fillStyle = '#ECEFF1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(-3.5, -1); g.lineTo(-1, -4); g.lineTo(3.5, -2.5); g.lineTo(2.5, 3); g.lineTo(-2, 3.5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#B0BEC5'; g.beginPath(); g.moveTo(0.5, 0); g.lineTo(3.5, -2.5); g.lineTo(2.5, 3); g.closePath(); g.fill();
+});
+class ShardEffect extends TimedEffect {
+    constructor(at, tos) { super({ x: at.x, y: at.y }, SHATTER.time); this.tos = tos; this.spin = Math.random() * 6; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, base = ctx.getTransform(), img = shardSprite();
+        ctx.save();
+        for (const t of this.tos) {
+            const x = this.pos.x + (t.x - this.pos.x) * k, y = this.pos.y - 6 + (t.y - this.pos.y) * k - Math.sin(k * Math.PI) * 10;
+            drawImageAt(ctx, base, img, x, y, this.spin + k * 12, 1, -5, -5, 10, 10);
+        }
+        ctx.setTransform(base);
+        if (k < 0.4) { ctx.globalAlpha = 1 - k / 0.4; ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y - 6, 6 + 20 * k, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 怒影：戰士的影子（深紫灰的剪影、外圍一圈金色怒氣、腳下一團煙），面向跟著戰士
+const SHADOW_TINT = '#311B92';
+function drawShadowBerserker(ctx, p, s) {
+    if (!p.image || !inView(s)) return;
+    const sc = p.drawScale || 1, w = p.imageWidth * sc, h = p.imageHeight * sc, flip = (p.facingDirection || 1) < 0, fade = Math.min(1, s.t / 0.3);
+    ctx.save();
+    ctx.globalAlpha = 0.55 * fade;
+    const glow = getGlowSprite(BERSERK_COLOR);
+    ctx.drawImage(glow, s.x - w * 0.8, s.y - h * 0.75, w * 1.6, h * 1.5);
+    ctx.globalAlpha = 0.85 * fade;
+    ctx.drawImage(getSprite(p.image, p.imageWidth, p.imageHeight, SHADOW_TINT, 0.85, flip), s.x - w / 2, s.y - h / 2, w, h);
+    ctx.restore();
+    if (Math.random() < 0.2) spawnParticles(s.x + randomInRange(-8, 8), s.y + h * 0.35, '#5E35B1', 1, 25, 0.6, 3);
+}
+// 劍陣：幾把大劍（鋼刃、金色護手、皮纏握柄）劍尖朝外繞著戰士轉，每把後面拖一道淡金的弧光
+const stormSword = spriteOnce(48 * 3, 14 * 3, g => {
+    g.scale(3, 3); g.translate(2, 7);
+    g.lineJoin = 'round';
+    g.fillStyle = WOOD_DARK; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.rect(0, -1.8, 9, 3.6); g.fill(); g.stroke();
+    g.fillStyle = BRASS; g.beginPath(); g.arc(0, 0, 2.2, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.rect(9, -5.5, 3, 11); g.fill(); g.stroke();
+    g.fillStyle = STEEL_LIGHT;
+    g.beginPath(); g.moveTo(12, -3.2); g.lineTo(40, -2.6); g.lineTo(45, 0); g.lineTo(40, 2.6); g.lineTo(12, 3.2); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = STEEL_MID; g.beginPath(); g.moveTo(12, 0); g.lineTo(42, 0); g.lineTo(40, 2.6); g.lineTo(12, 3.2); g.closePath(); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(14, -1.6); g.lineTo(38, -1.3); g.stroke();
+});
+function drawSwordStorm(ctx, p, F) {
+    const S = SWORD_STORM, base = ctx.getTransform(), img = stormSword(), L = S.size;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < S.count; i++) {
+        const a = F.stormA + i * Math.PI * 2 / S.count;
+        ctx.globalAlpha = 0.45; ctx.strokeStyle = '#FFE082'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, S.r, a - 0.5, a); ctx.stroke();
+        ctx.globalAlpha = 1;
+        drawImageAt(ctx, base, img, p.pos.x + Math.cos(a) * (S.r - L / 2), p.pos.y + Math.sin(a) * (S.r - L / 2), a, 1, 0, -7, L, 14);
+        ctx.setTransform(base);
+    }
+    ctx.restore();
+}
+function drawFuryExtras(ctx, w, p) {
+    const F = w.fury;
+    if (F.axes.length) drawAxes(ctx, F);
+    if (!p) return;
+    if (F.ward > 0) drawRageWard(ctx, p, F);
+    if (F.shadow && w.berserkT > 0) drawShadowBerserker(ctx, p, F.shadow);
+    if (w.berserkT > 0 && bl('swordStorm')) drawSwordStorm(ctx, p, F);
+}
+
 // ---------- 會貫穿的直線飛彈：反射的血彈、巨弩的巨箭、怒射 ----------
 // 每格往前飛，掃過的這一段碰到的怪各挨一次（同一隻不會挨兩次）
 function addShot(s) { warState().shots.push({ travel: 0, hit: new Set(), ...s }); }
@@ -3679,6 +4056,7 @@ function drawWarriorWorld(ctx) {
     drawWallExtras(ctx, w, p);
     drawLanceExtras(ctx, w);
     drawBowExtras(ctx, w, p);
+    drawFuryExtras(ctx, w, p);
 }
 // 龜甲陣：每個圍在身邊的盾兵頭頂舉著一面盾（羅馬長方盾從斜上方看），往外傾，拼成一圈殼
 const TESTUDO_SHIELD = '#1E88E5', TESTUDO_RIM = '#FFD54F';

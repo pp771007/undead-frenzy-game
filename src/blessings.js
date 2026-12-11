@@ -576,7 +576,7 @@ export const SCHOOL_KINDS = 14, SCHOOL_SLOTS = 84;
 // 每派稀有 3 張：1 張的時候寶棺開出的稀有每局都是同一張
 export const SCHOOL_RARES = 3;
 // 還沒補到 14 種、3 張稀有的職業（補完一個拿掉一個，全部補完連這個清單一起拿掉）
-const POOL_PENDING = ['warrior', 'druid', 'vampire', 'rogue', 'monk'];
+const POOL_PENDING = ['druid', 'vampire', 'rogue', 'monk'];
 // 每個流派的傳說張數（雙流派、全軍、經驗另計），全職業一樣。一局打四隻首領、每隻 3～4 選 1，傳說決定這局走向（docs/core-design.md 第 16 條）：
 // 照首領的抽法模擬，一個職業能抽的傳說 8 張時兩局拿到的 4 張重疊約 31%，16 張時約 16%。所以一派 4 張、一個職業 16 張。
 export const SCHOOL_LEGENDS = 4;

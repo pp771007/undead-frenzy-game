@@ -570,6 +570,60 @@ export const ICON_BODIES = {
         + arrow(20 + Math.cos(a) * 22, 46 + Math.sin(a) * 22, 20 + Math.cos(a) * 42, 46 + Math.sin(a) * 42, STEEL, '#90caf9', 0.8); }).join('')
         + crossbow(13, 53, -45, 0.7),
     // 旋風斬（狂戰）：大劍橫在中間，外面三段鋼白的弧形刀光繞成一整圈（帶箭頭，轉的方向），左上、右下兩隻小怪被掃中
+    // 怒甲（狂戰）：一件金色鱗甲胸甲（左右兩片護肩、胸前一排排六角鱗片），右上一片鱗被擊中裂開飛出，一隻小怪的爪子打在甲上（星）
+    rageWard: `<path d="M14 14 L24 10 Q32 16 40 10 L50 14 L54 26 L48 30 L48 54 Q32 62 16 54 L16 30 L10 26 Z" fill="#ffd54f" stroke-width="3"/>`
+        + `<path d="M6 26 Q6 12 20 12 L22 22 Q14 22 12 30 Z" fill="${STEEL}" stroke-width="2.6"/><path d="M58 26 Q58 12 44 12 L42 22 Q50 22 52 30 Z" fill="${STEEL}" stroke-width="2.6"/>`
+        + `<path d="M24 10 Q32 18 40 10" stroke="#f9a825" stroke-width="2"/><path d="M10 26 L16 30 M54 26 L48 30" stroke="#f9a825" stroke-width="2"/>`
+        + [0, 1, 2, 3].map(r => [0, 1, 2].map(c => { const x = 22 + c * 10 + (r % 2 ? 5 : 0), y = 24 + r * 8; return x > 46 ? '' : `<path d="M${x - 4} ${y} Q${x} ${y + 6} ${x + 4} ${y}" stroke="#f9a825" stroke-width="1.6"/>`; }).join('')).join('')
+        + `<path d="M22 16 Q24 22 20 28" stroke="#fff8e1" stroke-width="2"/>`
+        + `<path d="M46 2 L52 0 L54 6 L48 8 Z" fill="#ffd54f" stroke-width="1.8"/><path d="M56 8 L60 6 L60 11 Z" fill="#ffd54f" stroke-width="1.4"/>`
+        + foe(58, 52, 0.28) + `<path d="${starPath(50, 42, 6, 2.4, 5)}" fill="#fff59d" stroke-width="1.6"/>`,
+    // 飛斧（狂戰）：一把單刃手斧轉著飛出去（後面一圈白色旋痕），飛到底再沿著虛線弧飛回來，路上砍中一隻小怪
+    throwAxe: duoStroke('M10 54 Q30 4 56 18', '#eceff1', 2).replace(/stroke-width="(\d+\.?\d*)"/g, 'stroke-width="$1" stroke-dasharray="4 4"')
+        + duoStroke('M26 36 A12 12 0 0 1 46 30', '#eceff1', 2.6)
+        + `<g transform="rotate(-20 40 22)"><path d="M28 34 L46 16" stroke-width="7"/><path d="M28 34 L46 16" stroke="${WOOD}" stroke-width="3.6"/>`
+        + `<path d="M42 12 Q50 4 56 14 Q58 22 50 26 L46 20 Z" fill="${STEEL}" stroke-width="2.6"/><path d="M52 8 Q58 14 52 24" stroke="#ffffff" stroke-width="1.6"/></g>`
+        + foe(14, 50, 0.34) + `<path d="${starPath(20, 40, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>`,
+    // 雷擊（狂戰）：一把豎著的大劍，劍尖上方一道黃白鋸齒閃電劈下來，落在兩隻小怪中間，地上一圈電光
+    thunderChop: placeAt(10, 62, -70, greatswordL(36))
+        + `<path d="M40 0 L30 22 L40 22 L28 46 L46 18 L36 18 L46 0 Z" fill="#fff176" stroke-width="2.6"/><path d="M40 4 L34 18 L40 18" stroke="#ffffff" stroke-width="1.6"/>`
+        + `<ellipse cx="32" cy="52" rx="20" ry="6" stroke="#fff176" stroke-width="2.4"/>` + foe(14, 46, 0.3) + foe(52, 44, 0.3)
+        + duoStroke('M24 50 L18 56 M40 50 L46 58', '#fff176', 1.8),
+    // 衝撞（狂戰）：一對金色的大牛角（角根一塊深色額頭）朝右猛頂，角尖把一隻小怪頂飛，後面三道速度線、腳下揚塵
+    bullRush: duoStroke('M2 22 L14 22 M2 34 L12 34 M2 46 L14 46', '#fffdf5', 2)
+        + `<path d="M16 30 Q22 22 32 24 Q38 28 34 38 Q26 42 18 38 Z" fill="#5d4037" stroke-width="2.6"/>`
+        + `<path d="M30 24 Q40 8 56 10 Q44 14 38 28 Z" fill="#ffd54f" stroke-width="2.6"/><path d="M32 38 Q44 50 58 46 Q46 44 38 32 Z" fill="#ffd54f" stroke-width="2.6"/>`
+        + `<path d="M36 16 Q44 11 52 11" stroke="#fff8e1" stroke-width="1.6"/>`
+        + `<g transform="rotate(35 56 24)">${foe(56, 24, 0.3)}</g>` + `<path d="${starPath(56, 12, 5, 2, 5)}" fill="#fff59d" stroke-width="1.4"/>`
+        + `<circle cx="20" cy="54" r="4" fill="#d7ccc8" stroke-width="1.6"/><circle cx="30" cy="56" r="3" fill="#d7ccc8" stroke-width="1.4"/>`,
+    // 頭槌（狂戰）：戰士的臉（膚色、皺眉、咬牙）戴著鋼盔往右一頭撞上小怪，撞點一顆大金星，小怪頭上轉著暈星
+    headbutt: `<path d="M8 30 Q8 50 22 52 Q36 50 36 32 Z" fill="#ffcc80" stroke-width="2.8"/>`
+        + `<path d="M14 36 L20 38 M26 38 L32 35" stroke-width="2.4"/><path d="M15 45 L29 45" stroke-width="2.4"/><path d="M17 45 L17 47 M21 45 L21 47 M25 45 L25 47" stroke-width="1.4"/>`
+        + `<path d="M5 32 Q4 12 22 10 Q40 12 39 32 Z" fill="${STEEL}" stroke-width="3"/><path d="M5 30 L39 30" stroke="${STEEL_DARK}" stroke-width="3.4"/>`
+        + `<ellipse cx="14" cy="20" rx="3.5" ry="5" transform="rotate(-25 14 20)" fill="#ffffff" fill-opacity="0.45" stroke="none"/>`
+        + duoStroke('M2 56 L8 52', '#fffdf5', 1.8)
+        + foe(56, 36, 0.36) + `<path d="${starPath(43, 24, 8, 3.2, 6)}" fill="#ffd54f" stroke-width="2"/>`
+        + `<path d="${starPath(50, 10, 3.6, 1.5, 5)}" fill="#fff59d" stroke-width="1.2"/><path d="${starPath(60, 8, 3.6, 1.5, 5)}" fill="#fff59d" stroke-width="1.2"/>`,
+    // 迸裂（狂戰）：大劍劈過一隻小怪，小怪身上裂開白色裂痕、碎成幾塊往外噴，兩片碎片砸中旁邊兩隻小怪
+    shatter: placeAt(2, 2, 45, greatswordL(22))
+        + foe(36, 38, 0.52)
+        + `<path d="M30 26 L36 34 L32 40 L38 48 M42 30 L38 36" stroke="#ffffff" stroke-width="2.2"/>`
+        + [[14, 22, 20], [50, 22, -30], [16, 52, 60], [48, 52, -60]].map(([x, y, r]) => `<path d="M${x - 4} ${y - 1} L${x - 1} ${y - 5} L${x + 4} ${y - 3} L${x + 3} ${y + 4} L${x - 2} ${y + 4} Z" transform="rotate(${r} ${x} ${y})" fill="#b39ddb" stroke-width="2"/>`).join('')
+        + foe(6, 60, 0.24) + foe(60, 60, 0.24),
+    // 背水（狂戰）：一條快見底的血條（只剩一小截綠），血條上方一團金色怒火往上竄，怒火裡一把大劍
+    lastStand: `<rect x="4" y="48" width="56" height="10" rx="3" fill="#37474f" stroke-width="2.6"/><rect x="6" y="50" width="14" height="6" rx="2" fill="#81c784" stroke="none"/>`
+        + `<path d="M32 46 C16 46 12 34 18 24 C22 18 22 12 20 4 C28 10 30 16 30 22 C34 16 36 10 36 4 C46 14 50 28 44 38 C42 42 38 46 32 46 Z" fill="#ffd600" stroke-width="2.6"/>`
+        + `<path d="M32 42 C26 42 24 36 26 30 C28 28 28 24 28 20 C32 24 34 28 34 32 C36 30 37 27 37 24 C40 30 40 38 32 42 Z" fill="#fff8e1" stroke="none"/>`
+        + placeAt(32, 44, -90, greatswordL(30)),
+    // 怒影（稀有，狂戰）：一個深紫的戰士剪影（揮著大劍），外圈一層金色怒氣；前面一個小一號的金色戰士剪影，兩人背靠背一起揮
+    shadowBerserker: `<circle cx="22" cy="34" r="22" fill="#ffd600" fill-opacity="0.25" stroke="none"/>`
+        + `<path d="M12 60 L14 40 Q10 30 18 26 Q14 18 22 14 Q30 18 26 26 Q34 30 30 40 L32 60 Z" fill="#311b92" stroke="#ffd600" stroke-width="2.4"/>`
+        + placeAt(30, 30, -50, greatswordL(30).replace(/fill="[^"]*"/g, 'fill="#4527a0"'))
+        + `<path d="M40 60 L42 42 Q38 34 44 30 Q41 24 47 21 Q53 24 50 30 Q56 34 52 42 L54 60 Z" fill="${STEEL}" stroke-width="2.4"/>`
+        + placeAt(52, 34, -40, greatswordL(26)),
+    // 劍陣（稀有，狂戰）：四把大劍像風車葉一樣沿著同一個方向繞圈（劍身沿著圓的切線），每把劍後面拖一道金色弧光，中間一團金色怒氣
+    swordStorm: `<circle cx="32" cy="32" r="7" fill="#ffd600" stroke-width="2.4"/>`
+        + [0, 90, 180, 270].map(b => { const r = (b - 25) * Math.PI / 180; return duoStroke(arcD(32, 32, 27, b - 75, b - 30), '#ffe082', 2.8) + placeAt(32 + Math.cos(r) * 7, 32 + Math.sin(r) * 7, b + 10, greatswordL(25)); }).join(''),
     whirlwind: foe(9, 11, 0.36) + foe(55, 53, 0.36)
         + [0, 120, 240].map(b => duoStroke(arcD(32, 32, 25, b + 10, b + 95), '#eceff1', 3.2) + `<path d="${arrowHeadAt(32 + 25 * Math.cos((b + 100) * Math.PI / 180), 32 + 25 * Math.sin((b + 100) * Math.PI / 180), b + 190, 8, 5)}" fill="#eceff1" stroke-width="1.6"/>`).join('')
         + placeAt(14, 44, -34, greatswordL(42)),
