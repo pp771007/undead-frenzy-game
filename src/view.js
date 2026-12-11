@@ -93,9 +93,17 @@ export function patternOnce(w, h, draw, setup) {
 // 貼一張旋轉、縮放過的圖：上百片葉子、蘑菇每片都 save → translate → rotate → restore 很貴（save 要複製整份畫筆狀態），
 // 改成直接把「base（呼叫端先 getTransform 取好的矩陣）× 這片的位移、旋轉、縮放」設進去。畫完一批，呼叫端自己 setTransform(base) 回去
 export function drawImageAt(c, base, img, x, y, rot, scale, dx, dy, dw, dh) {
+    setTransformAt(c, base, x, y, rot, scale);
+    c.drawImage(img, dx, dy, dw, dh);
+}
+// 同上，但只貼圖的左邊 sw 寬那一段（長度會變的東西：先畫好一整條最長的，每次貼需要的長度，不縮放）
+export function drawImageSliceAt(c, base, img, x, y, rot, sw, dx, dy, dw, dh) {
+    setTransformAt(c, base, x, y, rot, 1);
+    c.drawImage(img, 0, 0, sw, img.height, dx, dy, dw, dh);
+}
+function setTransformAt(c, base, x, y, rot, scale) {
     const cs = Math.cos(rot) * scale, sn = Math.sin(rot) * scale;
     c.setTransform(base.a * cs + base.c * sn, base.b * cs + base.d * sn, base.c * cs - base.a * sn, base.d * cs - base.b * sn, base.a * x + base.c * y + base.e, base.b * x + base.d * y + base.f);
-    c.drawImage(img, dx, dy, dw, dh);
 }
 // 不留著重複貼的畫布不用登記：每次都整張重畫的圖層、畫完就丟的中間步驟。存起來重複貼的圖不可以用這個
 export function scratchCanvas() { return document.createElement('canvas'); }

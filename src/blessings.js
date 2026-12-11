@@ -105,6 +105,30 @@ export const GRAVE_HANDS = { every: 4, mult: 3, hold: 1 };
 // 碰到的怪各挨那一刀的 mult 倍（砍的那隻也在線上：單挑首領照樣刺得到，第 16 條）。橫掃砍一圈、擲骨砸遠處單隻、破土震一圈；這張是刺穿後面一排
 export const BONE_LANCE = { every: 4, count: 1, countPer: 1, fan: 0.4, reach: 90, half: 8, mult: 1 };
 export function boneLanceCount() { return bl('boneLance') ? BONE_LANCE.count + (bl('boneLance') - 1) * BONE_LANCE.countPer : 0; }
+// ---- 骷髏補到 14 種：每張給骷髏一種新的打法，傷害都是那隻骷髏一刀（attack）的 mult 倍 ----
+// 擲顱：每砍 every 刀擲出一顆骷髏頭，在射程（reach）裡的怪之間彈跳，一共咬 steps 隻（不重複）
+export const SKULL_TOSS = { every: 5, steps: [2, 3, 4, 5, 6, 7], reach: 140, speed: 360, mult: 0.8, size: 16 };
+// 骨籠：每砍 every 刀，那隻怪腳下豎起肋骨籠，合上時扎一下（mult）、關住 hold 秒（每張多 per 秒；首領不吃，只挨扎）
+export const RIB_CAGE = { every: 6, hold: 1, per: 0.5, mult: 1, size: 40, rise: 0.15, fade: 0.25 };
+export function ribCageHold() { return RIB_CAGE.hold + RIB_CAGE.per * Math.max(0, bl('ribCage') - 1); }
+// 衝鋒：每隻骷髏每 every 秒（每張快 per 秒），朝射程（reach）裡最近的怪衝 time 秒，路上碰到（half）的怪各挨 mult、被撞開 push 格
+export const SKEL_CHARGE = { every: 6, per: 0.5, reach: 200, time: 0.3, half: 14, mult: 1, push: 50 };
+export function skelChargeEvery() { return SKEL_CHARGE.every - SKEL_CHARGE.per * Math.max(0, bl('skelCharge') - 1); }
+// 連斬：每砍 every 刀，回身多砍身邊（reach）的怪 steps 刀，每刀 mult（身邊沒別隻就砍原本那隻）
+export const SKEL_FLURRY = { every: 4, steps: [1, 2, 3, 4, 5, 6], reach: 60, mult: 0.6, gap: 0.08 };
+// 骨片：骷髏被打中時（每隻 cd 秒一次）迸出 steps 片骨片，飛向射程（reach）裡最近的怪，各挨 mult
+export const BONE_SHRAPNEL = { steps: [1, 2, 3, 4, 5, 6], cd: 1, reach: 130, speed: 380, mult: 0.5, size: 12 };
+// 墓碑：骷髏倒下的地方立一塊墓碑 life 秒（每張多 per 秒），碰到（hit）的怪每 cd 秒挨 mult、被頂開 push 格
+export const GRAVE_STONE = { life: 4, per: 1, hit: 16, push: 40, mult: 1, cd: 0.6, size: 30, rise: 0.25 };
+export function graveStoneLife() { return GRAVE_STONE.life + GRAVE_STONE.per * Math.max(0, bl('graveStone') - 1); }
+// 怨吼：骷髏打倒怪時吼一聲，身邊（r，每張大 per）的怪挨 mult、往外退 push 格
+export const SKEL_HOWL = { r: 56, per: 10, mult: 0.5, push: 70 };
+export function skelHowlRadius() { return SKEL_HOWL.r + SKEL_HOWL.per * Math.max(0, bl('skelHowl') - 1); }
+// 骨鏈（稀有）：每隻骷髏跟最近的另一隻（range 內）連一條骨鏈，每 tick 秒碰到鏈子（half）的怪挨鏈子兩頭骷髏一刀的 mult 倍
+// 配對每 repair 秒重算；畫的鏈子每 link 格一節、高 stripH，最長畫到 range 的 stretch 倍
+export const BONE_LINK = { range: 110, tick: 0.5, half: 7, mult: 0.5, link: 6, repair: 0.2, stripH: 8, stretch: 1.3, waist: 3 };
+// 骨棘（稀有）：骷髏身上長滿骨棘，每 tick 秒貼著牠（身體外 reach 格內）的怪挨 mult
+export const BONE_THORNS = { reach: 10, tick: 0.5, mult: 0.4, size: 48 };
 // 掃視（眼魔）：每隻眼魔射出 count 道視線（每張多 countPer 道，平均分開），以每秒 spin 弧度繞著牠轉，長 reach、寬 half×2；
 // 身邊 reach 內有怪才睜開，每 tick 秒掃到的怪挨眼魔攻擊的 share 倍。分裂凝視多射幾發、爆裂魔眼炸一圈、觸手抽身邊、邪淚滴地上；
 // 這張是一直轉的光線，掃過貼近眼魔的怪堆（單挑首領時每轉一圈掃到牠幾次，第 16 條）
@@ -170,6 +194,20 @@ export const BLESSINGS = {
     // 骨槍：骷髏的刀搆不到後排，砍幾刀就刺穿一整排 —— 骷髏越多、砍得越快，骨槍越密
     boneLance: { school: 'skel', name: '骨槍', max: 6, per: BONE_LANCE.countPer, desc: b => bl('boneLance') ? `多刺 ${b.per} 根骨槍` : `骷髏每砍 ${BONE_LANCE.every} 刀，往前刺出一根骨槍，刺穿一整排的怪`,
         totalDesc: () => `骷髏每砍 ${BONE_LANCE.every} 刀，往前刺出 ${boneLanceCount()} 根骨槍` },
+    skullToss: { school: 'skel', name: '擲顱', max: 6, steps: SKULL_TOSS.steps, desc: () => bl('skullToss') ? `多彈 ${stepUp('skullToss')} 隻` : `骷髏每砍 ${SKULL_TOSS.every} 刀擲出一顆骷髏頭，在怪之間彈跳咬 ${SKULL_TOSS.steps[0]} 隻`,
+        totalDesc: () => `骷髏每砍 ${SKULL_TOSS.every} 刀擲出一顆骷髏頭，在怪之間彈跳咬 ${blessVal('skullToss')} 隻` },
+    ribCage: { school: 'skel', name: '骨籠', max: 6, per: RIB_CAGE.per, desc: b => bl('ribCage') ? `多關${secText(b.per)}` : `骷髏每砍 ${RIB_CAGE.every} 刀，地上豎起肋骨籠關住那隻怪${secText(RIB_CAGE.hold)}`,
+        totalDesc: () => `骷髏每砍 ${RIB_CAGE.every} 刀，地上豎起肋骨籠關住那隻怪${secText(ribCageHold())}` },
+    skelCharge: { school: 'skel', name: '衝鋒', max: 6, per: SKEL_CHARGE.per, desc: () => bl('skelCharge') ? '衝得更勤' : `每${secText(SKEL_CHARGE.every)}骷髏朝怪衝過去，撞開路上的怪`,
+        totalDesc: () => `每${secText(skelChargeEvery())}骷髏朝怪衝過去，撞開路上的怪` },
+    skelFlurry: { school: 'skel', name: '連斬', max: 6, steps: SKEL_FLURRY.steps, desc: () => bl('skelFlurry') ? `多砍 ${stepUp('skelFlurry')} 刀` : `骷髏每砍 ${SKEL_FLURRY.every} 刀，回身多砍旁邊的怪 ${SKEL_FLURRY.steps[0]} 刀`,
+        totalDesc: () => `骷髏每砍 ${SKEL_FLURRY.every} 刀，回身多砍旁邊的怪 ${blessVal('skelFlurry')} 刀` },
+    boneShrapnel: { school: 'skel', name: '骨片', max: 6, steps: BONE_SHRAPNEL.steps, desc: () => bl('boneShrapnel') ? `多迸 ${stepUp('boneShrapnel')} 片` : `骷髏被打中時迸出 ${BONE_SHRAPNEL.steps[0]} 片骨片射向附近的怪`,
+        totalDesc: () => `骷髏被打中時迸出 ${blessVal('boneShrapnel')} 片骨片射向附近的怪` },
+    graveStone: { school: 'skel', name: '墓碑', max: 6, per: GRAVE_STONE.per, desc: b => bl('graveStone') ? `墓碑多立${secText(b.per)}` : `骷髏倒下的地方立起墓碑${secText(GRAVE_STONE.life)}，撞上的怪被扎、被頂開`,
+        totalDesc: () => `骷髏倒下的地方立起墓碑${secText(graveStoneLife())}，撞上的怪被扎、被頂開` },
+    skelHowl: { school: 'skel', name: '怨吼', max: 6, per: SKEL_HOWL.per, desc: () => bl('skelHowl') ? '吼得更遠' : '骷髏打倒怪時怨吼一聲，嚇退身邊的怪',
+        totalDesc: () => '骷髏打倒怪時怨吼一聲，嚇退身邊的怪' },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
     splitGaze: { school: 'eye', name: '分裂凝視', max: 5, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
     // 寄生眼：眼魔打到的怪變成替你開火的砲台，怪越密射得越多
@@ -312,6 +350,8 @@ export const SCHOOLS = {
 // 稀有祝福（只從寶棺出）；achvIcon：卡上的圖借那張稀有在成就裡的圖
 Object.assign(BLESSINGS, {
     behead: { school: 'skel', name: '斬首', rare: true, max: 1, achvIcon: 'res_skel', desc: () => `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒` },
+    boneLink: { school: 'skel', name: '骨鏈', rare: true, max: 1, desc: () => '相鄰的骷髏之間連著骨鏈，碰到鏈子的怪被絞傷' },
+    boneThorns: { school: 'skel', name: '骨棘', rare: true, max: 1, desc: () => '骷髏全身長出骨棘，貼著牠的怪一直被扎' },
     deathRay: { school: 'eye', name: '死光', rare: true, max: 1, achvIcon: 'res_eye', desc: () => `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` },
     wraithChain: { school: 'wraith', name: '冥鏈', rare: true, max: 1, achvIcon: 'res_wraith', desc: () => '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' },
     soulSplit: { school: 'mage', name: '魂彈分裂', rare: true, max: 1, achvIcon: 'res_mage', desc: () => `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` },
