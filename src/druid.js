@@ -288,6 +288,28 @@ const PAW_MARK = { time: 6, r: 42, per: 1, perStep: 0.5 };
 function pawPer() { return PAW_MARK.per + PAW_MARK.perStep * Math.max(0, bl('pawMark') - 1); }
 // 撈魚：每 every 秒一隻熊撈起一條魚甩到你身邊 near 遠的地方（飛 flight 秒），撿起來回 steps 的血；魚在地上留 life 秒
 const BEAR_SALMON = { every: 10, steps: [0.03, 0.05, 0.07, 0.09, 0.11, 0.13], near: 60, flight: 0.6, arc: 60, life: 12, pick: 24 };
+// ---- 聖林補到 14 種：傷害都是那棵橡樹攻擊力（落橡、樹人用的那個）的倍數 ----
+// 掃枝：每棵橡樹每 every 秒掄起樹枝掃一圈，r 內的怪挨 per 倍（每張多 perStep）、往外推 knock
+const OAK_SWING = { every: 5, r: 58, per: 0.8, perStep: 0.4, knock: 220, time: 0.35 };
+function swingPer() { return OAK_SWING.per + OAK_SWING.perStep * Math.max(0, bl('oakSwing') - 1); }
+// 枯枝：橡樹每挨一下就掉 steps 根枯枝（第一根砸打它的那隻，其餘砸樹下 reach 內其他怪），每根砸 r 內 mult 倍。
+// 怪多半追著你跑，橡樹一波只挨十來下，每幾下才掉一次的話一局看不到幾根
+const DEADWOOD = { steps: [1, 2, 3, 4, 5, 6], reach: 90, r: 26, mult: 1.5, fall: 0.3 };
+// 松鼠：每棵橡樹每 every 秒跳出一隻松鼠，在怪頭上連跳 steps 下（每下跳到 reach 內最近、上一下沒咬的怪，飛 hop 秒），每下咬 mult 倍
+const SQUIRREL = { every: 8, steps: [3, 4, 5, 6, 7, 8], reach: 110, find: 200, hop: 0.2, arc: 22, mult: 0.6 };
+// 鍬形蟲：每棵橡樹每 every 秒爬出 steps 隻鍬形蟲，朝 find 內的怪爬（speed），夾住 latch 秒、每 tick 秒夾一下 mult 倍
+const STAG_BEETLE = { every: 8, steps: [1, 2, 3, 4, 5, 6], find: 200, speed: 120, latch: 4, tick: 0.5, mult: 0.35 };
+// 林風：你站在橡樹旁（OAK_HEAL_RADIUS 內）時每 every 秒颳一陣林風，steps 內的怪挨最近那棵橡樹的 mult 倍、往外推 knock
+const FOREST_WIND = { every: 4, steps: [70, 80, 90, 100, 110, 120], mult: 1, knock: 320 };
+// 樹苗：每 every 秒你腳邊長出一棵樹苗（不佔林地），撐 steps 秒
+const SAPLING = { every: 12, steps: [6, 8, 10, 12, 14, 16], offset: 18, blink: 2 };
+// 林光：你站在橡樹旁時，種子落地 delay 秒後那裡照下一道陽光，r 內的怪挨最近那棵橡樹的 per 倍（每張多 perStep）
+const FOREST_LIGHT = { delay: 0.12, r: 30, per: 0.6, perStep: 0.3, time: 0.4 };
+function lightPer() { return FOREST_LIGHT.per + FOREST_LIGHT.perStep * Math.max(0, bl('forestLight') - 1); }
+// 根脈（稀有）：每棵橡樹跟 reach 內最近的 links 棵連一條地下根，碰到根的怪每 tick 秒挨 mult 倍（兩棵裡攻擊高的那棵）
+const ROOT_WEB = { reach: 220, links: 2, tick: 0.5, width: 8, mult: 0.5, refresh: 0.5 };
+// 紮根（稀有）：你站定 still 秒就紮根成一棵第 3 階的橡樹（落橡、飛葉、林鴞、掃枝、松鼠、鍬形蟲都從你身上出），一走動就拔根
+const ROOTED = { still: 1.2, crown: 0.55 };
 // 巨熊（稀有）：長到第 3 階的熊體型 ×scale，拍一下打身邊 r 內整圈（熊攻擊的 mult 倍）
 const BEAR_GIANT = { scale: 1.3, r: 56, mult: 1 };
 // 荊甲（稀有）：打熊的怪被荊棘扎回，挨熊挨的那一下的 mult 倍
@@ -299,7 +321,23 @@ Object.assign(BLESSINGS, {
     bearHide: { school: 'bear', name: '熊皮', rare: true, max: 1, achvIcon: 'druid_res_bear', desc: () => '熊會嘲諷身邊的怪' },
     thornLand: { school: 'wild', name: '荊棘之地', rare: true, max: 1, achvIcon: 'druid_res_wild', desc: () => '種子落地留下一片荊棘，持續刺傷' },
     bearGiant: { school: 'bear', name: '巨熊', rare: true, max: 1, desc: () => '長到第 3 階的熊變成巨熊，一掌拍身邊整圈' },
+    rootWeb: { school: 'grove', name: '根脈', rare: true, max: 1, desc: () => '相鄰的橡樹地下連起樹根，碰到根的怪持續挨扎' },
+    rootedSage: { school: 'grove', name: '紮根', rare: true, max: 1, desc: () => '你站著不動就紮根成樹，橡樹的招你也會' },
     bearThorns: { school: 'bear', name: '荊甲', rare: true, max: 1, desc: () => '熊身上長滿荊棘，打熊的怪被扎回一樣痛' },
+    oakSwing: { school: 'grove', name: '掃枝', max: 6, per: OAK_SWING.perStep, desc: () => bl('oakSwing') ? '掃得更痛' : `橡樹每${secText(OAK_SWING.every)}掄起樹枝，掃開樹下一圈怪`,
+        totalDesc: () => `橡樹每${secText(OAK_SWING.every)}掄起樹枝，掃開樹下一圈怪` },
+    deadwood: { school: 'grove', name: '枯枝', max: 6, steps: DEADWOOD.steps, desc: () => bl('deadwood') ? `多掉 ${stepUp('deadwood')} 根` : '橡樹挨打時，掉下枯枝砸打它的怪',
+        totalDesc: () => `橡樹挨打時，掉下 ${blessVal('deadwood')} 根枯枝砸樹下的怪` },
+    squirrel: { school: 'grove', name: '松鼠', max: 6, steps: SQUIRREL.steps, desc: () => bl('squirrel') ? `多跳 ${stepUp('squirrel')} 下` : `橡樹每${secText(SQUIRREL.every)}跳出一隻松鼠，在怪頭上連跳 ${SQUIRREL.steps[0]} 下`,
+        totalDesc: () => `橡樹每${secText(SQUIRREL.every)}跳出一隻松鼠，在怪頭上連跳 ${blessVal('squirrel')} 下` },
+    stagBeetle: { school: 'grove', name: '鍬形蟲', max: 6, steps: STAG_BEETLE.steps, desc: () => bl('stagBeetle') ? `多爬出 ${stepUp('stagBeetle')} 隻` : `橡樹每${secText(STAG_BEETLE.every)}爬出 ${STAG_BEETLE.steps[0]} 隻鍬形蟲，夾住怪不放`,
+        totalDesc: () => `橡樹每${secText(STAG_BEETLE.every)}爬出 ${blessVal('stagBeetle')} 隻鍬形蟲，夾住怪不放` },
+    forestWind: { school: 'grove', name: '林風', max: 6, steps: FOREST_WIND.steps, desc: () => bl('forestWind') ? '林風吹得更遠' : `站在橡樹旁時，每${secText(FOREST_WIND.every)}颳起林風吹開身邊的怪`,
+        totalDesc: () => `站在橡樹旁時，每${secText(FOREST_WIND.every)}颳起林風吹開身邊的怪` },
+    sapling: { school: 'grove', name: '樹苗', max: 6, steps: SAPLING.steps, desc: () => bl('sapling') ? `樹苗多撐${secText(stepUp('sapling'))}` : `每${secText(SAPLING.every)}你腳邊長出一棵樹苗，撐${secText(SAPLING.steps[0])}`,
+        totalDesc: () => `每${secText(SAPLING.every)}你腳邊長出一棵樹苗，撐${secText(blessVal('sapling'))}` },
+    forestLight: { school: 'grove', name: '林光', max: 6, per: FOREST_LIGHT.perStep, desc: () => bl('forestLight') ? '陽光照得更痛' : '站在橡樹旁時，種子落地處照下一道陽光',
+        totalDesc: () => '站在橡樹旁時，種子落地處照下一道陽光' },
     oakAcorn: { school: 'grove', name: '落橡', max: 6, per: 1, desc: b => `每棵橡樹每次多掉 ${b.per} 顆橡實`,
         totalDesc: () => `橡樹朝樹下的怪掉 ${acornCount()} 顆橡實` },
     oakRoots: { school: 'grove', name: '盤根', max: 6, per: OAK_ROOTS.per, desc: () => bl('oakRoots') ? '纏得更久' : '打橡樹的怪被樹根纏住，不能動、不能打',
@@ -483,7 +521,7 @@ CLASSES.druid = {
         introduceOnce('oakCanopy', '樹冠擋箭', '躲在橡樹後面，射來的血彈會被樹冠擋下', SCHOOLS.grove.color, 'grove');
         return true;
     },
-    drawHero: (ctx, p) => { drawBarkGuard(ctx, p); drawDruidHud(ctx, p); },
+    drawHero: (ctx, p) => { drawBarkGuard(ctx, p); drawRootedHero(ctx, p); drawDruidHud(ctx, p); },
     drawWorld: (ctx) => drawDruidWorld(ctx),
     // 平鋪在地上的荊棘先畫，立著的巨石疊在上面
     drawGround: (ctx) => { drawDruidGround(ctx); drawStonehenge(ctx); },
@@ -503,7 +541,7 @@ CLASSES.druid = {
     saveExtra: () => {
         const d = druidState();
         return {
-            oaks: gameState.summons.filter(s => s.isAlive && s instanceof SacredOak).map(s => ({ x: Math.round(s.anchor.x), y: Math.round(s.anchor.y), age: Math.round(s.age) })),
+            oaks: gameState.summons.filter(s => s.isAlive && s instanceof SacredOak && !s.sapling).map(s => ({ x: Math.round(s.anchor.x), y: Math.round(s.anchor.y), age: Math.round(s.age) })),
             beasts: gameState.summons.filter(s => s.isAlive && s instanceof Beast).map(s => ({ type: s.config.type, age: Math.round(s.age) })),
             evergreen: d.evergreen, planted: d.planted,
         };
@@ -546,6 +584,7 @@ function newDruidState() {
     return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, hugged: [],
         patches: [], sickles: [], boostWave: -1, evergreen: 0, oakLostThisWave: false, planted: 0, oakSeq: 0, henge: null, greenLive: 0,
         hedgeT: 0, swarms: [], shrooms: [], seedN: 0, vines: [], vineN: 0, logs: [], fish: [], fishT: BEAR_SALMON.every, maulN: 0,
+        squirrels: [], beetles: [], windT: 0, saplingT: SAPLING.every, webT: 0, webs: [], webTick: 0, stillT: 0, heroOak: null,
         thunderT: 0, howlUntil: 0, walkT: 0, huntCd: 0, guardCd: 0, ursaN: 0, giantN: 0, sprouts: [], tumbleT: 0, tumbles: [] };
 }
 function druidState() { return gameState.druid || (gameState.druid = newDruidState()); }
@@ -694,6 +733,7 @@ function druidUpdate(dt) {
     }
     updateHedge(dt, d);
     updateBearExtras(dt, d, p);
+    updateGroveExtras(dt, d, p);
     if (bl('thunderOak')) updateThunderOak(dt, d);
     if (bl('packHunt')) updatePackHunt(dt, d, p);
     if (d.sprouts.length) updateSprouts(dt, d);
@@ -800,6 +840,7 @@ class SeedEffect extends TimedEffect {
         if (bl('creepVine') && ++druidState().vineN % CREEP_VINE.every === 0) growVines(this.to, this.dmg, hit);
         if (bl('thornLand')) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
         if (bl('pawMark')) for (const m of hit) if (m.isAlive) m.pawMark = worldTime + PAW_MARK.time;
+        if (bl('forestLight') && nearOak(gameState.player)) forestLight(this.to);
         spawnParticles(this.to.x, this.to.y, '#9CCC65', 6, 50, 0.4, 2);
     }
     // 彈向落點旁邊最近、這一下沒砸到的怪；旁邊沒別隻（單挑首領）就再砸一次剛砸到的那隻
@@ -1068,6 +1109,7 @@ function drawDruidGround(ctx) {
     if (d.shrooms.length) drawShrooms(ctx, d.shrooms);
     if (d.vines.length) drawVines(ctx, d.vines);
     if (d.logs.length) drawLogs(ctx, d.logs);
+    if (d.webs.length && bl('rootWeb')) drawRootWebs(ctx, d.webs);
     if (d.fish.length) drawFish(ctx, d.fish);
 }
 
@@ -1603,6 +1645,8 @@ function drawDruidWorld(ctx) {
     if (bl('wolfMark')) for (const m of gameState.monsters) if (m.isAlive && m.preyUntil > worldTime && inView(m.pos)) drawPreyMark(ctx, m);
     for (const s of gameState.summons) if (s.isAlive && inView(s.pos)) { if (s.sleepT > 0) drawSleepZ(ctx, s); if (s.charging) drawChargeLines(ctx, s); if (s instanceof Bear) drawBearExtras(ctx, s); }
     if (bl('pawMark')) for (const m of gameState.monsters) if (m.isAlive && m.pawMark > worldTime && inView(m.pos)) drawPawMark(ctx, m);
+    if (d.beetles.length) drawBeetles(ctx, d.beetles);
+    if (d.squirrels.length) drawSquirrels(ctx, d.squirrels);
     const mist = getIconImage('goldenSickle');
     for (const k of d.sickles) {
         if (!inView(k) || !mist) continue;
@@ -2589,6 +2633,8 @@ class SacredOak extends SummonUnit {
         if (bl('leafBlade')) this.throwLeaf(dt);
         if (bl('oakOwl')) this.sendOwls(dt);
         if (bl('oakRoots')) this.grabAttackers(dt);
+        this.groveTimers(dt);
+        if (this.sapling && (this.life -= dt) <= 0) { this.wither(); return; }
         if (!this.treant) { this.pos.x = this.anchor.x; this.pos.y = this.anchor.y; return; }
         // 樹人：在自己的根附近找怪打，追太遠就走回去
         if (this.attackCooldown > 0) this.attackCooldown -= dt * (gameState.frenzyTimer > 0 ? CONFIG.nova.frenzyAttackRate : 1);
@@ -2657,9 +2703,28 @@ class SacredOak extends SummonUnit {
             showVines(m, t);
         }
     }
-    takeDamage(amount) {
+    // 掃枝、松鼠、鍬形蟲的計時（紮根的你也走這裡）
+    groveTimers(dt) {
+        if (bl('oakSwing') && (this.swingT = (this.swingT ?? Math.random() * OAK_SWING.every) - dt) <= 0) {
+            if (monsterGrid.nearest(this.pos, OAK_SWING.r + 20)) { this.swingT = OAK_SWING.every; oakSwing(this); } else this.swingT = 0.3;
+        }
+        if (bl('squirrel') && (this.squirrelT = (this.squirrelT ?? Math.random() * SQUIRREL.every) - dt) <= 0) {
+            const m = monsterGrid.nearest(this.pos, SQUIRREL.find);
+            if (m) { this.squirrelT = SQUIRREL.every; releaseSquirrel(this, m); } else this.squirrelT = 0.5;
+        }
+        if (bl('stagBeetle') && (this.beetleT = (this.beetleT ?? Math.random() * STAG_BEETLE.every) - dt) <= 0) {
+            if (monsterGrid.nearest(this.pos, STAG_BEETLE.find)) { this.beetleT = STAG_BEETLE.every; releaseBeetles(this); } else this.beetleT = 0.5;
+        }
+    }
+    // 樹苗撐完：縮回土裡，不算橡樹倒下（不觸發熊之林、不斷四季常青）
+    wither() {
+        this.isAlive = false;
+        if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y, '#AED581', 10, 60, 0.5, 3);
+    }
+    takeDamage(amount, src) {
         if (!this.isAlive) return;
         this.attackedT = DRUID.attackedTime;
+        if (bl('deadwood') && src && src.isAlive) dropDeadwood(this, src);
         // 世界樹：最老的那棵不會死，在德魯伊腳邊重新長成樹苗（原地不死的話，怪會圍著它啃到這一波永遠打不完）
         if (bl('yggdrasil') && this.currentHealth - amount <= 0 && this === eldestOak() && gameState.player) {
             spawnParticles(this.pos.x, this.pos.y, '#C5E1A5', 20, 90, 0.7, 3);
@@ -2674,6 +2739,7 @@ class SacredOak extends SummonUnit {
     }
     die() {
         if (!this.isAlive) return;
+        if (this.sapling) { this.wither(); return; }
         this.isAlive = false;
         if (!this.free) gameState.units.SacredOak.count--;
         druidState().oakLostThisWave = true;
@@ -3065,6 +3131,368 @@ class Bear extends Beast {
 }
 
 
+// ---------- 聖林補的卡（規則在 OAK_SWING 那一段） ----------
+function oakTop(o) { return { x: o.pos.x, y: o.pos.y - o.imageHeight * (o.drawScale || 1) * LEAF_FX.launch }; }
+function nearestOak(pos) {
+    let best = null, bd = Infinity;
+    for (const o of oaks()) { const dd = distanceSq(o.pos, pos); if (dd < bd) { bd = dd; best = o; } }
+    return best;
+}
+function oakSwing(o) {
+    const S = OAK_SWING, dmg = o.attack * swingPer();
+    monsterGrid.forEachTouching(o.pos, S.r, m => {
+        if (!m.isAlive || distanceSq(m.pos, o.pos) > (S.r + m.radius) ** 2) return;
+        m.takeDamage(dmg);
+        if (m.isAlive && !(m instanceof BossMonster)) { const dir = normalizeVector({ x: m.pos.x - o.pos.x, y: m.pos.y - o.pos.y }); m.knockVel = { x: dir.x * S.knock, y: dir.y * S.knock }; }
+    });
+    if (inView(o.pos)) gameState.visualEffects.push(new BranchSweepEffect(o.pos));
+}
+function dropDeadwood(o, src) {
+    const D = DEADWOOD, n = blessVal('deadwood'), list = [src];
+    if (n > 1) {
+        const near = [];
+        monsterGrid.forEachInRadius(o.pos, D.reach, m => { if (m !== src && m.isAlive && !m.stealthed) near.push(m); });
+        near.sort(() => Math.random() - 0.5);
+        for (let i = 0; i < n - 1; i++) list.push(near.length ? near[i % near.length] : src);
+    }
+    const top = oakTop(o);
+    list.forEach((m, i) => gameState.visualEffects.push(new DeadwoodEffect(top, m, o.attack * D.mult, i * 0.08)));
+}
+function releaseSquirrel(o, m) {
+    const top = oakTop(o);
+    druidState().squirrels.push({ x: top.x, y: top.y, from: top, to: m, t: 0, left: blessVal('squirrel'), last: null, dmg: o.attack * SQUIRREL.mult, face: 1 });
+}
+function releaseBeetles(o) {
+    const n = blessVal('stagBeetle');
+    for (let i = 0; i < n; i++) druidState().beetles.push({ x: o.pos.x + randomInRange(-10, 10), y: o.pos.y + 6, m: null, latch: 0, tick: 0, dmg: o.attack * STAG_BEETLE.mult, ang: Math.random() * Math.PI * 2, seed: Math.random() * 6 });
+}
+function forestLight(at) {
+    const o = nearestOak(gameState.player.pos);
+    if (!o) return;
+    const dmg = o.attack * lightPer(), pos = { x: at.x, y: at.y };
+    gameState.visualEffects.push(new SunbeamEffect(pos));
+    afterDelay(FOREST_LIGHT.delay, () => monsterGrid.forEachTouching(pos, FOREST_LIGHT.r, m => { if (m.isAlive && distanceSq(m.pos, pos) <= (FOREST_LIGHT.r + m.radius) ** 2) m.takeDamage(dmg); }));
+}
+function updateGroveExtras(dt, d, p) {
+    // 林風
+    if (bl('forestWind') && p.isAlive && (d.windT -= dt) <= 0) {
+        const o = nearOak(p) ? nearestOak(p.pos) : null;
+        if (o && monsterGrid.nearest(p.pos, blessVal('forestWind'))) {
+            d.windT = FOREST_WIND.every;
+            const R = blessVal('forestWind'), dmg = o.attack * FOREST_WIND.mult;
+            monsterGrid.forEachTouching(p.pos, R, m => {
+                if (!m.isAlive || distanceSq(m.pos, p.pos) > (R + m.radius) ** 2) return;
+                m.takeDamage(dmg);
+                if (m.isAlive && !(m instanceof BossMonster)) { const dir = normalizeVector({ x: m.pos.x - p.pos.x, y: m.pos.y - p.pos.y }); m.knockVel = { x: dir.x * FOREST_WIND.knock, y: dir.y * FOREST_WIND.knock }; }
+            });
+            gameState.visualEffects.push(new ForestWindEffect(p, R));
+            addWorldFx({ kind: 'leaves', x: p.pos.x, y: p.pos.y, r: R, count: 12, spin: Math.PI * 2, seed: Math.random() * 6, life: 0.6 });
+        } else d.windT = 0.3;
+    }
+    // 樹苗
+    if (bl('sapling') && p.isAlive && (d.saplingT -= dt) <= 0) {
+        d.saplingT = SAPLING.every;
+        const a = Math.random() * Math.PI * 2, src = eldestOak();
+        const o = new SacredOak(p.pos.x + Math.cos(a) * SAPLING.offset, p.pos.y + Math.sin(a) * SAPLING.offset * 0.6, src ? src.level : 0, p);
+        o.free = true; o.sapling = true; o.life = blessVal('sapling');
+        gameState.summons.push(o);
+        spawnParticles(o.pos.x, o.pos.y, '#C5E1A5', 14, 70, 0.5, 3);
+    }
+    // 松鼠：一下一下跳到怪頭上咬
+    const S = SQUIRREL;
+    for (let i = d.squirrels.length - 1; i >= 0; i--) {
+        const q = d.squirrels[i];
+        q.t += dt;
+        if (q.to && !q.to.isAlive) q.to = nextSquirrelHop(q);
+        if (!q.to) { if (inView(q)) spawnParticles(q.x, q.y, '#BCAAA4', 4, 50, 0.3, 2); d.squirrels.splice(i, 1); continue; }
+        const k = Math.min(1, q.t / S.hop), tx = q.to.pos.x, ty = q.to.pos.y - q.to.imageHeight * 0.35;
+        q.x = q.from.x + (tx - q.from.x) * k; q.y = q.from.y + (ty - q.from.y) * k - Math.sin(k * Math.PI) * S.arc;
+        q.face = tx < q.from.x ? -1 : 1;
+        if (k < 1) continue;
+        q.to.takeDamage(q.dmg);
+        if (inView(q)) spawnParticles(tx, ty, '#FFE0B2', 3, 50, 0.25, 2);
+        q.last = q.to; q.left--; q.from = { x: tx, y: ty }; q.t = 0;
+        q.to = q.left > 0 ? nextSquirrelHop(q) : null;
+    }
+    // 鍬形蟲：爬過去夾住
+    const B = STAG_BEETLE;
+    for (let i = d.beetles.length - 1; i >= 0; i--) {
+        const b = d.beetles[i];
+        if (!b.m || !b.m.isAlive) {
+            if (b.latch > 0) { d.beetles.splice(i, 1); continue; }
+            b.m = monsterGrid.nearest(b, B.find);
+            if (!b.m) { d.beetles.splice(i, 1); continue; }
+        }
+        if (b.latch > 0) {
+            b.x = b.m.pos.x + Math.cos(b.ang) * b.m.radius * 0.7; b.y = b.m.pos.y + Math.sin(b.ang) * b.m.radius * 0.4;
+            b.latch -= dt; b.tick -= dt;
+            if (b.tick <= 0) { b.tick = B.tick; b.m.takeDamage(b.dmg); }
+            if (b.latch <= 0) d.beetles.splice(i, 1);
+            continue;
+        }
+        const dx = b.m.pos.x - b.x, dy = b.m.pos.y - b.y, dist = Math.hypot(dx, dy) || 1;
+        b.ang = Math.atan2(dy, dx);
+        if (dist <= b.m.radius + 4) { b.latch = B.latch; b.tick = 0; b.ang = Math.atan2(-dy, -dx); continue; }
+        const step = Math.min(dist, B.speed * dt);
+        b.x += dx / dist * step; b.y += dy / dist * step;
+    }
+    // 根脈：每隔一下重算哪幾棵連在一起，碰到根的怪定時挨扎
+    if (bl('rootWeb')) {
+        if ((d.webT -= dt) <= 0) { d.webT = ROOT_WEB.refresh; d.webs = linkOaks(); }
+        if ((d.webTick -= dt) <= 0) {
+            d.webTick = ROOT_WEB.tick;
+            for (const w of d.webs) {
+                if (!w.a.isAlive || !w.b.isAlive) continue;
+                const ax = w.a.pos.x, ay = w.a.pos.y, dx = w.b.pos.x - ax, dy = w.b.pos.y - ay, len = Math.hypot(dx, dy) || 1, dmg = Math.max(w.a.attack, w.b.attack) * ROOT_WEB.mult;
+                monsterGrid.forEachTouching({ x: ax + dx / 2, y: ay + dy / 2 }, len / 2 + ROOT_WEB.width, m => {
+                    if (m.isAlive && touchesSeg(w.a.pos, dx / len, dy / len, len, ROOT_WEB.width, m)) { m.takeDamage(dmg); if (inView(m.pos) && Math.random() < 0.3) spawnParticles(m.pos.x, m.pos.y + 6, BRAMBLE_THORN, 2, 50, 0.25, 2); }
+                });
+            }
+        }
+    } else d.webs.length = 0;
+    // 紮根：站定就長成一棵樹（不放進 summons：怪不會去啃、不算林地），走動就拔起來
+    const moving = Math.hypot(getMoveVector().x, getMoveVector().y) > 0.1;
+    d.stillT = moving || !p.isAlive ? 0 : d.stillT + dt;
+    if (bl('rootedSage') && d.stillT >= ROOTED.still) {
+        if (!d.heroOak) {
+            const src = eldestOak();
+            d.heroOak = new SacredOak(p.pos.x, p.pos.y, src ? src.level : 0, p);
+            d.heroOak.grow(DRUID.maxStage);
+            d.heroOak.rootedAt = worldTime;
+            spawnParticles(p.pos.x, p.pos.y + 10, '#8D6E63', 14, 70, 0.5, 3);
+            spawnParticles(p.pos.x, p.pos.y - 30, '#AED581', 14, 70, 0.5, 3);
+        }
+        const o = d.heroOak;
+        o.pos.x = o.anchor.x = p.pos.x; o.pos.y = o.anchor.y = p.pos.y;
+        o.dropAcorns(dt);
+        if (bl('leafBlade')) o.throwLeaf(dt);
+        if (bl('oakOwl')) o.sendOwls(dt);
+        o.groveTimers(dt);
+    } else if (d.heroOak) {
+        if (p.isAlive) spawnParticles(p.pos.x, p.pos.y + 12, '#8D6E63', 8, 60, 0.4, 2.5);
+        d.heroOak = null;
+    }
+}
+function nextSquirrelHop(q) {
+    let best = null, bd = SQUIRREL.reach * SQUIRREL.reach;
+    monsterGrid.forEachInRadius(q, SQUIRREL.reach, m => {
+        if (!m.isAlive || m.stealthed || m === q.last) return;
+        const dd = distanceSq(m.pos, q);
+        if (dd < bd) { bd = dd; best = m; }
+    });
+    return best || (q.last && q.last.isAlive ? q.last : null);
+}
+// 每棵橡樹連到 reach 內最近的 links 棵（重複的那條只留一條）
+function linkOaks() {
+    const list = oaks(), out = [], seen = new Set();
+    for (const a of list) {
+        const near = list.filter(b => b !== a && distanceSq(a.pos, b.pos) <= ROOT_WEB.reach * ROOT_WEB.reach).sort((x, y) => distanceSq(a.pos, x.pos) - distanceSq(a.pos, y.pos)).slice(0, ROOT_WEB.links);
+        for (const b of near) {
+            const key = a.seq < b.seq ? `${a.seq}-${b.seq}` : `${b.seq}-${a.seq}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push({ a, b, seed: (a.seq * 7 + b.seq * 13) % 10 });
+        }
+    }
+    return out;
+}
+// 掃枝：一根長著葉子的粗樹枝繞著橡樹掃一整圈，後面拖一道淡綠的掃痕
+const branchSprite = spriteOnce(60 * 3, 22 * 3, g => {
+    g.scale(3, 3); g.translate(2, 11);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [c, w] of [[SHAPE_OUTLINE, 6], ['#6D4C41', 3.6]]) {
+        g.strokeStyle = c; g.lineWidth = w;
+        g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(26, -3, 54, 1); g.stroke();
+        g.lineWidth = w * 0.65; g.beginPath(); g.moveTo(24, -1); g.lineTo(34, -8); g.moveTo(38, 0); g.lineTo(46, 7); g.stroke();
+    }
+    for (const [x, y, a] of [[33, -9, -0.6], [46, 8, 0.6], [54, 1, 0], [44, -4, -0.3], [20, 3, 0.5]]) {
+        g.save(); g.translate(x, y); g.rotate(a);
+        g.fillStyle = '#7CB342'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-1, 0); g.quadraticCurveTo(4, -5, 9, 0); g.quadraticCurveTo(4, 5, -1, 0); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#C5E1A5'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(0, 0); g.lineTo(7, 0); g.stroke();
+        g.restore();
+    }
+});
+class BranchSweepEffect extends TimedEffect {
+    constructor(pos) { super({ x: pos.x, y: pos.y }, OAK_SWING.time); this.a0 = Math.random() * Math.PI * 2; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, R = OAK_SWING.r, a = this.a0 + k * Math.PI * 2, base = ctx.getTransform(), cy = this.pos.y - 10;
+        ctx.save();
+        ctx.globalAlpha = 0.55 * (1 - k * 0.5); ctx.strokeStyle = '#C5E1A5'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.ellipse(this.pos.x, cy, R * 0.85, R * 0.5, 0, a - 1.6, a); ctx.stroke();
+        ctx.restore();
+        drawImageAt(ctx, base, branchSprite(), this.pos.x, cy, a, 1, 0, -11 * R / 60, R, 22 * R / 60);
+        ctx.setTransform(base);
+    }
+}
+// 枯枝：一根灰褐色、斷口發白、帶小分岔的枯枝從樹冠掉下來（邊掉邊轉），砸在怪身上碎成木屑
+const deadBranch = spriteOnce(40 * 3, 16 * 3, g => {
+    g.scale(3, 3); g.translate(4, 8);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [c, w] of [[SHAPE_OUTLINE, 5], ['#8D7B6B', 3]]) {
+        g.strokeStyle = c; g.lineWidth = w;
+        g.beginPath(); g.moveTo(0, 1); g.lineTo(14, -1); g.lineTo(31, 2); g.stroke();
+        g.lineWidth = w * 0.6; g.beginPath(); g.moveTo(12, -1); g.lineTo(18, -6); g.moveTo(22, 0); g.lineTo(27, 5); g.stroke();
+    }
+    g.fillStyle = '#EFEBE9'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    g.beginPath(); g.ellipse(31.5, 2, 1.4, 2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = '#5D4037'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(4, 0.5); g.lineTo(10, 0); g.moveTo(17, -0.4); g.lineTo(24, 0.8); g.stroke();
+});
+class DeadwoodEffect extends TimedEffect {
+    constructor(top, m, dmg, delay) { super({ x: m.pos.x, y: m.pos.y }, delay + DEADWOOD.fall + 0.25); this.from = top; this.m = m; this.dmg = dmg; this.delay = delay; this.hit = false; this.spin = Math.random() * 6; }
+    update(dt) {
+        super.update(dt);
+        if (this.m.isAlive) { this.pos.x = this.m.pos.x; this.pos.y = this.m.pos.y; }
+        if (this.hit || this.duration - this.life - this.delay < DEADWOOD.fall) return;
+        this.hit = true;
+        const at = this.pos, R = DEADWOOD.r;
+        monsterGrid.forEachTouching(at, R, o => { if (o.isAlive && distanceSq(o.pos, at) <= (R + o.radius) ** 2) o.takeDamage(this.dmg); });
+        if (inView(at)) { spawnParticles(at.x, at.y - 6, '#8D7B6B', 8, 90, 0.35, 2.5); spawnParticles(at.x, at.y - 6, '#EFEBE9', 4, 70, 0.3, 2); }
+    }
+    draw(ctx) {
+        const t = this.duration - this.life - this.delay;
+        if (t < 0 || !inView(this.pos)) return;
+        const base = ctx.getTransform(), k = Math.min(1, t / DEADWOOD.fall), tx = this.pos.x, ty = this.pos.y - 10;
+        const x = this.from.x + (tx - this.from.x) * k, y = this.from.y + (ty - this.from.y) * k * k, a = t < DEADWOOD.fall ? this.spin + k * 5 : this.spin + 5;
+        ctx.globalAlpha = t < DEADWOOD.fall ? 1 : 1 - (t - DEADWOOD.fall) / 0.25;
+        drawImageAt(ctx, base, deadBranch(), x, y, a, 1, -16, -6.5, 32, 13);
+        ctx.setTransform(base);
+        ctx.globalAlpha = 1;
+    }
+}
+// 松鼠：橘褐色的松鼠（米白肚子、大蓬鬆捲尾、尖耳、黑眼），在怪頭上一下一下跳
+const squirrelSprite = spriteOnce(28 * 3, 26 * 3, g => {
+    g.scale(3, 3); g.translate(14, 14);
+    g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.3;
+    g.fillStyle = '#A1663A';
+    g.beginPath(); g.moveTo(-4, 6); g.bezierCurveTo(-16, 6, -16, -14, -6, -12); g.bezierCurveTo(-1, -11, -3, -5, -7, -6); g.bezierCurveTo(-10, -2, -8, 3, -2, 3); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#C4894F'; g.beginPath(); g.moveTo(-10, -9); g.bezierCurveTo(-13, -4, -12, 2, -6, 4); g.quadraticCurveTo(-10, -2, -8, -8); g.closePath(); g.fill();
+    g.fillStyle = '#B8743F';
+    g.beginPath(); g.ellipse(2, 3, 6.5, 5.5, -0.2, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(7, -3, 4.6, 4, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(5, -6); g.lineTo(5.5, -10.5); g.lineTo(8, -6.5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFF3E0'; g.beginPath(); g.ellipse(3.5, 4.5, 3.4, 3.4, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(9.5, -1.5, 1.8, 1.4, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#212121'; g.beginPath(); g.arc(8, -4, 1, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(11.4, -2.2, 0.7, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#B8743F'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.ellipse(6, 7.5, 2.6, 1.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+});
+const squirrelFlip = spriteOnce(28 * 3, 26 * 3, g => { g.translate(28 * 3, 0); g.scale(-1, 1); g.drawImage(squirrelSprite(), 0, 0); });
+function drawSquirrels(ctx, list) {
+    for (const q of list) if (inView(q)) ctx.drawImage(q.face < 0 ? squirrelFlip() : squirrelSprite(), q.x - 11, q.y - 11, 22, 20);
+}
+// 鍬形蟲：深褐近黑的亮殼（左右兩片鞘翅、中間一道縫、亮點），頭前一對大大的鹿角形大顎，六隻細腳；夾住時大顎一開一合
+const beetleFrames = [0, 1].map(f => spriteOnce(24 * 3, 20 * 3, g => {
+    g.scale(3, 3); g.translate(10, 10);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    for (const s of [-1, 1]) for (const x of [-4, 0, 4]) { g.beginPath(); g.moveTo(x, s * 3); g.lineTo(x - 1.5, s * 7); g.lineTo(x - 3, s * 8); g.stroke(); }
+    const open = f ? 0.35 : 0;
+    for (const s of [-1, 1]) {
+        g.save(); g.translate(6, s * 1.5); g.rotate(s * (0.2 + open));
+        g.fillStyle = '#A1887F'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(0, -1); g.quadraticCurveTo(7, -s * 1 - 1, 11, -s * 3.5); g.lineTo(9.5, -s * 2.2); g.lineTo(8, -s * 3.2); g.quadraticCurveTo(5, s * 0.5, 0, 1.2); g.closePath(); g.fill(); g.stroke();
+        g.restore();
+    }
+    g.fillStyle = '#4E342E'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(5, 0, 2.8, 2.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#3E2723'; g.beginPath(); g.ellipse(-3, 0, 6.5, 4.4, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = '#1B0F0B'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(3, 0); g.lineTo(-9, 0); g.stroke();
+    g.fillStyle = '#8D6E63'; g.beginPath(); g.ellipse(-2, -2, 2.4, 0.9, -0.2, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(-2, 2, 2.4, 0.9, 0.2, 0, Math.PI * 2); g.fill();
+}));
+function drawBeetles(ctx, list) {
+    const base = ctx.getTransform();
+    for (const b of list) {
+        if (!inView(b)) continue;
+        const f = b.latch > 0 ? Math.floor((worldTime + b.seed) * 8) % 2 : 0, a = b.latch > 0 ? b.ang + Math.PI : b.ang;
+        drawImageAt(ctx, base, beetleFrames[f](), b.x, b.y - 2, a, 1, -13, -12.5, 30, 25);
+        ctx.setTransform(base);
+    }
+}
+// 林風：三道淡綠白的風痕繞著你往外旋開（風痕尾巴細、頭粗），跟著一陣落葉
+class ForestWindEffect extends TimedEffect {
+    constructor(p, R) { super({ x: p.pos.x, y: p.pos.y }, 0.45); this.R = R; this.a0 = Math.random() * Math.PI * 2; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, R = this.R * (0.35 + 0.65 * k);
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const a = this.a0 + i * Math.PI * 2 / 3 + k * 2.4;
+            for (const [c, w, al] of [['#F1F8E9', 7, 0.35], ['#DCEDC8', 3.4, 0.9]]) {
+                ctx.globalAlpha = al * (1 - k); ctx.strokeStyle = c; ctx.lineWidth = w * (1 - k * 0.5);
+                ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y, R, R * 0.6, 0, a, a + 1.4); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 林光：一道從天上照下來的金白色光柱（外層淡金、內芯白，邊緣幾片樹葉的影子飄過），落點一圈光暈
+class SunbeamEffect extends TimedEffect {
+    constructor(at) { super(at, FOREST_LIGHT.time); this.leaves = [Math.random(), Math.random()]; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, a = k < 0.25 ? k / 0.25 : 1 - (k - 0.25) / 0.75, R = FOREST_LIGHT.r, x = this.pos.x, y = this.pos.y, top = y - 230;
+        ctx.save();
+        for (const [c, w, al] of [['#FFF59D', R * 1.4, 0.25], ['#FFF9C4', R * 0.8, 0.45], ['#FFFFFF', R * 0.3, 0.8]]) {
+            ctx.globalAlpha = al * a; ctx.fillStyle = c;
+            ctx.beginPath(); ctx.moveTo(x - w * 0.35, top); ctx.lineTo(x + w * 0.35, top); ctx.lineTo(x + w / 2, y); ctx.lineTo(x - w / 2, y); ctx.closePath(); ctx.fill();
+        }
+        ctx.globalAlpha = a; ctx.fillStyle = '#FFF9C4';
+        ctx.beginPath(); ctx.ellipse(x, y, R, R * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = a * 0.7; ctx.fillStyle = '#7CB342';
+        for (const s of this.leaves) { const ly = top + (y - top) * ((s + k) % 1), lx = x + Math.sin((s + k) * 9) * R * 0.3; ctx.beginPath(); ctx.ellipse(lx, ly, 4, 2, s * 6, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+    }
+}
+// 根脈：兩棵橡樹之間地面上隆起一條彎彎曲曲的褐色樹根（深色描邊、淺色背脊、每隔一段冒一根米白小刺）
+function drawRootWebs(ctx, webs) {
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const w of webs) {
+        if (!w.a.isAlive || !w.b.isAlive || (!inView(w.a.pos) && !inView(w.b.pos))) continue;
+        const ax = w.a.pos.x, ay = w.a.pos.y + 6, bx = w.b.pos.x, by = w.b.pos.y + 6, dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, bend = (w.seed - 5) * 2.4;
+        const c1x = ax + dx * 0.33 + nx * bend * 2, c1y = ay + dy * 0.33 + ny * bend * 2, c2x = ax + dx * 0.66 - nx * bend * 1.5, c2y = ay + dy * 0.66 - ny * bend * 1.5;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 8], ['#6D4C41', 5], ['#A1887F', 1.6]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, bx, by); ctx.stroke();
+        }
+        ctx.fillStyle = BRAMBLE_THORN; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 0.9;
+        const n = Math.floor(len / 26);
+        for (let i = 1; i < n; i++) {
+            const t = i / n, u = 1 - t, px = u * u * u * ax + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * bx, py = u * u * u * ay + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * by, s = i % 2 ? 1 : -1;
+            ctx.beginPath(); ctx.moveTo(px - dx / len * 2, py - dy / len * 2); ctx.lineTo(px + nx * s * 6, py + ny * s * 6 - 2); ctx.lineTo(px + dx / len * 2, py + dy / len * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+    }
+    ctx.restore();
+}
+// 紮根：你腳下往四周伸出一圈褐色樹根（扎進土裡），頭頂冒出一團橡樹葉冠；剛紮下去時長出來
+// 根：從腳底往外伸、越伸越細的彎根（深褐、上緣一道淺色、末端分岔扎進土裡），壓扁成透視的地面
+const ROOT_LINES = [[-26, 4, -14, 9], [26, 4, 14, 9], [-18, 11, -8, 6], [18, 11, 8, 6], [-4, 12, -2, 7], [9, 12, 5, 7], [-28, -2, -14, 1], [28, -1, 14, 1]];
+const rootFeet = spriteOnce(64 * 3, 28 * 3, g => {
+    g.scale(3, 3); g.translate(32, 10);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.fillStyle = 'rgba(62, 39, 35, 0.55)'; g.beginPath(); g.ellipse(0, 4, 26, 7, 0, 0, Math.PI * 2); g.fill();
+    for (const [x1, y1, cx, cy] of ROOT_LINES) {
+        const len = Math.hypot(x1, y1) || 1, nx = -y1 / len, ny = x1 / len, w0 = 2.6;
+        g.fillStyle = '#5D4037'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(nx * w0, ny * w0); g.quadraticCurveTo(cx + nx * 1.2, cy + ny * 1.2, x1, y1); g.quadraticCurveTo(cx - nx * 1.2, cy - ny * 1.2, -nx * w0, -ny * w0); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#8D6E63'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(nx * w0 * 0.5, ny * w0 * 0.5); g.quadraticCurveTo(cx + nx * 0.6, cy + ny * 0.6, x1 * 0.85, y1 * 0.85); g.stroke();
+        g.strokeStyle = '#4E342E'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x1 * 0.8, y1 * 0.8); g.lineTo(x1 * 0.8 + nx * 3, y1 * 0.8 + ny * 3 + 1.5); g.stroke();
+    }
+    g.fillStyle = '#4E342E'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.1; g.beginPath(); g.ellipse(0, 0, 8, 3.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+});
+
+function drawRootedHero(ctx, p) {
+    const o = druidState().heroOak;
+    if (!o || !bl('rootedSage')) return;
+    const k = Math.min(1, (worldTime - o.rootedAt) / 0.3), w = 64 * k;
+    ctx.drawImage(rootFeet(), p.pos.x - w / 2, p.pos.y + p.imageHeight * 0.36 - 10 * k, w, 28 * k);
+    // 頭頂長出的樹冠直接取橡樹圖的上半截（跟林地裡的橡樹同一個畫風）
+    const img = images.sacred_oak;
+    if (!img || !img.naturalWidth) return;
+    const cw = 54 * k, ch = cw * img.naturalHeight * ROOTED.crown / img.naturalWidth, sway = Math.sin(worldTime * 2) * 1.5;
+    ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight * ROOTED.crown, p.pos.x - cw / 2 + sway, p.pos.y - p.imageHeight * 0.5 - ch, cw, ch);
+}
 // ---------- 巨熊補的卡（規則在 BEAR_LOG 那一段） ----------
 function rollLogs(bear, m) {
     const L = BEAR_LOG, n = blessVal('bearLog'), a0 = Math.atan2(m.pos.y - bear.pos.y, m.pos.x - bear.pos.x), dmg = bear.attack * L.mult * groveMult(bear.pos);
