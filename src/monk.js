@@ -284,6 +284,28 @@ const GUARD = { every: 1, reach: 50, gap: 14, spread: 0.7 };
 const STILL_IMAGES = { every: 0.5, r: 54 };
 // 風捲殘雲（稀有）：走路留下的殘影化成旋風，朝你走的方向捲出去（每秒 speed），一路碰到的怪各挨一次殘影一拳的 mult 倍
 const WIND_SWEEP = { speed: 170, hit: 16, mult: 2 };
+// 埋勁：氣功波打中的怪身上埋一道勁（留 time 秒）；牠倒下（誰打倒的都算）、或再被一道波打中時炸開，半徑 r 裡的怪（含牠自己）各挨那道波的 blessVal 倍，挨波炸完再埋一道。
+// 只在「再挨一波」才炸的那版，小怪多半第一波就倒，自動遊玩一整局只炸 9 次（首領 33）
+const BURIED = { time: 4, r: 56, per: 0.5 };
+// 八卦掌：放波時腳下的八卦炸開，半徑 r 裡的怪挨一道（照蓄了幾秒算的）波的 blessVal 倍。
+// r 原本 70：氣功都在離怪有段距離的地方蓄氣，自動遊玩放 91 次波只震到 6 隻；放大到接近波的一半射程
+const BAGUA_PALM = { r: 150, per: 0.5, time: 0.4 };
+// 分浪：氣功波飛到盡頭，朝左右各偏 angle 弧度分出一道浪（射程 len 倍、寬 width 倍），傷害是原本那道的 blessVal 倍；分出來的不再分、不折返
+const SPLIT_WAVE = { angle: 0.9, len: 0.5, width: 0.7, per: 0.3 };
+// 八門：蓄氣時每 every 秒，八卦朝八個方向射出氣線（長 len、半寬 half），每一輪轉八分之一個卦位；線上的怪挨一道波的 blessVal 倍。
+// len 原本 130：蓄氣時怪多半在更遠的地方，一整局只打到 19 下
+const EIGHT_GATES = { every: 1, len: 210, half: 8, per: 0.3, show: 0.3 };
+// 留掌：放波的地方留下一隻氣掌，delay 秒後朝怪最多的方向再推一道同樣蓄力的波，傷害是 blessVal 倍
+const LINGER_PALM = { delay: 1, per: 0.4, size: 26, lift: 16 };
+// 氣雲：每次放波，波打中的第一隻怪身上冒出一團氣雲，順著波的方向慢慢飄（每秒 speed，留 life 秒），雲裡（半徑 r）的怪每秒挨一道波的 blessVal 倍（tick 秒結算一次）。
+// 不從主角身上吐：怪離主角遠，雲飄到怪那裡時已經快散了，一整局只打到 16 下
+const QI_CLOUD = { speed: 50, life: 3, r: 44, tick: 0.5, per: 0.2 };
+// 氣絲：蓄氣時跟最近的 blessVal 隻怪（reach 以內）牽著氣絲，每秒打一道波的 share 倍（tick 秒結算一次）。reach 約等於波的射程（理由同八門）
+const QI_THREAD = { reach: 220, share: 0.5, tick: 0.25 };
+// 周天（稀有）：氣功波改成往四周平均轟出 count 道（雙掌每級多一道），每道 share 倍痛
+const QI_RING = { count: 8, share: 0.5 };
+// 御氣（稀有）：氣功波每秒最多轉 turn 弧度，追前方 seek 以內最近、這道波還沒打過的怪
+const GUIDED_QI = { turn: 5, seek: 170, trail: 8 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -308,6 +330,8 @@ Object.assign(BLESSINGS, {
     ironShirt: { school: 'hardstyle', name: '鐵布衫', rare: true, max: 1, achvIcon: 'monk_res_hardstyle', desc: () => '被打中也不會斷連擊' },
     snowStep: { school: 'lightfoot', name: '踏雪無痕', rare: true, max: 1, achvIcon: 'monk_res_lightfoot', desc: () => '你每出一拳，每個殘影也跟著出一拳' },
     qiCyclone: { school: 'qigong', name: '氣旋', rare: true, max: 1, achvIcon: 'monk_res_qigong', desc: () => '蓄氣時身邊捲起氣旋，靠近的怪被彈開、受傷' },
+    qiRing: { school: 'qigong', name: '周天', rare: true, max: 1, desc: () => '氣功波改成往四面八方一起轟出去，每道只有一半痛' },
+    guidedQi: { school: 'qigong', name: '御氣', rare: true, max: 1, desc: () => '氣功波會轉彎，追著前面的怪飛' },
     // ---- 外功：找角度，把怪往怪堆裡打 ----
     heavyFist: { school: 'external', name: '崩拳', max: 7, per: HEAVY_FIST.radiusPer, desc: () => bl('heavyFist') ? '拳影震開的範圍再大一圈，拳影變大' : '拳影打中時震開一圈，圈裡的怪再挨一下',
         totalDesc: () => '拳影打中時震開一圈，圈裡的怪再挨一下' },
@@ -412,6 +436,14 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `氣功波飛過的路留下氣牆${secText(qiWallTime())}，碰到的怪被彈開` },
     qiPearl: { school: 'qigong', name: '氣珠', max: 6, per: QI_PEARL.countPer, desc: b => bl('qiPearl') ? `最多多凝 ${b.per} 顆氣珠` : `蓄氣時凝出氣珠繞著你轉，放波時一起射向怪`,
         totalDesc: () => `蓄氣時凝出氣珠繞著你轉，最多 ${pearlMax()} 顆，放波時一起射向怪` },
+    buriedForce: { school: 'qigong', name: '埋勁', max: 6, per: BURIED.per, desc: () => bl('buriedForce') ? '埋勁炸得更痛' : '氣功波在怪身上埋一道勁，牠倒下或再挨一波時炸開' },
+    baguaPalm: { school: 'qigong', name: '八卦掌', max: 6, per: BAGUA_PALM.per, desc: () => bl('baguaPalm') ? '八卦炸得更痛' : '放波時腳下的八卦跟著炸開，震傷周圍的怪' },
+    splitWave: { school: 'qigong', name: '分浪', max: 6, per: SPLIT_WAVE.per, desc: () => bl('splitWave') ? '分出的浪更痛' : '氣功波飛到盡頭，往左右各分出一道浪' },
+    eightGates: { school: 'qigong', name: '八門', max: 6, per: EIGHT_GATES.per, desc: () => bl('eightGates') ? '氣線更痛' : `蓄氣時每${secText(EIGHT_GATES.every)}，八卦朝八個方向射出氣線` },
+    lingeringPalm: { school: 'qigong', name: '留掌', max: 6, per: LINGER_PALM.per, desc: () => bl('lingeringPalm') ? '留下的掌更痛' : `放波的地方留下一隻氣掌，過${secText(LINGER_PALM.delay)}再推一道波` },
+    qiCloud: { school: 'qigong', name: '氣雲', max: 6, per: QI_CLOUD.per, desc: () => bl('qiCloud') ? '氣雲更痛' : '放波打中的第一隻怪身上冒出氣雲，雲裡的怪一直挨打' },
+    qiThread: { school: 'qigong', name: '氣絲', max: 6, per: 1, desc: b => bl('qiThread') ? `多牽 ${b.per} 條` : '蓄氣時跟最近的怪牽一條氣絲，一直打牠',
+        totalDesc: () => `蓄氣時跟最近的 ${blessVal('qiThread')} 隻怪牽著氣絲，一直打牠們` },
     // ---- 傳說 ----
     dragonFist: { school: 'external', name: '龍拳', legendary: true, max: 1, per: DRAGON.every, desc: b => `每 ${b.per} 拳放出一條金龍往前衝，路上的怪全被打飛` },
     // 沒有手下的職業突然來一群助陣：打法整個變掉
@@ -571,6 +603,7 @@ function newMonkState() {
         cracks: [], crackN: 0, kicks: [], palms: [], palmT: 0, pearls: [],
         seals: [], sanded: [], sandT: 0, rushT: 0, rushReady: false, elbowT: 0,
         leaves: [], gusts: [], gustT: 0, linkT: 0, stillImageT: 0, guardT: 0,
+        buried: new Set(), lingers: [], clouds: [], cloudPower: 0, gateT: 0, gateA: 0, threadT: 0, threads: [],
         lockHits: [], cracked: [], prints: [], printT: 0, printDist: 0, cauldrons: [], cauldronN: 0, rings: [], ringT: 0, swallow: 0,
         fists: [], flying: [], points: [], walls: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null,
@@ -659,6 +692,7 @@ function monkUpdate(dt) {
     if (k.points.length) k.points = k.points.filter(m => m.isAlive && m.pointedUntil > worldTime);
     for (const m of k.crushed) if (!m.isAlive || !m.crushN) k.crushed.delete(m);
     updateQiWaves(dt);
+    updateQiExtras(dt, k);
     updateQiWalls(dt);
     updateQiWisps(dt, p);
     if (k.cracks.length) updateCracks(dt);
@@ -2218,18 +2252,24 @@ function updateCharge(dt, p, moving) {
         k.qiBank = 0;
         if (bl('qiCyclone')) qiSwirl(dt, p);
         if (bl('oneFinger')) oneFinger(dt, p, k);
+        if (bl('eightGates')) eightGates(dt, p, k);
+        if (bl('qiThread')) qiThreads(dt, p, k);
         return;
     }
     k.chargeT = 0;
+    k.threads.length = 0;
     if (k.charge >= CHARGE.min) releaseQi(p);
     k.charge = 0;
 }
 function releaseQi(p) {
-    const k = monkState(), c = k.charge, dir = qiAimDir(p) || k.moveDir;
+    const k = monkState(), c = k.charge, dir = qiAimDir(p.pos) || k.moveDir;
     fireQi(p, dir.x, dir.y, 1 + c * QI.widthPerCharge, 1 + c);
     if (bl('qiPearl')) shootPearls(p);
     if (bl('qiBreath')) runBreath(p, c);
     if (bl('buddhaLight') && c >= chargeMax()) buddhaLight(p, 1 + c);
+    if (bl('baguaPalm')) baguaPalm(p, c);
+    if (bl('lingeringPalm')) k.lingers.push({ x: p.pos.x, y: p.pos.y, t: LINGER_PALM.delay, c });
+    if (bl('qiCloud')) k.cloudPower = 1 + c;
     gameState.visualEffects.push(new QiReleaseEffect(p.pos, Math.atan2(dir.y, dir.x), c));
     addShake(2 + c * 1.5);
     Sfx.play('nova');
@@ -2258,16 +2298,16 @@ function updateQiWisps(dt, p) {
     }
 }
 // 朝怪最多的方向：拿最近幾隻怪的方向當候選，挑那條路上打得到最多隻的
-function qiAimDir(p) {
-    const len = qiLength(), cands = nearestMonsters(p.pos, len, QI_AIM_CANDIDATES);
+function qiAimDir(at) {
+    const len = qiLength(), cands = nearestMonsters(at, len, QI_AIM_CANDIDATES);
     if (!cands.length) return null;
     const half = QI.width * (1 + blessVal('qiWidth')) / 2;
     let best = null, bestN = -1;
     for (const c of cands) {
-        const dx = c.pos.x - p.pos.x, dy = c.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+        const dx = c.pos.x - at.x, dy = c.pos.y - at.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
         let n = 0;
         for (const o of cands) {
-            const ox = o.pos.x - p.pos.x, oy = o.pos.y - p.pos.y, along = ox * ux + oy * uy;
+            const ox = o.pos.x - at.x, oy = o.pos.y - at.y, along = ox * ux + oy * uy;
             if (along >= 0 && Math.abs(ox * -uy + oy * ux) <= half + o.radius) n++;
         }
         if (n > bestN) { bestN = n; best = { x: ux, y: uy }; }
@@ -2287,6 +2327,271 @@ function qiSwirl(dt, p) {
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
         m.knockVel = { x: ox / od * QI_SWIRL.knock, y: oy / od * QI_SWIRL.knock };
     });
+}
+
+// ---------- 氣功補的卡（規則在 BURIED 那一段） ----------
+function buryForce(k, m, dmg, pops) {
+    const had = m.buriedUntil > worldTime, boom = dmg * blessVal('buriedForce');
+    if (had || !m.isAlive) pops.push({ x: m.pos.x, y: m.pos.y, dmg: boom });
+    if (!m.isAlive) { k.buried.delete(m); m.buriedUntil = 0; return; }
+    k.buried.add(m);
+    m.buriedUntil = worldTime + BURIED.time; m.buriedDmg = boom;
+}
+function popBuried(b) {
+    monsterGrid.forEachTouching(b, BURIED.r, o => { if (o.isAlive) o.takeDamage(b.dmg); });
+    if (inView(b)) gameState.visualEffects.push(new BuriedBurstEffect(b));
+}
+function baguaPalm(p, c) {
+    const dmg = qiDamage() * comboMult() * (1 + c) * blessVal('baguaPalm');
+    monsterGrid.forEachTouching(p.pos, BAGUA_PALM.r, m => { if (m.isAlive) m.takeDamage(dmg); });
+    if (inView(p.pos)) gameState.visualEffects.push(new BaguaBurstEffect(p));
+}
+function splitWave(k, q) {
+    const S = SPLIT_WAVE, base = Math.atan2(q.uy, q.ux), dmg = q.dmg * blessVal('splitWave');
+    for (const s of [-1, 1]) {
+        const a = base + s * S.angle;
+        k.waves.push({ x: q.x, y: q.y, ux: Math.cos(a), uy: Math.sin(a), dist: 0, dmg, w: q.w * S.width, len: q.len * S.len, push: q.push * S.width, hit: new Set(), split: true });
+    }
+    if (inView(q)) gameState.visualEffects.push(new QiForkEffect(q, base));
+}
+function eightGates(dt, p, k) {
+    if ((k.gateT -= dt) > 0) return;
+    k.gateT = EIGHT_GATES.every;
+    k.gateA += Math.PI / 8;
+    const G = EIGHT_GATES, dmg = qiDamage() * comboMult() * blessVal('eightGates');
+    for (let i = 0; i < 8; i++) {
+        const a = k.gateA + i * Math.PI / 4, ux = Math.cos(a), uy = Math.sin(a);
+        monsterGrid.forEachTouching({ x: p.pos.x + ux * G.len / 2, y: p.pos.y + uy * G.len / 2 }, G.len / 2 + G.half, m => {
+            if (m.isAlive && touchesBand(p.pos, ux, uy, G.len, G.half, m)) m.takeDamage(dmg);
+        });
+    }
+    if (inView(p.pos)) gameState.visualEffects.push(new GateLinesEffect(p.pos, k.gateA));
+}
+function qiThreads(dt, p, k) {
+    k.threads = nearestMonsters(p.pos, QI_THREAD.reach, blessVal('qiThread'));
+    if ((k.threadT -= dt) > 0) return;
+    k.threadT = QI_THREAD.tick;
+    const dmg = qiDamage() * comboMult() * QI_THREAD.share * QI_THREAD.tick;
+    for (const m of k.threads) m.takeDamage(dmg);
+}
+function steerQi(q, dt) {
+    const G = GUIDED_QI;
+    (q.path ||= []).push({ x: q.x, y: q.y });
+    if (q.path.length > G.trail) q.path.shift();
+    let best = null, bd = G.seek * G.seek;
+    monsterGrid.forEachTouching(q, G.seek, m => {
+        if (!m.isAlive || m.stealthed || q.hit.has(m)) return;
+        const dx = m.pos.x - q.x, dy = m.pos.y - q.y, d = dx * dx + dy * dy;
+        if (d < bd && dx * q.ux + dy * q.uy > 0) { bd = d; best = m; }
+    });
+    if (!best) return;
+    const cur = Math.atan2(q.uy, q.ux), want = Math.atan2(best.pos.y - q.y, best.pos.x - q.x), turn = G.turn * dt;
+    const d = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)), a = cur + Math.max(-turn, Math.min(turn, d));
+    q.ux = Math.cos(a); q.uy = Math.sin(a);
+}
+function updateQiExtras(dt, k) {
+    for (const m of k.buried) {
+        if (!m.isAlive) { k.buried.delete(m); popBuried({ x: m.pos.x, y: m.pos.y, dmg: m.buriedDmg }); }
+        else if (!(m.buriedUntil > worldTime)) k.buried.delete(m);
+    }
+    for (let i = k.lingers.length - 1; i >= 0; i--) {
+        const l = k.lingers[i];
+        if ((l.t -= dt) > 0) continue;
+        k.lingers.splice(i, 1);
+        const dir = qiAimDir(l);
+        if (!dir) { if (inView(l)) spawnParticles(l.x, l.y - LINGER_PALM.lift, QI_LIGHT, 6, 50, 0.3, 2); continue; }
+        const power = 1 + l.c, w = QI.width * (1 + blessVal('qiWidth')) * (1 + l.c * QI.widthPerCharge);
+        k.waves.push({ x: l.x, y: l.y, ux: dir.x, uy: dir.y, dist: 0, dmg: qiDamage() * comboMult() * power * blessVal('lingeringPalm'), w, len: qiLength(), push: QI.push * power, hit: new Set() });
+        if (inView(l)) gameState.visualEffects.push(new QiReleaseEffect(l, Math.atan2(dir.y, dir.x), l.c));
+    }
+    for (let i = k.clouds.length - 1; i >= 0; i--) {
+        const c = k.clouds[i];
+        if ((c.age += dt) >= QI_CLOUD.life) { k.clouds.splice(i, 1); continue; }
+        c.x += c.ux * QI_CLOUD.speed * dt; c.y += c.uy * QI_CLOUD.speed * dt;
+        if ((c.tickT -= dt) > 0) continue;
+        c.tickT = QI_CLOUD.tick;
+        const dmg = qiDamage() * comboMult() * c.power * blessVal('qiCloud') * QI_CLOUD.tick;
+        monsterGrid.forEachTouching(c, QI_CLOUD.r, m => { if (m.isAlive) m.takeDamage(dmg); });
+    }
+}
+// 埋勁：怪身上一團慢慢轉的青色氣旋結（三道勾起來的氣、白亮的芯，外面一圈淡淡的青光）
+const BURIED_LOOK = { box: 24, res: 3 };
+const buriedSprite = spriteOnce(BURIED_LOOK.box * BURIED_LOOK.res, BURIED_LOOK.box * BURIED_LOOK.res, g => {
+    const B = BURIED_LOOK.box;
+    g.scale(BURIED_LOOK.res, BURIED_LOOK.res); g.translate(B / 2, B / 2);
+    const glow = g.createRadialGradient(0, 0, 2, 0, 0, B / 2);
+    glow.addColorStop(0, 'rgba(128, 222, 234, 0.55)'); glow.addColorStop(1, 'rgba(128, 222, 234, 0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(0, 0, B / 2, 0, Math.PI * 2); g.fill();
+    g.lineCap = 'round';
+    for (const [c, lw] of [[SHAPE_OUTLINE, 4], [QI_COLOR, 2.4], [QI_LIGHT, 0.9]]) {
+        g.strokeStyle = c; g.lineWidth = lw;
+        for (let i = 0; i < 3; i++) {
+            const a = i * Math.PI * 2 / 3;
+            g.beginPath(); g.moveTo(Math.cos(a) * 2, Math.sin(a) * 2);
+            g.quadraticCurveTo(Math.cos(a + 0.9) * 8, Math.sin(a + 0.9) * 8, Math.cos(a + 1.9) * 8.5, Math.sin(a + 1.9) * 8.5);
+            g.stroke();
+        }
+    }
+    g.fillStyle = '#FFFFFF'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(0, 0, 2.4, 0, Math.PI * 2); g.fill(); g.stroke();
+});
+function drawBuried(ctx, k) {
+    const img = buriedSprite(), base = ctx.getTransform(), B = BURIED_LOOK.box;
+    for (const m of k.buried) if (inView(m.pos)) drawImageAt(ctx, base, img, m.pos.x, m.pos.y, worldTime * 4, 1, -B / 2, -B / 2, B, B);
+    ctx.setTransform(base);
+}
+// 埋勁炸開：一圈往外擴的青色氣環，六道勾著的氣往外甩
+class BuriedBurstEffect extends TimedEffect {
+    constructor(at) { super(at, 0.35); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, e = 1 - (1 - k) * (1 - k), R = 8 + e * BURIED.r, { x, y } = this.pos;
+        ctx.save(); ctx.lineCap = 'round';
+        ctx.globalAlpha = (1 - k) * 0.7;
+        ctx.drawImage(getGlowSprite(QI_COLOR), x - R * 1.2, y - R * 1.2, R * 2.4, R * 2.4);
+        ctx.globalAlpha = 1 - k;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 5], [QI_COLOR, 3], ['#FFFFFF', 1.1]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); }
+        for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3 + k * 2, r0 = R * 0.35, r1 = R * 0.9;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 4], [QI_LIGHT, 2]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath();
+                ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
+                ctx.quadraticCurveTo(x + Math.cos(a + 0.5) * r1 * 0.75, y + Math.sin(a + 0.5) * r1 * 0.75, x + Math.cos(a + 0.8) * r1, y + Math.sin(a + 0.8) * r1);
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 八卦掌：腳下的八卦一邊轉一邊撐大到整個範圍再淡掉，外緣八道往上崩的氣
+class BaguaBurstEffect extends TimedEffect {
+    constructor(p) { super({ x: p.pos.x, y: p.pos.y + p.imageHeight * 0.4 }, BAGUA_PALM.time); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, e = 1 - (1 - k) * (1 - k), R = BAGUA.min + e * (BAGUA_PALM.r - BAGUA.min), B = BAGUA.box * R / BAGUA.r, { x, y } = this.pos;
+        ctx.save();
+        ctx.translate(x, y); ctx.scale(1, GROUND_TILT);
+        ctx.globalAlpha = (1 - k) * 0.6;
+        ctx.drawImage(getGlowSprite(QI_COLOR), -R * 1.3, -R * 1.3, R * 2.6, R * 2.6);
+        ctx.globalAlpha = 1 - k; ctx.rotate(k * 1.2);
+        ctx.drawImage(baguaSprite(), -B / 2, -B / 2, B, B);
+        ctx.restore();
+        ctx.save(); ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4 + Math.PI / 8, cx = x + Math.cos(a) * R, cy = y + Math.sin(a) * R * GROUND_TILT, up = 8 + e * 14;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 5], [QI_LIGHT, 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 4, cy - up); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 分浪：波分岔的地方一團青光，左右各甩出一道捲雲
+class QiForkEffect extends TimedEffect {
+    constructor(q, a) { super({ x: q.x, y: q.y }, 0.3); this.a = a; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = 14 + k * 26;
+        ctx.save(); ctx.globalAlpha = (1 - k) * 0.7;
+        ctx.drawImage(getGlowSprite(QI_COLOR), x - R, y - R, R * 2, R * 2);
+        ctx.globalAlpha = 1 - k;
+        for (const s of [-1, 1]) {
+            const a = this.a + s * SPLIT_WAVE.angle, d = 6 + k * 18;
+            drawCloudCurl(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 6, a, s, QI_LIGHT, 2.2);
+        }
+        ctx.restore();
+    }
+}
+// 八門：從身上往八方竄出的青色氣線（深色描邊、白芯），線頭一個卦象（三爻，陽爻整條、陰爻斷開）
+class GateLinesEffect extends TimedEffect {
+    constructor(at, a) { super(at, EIGHT_GATES.show); this.a = a; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, L = EIGHT_GATES.len * Math.min(1, k * 3), { x, y } = this.pos;
+        ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = 1 - k * k;
+        for (let i = 0; i < 8; i++) {
+            const a = this.a + i * Math.PI / 4, ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 6], [QI_COLOR, 3.6], ['#FFFFFF', 1.2]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + ux * 14, y + uy * 14); ctx.lineTo(x + ux * L, y + uy * L); ctx.stroke();
+            }
+            TRIGRAMS[i].forEach((yang, j) => {
+                const d = L + 4 + j * 4, cx = x + ux * d, cy = y + uy * d, h = 5;
+                for (const [c, lw] of [[SHAPE_OUTLINE, 3.2], [QI_LIGHT, 1.6]]) {
+                    ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath();
+                    if (yang) { ctx.moveTo(cx - px * h, cy - py * h); ctx.lineTo(cx + px * h, cy + py * h); }
+                    else { ctx.moveTo(cx - px * h, cy - py * h); ctx.lineTo(cx - px * 1.3, cy - py * 1.3); ctx.moveTo(cx + px * 1.3, cy + py * 1.3); ctx.lineTo(cx + px * h, cy + py * h); }
+                    ctx.stroke();
+                }
+            });
+        }
+        ctx.restore();
+    }
+}
+// 留掌：一隻立起來的青色氣掌浮在放波的地方（上下輕晃），腳下一圈氣環，掌外一道白光繞一圈算時間
+function drawLingers(ctx, k) {
+    const L = LINGER_PALM;
+    ctx.save(); ctx.lineCap = 'round';
+    for (const l of k.lingers) {
+        if (!inView(l)) continue;
+        const grow = Math.min(1, (L.delay - l.t) * 5), s = L.size * (0.6 + 0.4 * grow), hy = l.y - L.lift + Math.sin(worldTime * 8) * 2;
+        ctx.globalAlpha = 0.5 * grow;
+        ctx.drawImage(getGlowSprite(QI_COLOR), l.x - s * 1.4, hy - s * 1.4, s * 2.8, s * 2.8);
+        ctx.globalAlpha = 0.8 * grow;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4.4], [QI_COLOR, 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(l.x, l.y + 12, 16, 16 * GROUND_TILT, 0, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.globalAlpha = 0.95 * grow;
+        drawQiPalm(ctx, l.x, hy, -Math.PI / 2, s);
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(l.x, hy, s * 0.95, -Math.PI / 2, -Math.PI / 2 + (1 - l.t / L.delay) * Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+}
+// 氣雲：一團青色的雲（幾顆疊起來的雲朵，底下深一階、頂上亮），裡面兩道慢慢轉的捲雲紋
+const QI_CLOUD_LOOK = { w: 92, h: 56, res: 2 };
+const qiCloudSprite = spriteOnce(QI_CLOUD_LOOK.w * QI_CLOUD_LOOK.res, QI_CLOUD_LOOK.h * QI_CLOUD_LOOK.res, g => {
+    g.scale(QI_CLOUD_LOOK.res, QI_CLOUD_LOOK.res); g.translate(QI_CLOUD_LOOK.w / 2, QI_CLOUD_LOOK.h / 2 + 4);
+    const puffs = [[-28, 6, 13], [-12, -5, 17], [9, -9, 17], [27, 3, 14], [0, 8, 16], [-18, 10, 11], [18, 11, 11]];
+    g.fillStyle = SHAPE_OUTLINE;
+    for (const [x, y, r] of puffs) { g.beginPath(); g.arc(x, y, r + 2, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = QI_MID;
+    for (const [x, y, r] of puffs) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = QI_COLOR;
+    for (const [x, y, r] of puffs) { g.beginPath(); g.arc(x, y - 3, r - 2, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = QI_LIGHT;
+    for (const [x, y, r] of puffs) { g.beginPath(); g.arc(x - r * 0.3, y - r * 0.45, r * 0.38, 0, Math.PI * 2); g.fill(); }
+});
+function drawQiClouds(ctx, k) {
+    const img = qiCloudSprite(), C = QI_CLOUD, Lk = QI_CLOUD_LOOK;
+    ctx.save();
+    for (const c of k.clouds) {
+        if (!inView(c)) continue;
+        const fade = Math.min(1, c.age * 4, (C.life - c.age) * 2.5), w = C.r * 2 + 12, h = w * Lk.h / Lk.w, bob = Math.sin(c.age * 3) * 2;
+        ctx.globalAlpha = 0.8 * fade;
+        ctx.drawImage(img, c.x - w / 2, c.y - h / 2 + bob, w, h);
+        for (const s of [-1, 1]) drawCloudCurl(ctx, c.x + s * 14, c.y + bob, 6, c.age * 3 * s, s, QI_LIGHT, 2);
+    }
+    ctx.restore();
+}
+// 氣絲：從胸口牽到怪身上的一條青色細絲（深色描邊、白芯），中段左右飄，怪那頭一團青光
+function drawQiThreads(ctx, p, k) {
+    const hx = p.pos.x, hy = p.pos.y - 6;
+    ctx.save(); ctx.lineCap = 'round';
+    for (const m of k.threads) {
+        if (!m.isAlive) continue;
+        // 兩個控制點往相反兩側飄（S 形），飄的幅度跟著距離變大：遠的那條也看得出是一條軟的絲
+        const dx = m.pos.x - hx, dy = m.pos.y - hy, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, sway = Math.sin(worldTime * 9 + m.pos.x * 0.05) * (6 + d * 0.12);
+        const c1x = hx + dx / 3 + nx * sway, c1y = hy + dy / 3 + ny * sway, c2x = hx + dx * 2 / 3 - nx * sway, c2y = hy + dy * 2 / 3 - ny * sway;
+        ctx.globalAlpha = 1;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4.4], [QI_COLOR, 2.6], ['#FFFFFF', 0.9]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, m.pos.x, m.pos.y); ctx.stroke(); }
+        ctx.globalAlpha = 0.7;
+        ctx.drawImage(getGlowSprite(QI_COLOR), m.pos.x - 12, m.pos.y - 12, 24, 24);
+    }
+    ctx.restore();
+}
+// 御氣：轉彎的波後面拖一條彎彎的青色氣帶
+function drawGuidedTrail(ctx, q) {
+    if (q.path.length < 2 || !inView(q)) return;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [c, lw, al] of [[QI_COLOR, q.w * 0.5, 0.35], [QI_LIGHT, q.w * 0.18, 0.7]]) {
+        ctx.globalAlpha = al; ctx.strokeStyle = c; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.moveTo(q.path[0].x, q.path[0].y);
+        for (const t of q.path) ctx.lineTo(t.x, t.y);
+        ctx.lineTo(q.x, q.y); ctx.stroke();
+    }
+    ctx.restore();
 }
 
 // 易筋經：回血，頭上展開一卷經書、綠色的氣往身上收
@@ -3530,10 +3835,13 @@ function drawPressurePoints(ctx, k) {
 }
 function drawMonkWorld(ctx) {
     const k = monkState();
+    if (k.clouds.length) drawQiClouds(ctx, k);
     for (const q of k.waves) {
         if (q.back) drawReturningQi(ctx, q);
-        else drawQiWave(ctx, q);
+        else { if (q.path) drawGuidedTrail(ctx, q); drawQiWave(ctx, q); }
     }
+    if (k.lingers.length) drawLingers(ctx, k);
+    if (k.buried.size) drawBuried(ctx, k);
     for (const f of k.flying) if (inView(f.m.pos)) drawLaunchStreak(ctx, f.m);
     drawPressurePoints(ctx, k);
     drawCrushStacks(ctx, k);
@@ -3555,6 +3863,7 @@ function drawMonkWorld(ctx) {
     for (const q of k.kicks) if (inView(q)) drawFlyKick(ctx, q);
     for (const q of k.pearls) if (inView(q)) drawPearl(ctx, q.x, q.y, q.trail);
     if (p && p.isAlive && bl('qiPearl') && k.charge > 0) drawHeldPearls(ctx, p);
+    if (p && p.isAlive && k.threads.length && k.charge > 0) drawQiThreads(ctx, p, k);
     for (const pm of k.palms) if (inView(pm)) drawVajraPalm(ctx, pm);
     for (const l of k.lights) if (inView(l)) drawLight(ctx, l);
     if (k.descents.length) drawDescents(ctx, k);
@@ -3802,10 +4111,10 @@ const dragonHeadSprite = spriteOnce(DRAGON_HEAD_BOX.w * DRAGON_HEAD_RES, DRAGON_
 // ---------- 氣功波：一道穿透的月牙，飛到盡頭消失（爆勁炸開、回龍勁折返） ----------
 // widthMult／power：蓄了幾秒的氣算出來的寬度和傷害倍數（金鐘氣場的小波是固定的小倍數）
 function fireQi(p, ux, uy, widthMult, power) {
-    const k = monkState(), n = 1 + bl('qiCount'), base = Math.atan2(uy, ux);
-    const dmg = qiDamage() * comboMult() * power, w = QI.width * (1 + blessVal('qiWidth')) * widthMult, len = qiLength();
+    const k = monkState(), ring = bl('qiRing'), n = (ring ? QI_RING.count : 1) + bl('qiCount'), base = Math.atan2(uy, ux), gap = ring ? Math.PI * 2 / n : QI.spread;
+    const dmg = qiDamage() * comboMult() * power * (ring ? QI_RING.share : 1), w = QI.width * (1 + blessVal('qiWidth')) * widthMult, len = qiLength();
     for (let i = 0; i < n; i++) {
-        const a = base + (i - (n - 1) / 2) * QI.spread;
+        const a = base + (i - (n - 1) / 2) * gap;
         k.waves.push({ x: p.pos.x, y: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), dist: 0, dmg, w, len, push: QI.push * power, hit: new Set() });
         if (bl('qiWall')) k.walls.push({ x: p.pos.x, y: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), len, w: w * QI_WALL.widthShare, dmg: dmg * QI_WALL.share, age: 0, hold: qiWallTime(), hit: new Map() });
     }
@@ -3826,20 +4135,25 @@ function updateQiWaves(dt) {
             q.trail.push({ x: q.x, y: q.y });
             if (q.trail.length > RETURN_QI_TRAIL) q.trail.shift();
         }
+        if (!q.back && bl('guidedQi')) steerQi(q, dt);
         q.x += q.ux * step; q.y += q.uy * step; q.dist += step;
-        const half = q.w / 2;
+        const half = q.w / 2, pops = [];
         monsterGrid.forEachTouching(q, half, m => {
             if (!m.isAlive || q.hit.has(m)) return;
             q.hit.add(m);
             m.lastQiHit = true;
             m.takeDamage(q.dmg);
+            if (bl('buriedForce')) buryForce(k, m, q.dmg, pops);
+            if (k.cloudPower) { k.clouds.push({ x: m.pos.x, y: m.pos.y, ux: q.ux, uy: q.uy, age: 0, tickT: 0, power: k.cloudPower }); k.cloudPower = 0; }
             addCombo(1);
             if (m.isAlive) m.lastQiHit = false;
             else if (bl('qiGather')) k.qiWisps.push({ x: m.pos.x, y: m.pos.y, v: QI_GATHER.speed, t: 0, side: Math.random() < 0.5 ? -1 : 1, trail: [] });
             // 轟出去：怪順著波的方向被推開（首領不吃控制，跳「免疫」）
             if (m.isAlive && q.push) m.knockVel = { x: q.ux * q.push, y: q.uy * q.push };
         });
+        for (const b of pops) popBuried(b);
         if (!q.back && q.dist >= q.len) {
+            if (bl('splitWave') && !q.split) splitWave(k, q);
             if (bl('qiBurst')) {
                 const burstDmg = q.dmg * QI_BURST_SHARE;
                 monsterGrid.forEachTouching(q, QI_BURST_RADIUS, m => {
@@ -3847,7 +4161,7 @@ function updateQiWaves(dt) {
                 });
                 gameState.visualEffects.push(new QiBurstEffect({ x: q.x, y: q.y }, QI_BURST_RADIUS, Math.atan2(q.uy, q.ux)));
             }
-            if (bl('returningQi')) {
+            if (bl('returningQi') && !q.split) {
                 q.back = true; q.dist = 0; q.hit = new Set(); q.trail = [];
                 gameState.visualEffects.push(new QiTurnEffect({ x: q.x, y: q.y }));
             } else k.waves.splice(i, 1);
