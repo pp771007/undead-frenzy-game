@@ -271,12 +271,35 @@ function oakRootTime() { return OAK_ROOTS.base + OAK_ROOTS.per * Math.max(0, bl(
 function wolfTripBites() { return WOLF_TRIP.bites - Math.max(0, bl('wolfTrip') - 1); }
 function bearHugTime() { return BEAR_HUG.base + BEAR_HUG.per * Math.max(0, bl('bearHug') - 1); }
 function bearSleepEvery() { return BEAR_SLEEP.every - BEAR_SLEEP.everyPer * Math.max(0, bl('bearSleep') - 1); }
+// ---- 巨熊補到 14 種：傷害都是那隻熊攻擊力（含離林地的衰減）的倍數 ----
+// 滾木：每隻熊每 every 秒朝最近的怪推出 steps 根圓木（扇形錯開 spread），滾 len 遠、碰到的怪各挨 mult 倍、往外推 knock
+const BEAR_LOG = { every: 8, steps: [1, 2, 3, 4, 5, 6], len: 240, speed: 230, half: 18, r: 9, mult: 1.5, knock: 140, spread: 0.35, find: 220 };
+// 咬住：熊每拍中 every 下（全部的熊一起數；那一掌打死了就留給下一掌）咬住那隻怪不放，每 gap 秒咬一口，共 steps 口（各 mult 倍）
+const BEAR_MAUL = { every: 5, steps: [2, 3, 4, 5, 6, 7], gap: 0.3, mult: 0.6 };
+// 磨爪：每隻熊每 every 秒磨一次爪，接下來 steps 掌傷害 mult 倍
+const BEAR_WHET = { every: 10, steps: [2, 3, 4, 5, 6, 7], mult: 2 };
+// 泥浴：每隻熊每 every 秒打個滾裹上泥巴，steps 秒內受傷 ×taken
+const BEAR_MUD = { every: 12, steps: [2, 3, 4, 5, 6, 7], taken: 0.5 };
+// 同心：化身時你每拍一下，每隻熊也拍身邊 r 內整圈（熊攻擊的 per 倍，每張多 perStep）
+const BEAR_ECHO = { r: 44, per: 1, perStep: 0.5 };
+function echoPer() { return BEAR_ECHO.per + BEAR_ECHO.perStep * Math.max(0, bl('bearEcho') - 1); }
+// 掌印：種子砸中的怪留下熊掌印 time 秒；熊拍到有掌印的怪時炸開，r 內的怪各挨那一掌的 per 倍（每張多 perStep）
+const PAW_MARK = { time: 6, r: 42, per: 1, perStep: 0.5 };
+function pawPer() { return PAW_MARK.per + PAW_MARK.perStep * Math.max(0, bl('pawMark') - 1); }
+// 撈魚：每 every 秒一隻熊撈起一條魚甩到你身邊 near 遠的地方（飛 flight 秒），撿起來回 steps 的血；魚在地上留 life 秒
+const BEAR_SALMON = { every: 10, steps: [0.03, 0.05, 0.07, 0.09, 0.11, 0.13], near: 60, flight: 0.6, arc: 60, life: 12, pick: 24 };
+// 巨熊（稀有）：長到第 3 階的熊體型 ×scale，拍一下打身邊 r 內整圈（熊攻擊的 mult 倍）
+const BEAR_GIANT = { scale: 1.3, r: 56, mult: 1 };
+// 荊甲（稀有）：打熊的怪被荊棘扎回，挨熊挨的那一下的 mult 倍
+const BEAR_THORNS = { mult: 1 };
 Object.assign(BLESSINGS, {
     // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
     forestAwaken: { school: 'grove', name: '森林覺醒', rare: true, max: 1, achvIcon: 'druid_res_grove', desc: () => '第 3 階的橡樹拔根成為樹人，會走過去打' },
     wolfKing: { school: 'pack', name: '狼王', rare: true, max: 1, achvIcon: 'druid_res_pack', desc: () => `每 ${RES_KING_EVERY} 隻狼出一隻狼王（大一號、攻擊和血量${timesText(RES_KING_MULT)}）：狼王咬誰，身邊的狼都跟著咬` },
     bearHide: { school: 'bear', name: '熊皮', rare: true, max: 1, achvIcon: 'druid_res_bear', desc: () => '熊會嘲諷身邊的怪' },
     thornLand: { school: 'wild', name: '荊棘之地', rare: true, max: 1, achvIcon: 'druid_res_wild', desc: () => '種子落地留下一片荊棘，持續刺傷' },
+    bearGiant: { school: 'bear', name: '巨熊', rare: true, max: 1, desc: () => '長到第 3 階的熊變成巨熊，一掌拍身邊整圈' },
+    bearThorns: { school: 'bear', name: '荊甲', rare: true, max: 1, desc: () => '熊身上長滿荊棘，打熊的怪被扎回一樣痛' },
     oakAcorn: { school: 'grove', name: '落橡', max: 6, per: 1, desc: b => `每棵橡樹每次多掉 ${b.per} 顆橡實`,
         totalDesc: () => `橡樹朝樹下的怪掉 ${acornCount()} 顆橡實` },
     oakRoots: { school: 'grove', name: '盤根', max: 6, per: OAK_ROOTS.per, desc: () => bl('oakRoots') ? '纏得更久' : '打橡樹的怪被樹根纏住，不能動、不能打',
@@ -331,6 +354,20 @@ Object.assign(BLESSINGS, {
     // 擲石：熊只拍得到眼前那隻，遠處那堆要等牠衝過去 —— 拍幾下就搬石頭砸過去
     bearBoulder: { school: 'bear', name: '擲石', max: 6, per: BEAR_BOULDER.countPer, desc: b => bl('bearBoulder') ? `多丟 ${b.per} 塊石頭` : `熊每拍中 ${BEAR_BOULDER.every} 下，搬起大石頭砸向遠處的怪`,
         totalDesc: () => `熊每拍中 ${BEAR_BOULDER.every} 下，搬起 ${boulderCount()} 塊大石頭砸向遠處的怪` },
+    bearLog: { school: 'bear', name: '滾木', max: 6, steps: BEAR_LOG.steps, desc: () => bl('bearLog') ? `多推 ${stepUp('bearLog')} 根` : `熊每${secText(BEAR_LOG.every)}推出 ${BEAR_LOG.steps[0]} 根圓木滾向怪群`,
+        totalDesc: () => `熊每${secText(BEAR_LOG.every)}推出 ${blessVal('bearLog')} 根圓木滾向怪群` },
+    bearMaul: { school: 'bear', name: '咬住', max: 6, steps: BEAR_MAUL.steps, desc: () => bl('bearMaul') ? `多咬 ${stepUp('bearMaul')} 口` : `熊每拍中 ${BEAR_MAUL.every} 下咬住那隻怪，連咬 ${BEAR_MAUL.steps[0]} 口`,
+        totalDesc: () => `熊每拍中 ${BEAR_MAUL.every} 下咬住那隻怪，連咬 ${blessVal('bearMaul')} 口` },
+    bearWhet: { school: 'bear', name: '磨爪', max: 6, steps: BEAR_WHET.steps, desc: () => bl('bearWhet') ? `多 ${stepUp('bearWhet')} 掌` : `熊每${secText(BEAR_WHET.every)}磨一次爪，接下來 ${BEAR_WHET.steps[0]} 掌傷害${timesText(BEAR_WHET.mult)}`,
+        totalDesc: () => `熊每${secText(BEAR_WHET.every)}磨一次爪，接下來 ${blessVal('bearWhet')} 掌傷害${timesText(BEAR_WHET.mult)}` },
+    bearMud: { school: 'bear', name: '泥浴', max: 6, steps: BEAR_MUD.steps, desc: () => bl('bearMud') ? `多裹${secText(stepUp('bearMud'))}` : `熊每${secText(BEAR_MUD.every)}打滾裹上泥巴，${secText(BEAR_MUD.steps[0])}內受傷減半`,
+        totalDesc: () => `熊每${secText(BEAR_MUD.every)}打滾裹上泥巴，${secText(blessVal('bearMud'))}內受傷減半` },
+    bearEcho: { school: 'bear', name: '同心', max: 6, per: BEAR_ECHO.perStep, desc: () => bl('bearEcho') ? '熊拍得更痛' : '化身時你拍一下，每隻熊也跟著拍身邊一圈',
+        totalDesc: () => '化身時你拍一下，每隻熊也跟著拍身邊一圈' },
+    pawMark: { school: 'bear', name: '掌印', max: 6, per: PAW_MARK.perStep, desc: () => bl('pawMark') ? '炸得更痛' : '種子砸中的怪留下熊掌印，熊拍到就炸開',
+        totalDesc: () => '種子砸中的怪留下熊掌印，熊拍到就炸開' },
+    bearSalmon: { school: 'bear', name: '撈魚', max: 6, steps: BEAR_SALMON.steps, desc: () => bl('bearSalmon') ? `魚多回 ${pct(stepUp('bearSalmon'))} 血` : `熊每${secText(BEAR_SALMON.every)}撈一條魚甩到你身邊，撿起來回 ${pct(BEAR_SALMON.steps[0])} 血`,
+        totalDesc: () => `熊每${secText(BEAR_SALMON.every)}撈一條魚甩到你身邊，撿起來回 ${pct(blessVal('bearSalmon'))} 血` },
     seedRoot: { school: 'wild', name: '纏根', max: 6, per: 0.3, desc: () => '種子纏住怪的時間更久' },
     seedCount: { school: 'wild', name: '撒種', max: 6, per: 1, desc: b => `每次多丟 ${b.per} 顆種子` },
     // 每張 8%，第 6 張只補到 -44%（照 8% 算間隔快砍半，種子量快翻倍）
@@ -508,7 +545,7 @@ CLASSES.druid = {
 function newDruidState() {
     return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, hugged: [],
         patches: [], sickles: [], boostWave: -1, evergreen: 0, oakLostThisWave: false, planted: 0, oakSeq: 0, henge: null, greenLive: 0,
-        hedgeT: 0, swarms: [], shrooms: [], seedN: 0, vines: [], vineN: 0,
+        hedgeT: 0, swarms: [], shrooms: [], seedN: 0, vines: [], vineN: 0, logs: [], fish: [], fishT: BEAR_SALMON.every, maulN: 0,
         thunderT: 0, howlUntil: 0, walkT: 0, huntCd: 0, guardCd: 0, ursaN: 0, giantN: 0, sprouts: [], tumbleT: 0, tumbles: [] };
 }
 function druidState() { return gameState.druid || (gameState.druid = newDruidState()); }
@@ -656,6 +693,7 @@ function druidUpdate(dt) {
         if (t.life <= 0) d.patches.splice(i, 1);
     }
     updateHedge(dt, d);
+    updateBearExtras(dt, d, p);
     if (bl('thunderOak')) updateThunderOak(dt, d);
     if (bl('packHunt')) updatePackHunt(dt, d, p);
     if (d.sprouts.length) updateSprouts(dt, d);
@@ -761,6 +799,7 @@ class SeedEffect extends TimedEffect {
         if (bl('mushroom') && ++druidState().seedN % MUSHROOM.every === 0) growShroom(this.to, this.dmg);
         if (bl('creepVine') && ++druidState().vineN % CREEP_VINE.every === 0) growVines(this.to, this.dmg, hit);
         if (bl('thornLand')) druidState().patches.push({ x: this.to.x, y: this.to.y, r: this.radius, life: RES_THORNPATCH_TIME, tick: 0, dmg: this.dmg * RES_THORNPATCH_SHARE, spin: Math.random() * Math.PI * 2 });
+        if (bl('pawMark')) for (const m of hit) if (m.isAlive) m.pawMark = worldTime + PAW_MARK.time;
         spawnParticles(this.to.x, this.to.y, '#9CCC65', 6, 50, 0.4, 2);
     }
     // 彈向落點旁邊最近、這一下沒砸到的怪；旁邊沒別隻（單挑首領）就再砸一次剛砸到的那隻
@@ -887,6 +926,7 @@ function bearSwipe(p, dt) {
     const fx = getVisualEffectFromPool(SweepEffect) || new SweepEffect();
     fx.init(p.pos, 0, Math.PI, R, false);
     gameState.visualEffects.push(fx);
+    if (bl('bearEcho')) bearEcho();
     addShake(3);
     Sfx.play('hit');
 }
@@ -1027,6 +1067,8 @@ function drawDruidGround(ctx) {
     if (bl('vineHedge')) drawHedge(ctx);
     if (d.shrooms.length) drawShrooms(ctx, d.shrooms);
     if (d.vines.length) drawVines(ctx, d.vines);
+    if (d.logs.length) drawLogs(ctx, d.logs);
+    if (d.fish.length) drawFish(ctx, d.fish);
 }
 
 // ---------- 第七種卡的效果（規則在檔頭 OAK_OWL 那一段） ----------
@@ -1559,7 +1601,8 @@ function drawDruidWorld(ctx) {
     for (const s of d.hugged) if (inView(s.m.pos)) drawHugPaw(ctx, s);
     if (d.swarms.length) drawSwarms(ctx, d.swarms);
     if (bl('wolfMark')) for (const m of gameState.monsters) if (m.isAlive && m.preyUntil > worldTime && inView(m.pos)) drawPreyMark(ctx, m);
-    for (const s of gameState.summons) if (s.isAlive && inView(s.pos)) { if (s.sleepT > 0) drawSleepZ(ctx, s); if (s.charging) drawChargeLines(ctx, s); }
+    for (const s of gameState.summons) if (s.isAlive && inView(s.pos)) { if (s.sleepT > 0) drawSleepZ(ctx, s); if (s.charging) drawChargeLines(ctx, s); if (s instanceof Bear) drawBearExtras(ctx, s); }
+    if (bl('pawMark')) for (const m of gameState.monsters) if (m.isAlive && m.pawMark > worldTime && inView(m.pos)) drawPawMark(ctx, m);
     const mist = getIconImage('goldenSickle');
     for (const k of d.sickles) {
         if (!inView(k) || !mist) continue;
@@ -2678,7 +2721,7 @@ class Beast extends SummonUnit {
         const k = (1 + (this.stage || 0) * DRUID.stageBonus) * (this.king ? RES_KING_MULT : 1);
         this.maxHealth = Math.round(this.maxHealth * k);
         this.attack *= k;
-        this.drawScale = (0.85 + 0.08 * (this.stage || 0)) * (this.king ? RES_KING_SCALE : 1) * (this.pup ? PUP_SCALE : 1);
+        this.drawScale = (0.85 + 0.08 * (this.stage || 0)) * (this.king ? RES_KING_SCALE : 1) * (this.pup ? PUP_SCALE : 1) * (this.bigBear ? BEAR_GIANT.scale : 1);
         if (this.pup) { this.tint = PUP_TINT; this.tintStrength = PUP_TINT_STRENGTH; }
         if (this.king) { this.tint = '#FFD54F'; this.tintStrength = 0.35; }
         if (this.spirited) { this.tint = '#B388FF'; this.tintStrength = 0.5; }
@@ -2699,6 +2742,7 @@ class Beast extends SummonUnit {
             if (this.sleepT <= 0) { this.currentHealth = this.maxHealth; this.refreshStats(); }
             return;
         }
+        if (this.config.type === 'Bear') this.bearTimers(dt);
         if (this.config.type === 'Bear' && bl('bearCharge') && this.charge(dt)) return;
         // 狼的本能：看到首領的預警、地上的毒池與詛咒地面就先跳出圈外，炸完再撲回去（同長槍兵）。動作看得到，不用寫在卡上（docs/balance.md 第七節第 11 條）。
         // 不躲的話最後兩波首領的範圍招一下炸光整群狼，補一隻死一隻，點滿專心狼群打最終首領時場上一隻狼都沒有
@@ -2824,6 +2868,11 @@ class Beast extends SummonUnit {
             if (this.huntBite) dmg *= PACK_HUNT.mult;
             if (bl('thornWolves')) thornSnare(t);
         }
+        if (type === 'Bear' && this.whetLeft > 0) {
+            dmg *= BEAR_WHET.mult;
+            this.whetLeft--;
+            if (inView(t.pos)) gameState.visualEffects.push(new ClawRakeEffect(t, this.facingDirection));
+        }
         this.lastTarget = t;
         // 餓狼：殘血的一口咬死
         if (type === 'Wolf' && bl('hungryWolf') && t.currentHealth - dmg <= t.maxHealth * HUNGRY_WOLF) {
@@ -2856,6 +2905,7 @@ class Beast extends SummonUnit {
         }
         if (type === 'Bear' && bl('bearBees') && (this.beeN = (this.beeN || 0) + 1) % BEAR_BEES.every === 0) releaseBees(t, dmg * BEAR_BEES.share);
         if (type === 'Bear' && bl('ursaMajor') && ++druidState().ursaN % URSA.hits === 0) castUrsa(this, t);
+        if (type === 'Bear') this.bearHitExtras(t, dmg);
         if (type === 'Bear' && bl('bearBoulder') && (this.rockN = (this.rockN || 0) + 1) % BEAR_BOULDER.every === 0) {
             const from = { x: this.pos.x, y: this.pos.y - this.imageHeight * BOULDER_FX.lift };
             pickFar(this.pos, BEAR_BOULDER.reach, BEAR_BOULDER.min, boulderCount(), t).forEach((m, i) => gameState.visualEffects.push(new BoulderEffect(from, m.pos, dmg * BEAR_BOULDER.mult, i * BEAR_BOULDER.stagger)));
@@ -2886,8 +2936,10 @@ class Beast extends SummonUnit {
             }
         }
     }
-    takeDamage(amount) {
+    takeDamage(amount, src) {
         if (!this.isAlive) return;
+        if (this.mudUntil > worldTime) amount *= BEAR_MUD.taken;
+        if (src && src.isAlive && this.config.type === 'Bear' && bl('bearThorns')) thornsBack(this, src, amount);
         if (this.sleepT > 0) { super.takeDamage(amount * BEAR_SLEEP.taken); return; }
         super.takeDamage(amount);
         // 冬眠：掉到門檻以下倒頭就睡（每隻有自己的冷卻）
@@ -2969,4 +3021,347 @@ class LeapEffect extends TimedEffect {
         ctx.restore();
     }
 }
-class Bear extends Beast { constructor(x, y, level, p) { super(x, y, CONFIG.bear, level, p); } }
+class Bear extends Beast {
+    constructor(x, y, level, p) {
+        super(x, y, CONFIG.bear, level, p);
+        this.logT = BEAR_LOG.every * Math.random(); this.whetT = BEAR_WHET.every * Math.random(); this.mudT = BEAR_MUD.every * Math.random();
+        this.whetLeft = 0; this.mudUntil = 0;
+    }
+    // 滾木、磨爪、泥浴的計時；巨熊長到第 3 階時換大一號
+    bearTimers(dt) {
+        const giant = bl('bearGiant') > 0 && this.stage >= DRUID.maxStage;
+        if (giant !== !!this.bigBear) { this.bigBear = giant; this.refreshStats(); if (giant && inView(this.pos)) spawnParticles(this.pos.x, this.pos.y, '#BCAAA4', 18, 90, 0.6, 3); }
+        if (bl('bearLog') && (this.logT -= dt) <= 0) {
+            const m = monsterGrid.nearest(this.pos, BEAR_LOG.find);
+            if (m) { this.logT = BEAR_LOG.every; rollLogs(this, m); } else this.logT = 0.5;
+        }
+        if (bl('bearWhet') && (this.whetT -= dt) <= 0) {
+            this.whetT = BEAR_WHET.every;
+            this.whetLeft = blessVal('bearWhet');
+            if (inView(this.pos)) { spawnParticles(this.pos.x + this.facingDirection * this.radius, this.pos.y - 4, '#FFF8E1', 10, 90, 0.35, 2); gameState.visualEffects.push(new WhetEffect(this)); }
+        }
+        if (bl('bearMud') && (this.mudT -= dt) <= 0) {
+            this.mudT = BEAR_MUD.every;
+            this.mudUntil = worldTime + blessVal('bearMud');
+            if (inView(this.pos)) { addWorldFx({ kind: 'ring', x: this.pos.x, y: this.pos.y + this.radius * 0.6, r0: 8, r1: 40, life: 0.4, color: MUD.dark, width: 6 }); spawnParticles(this.pos.x, this.pos.y + 4, MUD.wet, 14, 90, 0.5, 3.5); }
+        }
+    }
+    // 這一掌拍完之後：咬住、掌印、巨熊整圈
+    bearHitExtras(t, dmg) {
+        if (bl('pawMark') && t.pawMark > worldTime) pawBurst(t, dmg * pawPer());
+        const d = druidState();
+        if (bl('bearMaul') && ++d.maulN >= BEAR_MAUL.every && t.isAlive) { d.maulN = 0; maulBites(this, t, dmg * BEAR_MAUL.mult); }
+        if (this.bigBear) {
+            const R = BEAR_GIANT.r, hd = dmg * BEAR_GIANT.mult;
+            monsterGrid.forEachTouching(this.pos, R, m => { if (m !== t && m.isAlive && distanceSq(m.pos, this.pos) <= (R + m.radius) ** 2) m.takeDamage(hd); });
+            if (inView(this.pos)) {
+                const fx = getVisualEffectFromPool(SweepEffect) || new SweepEffect();
+                fx.init(this.pos, 0, Math.PI, R, false);
+                gameState.visualEffects.push(fx);
+                addWorldFx({ kind: 'ring', x: this.pos.x, y: this.pos.y + this.radius * 0.5, r0: 12, r1: R, life: 0.3, color: '#A1887F', width: 5 });
+            }
+        }
+    }
+}
+
+
+// ---------- 巨熊補的卡（規則在 BEAR_LOG 那一段） ----------
+function rollLogs(bear, m) {
+    const L = BEAR_LOG, n = blessVal('bearLog'), a0 = Math.atan2(m.pos.y - bear.pos.y, m.pos.x - bear.pos.x), dmg = bear.attack * L.mult * groveMult(bear.pos);
+    for (let i = 0; i < n; i++) {
+        const a = a0 + (i - (n - 1) / 2) * L.spread;
+        druidState().logs.push({ x: bear.pos.x + Math.cos(a) * bear.radius, y: bear.pos.y + Math.sin(a) * bear.radius, ux: Math.cos(a), uy: Math.sin(a), left: L.len, roll: 0, dmg, hit: new Set() });
+    }
+    bear.facingDirection = Math.cos(a0) < 0 ? -1 : 1;
+}
+function maulBites(bear, t, dmg) {
+    const n = blessVal('bearMaul');
+    for (let i = 0; i < n; i++) afterDelay(i * BEAR_MAUL.gap, () => {
+        if (!bear.isAlive || !t.isAlive || distanceSq(bear.pos, t.pos) > (bear.attackRange + bear.radius + t.radius) ** 2) return;
+        t.takeDamage(dmg);
+        if (inView(t.pos)) gameState.visualEffects.push(new MaulEffect(t));
+    });
+}
+function pawBurst(m, dmg) {
+    const R = PAW_MARK.r, at = { x: m.pos.x, y: m.pos.y };
+    m.pawMark = 0;
+    monsterGrid.forEachTouching(at, R, o => { if (o.isAlive && distanceSq(o.pos, at) <= (R + o.radius) ** 2) o.takeDamage(dmg); });
+    if (inView(at)) { gameState.visualEffects.push(new PawBurstEffect(at)); spawnParticles(at.x, at.y, MUD.dry, 10, 100, 0.45, 3); }
+}
+function bearEcho() {
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Bear) || s.sleepT > 0) continue;
+        const R = BEAR_ECHO.r, dmg = s.attack * echoPer() * groveMult(s.pos);
+        monsterGrid.forEachTouching(s.pos, R, m => { if (m.isAlive && distanceSq(m.pos, s.pos) <= (R + m.radius) ** 2) m.takeDamage(dmg); });
+        if (inView(s.pos)) gameState.visualEffects.push(new EchoSwipeEffect(s));
+    }
+}
+function thornsBack(bear, src, amount) {
+    src.takeDamage(amount * BEAR_THORNS.mult);
+    if (inView(bear.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new ThornPrickEffect(bear, src));
+}
+function updateBearExtras(dt, d, p) {
+    const L = BEAR_LOG;
+    for (let i = d.logs.length - 1; i >= 0; i--) {
+        const g = d.logs[i], step = Math.min(g.left, L.speed * dt);
+        g.x += g.ux * step; g.y += g.uy * step; g.left -= step; g.roll += step / L.r;
+        const from = { x: g.x - g.uy * L.half, y: g.y + g.ux * L.half };
+        monsterGrid.forEachTouching(g, L.half + L.r, m => {
+            if (!m.isAlive || g.hit.has(m) || !touchesSeg(from, -g.uy, g.ux, L.half * 2, L.r, m)) return;
+            g.hit.add(m);
+            m.takeDamage(g.dmg);
+            if (m.isAlive && !(m instanceof BossMonster)) m.knockVel = { x: g.ux * L.knock, y: g.uy * L.knock };
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, MUD.dry, 4, 70, 0.3, 2.5);
+        });
+        if (g.left <= 0) { if (inView(g)) spawnParticles(g.x, g.y, LOG_FX.bark, 8, 70, 0.4, 3); d.logs.splice(i, 1); }
+    }
+    if (bl('bearSalmon') && p.isAlive && (d.fishT -= dt) <= 0) {
+        const bears = gameState.summons.filter(s => s.isAlive && s instanceof Bear && s.sleepT <= 0);
+        if (bears.length) {
+            d.fishT = BEAR_SALMON.every;
+            const b = bears[Math.floor(Math.random() * bears.length)], a = Math.random() * Math.PI * 2;
+            d.fish.push({ from: { x: b.pos.x, y: b.pos.y - b.imageHeight * 0.3 }, x: p.pos.x + Math.cos(a) * BEAR_SALMON.near, y: p.pos.y + Math.sin(a) * BEAR_SALMON.near * 0.7, t: 0, seed: Math.random() * 6 });
+            if (inView(b.pos)) spawnParticles(b.pos.x, b.pos.y, '#81D4FA', 10, 80, 0.4, 2.5);
+        } else d.fishT = 1;
+    }
+    for (let i = d.fish.length - 1; i >= 0; i--) {
+        const f = d.fish[i];
+        f.t += dt;
+        if (f.t > BEAR_SALMON.flight + BEAR_SALMON.life) { d.fish.splice(i, 1); continue; }
+        if (f.t < BEAR_SALMON.flight || !p.isAlive || distanceSq(f, p.pos) > (BEAR_SALMON.pick + p.radius) ** 2) continue;
+        d.fish.splice(i, 1);
+        const heal = Math.round(p.maxHealth * blessVal('bearSalmon'));
+        p.heal(heal);
+        spawnFloatText(p.pos.x, p.pos.y - 30, `+${formatNumberK(heal)}`, '#C5E1A5', 13, 0.9, 'bearSalmon');
+        spawnParticles(f.x, f.y, '#81D4FA', 12, 80, 0.4, 2.5);
+        Sfx.play('pick');
+    }
+}
+// 線段（from 起、方向 ux,uy、長 len、半寬 w）碰不碰得到怪的身體
+function touchesSeg(from, ux, uy, len, w, m) {
+    const px = m.pos.x - from.x, py = m.pos.y - from.y, t = Math.max(0, Math.min(len, px * ux + py * uy));
+    const dx = px - ux * t, dy = py - uy * t, r = w + m.radius;
+    return dx * dx + dy * dy <= r * r;
+}
+// 泥巴的顏色：濕的深褐、乾的土黃
+const MUD = { wet: '#5D4037', dark: '#4E342E', dry: '#A1887F', shine: '#8D6E63' };
+// 滾木：一根帶樹皮的圓木（側面看得到一圈圈年輪），橫著往前滾，樹皮紋路跟著滾動轉
+const LOG_FX = { bark: '#6D4C41', barkDark: '#4E342E', groove: '#3E2723', end: '#D7B98E', ring: '#A1887F', frames: 4 };
+const logFrames = Array.from({ length: LOG_FX.frames }, (_, f) => spriteOnce(44 * 3, 20 * 3, g => {
+    g.scale(3, 3); g.translate(22, 10);
+    g.lineJoin = 'round';
+    g.fillStyle = LOG_FX.bark; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.rect(-17, -7, 34, 14); g.fill(); g.stroke();
+    g.save(); g.beginPath(); g.rect(-17, -7, 34, 14); g.clip();
+    g.strokeStyle = LOG_FX.groove; g.lineWidth = 1.2;
+    for (let i = -2; i < 4; i++) { const y = -7 + ((i * 5 + f * 5 / LOG_FX.frames) % 15 + 15) % 15; g.beginPath(); g.moveTo(-17, y); g.bezierCurveTo(-6, y - 1.5, 6, y + 1.5, 17, y); g.stroke(); }
+    g.fillStyle = LOG_FX.barkDark; g.fillRect(-17, 3, 34, 4);
+    g.restore();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6; g.beginPath(); g.rect(-17, -7, 34, 14); g.stroke();
+    for (const s of [-1, 1]) {
+        g.fillStyle = LOG_FX.end; g.beginPath(); g.ellipse(s * 17, 0, 3.6, 7, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.strokeStyle = LOG_FX.ring; g.lineWidth = 0.8; g.beginPath(); g.ellipse(s * 17, 0, 2, 4.2, 0, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.ellipse(s * 17, 0, 0.8, 1.8, 0, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    }
+}));
+function drawLogs(ctx, logs) {
+    const base = ctx.getTransform();
+    for (const g of logs) {
+        if (!inView(g)) continue;
+        const img = logFrames[Math.floor(g.roll * 2) % LOG_FX.frames](), a = Math.atan2(g.uy, g.ux) + Math.PI / 2;
+        ctx.globalAlpha = 0.35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(g.x, g.y + 6, 20, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+        drawImageAt(ctx, base, img, g.x, g.y - 4, a, 1, -22, -10, 44, 20);
+        ctx.setTransform(base);
+    }
+}
+// 撈魚：一條銀色的魚（藍綠的背、白肚、尾鰭、背鰭、圓眼），飛過來時翻著轉，落地後在地上一下一下拍尾巴
+const fishSprite = spriteOnce(34 * 3, 18 * 3, g => {
+    g.scale(3, 3); g.translate(17, 9);
+    g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+    g.fillStyle = '#4DB6AC'; g.beginPath(); g.moveTo(-15, -6); g.lineTo(-9, 0); g.lineTo(-15, 6); g.quadraticCurveTo(-13, 0, -15, -6); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-3, -5); g.quadraticCurveTo(0, -9, 4, -6); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#CFD8DC'; g.beginPath(); g.moveTo(-10, 0); g.bezierCurveTo(-6, -7, 8, -7, 13, 0); g.bezierCurveTo(8, 6, -6, 6, -10, 0); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#26A69A'; g.beginPath(); g.moveTo(-9, -1); g.bezierCurveTo(-5, -6, 7, -6, 12, -1); g.quadraticCurveTo(2, -2, -9, -1); g.closePath(); g.fill();
+    g.fillStyle = '#FFFFFF'; g.beginPath(); g.ellipse(2, 2.5, 6, 1.4, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#90A4AE'; g.lineWidth = 0.8; g.beginPath(); g.arc(6, 0, 3, -1.2, 1.2); g.stroke();
+    g.fillStyle = '#FFFFFF'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9; g.beginPath(); g.arc(9, -1.2, 1.6, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#212121'; g.beginPath(); g.arc(9.4, -1.2, 0.8, 0, Math.PI * 2); g.fill();
+});
+function drawFish(ctx, list) {
+    const S = BEAR_SALMON, base = ctx.getTransform(), img = fishSprite();
+    for (const f of list) {
+        let x = f.x, y = f.y, a;
+        if (f.t < S.flight) {
+            const k = f.t / S.flight;
+            x = f.from.x + (f.x - f.from.x) * k; y = f.from.y + (f.y - f.from.y) * k - Math.sin(k * Math.PI) * S.arc;
+            a = k * Math.PI * 4;
+        } else {
+            const flop = Math.max(0, Math.sin((f.t + f.seed) * 7)) ** 4;
+            a = Math.sin((f.t + f.seed) * 7) * 0.4; y -= flop * 6;
+            const blink = f.t > S.flight + S.life - 2 && Math.floor(f.t * 6) % 2;
+            if (blink) continue;
+            ctx.drawImage(getGlowSprite('#B2EBF2'), f.x - 20, f.y - 20, 40, 40);
+        }
+        if (!inView({ x, y })) continue;
+        drawImageAt(ctx, base, img, x, y - 4, a, 1, -14, -7.5, 28, 15);
+        ctx.setTransform(base);
+    }
+}
+// 咬住：一張熊嘴（深褐的上下顎、一排白牙、兩顆大犬齒）在怪身上咬合
+class MaulEffect extends TimedEffect {
+    constructor(t) { super({ x: t.pos.x, y: t.pos.y - t.imageHeight * 0.2 }, 0.24); this.s = Math.max(14, Math.min(24, t.radius * 1.6)); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, close = k < 0.45 ? k / 0.45 : 1, open = (1 - close) * this.s * 0.55, s = this.s, x = this.pos.x, y = this.pos.y;
+        ctx.save();
+        ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+        for (const dir of [-1, 1]) {
+            const jy = y + dir * (open + 2);
+            ctx.fillStyle = '#5D4037';
+            ctx.beginPath(); ctx.moveTo(x - s, jy); ctx.quadraticCurveTo(x, jy + dir * s * 0.75, x + s, jy); ctx.lineTo(x + s * 0.85, jy + dir * 3); ctx.quadraticCurveTo(x, jy + dir * s * 0.55, x - s * 0.85, jy + dir * 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#FFF8E1';
+            for (let i = 0; i < 5; i++) {
+                const tx = x - s * 0.7 + i * s * 0.35, big = i === 0 || i === 4, h = big ? s * 0.45 : s * 0.25;
+                ctx.beginPath(); ctx.moveTo(tx - 2.6, jy); ctx.lineTo(tx, jy - dir * h); ctx.lineTo(tx + 2.6, jy); ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+}
+// 磨爪：熊身前三道往下刮的白亮爪痕（磨的那一下），之後蓄著的掌由 drawBearExtras 在熊掌上畫三根發亮的爪
+class WhetEffect extends TimedEffect {
+    constructor(b) { super(b.pos, 0.35); this.b = b; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, b = this.b, x = b.pos.x + b.facingDirection * b.radius * 1.4, y = b.pos.y - b.imageHeight * 0.15;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const ox = (i - 1) * 5, len = 16 * Math.min(1, k * 3);
+            for (const [c, w] of [[SHAPE_OUTLINE, 4], ['#FFF8E1', 2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x + ox, y - 8); ctx.quadraticCurveTo(x + ox + 3, y, x + ox, y - 8 + len); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 磨過的爪拍下去：三道金白色的大爪痕斜斜劃過怪的身體
+class ClawRakeEffect extends TimedEffect {
+    constructor(t, dir) { super({ x: t.pos.x, y: t.pos.y - t.imageHeight * 0.2 }, 0.3); this.dir = dir; this.s = Math.max(16, Math.min(30, t.radius * 2)); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, s = this.s, x = this.pos.x, y = this.pos.y, d = this.dir, grow = Math.min(1, k * 4);
+        ctx.save();
+        ctx.globalAlpha = k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5; ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const o = (i - 1) * s * 0.32, x0 = x - d * s * 0.6 + o, y0 = y - s * 0.6, x1 = x0 + d * s * 1.2 * grow, y1 = y0 + s * 1.2 * grow;
+            for (const [c, w] of [[SHAPE_OUTLINE, 6], ['#FFE082', 3.6], ['#FFFFFF', 1.4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 掌印：怪身上印著一個深褐色的熊掌印（掌心＋四顆趾頭）；種子砸到時掌印變大炸開成一圈土
+const pawPrint = spriteOnce(20 * 3, 20 * 3, g => {
+    g.scale(3, 3); g.translate(10, 11);
+    g.fillStyle = '#6D4C41'; g.strokeStyle = '#FFE0B2'; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(0, 3, 5.5, 4.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    for (const [x, y] of [[-6, -3], [-2.2, -6.5], [2.2, -6.5], [6, -3]]) { g.beginPath(); g.ellipse(x, y, 2, 2.6, x * 0.08, 0, Math.PI * 2); g.fill(); g.stroke(); }
+});
+function drawPawMark(ctx, m) {
+    const s = Math.min(18, Math.max(11, m.radius * 1.3)), left = m.pawMark - worldTime;
+    ctx.globalAlpha = left < 1 ? left : 0.9;
+    ctx.drawImage(pawPrint(), m.pos.x - s / 2, m.pos.y - m.imageHeight * 0.15 - s / 2, s, s);
+    ctx.globalAlpha = 1;
+}
+class PawBurstEffect extends TimedEffect {
+    constructor(at) { super(at, 0.4); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, R = PAW_MARK.r, s = 16 + R * 1.6 * k;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.drawImage(pawPrint(), this.pos.x - s / 2, this.pos.y - 6 - s / 2, s, s);
+        ctx.strokeStyle = '#A1887F'; ctx.lineWidth = 4 * (1 - k) + 1;
+        ctx.beginPath(); ctx.ellipse(this.pos.x, this.pos.y, R * (0.4 + 0.6 * k), R * (0.4 + 0.6 * k) * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 同心：熊跟著你拍，熊身上一個金色熊掌一閃、身邊一圈淡金的拍擊弧
+class EchoSwipeEffect extends TimedEffect {
+    constructor(b) { super(b.pos, 0.28); this.b = b; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, b = this.b, R = BEAR_ECHO.r * (0.5 + 0.5 * k);
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = '#FFE082'; ctx.lineWidth = 5 * (1 - k) + 1.5;
+        ctx.beginPath(); ctx.ellipse(b.pos.x, b.pos.y + 4, R, R * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+        const s = 22 + 8 * k;
+        ctx.drawImage(getGlowSprite('#FFE082'), b.pos.x - s, b.pos.y - b.imageHeight * 0.55 - s, s * 2, s * 2);
+        ctx.drawImage(pawPrint(), b.pos.x - s / 2, b.pos.y - b.imageHeight * 0.55 - s / 2, s, s);
+        ctx.restore();
+    }
+}
+// 荊甲：熊扎回打牠的怪，幾根米白色的刺從熊身上射向那隻怪
+class ThornPrickEffect extends TimedEffect {
+    constructor(b, m) { super({ x: b.pos.x, y: b.pos.y - 6 }, 0.2); this.to = { x: m.pos.x, y: m.pos.y - 6 }; this.seed = Math.random() * 6; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, dx = this.to.x - this.pos.x, dy = this.to.y - this.pos.y, a = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1; ctx.fillStyle = BRAMBLE_THORN;
+        for (let i = 0; i < 3; i++) {
+            const kk = Math.min(1, k * 1.3 + i * 0.08), o = (i - 1) * 5, x = this.pos.x + dx * kk - Math.sin(a) * o, y = this.pos.y + dy * kk + Math.cos(a) * o;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 6, y + Math.sin(a) * 6); ctx.lineTo(x - Math.sin(a) * 2, y + Math.cos(a) * 2); ctx.lineTo(x + Math.sin(a) * 2, y - Math.cos(a) * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 熊身上的東西：泥浴裹著的泥巴、磨過的爪（還有幾掌就亮幾根）、荊甲的荊棘
+const mudCoat = spriteOnce(40 * 3, 30 * 3, g => {
+    g.scale(3, 3); g.translate(20, 15);
+    g.fillStyle = MUD.wet; g.strokeStyle = MUD.dark; g.lineWidth = 0.8;
+    for (const [x, y, rx, ry] of [[-10, -4, 5, 3.5], [2, -7, 6, 3], [11, -2, 4.5, 4], [-4, 5, 7, 3.5], [8, 7, 4, 2.5], [-14, 6, 3, 2.5]]) { g.beginPath(); g.ellipse(x, y, rx, ry, 0.2, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = MUD.shine;
+    for (const [x, y] of [[-11, -5.5], [1, -8.5], [-5, 3.5]]) { g.beginPath(); g.ellipse(x, y, 2, 0.9, 0.2, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = MUD.wet;
+    for (const [x, y] of [[-4, 9], [6, 10]]) { g.beginPath(); g.moveTo(x - 1.5, y - 2); g.quadraticCurveTo(x, y + 4, x + 1.5, y - 2); g.fill(); }
+});
+const thornCoat = spriteOnce(44 * 3, 34 * 3, g => {
+    g.scale(3, 3); g.translate(22, 17);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 3.4; g.beginPath(); g.arc(0, 6, 17, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    g.strokeStyle = BRAMBLE_VINE; g.lineWidth = 2; g.stroke();
+    g.fillStyle = BRAMBLE_THORN; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    for (let i = 0; i < 9; i++) {
+        const a = Math.PI * (1.08 + i * 0.105), c = Math.cos(a), s = Math.sin(a), x = c * 17, y = 6 + s * 17;
+        g.beginPath(); g.moveTo(x - s * 1.6, y + c * 1.6); g.lineTo(x + c * 6, y + s * 6); g.lineTo(x + s * 1.6, y - c * 1.6); g.closePath(); g.fill(); g.stroke();
+    }
+    g.fillStyle = BRAMBLE_VINE_LIGHT;
+    for (const a of [1.25, 1.5, 1.75]) { const x = Math.cos(Math.PI * a) * 17, y = 6 + Math.sin(Math.PI * a) * 17; g.beginPath(); g.ellipse(x, y, 2.4, 1.2, a * 2, 0, Math.PI * 2); g.fill(); }
+});
+// 磨過的爪：三根彎鉤狀的長爪（根部粗、尖端細、往下勾），米白帶一道亮邊
+const whetClaw = spriteOnce(18 * 3, 16 * 3, g => {
+    g.scale(3, 3); g.translate(9, 2);
+    g.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) {
+        const x = (i - 1) * 5;
+        g.fillStyle = '#FFF8E1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.1;
+        g.beginPath(); g.moveTo(x - 2, 0); g.quadraticCurveTo(x + 3.5, 3, x + 2.5, 13); g.quadraticCurveTo(x + 1, 5, x + 1.6, 0); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(x, 1); g.quadraticCurveTo(x + 2.4, 4, x + 2.2, 9); g.stroke();
+    }
+});
+function drawBearExtras(ctx, b) {
+    const sc = b.drawScale || 1, w = b.imageWidth * sc, h = b.imageHeight * sc;
+    if (bl('bearThorns')) ctx.drawImage(thornCoat(), b.pos.x - w * 0.45, b.pos.y - h * 0.42, w * 0.9, w * 0.7);
+    if (b.mudUntil > worldTime) {
+        const left = b.mudUntil - worldTime;
+        ctx.globalAlpha = Math.min(1, left * 2) * 0.9;
+        ctx.fillStyle = MUD.dark; ctx.strokeStyle = MUD.shine; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(b.pos.x, b.pos.y + h * 0.4, w * 0.5, w * 0.16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.drawImage(mudCoat(), b.pos.x - w * 0.42, b.pos.y - h * 0.2, w * 0.84, w * 0.63);
+        ctx.globalAlpha = 1;
+        if (Math.random() < 0.08) spawnParticles(b.pos.x + randomInRange(-w * 0.3, w * 0.3), b.pos.y + h * 0.2, MUD.wet, 1, 15, 0.5, 2.5);
+    }
+    if (b.whetLeft > 0) {
+        const x = b.pos.x + b.facingDirection * w * 0.32, y = b.pos.y + h * 0.18;
+        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(worldTime * 10);
+        ctx.drawImage(getGlowSprite('#FFF8E1'), x - 14, y - 10, 28, 28);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(whetClaw(), x - 9, y - 4, 18, 16);
+    }
+}
