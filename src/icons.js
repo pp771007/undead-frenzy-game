@@ -3151,7 +3151,7 @@ Object.assign(ICON_BODIES, {
         + placeAt(42, 42, -20, sickleL(0.75, true))
         + foe(25, 9, 0.28, '#9e9e9e') + duoStroke('M19 20 L18 24 M31 20 L32 24', '#eceff1', 2)
         + `<path d="${starPath(25, 30, 5, 2, 4)}" fill="#ffffff" stroke-width="1.5"/>`,
-    // 雙鐮：兩把鐮刀交叉，兩條鐵鏈在底下接成一條
+    // 鐮陣：兩把鐮刀交叉，兩條鐵鏈在底下接成一條（好幾把鐮刀一起甩）
     chainTwin: chainCurve(12, 58, 22, 64, 32, 60, 4) + chainCurve(52, 58, 42, 64, 32, 60, 4)
         + placeAt(12, 58, -52, sickleL(1.3, true)) + placeAt(52, 58, -128, sickleL(1.3)),
     // 收鐮：鐮刀沿著弧線飛回手上，路上順手割了一隻怪一刀
