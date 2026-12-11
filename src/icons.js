@@ -394,6 +394,58 @@ export const ICON_BODIES = {
         + `${[[12, 46, 3.4], [54, 45, 3], [20, 42, 2.2], [46, 41, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bcaaa4" stroke-width="2"/>`).join('')}`,
     // 劍痕：一隻怪身上被大劍砍出兩道交叉的彎刀口（X），刀口裡透出白亮的光、迸出幾點火星（快炸開了），左下一截大劍劍尖剛劃過去
     // 盾震（盾牆）：方盾往前一頂，盾後一圈藍色震波，兩隻小怪被震得往外飛（盾擊是一隻被撞暈、護主是盾衝到主角面前）
+    // 鼓點（盾牆）：一面大戰鼓（褐木鼓身、金箍、米黃鼓皮）兩根鼓槌砸下，鼓面迸出金色聲紋；右邊一面方盾跟著撞出一顆星
+    warDrum: `<path d="M8 50 L4 60 M30 50 L34 60" stroke-width="5"/><path d="M8 50 L4 60 M30 50 L34 60" stroke="${WOOD_DARK}" stroke-width="2.4"/>`
+        + `<path d="M4 34 Q2 44 6 52 L32 52 Q36 44 34 34 Z" fill="${WOOD}" stroke-width="3"/><path d="M3.4 40 L34.6 40 M4.4 47 L33.6 47" stroke="${BRASS}" stroke-width="2"/>`
+        + `<ellipse cx="19" cy="34" rx="15" ry="5.5" fill="#f5e6c8" stroke-width="3"/>`
+        + `<path d="M2 14 L16 31 M36 14 L22 31" stroke-width="5.5"/><path d="M2 14 L16 31 M36 14 L22 31" stroke="${WOOD}" stroke-width="2.8"/><circle cx="16.5" cy="31" r="3.6" fill="#eceff1" stroke-width="2.2"/><circle cx="21.5" cy="31" r="3.6" fill="#eceff1" stroke-width="2.2"/>`
+        + duoStroke('M8 24 A16 16 0 0 1 30 24 M2 20 A22 22 0 0 1 36 20', '#ffd54f', 2.2)
+        + scutumAt(50, 40, 0.62) + `<path d="${starPath(56, 22, 7, 2.6, 6)}" fill="#fff59d" stroke-width="2"/>`,
+    // 連盾（盾牆）：三面方盾並排，中間那面挨了一下（星），一道藍金連線把痛分到左右兩面
+    shieldLink: duoStroke('M12 38 L52 38', '#1e88e5', 4) + `<path d="M12 38 L52 38" stroke="#ffd54f" stroke-width="1.4"/>`
+        + scutumAt(12, 38, 0.6) + scutumAt(52, 38, 0.6) + scutumAt(32, 36, 0.72)
+        + `<circle cx="22" cy="38" r="3" fill="#ffd54f" stroke-width="1.8"/><circle cx="42" cy="38" r="3" fill="#ffd54f" stroke-width="1.8"/>`
+        + `<path d="${starPath(32, 12, 8, 3, 6)}" fill="#fff59d" stroke-width="2"/>` + foe(56, 8, 0.24),
+    // 號角（盾牆）：一支羅馬號角（銅管彎成大圈、木撐、喇叭口朝右上），喇叭口噴出金色聲波，底下兩個綠色的回血十字
+    // 號角（盾牆）：一支羅馬號角 —— 左下一個小吹嘴，銅管繞一整圈，最後往右上張開一個大喇叭口（口裡深色），喇叭口噴出金色聲波；底下兩個綠色回血十字
+    rallyHorn: `<path d="M8 50 L14 44 A14 14 0 1 1 30 46 A14 14 0 0 1 30 18 L40 14" stroke-width="8.5"/>`
+        + `<path d="M8 50 L14 44 A14 14 0 1 1 30 46 A14 14 0 0 1 30 18 L40 14" stroke="${BRASS}" stroke-width="5"/>`
+        + `<path d="M15 42 A12 12 0 1 1 29 43" stroke="#fff3c4" stroke-width="1.3"/>`
+        + `<path d="M5 47 L11 53 L8 56 L2 50 Z" fill="${BRASS}" stroke-width="2.2"/>`
+        + `<path d="M37 11 L54 0 L62 18 L41 19 Z" fill="${BRASS}" stroke-width="3"/><ellipse cx="58" cy="9" rx="4" ry="9.5" transform="rotate(-28 58 9)" fill="#5d4037" stroke-width="2"/>`
+        + duoStroke('M56 26 A12 12 0 0 0 62 22 M48 32 A20 20 0 0 0 62 28', '#ffd54f', 2.2)
+        + [[28, 58], [44, 56]].map(([x, y]) => `<path d="M${x - 2} ${y - 6} h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 v-4 h4 Z" fill="#a5d6a7" stroke-width="2"/>`).join(''),
+    // 陷坑（盾牆）：地上塌開一個黑坑，坑口一圈泥土、坑底削尖的木樁，一隻小怪正往下掉（頭上冒星）
+    pitfall: `<ellipse cx="32" cy="44" rx="27" ry="14" fill="#6d4c41" stroke-width="3"/><ellipse cx="32" cy="45.5" rx="21" ry="10" fill="#120d0a" stroke="none"/>`
+        + [20, 27, 35, 43].map(x => `<path d="M${x - 2.6} 54 L${x} 41 L${x + 2.6} 54 Z" fill="#d7ccc8" stroke-width="1.6"/>`).join('')
+        + foe(32, 28, 0.42) + duoStroke('M20 8 L24 16 M44 8 L40 16 M32 4 L32 12', '#fffdf5', 2)
+        + `<path d="M6 36 L14 40 M58 36 L50 40" stroke="${WOOD}" stroke-width="2.4"/>`,
+    // 狼牙拍（盾牆）：一塊釘滿鐵釘的厚木板從左上斜斜拍下來（三道鐵箍、兩排鐵釘），底下一隻被壓的小怪迸出塵土
+    wolfTooth: `<g transform="rotate(32 30 26)"><rect x="6" y="14" width="48" height="22" fill="${WOOD}" stroke-width="3"/>`
+        + [10, 30, 50].map(x => `<rect x="${x - 1.6}" y="14" width="3.2" height="22" fill="${STEEL_DARK}" stroke-width="1.4"/>`).join('')
+        + [0, 1, 2, 3, 4, 5].map(i => [19, 31].map(y => `<path d="M${14 + i * 6.4 + (y > 20 ? 3 : 0) - 2} ${y + 2} L${14 + i * 6.4 + (y > 20 ? 3 : 0)} ${y - 3} L${14 + i * 6.4 + (y > 20 ? 3 : 0) + 2} ${y + 2} Z" fill="${STEEL}" stroke-width="1.2"/>`).join('')).join('') + `</g>`
+        + foe(50, 54, 0.32) + duoStroke('M30 58 L22 62 M62 50 L58 58 M40 62 L42 56', '#fffdf5', 1.8)
+        + duoStroke('M4 6 L10 14 M14 2 L18 10', '#eceff1', 2),
+    // 鉗形（盾牆）：左右兩面方盾往中間猛夾（盾後拖速度線），夾在中間的小怪迸出一顆金星
+    pincer: duoStroke('M2 22 L10 22 M2 34 L10 34 M2 46 L10 46 M62 22 L54 22 M62 34 L54 34 M62 46 L54 46', '#eceff1', 2)
+        + scutumAt(18, 34, 0.72, 10) + scutumAt(46, 34, 0.72, -10) + foe(32, 40, 0.28)
+        + `<path d="${starPath(32, 22, 8, 3, 6)}" fill="#ffd54f" stroke-width="2"/>`,
+    // 壓陣（盾牆）：一面方盾頂著一隻小怪，小怪兩側兩道往內壓的金色括弧，身上三條壓痕
+    shieldCrush: scutumAt(16, 34, 0.8) + foe(42, 36, 0.42)
+        + duoStroke('M30 18 Q24 36 30 54 M56 18 Q62 36 56 54', '#ffd54f', 3.4)
+        + `<path d="M36 26 L48 26 M35 48 L49 48" stroke="#eceff1" stroke-width="1.8"/>`
+        + `<path d="${starPath(52, 10, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.8"/>`,
+    // 巨盾（稀有，盾牆）：一面比人高的大方盾（藍底、金十字盾脊、大盾心）往右推，盾前三隻小怪被推開，盾後拖塵
+    towerShield: `<ellipse cx="30" cy="60" rx="16" ry="3" fill="#000" fill-opacity="0.3" stroke="none"/>` + duoStroke('M4 30 L12 30 M2 42 L12 42 M6 54 L14 54', '#cfd8dc', 2.4)
+        + `<path d="M18 4 Q13 32 18 60 L42 60 Q47 32 42 4 Z" fill="#1e88e5" stroke-width="3.2"/><path d="M30 4 L42 4 Q47 32 42 60 L30 60 Z" fill="#1565c0" stroke="none"/>`
+        + `<path d="M21 8 Q17 32 21 56 L39 56 Q43 32 39 8 Z" stroke="#ffd54f" stroke-width="2"/><path d="M30 8 L30 56 M19 32 L41 32" stroke="#ffd54f" stroke-width="2.6"/>`
+        + `<circle cx="30" cy="32" r="6" fill="#ffd54f" stroke-width="2.4"/>${shine(22, 14, 2, 6, 8)}`
+        + foe(55, 14, 0.24) + foe(58, 32, 0.24) + foe(54, 50, 0.24),
+    // 磐石（稀有，盾牆）：一面方盾立在一塊裂開的灰色大石上，石塊往外長出一圈，旁邊一面小盾對比大小
+    bedrock: `<path d="M6 52 L14 42 L28 40 L44 42 L58 50 L52 60 L12 60 Z" fill="#78909c" stroke-width="3"/><path d="M14 46 L26 44 L40 45 L50 50" stroke="#b0bec5" stroke-width="3"/>`
+        + `<path d="M18 50 L24 54 L30 50 M38 56 L44 52 L48 56" stroke="#37474f" stroke-width="1.8"/>`
+        + scutumAt(32, 22, 0.95) + scutumAt(56, 30, 0.4)
+        + duoStroke('M8 22 L4 18 M8 30 L2 30 M10 12 L6 6', '#eceff1', 2),
     shieldQuake: `<ellipse cx="30" cy="50" rx="27" ry="10" fill="#1e88e5" fill-opacity="0.25" stroke="#1e88e5" stroke-width="3"/>`
         + duoStroke('M12 26 Q6 34 12 42 M48 26 Q54 34 48 42', '#90caf9', 2.6)
         + scutumAt(30, 32, 0.78)
