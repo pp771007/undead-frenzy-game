@@ -3474,6 +3474,49 @@ Object.assign(ICON_BODIES, {
         + `<ellipse cx="50" cy="19" rx="7" ry="6.4" fill="#5d4037" stroke-width="2.4"/><circle cx="52.5" cy="16.5" r="1.7" fill="#76ff03" stroke="none"/><circle cx="53.5" cy="21" r="1.7" fill="#76ff03" stroke="none"/>`
         + shine(47, 16, 1.2, 2.4, 30),
     // 毒影（劇毒）：刺客往右走，左後方跟著一道半透明的毒綠身影，兩個腳下都拖著一條毒跡
+    // 毒軟（劇毒）：一隻中毒的怪（身上綠光、頭上毒泡）張口咬過來，嘴垂成軟趴趴的波浪、牙是彎下去的，咬痕旁三滴綠泡往下掉
+    venomWeak: `<ellipse cx="30" cy="34" rx="24" ry="26" fill="#76ff03" opacity="0.2" stroke="none"/>` + foe(30, 36, 0.62, '#9e9e9e')
+        + `<path d="M18 46 Q24 52 30 46 Q36 52 42 46" stroke-width="4.5"/><path d="M18 46 Q24 52 30 46 Q36 52 42 46" stroke="#ccff90" stroke-width="2"/>`
+        + `<circle cx="22" cy="10" r="3" fill="#ccff90" stroke-width="1.6"/><circle cx="30" cy="5" r="2.4" fill="#ccff90" stroke-width="1.4"/>`
+        + [[50, 40], [54, 50], [48, 58]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="3.6" fill="#76ff03" stroke-width="1.6"/>`).join(''),
+    // 毒彈（劇毒）：一把綠刃飛刀從左下一隻中毒的怪身上彈起，折一下打中右上另一隻中毒的怪，折點一圈綠色火花
+    venomRicochet: foe(14, 48, 0.4, '#9e9e9e') + foe(50, 18, 0.4, '#9e9e9e')
+        + `<circle cx="14" cy="46" r="12" fill="#76ff03" opacity="0.22" stroke="none"/><circle cx="50" cy="16" r="12" fill="#76ff03" opacity="0.22" stroke="none"/>`
+        + `<path d="M18 42 L36 30 L44 22" stroke="#76ff03" stroke-width="2.2" stroke-dasharray="3 3"/>`
+        + placeAt(26, 44, -40, throwKnifeL(30)).replace(/fill="#[0-9a-fA-F]{6}" stroke-width="2.3"/, 'fill="#76ff03" stroke-width="2.3"')
+        + `<path d="${starPath(36, 30, 7, 3, 6)}" fill="#ccff90" stroke-width="1.6"/>`,
+    // 毒步（劇毒）：刺客的身影踩在一圈繞回來的毒跡上，腳邊三道往後拖的速度線
+    venomStride: `<path d="M8 50 C8 34 56 34 56 50 C56 62 8 62 12 52" stroke="#33691e" stroke-width="9"/><path d="M8 50 C8 34 56 34 56 50 C56 62 8 62 12 52" stroke="#9ccc65" stroke-width="4"/>`
+        + shadeAt(34, 30, 0.72, '#37474f')
+        + duoStroke('M4 22 L18 22 M2 30 L16 30 M6 38 L18 38', '#ccff90', 2.4),
+    // 毒息（劇毒）：刺客的身影往右噴出一片扇形的綠毒霧，霧裡一團團毒雲，罩住前面兩隻怪
+    venomBreath: `<path d="M22 28 L62 8 L62 52 Z" fill="#558b2f" opacity="0.45" stroke="none"/>`
+        + foe(48, 22, 0.32, '#9e9e9e') + foe(54, 42, 0.32, '#9e9e9e')
+        + [[34, 26, 7], [44, 30, 8], [40, 38, 6], [54, 32, 7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#76ff03" opacity="0.55" stroke="none"/>`).join('')
+        + shadeAt(16, 34, 0.68, '#37474f'),
+    // 毒瓶（劇毒）：一個圓肚玻璃毒瓶（亮綠毒液、軟木塞）劃著弧線飛向右下戴著金色準星的目標，碎在牠身上濺出一圈毒液
+    venomFlask: foe(46, 46, 0.46, '#9e9e9e') + `<circle cx="46" cy="44" r="15" stroke="#ffd740" stroke-width="2.4"/>`
+        + `<path d="M8 40 Q14 8 34 18" stroke="#ccff90" stroke-width="2" stroke-dasharray="3 3"/>`
+        + `<circle cx="20" cy="22" r="10" fill="#b2ebf2" stroke-width="2.4"/><path d="M11 24 A9.2 9.2 0 0 0 29 24 Z" fill="#76ff03" stroke="none"/><circle cx="20" cy="22" r="10" stroke-width="2.4"/>`
+        + `<rect x="17" y="6" width="6" height="7" fill="#b2ebf2" stroke-width="2"/><rect x="16.2" y="2" width="7.6" height="5" fill="#8d6e63" stroke-width="2"/>${shine(16, 18, 2.6, 1.6)}`
+        + [[34, 36], [58, 36], [40, 58], [56, 58]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#76ff03" stroke-width="1.4"/>`).join(''),
+    // 毒蛻（劇毒）：刺客留下的紫色殘影外面裹著一層剝落的綠色毒皮（虛線），一隻怪砍上去，毒液噴到牠身上
+    venomMolt: `<g opacity="0.7">${shadeAt(24, 32, 0.86, '#7e57c2')}</g>`
+        + `<ellipse cx="24" cy="34" rx="17" ry="25" stroke="#76ff03" stroke-width="3" stroke-dasharray="6 4"/>`
+        + foe(52, 40, 0.42, '#9e9e9e') + `<path d="M40 34 Q44 26 50 28" stroke-width="4"/><path d="M40 34 Q44 26 50 28" stroke="#76ff03" stroke-width="2"/>`
+        + `<circle cx="50" cy="30" r="3" fill="#ccff90" stroke-width="1.4"/>`,
+    // 毒涎（劇毒）：一隻中毒很深的怪往右走，嘴邊垂著一道毒涎，身後一路留下一灘一灘的綠毒液
+    venomDrool: [[8, 56], [20, 58], [32, 56]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="2.8" fill="#64dd17" stroke-width="1.8"/>`).join('')
+        + `<ellipse cx="44" cy="32" rx="18" ry="22" fill="#76ff03" opacity="0.25" stroke="none"/>` + foe(44, 34, 0.56, '#9e9e9e')
+        + `<path d="M38 42 Q37 50 39 54" stroke-width="4"/><path d="M38 42 Q37 50 39 54" stroke="#76ff03" stroke-width="2"/><circle cx="39" cy="55" r="2.6" fill="#76ff03" stroke-width="1.4"/>`,
+    // 毒鏢（稀有，劇毒）：一把飛刀往右上飛，刀身後面拖著一條地上的綠色毒跡（跟刺客走出來的那條一樣）
+    knifeTrail: `<path d="M4 60 Q22 52 40 30" stroke="#33691e" stroke-width="10"/><path d="M4 60 Q22 52 40 30" stroke="#9ccc65" stroke-width="5"/>`
+        + [[12, 55], [24, 48], [34, 38]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#ccff90" stroke-width="1.2"/>`).join('')
+        + placeAt(34, 36, -48, throwKnifeL(32)),
+    // 蠱母（稀有，劇毒）：戴金色準星的目標身上一圈綠色肥蠱蟲往外爬，爬向旁邊兩隻怪
+    venomGu: foe(32, 30, 0.52, '#9e9e9e') + `<circle cx="32" cy="28" r="17" stroke="#ffd740" stroke-width="2.4"/>`
+        + foe(8, 54, 0.3, '#9e9e9e') + foe(56, 54, 0.3, '#9e9e9e')
+        + [[18, 48, 140], [46, 48, 40], [32, 52, 90]].map(([x, y, d]) => placeAt(x, y, d, `<ellipse cx="-5" cy="0" rx="3" ry="3" fill="#7cb342" stroke-width="1.4"/><ellipse cx="0" cy="0" rx="3.2" ry="3.2" fill="#9ccc65" stroke-width="1.4"/><ellipse cx="5" cy="0" rx="3.4" ry="3.4" fill="#c5e1a5" stroke-width="1.4"/><circle cx="6.4" cy="-1" r="0.8" fill="#1b1b1b" stroke="none"/>`)).join(''),
     venomShade: `<path d="M2 58 L62 58" stroke="#33691e" stroke-width="9"/><path d="M2 58 L62 58" stroke="#9ccc65" stroke-width="4" opacity="0.8"/>`
         + `<g opacity="0.6">${shadeAt(20, 34, 0.86, '#2e7d32')}</g>` + `<ellipse cx="20" cy="34" rx="16" ry="22" fill="#76ff03" opacity="0.15" stroke="none"/>`
         + shadeAt(42, 32, 0.92, '#37474f')
