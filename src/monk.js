@@ -287,7 +287,8 @@ const WIND_SWEEP = { speed: 170, hit: 16, mult: 2 };
 // 埋勁：氣功波打中的怪身上埋一道勁（留 time 秒）；牠倒下（誰打倒的都算）、或再被一道波打中時炸開，半徑 r 裡的怪（含牠自己）各挨那道波的 blessVal 倍，挨波炸完再埋一道。
 // 只在「再挨一波」才炸的那版，小怪多半第一波就倒，自動遊玩一整局只炸 9 次（首領 33）
 const BURIED = { time: 4, r: 56, per: 0.5 };
-// 八卦掌：放波時腳下的八卦炸開，半徑 r 裡的怪挨一道（照蓄了幾秒算的）波的 blessVal 倍。
+// 八卦掌：放波時腳下的八卦炸開，半徑 r 裡的怪挨一道（照蓄了幾秒算的）波的 blessVal 倍，被往外震開（跟氣功波推怪同一個速度）。
+// 震開是這張的主角：氣功站定蓄氣最怕被圍，原本的解圍卡（氣牆、吐納、聚氣）在 14 種卡裡常抽不到，monk-pool14b 輸的兩局都是被一群近戰圍住咬死。
 // r 原本 70：氣功都在離怪有段距離的地方蓄氣，自動遊玩放 91 次波只震到 6 隻；放大到接近波的一半射程
 const BAGUA_PALM = { r: 150, per: 0.5, time: 0.4 };
 // 分浪：氣功波飛到盡頭，朝左右各偏 angle 弧度分出一道浪（射程 len 倍、寬 width 倍），傷害是原本那道的 blessVal 倍；分出來的不再分、不折返
@@ -437,7 +438,7 @@ Object.assign(BLESSINGS, {
     qiPearl: { school: 'qigong', name: '氣珠', max: 6, per: QI_PEARL.countPer, desc: b => bl('qiPearl') ? `最多多凝 ${b.per} 顆氣珠` : `蓄氣時凝出氣珠繞著你轉，放波時一起射向怪`,
         totalDesc: () => `蓄氣時凝出氣珠繞著你轉，最多 ${pearlMax()} 顆，放波時一起射向怪` },
     buriedForce: { school: 'qigong', name: '埋勁', max: 6, per: BURIED.per, desc: () => bl('buriedForce') ? '埋勁炸得更痛' : '氣功波在怪身上埋一道勁，牠倒下或再挨一波時炸開' },
-    baguaPalm: { school: 'qigong', name: '八卦掌', max: 6, per: BAGUA_PALM.per, desc: () => bl('baguaPalm') ? '八卦炸得更痛' : '放波時腳下的八卦跟著炸開，震傷周圍的怪' },
+    baguaPalm: { school: 'qigong', name: '八卦掌', max: 6, per: BAGUA_PALM.per, desc: () => bl('baguaPalm') ? '八卦炸得更痛' : '放波時腳下的八卦跟著炸開，把周圍的怪震開' },
     splitWave: { school: 'qigong', name: '分浪', max: 6, per: SPLIT_WAVE.per, desc: () => bl('splitWave') ? '分出的浪更痛' : '氣功波飛到盡頭，往左右各分出一道浪' },
     eightGates: { school: 'qigong', name: '八門', max: 6, per: EIGHT_GATES.per, desc: () => bl('eightGates') ? '氣線更痛' : `蓄氣時每${secText(EIGHT_GATES.every)}，八卦朝八個方向射出氣線` },
     lingeringPalm: { school: 'qigong', name: '留掌', max: 6, per: LINGER_PALM.per, desc: () => bl('lingeringPalm') ? '留下的掌更痛' : `放波的地方留下一隻氣掌，過${secText(LINGER_PALM.delay)}再推一道波` },
@@ -2343,7 +2344,13 @@ function popBuried(b) {
 }
 function baguaPalm(p, c) {
     const dmg = qiDamage() * comboMult() * (1 + c) * blessVal('baguaPalm');
-    monsterGrid.forEachTouching(p.pos, BAGUA_PALM.r, m => { if (m.isAlive) m.takeDamage(dmg); });
+    monsterGrid.forEachTouching(p.pos, BAGUA_PALM.r, m => {
+        if (!m.isAlive) return;
+        m.takeDamage(dmg);
+        if (!m.isAlive) return;
+        const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
+        m.knockVel = { x: ox / od * QI.push, y: oy / od * QI.push };
+    });
     if (inView(p.pos)) gameState.visualEffects.push(new BaguaBurstEffect(p));
 }
 function splitWave(k, q) {
