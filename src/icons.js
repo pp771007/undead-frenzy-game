@@ -381,6 +381,57 @@ export const ICON_BODIES = {
         + `<path d="${Array.from({ length: 18 }, (_, i) => { const a = i / 18 * Math.PI * 2, r = i % 2 ? 5 : 10; return `${i ? 'L' : 'M'}${(44 + Math.cos(a) * r).toFixed(1)} ${(22 + Math.sin(a) * r * 0.85).toFixed(1)}`; }).join(' ')} Z" fill="#ffe082" stroke="none"/>`
         + `<circle cx="44" cy="22" r="4" fill="#fff8e1" stroke="none"/>`
         + [[60, 10, 30], [58, 38, -20], [28, 12, 60]].map(([cx, cy, r]) => `<rect x="${cx - 4}" y="${cy - 1.3}" width="8" height="2.6" fill="#8d6e63" stroke-width="1.4" transform="rotate(${r} ${cx} ${cy})"/>`).join(''),
+    // 重矢（弩陣）：一支又粗又重的鐵弩箭（黑鐵箭頭、兩道鐵箍）撞在一隻往後飛的小怪身上，撞擊處一圈灰色衝擊弧
+    heavyBolt: `<g transform="rotate(-30 26 40)"><path d="M2 40 L40 40" stroke-width="9"/><path d="M2 40 L40 40" stroke="#5d4037" stroke-width="5.4"/><path d="M14 40 L17 40 M26 40 L29 40" stroke="${STEEL_DARK}" stroke-width="6"/>`
+        + `<path d="M38 33 L54 40 L38 47 Z" fill="${STEEL}" stroke-width="2.6"/><path d="M0 34 L8 40 L0 46 Z" fill="#eceff1" stroke-width="2"/></g>`
+        + duoStroke('M44 16 A14 14 0 0 1 56 34', '#cfd8dc', 3)
+        + `<g transform="rotate(25 54 18)">${foe(54, 18, 0.36)}</g>` + duoStroke('M60 34 L64 40 M52 4 L58 2', '#fffdf5', 1.8),
+    // 拾箭（弩陣）：地上一支斜插的弩箭閃著金光，一隻手（金色手套）往下撿，旁邊三支小箭已經飛出去
+    arrowRecover: `<ellipse cx="18" cy="56" rx="13" ry="4.5" fill="#6d4c41" stroke-width="2.4"/>` + `<circle cx="18" cy="42" r="16" fill="#ffd54f" fill-opacity="0.3" stroke="none"/>`
+        + arrow(14, 58, 24, 24, STEEL, '#eceff1', 0.95)
+        + `<path d="M6 30 L10 34 M30 30 L26 34 M18 18 L18 13" stroke="#ffd54f" stroke-width="2.4"/>`
+        + duoStroke('M30 46 Q38 34 46 32', '#ffd54f', 2.6) + `<path d="M41 28 L47 32 L41 36" stroke="#ffd54f" stroke-width="2.6"/>`
+        + arrow(36, 22, 62, 8, STEEL, '#90caf9', 0.6) + arrow(40, 34, 64, 28, STEEL, '#90caf9', 0.6) + arrow(38, 46, 62, 50, STEEL, '#90caf9', 0.6),
+    // 破風（弩陣）：一支弩箭往右上飛，後面拖三道淡青的彎風線，路旁上下兩隻小怪各被劃開一道白痕
+    windCut: duoStroke('M4 56 Q20 40 30 36 M8 44 Q22 36 32 30 M10 62 Q26 50 38 42', '#b2ebf2', 2.4)
+        + arrow(24, 42, 58, 12, STEEL, '#90caf9', 0.85)
+        + foe(22, 18, 0.32) + foe(50, 46, 0.32)
+        + duoStroke('M16 14 L28 24 M44 42 L56 52', '#ffffff', 2.4),
+    // 定射（弩陣）：一雙靴子剛停下（腳跟揚起兩小團塵、底下一道金色的停止線），上面三支弩箭同時射出
+    haltVolley: `<path d="M4 60 L60 60" stroke-width="5"/><path d="M4 60 L60 60" stroke="#ffd54f" stroke-width="2.6"/>`
+        + [10, 30].map(x => `<path d="M${x} 38 L${x + 10} 38 L${x + 10} 49 Q${x + 11} 51 ${x + 14} 51 L${x + 18} 51 Q${x + 21} 52 ${x + 21} 57 L${x} 57 Z" fill="#a1887f" stroke-width="2.6"/><path d="M${x} 41 L${x + 10} 41" stroke="#6d4c41" stroke-width="2"/><path d="M${x} 57 L${x + 21} 57" stroke="#4e342e" stroke-width="2.4"/>`).join('')
+        + `<circle cx="6" cy="52" r="3" fill="#d7ccc8" stroke-width="1.6"/><circle cx="50" cy="52" r="3" fill="#d7ccc8" stroke-width="1.6"/>`
+        + arrow(8, 30, 40, 8, STEEL, '#90caf9', 0.7) + arrow(18, 34, 54, 16, STEEL, '#90caf9', 0.7) + arrow(28, 38, 62, 28, STEEL, '#90caf9', 0.7),
+    // 鳴鏑（弩陣）：一支箭頭綁著米白骨哨（兩個哨孔）的鳴鏑往右下飛，哨子後面一串聲紋弧，落點兩隻小怪頭上冒驚嘆
+    whistle: `<g transform="rotate(30 26 24)"><path d="M4 24 L36 24" stroke-width="5.5"/><path d="M4 24 L36 24" stroke="${WOOD}" stroke-width="2.8"/>`
+        + `<ellipse cx="42" cy="24" rx="7.5" ry="6" fill="#fff8e1" stroke-width="2.4"/><circle cx="40" cy="22" r="1.5" fill="#263238" stroke="none"/><circle cx="44" cy="26" r="1.5" fill="#263238" stroke="none"/>`
+        + `<path d="M49 20 L56 24 L49 28 Z" fill="${STEEL}" stroke-width="2"/><path d="M2 19 L8 24 L2 29 Z" fill="#eceff1" stroke-width="1.8"/></g>`
+        + duoStroke('M32 22 A10 10 0 0 1 48 24 M28 16 A16 16 0 0 1 54 20', '#fff8e1', 2.2)
+        + foe(44, 52, 0.3) + foe(58, 44, 0.26)
+        + `<path d="M44 32 L44 38 M58 26 L58 31" stroke="#fffdf5" stroke-width="2.4"/><circle cx="44" cy="41" r="1.4" fill="#fffdf5" stroke="none"/><circle cx="58" cy="34" r="1.3" fill="#fffdf5" stroke="none"/>`,
+    // 掩護（弩陣）：左邊一面小盾護著，右邊一隻小怪被一圈金色準星框住，兩支弩箭從下方朝準星射去
+    coverFire: scutumAt(14, 24, 0.55) + foe(46, 22, 0.42)
+        + `<circle cx="46" cy="22" r="15" stroke-width="5"/><circle cx="46" cy="22" r="15" stroke="#ffd54f" stroke-width="2.4"/>`
+        + `<path d="M46 3 L46 10 M46 34 L46 41 M27 22 L34 22 M58 22 L65 22" stroke-width="5"/><path d="M46 3 L46 10 M46 34 L46 41 M27 22 L34 22 M58 22 L65 22" stroke="#ffd54f" stroke-width="2.4"/>`
+        + arrow(12, 60, 36, 38, STEEL, '#90caf9', 0.7) + arrow(30, 62, 44, 42, STEEL, '#90caf9', 0.7),
+    // 箭蝟（弩陣）：一隻小怪背上插滿弩箭（五支往外翹，白羽），像隻刺蝟，身邊三道刺痛的小白線
+    porcupine: [[-2.4, 18, 20], [-1.6, 26, 14], [-0.8, 40, 14], [-0.2, 46, 24], [-3, 14, 34]].map(([a, x, y]) => arrow(32 + Math.cos(a + Math.PI) * 2, 38, x, y, STEEL, '#eceff1', 0.75).replace(/<\/g>$/, '</g>')).join('')
+        + foe(32, 42, 0.5)
+        + duoStroke('M8 48 L14 46 M54 50 L60 46 M50 60 L56 60', '#fffdf5', 1.8),
+    // 伏兵（稀有，弩陣）：一叢圓滾滾的綠灌木，葉子後面探出一把上了弦的弩和一雙眼睛，旁邊一排腳印走過去
+    ambushers: crossbow(40, 26, -10, 0.7)
+        + `<circle cx="16" cy="44" r="11" fill="#2e7d32" stroke-width="2.6"/><circle cx="48" cy="44" r="11" fill="#2e7d32" stroke-width="2.6"/><circle cx="26" cy="38" r="12" fill="#2e7d32" stroke-width="2.6"/><circle cx="40" cy="38" r="12" fill="#2e7d32" stroke-width="2.6"/><circle cx="32" cy="48" r="13" fill="#2e7d32" stroke-width="2.6"/>`
+        + `<circle cx="26" cy="37" r="9.5" fill="#43a047" stroke="none"/><circle cx="40" cy="37" r="9.5" fill="#43a047" stroke="none"/><circle cx="32" cy="47" r="10.5" fill="#43a047" stroke="none"/><circle cx="16" cy="43" r="8.5" fill="#43a047" stroke="none"/><circle cx="48" cy="43" r="8.5" fill="#43a047" stroke="none"/>`
+        + `<ellipse cx="26" cy="32" rx="3" ry="1.4" fill="#81c784" stroke="none"/><ellipse cx="44" cy="44" rx="3" ry="1.4" fill="#81c784" stroke="none"/>`
+        + `<circle cx="28" cy="42" r="2.4" fill="#fffde7" stroke-width="1.4"/><circle cx="36" cy="42" r="2.4" fill="#fffde7" stroke-width="1.4"/>`
+        + [[6, 60], [14, 62]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="1.6" fill="#8d6e63" stroke-width="1.2"/>`).join(''),
+    // 風箏（稀有，弩陣）：右上一隻藍底金邊的菱形風箏（金鷹、木十字骨架），一條白線拉到左下，線上掛一串金蝴蝶結，線割過一隻小怪
+    kiteString: `<path d="M4 60 Q24 50 40 26" stroke-width="4"/><path d="M4 60 Q24 50 40 26" stroke="#eceff1" stroke-width="1.6"/>`
+        + `<path d="M48 4 L62 18 L48 40 L34 18 Z" fill="#1e88e5" stroke-width="2.8"/><path d="M48 4 L62 18 L48 18 Z M48 18 L34 18 L48 40 Z" fill="#1565c0" stroke="none"/>`
+        + `<path d="M48 8 L58 18 L48 35 L38 18 Z" stroke="#ffd54f" stroke-width="1.6"/><path d="M48 4 L48 40 M34 18 L62 18" stroke="${WOOD}" stroke-width="1.6"/>`
+        + `<path d="M48 12 Q52 14 56 13 Q53 18 49 18 L49 23 L48 22 L47 23 L47 18 Q43 18 40 13 Q44 14 48 12 Z" fill="#ffd54f" stroke-width="1.2"/>`
+        + `<path d="M48 40 Q44 48 50 54 Q56 58 52 62" stroke="#ffe082" stroke-width="1.6"/>` + [[46, 47], [52, 56]].map(([x, y]) => `<path d="M${x} ${y} L${x - 4} ${y - 2.5} L${x - 4} ${y + 2.5} Z M${x} ${y} L${x + 4} ${y - 2.5} L${x + 4} ${y + 2.5} Z" fill="#ffd54f" stroke-width="1.2"/>`).join('')
+        + foe(18, 44, 0.32) + duoStroke('M8 40 L28 52', '#ffffff', 2.2),
     bowVolley: crossbow(18, 48, -45, 0.85) + arrow(28, 28, 42, 6, STEEL, '#90caf9', 0.8) + arrow(32, 32, 56, 14, STEEL, '#90caf9', 0.8) + arrow(36, 38, 60, 32, STEEL, '#90caf9', 0.8),
     // 狂戰
     rageGain: `<path d="M32 60 C16 60 8 48 14 34 C18 26 18 18 14 6 C24 12 30 20 30 28 C34 22 36 16 36 8 C48 18 54 32 48 46 C44 54 40 60 32 60 Z" fill="#ff6d00"/>

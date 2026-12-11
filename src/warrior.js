@@ -399,6 +399,27 @@ const FOLLOW_STAB = { reach: 140, steps: [1, 2, 3, 4, 5, 6], mult: 2, pad: 30 };
 const HEROIC_SPIRIT = { time: 8, every: 0.6, reach: 52, mult: 2, speed: 110, fade: 1 };
 // 鐵索（稀有）：每個長槍兵跟 reach 內最近的長槍兵拉一條鐵索；每 tick 秒碰到鐵索的怪挨 mult 倍（兩端長槍兵攻擊的平均）
 const IRON_CHAIN = { reach: 110, tick: 0.3, mult: 1, width: 7, link: 8 };
+// ---- 弩陣補到 14 種：傷害都是弩手攻擊的倍數（沒有弩手時用 CONFIG 的基礎攻擊） ----
+// 重矢：每個弩手每射中 every 支，接下來 steps 支是重矢：多挨 mult 倍、被往後撞開 knock
+const HEAVY_BOLT = { every: 6, steps: [1, 2, 3, 4, 5, 6], mult: 2, knock: 320, time: 0.35 };
+// 拾箭：弩箭每射中 every 支，在打中的地方往你這邊（最遠 far）掉一支箭，留 life 秒；你走到 pick 內撿起來，朝身邊 aim 內的怪射 steps 支（mult 倍）
+// 撿起來射的箭不掛弩手（owner 是 null）：不會再掉箭、不會自己養自己
+const ARROW_RECOVER = { every: 10, far: 90, life: 10, pick: 26, aim: 300, steps: [3, 4, 5, 6, 7, 8], mult: 1.5 };
+// 破風：每支弩箭射出時，飛過的路上 width 內最近的 steps 隻怪（不含目標）各挨 mult 倍
+const WIND_CUT = { width: 20, steps: [2, 3, 4, 5, 6, 7], mult: 0.6, time: 0.3 };
+// 定射：走了至少 need 秒之後停下來的那一刻，每個弩手朝射程內最近的怪齊射 steps 輪（隔 gap 秒）
+const HALT_VOLLEY = { need: 1, steps: [1, 2, 3, 4, 5, 6], gap: 0.12 };
+// 鳴鏑：每 every 秒 steps 個弩手各朝射程內一隻怪射一支鳴鏑（飛 flight 秒），落點 r 內的怪挨 mult 倍、愣住 stun 秒
+const WHISTLE = { every: 4, steps: [1, 2, 3, 4, 5, 6], flight: 0.45, r: 56, mult: 1.5, stun: 0.6, arc: 26 };
+// 掩護：你被怪打到時（每 cd 秒最多一次），離打你的怪最近的 steps 個弩手各朝牠射一箭（mult 倍）
+const COVER_FIRE = { cd: 1, steps: [1, 2, 3, 4, 5, 6], mult: 1.5 };
+// 箭蝟：每支射中的弩箭插在怪身上，每根每秒刺 quillPer() 倍弩手攻擊；每 tick 秒結算一次，插著的箭平均 stay 秒掉光
+const PORCUPINE = { per: 0.08, perStep: 0.04, stay: 6, tick: 0.5, show: 4 };
+function quillPer() { return PORCUPINE.per + PORCUPINE.perStep * Math.max(0, bl('porcupine') - 1); }
+// 伏兵（稀有）：你走動時每 every 秒，在你身邊 side 處留一名弩手埋伏 life 秒（臨時兵，不佔人數上限）
+const AMBUSH = { every: 3, life: 8, side: 26 };
+// 風箏（稀有）：一隻風箏用 len 長的線跟在你身後（站著時繞著你飄），每 tick 秒碰到風箏線的怪挨 mult 倍
+const KITE = { len: 130, tick: 0.25, mult: 1.2, width: 6, follow: 2.2, orbit: 0.8, size: 34 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -417,6 +438,8 @@ Object.assign(BLESSINGS, {
     bedrock: { school: 'shieldwall', name: '磐石', rare: true, max: 1, desc: () => '站定越久，盾兵長得越大、打得越重' },
     heroicSpirit: { school: 'phalanx', name: '英靈', rare: true, max: 1, desc: () => `長槍兵倒下後化成英靈，再戰${secText(HEROIC_SPIRIT.time)}` },
     ironChain: { school: 'phalanx', name: '鐵索', rare: true, max: 1, desc: () => '長槍兵之間拉起鐵索，碰到鐵索的怪持續受傷' },
+    ambushers: { school: 'crossbow', name: '伏兵', rare: true, max: 1, desc: () => `你走動時每${secText(AMBUSH.every)}在路邊留下一名弩手，埋伏${secText(AMBUSH.life)}` },
+    kiteString: { school: 'crossbow', name: '風箏', rare: true, max: 1, desc: () => '一隻風箏跟在你身後，風箏線割傷碰到的怪' },
     // ---- 盾牆：站定，盾兵擋在前面 ----
     // 第 2～5 張每張快 1.1 秒，第 6 張只快 0.6 秒（每 2 秒）：照 1.1 加的話第 6 張每 1.5 秒擋一次，幾個盾兵輪流擋就幾乎不會被打到
     // 每層少整數秒，卡面才寫得成「少 1 秒」（原本每層 1.1 秒）
@@ -507,6 +530,20 @@ Object.assign(BLESSINGS, {
     // 扇射：弩手被追上時不再只能一支一支射，近身那一下射一扇
     fanShot: { school: 'crossbow', name: '扇射', max: 6, per: FAN_SHOT.countPer, desc: b => bl('fanShot') ? `多射 ${b.per} 支` : `怪貼近弩手時，弩手朝牠射出一扇 ${FAN_SHOT.count} 支短箭（每 ${FAN_SHOT.every} 秒）`,
         totalDesc: () => `怪貼近弩手時，弩手朝牠射出一扇 ${fanShotCount()} 支短箭（每 ${FAN_SHOT.every} 秒）` },
+    heavyBolt: { school: 'crossbow', name: '重矢', max: 6, steps: HEAVY_BOLT.steps, desc: () => bl('heavyBolt') ? `多 ${stepUp('heavyBolt')} 支重矢` : `弩手每射中 ${HEAVY_BOLT.every} 支，下 ${HEAVY_BOLT.steps[0]} 支換成重矢，撞退打中的怪`,
+        totalDesc: () => `弩手每射中 ${HEAVY_BOLT.every} 支，下 ${blessVal('heavyBolt')} 支換成重矢，撞退打中的怪` },
+    arrowRecover: { school: 'crossbow', name: '拾箭', max: 6, steps: ARROW_RECOVER.steps, desc: () => bl('arrowRecover') ? `撿起來多射 ${stepUp('arrowRecover')} 支` : `弩箭每射中 ${ARROW_RECOVER.every} 支掉一支在地上，撿起來朝怪射出 ${ARROW_RECOVER.steps[0]} 支`,
+        totalDesc: () => `弩箭每射中 ${ARROW_RECOVER.every} 支掉一支在地上，撿起來朝怪射出 ${blessVal('arrowRecover')} 支` },
+    windCut: { school: 'crossbow', name: '破風', max: 6, steps: WIND_CUT.steps, desc: () => bl('windCut') ? `多割 ${stepUp('windCut')} 隻` : `弩箭飛過時颳起一陣風，割傷路旁的 ${WIND_CUT.steps[0]} 隻怪`,
+        totalDesc: () => `弩箭飛過時颳起一陣風，割傷路旁的 ${blessVal('windCut')} 隻怪` },
+    haltVolley: { school: 'crossbow', name: '定射', max: 6, steps: HALT_VOLLEY.steps, desc: () => bl('haltVolley') ? `多射 ${stepUp('haltVolley')} 輪` : `走了${secText(HALT_VOLLEY.need)}以上再停下，弩手當場齊射 ${HALT_VOLLEY.steps[0]} 輪`,
+        totalDesc: () => `走了${secText(HALT_VOLLEY.need)}以上再停下，弩手當場齊射 ${blessVal('haltVolley')} 輪` },
+    whistle: { school: 'crossbow', name: '鳴鏑', max: 6, steps: WHISTLE.steps, desc: () => bl('whistle') ? `多射 ${stepUp('whistle')} 支` : `每${secText(WHISTLE.every)}弩手射出 ${WHISTLE.steps[0]} 支鳴鏑，落點一圈的怪嚇得愣住`,
+        totalDesc: () => `每${secText(WHISTLE.every)}弩手射出 ${blessVal('whistle')} 支鳴鏑，落點一圈的怪嚇得愣住` },
+    coverFire: { school: 'crossbow', name: '掩護', max: 6, steps: COVER_FIRE.steps, desc: () => bl('coverFire') ? `多 ${stepUp('coverFire')} 個弩手` : `你挨打時，${COVER_FIRE.steps[0]} 個弩手朝打你的怪射一箭（每秒一次）`,
+        totalDesc: () => `你挨打時，${blessVal('coverFire')} 個弩手朝打你的怪射一箭（每秒一次）` },
+    porcupine: { school: 'crossbow', name: '箭蝟', max: 6, per: PORCUPINE.perStep, desc: () => bl('porcupine') ? '刺得更痛' : `射中的弩箭插在怪身上${secText(PORCUPINE.stay)}，每根每秒刺痛`,
+        totalDesc: () => `射中的弩箭插在怪身上${secText(PORCUPINE.stay)}，每根每秒刺痛` },
     // ---- 狂戰：衝進怪堆（招式卡是狂怒） ----
     rageGain: { school: 'berserk', name: '戰意', max: 6, per: 0.3, desc: b => `怒氣累積 +${pct(b.per)}` },
     rageCleave: { school: 'berserk', name: '巨劍', max: 7, per: 0.15, desc: b => `大劍變長，範圍 +${pct(b.per)}` },
@@ -645,13 +682,13 @@ CLASSES.warrior = {
     },
     heroSpeedMult: () => warState().berserkT > 0 ? WARRIOR.berserkSpeed : warState().exhaustT > 0 ? WARRIOR.exhaustSpeed : 1,
     heroDamageTakenMult: () => ironHideTaken() * (1 - classMeta('armor')) * (warState().berserkT > 0 ? WARRIOR.berserkTaken : 1) * turtleTaken() * coverTaken(),
-    onHeroHurt: (lostFrac) => addRage(lostFrac * 100 * WARRIOR.ragePerHp),
+    onHeroHurt: (lostFrac, source) => { addRage(lostFrac * 100 * WARRIOR.ragePerHp); if (source && bl('coverFire')) coverFire(source); },
     preventDeath: () => unbreakableSave(),
     drawHero: (ctx, p) => drawWarriorHud(ctx, p),
     drawHeroUnder: (ctx, p) => { drawUnbreakableRunes(ctx, p); drawAquila(ctx, p); drawPhalanxCover(ctx, p); },
     drawHeroOver: (ctx, p) => drawIronHideFlash(ctx, p),
     drawWorld: (ctx) => drawWarriorWorld(ctx),
-    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); drawWallGround(ctx); if (bl('ironChain')) drawChains(ctx, warState().lance); drawSoldierRings(ctx); },
+    drawGround: (ctx) => { drawTars(ctx); drawBraces(ctx); drawCaltrops(ctx); drawWallGround(ctx); if (bl('ironChain')) drawChains(ctx, warState().lance); drawBowGround(ctx); drawSoldierRings(ctx); },
     // 盾牆：射向戰士的血彈碰到站在前排（沒退下來休息）的盾兵就被擋下，盾兵吃一點傷害；反射盾把它彈回去
     blockBolt: (b) => {
         let blocker = null;
@@ -699,7 +736,8 @@ function newWarState() {
         reinT: 0, swingRefA: null, pikeT: 0, gleamHit: new WeakMap(), snipeT: MARKSMAN.every, snipe: null, rocketT: 0, rockets: [],
         wall: { drumT: WAR_DRUM.every, beatAt: -9, hornT: RALLY_HORN.every, pitT: PITFALL.every, pits: [], toothT: WOLF_TOOTH.every, pincerT: PINCER.every,
             crushT: SHIELD_CRUSH.tick, crushTick: 0, towerT: TOWER_SHIELD.every, towers: [], rock: 0 },
-        lance: { stepT: LOCKSTEP.every, whetT: WHET_SPEAR.every, spirits: [], chainT: 0, chains: [] } };
+        lance: { stepT: LOCKSTEP.every, whetT: WHET_SPEAR.every, spirits: [], chainT: 0, chains: [] },
+        bow: { recoverN: 0, heavyN: 0, heavyLeft: 0, drops: [], moveT: 0, whistleT: WHISTLE.every, whistles: [], coverAt: -9, quillT: 0, ambushT: AMBUSH.every, kite: null } };
 }
 function warState() { return gameState.war || (gameState.war = newWarState()); }
 // 鐵甲（狂戰的卡）：受傷變少，被打中時甲上迸出火星、身體泛一下鋼色
@@ -850,6 +888,7 @@ function warriorUpdate(dt) {
     updateCaltrops(dt, w, p);
     updateWallExtras(dt, w, p);
     updateLanceExtras(dt, w, p);
+    updateBowExtras(dt, w, p);
     // 盾兵每隔一下把身邊的怪的仇恨拉到自己身上
     w.tauntT -= dt;
     const taunt = w.tauntT <= 0;
@@ -858,7 +897,7 @@ function warriorUpdate(dt) {
     const groups = [[], [], [], []];
     const tauntR = WARRIOR.tauntRadius;
     for (const s of gameState.summons) {
-        if (!s.isAlive || !(s instanceof Soldier)) continue;
+        if (!s.isAlive || !(s instanceof Soldier) || s.ambush) continue;
         groups[s.resting ? 3 : s.config.rank].push(s);
         if (taunt && s instanceof Shieldman && !s.resting) {
             monsterGrid.forEachInRadius(s.pos, tauntR, m => { if (m.isAlive) m.taunt(s, WARRIOR.tauntTime); });
@@ -1288,6 +1327,7 @@ class Soldier extends SummonUnit {
                 pr.init(this.pos.x, this.pos.y, target, c, dmg, this, 0, false);
                 if (bl('fireArrow')) pr.style = 'fireBolt';
                 gameState.projectiles.push(pr);
+                if (bl('windCut')) windCut(this, target);
             }
         } else {
             if (c.bigMult && (isBoss(t) || t.flying || t.radius >= c.bigRadius)) dmg *= c.bigMult;
@@ -1402,6 +1442,18 @@ class Soldier extends SummonUnit {
             if (inView(this.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new HookEffect(this.pos, m.pos));
         }
     }
+    // 重矢：全部弩手一起數，數到第 every 支就換下面幾支當重矢（每個弩手各數的話，一個弩手一局射中不到幾支，幾乎輪不到）
+    heavyHit(m) {
+        const B = warState().bow;
+        if (B.heavyLeft > 0) {
+            B.heavyLeft--;
+            if (m.isAlive) m.takeDamage(this.attack * HEAVY_BOLT.mult);
+            if (m.isAlive) shove(m, m.pos.x - this.pos.x, m.pos.y - this.pos.y, HEAVY_BOLT.knock);
+            if (inView(m.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new HeavyBoltEffect(m.pos, Math.atan2(m.pos.y - this.pos.y, m.pos.x - this.pos.x)));
+            return;
+        }
+        if (++B.heavyN % HEAVY_BOLT.every === 0) B.heavyLeft = blessVal('heavyBolt');
+    }
     // 扇射：規則見 FAN_SHOT
     tryFanShot(dt) {
         if ((this.fanT = (this.fanT || 0) - dt) > 0) return;
@@ -1436,6 +1488,9 @@ class Soldier extends SummonUnit {
         if (crossbow && bl('skirmish') && !warState().still && ++warState().skirmishN % SKIRMISH.every === 0) skirmishMend();
         if (crossbow && bl('blastBolt')) blastAt(m.pos, this.attack * BLAST_BOLT.share);
         if (crossbow && !split && bl('swallowTail')) this.splitBolt(m);
+        if (crossbow && !split && bl('heavyBolt')) this.heavyHit(m);
+        if (crossbow && !split && bl('arrowRecover') && ++warState().bow.recoverN % ARROW_RECOVER.every === 0) dropArrow(m.pos);
+        if (crossbow && bl('porcupine') && m.isAlive) m.quills = (m.quills || 0) + 1;
         if (m.isAlive) return;
         if (this.config.type === 'Spearman' && bl('pikeShot')) pikeVolley();
         this.kills++;
@@ -2235,6 +2290,369 @@ function drawLanceExtras(ctx, w) {
     const L = w.lance;
     if (bl('whetSpear')) drawWhetGlints(ctx);
     if (L.spirits.length) drawSpirits(ctx, L);
+}
+
+// ---------- 弩陣補的卡（規則在檔頭 HEAVY_BOLT 那一段） ----------
+function liveCrossbowmen() { return gameState.summons.filter(s => s.isAlive && s instanceof Crossbowman); }
+function bowAtk() { const l = liveCrossbowmen(); return l.length ? l.reduce((n, s) => n + s.attack, 0) / l.length : CONFIG.crossbowman.baseAttack; }
+function shootBolt(x, y, target, dmg, owner) {
+    const pr = getProjectileFromPool();
+    pr.init(x, y, target, CONFIG.crossbowman, dmg, owner, 0, false);
+    if (bl('fireArrow')) pr.style = 'fireBolt';
+    gameState.projectiles.push(pr);
+}
+function windCut(s, t) {
+    const W = WIND_CUT, dx = t.pos.x - s.pos.x, dy = t.pos.y - s.pos.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, list = [];
+    monsterGrid.forEachTouching({ x: (s.pos.x + t.pos.x) / 2, y: (s.pos.y + t.pos.y) / 2 }, len / 2 + W.width, m => {
+        if (m !== t && m.isAlive && !m.stealthed && touchesBand(s.pos, ux, uy, len, W.width, m)) list.push(m);
+    });
+    list.sort((a, b) => distanceSq(a.pos, s.pos) - distanceSq(b.pos, s.pos));
+    const hit = list.slice(0, blessVal('windCut')), dmg = s.attack * W.mult;
+    for (const m of hit) m.takeDamage(dmg);
+    if (inView(s.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new WindCutEffect(s.pos, t.pos, hit.map(m => ({ x: m.pos.x, y: m.pos.y }))));
+}
+// 拾箭：掉在打中的地方，但最遠只離你 far（不會掉進遠處的怪堆裡要你衝進去撿）
+function dropArrow(at) {
+    const p = gameState.player, A = ARROW_RECOVER, dx = at.x - p.pos.x, dy = at.y - p.pos.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, A.far / d);
+    warState().bow.drops.push({ x: p.pos.x + dx * k + randomInRange(-10, 10), y: p.pos.y + dy * k + randomInRange(-10, 10), t: 0, a: randomInRange(-0.5, 0.5) });
+}
+function pickArrow(q, p) {
+    const A = ARROW_RECOVER, list = [];
+    monsterGrid.forEachTouching(p.pos, A.aim, m => { if (m.isAlive && !m.stealthed && distanceSq(m.pos, p.pos) <= A.aim * A.aim) list.push(m); });
+    if (inView(q)) { spawnParticles(q.x, q.y, LEGION_GOLD, 10, 90, 0.4, 2.5); gameState.visualEffects.push(new PickupFlashEffect(q)); }
+    if (!list.length) return;
+    list.sort((a, b) => distanceSq(a.pos, p.pos) - distanceSq(b.pos, p.pos));
+    const n = blessVal('arrowRecover'), dmg = bowAtk() * A.mult;
+    for (let i = 0; i < n; i++) afterDelay(i * 0.05, () => { const t = list[i % list.length]; if (t.isAlive) shootBolt(p.pos.x, p.pos.y - 8, t, dmg, null); });
+}
+function coverFire(src) {
+    const B = warState().bow;
+    if (!src.isAlive || !src.pos || worldTime - B.coverAt < COVER_FIRE.cd) return;
+    const list = liveCrossbowmen().filter(s => distanceSq(s.pos, src.pos) <= s.attackRangeSq * 1.5);
+    if (!list.length) return;
+    B.coverAt = worldTime;
+    list.sort((a, b) => distanceSq(a.pos, src.pos) - distanceSq(b.pos, src.pos));
+    for (const s of list.slice(0, blessVal('coverFire'))) shootBolt(s.pos.x, s.pos.y, src, s.attack * COVER_FIRE.mult, s);
+    if (inView(src.pos)) gameState.visualEffects.push(new CoverMarkEffect(src));
+}
+function whistleBurst(q) {
+    const W = WHISTLE;
+    monsterGrid.forEachTouching(q, W.r, m => {
+        if (!m.isAlive || m.stealthed || distanceSq(m.pos, q) > (W.r + m.radius) ** 2) return;
+        m.takeDamage(q.dmg);
+        m.stun(W.stun);
+    });
+    if (inView(q)) { gameState.visualEffects.push(new WhistleBurstEffect(q)); spawnParticles(q.x, q.y, '#ECEFF1', 6, 60, 0.3, 2); }
+}
+function spawnAmbusher(p, w) {
+    const side = Math.random() < 0.5 ? -1 : 1, x = p.pos.x - w.fy * AMBUSH.side * side, y = p.pos.y + w.fx * AMBUSH.side * side;
+    const s = new Crossbowman(x, y, gameState.units.Crossbowman.level, p);
+    s.temp = worldTime + AMBUSH.life;
+    s.ambush = true;
+    gameState.summons.push(s);
+    if (inView(s.pos)) spawnParticles(x, y + 6, '#66BB6A', 10, 60, 0.45, 3);
+}
+function updateBowExtras(dt, w, p) {
+    const B = w.bow, fight = p.isAlive && !gameState.betweenWaves;
+    if (w.still) {
+        if (fight && bl('haltVolley') && B.moveT >= HALT_VOLLEY.need) {
+            const n = blessVal('haltVolley');
+            for (const s of liveCrossbowmen()) {
+                if (inView(s.pos)) addWorldFx({ kind: 'ring', x: s.pos.x, y: s.pos.y + s.imageHeight * 0.3, r0: 4, r1: 22, width: 3, color: LEGION_GOLD, life: 0.3 });
+                for (let i = 0; i < n; i++) afterDelay(i * HALT_VOLLEY.gap, () => {
+                    if (!s.isAlive) return;
+                    const t = monsterGrid.nearestShared(s.pos, s.attackRange);
+                    if (t && t.isAlive && !t.stealthed) shootBolt(s.pos.x, s.pos.y, t, s.attack, s);
+                });
+            }
+        }
+        B.moveT = 0;
+    } else B.moveT += dt;
+    for (let i = B.drops.length - 1; i >= 0; i--) {
+        const q = B.drops[i];
+        q.t += dt;
+        if (q.t > ARROW_RECOVER.life) { B.drops.splice(i, 1); continue; }
+        if (p.isAlive && distanceSq(q, p.pos) <= ARROW_RECOVER.pick ** 2) { B.drops.splice(i, 1); pickArrow(q, p); }
+    }
+    if (fight && bl('whistle') && (B.whistleT -= dt) <= 0) {
+        B.whistleT = WHISTLE.every;
+        const list = liveCrossbowmen().sort(() => Math.random() - 0.5), n = blessVal('whistle');
+        for (let i = 0; i < Math.min(n, list.length * 3); i++) {
+            const s = list[i % list.length], t = monsterGrid.nearestShared(s.pos, s.attackRange);
+            if (!t || !t.isAlive) continue;
+            B.whistles.push({ x0: s.pos.x, y0: s.pos.y - 8, x: t.pos.x + randomInRange(-14, 14), y: t.pos.y + randomInRange(-14, 14), t: -i * 0.1, dmg: s.attack * WHISTLE.mult });
+        }
+    }
+    for (let i = B.whistles.length - 1; i >= 0; i--) {
+        const q = B.whistles[i];
+        if ((q.t += dt) < WHISTLE.flight) continue;
+        B.whistles.splice(i, 1);
+        whistleBurst(q);
+    }
+    if (bl('porcupine') && (B.quillT -= dt) <= 0) {
+        B.quillT = PORCUPINE.tick;
+        const per = bowAtk() * quillPer() * PORCUPINE.tick, fall = PORCUPINE.tick / PORCUPINE.stay;
+        for (const m of gameState.monsters) {
+            if (!m.quills || !m.isAlive) continue;
+            m.takeDamage(per * m.quills);
+            // 每根箭每次結算有 fall 的機會掉下來：插著的箭平均留 stay 秒
+            const drop = m.quills * fall;
+            m.quills = Math.max(0, m.quills - Math.floor(drop) - (Math.random() < drop % 1 ? 1 : 0));
+        }
+    }
+    if (fight && !w.still && bl('ambushers') && (B.ambushT -= dt) <= 0) { B.ambushT = AMBUSH.every; spawnAmbusher(p, w); }
+    if (bl('kiteString')) updateKite(dt, w, p, B);
+}
+function updateKite(dt, w, p, B) {
+    const K = KITE;
+    if (!B.kite) B.kite = { x: p.pos.x - w.fx * K.len, y: p.pos.y - w.fy * K.len, a: Math.atan2(-w.fy, -w.fx), tickT: 0, trail: [] };
+    const k = B.kite;
+    // 走動時風箏落在你身後；站著時繞著你慢慢飄
+    if (w.still) k.a += K.orbit * dt; else k.a = Math.atan2(-w.fy, -w.fx);
+    const tx = p.pos.x + Math.cos(k.a) * K.len, ty = p.pos.y + Math.sin(k.a) * K.len, f = Math.min(1, K.follow * dt);
+    k.x += (tx - k.x) * f; k.y += (ty - k.y) * f;
+    k.trail.unshift({ x: k.x, y: k.y });
+    if (k.trail.length > 18) k.trail.length = 18;
+    if (!p.isAlive || gameState.betweenWaves || (k.tickT -= dt) > 0) return;
+    k.tickT = K.tick;
+    const hx = p.pos.x, hy = p.pos.y - 10, dx = k.x - hx, dy = k.y - hy, len = Math.hypot(dx, dy) || 1, dmg = bowAtk() * K.mult;
+    monsterGrid.forEachTouching({ x: (hx + k.x) / 2, y: (hy + k.y) / 2 }, len / 2 + K.width, m => {
+        if (!m.isAlive || m.stealthed || !touchesBand({ x: hx, y: hy }, dx / len, dy / len, len, K.width, m)) return;
+        m.takeDamage(dmg);
+        if (inView(m.pos) && Math.random() < 0.4) spawnParticles(m.pos.x, m.pos.y - 4, '#ECEFF1', 2, 60, 0.2, 2);
+    });
+}
+// 重矢：一支粗鐵弩箭（鐵箭頭、三片硬羽）插在打中的地方，後面一圈灰色衝擊波和塵土
+const heavyBoltSprite = spriteOnce(40 * 3, 14 * 3, g => {
+    g.scale(3, 3); g.translate(2, 7);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.fillStyle = '#90A4AE'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(0, -4.5); g.lineTo(8, -1.6); g.lineTo(8, 1.6); g.lineTo(0, 4.5); g.lineTo(3, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 4.4; g.beginPath(); g.moveTo(4, 0); g.lineTo(28, 0); g.stroke();
+    g.strokeStyle = WOOD_DARK; g.lineWidth = 2.6; g.beginPath(); g.moveTo(4, 0); g.lineTo(28, 0); g.stroke();
+    g.strokeStyle = STEEL_DARK; g.lineWidth = 2.8; g.beginPath(); g.moveTo(12, 0); g.lineTo(14, 0); g.moveTo(20, 0); g.lineTo(22, 0); g.stroke();
+    g.fillStyle = STEEL_MID; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(27, -1.6); g.lineTo(38, 0); g.lineTo(27, 1.6); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(27, -1.4); g.lineTo(35, -1.2); g.lineTo(37, 0); g.closePath(); g.fillStyle = STEEL_LIGHT; g.fill();
+});
+class HeavyBoltEffect extends TimedEffect {
+    constructor(at, a) { super(at, HEAVY_BOLT.time); this.a = a; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, base = ctx.getTransform(), x = this.pos.x, y = this.pos.y - 6;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = '#CFD8DC'; ctx.lineWidth = 3.5 * (1 - k) + 1;
+        ctx.beginPath(); ctx.arc(x, y, 8 + 26 * k, this.a - 1.1, this.a + 1.1); ctx.stroke();
+        ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+        drawImageAt(ctx, base, heavyBoltSprite(), x, y, this.a, 1, -32 + 6 * Math.min(1, k * 4), -7, 40, 14);
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+}
+// 破風：沿著弩箭飛的路颳過兩三道淡青的風線（彎彎的弧），被割到的怪身上一道白色斜切
+class WindCutEffect extends TimedEffect {
+    constructor(from, to, cuts) { super({ x: from.x, y: from.y }, WIND_CUT.time); this.to = { x: to.x, y: to.y }; this.cuts = cuts; this.side = Math.random() < 0.5 ? -1 : 1; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, x0 = this.pos.x, y0 = this.pos.y - 6, x1 = this.to.x, y1 = this.to.y - 6, dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+        const head = Math.min(1, k * 2.2), tail = Math.max(0, k * 2.2 - 0.9);
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const off = (i - 1) * 9 * this.side, bend = 10 * (i === 1 ? 1 : -0.6);
+            const ax = x0 + dx * tail + nx * off, ay = y0 + dy * tail + ny * off, bx = x0 + dx * head + nx * off, by = y0 + dy * head + ny * off;
+            const cx = (ax + bx) / 2 + nx * bend, cy = (ay + by) / 2 + ny * bend;
+            ctx.globalAlpha = (1 - k) * (i === 1 ? 0.9 : 0.55);
+            ctx.strokeStyle = '#B2EBF2'; ctx.lineWidth = i === 1 ? 2.6 : 1.6;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke();
+        }
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.2;
+        for (const c of this.cuts) { ctx.beginPath(); ctx.moveTo(c.x - 7, c.y - 12); ctx.lineTo(c.x + 7, c.y + 2); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 拾箭：地上一支斜插的弩箭（箭羽朝上、箭桿入土、腳邊一小撮土），一明一暗地閃金光提示可以撿
+const groundBoltSprite = spriteOnce(20 * 3, 26 * 3, g => {
+    g.scale(3, 3); g.translate(10, 22);
+    g.fillStyle = '#6D4C41'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.ellipse(0, 1, 6, 2.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.lineCap = 'round';
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(4, -16); g.stroke();
+    g.strokeStyle = WOOD; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, 0); g.lineTo(4, -16); g.stroke();
+    g.fillStyle = '#ECEFF1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(3.4, -13); g.lineTo(0, -17); g.lineTo(1.2, -20.5); g.lineTo(4.4, -17.5); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(3.8, -13); g.lineTo(7.6, -16); g.lineTo(7.4, -19.6); g.lineTo(4.6, -17.2); g.closePath(); g.fill(); g.stroke();
+});
+const pickGlow = () => getGlowSprite(LEGION_GOLD);
+class PickupFlashEffect extends TimedEffect {
+    constructor(q) { super(q, 0.35); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = LEGION_GOLD; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y - 8, 6 + 22 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 掩護：打你的那隻怪身上一個金色準星（外圈＋四道刻度），收縮一下就消失
+class CoverMarkEffect extends TimedEffect {
+    constructor(m) { super(m.pos, 0.45); this.m = m; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, m = this.m, x = m.isAlive ? m.pos.x : this.pos.x, y = (m.isAlive ? m.pos.y : this.pos.y) - (m.imageHeight || 20) * 0.15;
+        const r = (m.radius || 12) + 12 - 6 * Math.min(1, k * 3);
+        ctx.save();
+        ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        for (const [c, lw] of [[SHAPE_OUTLINE, 4.5], [LEGION_GOLD, 2.2]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(x + ux * (r - 5), y + uy * (r - 5)); ctx.lineTo(x + ux * (r + 6), y + uy * (r + 6)); }
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 鳴鏑：箭頭是一顆帶孔的骨哨（米白哨球、兩個黑孔），飛的時候拖一串小聲紋；落地炸出三圈往外擴的聲波弧
+const whistleSprite = spriteOnce(30 * 3, 12 * 3, g => {
+    g.scale(3, 3); g.translate(2, 6);
+    g.lineCap = 'round';
+    g.fillStyle = '#ECEFF1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(0, -3); g.lineTo(5, -1); g.lineTo(5, 1); g.lineTo(0, 3); g.lineTo(2, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.8; g.beginPath(); g.moveTo(3, 0); g.lineTo(19, 0); g.stroke();
+    g.strokeStyle = WOOD; g.lineWidth = 1.4; g.beginPath(); g.moveTo(3, 0); g.lineTo(19, 0); g.stroke();
+    g.fillStyle = '#FFF8E1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(22, 0, 4.4, 3.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(21, -1.2, 0.9, 0, Math.PI * 2); g.arc(23.4, 1, 0.9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = STEEL_MID; g.beginPath(); g.moveTo(26, -1.4); g.lineTo(29, 0); g.lineTo(26, 1.4); g.closePath(); g.fill(); g.stroke();
+});
+class WhistleBurstEffect extends TimedEffect {
+    constructor(q) { super({ x: q.x, y: q.y }, 0.5); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const kk = k * 1.5 - i * 0.2;
+            if (kk <= 0 || kk >= 1) continue;
+            const r = 10 + WHISTLE.r * kk;
+            ctx.globalAlpha = 1 - kk;
+            for (const [c, lw] of [[SHAPE_OUTLINE, 4.5], ['#FFF8E1', 2.4]]) {
+                ctx.strokeStyle = c; ctx.lineWidth = lw;
+                for (const a0 of [-Math.PI * 0.9, -Math.PI * 0.4, Math.PI * 0.1, Math.PI * 0.6]) { ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y - 6, r, a0, a0 + 0.7); ctx.stroke(); }
+            }
+        }
+        ctx.restore();
+    }
+}
+// 箭蝟：怪身上插著的弩箭（貼圖分 1～4 根四張，插越多根越多，最多畫 show 根）
+const quillSprites = [1, 2, 3, 4].map(n => spriteOnce(28 * 3, 22 * 3, g => {
+    g.scale(3, 3); g.translate(14, 14);
+    g.lineCap = 'round';
+    const spots = [[-4, 0, -2.3], [4, -2, -0.7], [0, -4, -1.6], [-1, 2, -0.2]];
+    for (let i = 0; i < n; i++) {
+        const [x, y, a] = spots[i], ex = x + Math.cos(a) * 11, ey = y + Math.sin(a) * 11;
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+        g.strokeStyle = WOOD; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+        g.fillStyle = '#ECEFF1'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8;
+        const nx = -Math.sin(a) * 2.2, ny = Math.cos(a) * 2.2, bx = x + Math.cos(a) * 7, by = y + Math.sin(a) * 7;
+        g.beginPath(); g.moveTo(bx, by); g.lineTo(ex + nx, ey + ny); g.lineTo(ex, ey); g.lineTo(ex - nx, ey - ny); g.closePath(); g.fill(); g.stroke();
+    }
+}));
+// 伏兵：埋伏的弩手下半身藏在一叢灌木後面（深淺兩層綠葉、幾片亮葉）
+const bushSprite = spriteOnce(40 * 3, 24 * 3, g => {
+    g.scale(3, 3); g.translate(20, 14);
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+    g.fillStyle = '#2E7D32';
+    for (const [x, y, r] of [[-12, 2, 7], [12, 2, 7], [-5, -2, 8], [6, -2, 8], [0, 4, 9]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#43A047';
+    for (const [x, y, r] of [[-12, 2, 5.5], [12, 2, 5.5], [-5, -2, 6.5], [6, -2, 6.5], [0, 4, 7.5]]) { g.beginPath(); g.arc(x, y - 0.8, r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#81C784';
+    for (const [x, y, a] of [[-8, -5, 0.6], [4, -7, -0.5], [10, -1, 0.9], [-2, 1, -0.3], [-14, 0, 0.2]]) { g.beginPath(); g.ellipse(x, y, 2.6, 1.2, a, 0, Math.PI * 2); g.fill(); }
+});
+// 風箏：菱形紙鳶（藍底、金邊、中間一隻金色的鷹、木十字骨架），尾巴一串金色蝴蝶結隨風擺
+const kiteSprite = spriteOnce(36 * 3, 44 * 3, g => {
+    g.scale(3, 3); g.translate(18, 20);
+    g.lineJoin = 'round';
+    g.fillStyle = '#1565C0'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(0, -19); g.lineTo(15, -4); g.lineTo(0, 22); g.lineTo(-15, -4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = LEGION_BLUE; g.beginPath(); g.moveTo(0, -19); g.lineTo(15, -4); g.lineTo(0, -4); g.closePath(); g.fill(); g.beginPath(); g.moveTo(0, -4); g.lineTo(-15, -4); g.lineTo(0, 22); g.closePath(); g.fill();
+    g.strokeStyle = LEGION_GOLD; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -16); g.lineTo(12.5, -4); g.lineTo(0, 18.5); g.lineTo(-12.5, -4); g.closePath(); g.stroke();
+    g.strokeStyle = WOOD; g.lineWidth = 1.1; g.beginPath(); g.moveTo(0, -19); g.lineTo(0, 22); g.moveTo(-15, -4); g.lineTo(15, -4); g.stroke();
+    g.fillStyle = LEGION_GOLD; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(0, -10); g.quadraticCurveTo(5, -7, 10, -9); g.quadraticCurveTo(6, -3, 2, -3); g.lineTo(1.5, 3); g.lineTo(0, 1.5); g.lineTo(-1.5, 3); g.lineTo(-2, -3); g.quadraticCurveTo(-6, -3, -10, -9); g.quadraticCurveTo(-5, -7, 0, -10); g.closePath(); g.fill(); g.stroke();
+});
+const kiteBow = spriteOnce(12 * 3, 8 * 3, g => {
+    g.scale(3, 3); g.translate(6, 4);
+    g.fillStyle = LEGION_GOLD; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-5, -3); g.lineTo(-5, 3); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(5, -3); g.lineTo(5, 3); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#F9A825'; g.beginPath(); g.arc(0, 0, 1.3, 0, Math.PI * 2); g.fill(); g.stroke();
+});
+function drawKite(ctx, k, p) {
+    const hx = p.pos.x + 6, hy = p.pos.y - 12, mx = (hx + k.x) / 2, my = (hy + k.y) / 2 + Math.min(18, Math.hypot(k.x - hx, k.y - hy) * 0.12);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(38, 50, 56, 0.85)'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo(mx, my, k.x, k.y); ctx.stroke();
+    ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo(mx, my, k.x, k.y); ctx.stroke();
+    // 尾巴：沿著風箏剛飛過的路排一串蝴蝶結
+    const bow = kiteBow(), t = k.trail;
+    ctx.strokeStyle = 'rgba(255, 224, 130, 0.9)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(k.x, k.y + 18);
+    for (let i = 3; i < t.length; i += 3) ctx.lineTo(t[i].x + Math.sin(worldTime * 6 + i) * 3, t[i].y + 18 + i * 1.2);
+    ctx.stroke();
+    for (let i = 3; i < t.length; i += 3) ctx.drawImage(bow, t[i].x + Math.sin(worldTime * 6 + i) * 3 - 6, t[i].y + 18 + i * 1.2 - 4, 12, 8);
+    const base = ctx.getTransform(), S = KITE.size, tilt = Math.sin(worldTime * 2.4) * 0.18;
+    drawImageAt(ctx, base, kiteSprite(), k.x, k.y, tilt, 1, -S * 0.41, -S * 0.45, S * 0.82, S);
+    ctx.setTransform(base);
+    ctx.restore();
+}
+function drawBowGround(ctx) {
+    const B = warState().bow;
+    if (!B.drops.length) return;
+    const spr = groundBoltSprite(), glow = pickGlow(), blink = Math.sin(worldTime * 8) > 0;
+    for (const q of B.drops) {
+        if (!inView(q)) continue;
+        const fade = Math.min(1, (ARROW_RECOVER.life - q.t) / 1.5);
+        ctx.globalAlpha = (blink ? 0.7 : 0.35) * fade;
+        ctx.drawImage(glow, q.x - 24, q.y - 30, 48, 48);
+        ctx.globalAlpha = fade;
+        ctx.drawImage(spr, q.x - 14, q.y - 31, 28, 36);
+    }
+    ctx.globalAlpha = 1;
+}
+function drawBowExtras(ctx, w, p) {
+    const B = w.bow;
+    if (bl('porcupine')) {
+        for (const m of gameState.monsters) {
+            if (!m.quills || !m.isAlive || !inView(m.pos)) continue;
+            const n = Math.min(PORCUPINE.show, Math.ceil(m.quills / 2)), s = (m.radius || 12) / 12 * 36;
+            ctx.drawImage(quillSprites[n - 1](), m.pos.x - s / 2, m.pos.y - (m.imageHeight || 24) * 0.2 - s * 0.4, s, s * 22 / 28);
+        }
+    }
+    if (bl('ambushers')) {
+        const bush = bushSprite();
+        for (const s of gameState.summons) {
+            if (!s.ambush || !s.isAlive || !inView(s.pos)) continue;
+            const left = s.temp - worldTime;
+            ctx.globalAlpha = left < 1 ? left : 1;
+            const sc = s.drawScale || 1, bw = 52 * sc;
+            ctx.drawImage(bush, s.pos.x - bw / 2, s.pos.y - s.imageHeight * 0.12 * sc, bw, bw * 0.6);
+        }
+        ctx.globalAlpha = 1;
+    }
+    if (B.whistles.length) {
+        const base = ctx.getTransform(), spr = whistleSprite();
+        for (const q of B.whistles) {
+            if (q.t < 0) continue;
+            const k = q.t / WHISTLE.flight, x = q.x0 + (q.x - q.x0) * k, y = q.y0 + (q.y - q.y0) * k - Math.sin(k * Math.PI) * WHISTLE.arc;
+            const a = Math.atan2(q.y - q.y0 - Math.cos(k * Math.PI) * WHISTLE.arc * Math.PI, q.x - q.x0);
+            if (!inView({ x, y })) continue;
+            ctx.globalAlpha = 0.7; ctx.strokeStyle = '#FFF8E1'; ctx.lineWidth = 1.6;
+            for (let i = 1; i <= 2; i++) { ctx.beginPath(); ctx.arc(x - Math.cos(a) * 8 * i, y - Math.sin(a) * 8 * i, 3 + i * 2, a + Math.PI * 0.6, a + Math.PI * 1.4); ctx.stroke(); }
+            ctx.globalAlpha = 1;
+            drawImageAt(ctx, base, spr, x, y, a, 1, -24, -6, 30, 12);
+            ctx.setTransform(base);
+        }
+    }
+    if (p && B.kite && bl('kiteString')) drawKite(ctx, B.kite, p);
 }
 
 // ---------- 會貫穿的直線飛彈：反射的血彈、巨弩的巨箭、怒射 ----------
@@ -3260,6 +3678,7 @@ function drawWarriorWorld(ctx) {
     if (bl('marksman')) drawMarksman(ctx, w);
     drawWallExtras(ctx, w, p);
     drawLanceExtras(ctx, w);
+    drawBowExtras(ctx, w, p);
 }
 // 龜甲陣：每個圍在身邊的盾兵頭頂舉著一面盾（羅馬長方盾從斜上方看），往外傾，拼成一圈殼
 const TESTUDO_SHIELD = '#1E88E5', TESTUDO_RIM = '#FFD54F';
