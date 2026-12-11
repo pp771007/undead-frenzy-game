@@ -2388,6 +2388,48 @@ Object.assign(ICON_BODIES, {
         + duoStroke('M38 30 L44 30 M37 41 L43 41', '#d1c4e9', 2)
         + vampCapeAt(53, 38, 0.72, '#4527a0'),
     // 撲殺：淡紫的眷屬（跟饗宴、嗜血同一隻）從左下沿著一道虛線弧跳到半空，右下的小怪身上三道爪痕、腳下一圈塵土
+    // 號令（眷屬）：一隻小怪頭上插著紫色燕尾令旗（白獠牙印），兩隻粉紫眷屬從兩邊撲向牠
+    kinCommand: foe(32, 46, 0.5)
+        + `<path d="M28 4 L28 30" stroke-width="4.5"/><path d="M28 4 L28 30" stroke="#d1c4e9" stroke-width="2"/><path d="M29 5 L50 5 L44 12 L50 19 L29 19 Z" fill="#7e57c2" stroke-width="2.4"/>`
+        + `<path d="M33 8 L35 15 L37 8 Z M39 8 L41 15 L43 8 Z" fill="#fafafa" stroke-width="1.2"/>`
+        + ghostAt(10, 44, 0.5, '#ce93d8') + ghostAt(54, 44, 0.5, '#ce93d8')
+        + duoStroke('M18 36 L22 38 M46 36 L42 38', '#ede7f6', 2),
+    // 衝撞（眷屬）：一隻粉紫眷屬往右衝（身後三道速度線），撞上一隻小怪，撞擊點一圈衝擊弧，小怪被撞飛
+    kinCharge: ghostAt(24, 38, 0.7, '#ce93d8')
+        + duoStroke('M2 28 L10 28 M0 38 L8 38 M2 48 L10 48', '#ede7f6', 2.4)
+        + `<path d="M40 22 Q48 34 40 46" stroke-width="5.5"/><path d="M40 22 Q48 34 40 46" stroke="#e1bee7" stroke-width="2.8"/>`
+        + `<g transform="rotate(25 52 30)">${foe(52, 30, 0.4)}</g>`,
+    // 獻身（眷屬）：一隻淡掉的粉紫眷屬化成一串紫血珠，弧線飛進吸血鬼人影的胸口
+    kinSacrifice: ghostAt(14, 44, 0.62, '#ce93d8').replace(/<path/g, '<path stroke-dasharray="4 3" fill-opacity="0.55"')
+        + [[18, 24], [26, 16], [36, 14], [44, 20]].map(([x, y], i) => `<path d="M${x} ${y - 4 - i * 0.4} Q${x + 3} ${y} ${x} ${y + 2.6} Q${x - 3} ${y} ${x} ${y - 4 - i * 0.4} Z" fill="#7c4dff" stroke-width="1.6"/>`).join('')
+        + vampCapeAt(48, 40, 0.85, '#7e57c2'),
+    // 獠牙（眷屬）：一對又長又尖的白獠牙從上下咬住一隻小怪，咬合處噴出紫血
+    kinFang: foe(32, 38, 0.58)
+        + `<path d="M18 6 L24 6 L21 30 Z M40 6 L46 6 L43 30 Z" fill="#fafafa" stroke-width="2.4"/><path d="M18 62 L24 62 L21 42 Z M40 62 L46 62 L43 42 Z" fill="#fafafa" stroke-width="2.4"/>`
+        + `<path d="M8 4 L56 4" stroke-width="5"/><path d="M8 4 L56 4" stroke="#ce93d8" stroke-width="2.4"/><path d="M8 62 L56 62" stroke-width="5"/><path d="M8 62 L56 62" stroke="#ce93d8" stroke-width="2.4"/>`
+        + [[12, 36], [52, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#7c4dff" stroke-width="1.2"/>`).join(''),
+    // 血咒（眷屬）：一隻小怪頭上浮著深紫的小骷髏（眼窩發淡紫光），身上一圈裂紋
+    kinCurse: foe(32, 42, 0.66)
+        + `<path d="M22 22 C22 8 42 8 42 22 L39 28 L25 28 Z" fill="#4527a0" stroke-width="2.4"/><circle cx="27.5" cy="19" r="3.2" fill="#e1bee7" stroke="none"/><circle cx="36.5" cy="19" r="3.2" fill="#e1bee7" stroke="none"/>`
+        + `<path d="M28 28 L28 31 M32 28 L32 31 M36 28 L36 31" stroke-width="1.6"/>`
+        + duoStroke('M14 40 L20 44 L16 50 M50 40 L44 44 L48 50', '#ede7f6', 1.8),
+    // 復仇（眷屬）：吸血鬼人影被爪痕抓了一下，旁邊兩隻粉紫眷屬撲向那隻小怪，牠身上三道爪痕
+    kinVenge: vampCapeAt(12, 40, 0.75, '#7e57c2') + foe(50, 44, 0.46)
+        + duoStroke('M18 26 L24 32', '#ce93d8', 2)
+        + ghostAt(32, 20, 0.42, '#ce93d8') + ghostAt(34, 52, 0.38, '#ce93d8')
+        + clawSlash(46, 34, 56, 46, 2.2) + clawSlash(50, 32, 60, 44, 2.2),
+    // 血甲（眷屬）：一隻粉紫眷屬頭頂一面紫色小盾（亮面、刻痕），一隻怪的爪子打在盾上彈開
+    kinArmor: ghostAt(30, 42, 0.78, '#ce93d8')
+        + `<path d="M30 4 L42 8 Q42 22 30 30 Q18 22 18 8 Z" fill="#7e57c2" stroke-width="2.6"/><path d="M30 8 L38 10 Q38 20 30 26 Z" fill="#b388ff" stroke="none"/><ellipse cx="24" cy="12" rx="1.6" ry="3" fill="#ede7f6" stroke="none"/>`
+        + duoStroke('M52 10 L46 14 M56 18 L48 18 M52 26 L46 22', '#ede7f6', 2),
+    // 血脈（稀有，眷屬）：吸血鬼人影跟兩隻粉紫眷屬之間牽著紫色血線，線上一顆一顆血珠往眷屬那邊流
+    kinBond: vampCapeAt(32, 22, 0.75, '#7e57c2') + ghostAt(12, 50, 0.5, '#ce93d8') + ghostAt(52, 50, 0.5, '#ce93d8')
+        + `<path d="M28 32 Q18 36 14 42 M36 32 Q46 36 50 42" stroke-width="5"/><path d="M28 32 Q18 36 14 42 M36 32 Q46 36 50 42" stroke="#9575cd" stroke-width="2.6"/>`
+        + [[20, 36], [44, 36]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#7c4dff" stroke-width="1.2"/>`).join(''),
+    // 齊射（稀有，眷屬）：三隻粉紫眷屬排成一排，每隻都朝右上丟出一把紫色月牙飛刃
+    kinVolley: ghostAt(10, 50, 0.42, '#ce93d8') + ghostAt(26, 54, 0.42, '#ce93d8') + ghostAt(42, 56, 0.42, '#ce93d8')
+        + [[22, 30], [38, 32], [54, 34]].map(([x, y]) => `<path d="M${x - 5} ${y - 5} A7 7 0 1 0 ${x + 4} ${y + 4} A5 5 0 1 1 ${x - 5} ${y - 5} Z" fill="#7c4dff" stroke-width="1.8"/>`).join('')
+        + duoStroke('M14 40 L18 36 M30 42 L34 38 M46 44 L50 40', '#ede7f6', 1.6),
     kinPounce: `<ellipse cx="46" cy="58" rx="16" ry="4.5" stroke="#ce93d8" stroke-width="2.4"/>`
         + foe(46, 46, 0.52)
         + clawSlash(50, 34, 60, 46, 2.4) + clawSlash(47, 38, 57, 50, 2.4) + clawSlash(44, 42, 54, 54, 2.4)
