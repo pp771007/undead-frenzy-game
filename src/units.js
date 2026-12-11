@@ -15,7 +15,7 @@ import { duelCatchesDeath, duelSettling } from './arena.js';
 import { startHeroDown } from './hero-down.js';
 import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner, boneRiposte, hauntStep, wraithBreath, soulOrbitTick, storeSoulOrbit, skelSwingExtras, skelTick, boneShrapnel, raiseGraveStone } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner, boneRiposte, hauntStep, wraithBreath, soulOrbitTick, storeSoulOrbit, skelSwingExtras, skelTick, boneShrapnel, raiseGraveStone, eyeHitExtras, eyeAttackExtras, eyeTick } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, images } from './classes.js';
@@ -769,6 +769,7 @@ export class SummonUnit extends GameObject {
                 projectile.init(this.pos.x, this.pos.y - lift, t, this.config, currentAttackDamage, this, bounces, blast);
                 gameState.projectiles.push(projectile);
             });
+            eyeAttackExtras(this, this.target);
             if (bl('deathRay')) {
                 // 每隻從隨機的計數起跳：同時補出來的幾隻才不會三道光束一起射
                 this.rayCount = (this.rayCount ?? Math.floor(Math.random() * EYE_RAY_EVERY)) + 1;
@@ -970,19 +971,21 @@ export class EyeMonster extends SummonUnit {
     }
     // 凌空魔眼：畫高多少（召喚物整批畫的地方、彈的出手點都讀這個）
     get lift() { return bl('eyeAloft') ? EYE_ALOFT.lift + Math.sin(worldTime * EYE_ALOFT.bobSpeed + this.bobSeed) * EYE_ALOFT.bob : 0; }
-    takeDamage(amount) {
+    takeDamage(amount, source = null) {
         if (bl('eyeAloft')) return;
-        super.takeDamage(amount);
+        super.takeDamage(amount, source);
     }
     update(deltaTime, monsters, otherSummons, player) {
         super.update(deltaTime, monsters, otherSummons, player);
         if (this.isAlive && bl('eyeSweep')) eyeSweep(this, deltaTime);
+        if (this.isAlive) eyeTick(this, deltaTime);
     }
     // 眼魔的彈打中時由 Projectile 呼叫；觸手抽的那一下也算打中（lash），但不再數觸手，不然一鞭生一鞭停不下來
     // 邪淚、觸手數在最前面：打倒那隻的那一發也算一發（卡面寫「每打中」）
     onHit(m, lash = false) {
         if (bl('eyeTears') && (this.tearN = (this.tearN || 0) + 1) % EYE_TEARS.every === 0) dropEyeTear(m, this);
         if (!lash && bl('eyeTentacle') && (this.lashN = (this.lashN || 0) + 1) % EYE_TENTACLE.every === 0) eyeTentacle(this, m);
+        eyeHitExtras(this, m);
         if (!m.isAlive) return;
         if (bl('eyeBurn')) igniteEye(m, this.attack);
         if (bl('parasiteEye')) infestEye(m, this.attack);

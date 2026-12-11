@@ -134,6 +134,32 @@ export const BONE_THORNS = { reach: 10, tick: 0.5, mult: 0.4, size: 48 };
 // 這張是一直轉的光線，掃過貼近眼魔的怪堆（單挑首領時每轉一圈掃到牠幾次，第 16 條）
 export const EYE_SWEEP = { count: 1, countPer: 1, spin: 1.6, reach: 120, half: 6, tick: 0.25, share: 0.3 };
 export function eyeSweepCount() { return bl('eyeSweep') ? EYE_SWEEP.count + (bl('eyeSweep') - 1) * EYE_SWEEP.countPer : 0; }
+// ---- 眼魔補到 14 種：每張給眼魔一種新打法，傷害都是那隻眼魔攻擊（attack）的 share 倍 ----
+// 僵視：眼魔打中的怪慢 amount（首領照 slowResist 打折）time 秒，每張多 per 秒
+export const EYE_SLOW = { amount: 0.4, time: 1, per: 0.5 };
+export function eyeSlowTime() { return EYE_SLOW.time + EYE_SLOW.per * Math.max(0, bl('eyeSlow') - 1); }
+// 眩光：每隻眼魔每攻擊 every 次，朝目標閃一道扇形強光（長 reach、每張長 per，半角 half 弧度），照到的怪挨 share、暈 stun 秒（首領不吃暈，照樣挨）
+export const EYE_FLASH = { every: 5, reach: 90, per: 15, half: 0.55, stun: 0.5, share: 0.5 };
+export function eyeFlashReach() { return EYE_FLASH.reach + EYE_FLASH.per * Math.max(0, bl('eyeFlash') - 1); }
+// 光痕：眼魔的彈飛過的路留一道金光 life 秒（每張多 per），每 tick 秒燒碰到（half）的怪 share
+export const EYE_TRAIL = { life: 1, per: 0.5, tick: 0.25, half: 6, share: 0.15 };
+export function eyeTrailLife() { return EYE_TRAIL.life + EYE_TRAIL.per * Math.max(0, bl('eyeTrail') - 1); }
+// 瞳裂：眼魔打倒的怪炸出 steps 顆碎瞳，飛向射程（reach）裡最近的怪，各挨 share
+export const EYE_SPLINTER = { steps: [1, 2, 3, 4, 5, 6], reach: 120, speed: 380, share: 0.6, size: 12 };
+// 瞬目：怪貼近（眼魔本來就會退的距離）時，眼魔一眨眼往遠離那隻怪的方向閃開 dist，原地炸一圈（r）share；每隻每 every 秒一次（每張快 per）
+// 眼雷：每隻眼魔每攻擊 every 次，在原地留一顆眼雷 life 秒；怪走進 trigger 就炸開一圈（r，每張大 per）share
+export const EYE_MINE = { every: 5, life: 8, trigger: 26, r: 44, per: 8, share: 1.5, size: 14 };
+export function eyeMineRadius() { return EYE_MINE.r + EYE_MINE.per * Math.max(0, bl('eyeMine') - 1); }
+// 繞瞳：每隻眼魔身邊繞 steps 顆小眼珠（半徑 r、每秒 spin 弧度），每 tick 秒看一次碰到（hit）的怪，同一隻眼魔的眼珠每 cd 秒撞同一隻怪一下 share
+export const EYE_ORBIT = { steps: [1, 2, 3, 4, 5, 6], r: 22, spin: 3, hit: 6, tick: 0.1, cd: 0.5, share: 0.4, size: 10 };
+// 怒視：眼魔被怪打時瞪回去，打牠的那隻挨 steps 道視線（每道 share）、被頂開 push 格；每隻 cd 秒一次
+// 怒視：有怪貼近法師（near 內）時，每隻眼魔每 cd 秒瞪最貼近的那隻一下：挨 steps 道視線（每道 share）、被頂開 push 格
+export const EYE_GLARE = { steps: [1, 2, 3, 4, 5, 6], near: 70, share: 0.6, push: 40, cd: 1 };
+// 孵眼（稀有）：全部眼魔每打中 every 發，被打的那隻怪身上孵出一隻小眼魔，飄 life 秒，每 rate 秒朝射程（range）裡最近的怪射一發 share（小眼魔的彈不再算打中，不會一直孵）
+export const EYE_HATCH = { every: 12, life: 6, rate: 1, range: 140, share: 0.5, speed: 300, size: 18 };
+// 石化凝視（稀有）：同一隻怪 window 秒內被眼魔打中 hits 發就石化 stone 秒（不能動）；石化的怪倒下時碎開，一圈（r）的怪挨 share。
+// 首領石化不了（stun 回 false），石殼當場碎開、連首領一起炸（打首領不是空卡）
+export const EYE_STONE = { hits: 3, window: 2, stone: 1.5, r: 50, share: 1 };
 // 鬼火（怨靈）：每隻怨靈身邊繞 count 團鬼火（每張多 countPer 團），在光環 ring 倍的地方以每秒 spin 弧度繞，每 tick 秒燒半徑 r 內的怪，
 // 一下是光環一跳的 mult 倍（燒到的怪算在光環裡：冥火認）。光環罩一圈、怨嚎叫一聲、索魂飛去撞最近的；這張是沿著光環邊轉、掃到誰燒誰
 export const WRAITH_WISP = { count: 2, countPer: 1, ring: 0.8, spin: 2.2, r: 16, tick: 0.25, mult: 0.6 };
@@ -227,6 +253,20 @@ export const BLESSINGS = {
     // 掃視：眼魔被怪貼近時不再只是退，睜開的視線一直轉、掃過貼身那圈
     eyeSweep: { school: 'eye', name: '掃視', max: 6, per: EYE_SWEEP.countPer, desc: () => bl('eyeSweep') ? '多一道視線' : '怪靠近時，眼魔射出一道視線繞著自己轉，掃傷碰到的怪',
         totalDesc: () => `怪靠近時，眼魔射出 ${eyeSweepCount()} 道視線繞著自己轉` },
+    eyeSlow: { school: 'eye', name: '僵視', max: 6, per: EYE_SLOW.per, desc: b => bl('eyeSlow') ? `多慢${secText(b.per)}` : `眼魔打中的怪變慢${secText(EYE_SLOW.time)}`,
+        totalDesc: () => `眼魔打中的怪變慢${secText(eyeSlowTime())}` },
+    eyeFlash: { school: 'eye', name: '眩光', max: 6, per: EYE_FLASH.per, desc: () => bl('eyeFlash') ? '照得更遠' : `眼魔每攻擊 ${EYE_FLASH.every} 次閃一道強光，照到的怪暈一下`,
+        totalDesc: () => `眼魔每攻擊 ${EYE_FLASH.every} 次閃一道強光，照到的怪暈一下` },
+    eyeTrail: { school: 'eye', name: '光痕', max: 6, per: EYE_TRAIL.per, desc: b => bl('eyeTrail') ? `多留${secText(b.per)}` : `眼魔的彈飛過的路留下金光${secText(EYE_TRAIL.life)}，燒碰到的怪`,
+        totalDesc: () => `眼魔的彈飛過的路留下金光${secText(eyeTrailLife())}，燒碰到的怪` },
+    eyeSplinter: { school: 'eye', name: '瞳裂', max: 6, steps: EYE_SPLINTER.steps, desc: () => bl('eyeSplinter') ? `多 ${stepUp('eyeSplinter')} 顆` : `眼魔打倒的怪炸出 ${EYE_SPLINTER.steps[0]} 顆碎瞳，射向附近的怪`,
+        totalDesc: () => `眼魔打倒的怪炸出 ${blessVal('eyeSplinter')} 顆碎瞳，射向附近的怪` },
+    eyeMine: { school: 'eye', name: '眼雷', max: 6, per: EYE_MINE.per, desc: () => bl('eyeMine') ? '炸得更大' : `眼魔每攻擊 ${EYE_MINE.every} 次在原地留一顆眼雷，怪走近就炸開`,
+        totalDesc: () => `眼魔每攻擊 ${EYE_MINE.every} 次在原地留一顆眼雷，怪走近就炸開` },
+    eyeOrbit: { school: 'eye', name: '繞瞳', max: 6, steps: EYE_ORBIT.steps, desc: () => bl('eyeOrbit') ? `多繞 ${stepUp('eyeOrbit')} 顆` : `每隻眼魔身邊繞著 ${EYE_ORBIT.steps[0]} 顆小眼珠，撞傷碰到的怪`,
+        totalDesc: () => `每隻眼魔身邊繞著 ${blessVal('eyeOrbit')} 顆小眼珠，撞傷碰到的怪` },
+    eyeGlare: { school: 'eye', name: '怒視', max: 6, steps: EYE_GLARE.steps, desc: () => bl('eyeGlare') ? `多瞪 ${stepUp('eyeGlare')} 道` : `怪貼近你時，眼魔一起瞪牠，每隻 ${EYE_GLARE.steps[0]} 道視線`,
+        totalDesc: () => `怪貼近你時，眼魔一起瞪牠，每隻 ${blessVal('eyeGlare')} 道視線` },
     // 殘魂：怨靈死了光環還在，跟怨域（光環大小）、寒冥光環（留下的光環照樣結霜）疊在一起
     lingerAura: { school: 'wraith', name: '殘魂', max: 7, per: 1, desc: b => bl('lingerAura') ? `光環多留 ${b.per} 秒` : `怨靈爆炸後，光環在原地多留 ${LINGER_AURA.time} 秒`,
         totalDesc: () => `怨靈爆炸後光環多留 ${lingerAuraTime()} 秒` },
@@ -353,6 +393,8 @@ Object.assign(BLESSINGS, {
     boneLink: { school: 'skel', name: '骨鏈', rare: true, max: 1, desc: () => '相鄰的骷髏之間連著骨鏈，碰到鏈子的怪被絞傷' },
     boneThorns: { school: 'skel', name: '骨棘', rare: true, max: 1, desc: () => '骷髏全身長出骨棘，貼著牠的怪一直被扎' },
     deathRay: { school: 'eye', name: '死光', rare: true, max: 1, achvIcon: 'res_eye', desc: () => `眼魔每攻擊 ${EYE_RAY_EVERY} 次多射一道死光，貫穿整條線上的怪` },
+    eyeHatch: { school: 'eye', name: '孵眼', rare: true, max: 1, desc: () => `眼魔每打中 ${EYE_HATCH.every} 發，怪身上孵出小眼魔跟著射${secText(EYE_HATCH.life)}` },
+    eyeStone: { school: 'eye', name: '石化凝視', rare: true, max: 1, desc: () => `怪${secText(EYE_STONE.window)}內被眼魔打中 ${EYE_STONE.hits} 發就石化，倒下時碎開炸一圈` },
     wraithChain: { school: 'wraith', name: '冥鏈', rare: true, max: 1, achvIcon: 'res_wraith', desc: () => '相鄰的怨靈之間連起冥鏈，碰到的怪持續受傷' },
     soulSplit: { school: 'mage', name: '魂彈分裂', rare: true, max: 1, achvIcon: 'res_mage', desc: () => `魂彈命中時分裂出 ${RES_SOUL_SPLIT} 顆小魂彈，射向附近的怪` },
     soulTide: { school: 'soul', name: '魂潮', rare: true, max: 1, achvIcon: 'res_soul', desc: () => '每段怪海結束時，地上的經驗全部飛到你身上' },
