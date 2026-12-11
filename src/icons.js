@@ -463,6 +463,52 @@ export const ICON_BODIES = {
         + [[-30, 0.8], [0, 1], [30, 0.8]].map(([r, k]) => placeAt(24, 34, r, `<path d="M0 -6 L${(26 * k).toFixed(1)} 0 L0 6 Z" fill="#78909c" stroke-width="2.2"/><path d="M1 -4.6 L${(24 * k).toFixed(1)} -0.5 L1 -0.5 Z" fill="#eceff1" stroke="none"/><circle cx="0" cy="0" r="4" fill="#ffd54f" stroke-width="2"/>`)).join('')
         + `<path d="${starPath(48, 33, 7, 2.8, 6)}" fill="#fff59d" stroke-width="1.6"/>`,
     // 連刺（長槍方陣）：三支長槍一前一後錯開，接連刺向右上同一隻小怪（後兩支半透明，是剛刺完收回的殘影），小怪身上一串星光
+    // 火槍（方陣）：一支長槍斜指右上，槍頭下綁著一支竹火筒（銅箍），筒口噴出三層火舌（橘、黃、白芯），火裡一隻小怪
+    fireLance: `<path d="M30 30 Q46 8 64 4 Q60 22 40 40 Z" fill="#fb8c00" stroke-width="2.6"/><path d="M33 31 Q46 16 58 10 Q54 22 40 35 Z" fill="#ffc107" stroke="none"/><path d="M36 32 Q45 22 52 17 Q49 24 41 31 Z" fill="#fff8e1" stroke="none"/>`
+        + foe(52, 16, 0.3) + spear(2, 62, 40, 24, 14)
+        + `<g transform="rotate(-45 24 40)"><rect x="14" y="36" width="16" height="9" rx="1.5" fill="#a1887f" stroke-width="2.4"/><path d="M18 36 L18 45 M26 36 L26 45" stroke="${BRASS}" stroke-width="2"/></g>`
+        + [[58, 30], [50, 44], [62, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#ffc107" stroke-width="1.2"/>`).join(''),
+    // 齊步（方陣）：兩支長槍並排豎著，底下兩個一樣的釘靴印（鞋底鞋釘）同時踏地，往外推出一圈塵土弧，弧上兩隻小怪被震開
+    lockstep: spear(16, 40, 16, 2, 13, 4) + spear(34, 40, 34, 2, 13, 4)
+        + `<ellipse cx="25" cy="52" rx="24" ry="8" stroke="#d7ccc8" stroke-width="3"/>`
+        + [16, 34].map(x => `<ellipse cx="${x}" cy="47" rx="5.5" ry="7" fill="#5d4037" stroke-width="2.2"/><ellipse cx="${x}" cy="58" rx="4" ry="3.6" fill="#5d4037" stroke-width="2"/>`
+            + [[-2.6, -3], [0, -5], [2.6, -3], [-2.6, 1], [0, 1], [2.6, 1]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${47 + dy}" r="1" fill="#cfd8dc" stroke="none"/>`).join('')).join('')
+        + foe(54, 44, 0.3) + duoStroke('M46 36 L50 30 M60 52 L64 50', '#fffdf5', 1.8),
+    // 回馬槍（方陣）：長槍朝右擺著，卻是倒過來用槍尾的銅錐往左後方捅，左邊一隻小怪被捅中（星），上面一道白色回身弧箭頭
+    turnStab: duoStroke('M46 18 A16 16 0 0 0 16 16', '#eceff1', 2.6) + `<path d="M14 9 L16 17 L23 14" stroke="#eceff1" stroke-width="2.4"/>`
+        + `<g transform="rotate(14 32 38)"><path d="M16 38 L60 38" stroke-width="6.5"/><path d="M16 38 L60 38" stroke="${WOOD}" stroke-width="3.4"/>`
+        + `<path d="M60 34 L64 38 L60 42 Z" fill="${STEEL}" stroke-width="2"/><path d="M18 34.5 L12 34.5 L2 38 L12 41.5 L18 41.5 Z" fill="${BRASS}" stroke-width="2.2"/></g>`
+        + foe(10, 52, 0.36) + `<path d="${starPath(8, 40, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>`,
+    // 鉤鐮（方陣）：一支槍頭旁邊長出一把彎鉤的長槍，彎鉤勾住一隻往後倒的小怪的腳，小怪頭上轉著暈星
+    hookSpear: `<g transform="rotate(10 30 46)"><path d="M2 46 L44 46" stroke-width="6.5"/><path d="M2 46 L44 46" stroke="${WOOD}" stroke-width="3.4"/>`
+        + `<path d="M43 42 L58 46 L43 50 Z" fill="${STEEL}" stroke-width="2.2"/><path d="M42 44 Q50 32 40 28 Q45 36 39 43 Z" fill="${STEEL}" stroke-width="2.2"/><path d="M43 40 Q46 34 42 31" stroke="${EDGE_SHINE}" stroke-width="1.2"/></g>`
+        + `<g transform="rotate(-40 44 20)">${foe(44, 20, 0.4)}</g>`
+        + `<path d="${starPath(26, 8, 4.5, 1.8, 5)}" fill="#fff59d" stroke-width="1.4"/><path d="${starPath(38, 4, 4, 1.6, 5)}" fill="#fff59d" stroke-width="1.4"/><path d="${starPath(50, 8, 4.5, 1.8, 5)}" fill="#fff59d" stroke-width="1.4"/>`,
+    // 槍花（方陣）：一支長槍往右刺，槍尖抖出一朵白梅（五瓣、金蕊），梅花後扇出四道槍影，各刺中一隻小怪
+    spearFlower: foe(58, 10, 0.26) + foe(60, 30, 0.26) + foe(56, 50, 0.26)
+        + `<g opacity="0.5">${spear(20, 44, 54, 14, 12, 3.5)}${spear(20, 44, 54, 48, 12, 3.5)}</g>` + spear(2, 44, 52, 30, 14)
+        + [0, 1, 2, 3, 4].map(i => { const a = i * Math.PI * 2 / 5 - Math.PI / 2; return `<circle cx="${(30 + Math.cos(a) * 6).toFixed(1)}" cy="${(36 + Math.sin(a) * 6).toFixed(1)}" r="5" fill="#fffdf5" stroke-width="1.8"/>`; }).join('')
+        + `<circle cx="30" cy="36" r="4.4" fill="#fffdf5" stroke="none"/><circle cx="30" cy="36" r="2.4" fill="#ffd54f" stroke-width="1.2"/>`,
+    // 磨槍（方陣）：一塊灰色磨刀石，槍頭斜架在上面磨，磨的地方迸出火星，磨好的槍尖亮起一顆金色四角星
+    whetSpear: `<path d="M4 46 L40 40 L46 50 L10 58 Z" fill="#90a4ae" stroke-width="2.8"/><path d="M8 47 L38 42" stroke="#cfd8dc" stroke-width="2"/>`
+        + spear(2, 22, 52, 40, 18, 5)
+        + [[30, 30], [24, 26], [36, 24]].map(([x, y]) => `<path d="M34 38 L${x} ${y}" stroke="#ffd54f" stroke-width="1.8"/>`).join('')
+        + `<path d="M54 26 Q55 34 62 35 Q55 36 54 44 Q53 36 46 35 Q53 34 54 26 Z" fill="#fff59d" stroke-width="1.8"/>`,
+    // 隨刺（方陣）：左邊一把大劍往下砍，右邊一支長槍跟著往同一隻小怪刺，兩者之間一道金色的「跟上」弧
+    followStab: `<g transform="rotate(35 18 22)"><rect x="14" y="2" width="8" height="30" rx="1.5" fill="${STEEL}" stroke-width="2.6"/><path d="M18 5 L18 28" stroke="${EDGE_SHINE}" stroke-width="1.4"/><rect x="8" y="31" width="20" height="5" rx="1.5" fill="${BRASS}" stroke-width="2.2"/><rect x="15.5" y="36" width="5" height="9" fill="${WOOD}" stroke-width="2"/></g>`
+        + foe(40, 40, 0.42) + spear(64, 62, 46, 46, 13, 4)
+        + duoStroke('M20 44 Q30 60 54 60', '#ffd54f', 2.4) + `<path d="${starPath(44, 30, 6, 2.2, 5)}" fill="#fff59d" stroke-width="1.6"/>`,
+    // 英靈（稀有，方陣）：一個淡青色、半透明的長槍兵身影（頭盔、身體、往下漸淡），手持發光的長槍往右刺，身邊飄著光點
+    heroicSpirit: `<path d="M17 32 Q16 20 28 18 Q40 20 39 32 L38 46 Q36 52 33 48 Q30 56 27 49 Q24 56 21 48 Q18 52 17 46 Z" fill="#b3e5fc" fill-opacity="0.8" stroke-width="2.6"/>`
+        + `<path d="M17 25 Q28 8 39 25 Z" fill="#e1f5fe" stroke-width="2.4"/><path d="M15 26 L41 26" stroke-width="4"/><path d="M15 26 L41 26" stroke="#e1f5fe" stroke-width="1.8"/>`
+        + `<path d="M18 14 Q28 0 40 10 Q32 8 28 14" fill="#e1f5fe" stroke-width="2.2"/>`
+        + `<path d="M24 29 L24 36 M32 29 L32 36" stroke="#01579b" stroke-width="2.6"/>`
+        + spear(8, 46, 62, 32, 14, 4, '#e1f5fe')
+        + [[8, 16], [48, 14], [46, 56], [12, 60]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#e1f5fe" stroke-width="1.2"/>`).join(''),
+    // 鐵索（稀有，方陣）：左右兩支豎著的長槍之間拉著一串下垂的鐵環，鐵索中間勒住一隻小怪（星）
+    ironChain: spear(8, 60, 8, 4, 12, 4) + spear(56, 60, 56, 4, 12, 4)
+        + [0, 1, 2, 3, 4, 5, 6].map(i => { const t = (i + 0.5) / 7, x = 8 + 48 * t, y = 28 + Math.sin(t * Math.PI) * 10; return i % 2 ? `<path d="M${(x - 4).toFixed(1)} ${y.toFixed(1)} L${(x + 4).toFixed(1)} ${y.toFixed(1)}" stroke-width="5"/><path d="M${(x - 4).toFixed(1)} ${y.toFixed(1)} L${(x + 4).toFixed(1)} ${y.toFixed(1)}" stroke="#78909c" stroke-width="2.4"/>` : `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="4.6" ry="3" fill="none" stroke="#b0bec5" stroke-width="2.4"/>`; }).join('')
+        + foe(32, 50, 0.32) + `<path d="${starPath(32, 30, 5, 2, 5)}" fill="#fff59d" stroke-width="1.5"/>`,
     spearFlurry: foe(52, 16, 0.48)
         + `<g opacity="0.45">${spear(10, 62, 46, 30, 14)}${spear(0, 52, 38, 20, 14)}</g>`
         + spear(2, 60, 46, 22, 15)
