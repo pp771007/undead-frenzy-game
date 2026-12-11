@@ -1024,6 +1024,8 @@ console.log('wave\tdur\tminHp\tdmg\tpeakMon\tsummons\tlost\tevent');
 for (const w of out.waves) console.log([w.wave, w.dur, w.minHp.toFixed(2), w.dmg.toFixed(2), w.peak, w.summons, w.lost.toFixed(2), w.ev || '', `xp=${w.xp} lv=${w.lv} left=${w.left} out=${w.out}`, ...(w.wave % out.bossEvery === 0 ? [`inRange=${Math.round((w.bossNear || 0) / Math.max(1e-6, w.bossT || 0) * 100)}%`, `cards=${w.cards}`, `bt=${(w.bossT || 0).toFixed(1)}`, `bhp=${(w.bossHp ?? 1).toFixed(2)}`] : [])].join('\t'));
 // 遊戲自己記的對局紀錄（玩家在設定畫面複製出來的就是這一份）：拿來跟真人的局逐欄對照
 console.log('RUNLOG');
+// 倒下後遊戲先演倒地（hero-down.js），演完才出結算、寫對局紀錄；機器人看到 gameOver 就不再推時間，這裡把演出推完再讀
+await page.evaluate((dt) => { for (let i = 0; i < 600 && heroDownActive(); i++) updateGame(dt); }, SIM_DT);
 console.log(await page.evaluate(() => formatRunLog(gameState.gameOver ? loadRunLogs().slice(-1)[0] : finishRunLog('quit'))));
 if (VIDEO) {
     const raw = await page.video().path();
