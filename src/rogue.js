@@ -23,7 +23,7 @@ import { SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, traceBlob } from './projectil
 import { addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
 import { OPTIONAL_ART, getMoveVector, getProjectileFromPool } from './classes.js';
-import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolCardStacks, schoolLearned, secText, timesText } from './blessings.js';
+import { BLESSINGS, DUO_SCHOOL, SCHOOLS, bl, blessVal, pct, schoolCardStacks, schoolLearned, secText, stepUp, timesText } from './blessings.js';
 // 飲刃的卡面寫成「每割倒 BLADE_DRINK_TEXT_KILLS 隻回幾 %」：每隻回 0.3% 是小數，卡面不寫小數
 const BLADE_DRINK_TEXT_KILLS = 10;
 import { classMeta, heroStrike, stats } from './meta.js';
@@ -235,6 +235,27 @@ function flingCount() { return CHAIN_FLING.count + CHAIN_FLING.countPer * Math.m
 const CENTI = { every: 8, retry: 1, minPts: 12, speed: 380, r: 24, mult: 8, segs: 14, gap: 10, w: 22, h: 18 };
 // 毒影（劇毒）：一道毒綠的影子晚 delay 秒走你走過的路，一樣留下毒跡（只有你自己的毒跡算畫地為牢的圈）。
 // 影子踩的是你 delay 秒前留的毒跡，所以牠留的那段天生深一層：直直跑開也踩得出第二層
+// ---- 劇毒補到 14 種 ----
+// 毒軟：中毒的怪打你時，牠身上每 per 層毒讓這一下輕 steps（連乘：層數再多也打不到零，主角不會無敵）。
+// 30 層、6 張時剩 0.92^10 ≈ 四成：首領疊滿毒照樣要躲
+const VENOM_WEAK = { per: 3, steps: [0.03, 0.04, 0.05, 0.06, 0.07, 0.08] };
+// 毒彈：飛刀打中中毒的怪，彈去 reach 內最近的另一隻中毒的怪，一共彈 steps 下；每下打出那隻身上毒層 sec 秒份的毒傷
+const VENOM_RICOCHET = { steps: [1, 2, 3, 4, 5, 6], reach: 170, sec: 1.5, speed: 460 };
+// 毒步：踩在自己的毒跡上時走得快 steps（繞圈的時候跑得比追你的怪快，圈繞得更圓）
+const VENOM_STRIDE = { steps: [0.06, 0.09, 0.12, 0.15, 0.18, 0.21], near: 6 };
+// 毒息：每 every 秒往你走的方向（站著就是面向）噴一口毒霧，扇形 range、半角 half 裡的怪疊 steps 層
+const VENOM_BREATH = { every: 2, steps: [2, 3, 4, 5, 6, 7], range: 130, half: 0.55, time: 0.5 };
+// 毒瓶：每 every 秒朝刺殺目標丟一瓶毒（飛 flight 秒），碎在牠身上，radius 內的怪疊 steps 層；目標不在 reach 內就不丟
+const VENOM_FLASK = { every: 3, steps: [2, 3, 4, 5, 6, 7], radius: 70, reach: 420, flight: 0.5, arc: 60 };
+// 毒蛻：脫身時，被殘影騙走的怪（頭上冒問號的那些）都沾上毒皮，各疊 steps 層。
+// 不做成「砍殘影的怪才中毒」：殘影只留 slip 秒，被騙的怪大多還沒走到就恢復了（量到 60 秒騙走 94 隻、真的砍到殘影的 0 隻）
+const VENOM_MOLT = { steps: [3, 4, 5, 6, 7, 8] };
+// 毒涎：毒疊到 at 層的怪邊走邊滴毒，每走 gap 滴一灘（跟一層毒跡一樣），留 steps 秒
+const VENOM_DROOL = { at: 5, gap: 22, steps: [1, 1.5, 2, 2.5, 3, 3.5], r: 12 };
+// 毒鏢（稀有）：飛刀飛過的路留下一道一層的毒跡（每 gap 一點，留 TRAIL.life 秒）
+const KNIFE_TRAIL = { gap: 14 };
+// 蠱母（稀有）：刺殺目標身上有毒時，牠變成蠱母：每 every 秒把 stacks 層毒傳給 radius 內每一隻怪
+const VENOM_GU = { every: 0.5, stacks: 1, radius: 110, worms: 6 };
 const SHADE = { delay: 1.5, tint: '#1B5E20', strength: 0.55, alpha: 0.85, glow: '#76FF03', glowAlpha: 0.35, near: 30 };
 // 反刃（刀舞）：旋風裡的怪咬你一口（被刀幕格開的也算），旋風回砍牠一刀：旋風一刀的 mult 倍，吃牠身上的刀痕。
 // 被圍得越緊回砍越多（刀舞就是鑽進怪群的那一派）；首領咬你一樣回砍
@@ -261,6 +282,8 @@ Object.assign(BLESSINGS, {
     corrode: { school: 'venomschool', name: '腐蝕', rare: true, max: 1, achvIcon: 'rogue_res_venomschool', desc: () => `站在毒跡上的怪被腐蝕：受到你的傷害多 ${pct(CORRODE_TAKEN - 1)}` },
     bladeTempest: { school: 'bladedance', name: '刀暴', rare: true, max: 1, achvIcon: 'rogue_res_bladedance', desc: () => `身邊同時有 ${BLADE_STORM.at} 隻以上的怪時，旋風變成金色刀暴：傷害${timesText(BLADE_STORM.mult)}` },
     pearRain: { school: 'sleevebow', name: '暴雨梨花', rare: true, max: 1, achvIcon: 'rogue_res_sleevebow', desc: () => '袖箭裝滿時邁步，扇形齊射之外再往四面八方射一整圈，支數是扇形的四分之三' },
+    knifeTrail: { school: 'venomschool', name: '毒鏢', rare: true, max: 1, desc: () => '飛刀飛過的地方也留下一道毒跡' },
+    venomGu: { school: 'venomschool', name: '蠱母', rare: true, max: 1, desc: () => '刺殺目標中毒時變成蠱母，不停把毒傳給身邊的怪' },
     returnSickle: { school: 'kusarigama', name: '迴旋鐮', rare: true, max: 1, achvIcon: 'rogue_res_kusarigama', desc: () => '被勾的怪倒下時，鐮刀不收回，直接甩向下一隻' },
     // ---- 劇毒：在怪群外圍繞圈（招式卡是毒跡） ----
     venomKnife: { school: 'venomschool', name: '淬毒', max: 6, per: 1, desc: b => bl('venomKnife') ? `飛刀多疊 ${b.per} 層` : `飛刀命中疊 ${b.per} 層毒`,
@@ -276,6 +299,20 @@ Object.assign(BLESSINGS, {
     // 毒泉：繞圈繞得越好（踩出最深那層）越常湧，一湧就是身邊一片同時疊毒，接著毒爆
     venomSpring: { school: 'venomschool', name: '毒泉', max: 6, per: VENOM_SPRING.radiusPer, desc: () => bl('venomSpring') ? '毒泉濺得更遠' : `踩出最深那層毒跡時湧出毒泉，身邊的怪疊 ${VENOM_SPRING.stacks} 層毒`,
         totalDesc: () => `踩出最深那層毒跡時湧出毒泉，身邊的怪疊 ${VENOM_SPRING.stacks} 層毒` },
+    venomWeak: { school: 'venomschool', name: '毒軟', max: 6, steps: VENOM_WEAK.steps, desc: () => bl('venomWeak') ? `每 ${VENOM_WEAK.per} 層再輕 ${pct(stepUp('venomWeak'))}` : `中毒的怪咬你時，牠身上每 ${VENOM_WEAK.per} 層毒讓這一下輕 ${pct(VENOM_WEAK.steps[0])}`,
+        totalDesc: () => `中毒的怪咬你時，牠身上每 ${VENOM_WEAK.per} 層毒讓這一下輕 ${pct(blessVal('venomWeak'))}` },
+    venomRicochet: { school: 'venomschool', name: '毒彈', max: 6, steps: VENOM_RICOCHET.steps, desc: () => bl('venomRicochet') ? `多彈 ${stepUp('venomRicochet')} 下` : '飛刀打中中毒的怪，彈去下一隻中毒的怪',
+        totalDesc: () => `飛刀打中中毒的怪，在中毒的怪之間彈 ${blessVal('venomRicochet')} 下` },
+    venomStride: { school: 'venomschool', name: '毒步', max: 6, steps: VENOM_STRIDE.steps, desc: () => bl('venomStride') ? `再快 ${pct(stepUp('venomStride'))}` : `踩在自己的毒跡上時，走得快 ${pct(VENOM_STRIDE.steps[0])}`,
+        totalDesc: () => `踩在自己的毒跡上時，走得快 ${pct(blessVal('venomStride'))}` },
+    venomBreath: { school: 'venomschool', name: '毒息', max: 6, steps: VENOM_BREATH.steps, desc: () => bl('venomBreath') ? `多疊 ${stepUp('venomBreath')} 層` : `每${secText(VENOM_BREATH.every)}，往你走的方向噴一口毒霧`,
+        totalDesc: () => `每${secText(VENOM_BREATH.every)}，往你走的方向噴一口毒霧，疊 ${blessVal('venomBreath')} 層` },
+    venomFlask: { school: 'venomschool', name: '毒瓶', max: 6, steps: VENOM_FLASK.steps, desc: () => bl('venomFlask') ? `多疊 ${stepUp('venomFlask')} 層` : `每${secText(VENOM_FLASK.every)}，朝刺殺目標丟一瓶毒`,
+        totalDesc: () => `每${secText(VENOM_FLASK.every)}，朝刺殺目標丟一瓶毒，濺到的疊 ${blessVal('venomFlask')} 層` },
+    venomMolt: { school: 'venomschool', name: '毒蛻', max: 6, steps: VENOM_MOLT.steps, desc: () => bl('venomMolt') ? `多疊 ${stepUp('venomMolt')} 層` : `脫身時，被殘影騙走的怪沾上毒皮，疊 ${VENOM_MOLT.steps[0]} 層毒`,
+        totalDesc: () => `脫身時，被殘影騙走的怪沾上毒皮，疊 ${blessVal('venomMolt')} 層毒` },
+    venomDrool: { school: 'venomschool', name: '毒涎', max: 6, steps: VENOM_DROOL.steps, desc: () => bl('venomDrool') ? `毒涎多留${secText(stepUp('venomDrool'))}` : `毒疊到 ${VENOM_DROOL.at} 層的怪邊走邊滴毒`,
+        totalDesc: () => `毒疊到 ${VENOM_DROOL.at} 層的怪邊走邊滴毒，留${secText(blessVal('venomDrool'))}` },
     stickyVenom: { school: 'venomschool', name: '黏毒', max: 6, per: STICKY.per, desc: b => bl('stickyVenom') ? `中毒的怪再慢 ${pct(b.per)}` : `中毒的怪腳被毒液黏住，變慢 ${pct(b.per)}`,
         totalDesc: () => `中毒的怪變慢 ${pct(blessVal('stickyVenom'))}` },
     // ---- 刀舞：鑽進怪群（招式卡是刀舞） ----
@@ -383,7 +420,8 @@ CLASSES.rogue = {
     schoolGain: school => school === 'sleevebow' && schoolLearned(school) ? { name: '袖箭', measure: '支', now: sleeveCap(), next: sleeveCap() + 1 } : null,
     update: (dt) => rogueUpdate(dt),
     reset: () => { gameState.rogue = newRogueState(); },
-    heroSpeedMult: () => slipping() ? 1 + ROGUE.slipSpeed : 1,
+    heroSpeedMult: () => (slipping() ? 1 + ROGUE.slipSpeed : 1) * (rogueState().onOwnTrail ? 1 + blessVal('venomStride') : 1),
+    heroDamageTakenMult: (src) => venomWeakMult(src),
     drawHeroUnder: (ctx, p) => drawRogueHeroUnder(ctx, p),
     // 袖箭被打中掉一支（看得到一支袖箭從手腕掉到地上）
     onHeroHurt: (lostFrac, source) => { riposte(source); retortDarts(source); flingChain(source); dropDart(); },
@@ -394,7 +432,7 @@ CLASSES.rogue = {
     blockHeroHit: (p, src) => bladeParry(p, src),
     drawHero: (ctx, p) => drawRogueHud(ctx, p),
     drawGround: (ctx) => drawRogueGround(ctx),
-    drawWorld: (ctx) => drawRogueWorld(ctx),
+    drawWorld: (ctx) => { drawRogueWorld(ctx); drawVenomExtras(ctx); },
     drawScreen: (ctx) => drawTargetPointers(ctx),
     achv: {
         win: '山中之王', speed: ['無聲', '暗流', '一瞬'],
@@ -423,6 +461,7 @@ function newRogueState() {
         loaded: 0, loadT: 0, stillT: 0, wasStill: false, dropped: [],
         hooks: [], hookTick: 0, sickles: [], tripped: [], snakeT: 0, snakes: [],
         springCd: 0, dropT: BLADE_DROP.every, barbed: [],
+        knifeTrail: [], drool: [], onOwnTrail: false, breathT: VENOM_BREATH.every, breathAng: 0, flaskT: VENOM_FLASK.every, flasks: [], guT: 0,
         shadeTrail: [], shadeHist: [], shadeAt: null, shadeFace: 1, shadeDist: 0, centiT: CENTI.every, centis: [], wheelSpin: 0, boxes: [], nets: [], netT: 0 };
 }
 export function rogueState() { return gameState.rogue || (gameState.rogue = newRogueState()); }
@@ -452,6 +491,7 @@ function slipAway(dur) {
     const img = { isAlive: true, pos: { x: p.pos.x, y: p.pos.y }, life: dur, max: dur, face: p.facingDirection, takeDamage() {}, radius: p.radius };
     r.afterimages.push(img);
     loseChasers(dur, img);
+    if (bl('venomMolt')) venomMolt(img);
     r.ambush = true;
     spawnParticles(p.pos.x, p.pos.y, '#7E57C2', 22, 110, 0.6, 4);
     spawnParticles(p.pos.x, p.pos.y, '#B0BEC5', 10, 60, 0.8, 5);
@@ -486,6 +526,7 @@ function rogueUpdate(dt) {
     if (r.pools.length) { for (const o of r.pools) o.t -= dt; r.pools = r.pools.filter(o => o.t > 0); }
     if (schoolLearned('venomschool')) updateTrail(p);
     else { r.trail.length = 0; r.shadeTrail.length = 0; r.shadeAt = null; }
+    updateVenomExtras(dt, r, p);
     updateBlade(dt, p);
     updateSleeve(dt, p);
     updateHooks(dt, p);
@@ -592,6 +633,7 @@ function rogueKnives(p, dt) {
         const side = lap ? (lap % 2 ? 1 : -1) * Math.ceil(lap / 2) * KNIFE_SPREAD : 0, ang = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x);
         pr.init(p.pos.x - Math.sin(ang) * side, p.pos.y - 6 + Math.cos(ang) * side, t, ROGUE_KNIFE, dmg, knifeOwner, 0, false);
         gameState.projectiles.push(pr);
+        if (bl('knifeTrail')) knifeTrailLine(r, p.pos, t.pos);
     }
     Sfx.play('mageBolt');
 }
@@ -605,6 +647,7 @@ function knifeHit(m) {
         spawnFloatText(x, y - 20, '處決', '#FFE57F', 12, 0.8);
     }
     if (!m.isAlive) return;
+    if (bl('venomRicochet') && m.poisonStacks > 0) ricochet(m, blessVal('venomRicochet'));
     const stacks = bl('venomKnife');
     if (stacks > 0) {
         addPoison(m, stacks);
@@ -736,6 +779,248 @@ function spawnVenomPool(pos) {
     if (near) { near.t = Math.max(near.t, life); near.life = Math.max(near.life, near.t); return; }
     pools.push({ x: pos.x, y: pos.y, t: life, life, seed: Math.random() * 10 });
 }
+// ---------- 劇毒補的卡（規則在 VENOM_WEAK 那一段） ----------
+function venomWeakMult(src) {
+    if (!bl('venomWeak') || !src || !(src.poisonStacks >= VENOM_WEAK.per) || !src.isAlive) return 1;
+    const mult = (1 - blessVal('venomWeak')) ** Math.floor(src.poisonStacks / VENOM_WEAK.per);
+    if (inView(src.pos)) gameState.visualEffects.push(new WiltEffect(src));
+    return mult;
+}
+function ricochet(from, left) {
+    let best = null, bd = VENOM_RICOCHET.reach ** 2;
+    monsterGrid.forEachInRadius(from.pos, VENOM_RICOCHET.reach, o => {
+        if (o === from || !o.isAlive || !(o.poisonStacks > 0) || o.stealthed) return;
+        const d = distanceSq(o.pos, from.pos);
+        if (d < bd) { bd = d; best = o; }
+    });
+    if (!best) return;
+   
+    const a = Math.atan2(best.pos.y - from.pos.y, best.pos.x - from.pos.x);
+    flyBlade(from.pos.x, from.pos.y - 6, a, VENOM_RICOCHET.speed, Math.sqrt(bd) + 30, 0, 1, 'venomKnife', ricochetHit, { only: best, bounces: left - 1 });
+}
+function ricochetHit(m, k) {
+    m.takeDamage(poisonDps() * m.poisonStacks * VENOM_RICOCHET.sec * hitMult(m));
+    spawnParticles(m.pos.x, m.pos.y - 4, POISON_GREEN, POISON_HIT_SPARKS, 60, 0.3, 2);
+    if (k.bounces > 0) ricochet(m, k.bounces);
+}
+function knifeTrailLine(r, a, b) {
+    const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.floor(d / KNIFE_TRAIL.gap));
+    for (let i = 1; i <= n; i++) r.knifeTrail.push({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n + 10, t: worldTime, lv: 1 });
+}
+function venomMolt(img) {
+    const n = blessVal('venomMolt');
+    for (const l of rogueState().lost) {
+        if (l.m.tauntBy !== img || !l.m.isAlive) continue;
+        addPoison(l.m, n);
+        if (inView(l.m.pos)) gameState.visualEffects.push(new VenomArcEffect(img.pos, l.m.pos));
+    }
+}
+function updateVenomExtras(dt, r, p) {
+    const fighting = !gameState.betweenWaves && p.isAlive;
+    // 毒鏢、毒涎的毒跡：過期就收掉
+    while (r.knifeTrail.length && worldTime - r.knifeTrail[0].t > trailLife()) r.knifeTrail.shift();
+    if (r.drool.length) r.drool = r.drool.filter(q => q.until > worldTime);
+    // 毒步：腳下有自己的毒跡（剛留下的不算，要繞回來踩的那種）
+    r.onOwnTrail = false;
+    if (bl('venomStride')) for (const q of r.trail) {
+        if (worldTime - q.t < TRAIL.relay) continue;
+        const rr = trailHalf(q.lv) + VENOM_STRIDE.near;
+        if (Math.abs(q.x - p.pos.x) < rr && Math.abs(q.y - p.pos.y - 10) < rr && distanceSq(q, { x: p.pos.x, y: p.pos.y + 10 }) < rr * rr) { r.onOwnTrail = true; break; }
+    }
+    if (r.onOwnTrail && inView(p.pos) && Math.random() < dt * 14) spawnParticles(p.pos.x + randomInRange(-8, 8), p.pos.y + p.imageHeight * 0.4, POISON_GREEN, 1, 40, 0.35, 2);
+    // 毒息：往走的方向噴
+    const mv = getMoveVector();
+    if (mv && (mv.x || mv.y)) r.breathAng = Math.atan2(mv.y, mv.x);
+    else if (!r.breathMoved) r.breathAng = p.facingDirection < 0 ? Math.PI : 0;
+    if (mv && (mv.x || mv.y)) r.breathMoved = true;
+    if (bl('venomBreath') && fighting && (r.breathT -= dt) <= 0) {
+        r.breathT = VENOM_BREATH.every;
+        const B = VENOM_BREATH, n = blessVal('venomBreath'), a0 = r.breathAng;
+        monsterGrid.forEachInRadius(p.pos, B.range, m => {
+            if (!m.isAlive) return;
+            let da = Math.atan2(m.pos.y - p.pos.y, m.pos.x - p.pos.x) - a0;
+            while (da > Math.PI) da -= Math.PI * 2;
+            while (da < -Math.PI) da += Math.PI * 2;
+            if (Math.abs(da) <= B.half || distanceSq(m.pos, p.pos) < (m.radius + 16) ** 2) addPoison(m, n);
+        });
+        gameState.visualEffects.push(new BreathEffect(p, a0));
+    }
+    // 毒瓶：丟向刺殺目標
+    const t = r.targets[0];
+    if (bl('venomFlask') && fighting && (r.flaskT -= dt) <= 0 && t && t.isAlive && distanceSq(t.pos, p.pos) <= VENOM_FLASK.reach ** 2) {
+        r.flaskT = VENOM_FLASK.every;
+        r.flasks.push({ t: 0, x0: p.pos.x, y0: p.pos.y - 14, m: t, x: t.pos.x, y: t.pos.y, n: blessVal('venomFlask') });
+    }
+    for (let i = r.flasks.length - 1; i >= 0; i--) {
+        const f = r.flasks[i];
+        f.t += dt;
+        if (f.m.isAlive) { f.x = f.m.pos.x; f.y = f.m.pos.y; }
+        if (f.t < VENOM_FLASK.flight) continue;
+        r.flasks.splice(i, 1);
+        monsterGrid.forEachTouching(f, VENOM_FLASK.radius, m => { if (m.isAlive && distanceSq(m.pos, f) <= (VENOM_FLASK.radius + m.radius) ** 2) addPoison(m, f.n); });
+        if (inView(f)) gameState.visualEffects.push(new FlaskSplashEffect(f));
+    }
+    // 毒涎：毒深的怪走一段滴一灘
+    if (bl('venomDrool') && fighting) {
+        const life = blessVal('venomDrool'), G = VENOM_DROOL.gap;
+        for (const m of r.poisoned) {
+            if (!m.isAlive || m.poisonStacks < VENOM_DROOL.at) continue;
+            if (!m.droolAt) { m.droolAt = { x: m.pos.x, y: m.pos.y }; continue; }
+            if (Math.abs(m.pos.x - m.droolAt.x) + Math.abs(m.pos.y - m.droolAt.y) < G) continue;
+            m.droolAt.x = m.pos.x; m.droolAt.y = m.pos.y;
+            r.drool.push({ x: m.pos.x, y: m.pos.y + (m.imageHeight || 30) * 0.35, until: worldTime + life, life, seed: Math.random() * 6 });
+        }
+    }
+    // 蠱母：中毒的刺殺目標一直把毒傳出去
+    if (bl('venomGu') && fighting && t && t.isAlive && t.poisonStacks > 0 && (r.guT -= dt) <= 0) {
+        r.guT = VENOM_GU.every;
+        monsterGrid.forEachInRadius(t.pos, VENOM_GU.radius, m => {
+            if (m === t || !m.isAlive || distanceSq(m.pos, t.pos) > VENOM_GU.radius ** 2) return;
+            addPoison(m, VENOM_GU.stacks);
+            if (inView(m.pos) && Math.random() < 0.25) gameState.visualEffects.push(new GuWormEffect(t.pos, m.pos));
+        });
+    }
+}
+// 毒軟：咬你的那隻嘴邊冒一團軟趴趴往下垂的綠泡，頭上一道往下彎的弧（洩了氣）
+class WiltEffect extends TimedEffect {
+    constructor(m) { super({ x: m.pos.x, y: m.pos.y - (m.imageHeight || 30) * 0.45 }, 0.5); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, w] of [[POISON_BUBBLE_EDGE, 4], [POISON_BUBBLE, 2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y + k * 6, 9, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+        ctx.fillStyle = POISON_BUBBLE; ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 1.2;
+        for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(x - 6 + i * 6, y + 4 + k * 10 + i * 2, 2.4, 3.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 毒息：一片往前推開的綠色毒霧（一團團霧球從嘴邊往扇形外緣推出去、變大、淡掉）
+class BreathEffect extends TimedEffect {
+    constructor(p, a) { super({ x: p.pos.x, y: p.pos.y - 14 }, VENOM_BREATH.time); this.a = a; this.p = p; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, B = VENOM_BREATH, x = this.p.pos.x, y = this.p.pos.y - 14, R = B.range * (0.35 + 0.65 * Math.sqrt(k));
+        ctx.save();
+        ctx.globalAlpha = 0.35 * (1 - k);
+        ctx.fillStyle = '#558B2F';
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, this.a - B.half, this.a + B.half); ctx.closePath(); ctx.fill();
+        const glow = getGlowSprite(POISON_GREEN);
+        for (let i = 0; i < 9; i++) {
+            const da = (i % 3 - 1) * B.half * 0.7, d = R * (0.45 + 0.18 * Math.floor(i / 3)), s = 18 + 14 * k + (i % 2) * 6;
+            ctx.globalAlpha = 0.7 * (1 - k);
+            ctx.drawImage(glow, x + Math.cos(this.a + da) * d - s / 2, y + Math.sin(this.a + da) * d - s / 2, s, s);
+        }
+        ctx.restore();
+    }
+}
+// 毒瓶碎開：玻璃碎片往外噴、一圈綠毒液濺開、地上一灘
+class FlaskSplashEffect extends TimedEffect {
+    constructor(f) { super({ x: f.x, y: f.y }, 0.45); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = VENOM_FLASK.radius * (0.4 + 0.6 * Math.sqrt(k));
+        ctx.save();
+        ctx.globalAlpha = 0.55 * (1 - k); ctx.fillStyle = POOL_FILL;
+        ctx.beginPath(); ctx.ellipse(x, y + 6, R, R * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = POISON_GREEN; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(x, y + 6, R, R * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#B2EBF2'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+        for (let i = 0; i < 6; i++) {
+            const a = i / 6 * Math.PI * 2 + 0.3, d = 8 + k * 30, sx = x + Math.cos(a) * d, sy = y - 10 + Math.sin(a) * d * 0.6 - Math.sin(k * Math.PI) * 14;
+            ctx.beginPath(); ctx.moveTo(sx, sy - 3); ctx.lineTo(sx + 3, sy + 2); ctx.lineTo(sx - 2, sy + 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 蠱母：一條綠色的小蠱蟲從目標身上爬出去，一拱一拱爬到旁邊那隻身上
+class GuWormEffect extends TimedEffect {
+    constructor(a, b) { super({ x: a.x, y: a.y }, 0.5); this.b = { x: b.x, y: b.y }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, b = this.b, hx = x + (b.x - x) * k, hy = y + (b.y - y) * k - 6;
+        const a = Math.atan2(b.y - y, b.x - x), base = ctx.getTransform();
+        drawImageAt(ctx, base, guWormSpr(), hx, hy + Math.sin(k * 18) * 1.5, a, 1, -10, -5, 20, 10);
+        ctx.setTransform(base);
+    }
+}
+// 蠱蟲：一條一節一節的綠色肥蟲（深綠描邊、亮綠的背、兩顆小黑眼、一對小鉗）
+const guWormSpr = spriteOnce(20 * 3, 10 * 3, g => {
+    g.scale(3, 3); g.translate(10, 5);
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#7CB342' : '#9CCC65'; g.beginPath(); g.ellipse(-6 + i * 3.4, 0, 2.6 + i * 0.2, 2.8, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#C5E1A5'; g.beginPath(); g.ellipse(6.4, 0, 3, 3, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#1B1B1B'; g.beginPath(); g.arc(7.4, -1.2, 0.6, 0, Math.PI * 2); g.arc(7.4, 1.2, 0.6, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#33691E'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(9, -1); g.lineTo(10, -2); g.moveTo(9, 1); g.lineTo(10, 2); g.stroke();
+});
+// 毒瓶：圓肚玻璃瓶（淡青玻璃、裡面半瓶亮綠毒液、白色反光）、細瓶頸、褐色軟木塞
+const flaskSpr = spriteOnce(18 * 3, 22 * 3, g => {
+    g.scale(3, 3); g.translate(9, 13);
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.fillStyle = 'rgba(178, 235, 242, 0.9)'; g.beginPath(); g.arc(0, 2, 7, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#76FF03'; g.beginPath(); g.arc(0, 2, 6.2, 0.1, Math.PI - 0.1); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(178, 235, 242, 0.9)'; g.beginPath(); g.rect(-2.2, -9, 4.4, 5.4); g.fill(); g.stroke();
+    g.fillStyle = '#8D6E63'; g.beginPath(); g.rect(-2.6, -12, 5.2, 3.4); g.fill(); g.stroke();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 1; g.beginPath(); g.arc(0, 2, 4.6, Math.PI * 1.1, Math.PI * 1.45); g.stroke();
+});
+// 毒涎：一小灘不規則的亮綠黏液（深綠描邊、一點反光），同時會有很多灘：畫成貼圖
+const droolSpr = spriteOnce(26 * 2, 14 * 2, g => {
+    g.scale(2, 2); g.translate(13, 7);
+    g.fillStyle = 'rgba(100, 221, 23, 0.75)'; g.strokeStyle = 'rgba(27, 94, 32, 0.9)'; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(0, 0, 11, 5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(-8, 2.5, 3, 2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(204, 255, 144, 0.9)'; g.beginPath(); g.ellipse(-3, -1.5, 3.5, 1.3, 0, 0, Math.PI * 2); g.fill();
+});
+// 毒彈的飛刀：刀身是淬了毒的亮綠色，滴著毒
+SHAPE_SPRITES.venomKnife = {
+    len: 22, wid: 8, spin: 4, streak: 12,
+    draw(g) {
+        SHAPE_SPRITES.knife.draw(g);
+        g.fillStyle = '#76FF03'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(-0.8, -2.4); g.lineTo(8, -2.4); g.lineTo(11, 0); g.lineTo(8, 2.4); g.lineTo(-0.8, 2.4); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#CCFF90'; g.beginPath(); g.arc(4, 3.6, 1.2, 0, Math.PI * 2); g.fill();
+    },
+};
+function drawVenomExtras(ctx) {
+    const r = rogueState(), p = gameState.player;
+    // 毒瓶：拋物線飛過去，邊飛邊轉
+    if (r.flasks.length) {
+        const base = ctx.getTransform();
+        for (const f of r.flasks) {
+            const k = Math.min(1, f.t / VENOM_FLASK.flight), x = f.x0 + (f.x - f.x0) * k, y = f.y0 + (f.y - 10 - f.y0) * k - Math.sin(k * Math.PI) * VENOM_FLASK.arc;
+            drawImageAt(ctx, base, flaskSpr(), x, y, k * 9, 1, -9, -13, 18, 22);
+        }
+        ctx.setTransform(base);
+    }
+    // 蠱母：目標腳下一圈綠色的蠱蟲繞著爬
+    const t = r.targets[0];
+    if (bl('venomGu') && t && t.isAlive && t.poisonStacks > 0 && inView(t.pos)) {
+        const base = ctx.getTransform(), R = Math.max(18, t.imageWidth * 0.5);
+        for (let i = 0; i < VENOM_GU.worms; i++) {
+            const a = worldTime * 1.6 + i * Math.PI * 2 / VENOM_GU.worms;
+            drawImageAt(ctx, base, guWormSpr(), t.pos.x + Math.cos(a) * R, t.pos.y + Math.sin(a) * R * 0.5 + 6, a + Math.PI / 2, 1, -10, -5, 20, 10);
+        }
+        ctx.setTransform(base);
+    }
+    // 毒蛻：殘影身上一層剝落的綠色毒皮
+    if (bl('venomMolt') && p) for (const a of r.afterimages) {
+        if (!inView(a.pos)) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.8 * Math.min(1, a.life / AFTERIMAGE_FADE);
+        ctx.strokeStyle = POISON_GREEN; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.ellipse(a.pos.x, a.pos.y, p.imageWidth * 0.42, p.imageHeight * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = POISON_BUBBLE; ctx.strokeStyle = POISON_BUBBLE_EDGE; ctx.lineWidth = 1;
+        for (let i = 0; i < 4; i++) { const ph = (worldTime * 1.2 + i / 4) % 1; ctx.beginPath(); ctx.ellipse(a.pos.x - 10 + i * 7, a.pos.y + ph * 18, 2, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+function drawVenomGround(ctx) {
+    const r = rogueState();
+    if (r.knifeTrail.length) drawTrailPts(ctx, r.knifeTrail);
+    for (const q of r.drool) {
+        if (!inView(q)) continue;
+        ctx.globalAlpha = Math.min(1, (q.until - worldTime) / 0.4);
+        ctx.drawImage(droolSpr(), q.x - 13, q.y - 7, 26, 14);
+    }
+    ctx.globalAlpha = 1;
+}
 // 毒爆：疊到門檻的那隻鼓起來炸開
 function toxicBurst(m) {
     if (!m.isAlive) return;
@@ -794,13 +1079,17 @@ function walkShade(r, p) {
 const trailHits = new Map();
 function trailPoisonTick() {
     const r = rogueState();
-    if (!r.trail.length && !r.shadeTrail.length && !r.pools.length) return;
+    if (!r.trail.length && !r.shadeTrail.length && !r.pools.length && !r.knifeTrail.length && !r.drool.length) return;
     trailHits.clear();
+    for (const q of r.drool) {
+        const R = VENOM_DROOL.r;
+        monsterGrid.forEachTouching(q, R, m => { if (m.isAlive && !trailHits.get(m) && distanceSq(m.pos, q) <= (R + m.radius) ** 2) trailHits.set(m, 1); });
+    }
     for (const o of r.pools) {
         const R = poolRadius(o), edge = poolEdge(o);
         monsterGrid.forEachTouching(o, R, m => { if (m.isAlive && !trailHits.get(m) && touchesBlob(o, R, edge, m)) trailHits.set(m, 1); });
     }
-    for (const T of [r.trail, r.shadeTrail]) for (let i = 0; i < T.length; i += 2) {
+    for (const T of [r.trail, r.shadeTrail, r.knifeTrail]) for (let i = 0; i < T.length; i += 2) {
         const pt = T[i], half = trailHalf(pt.lv);
         monsterGrid.forEachTouching(pt, half, m => {
             if (!m.isAlive) return;
@@ -2009,6 +2298,7 @@ function drawWhirlGround(ctx, p, r) {
 function drawRogueGround(ctx) {
     const r = rogueState(), p = gameState.player;
     drawTrail(ctx);
+    drawVenomGround(ctx);
     drawVenomPools(ctx);
     if (r.boxes.length) drawBoxes(ctx, r);
     if (p && r.shadeAt) drawShade(ctx, p, r);
