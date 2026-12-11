@@ -336,7 +336,7 @@ await page.evaluate(() => {
                     const monkFav = runClass() === 'monk' ? (B.focus || MONK_SCHOOLS.reduce((a, s) => schoolPoints(s) > schoolPoints(a) ? s : a)) : null;
                     const monkMain = monkFav && schoolLearned(monkFav) ? monkFav : null;
                     const monkTank = monkMain === 'hardstyle' && schoolPoints('hardstyle') >= BOT_HARD_TANK;
-                    const qiHold = monkMain === 'qigong' && bl('qiBreath') > 0;
+                    const qiHold = monkMain === 'qigong';
                     const melee = (BOT_MELEE[runClass()] && (runClass() !== 'monk' || monkTank || qiHold)) || rogueMain === 'bladedance';
                     // 邊退邊繞：挑一個方向，離近戰怪遠、順路有經驗球（ORB_R 內的球把方向往那邊拉，最近的怪越遠越敢去撿，SAFE_NEAR～SAFE_FAR 之間線性），
                     // 再偏好沿著上一次的方向，才會繞成弧線而不是左右抖。首領的危險度算 BOSS_W 倍。near 是 KITE_R 內的近戰怪 { m, d, w }
