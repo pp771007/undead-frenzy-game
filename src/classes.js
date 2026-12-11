@@ -8,7 +8,7 @@ import { emptyRunLog } from './runlog.js';
 import { showMessage } from './hud.js';
 import { useNova } from './skills.js';
 import { EyeMonster, SkeletonWarrior, Wraith, mageVolleyCount } from './units.js';
-import { Projectile, clearNecroEffects, drawEyeTears, drawLingerAuras, updateNecroEffects, blockWithBoneWard, saveBoneWard, loadBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard, pyreOnKill, boneMail, drawSoulOrbit, drawThirdEye, drawAloftShadows, drawSkelGround } from './necro-skills.js';
+import { Projectile, clearNecroEffects, drawEyeTears, drawLingerAuras, updateNecroEffects, blockWithBoneWard, saveBoneWard, loadBoneWard, drawBoneWard, drawBoneWardOrbit, drawNecroWorld, drawNovaRange, updateBoneWard, pyreOnKill, boneMail, drawSoulOrbit, drawThirdEye, drawAloftShadows, drawSkelGround, eyeStoneOnKill } from './necro-skills.js';
 import { BLESSINGS, bl, pct } from './blessings.js';
 import { leaveBonePile } from './corpse.js';
 import { META_SUMMON_HP, emptyRunStats } from './meta.js';
@@ -77,7 +77,7 @@ Object.assign(CLASSES, {
         // 三條兵種路線＋一條不靠召喚的死靈術（魂彈、新星、屍爆都在這一派，第一張就學會新星）
         cards: ['SkeletonWarrior', 'Wraith', 'EyeMonster'], schools: ['skel', 'eye', 'wraith', 'mage', 'soul'], ultSchool: 'mage',
         // 屍爆：死掉的怪也留下骸骨（陣亡的兵在 onSummonDeath 留）
-        onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); pyreOnKill(m); },
+        onMonsterKill: m => { if (bl('corpseBlast')) leaveBonePile(m.pos); pyreOnKill(m); eyeStoneOnKill(m); },
         update: dt => updateNecroEffects(dt),
         reset: () => clearNecroEffects(),
         saveExtra: () => saveBoneWard(),

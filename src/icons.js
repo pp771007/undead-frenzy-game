@@ -1533,6 +1533,50 @@ Object.assign(ICON_BODIES, {
         + `<path d="M18 40 L61 15 L64 22 L18 52 Z" fill="#ffc400" stroke-width="2.4"/><path d="M22 45 L61 19" stroke="#fff8e1" stroke-width="2.2"/>`
         + `<path d="${starPath(57, 19, 8, 3.2, 6)}" fill="#fff8e1" stroke-width="1.6"/>`
         + `<circle cx="16" cy="46" r="13" fill="#f1ead6"/><circle cx="19" cy="44" r="6.5" fill="#26a69a" stroke-width="2.4"/><circle cx="20" cy="44" r="2.6" fill="${ICON_OUTLINE}" stroke="none"/>${shine(11, 41, 2.4, 1.5)}`,
+    // 僵視（眼魔）：左上一顆眼魔的眼珠盯著右下的小怪，小怪頭上轉著一圈金色的催眠漩渦，腳下拖著慢下來的殘影
+    eyeSlow: eyeballAt(16, 16, 11) + `<path d="M24 22 L36 30" stroke="#ffc400" stroke-width="2.4" stroke-dasharray="3 3"/>`
+        + `<g opacity="0.35">${foe(36, 46, 0.4)}</g>` + foe(44, 44, 0.45)
+        + `<path d="${Array.from({ length: 41 }, (_, i) => { const t = i / 40, a = t * Math.PI * 4, r = 1 + t * 9; return `${i ? 'L' : 'M'}${(46 + Math.cos(a) * r).toFixed(1)} ${(20 + Math.sin(a) * r * 0.8).toFixed(1)}`; }).join(' ')}" stroke-width="5"/>`
+        + `<path d="${Array.from({ length: 41 }, (_, i) => { const t = i / 40, a = t * Math.PI * 4, r = 1 + t * 9; return `${i ? 'L' : 'M'}${(46 + Math.cos(a) * r).toFixed(1)} ${(20 + Math.sin(a) * r * 0.8).toFixed(1)}`; }).join(' ')}" stroke="#ffc400" stroke-width="2.4"/>`,
+    // 眩光（眼魔）：左邊一顆眼珠往右閃出一道扇形強光（中間白、外緣金），光裡兩隻小怪頭上冒暈星
+    eyeFlash: `<path d="M14 32 L62 10 A40 40 0 0 1 62 54 Z" fill="#ffe082" stroke-width="2.4"/><path d="M14 32 L58 20 A34 34 0 0 1 58 44 Z" fill="#fff8e1" stroke="none"/>`
+        + foe(44, 24, 0.32) + foe(50, 44, 0.32)
+        + `<path d="${starPath(44, 13, 4.5, 2, 5)}" fill="#ffd54f" stroke-width="1.4"/><path d="${starPath(50, 33, 4.5, 2, 5)}" fill="#ffd54f" stroke-width="1.4"/>`
+        + eyeballAt(13, 32, 11),
+    // 光痕（眼魔）：一顆金色的彈從左下飛往右上，身後留下一道發光的金痕，一隻小怪正踩在金痕上被燒
+    eyeTrail: `<path d="M6 56 L52 14" stroke-width="12"/><path d="M6 56 L52 14" stroke="#ffc400" stroke-width="8"/><path d="M8 54 L50 16" stroke="#fff8e1" stroke-width="2.6"/>`
+        + foe(30, 40, 0.4) + `<path d="M24 50 Q26 44 30 46 Q32 40 36 46" stroke="#ffc400" stroke-width="2.4"/>`
+        + `<circle cx="53" cy="13" r="7" fill="#ffc400" stroke-width="3"/><circle cx="51" cy="11" r="2.4" fill="#ffffff" stroke="none"/>`,
+    // 瞳裂（眼魔）：一隻被打倒的小怪炸開，三片帶青綠虹膜的眼球碎殼往外飛向別的小怪
+    eyeSplinter: `<path d="${starPath(30, 36, 16, 7, 8)}" fill="#ffe0b2" stroke-width="2.2"/>` + foe(30, 38, 0.38)
+        + [[-120, 14, 14], [-30, 50, 14], [150, 10, 54]].map(([d, x, y]) => placeAt(x, y, d, `<path d="M9 0 Q0 -8 -8 -4.5 L-4.5 -2 L-7 1 L-2.5 3 Q3.5 3 9 0 Z" fill="#f1ead6" stroke-width="2.2"/><path d="M6 0 Q1 -4 -2.5 -2.5 Q1 1 6 0 Z" fill="#26a69a" stroke="none"/>`)).join('')
+        + foe(56, 54, 0.3),
+    // 眼雷（眼魔）：一顆半埋在土裡的眼珠往上盯（土裡裂出金縫），右上一隻小怪走近，中間迸出星光
+    eyeMine: `<ellipse cx="24" cy="46" rx="20" ry="8" fill="#6d4c41"/><path d="M6 46 L2 50 M42 46 L46 50 M24 54 L24 58" stroke="#ffc400" stroke-width="2.4"/>`
+        + `<path d="M12 44 A12 12 0 0 1 36 44 Q24 50 12 44 Z" fill="#f1ead6" stroke-width="2.6"/><circle cx="24" cy="38" r="5" fill="#26a69a" stroke-width="2"/><circle cx="24" cy="37.5" r="2" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + foe(50, 22, 0.4) + `<path d="${starPath(46, 34, 7, 3, 6)}" fill="#fff8e1" stroke-width="1.6"/>` + duoStroke('M36 30 L42 26', '#ffc400', 2),
+    // 繞瞳（眼魔）：中間一顆大眼珠，外面一圈虛線軌道，三顆小眼珠沿著軌道轉，右下那顆正撞上一隻小怪
+    eyeOrbit: `<ellipse cx="30" cy="32" rx="25" ry="16" stroke="#fff8e1" stroke-width="2" stroke-dasharray="4 4"/>` + eyeballAt(30, 32, 11)
+        + foe(58, 48, 0.3) + `<path d="${starPath(50, 44, 6, 2.4, 5)}" fill="#ffe0b2" stroke-width="1.6"/>`
+        // 小眼珠用細一點的描邊：eyeballAt 的粗描邊在這麼小的球上會把眼白吃光，一顆顆變黑點
+        + [[8, 30], [34, 15], [46, 45]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#f1ead6" stroke-width="2"/><circle cx="${x + 1}" cy="${y + 0.6}" r="3" fill="#26a69a" stroke-width="1.4"/><circle cx="${x + 1}" cy="${y + 0.6}" r="1.2" fill="${ICON_OUTLINE}" stroke="none"/>`).join(''),
+    // 怒視（眼魔）：左下一顆眼珠壓低了眼皮（怒），兩道金色視線打在右上伸爪的小怪身上
+    eyeGlare: foe(48, 18, 0.45) + duoStroke('M38 26 L32 32 M42 30 L36 36', '#b39ddb', 2.6)
+        + `<path d="M22 40 L44 22 M26 44 L48 26" stroke-width="7"/><path d="M22 40 L44 22 M26 44 L48 26" stroke="#ffc400" stroke-width="3.6"/><path d="M22 40 L44 22 M26 44 L48 26" stroke="#ffffff" stroke-width="1.2"/>`
+        + `<path d="${starPath(46, 24, 7, 3, 6)}" fill="#fff8e1" stroke-width="1.6"/>`
+        + eyeballAt(18, 46, 13) + `<path d="M4 38 Q18 30 32 40 L32 34 Q18 24 4 32 Z" fill="#7e57c2" stroke-width="2.4"/>`,
+    // 孵眼（稀有，眼魔）：小怪身上裂開一顆骨白的蛋殼，一隻小眼魔從殼裡探出頭，朝旁邊射出一顆金色小彈
+    eyeHatch: foe(22, 46, 0.5)
+        + `<path d="M12 34 L16 28 L20 33 L25 26 L29 32 L33 27 L34 38 Q23 46 12 38 Z" fill="#f1ead6" stroke-width="2.6"/>`
+        + eyeballAt(23, 22, 9)
+        + `<path d="M12 18 L8 12 M34 18 L38 12 M23 12 L23 6" stroke-width="2.4"/>`
+        + `<path d="M34 20 L50 14" stroke="#ffc400" stroke-width="2" stroke-dasharray="3 3"/><circle cx="54" cy="12" r="5" fill="#ffc400" stroke-width="2.4"/>`
+        + foe(54, 42, 0.32),
+    // 石化凝視（稀有，眼魔）：右上一顆眼珠盯著左下一隻變成灰石的小怪（石身、裂紋、碎屑往下掉）
+    eyeStone: `<g transform="translate(24 40) scale(0.7) translate(-32 -32)"><path d="${GHOST_PATH}" fill="#90a4ae" stroke-width="5"/></g>`
+        + `<path d="M14 32 L20 38 L18 46 L24 52 M20 38 L28 36 L32 28" stroke="#37474f" stroke-width="2"/>` + shine(17, 28, 3, 1.6, -30)
+        + `<path d="M8 58 L12 54 L14 58 Z M30 60 L34 56 L36 60 Z" fill="#78909c" stroke-width="1.6"/>`
+        + `<path d="M36 28 L44 22" stroke="#ffc400" stroke-width="2.4" stroke-dasharray="3 3"/>` + eyeballAt(50, 16, 11),
     // 鬼火（怨靈）：中間一隻怨靈，外面一圈虛線軌道，三團青色鬼火沿著軌道轉（火尖往後甩），右邊那團正燒到一隻小怪
     wraithWisp: `<ellipse cx="32" cy="34" rx="25" ry="21" stroke="#80cbc4" stroke-width="2.2" stroke-dasharray="4 4"/>`
         + `<g transform="translate(18 18) scale(0.44)"><path d="${GHOST_PATH}" fill="#80cbc4" stroke-width="6"/><ellipse cx="26" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="38" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/></g>`
