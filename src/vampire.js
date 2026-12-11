@@ -18,7 +18,7 @@ import { afterDelay, ringReach } from './skills.js';
 import { BOSS_CONFIG_BY_ID, BOSS_ID_OF, BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
 import { afterDuelWin } from './arena.js';
-import { afflictMonster, exposeMonster, monsterLook, registerDot } from './monsters.js';
+import { exposeMonster, monsterLook } from './monsters.js';
 import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, traceBlob } from './projectiles.js';
 import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -99,8 +99,8 @@ const BLOOD_CIRCLE = { still: 1, r: 92, tick: 1, per: 0.3, perStep: 0.15, grow: 
 function circlePer() { return BLOOD_CIRCLE.per + BLOOD_CIRCLE.perStep * Math.max(0, bl('bmCircle') - 1); }
 // 血針：飛刃每打中 every 下（月狼的爪也算），身邊凝出 steps 根血針，hold 秒後各射向 reach 內一隻最近的怪（mult 倍）
 const BLOOD_NEEDLE = { every: 4, steps: [2, 3, 4, 5, 6, 7], hold: 0.35, flight: 0.22, reach: 260, mult: 0.35, ring: 26 };
-// 血沸：血爆打中的怪體內血沸騰，steps 秒內每跳 tick 倍（再炸重新計時，不疊）
-const BLOOD_BOIL = { steps: [2, 3, 4, 5, 6, 7], tick: 0.12 };
+// 血漲：定時的血爆每打中一隻怪，下一次血爆的半徑就多 steps（炸完重新算）
+const BLOOD_SWELL = { steps: [0.03, 0.04, 0.05, 0.06, 0.07, 0.08] };
 // 血鏡：你挨打時，打你的怪挨一下血的反噬（per 倍，每張多 perStep）
 const BLOOD_MIRROR = { per: 0.5, perStep: 0.25 };
 function mirrorPer() { return BLOOD_MIRROR.per + BLOOD_MIRROR.perStep * Math.max(0, bl('bmMirror') - 1); }
@@ -334,8 +334,8 @@ Object.assign(BLESSINGS, {
         totalDesc: () => '站著不動時腳下畫出血陣，一直割陣裡的怪' },
     bmNeedle: { school: 'bloodmagic', name: '血針', max: 6, steps: BLOOD_NEEDLE.steps, desc: () => bl('bmNeedle') ? `多 ${stepUp('bmNeedle')} 根血針` : `飛刃每打中 ${BLOOD_NEEDLE.every} 下，凝出 ${BLOOD_NEEDLE.steps[0]} 根血針射向怪`,
         totalDesc: () => `飛刃每打中 ${BLOOD_NEEDLE.every} 下，凝出 ${blessVal('bmNeedle')} 根血針射向怪` },
-    bmBoil: { school: 'bloodmagic', name: '血沸', max: 6, steps: BLOOD_BOIL.steps, desc: () => bl('bmBoil') ? `多沸${secText(stepUp('bmBoil'))}` : `血爆打中的怪體內血沸騰，${secText(BLOOD_BOIL.steps[0]).trim()}內一直掉血`,
-        totalDesc: () => `血爆打中的怪體內血沸騰，${secText(blessVal('bmBoil')).trim()}內一直掉血` },
+    bmSwell: { school: 'bloodmagic', name: '血漲', max: 6, steps: BLOOD_SWELL.steps, desc: () => bl('bmSwell') ? `每隻多漲 ${pct(stepUp('bmSwell'))}` : `血爆每打中一隻怪，下一次血爆大 ${pct(BLOOD_SWELL.steps[0])}`,
+        totalDesc: () => `血爆每打中一隻怪，下一次血爆大 ${pct(blessVal('bmSwell'))}` },
     bmMirror: { school: 'bloodmagic', name: '血鏡', max: 6, per: BLOOD_MIRROR.perStep, desc: () => bl('bmMirror') ? '反噬得更痛' : '你挨打時，打你的怪挨一下血的反噬',
         totalDesc: () => '你挨打時，打你的怪挨一下血的反噬' },
     bmLeech: { school: 'bloodmagic', name: '回流', max: 6, per: 0.05, desc: b => `血爆傷害的 ${pct(b.per)} 回到你身上` },
@@ -590,7 +590,7 @@ const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageNa
 // cycle：晝夜走到哪（0～dayTime+nightTime()）；moonT：血月或棺木強制入夜的剩餘秒數；night：這一格是不是黑夜；
 // pools：地上的血沼；mists：蝙蝠倒下化成的血霧；surgeCd：血湧還要等幾秒
 function newVampState() {
-    return { commandT: 0, commandOn: null, sacrificeAt: -99, fangN: 0, armorT: KIN_ARMOR.every, burstN: 0, wardUntil: 0, wardLeft: 0, stepWalk: 0, lastX: 0, lastY: 0, prints: [], stillT: 0, circle: null, bladeN: 0, tides: [], heartT: BLOOD_HEART.beat, heartPulse: 0,
+    return { commandT: 0, commandOn: null, sacrificeAt: -99, fangN: 0, armorT: KIN_ARMOR.every, swell: 0, burstN: 0, wardUntil: 0, wardLeft: 0, stepWalk: 0, lastX: 0, lastY: 0, prints: [], stillT: 0, circle: null, bladeN: 0, tides: [], heartT: BLOOD_HEART.beat, heartPulse: 0,
         cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, bloodLost: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], debtors: [], mists: [], fallen: [],
         echoes: [], bleeders: [], shadeT: 0, shades: [], chainT: 0, chains: [], chainFlash: 0,
         cocoonLost: 0, cocoonT: 0, lordT: LORD_CALL.every, colossusT: 0, giantBatT: GIANT_BAT.every, giantBats: [], ghostT: 0, ghosts: [] };
@@ -1052,7 +1052,7 @@ function drawBatStorm(ctx) {
 }
 
 // ---------- 血魔法：花一點自己的血，炸開身邊；中間掉的血越多越痛 ----------
-function burstRadius() { return BLOOD_BURST.radius; }
+function burstRadius() { return BLOOD_BURST.radius * (1 + vampState().swell); }
 function burstCharge() { return Math.min(BLOOD_BURST.lostCap, vampState().bloodLost); }
 function burstDamage() { return BLOOD_BURST.damage * (1 + burstCharge() * BLOOD_BURST.lostBonus); }
 // 主角腳下的蓄力血環（見 CHARGE_RING）
@@ -1097,9 +1097,15 @@ function bloodBurst(p, dt) {
 }
 // 主角腳下炸一次（定時的血爆、血湧）：血環、血祭、血沼。蓄的血這一發用掉
 function heroBurst(p, radius) {
-    const dmg = burstDamage();
-    vampState().bloodLost = 0;
+    const dmg = burstDamage(), v = vampState();
+    v.bloodLost = 0;
     burstAt(p.pos, radius, dmg);
+    // 血漲：這一炸圈到幾隻，下一炸就大多少
+    if (bl('bmSwell')) {
+        let n = 0;
+        monsterGrid.forEachTouching(p.pos, radius, m => { if (m.isAlive && distanceSq(m.pos, p.pos) <= (radius + m.radius) ** 2) n++; });
+        v.swell = n * blessVal('bmSwell');
+    }
     if (bl('impaler')) impale(p, dmg);
     if (bl('bmSplash')) bloodSplash(p, dmg * BLOOD_SPLASH.share);
     if (bl('bmEcho')) vampState().echoes.push({ x: p.pos.x, y: p.pos.y, face: p.facingDirection || 1, left: bl('bmEcho'), t: BLOOD_ECHO.gap, dmg: dmg * BLOOD_ECHO.share, r: radius, fade: BLOOD_ECHO.fade });
@@ -1126,7 +1132,6 @@ function burstAt(center, radius, dmg) {
             m.takeDamage(dmg);
             if (leech) healHero(dmg * leech);
             if (m.isAlive && bl('bmMark')) { m.bloodMarkUntil = worldTime + BLOOD_MARK.time; m.bloodMarkDmg = dmg * blessVal('bmMark'); }
-            if (m.isAlive && bl('bmBoil')) afflictMonster(m, 'boil', dmg * BLOOD_BOIL.tick, blessVal('bmBoil'), null);
             if (m.isAlive && bl('bmDebt')) { if (!(m.bloodDebtUntil > worldTime)) vampState().debtors.push(m); m.bloodDebtUntil = worldTime + BLOOD_DEBT.time; }
             if (!m.isAlive && bl('bloodCascade')) burstAt(m.pos, burstRadius() * BURST_CHAIN.radius, dmg * BURST_CHAIN.mult);
         });
@@ -1552,21 +1557,6 @@ class BloodNeedleEffect extends TimedEffect {
         ctx.globalAlpha = 1;
     }
 }
-// 血沸：怪身上冒著幾顆紫色的血泡，一顆顆鼓起來破掉（同時會有很多隻，分兩張貼圖輪流）
-const boilFrames = [0, 1].map(f => spriteOnce(24 * 3, 18 * 3, g => {
-    g.scale(3, 3); g.translate(12, 12);
-    for (const [x, y, r] of f ? [[-6, 1, 2.6], [3, -3, 3.4], [7, 3, 2]] : [[-4, -2, 3.2], [5, 1, 2.6], [-8, 4, 1.8], [1, 4, 2]]) {
-        g.fillStyle = 'rgba(124, 77, 255, 0.85)'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.7;
-        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
-        g.fillStyle = '#EDE7F6'; g.beginPath(); g.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, Math.PI * 2); g.fill();
-    }
-}));
-registerDot('boil', (ctx, m, d) => {
-    const w = Math.max(18, Math.min(32, m.radius * 2)), h = w * 0.75, f = Math.floor(worldTime * 6 + m.pos.x) & 1;
-    ctx.globalAlpha = Math.min(1, (d.until - worldTime) / 0.4);
-    ctx.drawImage(boilFrames[f](), m.pos.x - w / 2, m.pos.y - m.imageHeight * 0.3 - h / 2, w, h);
-    ctx.globalAlpha = 1;
-});
 // 血鏡：從你身上飛出一串紫色的鏡面碎片打向那隻怪，牠身上一圈碎裂的亮紋
 class MirrorShardEffect extends TimedEffect {
     constructor(from, to) { super({ x: to.x, y: to.y }, 0.35); this.from = { x: from.x, y: from.y - 10 }; this.to = { x: to.x, y: to.y }; }
@@ -1617,6 +1607,17 @@ const circleSpr = spriteOnce(200, 200, g => {
 });
 function drawBloodGround(ctx) {
     const v = vampState(), base0 = ctx.getTransform();
+    // 血漲：地上一圈紫色虛線，標出下一次血爆會炸多大，虛線一直往外流
+    if (bl('bmSwell') && v.swell > 0) {
+        const p = gameState.player, R = burstRadius();
+        ctx.save();
+        ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -worldTime * 30;
+        ctx.strokeStyle = 'rgba(179, 136, 255, 0.75)';
+        ctx.beginPath(); ctx.ellipse(p.pos.x, p.pos.y, R, R * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(124, 77, 255, 0.5)';
+        ctx.beginPath(); ctx.ellipse(p.pos.x, p.pos.y, R - 6, (R - 6) * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
     for (const f of v.prints) {
         if (!inView(f)) continue;
         ctx.globalAlpha = Math.min(1, f.t / 0.8);

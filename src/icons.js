@@ -2362,10 +2362,11 @@ Object.assign(ICON_BODIES, {
     // 血針（血魔法）：一隻月牙飛刃打中怪的瞬間，旁邊一圈四根紫色結晶針指向外面，正要射出去
     bmNeedle: foe(46, 40, 0.5) + `<path d="M28 28 A10 10 0 1 0 38 38 A7 7 0 1 1 28 28 Z" fill="#7c4dff" stroke-width="2"/>`
         + [[16, 14, 225], [8, 30, 180], [16, 46, 135], [28, 54, 100]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M9 0 L-6 -2.4 L-8 0 L-6 2.4 Z" fill="#9575cd" stroke-width="1.6"/><path d="M9 0 L3 -1 L3 1 Z" fill="#ede7f6" stroke="none"/></g>`).join(''),
-    // 血沸（血魔法）：一隻小怪身上冒著一顆顆鼓起來的紫色血泡，頭上兩顆正在破
-    bmBoil: foe(32, 38, 0.78)
-        + [[20, 44, 5], [40, 46, 4], [30, 52, 3.5], [44, 34, 3], [22, 30, 3.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#7c4dff" stroke-width="1.6"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${r * 0.3}" fill="#ede7f6" stroke="none"/>`).join('')
-        + duoStroke('M24 8 L26 14 M32 4 L32 12 M40 8 L38 14', '#b388ff', 2),
+    // 血漲（血魔法）：中間一滴紫血，外面一小一大兩圈血爆環，大的是虛線，四個角的箭頭往外推，環上卡著三隻小怪
+    bmSwell: `<circle cx="32" cy="32" r="28" stroke="#b388ff" stroke-width="2.6" stroke-dasharray="6 5"/><circle cx="32" cy="32" r="16" fill="#7c4dff" fill-opacity="0.25" stroke-width="4.5"/><circle cx="32" cy="32" r="16" stroke="#7c4dff" stroke-width="2.4"/>`
+        + `<path d="M32 22 Q37 29 36.5 33 A4.5 4.5 0 0 1 27.5 33 Q27 29 32 22 Z" fill="#7c4dff" stroke-width="2"/><ellipse cx="30.4" cy="32" rx="1.2" ry="2" fill="#ede7f6" stroke="none"/>`
+        + [[45, 19, 45], [45, 45, 135], [19, 45, 225], [19, 19, 315]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-3 4 L0 -4 L3 4" stroke-width="4.5"/><path d="M-3 4 L0 -4 L3 4" stroke="#ede7f6" stroke-width="2"/></g>`).join('')
+        + foe(32, 8, 0.24) + foe(56, 34, 0.24) + foe(9, 36, 0.24),
     // 血鏡（血魔法）：吸血鬼人影被爪子抓了一下，一串紫色鏡面碎片從他身上飛回去，扎在打他的小怪身上
     bmMirror: vampCapeAt(16, 38, 0.95, '#7e57c2') + foe(50, 36, 0.5)
         + duoStroke('M26 24 L34 32 M24 30 L32 38', '#ce93d8', 2)
