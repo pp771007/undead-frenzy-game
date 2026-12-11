@@ -1577,6 +1577,46 @@ Object.assign(ICON_BODIES, {
         + `<path d="M14 32 L20 38 L18 46 L24 52 M20 38 L28 36 L32 28" stroke="#37474f" stroke-width="2"/>` + shine(17, 28, 3, 1.6, -30)
         + `<path d="M8 58 L12 54 L14 58 Z M30 60 L34 56 L36 60 Z" fill="#78909c" stroke-width="1.6"/>`
         + `<path d="M36 28 L44 22" stroke="#ffc400" stroke-width="2.4" stroke-dasharray="3 3"/>` + eyeballAt(50, 16, 11),
+    // 纏身（怨靈）：左邊光環的邊（青色弧），一隻小怪已經走出光環往右，身上還纏著一縷往上捲的青色怨氣
+    wraithCling: `<path d="M2 58 Q4 30 18 8" stroke="#4db6ac" stroke-width="4" stroke-dasharray="5 4"/>` + wraithAt(10, 46, 0.3)
+        + foe(40, 36, 0.62)
+        + `<path d="${Array.from({ length: 31 }, (_, i) => { const t = i / 30, a = t * Math.PI * 3.2, r = 20 - t * 7; return `${i ? 'L' : 'M'}${(40 + Math.cos(a) * r).toFixed(1)} ${(56 - t * 40 + Math.sin(a) * r * 0.35).toFixed(1)}`; }).join(' ')}" stroke-width="6"/>`
+        + `<path d="${Array.from({ length: 31 }, (_, i) => { const t = i / 30, a = t * Math.PI * 3.2, r = 20 - t * 7; return `${i ? 'L' : 'M'}${(40 + Math.cos(a) * r).toFixed(1)} ${(56 - t * 40 + Math.sin(a) * r * 0.35).toFixed(1)}`; }).join(' ')}" stroke="#b2ebf2" stroke-width="3"/>`,
+    // 冥霧（怨靈）：左上一隻怨靈飄過，身後一路貼地的青灰霧，霧裡一隻小怪腳步變慢（腳下兩道慢線）
+    wraithMist: [[12, 52, 10], [26, 50, 12], [42, 52, 13], [56, 53, 10]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.55}" fill="#b2dfdb" fill-opacity="0.75" stroke-width="2.4"/>`).join('')
+        + foe(40, 40, 0.42) + duoStroke('M26 40 L20 40 M28 46 L22 46', '#b2dfdb', 2)
+        + wraithAt(16, 20, 0.42),
+    // 勾魂（怨靈）：左下一隻怨靈甩出一條青色魂索，尖端的鉤子勾住右上一隻小怪往回拉
+    wraithHook: wraithAt(14, 44, 0.45) + foe(50, 18, 0.42)
+        + `<path d="M22 40 Q24 14 44 22" stroke-width="6"/><path d="M22 40 Q24 14 44 22" stroke="#4db6ac" stroke-width="3"/><path d="M23 38 Q25 16 42 22" stroke="#e0f7fa" stroke-width="1.2"/>`
+        + `<path d="M42 22 L48 26 A5 5 0 1 1 42 32" stroke-width="6"/><path d="M42 22 L48 26 A5 5 0 1 1 42 32" stroke="#e0f7fa" stroke-width="3"/>`
+        + duoStroke('M58 34 L50 38 M54 30 L46 32', '#b2ebf2', 2),
+    // 鬼爪（怨靈）：地上伸出一隻青色的骷髏手（掌骨、四根彎起的指骨），抓住一隻小怪
+    wraithClaw: foe(32, 22, 0.55) + `<ellipse cx="32" cy="58" rx="24" ry="5" fill="#4db6ac" fill-opacity="0.7" stroke-width="2.4"/>`
+        + duoStroke('M32 60 L32 50 M32 50 L16 46 L10 36 L14 28 M32 50 L24 40 L22 30 L26 24 M32 50 L40 40 L42 30 L38 24 M32 50 L48 46 L54 36 L50 28', '#b2ebf2', 4.2)
+        + [[16, 46], [10, 36], [24, 40], [22, 30], [40, 40], [42, 30], [48, 46], [54, 36]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#e0f7fa" stroke-width="1.4"/>`).join(''),
+    // 分魂（怨靈）：中間炸開一團青色的光，四隻小怨靈往四個方向飛出去，右上那隻正撞上一隻小怪
+    wraithSplit: `<path d="${starPath(30, 34, 15, 7, 8)}" fill="#b2ebf2" stroke-width="2.4"/>`
+        + wraithAt(12, 16, 0.32) + wraithAt(12, 52, 0.32) + wraithAt(46, 54, 0.32) + wraithAt(44, 20, 0.32)
+        + duoStroke('M22 26 L18 22 M22 42 L18 46 M38 44 L42 48 M36 26 L40 22', '#b2ebf2', 1.8)
+        + foe(58, 10, 0.26),
+    // 冥袍（怨靈）：法師的兜帽身影站在一圈青色的怨靈光環裡，光環邊上兩隻小怪變慢
+    wraithMantle: `<ellipse cx="32" cy="48" rx="28" ry="11" fill="#4db6ac" fill-opacity="0.6" stroke-width="3" stroke-dasharray="6 4"/>`
+        + `<path d="M32 10 Q20 14 20 30 L16 52 L48 52 L44 30 Q44 14 32 10 Z" fill="#5e35b1" stroke-width="3"/><path d="M32 16 Q24 18 25 28 L39 28 Q40 18 32 16 Z" fill="#311b92" stroke="none"/>`
+        + `<circle cx="29" cy="24" r="1.8" fill="#b2ebf2" stroke="none"/><circle cx="35" cy="24" r="1.8" fill="#b2ebf2" stroke="none"/>`
+        + foe(8, 42, 0.26) + foe(57, 44, 0.26),
+    // 驚魂（怨靈）：光環的邊（青色弧），一隻剛踏進來的小怪頭上冒出一隻張大嘴的小怨靈，旁邊三道驚嚇線
+    wraithStartle: `<path d="M2 62 Q30 44 62 54" stroke="#4db6ac" stroke-width="4" stroke-dasharray="5 4"/>` + foe(30, 46, 0.5)
+        + wraithAt(30, 18, 0.4) + `<ellipse cx="30" cy="23" rx="2.4" ry="3.2" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + duoStroke('M14 12 L18 16 M30 2 L30 6 M46 12 L42 16', '#e0f7fa', 2.2),
+    // 鬼門（稀有，怨靈）：兩根歪斜的墓石柱撐著石拱，拱裡一團轉動的青色漩渦，兩隻小怨靈正從裡面衝出來
+    wraithGate: `<ellipse cx="26" cy="34" rx="12" ry="18" fill="#4db6ac" stroke-width="2.4"/><ellipse cx="26" cy="34" rx="6" ry="10" fill="#e0f7fa" stroke="none"/>`
+        + `<path d="M10 58 L10 22 L16 20 L17 58 Z M36 58 L35 20 L41 22 L42 58 Z" fill="#78909c" stroke-width="2.6"/><path d="M6 22 Q26 4 46 22 L43 26 Q26 10 9 26 Z" fill="#90a4ae" stroke-width="2.6"/>`
+        + wraithAt(48, 40, 0.3) + wraithAt(56, 22, 0.3) + duoStroke('M38 38 L42 40 M46 26 L50 24', '#b2ebf2', 1.8),
+    // 百鬼夜行（稀有，怨靈）：三隻怨靈排成一列，拖著青色的速度線一起往右下衝進一群小怪
+    wraithParade: duoStroke('M2 12 L14 18 M2 24 L18 30 M4 36 L22 42', '#b2ebf2', 2.4)
+        + wraithAt(16, 14, 0.32) + wraithAt(26, 28, 0.32) + wraithAt(36, 42, 0.32)
+        + foe(50, 52, 0.3) + foe(58, 40, 0.3) + `<path d="${starPath(48, 44, 6, 2.4, 5)}" fill="#b2ebf2" stroke-width="1.6"/>`,
     // 鬼火（怨靈）：中間一隻怨靈，外面一圈虛線軌道，三團青色鬼火沿著軌道轉（火尖往後甩），右邊那團正燒到一隻小怪
     wraithWisp: `<ellipse cx="32" cy="34" rx="25" ry="21" stroke="#80cbc4" stroke-width="2.2" stroke-dasharray="4 4"/>`
         + `<g transform="translate(18 18) scale(0.44)"><path d="${GHOST_PATH}" fill="#80cbc4" stroke-width="6"/><ellipse cx="26" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="38" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/></g>`

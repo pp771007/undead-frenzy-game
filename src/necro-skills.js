@@ -10,10 +10,10 @@ import { Sfx } from './sfx.js';
 import { BOLT_BOUNCE_RANGE, EyeBlastEffect, NovaEffect, PULSE_EFFECT_COLORS, RicochetEffect, SoulShockEffect, afterDelay, eyeBlastReach, novaRingReach } from './skills.js';
 import { DOT_TICK, afflictMonster } from './monsters.js';
 import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped, getBoltSprite } from './projectiles.js';
-import { EyeMonster, SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers, launchSoulBolt, mageVolleyCount } from './units.js';
+import { EyeMonster, SkeletonWarrior, Wraith, wraithAuraDamage, castSoulVolley, frostBite, frostLayers, launchSoulBolt, mageVolleyCount } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool, images } from './classes.js';
-import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, SKULL_TOSS, RIB_CAGE, ribCageHold, SKEL_CHARGE, skelChargeEvery, SKEL_FLURRY, BONE_SHRAPNEL, GRAVE_STONE, graveStoneLife, SKEL_HOWL, skelHowlRadius, BONE_LINK, BONE_THORNS, EYE_SLOW, eyeSlowTime, EYE_FLASH, eyeFlashReach, EYE_TRAIL, eyeTrailLife, EYE_SPLINTER, EYE_MINE, eyeMineRadius, EYE_ORBIT, EYE_GLARE, EYE_HATCH, EYE_STONE, bl, blessVal, hasUlt } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, SKULL_TOSS, RIB_CAGE, ribCageHold, SKEL_CHARGE, skelChargeEvery, SKEL_FLURRY, BONE_SHRAPNEL, GRAVE_STONE, graveStoneLife, SKEL_HOWL, skelHowlRadius, BONE_LINK, BONE_THORNS, EYE_SLOW, eyeSlowTime, EYE_FLASH, eyeFlashReach, EYE_TRAIL, eyeTrailLife, EYE_SPLINTER, EYE_MINE, eyeMineRadius, EYE_ORBIT, EYE_GLARE, EYE_HATCH, EYE_STONE, WRAITH_CLING, wraithClingTime, WRAITH_MIST, wraithMistLife, WRAITH_HOOK, wraithHookEvery, WRAITH_CLAW, wraithClawHold, WRAITH_SPLIT, WRAITH_MANTLE, wraithMantleRadius, WRAITH_STARTLE, WRAITH_GATE, WRAITH_PARADE, bl, blessVal, hasUlt } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -116,6 +116,7 @@ export function updateNecroEffects(dt) {
     updateNecroLegends(dt);
     updateSkelExtras(dt);
     updateEyeExtras(dt);
+    updateWraithExtras(dt);
 }
 // 新的一局：場上留著的東西清掉（職業的 reset）
 export function clearNecroEffects() {
@@ -124,7 +125,8 @@ export function clearNecroEffects() {
     eyeTears = [];
     clearNecroLegends();
     skelFx.skulls = []; skelFx.cages = []; skelFx.shards = []; skelFx.stones = []; skelFx.linkT = 0; skelFx.pairT = 0; skelFx.links = [];
-    eyeFx.trails = []; eyeFx.trailT = 0; eyeFx.splinters = []; eyeFx.mines = []; eyeFx.hatch = []; eyeFx.hatchBolts = []; eyeFx.hatchN = 0;
+    eyeFx.trails = []; eyeFx.trailT = 0; eyeFx.splinters = []; eyeFx.mines = [];
+    wraithFx.mists = []; wraithFx.mistT = 0; wraithFx.clung = new Set(); wraithFx.clingT = 0; wraithFx.claws = []; wraithFx.ghosts = []; wraithFx.gate = null; wraithFx.gateT = WRAITH_GATE.every; wraithFx.mantleT = 0; wraithFx.paradeT = WRAITH_PARADE.every; eyeFx.hatch = []; eyeFx.hatchBolts = []; eyeFx.hatchN = 0;
 }
 // ---------- 邪淚（眼魔）：眼魔打中幾發，一顆黃綠的腐蝕淚落在怪腳下，積成一灘冒泡的淚，燙站在裡面的怪 ----------
 // 黃綠不用眼魔的金黃：金黃的水滴跟灼視的火苗分不開
@@ -610,6 +612,7 @@ function drawFrost(ctx, m, layers, cap) {
 export function drawNecroWorld(ctx) {
     drawSkelExtras(ctx);
     drawEyeExtras(ctx);
+    drawWraithExtras(ctx);
     drawSoulEchoes(ctx);
     drawWraithChains(ctx);
     if (bl('frostAura')) {
@@ -1301,6 +1304,376 @@ function updateEyeExtras(dt) {
         b.t.takeDamage(b.dmg);
         eyeFx.hatchBolts.splice(i, 1);
         if (inView(b)) spawnParticles(b.x, b.y, EYE_GOLD, 3, 50, 0.2, 1.8);
+    }
+}
+
+// ---------- 怨靈補到 14 種 ----------
+const wraithFx = { mists: [], mistT: 0, clung: new Set(), clingT: 0, claws: [], ghosts: [], gate: null, gateT: WRAITH_GATE.every, mantleT: 0, paradeT: WRAITH_PARADE.every };
+const WRAITH_TEAL = '#4db6ac', WRAITH_LIGHT = '#b2ebf2', WRAITH_PALE = '#e0f7fa';
+// 沒有怨靈經手的（冥袍、鬼門）：照怨靈現在的等級算爆炸傷害
+function wraithLevelBlast() { return Math.round(CONFIG.wraith.explosionBaseDamage * (1 + gameState.units.Wraith.level * CONFIG.wraith.upgradeBonus)); }
+// 光環跳到一隻怪：纏身、驚魂
+export function wraithAuraHit(w, m) {
+    const E = w.explosionDamage();
+    if (bl('wraithStartle')) {
+        if (!(worldTime - (m.auraSeenAt ?? -1e9) <= WRAITH_STARTLE.gone)) {
+            const n = blessVal('wraithStartle'), dmg = Math.round(E * WRAITH_STARTLE.share);
+            for (let i = 0; i < n && m.isAlive; i++) m.takeDamage(dmg);
+            if (inView(m.pos) && gameState.visualEffects.length < ambientEffectCap()) gameState.visualEffects.push(new StartleEffect(m));
+        }
+        m.auraSeenAt = worldTime;
+    }
+    if (bl('wraithCling') && m.isAlive) {
+        m.clingUntil = worldTime + wraithClingTime();
+        m.clingDmg = Math.max(1, Math.round(E * WRAITH_CLING.share));
+        wraithFx.clung.add(m);
+    }
+}
+// 每隻怨靈每格：冥霧、勾魂、鬼爪、百鬼夜行的衝刺
+export function wraithTick(w, dt) {
+    if (w.parade) { paradeStep(w, dt); return; }
+    if (gameState.betweenWaves) return;
+    if (bl('wraithMist')) {
+        const last = w.mistAt || (w.mistAt = { x: w.pos.x, y: w.pos.y });
+        if (distanceSq(last, w.pos) >= WRAITH_MIST.step * WRAITH_MIST.step) {
+            last.x = w.pos.x; last.y = w.pos.y;
+            wraithFx.mists.push({ x: w.pos.x, y: w.pos.y + 6, t: 0, life: wraithMistLife(), dmg: Math.max(1, Math.round(w.explosionDamage() * WRAITH_MIST.share)), seed: Math.random() * 6 });
+        }
+    }
+    if (bl('wraithHook') && (w.hookT = (w.hookT ?? Math.random() * WRAITH_HOOK.every) - dt) <= 0) {
+        w.hookT = wraithHookEvery();
+        wraithHook(w);
+    }
+    if (bl('wraithClaw') && (w.clawT = (w.clawT ?? Math.random() * WRAITH_CLAW.every) - dt) <= 0) {
+        w.clawT = WRAITH_CLAW.every;
+        const m = nearestMonsters(w.pos, w.slowRadius, 1)[0];
+        if (m) wraithClaw(w, m);
+    }
+}
+// 勾魂：光環外最近的一隻，勾到怨靈身邊
+function wraithHook(w) {
+    const R = w.slowRadius, H = WRAITH_HOOK, rSq = R * R;
+    let best = null, bd = Infinity;
+    monsterGrid.forEachInRadius(w.pos, R * H.reach, m => {
+        if (!m.isAlive) return;
+        const d = distanceSq(w.pos, m.pos);
+        if (d > rSq && d < bd) { bd = d; best = m; }
+    });
+    if (!best) return;
+    const d = Math.sqrt(bd), go = d - R * H.into, f = CONFIG.nova.knockbackFriction;
+    best.takeDamage(Math.round(w.explosionDamage() * H.share));
+    if (best.isAlive) best.knockVel = { x: (w.pos.x - best.pos.x) / d * go * f, y: (w.pos.y - best.pos.y) / d * go * f };
+    if (inView(w.pos) || inView(best.pos)) gameState.visualEffects.push(new SoulHookEffect(w, best));
+}
+// 鬼爪：從怪腳下伸出一隻青色的鬼手抓住牠
+function wraithClaw(w, m) {
+    m.takeDamage(Math.round(w.explosionDamage() * WRAITH_CLAW.share));
+    if (!m.isAlive) return;
+    const hold = wraithClawHold();
+    if (m.stun(hold, { stars: false })) wraithFx.claws.push({ m, t: 0, life: hold });
+    else wraithFx.claws.push({ m, t: 0, life: 0.35 });
+}
+// 分魂：爆炸時分出小鬼魂
+export function wraithSplit(w) {
+    const n = blessVal('wraithSplit'), dmg = Math.round(w.explosionDamage() * WRAITH_SPLIT.share);
+    for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n + Math.random() * 0.5;
+        wraithFx.ghosts.push({ x: w.pos.x, y: w.pos.y, vx: Math.cos(a), vy: Math.sin(a), t: null, age: 0, dmg });
+    }
+}
+// 怪最擠的地方：c 身邊 reach 內，身邊 r 內怪最多的那隻怪的位置
+function crowdSpot(c, reach, r) {
+    let best = null, bn = 0;
+    monsterGrid.forEachInRadius(c, reach, m => {
+        if (!m.isAlive) return;
+        let n = 0;
+        monsterGrid.forEachTouching(m.pos, r, o => { if (o.isAlive) n++; return false; });
+        if (n > bn) { bn = n; best = m; }
+    });
+    return best ? { x: best.pos.x, y: best.pos.y } : null;
+}
+// 百鬼夜行：衝刺中的那隻怨靈每格往終點走
+function paradeStep(w, dt) {
+    const p = w.parade;
+    p.t += dt;
+    const k = Math.min(1, p.t / WRAITH_PARADE.time), e = 1 - (1 - k) * (1 - k);
+    w.pos.x = p.x0 + (p.x1 - p.x0) * e; w.pos.y = p.y0 + (p.y1 - p.y0) * e;
+    if (k < 1) return;
+    w.parade = null;
+    if (monsterGrid.anyWithinShared(w.pos, w.slowRadius)) w.applySlowAura();
+}
+function updateWraithExtras(dt) {
+    const fight = !gameState.betweenWaves;
+    // 冥霧
+    const M = WRAITH_MIST;
+    if (wraithFx.mists.length) {
+        let n = 0;
+        for (const s of wraithFx.mists) { s.t += dt; if (s.t < s.life) wraithFx.mists[n++] = s; }
+        wraithFx.mists.length = n;
+        if ((wraithFx.mistT -= dt) <= 0 && fight) {
+            wraithFx.mistT = M.tick;
+            for (const s of wraithFx.mists) monsterGrid.forEachTouching(s, M.r, m => { if (!m.isAlive) return; m.applySlow(M.slow, M.tick + 0.1); m.takeDamage(s.dmg); });
+        }
+    }
+    // 纏身
+    if (wraithFx.clung.size && (wraithFx.clingT -= dt) <= 0) {
+        wraithFx.clingT = WRAITH_CLING.tick;
+        for (const m of wraithFx.clung) {
+            if (!m.isAlive || !(m.clingUntil > worldTime)) { wraithFx.clung.delete(m); continue; }
+            if (fight) m.takeDamage(m.clingDmg);
+        }
+    }
+    // 鬼爪
+    for (let i = wraithFx.claws.length - 1; i >= 0; i--) {
+        const c = wraithFx.claws[i];
+        c.t += dt;
+        if (c.t >= c.life + 0.2 || !c.m.isAlive) wraithFx.claws.splice(i, 1);
+    }
+    // 小鬼魂（分魂、鬼門）：先往外飄一下再轉向最近的怪
+    const S = WRAITH_SPLIT;
+    for (let i = wraithFx.ghosts.length - 1; i >= 0; i--) {
+        const g = wraithFx.ghosts[i];
+        g.age += dt;
+        if (g.age > 3) { wraithFx.ghosts.splice(i, 1); continue; }
+        if (g.age > 0.2 && (!g.t || !g.t.isAlive)) g.t = nearestMonsters(g, S.reach, 1)[0] || null;
+        if (g.t) {
+            const dx = g.t.pos.x - g.x, dy = g.t.pos.y - g.y, d = Math.hypot(dx, dy) || 1, turn = Math.min(1, dt * 8);
+            g.vx += (dx / d - g.vx) * turn; g.vy += (dy / d - g.vy) * turn;
+            if (d <= g.t.radius + 4) {
+                wraithFx.ghosts.splice(i, 1);
+                const c = { x: g.x, y: g.y };
+                monsterGrid.forEachTouching(c, S.r, m => { if (m.isAlive) m.takeDamage(g.dmg); });
+                if (inView(c)) { addWorldFx({ kind: 'ring', x: c.x, y: c.y, r0: 6, r1: S.r, width: 3, color: WRAITH_LIGHT, life: 0.3 }); spawnParticles(c.x, c.y, WRAITH_LIGHT, 6, 70, 0.3, 2); }
+                continue;
+            }
+        }
+        const v = S.speed * (g.age < 0.2 ? 0.5 : 1) * dt;
+        g.x += g.vx * v; g.y += g.vy * v;
+    }
+    // 冥袍：你身邊的光環
+    const p = gameState.player;
+    if (bl('wraithMantle') && p && fight && (wraithFx.mantleT -= dt) <= 0) {
+        wraithFx.mantleT = WRAITH_MANTLE.tick;
+        const dmg = wraithAuraDamage(gameState.units.Wraith.level);
+        monsterGrid.forEachTouching(p.pos, wraithMantleRadius(), m => {
+            if (!m.isAlive) return;
+            markPyre(m);
+            m.applySlow(WRAITH_MANTLE.slow, CONFIG.wraith.slowDuration);
+            m.takeDamage(dmg + frostBite(m));
+        });
+    }
+    // 鬼門
+    if (bl('wraithGate') && p && fight) {
+        const G = WRAITH_GATE;
+        if (wraithFx.gate) {
+            const g = wraithFx.gate;
+            g.t += dt;
+            if ((g.cd -= dt) <= 0 && g.t < G.life) {
+                g.cd = G.rate;
+                const a = Math.random() * Math.PI * 2;
+                wraithFx.ghosts.push({ x: g.x, y: g.y - 14, vx: Math.cos(a) * 0.4, vy: -0.8, t: null, age: 0, dmg: Math.round(wraithLevelBlast() * S.share) });
+            }
+            if (g.t >= G.life + 0.4) wraithFx.gate = null;
+        } else if ((wraithFx.gateT -= dt) <= 0) {
+            const spot = crowdSpot(p.pos, G.reach, 50);
+            if (spot) { wraithFx.gateT = G.every; wraithFx.gate = { x: spot.x, y: spot.y, t: 0, cd: 0.3 }; }
+        }
+    }
+    // 百鬼夜行
+    if (bl('wraithParade') && p && fight && (wraithFx.paradeT -= dt) <= 0) {
+        const P = WRAITH_PARADE, spot = crowdSpot(p.pos, P.reach, 50);
+        if (spot) {
+            wraithFx.paradeT = P.every;
+            for (const w of gameState.summons) {
+                if (!w.isAlive || !(w instanceof Wraith) || w.haunt) continue;
+                const a = Math.random() * Math.PI * 2, r = Math.random() * P.spread;
+                w.parade = { t: 0, x0: w.pos.x, y0: w.pos.y, x1: spot.x + Math.cos(a) * r, y1: spot.y + Math.sin(a) * r * 0.6 };
+                if (inView(w.pos)) gameState.visualEffects.push(new ParadeTrailEffect(w));
+            }
+        }
+    }
+}
+// 驚魂：怪頭上冒出一隻青色小鬼魂「哇」地張大嘴往上竄，旁邊三道驚嚇線
+class StartleEffect extends TimedEffect {
+    constructor(m) { super({ x: m.pos.x, y: m.pos.y - m.imageHeight * 0.5 - 4 }, 0.45); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x } = this.pos, y = this.pos.y - k * 14, S = 14;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2);
+        ctx.drawImage(ghostSprite(true), x - S / 2, y - S / 2, S, S);
+        ctx.strokeStyle = WRAITH_PALE; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (const a of [-2.4, -1.57, -0.7]) { ctx.moveTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); ctx.lineTo(x + Math.cos(a) * 13, y + Math.sin(a) * 13); }
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+// 勾魂：從怨靈甩出一條青色的魂索，尖端一個鉤子勾住怪，往回收
+class SoulHookEffect extends TimedEffect {
+    constructor(w, m) { super({ x: w.pos.x, y: w.pos.y }, 0.35); this.w = w; this.m = m; this.to = { x: m.pos.x, y: m.pos.y }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, a = this.w.pos, b = this.m.isAlive ? this.m.pos : this.to;
+        const reach = k < 0.35 ? k / 0.35 : 1, ex = a.x + (b.x - a.x) * reach, ey = a.y + (b.y - a.y) * reach;
+        const mx = (a.x + ex) / 2 + (ey - a.y) * 0.15, my = (a.y + ey) / 2 - (ex - a.x) * 0.15;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - k) * 3);
+        ctx.lineCap = 'round';
+        for (const [w, c] of [[4.5, SHAPE_OUTLINE], [2.4, WRAITH_TEAL], [1, WRAITH_PALE]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke();
+        }
+        const ang = Math.atan2(ey - my, ex - mx);
+        ctx.translate(ex, ey); ctx.rotate(ang);
+        for (const [w, c] of [[4, SHAPE_OUTLINE], [2, WRAITH_PALE]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(4, 0); ctx.arc(4, 4, 4, -Math.PI / 2, Math.PI * 0.6); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 百鬼夜行：衝過去的那隻怨靈身後拖一道青色的殘影
+class ParadeTrailEffect extends TimedEffect {
+    constructor(w) { super({ x: w.pos.x, y: w.pos.y }, WRAITH_PARADE.time + 0.2); this.w = w; }
+    draw(ctx) {
+        const w = this.w, a = this.pos;
+        if (!w.isAlive) return;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.life / 0.2) * 0.7;
+        ctx.lineCap = 'round';
+        for (const [lw, c] of [[10, 'rgba(77, 182, 172, 0.35)'], [3, WRAITH_LIGHT]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(w.pos.x, w.pos.y); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 小鬼魂：半透明的青色鬼魂（GHOST_PATH，跟怨靈同一族），兩個深色眼洞；startled＝張大嘴的那一張（驚魂）
+const ghostSprites = {};
+function ghostSprite(startled = false) {
+    const key = startled ? 'boo' : 'ghost';
+    return (ghostSprites[key] || (ghostSprites[key] = spriteOnce(48, 48, g => {
+        g.scale(0.75, 0.75);
+        const P = new Path2D(GHOST_PATH);
+        g.fillStyle = 'rgba(128, 203, 196, 0.92)'; g.fill(P);
+        g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 4; g.stroke(P);
+        g.fillStyle = 'rgba(224, 247, 250, 0.7)'; g.beginPath(); g.ellipse(24, 18, 8, 5, -0.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = SHAPE_OUTLINE;
+        g.beginPath(); g.ellipse(26, 27, 3.5, 4.5, 0, 0, Math.PI * 2); g.ellipse(38, 27, 3.5, 4.5, 0, 0, Math.PI * 2); g.fill();
+        if (startled) { g.beginPath(); g.ellipse(32, 39, 4, 5.5, 0, 0, Math.PI * 2); g.fill(); }
+    })))();
+}
+// 鬼爪：從地上伸出一隻青色的骷髏手（掌骨、四根三節的指骨、關節白點、指尖往內勾），抓著怪的腳
+const CLAW_FINGERS = [[[-8, 1], [-10, -4], [-8, -8]], [[-4, -2], [-5, -7], [-3, -10]], [[4, -2], [5, -7], [3, -10]], [[8, 1], [10, -4], [8, -8]]];
+function drawClaw(g) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, c] of [[4.2, SHAPE_OUTLINE], [2.2, WRAITH_LIGHT]]) {
+        g.strokeStyle = c; g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(0, 10); g.lineTo(0, 2);
+        for (const f of CLAW_FINGERS) { g.moveTo(0, 3); for (const [x, y] of f) g.lineTo(x, y); }
+        g.stroke();
+    }
+    g.fillStyle = WRAITH_PALE; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8;
+    for (const f of CLAW_FINGERS) for (const [x, y] of f.slice(0, 2)) { g.beginPath(); g.arc(x, y, 1.2, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = 'rgba(77, 182, 172, 0.5)'; g.beginPath(); g.ellipse(0, 10, 9, 3, 0, 0, Math.PI * 2); g.fill();
+}
+// 冥霧：一團貼地的灰白霧（幾顆疊起來的軟圓，中間濃、邊緣淡），上面兩道捲起的霧絲 —— 要比怨靈光環的青色白，疊在光環上才分得出來
+function drawMistPuff(g) {
+    for (const [x, y, r, a] of [[-9, 2, 10, 0.6], [8, 2, 11, 0.6], [0, -3, 12, 0.75], [-2, 4, 9, 0.8]]) {
+        const gr = g.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, `rgba(236, 239, 241, ${a})`); gr.addColorStop(0.6, `rgba(207, 216, 220, ${a * 0.6})`); gr.addColorStop(1, 'rgba(207, 216, 220, 0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = 'rgba(255, 255, 255, 0.7)'; g.lineWidth = 1.2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-12, 0); g.quadraticCurveTo(-4, -6, 3, -1); g.quadraticCurveTo(7, 2, 10, -3); g.stroke();
+    g.beginPath(); g.moveTo(-5, 5); g.quadraticCurveTo(2, 1, 8, 5); g.stroke();
+}
+// 纏身：一縷青色的怨氣從怪的腳下往上捲一圈（像一條半透明的鬼尾巴纏著牠）
+function drawCling(g) {
+    g.lineCap = 'round';
+    for (const [w, c] of [[3.2, 'rgba(0, 105, 92, 0.6)'], [1.6, 'rgba(178, 235, 242, 0.9)']]) {
+        g.strokeStyle = c; g.lineWidth = w;
+        g.beginPath();
+        for (let i = 0; i <= 30; i++) { const t = i / 30, a = t * Math.PI * 3.2, r = 9 - t * 3; g.lineTo(Math.cos(a) * r, 9 - t * 18 + Math.sin(a) * r * 0.35); }
+        g.stroke();
+    }
+    g.fillStyle = WRAITH_PALE; g.beginPath(); g.arc(Math.cos(Math.PI * 3.2) * 6, -9 + Math.sin(Math.PI * 3.2) * 2, 1.6, 0, Math.PI * 2); g.fill();
+}
+// 鬼門：兩根歪斜的墓石柱撐著一道拱，拱裡一團轉動的青色漩渦
+function drawGate(ctx, g) {
+    const { x, y } = g, k = Math.min(1, g.t / 0.3), out = Math.max(0, (g.t - WRAITH_GATE.life) / 0.4), s = k * (1 - out);
+    if (s <= 0) return;
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; ctx.beginPath(); ctx.ellipse(0, 4, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
+    const swirl = ctx.createRadialGradient(0, -18, 2, 0, -18, 18);
+    swirl.addColorStop(0, 'rgba(224, 247, 250, 0.95)'); swirl.addColorStop(0.5, 'rgba(77, 182, 172, 0.8)'); swirl.addColorStop(1, 'rgba(0, 105, 92, 0.6)');
+    ctx.fillStyle = swirl; ctx.beginPath(); ctx.ellipse(0, -18, 14, 20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = WRAITH_PALE; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) { const a = worldTime * 4 + i * 2.1; ctx.beginPath(); ctx.ellipse(0, -18, 10 - i * 3, 15 - i * 4, 0, a, a + 2); ctx.stroke(); }
+    ctx.lineWidth = 2; ctx.strokeStyle = SHAPE_OUTLINE;
+    for (const sx of [-1, 1]) {
+        ctx.fillStyle = '#78909c';
+        ctx.beginPath(); ctx.moveTo(sx * 15, 4); ctx.lineTo(sx * 15, -34); ctx.lineTo(sx * 22, -36); ctx.lineTo(sx * 23, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#90a4ae';
+    ctx.beginPath(); ctx.moveTo(-24, -34); ctx.quadraticCurveTo(0, -50, 24, -34); ctx.lineTo(22, -29); ctx.quadraticCurveTo(0, -43, -22, -29); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+}
+// 冥霧、冥袍、鬼門畫在地面層（怪、兵底下）
+const MIST_LEVELS = 4;
+export function drawWraithGround(ctx) {
+    if (wraithFx.mists.length) {
+        const spr = mistSprite(), S = WRAITH_MIST.r * 2.2;
+        for (let lv = 0; lv < MIST_LEVELS; lv++) {
+            ctx.globalAlpha = (lv + 1) / MIST_LEVELS;
+            for (const s of wraithFx.mists) {
+                const left = Math.min(1, (s.life - s.t) / 0.8, s.t / 0.25);
+                if (Math.min(MIST_LEVELS - 1, Math.floor(left * MIST_LEVELS)) !== lv || !inView(s)) continue;
+                ctx.drawImage(spr, s.x - S / 2, s.y - S * 0.3, S, S * 0.6);
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+    const p = gameState.player;
+    if (bl('wraithMantle') && p) {
+        const r = wraithMantleRadius();
+        ctx.save();
+        ctx.globalAlpha = LINGER_DRAW.alpha;
+        ctx.drawImage(getAuraSprite(CONFIG.wraith.color, r, r * 0.2), p.pos.x - r, p.pos.y - r, r * 2, r * 2);
+        ctx.strokeStyle = LINGER_DRAW.ring; ctx.lineWidth = 2; ctx.setLineDash(LINGER_DRAW.dash);
+        ctx.lineDashOffset = -worldTime * LINGER_DRAW.spin;
+        ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, r * 0.96, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+}
+const mistSprite = spriteOnce(48 * 3, 28 * 3, g => { g.translate(72, 42); g.scale(3, 3 * 28 / 48); drawMistPuff(g); });
+const clawSprite = spriteOnce(24 * 3, 24 * 3, g => { g.translate(36, 36); g.scale(3, 3); drawClaw(g); });
+const clingSprite = spriteOnce(24 * 3, 24 * 3, g => { g.translate(36, 36); g.scale(3, 3); drawCling(g); });
+function drawWraithExtras(ctx) {
+    if (wraithFx.clung.size) {
+        const spr = clingSprite();
+        for (const m of wraithFx.clung) {
+            if (!m.isAlive || !inView(m.pos)) continue;
+            const S = Math.max(20, m.radius * 2.2);
+            ctx.globalAlpha = Math.min(1, (m.clingUntil - worldTime) / 0.3);
+            ctx.drawImage(spr, m.pos.x - S / 2, m.pos.y - S / 2, S, S);
+        }
+        ctx.globalAlpha = 1;
+    }
+    for (const c of wraithFx.claws) {
+        if (!inView(c.m.pos)) continue;
+        const up = Math.min(1, c.t / 0.12), out = c.t > c.life ? (c.t - c.life) / 0.2 : 0, S = Math.max(22, c.m.radius * 2);
+        ctx.save();
+        ctx.globalAlpha = 1 - out;
+        ctx.beginPath(); ctx.rect(c.m.pos.x - S, c.m.pos.y - S * 1.5, S * 2, S * 1.5 + c.m.radius * 0.6 + S * 0.1); ctx.clip();
+        ctx.drawImage(clawSprite(), c.m.pos.x - S / 2, c.m.pos.y + c.m.radius * 0.6 - S * 0.9 + (1 - up) * S, S, S);
+        ctx.restore();
+    }
+    if (wraithFx.gate) drawGate(ctx, wraithFx.gate);
+    if (wraithFx.ghosts.length) {
+        const spr = ghostSprite(), S = WRAITH_SPLIT.size;
+        for (const g of wraithFx.ghosts) if (inView(g)) ctx.drawImage(spr, g.x - S / 2, g.y - S / 2 + Math.sin(g.age * 12) * 1.5, S, S);
     }
 }
 

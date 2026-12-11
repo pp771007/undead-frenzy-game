@@ -15,7 +15,7 @@ import { duelCatchesDeath, duelSettling } from './arena.js';
 import { startHeroDown } from './hero-down.js';
 import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner, boneRiposte, hauntStep, wraithBreath, soulOrbitTick, storeSoulOrbit, skelSwingExtras, skelTick, boneShrapnel, raiseGraveStone, eyeHitExtras, eyeAttackExtras, eyeTick } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner, boneRiposte, hauntStep, wraithBreath, soulOrbitTick, storeSoulOrbit, skelSwingExtras, skelTick, boneShrapnel, raiseGraveStone, eyeHitExtras, eyeAttackExtras, eyeTick, wraithAuraHit, wraithTick, wraithSplit } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, images } from './classes.js';
@@ -834,6 +834,7 @@ export class SummonUnit extends GameObject {
                 markPyre(monster);
                 monster.applySlow(this.slowAmount, this.config.slowDuration);
                 monster.takeDamage(auraDmg + frostBite(monster));
+                wraithAuraHit(this, monster);
             }
         });
         if (bl('soulSeek')) releaseSoulWisps(this, Math.round(this.explosionDamage() * SOUL_SEEK.share));
@@ -1093,6 +1094,7 @@ export class Wraith extends SummonUnit {
             if (this.wailT <= 0 && monsterGrid.anyWithinShared(this.pos, this.slowRadius)) { this.wailT = wraithWailEvery(); wraithWail(this); }
         }
         if (this.isAlive && bl('wraithWisp')) wraithWisps(this, deltaTime);
+        if (this.isAlive) wraithTick(this, deltaTime);
     }
 
     die() {
@@ -1118,6 +1120,7 @@ export class Wraith extends SummonUnit {
         Sfx.play('explode');
 
         if (bl('possession')) possessNear(this.pos, radius * POSSESS_REACH);
+        if (bl('wraithSplit')) wraithSplit(this);
         if (bl('lingerAura')) leaveLingerAura(this);
 
         this.isAlive = false;
