@@ -2808,6 +2808,40 @@ Object.assign(ICON_BODIES, {
     // 刀舞（招式卡、流派）：刺客站在中間，兩把彎刀繞著他轉成一圈旋風
     bladedance: whirlArc(32, 34, 24, 200, 330) + whirlArc(32, 34, 24, 20, 150) + shadeAt(32, 38, 0.72, '#37474f')
         + scimitarOn(32, 34, 24, 330) + scimitarOn(32, 34, 24, 150),
+    // 連舞（刀舞）：三圈越來越密、越來越亮的旋風疊在一起（越轉越快），外面兩道速度弧
+    bladeCombo: `<g opacity="0.35">${whirlArc(32, 34, 26, 180, 300, '#b0bec5', 2.4)}</g><g opacity="0.65">${whirlArc(32, 34, 26, 40, 170, '#cfd8dc', 3)}</g>`
+        + whirlArc(32, 34, 26, 300, 400) + shadeAt(32, 38, 0.62, '#37474f') + scimitarOn(32, 34, 26, 40) + scimitarOn(32, 34, 26, 160) + scimitarOn(32, 34, 26, 280)
+        + duoStroke('M4 12 A30 30 0 0 1 20 3 M60 52 A30 30 0 0 1 44 61', '#ffffff', 2.4),
+    // 穿梭（刀舞）：刺客從兩隻怪中間穿過去（身後一道速度線），兩隻怪身上各一道白色刀光
+    bladeWeave: foe(14, 22, 0.36, '#9e9e9e') + foe(50, 44, 0.36, '#9e9e9e')
+        + duoStroke('M2 54 L18 42 M6 60 L20 50', '#ffffff', 2.2) + shadeAt(32, 34, 0.6, '#37474f')
+        + duoStroke('M6 16 L22 28', '#ffffff', 3) + duoStroke('M42 50 L58 38', '#ffffff', 3),
+    // 刻痕（刀舞）：一把飛刀插在怪身上，旁邊刻出兩道刀痕（跟旋風割出來的一樣）
+    knifeScar: foe(38, 36, 0.62, '#9e9e9e') + duoStroke('M30 24 L44 40 M36 20 L50 36', '#ffffff', 2.6)
+        + placeAt(4, 58, -40, throwKnifeL(36)),
+    // 破陣（刀舞）：旋風的邊上，一隻怪剛跨進來，身上一個大大的白色 X
+    bladeBreach: whirlArc(26, 36, 24, 200, 470) + shadeAt(26, 40, 0.56, '#37474f') + scimitarOn(26, 36, 24, 110)
+        + foe(50, 30, 0.42, '#9e9e9e') + duoStroke('M40 20 L60 40 M60 20 L40 40', '#ffffff', 3.4),
+    // 嵌刃（刀舞）：一隻背上插滿三片刀片的怪，旁邊一隻碰到牠的怪身上迸出刀光
+    bladeShard: foe(26, 38, 0.6, '#9e9e9e')
+        + [[16, 16, -25], [26, 12, 0], [36, 16, 25]].map(([x, y, d]) => placeAt(x, y, d - 90, `<path d="M0 -3 L16 0 L0 3 Z" fill="#eceff1" stroke-width="1.8"/><rect x="-5" y="-3" width="5" height="6" fill="#5d4037" stroke-width="1.6"/>`)).join('')
+        + foe(54, 48, 0.32, '#9e9e9e') + `<path d="${starPath(44, 44, 7, 3, 6)}" fill="#ffffff" stroke-width="1.6"/>`,
+    // 頓刀（刀舞）：刺客雙腳一頓（腳下兩道橫線），旋風往內收緊成一圈發亮的刀光，圈裡兩隻怪身上刀痕變多
+    bladeHalt: `<circle cx="32" cy="34" r="22" stroke="#ffffff" stroke-width="4"/><circle cx="32" cy="34" r="27" stroke="#b0bec5" stroke-width="2" stroke-dasharray="4 4"/>`
+        + duoStroke('M18 12 L22 18 M46 12 L42 18 M10 34 L16 34 M48 34 L54 34', '#ffffff', 2)
+        + shadeAt(32, 36, 0.6, '#37474f') + duoStroke('M20 58 L44 58', '#ffffff', 2.6),
+    // 拾刃（刀舞）：地上插著一把彎刀（下面一圈白光），刺客的手往下伸去拔
+    bladePickup: `<ellipse cx="32" cy="56" rx="18" ry="5" fill="#ffffff" opacity="0.3" stroke="none"/>`
+        + `<path d="M29 26 Q26 42 32 56 Q37 42 35 26 Z" fill="#eceff1" stroke-width="2.4"/><path d="M31 30 Q29 42 32 51" stroke="#ffffff" stroke-width="1.4"/>`
+        + `<rect x="24" y="22" width="16" height="4" fill="#ffca28" stroke-width="2"/><rect x="29.5" y="8" width="5" height="14" fill="#4e342e" stroke-width="2"/>`
+        + duoStroke('M8 20 L20 20 M44 20 L56 20', '#ffffff', 2) + `<path d="M50 8 L52 4 L54 8 L58 10 L54 12 L52 16 L50 12 L46 10 Z" fill="#ffffff" stroke-width="1.2"/>`,
+    // 承痕（稀有，刀舞）：一隻倒下的怪（灰白、X 眼）身上的三道刀痕化成銀光，飛到旁邊一隻怪身上
+    scarInherit: `<g opacity="0.55">${foe(16, 46, 0.48, '#757575')}</g>` + duoStroke('M10 40 L16 46 M16 40 L10 46', '#ffffff', 1.6)
+        + foe(46, 30, 0.52, '#9e9e9e') + duoStroke('M38 20 L52 34 M42 16 L56 30', '#ffffff', 2.4)
+        + `<path d="M22 38 Q30 18 40 24" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="3 3"/><circle cx="40" cy="24" r="4" fill="#ffffff" stroke-width="1.4"/>`,
+    // 脫手（稀有，刀舞）：旋風離開刺客，飛到右上一隻怪身上轉，兩者之間一條虛線（會飛回來）
+    bladeLoose: shadeAt(16, 44, 0.56, '#37474f') + `<path d="M20 34 L38 22" stroke="#eceff1" stroke-width="2" stroke-dasharray="4 4"/>`
+        + foe(46, 18, 0.36, '#9e9e9e') + whirlArc(46, 18, 16, 160, 420) + scimitarOn(46, 18, 16, 60, 18) + scimitarOn(46, 18, 16, 240, 18),
     // 刀幕：一顆子彈被彎刀一刀劈成兩半，切口迸出火星。子彈畫成鐵灰：這是我方的狀態圖示，戰鬥畫面上紅色只給危險用
     bladeScreen: `<path d="M36.9 34.2 A10 10 0 0 1 55.1 25.8 Z" transform="translate(2 -4)" fill="#78909c"/><path d="M36.9 34.2 A10 10 0 0 0 55.1 25.8 Z" transform="translate(-2 4)" fill="#78909c"/>`
         + `<path d="M42 27 A5 5 0 0 1 50 24" transform="translate(2 -4)" stroke="#b0bec5" stroke-width="2"/>`
