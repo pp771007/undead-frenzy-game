@@ -17,7 +17,7 @@ import { FALL_SHOT, FallingShotEffect, afterDelay, ringReach } from './skills.js
 import { BossMonster } from './bosses.js';
 import { segmentDistSq } from './monsters.js';
 import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, drawShaped } from './projectiles.js';
-import { SummonUnit } from './units.js';
+import { SummonUnit, summonSearchRadius } from './units.js';
 import { onSummonDeath } from './corpse.js';
 import { WORLD_FX_RING_EASE, addWorldFx } from './worldfx.js';
 import { introduceOnce } from './relics.js';
@@ -43,6 +43,7 @@ OPTIONAL_ART.elf_archer = 'elf_archer.webp';
 OPTIONAL_ART.spirit_fox = 'spirit_fox.webp';
 OPTIONAL_ART.hawk = 'hawk.webp';
 OPTIONAL_ART.deer = 'deer.webp';
+OPTIONAL_ART.white_stag = 'white_stag.webp';
 
 const COMPANION_COMMON = {
     targetSearchRadius: 220, returnDistance: 50, avoidanceRadius: 14, avoidanceForce: 100, playerAvoidanceForce: 40,
@@ -315,6 +316,33 @@ function bearHold() { return BEAR_TRAP.hold + SAW_JAW.per * Math.max(0, bl('sawJ
 // 畫成怪身上一彎發亮的新月印記＋光暈＋往上飄的火星，不畫火舌：淡藍白的火舌不管怎麼捲，一簇簇尖角看起來都像冰晶
 const MOON_SCORCH = { time: 2, per: 1, mark: 7, glow: '#4FC3F7', mote: '#B3E5FC', motes: 5, pulse: 6 };
 function scorchTime() { return MOON_SCORCH.time + MOON_SCORCH.per * Math.max(0, bl('moonScorch') - 1); }
+// ---- 森林之友補到 14 種的卡：林子裡的動物各幫一種忙（夥伴＝靈狐和鷹，其他動物是卡帶來的） ----
+// 刺蝟：每 every 秒從腳邊放出幾隻（steps）刺蝟，各自滾向射程（reach）裡一隻怪，撞上（或滾了 life 秒）就蜷起來炸開一圈刺（r），挨 damage
+const HEDGEHOG = { every: 5, steps: [1, 2, 3, 4, 5, 6], reach: 320, speed: 230, life: 2.2, r: 44, damage: 45, quills: 14, size: 22, pop: 0.45 };
+// 青蛇：鷹抓過的怪身上纏一條青蛇 life 秒（每張多 per 秒），每 tick 秒咬一口 damage；再被抓就重新算
+const GREEN_SNAKE = { life: 3, per: 1, tick: 0.5, damage: 12, size: 26 };
+// 穿山甲：每 every 秒（每張快 per 秒）在射程裡怪最擠的地方鑽出來（rise 秒後掀起），一圈（r）的怪挨 damage、暈 stun 秒
+const PANGOLIN = { every: 6, per: 0.5, reach: 320, rise: 0.45, r: 52, damage: 45, stun: 0.5, out: 0.6, size: 34 };
+// 抓摔：鷹每抓 every 下，把那隻怪抓起來（暈住）沿弧線摔到 toss 格外最擠的怪堆（time 秒、最高 lift），落地一圈（r，每張大 per）挨 damage
+const HAWK_SLAM = { every: 4, r: 44, per: 8, toss: 110, time: 0.4, lift: 46, damage: 50 };
+// 螢火：停下來時每 gather 秒身邊聚一隻螢火蟲（最多 steps 隻），繞著你飛；一走起來全部飛去撞射程裡的怪，一小圈（r）挨 damage
+// gather 0.5 時停一下（不到一秒）只聚得到一隻
+const FIREFLY = { steps: [3, 4, 5, 6, 7, 8], gather: 0.2, orbit: 30, spin: 2.2, speed: 300, reach: 300, r: 28, damage: 40, size: 12, life: 1.5, glow: '#DCE775' };
+// 小狐：靈狐每咬 every 口生出一隻小狐，留 life 秒（每張多 per 秒），跑去咬附近（seek 格）的怪，每 cd 秒一口 damage
+const FOX_CUBS = { every: 5, life: 6, per: 1, seek: 200, speed: 210, cd: 0.6, damage: 18, bite: 6, scale: 0.5, fade: 0.5 };
+// 蟾蜍：蹲在主角身邊（sitX、sitY），每 every 秒（每張快 per 秒）朝射程（reach）裡最近的怪吐舌頭（tongue 秒來回），
+// 舌頭黏到的怪挨 damage、慢 slow 秒
+const TOAD = { every: 3.5, per: 0.5, reach: 170, tongue: 0.28, damage: 30, slow: 0.5, slowTime: 2, sitX: -32, sitY: 14, follow: 6, size: 36, tip: '#FFCC80' };
+// 白鹿（稀有）：一頭白鹿繞著主角（半徑 r）跑，碰到（hit）的怪每 cd 秒挨 damage、被頂開 push 格（首領不吃擊退）
+// 畫：寬 width 格的白鹿圖，一步 gait 秒、跳高 hop（圖是躍起的姿勢，跟著步伐上下彈）
+const STAG = { r: 74, spin: 1.5, hit: 22, damage: 40, push: 90, cd: 0.6, width: 54, gait: 0.36, hop: 6 };
+// 獵號（稀有）：你射中的怪成為獵物 keep 秒（射中別隻就換），夥伴只要在找怪的範圍裡就撲向牠
+const PREY = { keep: 4, size: 18, ring: 0.9 };
+function snakeLife() { return GREEN_SNAKE.life + GREEN_SNAKE.per * Math.max(0, bl('greenSnake') - 1); }
+function pangolinEvery() { return PANGOLIN.every - PANGOLIN.per * Math.max(0, bl('pangolin') - 1); }
+function slamR() { return HAWK_SLAM.r + HAWK_SLAM.per * Math.max(0, bl('hawkSlam') - 1); }
+function cubLife() { return FOX_CUBS.life + FOX_CUBS.per * Math.max(0, bl('foxCubs') - 1); }
+function toadEvery() { return TOAD.every - TOAD.per * Math.max(0, bl('toad') - 1); }
 // ---- 月光補到 14 種的卡：每張都要站在月光圈裡（月光＝帶著圈慢慢走），各給圈一種新的打法 ----
 // 玉兔：住在第一圈月光裡的玉兔；你站在圈裡時，每 every 秒（每張快 per 秒）跳（hop 秒、跳高 lift）到圈裡最近的怪旁邊搗一下，
 // 一圈（r）的怪挨 damage。沒有事做時跳回圈心
@@ -360,6 +388,8 @@ Object.assign(BLESSINGS, {
     moonBow: { school: 'moonlight', name: '月弓', rare: true, max: 1, desc: () => '站在月光圈裡時，你射的箭換成貫穿的月光矛' },
     moonIce: { school: 'moonlight', name: '月冰', rare: true, max: 1, desc: () => `在月光裡燒滿${secText(MOON_ICE.need)}的怪凍成月冰，碎開打旁邊的怪` },
     foxDance: { school: 'wildfriends', name: '靈狐之舞', rare: true, max: 1, achvIcon: 'elf_res_wildfriends', desc: () => '夥伴每擊多打一次' },
+    whiteStag: { school: 'wildfriends', name: '白鹿', rare: true, max: 1, desc: () => '一頭白鹿繞著你奔跑，撞開碰到的怪' },
+    preyCall: { school: 'wildfriends', name: '獵號', rare: true, max: 1, desc: () => '你射中的怪成為獵物，夥伴都撲向牠' },
     // ---- 風行：卡只加強「跑著射的青箭」，站著射只有基本傷害 ----
     windArrow: { school: 'windrunner', name: '疾風箭', max: 6, per: WIND_ARROW.burstPer, desc: () => bl('windArrow') ? '疾風箭炸開的範圍再大一圈' : `移動中每 ${WIND_ARROW.every} 支箭射出一支疾風箭，炸開風刃`,
         totalDesc: () => `移動中每 ${WIND_ARROW.every} 支箭射出一支疾風箭，炸開風刃` },
@@ -494,6 +524,20 @@ Object.assign(BLESSINGS, {
     foxDart: { school: 'wildfriends', name: '竄咬', max: 6, per: FOX_DART.reachPer, desc: () => bl('foxDart') ? '竄得更遠' : `靈狐每咬 ${FOX_DART.every} 口，竄到另一隻怪身上，路上的怪都挨一口`,
         totalDesc: () => `靈狐每咬 ${FOX_DART.every} 口，竄到另一隻怪身上，路上的怪都挨一口` },
     // 狐火：靈狐從「只打一隻」變成會往旁邊撒火，近戰夥伴也能清一群
+    hedgehog: { school: 'wildfriends', name: '刺蝟', max: 6, steps: HEDGEHOG.steps, desc: () => bl('hedgehog') ? `多 ${stepUp('hedgehog')} 隻刺蝟` : `每 ${HEDGEHOG.every} 秒放出 ${HEDGEHOG.steps[0]} 隻刺蝟滾向怪，撞上就炸開一圈刺`,
+        totalDesc: () => `每 ${HEDGEHOG.every} 秒放出 ${blessVal('hedgehog')} 隻刺蝟滾向怪，撞上就炸開一圈刺` },
+    greenSnake: { school: 'wildfriends', name: '青蛇', max: 6, per: GREEN_SNAKE.per, desc: b => bl('greenSnake') ? `青蛇多纏${secText(b.per)}` : `鷹抓過的怪身上纏一條青蛇，咬${secText(GREEN_SNAKE.life)}`,
+        totalDesc: () => `鷹抓過的怪身上纏一條青蛇，咬${secText(snakeLife())}` },
+    pangolin: { school: 'wildfriends', name: '穿山甲', max: 6, per: PANGOLIN.per, desc: () => bl('pangolin') ? '鑽得更勤' : `每${secText(PANGOLIN.every)}一隻穿山甲在怪最擠的地方鑽出來，掀翻一圈`,
+        totalDesc: () => `每${secText(pangolinEvery())}一隻穿山甲在怪最擠的地方鑽出來，掀翻一圈` },
+    hawkSlam: { school: 'wildfriends', name: '抓摔', max: 6, per: HAWK_SLAM.per, desc: () => bl('hawkSlam') ? '砸得更大' : `鷹每抓 ${HAWK_SLAM.every} 下，把那隻怪抓起來摔進怪堆`,
+        totalDesc: () => `鷹每抓 ${HAWK_SLAM.every} 下，把那隻怪抓起來摔進怪堆` },
+    firefly: { school: 'wildfriends', name: '螢火', max: 6, steps: FIREFLY.steps, desc: () => bl('firefly') ? `多聚 ${stepUp('firefly')} 隻` : `停下來時聚起螢火蟲（最多 ${FIREFLY.steps[0]} 隻），一走就飛去撞怪`,
+        totalDesc: () => `停下來時聚起螢火蟲（最多 ${blessVal('firefly')} 隻），一走就飛去撞怪` },
+    foxCubs: { school: 'wildfriends', name: '小狐', max: 6, per: FOX_CUBS.per, desc: b => bl('foxCubs') ? `小狐多留${secText(b.per)}` : `靈狐每咬 ${FOX_CUBS.every} 口生出一隻小狐，跟著咬${secText(FOX_CUBS.life)}`,
+        totalDesc: () => `靈狐每咬 ${FOX_CUBS.every} 口生出一隻小狐，跟著咬${secText(cubLife())}` },
+    toad: { school: 'wildfriends', name: '蟾蜍', max: 6, per: TOAD.per, desc: () => bl('toad') ? '舌頭吐得更勤' : `身邊蹲一隻蟾蜍，每${secText(TOAD.every)}吐舌頭黏住一隻怪，讓牠慢下來`,
+        totalDesc: () => `身邊蹲一隻蟾蜍，每${secText(toadEvery())}吐舌頭黏住一隻怪，讓牠慢下來` },
     foxfire: { school: 'wildfriends', name: '狐火', legendary: true, max: 1, per: FOXFIRE_SHARE, desc: () => '靈狐每咬一口就點起一團狐火，飛去炸附近的怪' },
     // 同仇：夥伴從「各打各的」變成「誰打你就一起撲誰」；巨狐：一隻狐變成咬一整圈的巨獸；群鷹：鷹多了兩隻跟班
     packVengeance: { school: 'wildfriends', name: '同仇', legendary: true, max: 1, per: 1, desc: () => '你被打中時，所有夥伴撲向打你的怪' },
@@ -603,7 +647,8 @@ function newElfState() {
         crystals: [], eclipseT: ECLIPSE.every, eclipseLeft: 0, eclipseTick: 0, interceptT: 0,
         backCd: 0, headX: 1, headY: 0, stuck: [], stickN: 0, whistleN: 0, whistled: new Set(), kite: null, galeRingT: GALE_RING.every, chimed: new Set(), streaks: [],
         rocks: [], boards: [], flung: [], hives: [], puffs: [], spores: [], saws: [], stakes: [], prevStop: null,
-        rabbit: null, crescentT: CRESCENT.every, starT: CONSTEL.every, stars: [], wasInside: false, outT: 0, moths: [], mothN: 0, haloT: HALO.every, iced: [] };
+        rabbit: null, crescentT: CRESCENT.every, starT: CONSTEL.every, stars: [], wasInside: false, outT: 0, moths: [], mothN: 0, haloT: HALO.every, iced: [],
+        hogT: HEDGEHOG.every, hogs: [], snakes: [], pangT: PANGOLIN.every, slams: [], flies: [], flyT: 0, cubs: [], toad: null, stag: null, prey: null };
 }
 export function elfState() { return gameState.elf || (gameState.elf = newElfState()); }
 
@@ -640,6 +685,7 @@ function elfUpdate(dt) {
     if (e.moths.length) updateMoths(e, dt);
     if (e.stars.length) updateStarMarks(e, dt);
     if (e.iced.length) updateIced(e, dt);
+    updateWild(e, p, moving, dt);
     e.galeT = Math.max(0, e.galeT - dt);
     e.lureCd = Math.max(0, e.lureCd - dt);
     e.pitCd = Math.max(0, e.pitCd - dt);
@@ -860,6 +906,7 @@ class Arrow extends TimedEffect {
         if (this.wind) { this.wind = false; windBurst(m, dmg); }
         if (this.whistle) { this.whistle = false; whistleRing(m); }
         if (this.run && !this.isFork) runHitExtras(this, m);
+        if (bl('preyCall') && m.isAlive) markPrey(m);
         if (this.run) {
             if (!m.isAlive) {
                 stats().elfBackKills = (stats().elfBackKills || 0) + 1;
@@ -2831,6 +2878,508 @@ function drawTrapperWorld(ctx, e) {
     ctx.globalAlpha = 1;
 }
 
+// ---------- 森林之友補到 14 種 ----------
+function updateWild(e, p, moving, dt) {
+    const fight = !gameState.betweenWaves;
+    if (bl('hedgehog') && fight && (e.hogT -= dt) <= 0) { e.hogT = HEDGEHOG.every; releaseHogs(e, p); }
+    if (e.hogs.length) updateHogs(e, dt);
+    if (e.snakes.length) updateSnakes(e, dt);
+    if (bl('pangolin') && fight && (e.pangT -= dt) <= 0) { e.pangT = pangolinEvery(); digPangolin(p); }
+    if (e.slams.length) updateSlams(e, dt);
+    if (bl('firefly') || e.flies.length) updateFlies(e, p, moving, dt);
+    if (e.cubs.length) updateCubs(e, dt);
+    if (bl('toad')) updateToad(e, p, dt); else e.toad = null;
+    if (bl('whiteStag')) updateStag(e, p, dt); else e.stag = null;
+    if (e.prey && (!e.prey.m.isAlive || (e.prey.t -= dt) <= 0)) e.prey = null;
+}
+
+// 刺蝟
+function releaseHogs(e, p) {
+    const H = HEDGEHOG, n = blessVal('hedgehog'), ts = nearestMonsters(p.pos, H.reach, n);
+    if (!ts.length) return;
+    for (let i = 0; i < n; i++) e.hogs.push({ x: p.pos.x + randomInRange(-8, 8), y: p.pos.y + 8, t: ts[i % ts.length], life: H.life, spin: Math.random() * 6 });
+}
+function updateHogs(e, dt) {
+    const H = HEDGEHOG;
+    for (let i = e.hogs.length - 1; i >= 0; i--) {
+        const h = e.hogs[i];
+        if (!h.t.isAlive) h.t = nearestMonsters(h, H.reach, 1)[0] || h.t;
+        const dx = h.t.pos.x - h.x, dy = h.t.pos.y - h.y, d = Math.hypot(dx, dy) || 1, v = H.speed * dt;
+        h.x += dx / d * Math.min(v, d); h.y += dy / d * Math.min(v, d);
+        h.spin += (dx < 0 ? -1 : 1) * v / (H.size * 0.45);
+        if ((h.life -= dt) > 0 && (d > h.t.radius + 8 || !h.t.isAlive)) continue;
+        e.hogs.splice(i, 1);
+        monsterGrid.forEachTouching(h, H.r, m => { if (m.isAlive) m.takeDamage(H.damage); });
+        gameState.visualEffects.push(new QuillBurstEffect(h));
+    }
+}
+// 蜷成球的刺蝟：一圈褐色的尖刺（尖端淡色），中間露出一點米色的臉
+function drawHogBall(g) {
+    g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#5D4037';
+    g.beginPath();
+    for (let i = 0; i < 28; i++) { const a = i * Math.PI / 14, r = i % 2 ? 7 : 10.5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#D7CCC8'; g.lineWidth = 0.9;
+    g.beginPath();
+    for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7; g.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); g.lineTo(Math.cos(a) * 10, Math.sin(a) * 10); }
+    g.stroke();
+    g.fillStyle = '#8D6E63'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.arc(0, 0, 6, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#FFE0B2'; g.beginPath(); g.ellipse(1.5, 1, 3, 2.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(4, 1.5, 0.9, 0, Math.PI * 2); g.arc(1.2, -0.3, 0.6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-3, -3, 2, 1.2, -0.6, 0, Math.PI * 2); g.fill();
+}
+// 刺蝟張開：側身的刺蝟（背上一排排尖刺、米色的臉、黑鼻頭、小腳），炸刺的時候露出來
+function drawHedgehog(g) {
+    g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#5D4037';
+    g.beginPath(); g.moveTo(-11, 3);
+    for (let i = 0; i <= 10; i++) { const a = Math.PI + i * Math.PI / 10, r = i % 2 ? 7 : 11; g.lineTo(Math.cos(a) * r - 1, Math.sin(a) * r * 0.85 + 3); }
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FFE0B2'; g.beginPath(); g.moveTo(5, -2); g.quadraticCurveTo(13, 0, 13, 3); g.quadraticCurveTo(9, 6, 4, 5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(13, 2.6, 1, 0, Math.PI * 2); g.arc(8, 0.8, 0.8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#8D6E63';
+    for (const x of [-6, 4]) { g.beginPath(); g.ellipse(x, 5, 1.8, 1.4, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+}
+// 炸刺：刺蝟張開、一圈尖刺往外射（淡色的尖、深色描邊），然後淡掉
+class QuillBurstEffect extends TimedEffect {
+    constructor(at) {
+        super({ x: at.x, y: at.y }, HEDGEHOG.pop); this.a0 = Math.random() * Math.PI;
+        if (inView(at)) spawnParticles(at.x, at.y, '#BCAAA4', 6, 70, 0.3, 2);
+        Sfx.play('hit');
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const H = HEDGEHOG, k = 1 - this.life / this.duration, x = this.pos.x, y = this.pos.y;
+        ctx.save();
+        ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
+        ctx.lineCap = 'round';
+        for (const [w, c] of [[3.4, SHAPE_OUTLINE], [1.6, '#D7CCC8']]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath();
+            for (let i = 0; i < H.quills; i++) {
+                const a = this.a0 + i * Math.PI * 2 / H.quills, r0 = 6 + H.r * 0.7 * k, r1 = r0 + 9;
+                ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+            }
+            ctx.stroke();
+        }
+        const S = H.size;
+        ctx.drawImage(elfSprite('hedgehog', S, drawHedgehog), x - S / 2, y - S / 2, S, S);
+        ctx.restore();
+    }
+}
+
+// 青蛇
+function coilSnake(m) {
+    const e = elfState(), s = e.snakes.find(c => c.m === m);
+    if (s) { s.t = snakeLife(); return; }
+    e.snakes.push({ m, t: snakeLife(), tick: GREEN_SNAKE.tick, bite: 0 });
+}
+function updateSnakes(e, dt) {
+    const G = GREEN_SNAKE;
+    for (let i = e.snakes.length - 1; i >= 0; i--) {
+        const s = e.snakes[i];
+        if (!s.m.isAlive || (s.t -= dt) <= 0) { e.snakes.splice(i, 1); continue; }
+        s.bite = Math.max(0, s.bite - dt);
+        if ((s.tick -= dt) > 0) continue;
+        s.tick = G.tick; s.bite = 0.15;
+        s.m.takeDamage(G.damage);
+    }
+}
+// 青蛇：一條盤成兩圈的青綠色蛇（背上深色菱紋、淡黃肚子），蛇頭抬起、黃眼睛；bite＝咬下去那一格（頭往前伸、張嘴）
+function drawGreenSnake(g, bite) {
+    g.lineCap = 'round';
+    for (const [w, c] of [[6, SHAPE_OUTLINE], [4, '#66BB6A']]) {
+        g.strokeStyle = c; g.lineWidth = w;
+        g.beginPath(); g.ellipse(0, 6, 10, 3.6, 0, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.ellipse(0, 2.5, 7.5, 2.8, 0, Math.PI * 0.95, Math.PI * 2.2); g.stroke();
+    }
+    g.fillStyle = '#2E7D32';
+    for (const a of [0.4, 1.4, 2.4, 3.6, 4.6, 5.6]) { g.beginPath(); g.arc(Math.cos(a) * 10, 6 + Math.sin(a) * 3.6, 1, 0, Math.PI * 2); g.fill(); }
+    const hx = bite ? 9 : 6, hy = bite ? -6 : -4;
+    for (const [w, c] of [[6, SHAPE_OUTLINE], [4, '#66BB6A']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(5, 2); g.quadraticCurveTo(4, -3, hx - 2, hy); g.stroke(); }
+    g.lineWidth = 1.2; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = '#81C784';
+    g.beginPath(); g.ellipse(hx, hy, 4, 2.8, bite ? -0.3 : 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (bite) { g.fillStyle = '#FFF9C4'; g.beginPath(); g.moveTo(hx + 2, hy); g.lineTo(hx + 5.5, hy - 1.5); g.lineTo(hx + 5.5, hy + 1.5); g.closePath(); g.fill(); g.stroke(); }
+    g.fillStyle = '#FFEB3B'; g.beginPath(); g.arc(hx + 1, hy - 1, 1.1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(hx + 1.2, hy - 1, 0.5, 0, Math.PI * 2); g.fill();
+}
+
+// 穿山甲
+function digPangolin(p) {
+    const P = PANGOLIN, near = nearestMonsters(p.pos, P.reach, 12);
+    if (!near.length) return;
+    let best = near[0], bestN = -1;
+    for (const m of near) {
+        let n = 0;
+        monsterGrid.forEachTouching(m.pos, P.r, o => { if (o.isAlive) n++; });
+        if (n > bestN) { bestN = n; best = m; }
+    }
+    gameState.visualEffects.push(new PangolinEffect({ x: best.pos.x, y: best.pos.y }));
+}
+// 穿山甲鑽出來：地上先鼓起一個土包（抖動、冒土屑），掀起時土塊往外噴、一圈怪被掀翻，穿山甲從洞裡探出上半身再縮回去
+class PangolinEffect extends TimedEffect {
+    constructor(at) { super(at, PANGOLIN.rise + PANGOLIN.out); this.done = false; }
+    update(dt) {
+        super.update(dt);
+        const P = PANGOLIN;
+        if (this.done || this.duration - this.life < P.rise) return;
+        this.done = true;
+        monsterGrid.forEachTouching(this.pos, P.r, m => { if (!m.isAlive) return; m.takeDamage(P.damage); if (m.isAlive) m.stun(P.stun); });
+        addWorldFx({ kind: 'ring', x: this.pos.x, y: this.pos.y, r0: 10, r1: P.r, width: 5, color: '#A1887F', life: 0.35 });
+        if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y, '#8D6E63', 14, 140, 0.45, 3);
+        addShake(1.5);
+        Sfx.play('hit');
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const P = PANGOLIN, t = this.duration - this.life, x = this.pos.x, y = this.pos.y;
+        ctx.save();
+        // 土包／土洞
+        const up = t < P.rise ? t / P.rise : 1, jit = t < P.rise ? Math.sin(t * 60) * 1.5 : 0;
+        ctx.fillStyle = '#5D4037'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(x + jit, y + 4, 18, 6 + 3 * up, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8D6E63';
+        ctx.beginPath(); ctx.ellipse(x + jit, y + 2 - 3 * up, 13, 3 + 4 * up, 0, Math.PI, 0); ctx.fill(); ctx.stroke();
+        if (t >= P.rise) {
+            const k = (t - P.rise) / P.out, h = Math.sin(Math.min(1, k * 1.6) * Math.PI) * 16, S = P.size;
+            ctx.beginPath(); ctx.ellipse(x, y + 2, 14, 5, 0, 0, Math.PI * 2); ctx.fillStyle = '#3E2723'; ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.rect(x - S, y - S * 2, S * 2, S * 2 + 2); ctx.clip();
+            ctx.drawImage(elfSprite('pangolin', S, drawPangolin), x - S / 2, y + 6 - h - S / 2, S, S);
+        }
+        ctx.restore();
+    }
+}
+// 穿山甲：探出上半身，背上一片片橄欖褐的鱗甲（一排排疊著、亮邊），尖尖的長鼻、小黑眼、兩隻前爪
+function drawPangolin(g) {
+    g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#8D6E63';
+    g.beginPath(); g.moveTo(-10, 12); g.quadraticCurveTo(-12, -6, 0, -9); g.quadraticCurveTo(10, -9, 11, 2); g.lineTo(9, 12); g.closePath(); g.fill(); g.stroke();
+    for (let row = 0; row < 3; row++) {
+        for (let i = 0; i < 4 - (row === 0 ? 1 : 0); i++) {
+            const x = -7 + i * 5 + row * 1.5, y = -6 + row * 5.5;
+            g.fillStyle = row % 2 ? '#A1887F' : '#8D6E63';
+            g.beginPath(); g.moveTo(x - 3, y); g.quadraticCurveTo(x, y - 3.2, x + 3, y); g.quadraticCurveTo(x, y + 3.6, x - 3, y); g.fill(); g.stroke();
+            g.strokeStyle = '#D7CCC8'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x - 2, y - 0.6); g.quadraticCurveTo(x, y - 2.4, x + 2, y - 0.6); g.stroke();
+            g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.4;
+        }
+    }
+    g.fillStyle = '#D7CCC8';
+    g.beginPath(); g.moveTo(7, -4); g.quadraticCurveTo(15, -4, 17, 0); g.quadraticCurveTo(13, 3, 7, 3); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(10.5, -1.6, 1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#BCAAA4';
+    for (const x of [-4, 5]) { g.beginPath(); g.ellipse(x, 11, 2.6, 1.8, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+}
+
+// 抓摔
+function hawkSlam(t) {
+    const H = HAWK_SLAM, e = elfState();
+    if (e.slams.some(s => s.m === t)) return;
+    // 摔到哪：toss 格內怪最擠的那隻旁邊；附近沒別的怪就往原地砸
+    let at = { x: t.pos.x, y: t.pos.y }, bestN = 0;
+    for (const m of nearestMonsters(t.pos, H.toss, 10)) {
+        if (m === t) continue;
+        let n = 0;
+        monsterGrid.forEachTouching(m.pos, slamR(), o => { if (o.isAlive && o !== t) n++; });
+        if (n > bestN) { bestN = n; at = { x: m.pos.x, y: m.pos.y }; }
+    }
+    if (!t.stun(H.time + 0.1)) { slamLand({ x: t.pos.x, y: t.pos.y }, t); return; }
+    e.slams.push({ m: t, t: 0, x0: t.pos.x, y0: t.pos.y, x1: at.x, y1: at.y });
+}
+function updateSlams(e, dt) {
+    const H = HAWK_SLAM;
+    for (let i = e.slams.length - 1; i >= 0; i--) {
+        const s = e.slams[i], m = s.m;
+        s.t += dt;
+        const k = Math.min(1, s.t / H.time);
+        if (m.isAlive) { m.pos.x = s.x0 + (s.x1 - s.x0) * k; m.pos.y = s.y0 + (s.y1 - s.y0) * k - Math.sin(k * Math.PI) * H.lift; }
+        if (k < 1) continue;
+        e.slams.splice(i, 1);
+        if (m.isAlive) { m.pos.x = s.x1; m.pos.y = s.y1; }
+        slamLand({ x: s.x1, y: s.y1 }, m);
+    }
+}
+function slamLand(at, m) {
+    const H = HAWK_SLAM, R = slamR();
+    if (m.isAlive) m.takeDamage(H.damage);
+    monsterGrid.forEachTouching(at, R, o => { if (o !== m && o.isAlive) o.takeDamage(H.damage); });
+    gameState.visualEffects.push(new SlamCrackEffect(at, R));
+    addShake(1.5);
+}
+// 摔在地上：一圈塵土＋地上裂開幾道放射狀的裂紋，幾根鷹羽飄落
+class SlamCrackEffect extends TimedEffect {
+    constructor(at, R) {
+        super({ x: at.x, y: at.y + 6 }, 0.5); this.R = R; this.a0 = Math.random() * Math.PI;
+        addWorldFx({ kind: 'ring', x: at.x, y: at.y + 6, r0: 8, r1: R, width: 5, color: '#D7CCC8', life: 0.35 });
+        if (inView(at)) { spawnParticles(at.x, at.y + 6, '#A1887F', 12, 120, 0.4, 2.6); spawnParticles(at.x, at.y - 10, '#EFEBE9', 4, 50, 0.6, 2); }
+        Sfx.play('hit');
+    }
+    draw(ctx) {
+        if (!inView(this.pos)) return;
+        const k = 1 - this.life / this.duration, x = this.pos.x, y = this.pos.y, R = this.R * 0.7;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.lineCap = 'round';
+        for (const [w, c] of [[3.2, SHAPE_OUTLINE], [1.4, '#8D6E63']]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const a = this.a0 + i * Math.PI / 3, bend = a + 0.25;
+                ctx.moveTo(x + Math.cos(a) * 6, y + Math.sin(a) * 3);
+                ctx.lineTo(x + Math.cos(bend) * R * 0.55, y + Math.sin(bend) * R * 0.28);
+                ctx.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R * 0.5);
+            }
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// 螢火
+function updateFlies(e, p, moving, dt) {
+    const F = FIREFLY, max = blessVal('firefly');
+    if (!moving && bl('firefly') && !gameState.betweenWaves) {
+        e.flyT += dt;
+        const orbiting = e.flies.filter(f => !f.t).length;
+        if (e.flyT >= F.gather && orbiting < max) {
+            e.flyT = 0;
+            e.flies.push({ x: p.pos.x + randomInRange(-30, 30), y: p.pos.y + randomInRange(-30, 10), a: Math.random() * Math.PI * 2, t: null, life: F.life, ph: Math.random() * 6 });
+        }
+    } else e.flyT = 0;
+    if (moving && e.flies.some(f => !f.t)) {
+        const idle = e.flies.filter(f => !f.t), ts = nearestMonsters(p.pos, F.reach, idle.length);
+        if (ts.length) idle.forEach((f, i) => { f.t = ts[i % ts.length]; f.life = F.life; });
+    }
+    for (let i = e.flies.length - 1; i >= 0; i--) {
+        const f = e.flies[i];
+        f.ph += dt * 6;
+        if (!f.t) {
+            f.a += dt * F.spin;
+            const tx = p.pos.x + Math.cos(f.a) * F.orbit, ty = p.pos.y - 10 + Math.sin(f.a) * F.orbit * 0.6;
+            f.x += (tx - f.x) * Math.min(1, dt * 6); f.y += (ty - f.y) * Math.min(1, dt * 6);
+            continue;
+        }
+        if (!f.t.isAlive) f.t = nearestMonsters(f, F.reach, 1)[0] || f.t;
+        const dx = f.t.pos.x - f.x, dy = f.t.pos.y - f.y, d = Math.hypot(dx, dy) || 1, v = F.speed * dt;
+        f.x += dx / d * Math.min(v, d); f.y += dy / d * Math.min(v, d);
+        if ((f.life -= dt) > 0 && d > f.t.radius && f.t.isAlive) continue;
+        e.flies.splice(i, 1);
+        monsterGrid.forEachTouching(f, F.r, m => { if (m.isAlive) m.takeDamage(F.damage); });
+        addWorldFx({ kind: 'ring', x: f.x, y: f.y, r0: 4, r1: F.r, width: 3, color: F.glow, life: 0.25 });
+        if (inView(f)) spawnParticles(f.x, f.y, '#F0F4C3', 6, 70, 0.3, 2);
+    }
+}
+// 螢火蟲：小小的深褐身體、兩片半透明的翅膀，尾巴一大顆黃綠色的光
+function drawFirefly(g) {
+    g.lineWidth = 0.9; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 2.6, -2.4, 2.4, 1.4, s * 0.5, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#4E342E'; g.beginPath(); g.ellipse(0, -1.5, 1.6, 2.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#EEFF41'; g.beginPath(); g.ellipse(0, 2.4, 2.2, 2.8, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(-0.5, 1.8, 0.8, 0, Math.PI * 2); g.fill();
+}
+
+// 小狐
+function spawnCub(f) {
+    elfState().cubs.push({ x: f.pos.x, y: f.pos.y, t: null, life: cubLife(), cd: 0, face: f.facingDirection || 1, hop: 0 });
+    if (inView(f.pos)) spawnParticles(f.pos.x, f.pos.y, '#E0F7FA', 6, 50, 0.35, 2);
+}
+function updateCubs(e, dt) {
+    const C = FOX_CUBS;
+    for (let i = e.cubs.length - 1; i >= 0; i--) {
+        const c = e.cubs[i];
+        if ((c.life -= dt) <= 0) { e.cubs.splice(i, 1); continue; }
+        c.cd = Math.max(0, c.cd - dt);
+        if (!c.t || !c.t.isAlive) c.t = nearestMonsters(c, C.seek, 1)[0] || null;
+        if (!c.t) continue;
+        const dx = c.t.pos.x - c.x, dy = c.t.pos.y - c.y, d = Math.hypot(dx, dy) || 1, reach = c.t.radius + C.bite;
+        c.face = dx < 0 ? -1 : 1;
+        if (d > reach) { const v = Math.min(d - reach, C.speed * dt); c.x += dx / d * v; c.y += dy / d * v; c.hop += dt * 14; continue; }
+        if (c.cd > 0) continue;
+        c.cd = C.cd;
+        c.t.takeDamage(C.damage);
+        if (inView(c.t.pos)) spawnParticles(c.t.pos.x, c.t.pos.y, '#E0F7FA', 3, 50, 0.25, 1.8);
+    }
+}
+
+// 蟾蜍
+function updateToad(e, p, dt) {
+    const T = TOAD;
+    if (!e.toad) e.toad = { x: p.pos.x + T.sitX, y: p.pos.y + T.sitY, cd: T.every, lick: null, face: 1, hop: 0 };
+    const d = e.toad, gx = p.pos.x + T.sitX, gy = p.pos.y + T.sitY, far = Math.hypot(gx - d.x, gy - d.y);
+    d.x += (gx - d.x) * Math.min(1, dt * T.follow); d.y += (gy - d.y) * Math.min(1, dt * T.follow);
+    d.hop = far > 6 ? d.hop + dt * 12 : 0;
+    if (d.lick) {
+        d.lick.t += dt;
+        const L = d.lick, half = T.tongue / 2;
+        if (L.m.isAlive) { L.x = L.m.pos.x; L.y = L.m.pos.y; }
+        if (!L.hit && L.t >= half) {
+            L.hit = true;
+            if (L.m.isAlive) { L.m.takeDamage(T.damage); if (L.m.isAlive) L.m.applySlow(T.slow, T.slowTime); }
+            if (inView(L)) spawnParticles(L.x, L.y, T.tip, 5, 50, 0.3, 2);
+        }
+        if (L.t >= T.tongue) d.lick = null;
+        return;
+    }
+    if (gameState.betweenWaves || (d.cd -= dt) > 0) return;
+    const m = nearestMonsters(d, T.reach, 1)[0];
+    if (!m) return;
+    d.cd = toadEvery();
+    d.face = m.pos.x < d.x ? -1 : 1;
+    d.lick = { m, t: 0, x: m.pos.x, y: m.pos.y, hit: false };
+}
+// 蟾蜍：蹲著的胖蟾蜍（橄欖綠的背、深色疣點、淡黃肚子），頭頂兩顆鼓起的大眼睛（金黃眼珠），兩隻前腳撐地；puff＝吐舌時鼓起喉嚨
+function drawToad(g, puff) {
+    g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#7CB342';
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 8, 7, 4.5, 2.6, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#827717'; g.beginPath(); g.ellipse(0, 1, 11, 8, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#5D6B10';
+    for (const [x, y, r] of [[-5, -2, 1.4], [3, -3, 1.2], [6, 2, 1.3], [-7, 3, 1.1], [-1, 1, 1]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#F0F4C3'; g.beginPath(); g.ellipse(4, 5, puff ? 6 : 5, puff ? 4.2 : 2.8, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    for (const x of [2, 8]) {
+        g.fillStyle = '#827717'; g.beginPath(); g.arc(x, -6, 3.4, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#FFCA28'; g.beginPath(); g.arc(x + 0.4, -6.4, 2.2, 0, Math.PI * 2); g.fill();
+        g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.ellipse(x + 0.6, -6.4, 1.4, 0.7, 0, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1; g.beginPath(); g.moveTo(1, 1.6); g.quadraticCurveTo(7, 3, 11, 0.5); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-4, -4, 3, 1.5, -0.4, 0, Math.PI * 2); g.fill();
+}
+
+// 白鹿（稀有）
+function updateStag(e, p, dt) {
+    const S = STAG;
+    if (!e.stag) e.stag = { a: Math.random() * Math.PI * 2, x: p.pos.x, y: p.pos.y, gait: 0, hits: new Map() };
+    const s = e.stag;
+    s.a += S.spin * dt; s.gait += dt;
+    const nx = p.pos.x + Math.cos(s.a) * S.r, ny = p.pos.y + Math.sin(s.a) * S.r * 0.75;
+    s.face = nx < s.x ? -1 : 1;
+    s.x = nx; s.y = ny;
+    if (gameState.betweenWaves) return;
+    const f = CONFIG.nova.knockbackFriction;
+    monsterGrid.forEachTouching(s, S.hit, m => {
+        if (!m.isAlive || (s.hits.get(m) || 0) > worldTime) return;
+        s.hits.set(m, worldTime + S.cd);
+        m.takeDamage(S.damage);
+        if (!m.isAlive) return;
+        const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy) || 1;
+        m.knockVel = { x: dx / d * S.push * f, y: dy / d * S.push * f };
+        if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, '#FFFFFF', 4, 70, 0.3, 2);
+    });
+}
+
+// 獵號（稀有）
+function markPrey(m) {
+    const e = elfState();
+    if (e.prey && e.prey.m === m) { e.prey.t = PREY.keep; return; }
+    e.prey = { m, t: PREY.keep, born: worldTime };
+}
+// 獵物頭上：一個淡綠的獸掌印（深色描邊、亮面）
+function drawPreyMark(g) {
+    g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = '#C5E1A5';
+    g.beginPath(); g.ellipse(0, 2.5, 4.6, 3.8, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    for (const [x, y] of [[-5, -2.5], [-1.8, -5.2], [1.8, -5.2], [5, -2.5]]) { g.beginPath(); g.ellipse(x, y, 1.7, 2.1, x * 0.08, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.ellipse(-1.5, 1.2, 1.6, 1, -0.4, 0, Math.PI * 2); g.fill();
+}
+
+// 森林之友補的卡的畫法：地上的（獵物腳下一圈）與上層的（刺蝟、青蛇、螢火、小狐、蟾蜍、白鹿、被抓起來的怪的影子）
+function drawWildGround(ctx, e) {
+    const pr = e.prey;
+    if (pr && pr.m.isAlive && inView(pr.m.pos)) {
+        const m = pr.m, r = m.radius + 10, pulse = 1 + 0.08 * Math.sin(worldTime * 6);
+        ctx.save();
+        ctx.strokeStyle = '#C5E1A5'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -worldTime * 20;
+        ctx.beginPath(); ctx.ellipse(m.pos.x, m.pos.y + m.radius * 0.6, r * pulse, r * 0.45 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+    for (const s of e.slams) {
+        if (!inView({ x: s.x1, y: s.y1 })) continue;
+        const k = Math.min(1, s.t / HAWK_SLAM.time), x = s.x0 + (s.x1 - s.x0) * k, y = s.y0 + (s.y1 - s.y0) * k;
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 8, 12 * (1 - 0.4 * Math.sin(k * Math.PI)), 4, 0, 0, Math.PI * 2); ctx.fill();
+    }
+}
+function drawWildWorld(ctx, e) {
+    if (e.hogs.length) {
+        const base = ctx.getTransform(), S = HEDGEHOG.size, spr = elfSprite('hogBall', S, drawHogBall);
+        for (const h of e.hogs) {
+            if (!inView(h)) continue;
+            ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(h.x, h.y + 9, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
+            drawImageAt(ctx, base, spr, h.x, h.y, h.spin, 1, -S / 2, -S / 2, S, S);
+            ctx.setTransform(base);
+        }
+    }
+    if (e.snakes.length) {
+        const S = GREEN_SNAKE.size, a = elfSprite('snakeIdle', S, g => drawGreenSnake(g, false)), b = elfSprite('snakeBite', S, g => drawGreenSnake(g, true));
+        for (const s of e.snakes) {
+            const m = s.m;
+            if (!inView(m.pos)) continue;
+            ctx.globalAlpha = Math.min(1, s.t / 0.3);
+            ctx.drawImage(s.bite > 0 ? b : a, m.pos.x - S / 2, m.pos.y + m.radius * 0.4 - S / 2, S, S);
+        }
+        ctx.globalAlpha = 1;
+    }
+    if (e.cubs.length) {
+        const img = images[CONFIG.companion.imageName];
+        if (img) {
+            const w = CONFIG.companion.radius * CONFIG.companion.imgScaleMultiplier * FOX_CUBS.scale, h = w * img.naturalHeight / img.naturalWidth;
+            for (const c of e.cubs) {
+                if (!inView(c)) continue;
+                const lift = Math.abs(Math.sin(c.hop)) * 4;
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, c.life / FOX_CUBS.fade);
+                ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(c.x, c.y + h * 0.4, w * 0.3, 3, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.translate(c.x, c.y - lift); ctx.scale(c.face, 1);
+                ctx.drawImage(img, -w / 2, -h / 2, w, h);
+                ctx.restore();
+            }
+        }
+    }
+    const d = e.toad;
+    if (d && inView(d)) {
+        const T = TOAD, S = T.size, L = d.lick, mouth = { x: d.x + d.face * 6, y: d.y + 2 };
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(d.x, d.y + 10, 12, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+        if (L) {
+            const k = 1 - Math.abs(1 - 2 * L.t / T.tongue), tx = mouth.x + (L.x - mouth.x) * k, ty = mouth.y + (L.y - mouth.y) * k;
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 5.5; ctx.beginPath(); ctx.moveTo(mouth.x, mouth.y); ctx.lineTo(tx, ty); ctx.stroke();
+            ctx.strokeStyle = T.tip; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = T.tip; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(tx, ty, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+        ctx.save();
+        ctx.translate(d.x, d.y - Math.abs(Math.sin(d.hop)) * 5); ctx.scale(d.face, 1);
+        ctx.drawImage(L ? elfSprite('toadPuff', S, g => drawToad(g, true)) : elfSprite('toad', S, g => drawToad(g, false)), -S / 2, -S / 2, S, S);
+        ctx.restore();
+    }
+    const s = e.stag, stag = images.white_stag;
+    if (s && stag && inView(s)) {
+        const w = STAG.width, h = w * stag.naturalHeight / stag.naturalWidth, up = Math.abs(Math.sin(s.gait / STAG.gait * Math.PI)) * STAG.hop;
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(s.x, s.y + h * 0.42, w * 0.32 * (1 - up / STAG.hop * 0.25), 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.translate(s.x, s.y - up); ctx.scale(s.face || 1, 1);
+        ctx.drawImage(stag, -w / 2, -h / 2, w, h);
+        ctx.restore();
+    }
+    if (e.flies.length) {
+        const S = FIREFLY.size, spr = elfSprite('firefly', S, drawFirefly), glow = getGlowSprite(FIREFLY.glow);
+        for (const f of e.flies) {
+            if (!inView(f)) continue;
+            const g = S * (1.1 + 0.25 * Math.sin(f.ph));
+            ctx.drawImage(glow, f.x - g, f.y - g, g * 2, g * 2);
+            ctx.drawImage(spr, f.x - S / 2, f.y - S / 2, S, S);
+        }
+    }
+    const pr = e.prey;
+    if (pr && pr.m.isAlive && inView(pr.m.pos)) {
+        const m = pr.m, S = PREY.size, pop = Math.min(1, (worldTime - pr.born) / 0.2), z = S * (0.6 + 0.4 * pop);
+        const y = m.pos.y - (m.imageHeight || m.radius * 2) * 0.55 - 10;
+        ctx.drawImage(elfSprite('preyMark', S, drawPreyMark), m.pos.x - z / 2, y - z / 2, z, z);
+    }
+}
+
 // ---------- 月光補到 14 種 ----------
 // 玉兔
 function updateRabbit(e, inside, R, dt) {
@@ -3768,6 +4317,7 @@ function drawElfGround(ctx) {
     drawCaltropsGround(ctx, e);
     for (const w of e.wires) drawWire(ctx, w);
     drawTrapperGround(ctx, e);
+    drawWildGround(ctx, e);
     const open = elfSprite('bearOpen', BEAR_TRAP.size, drawBearOpen);
     for (const t of e.traps) {
         if (t.fly || !inView(t)) continue;
@@ -3825,6 +4375,7 @@ function drawElfWorld(ctx) {
     if (bl('hawkFlock')) for (const s of gameState.summons) if (s.isAlive && s instanceof Companion && s.kind === 'hawk' && inView(s.pos)) drawFlock(ctx, s);
     drawScorch(ctx, e);
     drawMoonExtras(ctx, e);
+    drawWildWorld(ctx, e);
     // 月光箭：一道銀白的光從月光圈射出去，外面一層淡藍的光暈、中間白色的芯；兩頭平切（圓頭會畫到打不到的地方）
     for (const b of e.beams) {
         const k = b.life / MOONBEAM_LIFE, x1 = b.x + b.ux * MOONBEAM_LENGTH, y1 = b.y + b.uy * MOONBEAM_LENGTH;
@@ -4420,6 +4971,8 @@ class Companion extends SummonUnit {
         if (this.kind === 'hawk') {
             spawnParticles(t.pos.x, t.pos.y, '#D7CCC8', 6, 70, 0.35, 2);
             if (bl('hawkDive') && t.isAlive) t.stun(hawkDiveTime());
+            if (bl('greenSnake') && t.isAlive) coilSnake(t);
+            if (bl('hawkSlam') && t.isAlive && (this.slamN = (this.slamN || 0) + 1) % HAWK_SLAM.every === 0) hawkSlam(t);
             if (bl('hawkFeather')) shedFeathers(this, t);
             if (bl('hawkFlock')) flockStrike(this, t);
         }
@@ -4428,6 +4981,7 @@ class Companion extends SummonUnit {
             if (this.giant) giantBite(this, t);
             if (bl('foxTail') && (this.biteN = (this.biteN || 0) + 1) % FOX_TAIL.every === 0) foxTailSweep(this);
             if (bl('foxDart') && (this.dartN = (this.dartN || 0) + 1) % FOX_DART.every === 0) foxDart(this, t);
+            if (bl('foxCubs') && (this.cubN = (this.cubN || 0) + 1) % FOX_CUBS.every === 0) spawnCub(this);
         }
         const fx = getVisualEffectFromPool(SlashEffect);
         if (fx) { fx.init(this.pos, t.pos); gameState.visualEffects.push(fx); }
@@ -4444,6 +4998,12 @@ class Companion extends SummonUnit {
     // 同仇：從原地跳一道弧線撲到那隻怪面前，落地就咬；跳的時候不走一般的移動
     startPounce(m) { this.pounce = { fx: this.pos.x, fy: this.pos.y, t: 0, m }; }
     update(dt, ...rest) {
+        // 獵號：獵物在找怪的範圍裡就改咬牠
+        const prey = elfState().prey;
+        if (prey && prey.m.isAlive && !this.pounce && this.target !== prey.m) {
+            const R = summonSearchRadius(this.config);
+            if (distanceSq(this.pos, prey.m.pos) <= R * R) this.target = prey.m;
+        }
         if (!this.pounce) { super.update(dt, ...rest); return; }
         if (!this.isAlive) return;
         const P = this.pounce, m = P.m;
