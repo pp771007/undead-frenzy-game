@@ -160,6 +160,30 @@ export const EYE_HATCH = { every: 12, life: 6, rate: 1, range: 140, share: 0.5, 
 // 石化凝視（稀有）：同一隻怪 window 秒內被眼魔打中 hits 發就石化 stone 秒（不能動）；石化的怪倒下時碎開，一圈（r）的怪挨 share。
 // 首領石化不了（stun 回 false），石殼當場碎開、連首領一起炸（打首領不是空卡）
 export const EYE_STONE = { hits: 3, window: 2, stone: 1.5, r: 50, share: 1 };
+// ---- 怨靈補到 14 種：傷害都是那隻怨靈爆炸（explosionDamage）的 share 倍；沒有怨靈經手的（冥袍、鬼門）照怨靈現在的等級算 ----
+// 纏身：光環每跳一次，裡面的怪被怨氣纏上 time 秒（每張多 per），每 tick 秒扣 share —— 走出光環也還在扣
+export const WRAITH_CLING = { time: 1, per: 0.5, tick: 0.5, share: 0.12 };
+export function wraithClingTime() { return WRAITH_CLING.time + WRAITH_CLING.per * Math.max(0, bl('wraithCling') - 1); }
+// 冥霧：怨靈每走 step 格在腳下留一團霧（半徑 r），留 life 秒（每張多 per）；霧裡的怪每 tick 秒慢 slow、扣 share
+export const WRAITH_MIST = { step: 18, r: 24, life: 2, per: 0.5, tick: 0.5, slow: 0.3, share: 0.1 };
+export function wraithMistLife() { return WRAITH_MIST.life + WRAITH_MIST.per * Math.max(0, bl('wraithMist') - 1); }
+// 勾魂：每隻怨靈每 every 秒（每張快 per），把光環外 reach 倍光環內最近的一隻怪勾進光環裡（勾到離怨靈 into 倍光環），挨 share
+export const WRAITH_HOOK = { every: 5, per: 0.5, reach: 1.8, into: 0.4, share: 0.5 };
+export function wraithHookEvery() { return WRAITH_HOOK.every - WRAITH_HOOK.per * Math.max(0, bl('wraithHook') - 1); }
+// 鬼爪：每隻怨靈每 every 秒，從光環裡最近那隻怪腳下伸出鬼爪抓住 hold 秒（每張多 per），挨 share（首領抓不住，照樣挨）
+export const WRAITH_CLAW = { every: 5, hold: 1, per: 0.5, share: 0.5 };
+export function wraithClawHold() { return WRAITH_CLAW.hold + WRAITH_CLAW.per * Math.max(0, bl('wraithClaw') - 1); }
+// 分魂：怨靈爆炸時分出 steps 隻小鬼魂，飛向 reach 內最近的怪，撞上炸一小圈（r）share
+export const WRAITH_SPLIT = { steps: [1, 2, 3, 4, 5, 6], reach: 200, speed: 220, r: 34, share: 0.5, size: 16 };
+// 冥袍：你身邊也罩一圈怨靈光環（半徑 r，每張大 per），每 tick 秒跟怨靈光環一樣減速、扣怨靈光環的傷害（霜、冥火都認）
+export const WRAITH_MANTLE = { r: 50, per: 10, tick: 1, slow: 0.4 };
+export function wraithMantleRadius() { return WRAITH_MANTLE.r + WRAITH_MANTLE.per * Math.max(0, bl('wraithMantle') - 1); }
+// 驚魂：怪剛走進光環（上一跳不在任何光環裡）時嚇一跳，挨 steps 下（每下 share）
+export const WRAITH_STARTLE = { steps: [1, 2, 3, 4, 5, 6], share: 0.3, gone: 1.2 };
+// 鬼門（稀有）：每 every 秒在你身邊 reach 內怪最擠的地方開一道鬼門 life 秒，每 rate 秒衝出一隻小鬼魂撞最近的怪（同分魂的鬼魂）
+export const WRAITH_GATE = { every: 10, life: 3, rate: 0.3, reach: 240 };
+// 百鬼夜行（稀有）：每 every 秒全部怨靈一起衝向你身邊 reach 內怪最擠的地方（time 秒衝到），一到就跳一次光環
+export const WRAITH_PARADE = { every: 8, reach: 220, time: 0.45, spread: 30 };
 // 鬼火（怨靈）：每隻怨靈身邊繞 count 團鬼火（每張多 countPer 團），在光環 ring 倍的地方以每秒 spin 弧度繞，每 tick 秒燒半徑 r 內的怪，
 // 一下是光環一跳的 mult 倍（燒到的怪算在光環裡：冥火認）。光環罩一圈、怨嚎叫一聲、索魂飛去撞最近的；這張是沿著光環邊轉、掃到誰燒誰
 export const WRAITH_WISP = { count: 2, countPer: 1, ring: 0.8, spin: 2.2, r: 16, tick: 0.25, mult: 0.6 };
@@ -234,6 +258,20 @@ export const BLESSINGS = {
         totalDesc: () => `骷髏倒下的地方立起墓碑${secText(graveStoneLife())}，撞上的怪被扎、被頂開` },
     skelHowl: { school: 'skel', name: '怨吼', max: 6, per: SKEL_HOWL.per, desc: () => bl('skelHowl') ? '吼得更遠' : '骷髏打倒怪時怨吼一聲，嚇退身邊的怪',
         totalDesc: () => '骷髏打倒怪時怨吼一聲，嚇退身邊的怪' },
+    wraithCling: { school: 'wraith', name: '纏身', max: 6, per: WRAITH_CLING.per, desc: b => bl('wraithCling') ? `多纏${secText(b.per)}` : `光環裡的怪被怨氣纏上，走出光環還扣${secText(WRAITH_CLING.time)}`,
+        totalDesc: () => `光環裡的怪被怨氣纏上，走出光環還扣${secText(wraithClingTime())}` },
+    wraithMist: { school: 'wraith', name: '冥霧', max: 6, per: WRAITH_MIST.per, desc: b => bl('wraithMist') ? `霧多留${secText(b.per)}` : `怨靈走過的地方留下冥霧${secText(WRAITH_MIST.life)}，霧裡的怪變慢、扣血`,
+        totalDesc: () => `怨靈走過的地方留下冥霧${secText(wraithMistLife())}，霧裡的怪變慢、扣血` },
+    wraithHook: { school: 'wraith', name: '勾魂', max: 6, per: WRAITH_HOOK.per, desc: () => bl('wraithHook') ? '勾得更勤' : `每${secText(WRAITH_HOOK.every)}怨靈把光環外最近的怪勾進光環`,
+        totalDesc: () => `每${secText(wraithHookEvery())}怨靈把光環外最近的怪勾進光環` },
+    wraithClaw: { school: 'wraith', name: '鬼爪', max: 6, per: WRAITH_CLAW.per, desc: b => bl('wraithClaw') ? `多抓${secText(b.per)}` : `每${secText(WRAITH_CLAW.every)}光環裡伸出鬼爪，抓住一隻怪${secText(WRAITH_CLAW.hold)}`,
+        totalDesc: () => `每${secText(WRAITH_CLAW.every)}光環裡伸出鬼爪，抓住一隻怪${secText(wraithClawHold())}` },
+    wraithSplit: { school: 'wraith', name: '分魂', max: 6, steps: WRAITH_SPLIT.steps, desc: () => bl('wraithSplit') ? `多分 ${stepUp('wraithSplit')} 隻` : `怨靈爆炸時分出 ${WRAITH_SPLIT.steps[0]} 隻小鬼魂，撞向附近的怪`,
+        totalDesc: () => `怨靈爆炸時分出 ${blessVal('wraithSplit')} 隻小鬼魂，撞向附近的怪` },
+    wraithMantle: { school: 'wraith', name: '冥袍', max: 6, per: WRAITH_MANTLE.per, desc: () => bl('wraithMantle') ? '罩得更大' : '你身邊也罩一圈怨靈光環',
+        totalDesc: () => '你身邊也罩一圈怨靈光環' },
+    wraithStartle: { school: 'wraith', name: '驚魂', max: 6, steps: WRAITH_STARTLE.steps, desc: () => bl('wraithStartle') ? `多嚇 ${stepUp('wraithStartle')} 下` : `怪剛走進光環時嚇一跳，挨 ${WRAITH_STARTLE.steps[0]} 下`,
+        totalDesc: () => `怪剛走進光環時嚇一跳，挨 ${blessVal('wraithStartle')} 下` },
     lifesteal: { school: ARMY_SCHOOL, name: '嗜魂', needsSummon: true, max: 2, per: 0.15, desc: b => `召喚物造成傷害的 ${pct(b.per)} 回血` },
     splitGaze: { school: 'eye', name: '分裂凝視', max: 5, per: 1, desc: b => `眼魔每次多射 ${b.per} 發` },
     // 寄生眼：眼魔打到的怪變成替你開火的砲台，怪越密射得越多
@@ -389,6 +427,8 @@ export const SCHOOLS = {
 };
 // 稀有祝福（只從寶棺出）；achvIcon：卡上的圖借那張稀有在成就裡的圖
 Object.assign(BLESSINGS, {
+    wraithGate: { school: 'wraith', name: '鬼門', rare: true, max: 1, desc: () => `每${secText(WRAITH_GATE.every)}在怪最擠的地方開鬼門，衝出一群小鬼魂` },
+    wraithParade: { school: 'wraith', name: '百鬼夜行', rare: true, max: 1, desc: () => `每${secText(WRAITH_PARADE.every)}怨靈一起衝進怪最擠的地方` },
     behead: { school: 'skel', name: '斬首', rare: true, max: 1, achvIcon: 'res_skel', desc: () => `骷髏砍到血量剩 ${pct(SKEL_EXECUTE_HP)} 以下的怪直接砍倒` },
     boneLink: { school: 'skel', name: '骨鏈', rare: true, max: 1, desc: () => '相鄰的骷髏之間連著骨鏈，碰到鏈子的怪被絞傷' },
     boneThorns: { school: 'skel', name: '骨棘', rare: true, max: 1, desc: () => '骷髏全身長出骨棘，貼著牠的怪一直被扎' },
