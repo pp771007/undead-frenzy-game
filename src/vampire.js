@@ -18,7 +18,7 @@ import { afterDelay, ringReach } from './skills.js';
 import { BOSS_CONFIG_BY_ID, BOSS_ID_OF, BossMonster } from './bosses.js';
 import { ThiefMonster } from './foes.js';
 import { afterDuelWin } from './arena.js';
-import { afflictMonster, monsterLook, registerDot } from './monsters.js';
+import { afflictMonster, exposeMonster, monsterLook, registerDot } from './monsters.js';
 import { BOLT_STYLES, SHAPE_OUTLINE, SHAPE_SPRITES, traceBlob } from './projectiles.js';
 import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -108,6 +108,27 @@ function mirrorPer() { return BLOOD_MIRROR.per + BLOOD_MIRROR.perStep * Math.max
 const BLOOD_TIDE = { reach: 460, speed: 640, mult: 0.6, knock: 200, band: 22 };
 // 血心（稀有）：頭上一顆心臟每 beat 秒跳一下，在你身邊炸一圈小血爆（半徑 ×radius、傷害 ×mult），不花血、不用掉蓄的血
 const BLOOD_HEART = { beat: 1, radius: 0.75, mult: 0.35, lift: 30 };
+// ---- 眷屬補到 14 種：傷害都是那隻眷屬攻擊力的倍數 ----
+// 號令：你站著不動 still 秒之後，每 every 秒叫 reach 內最近的 steps 隻眷屬去咬離你最近的怪（牠打完或死了才換）
+const KIN_COMMAND = { still: 1, every: 0.5, reach: 360, steps: [2, 3, 4, 5, 6, 7], near: 220 };
+// 衝撞：你在走路時，眷屬自己也在跑的話，撞到的怪挨 per 倍（每張多 perStep）、被撞開 knock（首領不撞開）；每隻眷屬每 cd 秒撞一次
+const KIN_CHARGE = { per: 0.8, perStep: 0.4, cd: 0.6, knock: 240, minSpeed: 30 };
+function kinChargePer() { return KIN_CHARGE.per + KIN_CHARGE.perStep * Math.max(0, bl('kinCharge') - 1); }
+// 獻身：你的血少於 below 時，reach 內最近的眷屬化成血補你 steps 的血；每 cd 秒一次
+const KIN_SACRIFICE = { below: 0.4, cd: 10, reach: 320, steps: [0.1, 0.14, 0.18, 0.22, 0.26, 0.3], flight: 0.45 };
+// 獠牙：眷屬每咬 every 口（全部的眷屬一起數），那一口多撕一下（攻擊力 × per，每張多 perStep）
+const KIN_FANG = { every: 4, per: 2, perStep: 1 };
+function kinFangPer() { return KIN_FANG.per + KIN_FANG.perStep * Math.max(0, bl('kinFang') - 1); }
+// 血咒：眷屬被打倒時，打倒牠的怪被詛咒，steps 秒內挨打 mult 倍痛
+const KIN_CURSE = { steps: [3, 4, 5, 6, 7, 8], mult: 1.5 };
+// 復仇：你挨打時，reach 內最近的 steps 隻眷屬各咬打你的那隻一口（攻擊力 × mult）
+const KIN_VENGE = { reach: 240, steps: [2, 3, 4, 5, 6, 7], mult: 1, gap: 0.05 };
+// 血甲：每 every 秒所有眷屬披上血甲，擋下 steps 下攻擊
+const KIN_ARMOR = { every: 10, steps: [1, 2, 3, 4, 5, 6] };
+// 血脈（稀有）：reach 內有眷屬時，你受的傷少 share，那份平分給身邊的眷屬
+const KIN_BOND = { reach: 220, share: 0.5 };
+// 齊射（稀有）：你丟出飛刃時，每隻眷屬也朝自己身邊 range 內最近的怪丟一把（飛刃傷害 × mult，不吸血）
+const KIN_VOLLEY = { range: 200, mult: 0.4 };
 // 蓄力血環：主角腳下一圈橢圓，掉的血蓄到多少就填多長；蓄得越滿越粗、繞著它轉的血滴越多。
 // 比身體寬、從左邊往上填：後半圈被身體擋住，先填看得到的那段
 const CHARGE_RING = { rx: 30, ry: 11, width: 2, widthFull: 6, drops: 6, spin: 2.2, start: Math.PI * 0.8, track: 'rgba(124, 77, 255, 0.3)', drop: '#D1C4E9' };
@@ -279,6 +300,8 @@ Object.assign(SCHOOLS, {
 });
 Object.assign(BLESSINGS, {
     // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    kinBond: { school: 'kin', name: '血脈', rare: true, max: 1, desc: () => `身邊有眷屬時，你受的傷一半分給牠們` },
+    kinVolley: { school: 'kin', name: '齊射', rare: true, max: 1, desc: () => '你丟飛刃時，每隻眷屬也跟著丟一把' },
     bloodTide: { school: 'bloodmagic', name: '血浪', rare: true, max: 1, desc: () => '每次血爆掀起一道血浪，一路往外推到畫面邊緣' },
     bloodHeart: { school: 'bloodmagic', name: '血心', rare: true, max: 1, desc: () => '頭上一顆心臟每秒跳一下，在你身邊炸一小圈（不花血）' },
     bloodCascade: { school: 'bloodmagic', name: '血崩', rare: true, max: 1, achvIcon: 'vampire_res_bloodmagic', desc: () => '血爆炸死的怪原地再炸開一圈，一圈接一圈' },
@@ -287,6 +310,20 @@ Object.assign(BLESSINGS, {
     undying: { school: 'night', name: '永生', rare: true, max: 1, achvIcon: 'vampire_res_night', desc: () => '每局可以從棺木復活一次' },
     bmMark: { school: 'bloodmagic', name: '血印', max: 6, per: 0.5, desc: () => bl('bmMark') ? '血印炸得更痛' : '血爆打中的怪留下血印，被飛刃打中時炸開',
         totalDesc: () => '血爆打中的怪留下血印，被飛刃打中時炸開' },
+    kinCommand: { school: 'kin', name: '號令', max: 6, steps: KIN_COMMAND.steps, desc: () => bl('kinCommand') ? `多叫 ${stepUp('kinCommand')} 隻` : `站著不動時，叫 ${KIN_COMMAND.steps[0]} 隻眷屬去咬離你最近的怪`,
+        totalDesc: () => `站著不動時，叫 ${blessVal('kinCommand')} 隻眷屬去咬離你最近的怪` },
+    kinCharge: { school: 'kin', name: '衝撞', max: 6, per: KIN_CHARGE.perStep, desc: () => bl('kinCharge') ? '撞得更痛' : '你走路時，跟著跑的眷屬撞開擋路的怪',
+        totalDesc: () => '你走路時，跟著跑的眷屬撞開擋路的怪' },
+    kinSacrifice: { school: 'kin', name: '獻身', max: 6, steps: KIN_SACRIFICE.steps, desc: () => bl('kinSacrifice') ? `多補 ${pct(stepUp('kinSacrifice'))}` : `血少於四成時，最近的眷屬化成血補你 ${pct(KIN_SACRIFICE.steps[0])}（每${secText(KIN_SACRIFICE.cd)}）`,
+        totalDesc: () => `血少於四成時，最近的眷屬化成血補你 ${pct(blessVal('kinSacrifice'))}（每${secText(KIN_SACRIFICE.cd)}）` },
+    kinFang: { school: 'kin', name: '獠牙', max: 6, per: KIN_FANG.perStep, desc: () => bl('kinFang') ? '撕得更痛' : `眷屬每咬 ${KIN_FANG.every} 口，用獠牙多撕一下`,
+        totalDesc: () => `眷屬每咬 ${KIN_FANG.every} 口，用獠牙多撕一下` },
+    kinCurse: { school: 'kin', name: '血咒', max: 6, steps: KIN_CURSE.steps, desc: () => bl('kinCurse') ? `詛咒多${secText(stepUp('kinCurse'))}` : `打倒眷屬的怪被詛咒，${secText(KIN_CURSE.steps[0]).trim()}內挨打更痛`,
+        totalDesc: () => `打倒眷屬的怪被詛咒，${secText(blessVal('kinCurse')).trim()}內挨打更痛` },
+    kinVenge: { school: 'kin', name: '復仇', max: 6, steps: KIN_VENGE.steps, desc: () => bl('kinVenge') ? `多 ${stepUp('kinVenge')} 隻來咬` : `你挨打時，身邊 ${KIN_VENGE.steps[0]} 隻眷屬咬打你的怪`,
+        totalDesc: () => `你挨打時，身邊 ${blessVal('kinVenge')} 隻眷屬咬打你的怪` },
+    kinArmor: { school: 'kin', name: '血甲', max: 6, steps: KIN_ARMOR.steps, desc: () => bl('kinArmor') ? `多擋 ${stepUp('kinArmor')} 下` : `每${secText(KIN_ARMOR.every)}眷屬披上血甲，擋下 ${KIN_ARMOR.steps[0]} 下攻擊`,
+        totalDesc: () => `每${secText(KIN_ARMOR.every)}眷屬披上血甲，擋下 ${blessVal('kinArmor')} 下攻擊` },
     bmWard: { school: 'bloodmagic', name: '血盾', max: 6, steps: BLOOD_WARD.steps, desc: () => bl('bmWard') ? `多擋 ${stepUp('bmWard')} 下` : `血爆後${secText(BLOOD_WARD.time)}內擋下 ${BLOOD_WARD.steps[0]} 下攻擊`,
         totalDesc: () => `血爆後${secText(BLOOD_WARD.time)}內擋下 ${blessVal('bmWard')} 下攻擊` },
     bmLance: { school: 'bloodmagic', name: '血矛', max: 6, steps: BLOOD_LANCE.steps, desc: () => bl('bmLance') ? `多射 ${stepUp('bmLance')} 根` : `每 ${BLOOD_LANCE.every} 次血爆，射出血矛刺穿一整排怪`,
@@ -456,11 +493,12 @@ CLASSES.vampire = {
     heroSpeedMult: () => moonWolfActive() ? MOONWOLF_SPEED : 1,
     onHeroOverheal: (over) => countessOverheal(over),
     heroDamageTakenMult: () => {
-        return vampState().night ? 1 - blessVal('nightGuard') : 1;
+        return (vampState().night ? 1 - blessVal('nightGuard') : 1) * (bl('kinBond') && bondThralls().length ? 1 - KIN_BOND.share : 1);
     },
     // 掉的血蓄進下一發血爆；血湧：挨一下就有機率立刻血爆（不花血）
     onHeroHurt: (lostFrac, source) => {
         const v = vampState();
+        kinOnHeroHurt(lostFrac, source);
         if (!schoolLearned('bloodmagic')) return;
         v.bloodLost += lostFrac;
         cocoonCharge(lostFrac);
@@ -515,7 +553,7 @@ CLASSES.vampire = {
     blockHeroHit: () => bl('bmWard') > 0 && bloodWardBlock(),
     drawHero: (ctx, p) => { drawCocoon(ctx, p); drawBloodWard(ctx, p); drawBloodHeart(ctx, p); drawVampHud(ctx, p); },
     drawHeroUnder: (ctx, p) => { drawNightGhosts(ctx, p); drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
-    drawWorld: (ctx) => { drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); drawKinChains(ctx); drawGiantBats(ctx); },
+    drawWorld: (ctx) => { drawKinExtras(ctx); drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); drawKinChains(ctx); drawGiantBats(ctx); },
     drawGround: (ctx) => { drawVampGround(ctx); drawBloodGround(ctx); },
     drawScreen: (ctx) => drawVampSky(ctx),
     saveExtra: () => {
@@ -552,7 +590,7 @@ const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageNa
 // cycle：晝夜走到哪（0～dayTime+nightTime()）；moonT：血月或棺木強制入夜的剩餘秒數；night：這一格是不是黑夜；
 // pools：地上的血沼；mists：蝙蝠倒下化成的血霧；surgeCd：血湧還要等幾秒
 function newVampState() {
-    return { burstN: 0, wardUntil: 0, wardLeft: 0, stepWalk: 0, lastX: 0, lastY: 0, prints: [], stillT: 0, circle: null, bladeN: 0, tides: [], heartT: BLOOD_HEART.beat, heartPulse: 0,
+    return { commandT: 0, commandOn: null, sacrificeAt: -99, fangN: 0, armorT: KIN_ARMOR.every, burstN: 0, wardUntil: 0, wardLeft: 0, stepWalk: 0, lastX: 0, lastY: 0, prints: [], stillT: 0, circle: null, bladeN: 0, tides: [], heartT: BLOOD_HEART.beat, heartPulse: 0,
         cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, bloodLost: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], debtors: [], mists: [], fallen: [],
         echoes: [], bleeders: [], shadeT: 0, shades: [], chainT: 0, chains: [], chainFlash: 0,
         cocoonLost: 0, cocoonT: 0, lordT: LORD_CALL.every, colossusT: 0, giantBatT: GIANT_BAT.every, giantBats: [], ghostT: 0, ghosts: [] };
@@ -623,6 +661,7 @@ function vampUpdate(dt) {
     // 血魔法：定時花一點自己的血炸開身邊
     bloodBurst(p, dt);
     updateBloodExtras(dt, v, p, fighting);
+    updateKinExtras(dt, v, p, fighting);
     updateEchoes(dt);
     updatePools(dt);
     updateMists(dt);
@@ -882,6 +921,7 @@ function vampAttack(p, dt) {
     const pr = getProjectileFromPool();
     pr.init(p.pos.x, p.pos.y - 6, vampTargets[0].m, VAMP_BLADE, bladeDamage(), vampBladeOwner, 0, false);
     gameState.projectiles.push(pr);
+    if (bl('kinVolley')) kinVolley();
     Sfx.play('mageBolt');
 }
 
@@ -1092,6 +1132,230 @@ function burstAt(center, radius, dmg) {
         });
     });
     gameState.visualEffects.push(new BloodBurstEffect(c, radius));
+}
+// ---------- 眷屬補的卡（規則在 KIN_COMMAND 那一段） ----------
+function thralls() { return gameState.summons.filter(s => s.isAlive && s instanceof Thrall); }
+function nearThralls(at, reach) {
+    const list = [];
+    summonGrid.forEachInRadius(at, reach, s => { if (s.isAlive && s instanceof Thrall) list.push(s); });
+    return list.sort((a, b) => distanceSq(a.pos, at) - distanceSq(b.pos, at));
+}
+function bondThralls() { return nearThralls(gameState.player.pos, KIN_BOND.reach); }
+function updateKinExtras(dt, v, p, fighting) {
+    if (!p.isAlive || !fighting) { v.commandOn = null; return; }
+    // 號令：站定才下令；被叫到的眷屬咬那隻，咬死了或你一走就放回去自己找
+    if (bl('kinCommand') && v.stillT >= KIN_COMMAND.still) {
+        if ((v.commandT -= dt) <= 0) {
+            v.commandT = KIN_COMMAND.every;
+            const m = monsterGrid.nearest(p.pos, KIN_COMMAND.near);
+            v.commandOn = m && m.isAlive ? m : null;
+            if (v.commandOn) for (const s of nearThralls(p.pos, KIN_COMMAND.reach).slice(0, blessVal('kinCommand'))) if (s.target !== m && !s.leap) { s.target = m; s.isReturning = false; s.isWandering = false; }
+        }
+    } else v.commandOn = null;
+    if (v.commandOn && !v.commandOn.isAlive) v.commandOn = null;
+    // 衝撞：你在走、眷屬也在跑的時候，撞到的怪挨一下
+    if (bl('kinCharge') && Math.hypot(getMoveVector().x, getMoveVector().y) > 0.1) {
+        const C = KIN_CHARGE;
+        for (const s of gameState.summons) {
+            if (!s.isAlive || !(s instanceof Thrall) || s.leap) continue;
+            const ox = s.chargeX ?? s.pos.x, oy = s.chargeY ?? s.pos.y;
+            s.chargeX = s.pos.x; s.chargeY = s.pos.y;
+            if ((s.chargeCd = (s.chargeCd || 0) - dt) > 0 || Math.hypot(s.pos.x - ox, s.pos.y - oy) < C.minSpeed * dt) continue;
+            let hit = null;
+            monsterGrid.forEachTouching(s.pos, s.radius + 4, m => { if (!hit && m.isAlive && distanceSq(m.pos, s.pos) <= (m.radius + s.radius + 4) ** 2) hit = m; });
+            if (!hit) continue;
+            s.chargeCd = C.cd;
+            hit.lastThrall = s;
+            hit.takeDamage(s.attack * kinChargePer());
+            if (hit.isAlive && !(hit instanceof BossMonster)) { const d = Math.sqrt(distanceSq(hit.pos, s.pos)) || 1, k = C.knock / d; hit.knockVel = { x: (hit.pos.x - s.pos.x) * k, y: (hit.pos.y - s.pos.y) * k }; }
+            if (inView(hit.pos)) gameState.visualEffects.push(new ChargeImpactEffect(s.pos, hit.pos));
+        }
+    }
+    if (bl('kinArmor') && (v.armorT -= dt) <= 0) {
+        v.armorT = KIN_ARMOR.every;
+        const n = blessVal('kinArmor');
+        for (const s of thralls()) { s.armorLeft = n; if (inView(s.pos)) spawnParticles(s.pos.x, s.pos.y - s.imageHeight * 0.2, '#B388FF', 5, 50, 0.4, 2.5); }
+    }
+}
+function kinOnHeroHurt(lostFrac, src) {
+    const p = gameState.player, v = vampState();
+    if (bl('kinVenge') && src && src.isAlive && src.pos && gameState.monsters.includes(src)) {
+        const list = nearThralls(p.pos, KIN_VENGE.reach).slice(0, blessVal('kinVenge'));
+        list.forEach((s, i) => afterDelay(i * KIN_VENGE.gap, () => {
+            if (!s.isAlive || !src.isAlive) return;
+            src.lastThrall = s;
+            src.takeDamage(s.attack * KIN_VENGE.mult);
+            if (inView(src.pos)) gameState.visualEffects.push(new VengeLungeEffect(s.pos, src.pos));
+        }));
+    }
+    if (bl('kinBond')) {
+        const list = bondThralls();
+        if (list.length) {
+            // 主角那一下已經先扣掉一半（heroDamageTakenMult），掉的 lostFrac 是剩下那一半：另一半一樣多，平分給身邊的眷屬
+            const each = lostFrac * p.maxHealth / list.length;
+            for (const s of list) { s.takeDamage(each); if (inView(s.pos)) gameState.visualEffects.push(new BondThreadEffect(p, s)); }
+        }
+    }
+    if (bl('kinSacrifice') && p.currentHealth < p.maxHealth * KIN_SACRIFICE.below && worldTime - v.sacrificeAt >= KIN_SACRIFICE.cd) {
+        const s = nearThralls(p.pos, KIN_SACRIFICE.reach).find(t => !t.plagueUntil);
+        if (s) {
+            v.sacrificeAt = worldTime;
+            const heal = p.maxHealth * blessVal('kinSacrifice');
+            gameState.visualEffects.push(new SacrificeStreamEffect(s.pos, p, heal));
+            s.currentHealth = 0;
+            s.die();
+        }
+    }
+}
+function kinFangBite(s, t) {
+    t.lastThrall = s;
+    t.takeDamage(s.attack * kinFangPer());
+    if (inView(t.pos)) gameState.visualEffects.push(new FangBiteEffect(t));
+}
+function kinCurse(m) {
+    if (!m || !m.isAlive || !gameState.monsters.includes(m)) return;
+    exposeMonster(m, KIN_CURSE.mult, blessVal('kinCurse'));
+    m.cursedUntil = worldTime + blessVal('kinCurse');
+    if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - m.imageHeight * 0.4, '#4527A0', 8, 50, 0.5, 2.5);
+}
+const volleyOwner = { healFromDamage: () => {}, preHit: () => {}, onHit: () => {} };
+function kinVolley() {
+    const dmg = bladeDamage() * KIN_VOLLEY.mult, rSq = KIN_VOLLEY.range * KIN_VOLLEY.range;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Thrall)) continue;
+        const t = monsterGrid.nearest(s.pos, KIN_VOLLEY.range);
+        if (!t || distanceSq(t.pos, s.pos) > rSq) continue;
+        const pr = getProjectileFromPool();
+        pr.init(s.pos.x, s.pos.y - s.imageHeight * 0.2, t, VAMP_BLADE, dmg, volleyOwner, 0, false);
+        gameState.projectiles.push(pr);
+    }
+}
+// 衝撞：眷屬撞上怪的那一下，撞擊點炸開一圈淡紫的衝擊弧和幾道速度線
+class ChargeImpactEffect extends TimedEffect {
+    constructor(from, to) { super({ x: to.x, y: to.y }, 0.3); this.a = Math.atan2(to.y - from.y, to.x - from.x); this.at = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - 8 }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, x = this.at.x, y = this.at.y, a = this.a;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, w] of [[SHAPE_OUTLINE, 5], ['#E1BEE7', 2.6]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.arc(x, y, 8 + k * 14, a - 1, a + 1); ctx.stroke();
+            for (const o of [-6, 0, 6]) { const nx = -Math.sin(a) * o, ny = Math.cos(a) * o; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * (10 + k * 8) + nx, y - Math.sin(a) * (10 + k * 8) + ny); ctx.lineTo(x - Math.cos(a) * (22 + k * 8) + nx, y - Math.sin(a) * (22 + k * 8) + ny); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 號令：被點名的那隻怪頭上一面倒掛的紫色令旗（旗桿、燕尾旗面上一個獠牙印），上下晃
+const commandFlag = spriteOnce(18 * 3, 24 * 3, g => {
+    g.scale(3, 3); g.translate(9, 12);
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-5, -10); g.lineTo(-5, 10); g.stroke();
+    g.strokeStyle = '#D1C4E9'; g.lineWidth = 1.1; g.stroke();
+    g.fillStyle = '#7E57C2'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(-4.4, -9); g.lineTo(7, -9); g.lineTo(4, -4); g.lineTo(7, 1); g.lineTo(-4.4, 1); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FAFAFA'; g.lineWidth = 0.6;
+    g.beginPath(); g.moveTo(-1.6, -7); g.lineTo(-0.4, -2.4); g.lineTo(0.8, -7); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(1.6, -7); g.lineTo(2.8, -2.4); g.lineTo(4, -7); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#B388FF'; g.beginPath(); g.moveTo(-5, 10); g.lineTo(-3, 7); g.lineTo(-7, 7); g.closePath(); g.fill();
+});
+// 獠牙：兩根長長的白獠牙從上下咬住怪，咬合的地方噴出紫血
+class FangBiteEffect extends TimedEffect {
+    constructor(m) { super({ x: m.pos.x, y: m.pos.y - m.imageHeight * 0.2 }, 0.3); this.s = Math.max(18, Math.min(30, m.radius * 1.8)); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, close = Math.min(1, k / 0.35), gap = this.s * (1 - close) + 2, x = this.pos.x, y = this.pos.y, s = this.s;
+        ctx.save();
+        ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        ctx.fillStyle = '#FAFAFA'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
+        for (const d of [-1, 1]) for (const ox of [-0.45, 0.45]) {
+            const bx = x + ox * s, by = y + d * (gap + s * 0.7);
+            ctx.beginPath(); ctx.moveTo(bx - s * 0.18, by); ctx.lineTo(bx, by - d * s * 0.7); ctx.lineTo(bx + s * 0.18, by); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+        if (close >= 1 && !this.splat) { this.splat = true; spawnParticles(x, y, VAMP_ATTACK_COLOR, 6, 70, 0.35, 2.5); }
+    }
+}
+// 復仇／血咒：一道淡紫的撲擊虛線從眷屬衝到那隻怪，末端一道爪痕（血咒是深紫、比較細）
+class VengeLungeEffect extends TimedEffect {
+    constructor(from, to, curse = false) { super({ x: to.x, y: to.y }, 0.3); this.from = { x: from.x, y: from.y - 6 }; this.to = { x: to.x, y: to.y - 6 }; this.curse = curse; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, t = Math.min(1, k / 0.5), x = this.from.x + (this.to.x - this.from.x) * t, y = this.from.y + (this.to.y - this.from.y) * t;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        ctx.strokeStyle = this.curse ? '#4527A0' : '#CE93D8'; ctx.lineWidth = this.curse ? 2 : 3; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(this.from.x, this.from.y); ctx.lineTo(x, y); ctx.stroke();
+        ctx.setLineDash([]);
+        if (t >= 1) for (const o of [-5, 0, 5]) { ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(this.to.x - 7 + o, this.to.y - 8); ctx.lineTo(this.to.x + 5 + o, this.to.y + 8); ctx.stroke(); ctx.strokeStyle = '#EDE7F6'; ctx.lineWidth = 1.6; ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 血脈：你挨打的那一下，紫色的血線從你身上牽到分擔的那幾隻眷屬
+class BondThreadEffect extends TimedEffect {
+    constructor(p, s) { super(s.pos, 0.35); this.p = p; this.s = s; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, a = this.p.pos, b = this.s.pos;
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * 0.9; ctx.lineCap = 'round';
+        for (const [c, w] of [[SHAPE_OUTLINE, 4], ['#9575CD', 2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y - 10); ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 24, b.x, b.y - 8); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 獻身：那隻眷屬整隻化成一道紫血流，弧線飛進你身上，到了才補血
+class SacrificeStreamEffect extends TimedEffect {
+    constructor(from, p, heal) { super({ x: from.x, y: from.y }, KIN_SACRIFICE.flight); this.from = { x: from.x, y: from.y - 8 }; this.p = p; this.heal = heal; }
+    update(dt) {
+        super.update(dt);
+        if (this.life > 0 || this.done) return;
+        this.done = true;
+        healHero(this.heal);
+        spawnFloatText(this.p.pos.x, this.p.pos.y - 34, '獻身', '#E1BEE7', 14, 1, 'kinSacrifice');
+        spawnParticles(this.p.pos.x, this.p.pos.y, '#B388FF', 12, 80, 0.5, 3);
+    }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, b = this.p.pos;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 8; i++) {
+            const t = Math.max(0, Math.min(1, k * 1.4 - i * 0.05)), x = this.from.x + (b.x - this.from.x) * t, y = this.from.y + (b.y - 10 - this.from.y) * t - Math.sin(t * Math.PI) * 50;
+            ctx.globalAlpha = 1 - i / 9;
+            ctx.drawImage(bloodDrop(), x - 4, y - 6, 8, 11);
+        }
+        ctx.restore();
+    }
+}
+// 血咒：怪頭上浮著一顆深紫的小骷髏，眼窩透出淡紫光（同時會有很多隻，畫成貼圖）
+const curseSkull = spriteOnce(14 * 3, 14 * 3, g => {
+    g.scale(3, 3); g.translate(7, 7);
+    g.fillStyle = '#4527A0'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.arc(0, -1, 5.2, Math.PI * 0.9, Math.PI * 0.1); g.lineTo(3.4, 3.4); g.lineTo(-3.4, 3.4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#E1BEE7'; g.beginPath(); g.arc(-2, -1, 1.4, 0, Math.PI * 2); g.arc(2, -1, 1.4, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-1.5, 3.4); g.lineTo(-1.5, 5); g.moveTo(0, 3.4); g.lineTo(0, 5); g.moveTo(1.5, 3.4); g.lineTo(1.5, 5); g.stroke();
+});
+// 血甲：眷屬頭上一面小小的紫盾牌，上面幾道刻痕代表還能擋幾下
+const kinShield = spriteOnce(12 * 3, 14 * 3, g => {
+    g.scale(3, 3); g.translate(6, 7);
+    g.fillStyle = '#7E57C2'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, -6); g.lineTo(5, -4); g.quadraticCurveTo(5, 3, 0, 6.4); g.quadraticCurveTo(-5, 3, -5, -4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#B388FF'; g.beginPath(); g.moveTo(0, -4.4); g.lineTo(3.4, -3); g.quadraticCurveTo(3.4, 2, 0, 4.6); g.closePath(); g.fill();
+    g.fillStyle = '#EDE7F6'; g.beginPath(); g.ellipse(-2, -2.6, 0.8, 1.4, 0.3, 0, Math.PI * 2); g.fill();
+});
+function drawKinExtras(ctx) {
+    const v = vampState();
+    if (v.commandOn && v.commandOn.isAlive) {
+        const m = v.commandOn, y = m.pos.y - m.imageHeight * 0.55 - 22 + Math.sin(worldTime * 6) * 2;
+        ctx.drawImage(commandFlag(), m.pos.x - 13, y - 17, 27, 36);
+    }
+    if (bl('kinCurse')) for (const m of gameState.monsters) {
+        if (!(m.cursedUntil > worldTime) || !m.isAlive || !inView(m.pos)) continue;
+        const bob = Math.sin(worldTime * 4 + m.pos.x) * 2;
+        ctx.globalAlpha = Math.min(1, (m.cursedUntil - worldTime) / 0.4);
+        ctx.drawImage(curseSkull(), m.pos.x - 11, m.pos.y - m.imageHeight * 0.55 - 22 + bob, 22, 22);
+        ctx.globalAlpha = 1;
+    }
+    if (!bl('kinArmor')) return;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s.armorLeft > 0) || !(s instanceof Thrall) || !inView(s.pos)) continue;
+        const y = s.pos.y - s.imageHeight * 0.5 * (s.drawScale || 1) - 10;
+        ctx.drawImage(kinShield(), s.pos.x - 6, y - 7, 12, 14);
+    }
 }
 // ---------- 血魔法補的卡（規則在 BLOOD_WARD 那一段） ----------
 // 每次血爆（定時的、血湧的）之後：血盾、血矛、血浪
@@ -1984,6 +2248,7 @@ class Thrall extends SummonUnit {
             // 先記是誰打的再打：這一下打死的話 onMonsterKill 才認得到（饗宴、嗜血）
             hitT.lastThrall = this;
             hitT.takeDamage(dmg);
+            if (bl('kinFang') && ++vampState().fangN % KIN_FANG.every === 0 && hitT.isAlive) kinFangBite(this, hitT);
             if (a === 'burrower') {
                 monsterGrid.forEachTouching(hitT.pos, BURROWER_RADIUS, m => { if (m !== hitT && m.isAlive) m.takeDamage(dmg * BURROWER_SPLASH); });
             }
@@ -1999,6 +2264,16 @@ class Thrall extends SummonUnit {
         gameState.projectiles.push(pr);
     }
     preHit(m) { m.lastThrall = this; }
+    // 血甲：披著的時候整下擋掉
+    takeDamage(amount, source = null) {
+        if (this.armorLeft > 0 && this.isAlive) {
+            this.armorLeft--;
+            if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y - this.imageHeight * 0.2, '#D1C4E9', 4, 60, 0.25, 2);
+            return;
+        }
+        if (source) this.lastHitBy = source;
+        super.takeDamage(amount, source);
+    }
     die() {
         if (!this.isAlive) return;
         if (bl('undyingThrall') && !this.revived && !this.plagueUntil && Math.random() < UNDYING_THRALL_CHANCE) {
@@ -2017,6 +2292,7 @@ class Thrall extends SummonUnit {
             if (!this.isBoss) { const f = vampState().fallen; f.push(this.src); if (f.length > FALLEN_KEEP) f.shift(); }
         }
         if (bl('kinBurst')) kinBurst(this);
+        if (bl('kinCurse')) kinCurse(this.lastHitBy);
         // 腐屍：死了會爆
         if (this.config.arche === 'bomber') {
             const dmg = this.attack * BOMBER_MULT;
