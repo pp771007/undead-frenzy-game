@@ -14,6 +14,7 @@ import { spawnFloatText, spawnParticles } from './fx.js';
 import { CONFIG, stageOf } from './config.js';
 import { afterDelay, ringReach } from './skills.js';
 import { BossMonster } from './bosses.js';
+import { exposeMonster } from './monsters.js';
 import { SHAPE_OUTLINE } from './projectiles.js';
 import { SummonUnit, healHero } from './units.js';
 import { onSummonDeath } from './corpse.js';
@@ -240,6 +241,25 @@ const RUSH_FIST = { walk: 1, per: 1, time: 0.35 };
 const HUNDRED_STEP = { mult: 3 };
 // 寸勁（稀有）：主角的拳不再把怪打飛，勁道全打進牠身體：每拳挨 mult 倍
 const INCH_FORCE = { mult: 2, time: 0.3 };
+// ---- 硬功補到 14 種：硬功的走法是走進怪群、硬吃（docs/characters.md），新卡掛在「走路、被打、羅漢陣、衝撞」上，單挑首領每張都打得到首領 ----
+// 石鎖：身邊甩著 blessVal 個石鎖（半徑 r、每秒轉 spin 弧度），掃到的怪挨一拳的 mult 倍；同一個石鎖每隻怪 cd 秒最多打一次
+const STONE_LOCK = { r: 46, spin: 3.2, hit: 14, mult: 0.6, cd: 0.3, size: 20 };
+// 開碑手：衝撞撞到的怪裂開，time 秒內挨的每一下多 blessVal（碎甲 exposeMonster，同德魯伊狼咬）
+const ARMOR_CRACK = { time: 3, per: 0.1 };
+// 佛號：擺出羅漢陣那一刻，陣裡每一隻挨一拳的 blessVal 倍；金色的「南無阿彌陀佛」從陣心推到陣邊
+const ARHAT_CHANT = { per: 4, time: 0.7, words: '南無阿彌陀佛' };
+// 踏痕：每走 STOMP.step 留一個深腳印（life 秒），踩在上面（r 內）的怪每秒挨一拳的 blessVal 倍，tick 秒結算一次。
+// 照走的路留、不靠震腳那張卡：只看這張卡自己（第 11 條）
+const FOOT_PIT = { life: 3, r: 26, per: 0.5, tick: 0.25 };
+// 舉鼎：連擊每滿 every，舉起一座銅鼎砸向 reach 內血最多的那隻（單挑首領就是首領）：一拳的 blessVal 倍；鼎從 drop 高處 fall 秒落下。
+// 不用「遠處打中你時彈回去」（反震）：被遠攻打中太少，自動遊玩一整局只發動 14 次
+const CAULDRON = { every: 30, reach: 240, per: 6, drop: 110, fall: 0.35, size: 42, dust: 0.45 };
+// 鐵環：每 every 秒朝最近的 blessVal 隻怪（reach 內）各丟一個鐵環，飛 reach 再飛回主角，一路碰到的怪每一程挨一拳的 mult 倍
+const IRON_RING = { every: 2, reach: 210, speed: 380, hit: 14, mult: 1, size: 13 };
+// 吞勁：被打中一下存一股勁（最多 max 股），下一拳一次吐出：每股多一拳的 blessVal 倍
+const SWALLOW = { max: 5, per: 1, time: 0.4 };
+// 推山（稀有）：衝撞不把怪撞開，推著往前走（比主角快 speed 倍，才會一直頂在前面被衝撞打）
+const PUSH_MOUNTAIN = { speed: 1.15 };
 
 // ---------- 四個流派：四種走位 ----------
 Object.assign(SCHOOLS, {
@@ -257,6 +277,8 @@ Object.assign(BLESSINGS, {
     unstoppable: { school: 'external', name: '勢如破竹', rare: true, max: 1, achvIcon: 'monk_res_external', desc: () => '打飛的怪撞到別的怪不會停下，把牠們一起捲著往前飛' },
     hundredStep: { school: 'external', name: '百步神拳', rare: true, max: 1, desc: () => `拳影的射程${timesText(HUNDRED_STEP.mult)}，遠遠就能打` },
     inchForce: { school: 'external', name: '寸勁', rare: true, max: 1, desc: () => `拳不再把怪打飛，勁道全打進身體：每拳傷害${timesText(INCH_FORCE.mult)}` },
+    immovable: { school: 'hardstyle', name: '不動明王', rare: true, max: 1, desc: () => '站著不動也能衝撞：貼上來的怪整圈被撞開、撞傷' },
+    pushMountain: { school: 'hardstyle', name: '推山', rare: true, max: 1, desc: () => '衝撞的怪不會被撞開，被你推著往前走，一路一直挨撞' },
     ironShirt: { school: 'hardstyle', name: '鐵布衫', rare: true, max: 1, achvIcon: 'monk_res_hardstyle', desc: () => '被打中也不會斷連擊' },
     snowStep: { school: 'lightfoot', name: '踏雪無痕', rare: true, max: 1, achvIcon: 'monk_res_lightfoot', desc: () => '你每出一拳，每個殘影也跟著出一拳' },
     qiCyclone: { school: 'qigong', name: '氣旋', rare: true, max: 1, achvIcon: 'monk_res_qigong', desc: () => '蓄氣時身邊捲起氣旋，靠近的怪被彈開、受傷' },
@@ -307,6 +329,20 @@ Object.assign(BLESSINGS, {
     flyKick: { school: 'lightfoot', name: '飛踢', max: 6, per: FLY_KICK.countPer, desc: b => bl('flyKick') ? `多踢出 ${b.per} 道腿影` : '殘影散去時，朝最近的怪飛踢出一道腿影',
         totalDesc: () => `殘影散去時飛踢出 ${kickCount()} 道腿影` },
     // ---- 硬功：不用閃，直接走進怪群 ----
+    stoneLock: { school: 'hardstyle', name: '石鎖', max: 6, per: 1, desc: b => bl('stoneLock') ? `多甩 ${b.per} 個石鎖` : '身邊甩著一個石鎖，掃到的怪挨一下',
+        totalDesc: () => `身邊甩著 ${blessVal('stoneLock')} 個石鎖，掃到的怪挨一下` },
+    armorCrack: { school: 'hardstyle', name: '開碑手', max: 6, per: ARMOR_CRACK.per, desc: () => bl('armorCrack') ? `再多痛 ${pct(ARMOR_CRACK.per)}` : `衝撞撞到的怪裂開，${ARMOR_CRACK.time} 秒內挨打多痛 ${pct(ARMOR_CRACK.per)}`,
+        totalDesc: () => `衝撞撞到的怪裂開，${ARMOR_CRACK.time} 秒內挨打多痛 ${pct(blessVal('armorCrack'))}` },
+    arhatChant: { school: 'hardstyle', name: '佛號', max: 6, per: ARHAT_CHANT.per, desc: () => bl('arhatChant') ? '佛號更痛' : '擺出羅漢陣時唸一聲佛號，陣裡的怪全挨一下',
+        totalDesc: () => '擺出羅漢陣時唸一聲佛號，陣裡的怪全挨一下' },
+    stompPrint: { school: 'hardstyle', name: '踏痕', max: 6, per: FOOT_PIT.per, desc: () => bl('stompPrint') ? '踏痕更痛' : `每走一段路踩下一個深腳印（留 ${FOOT_PIT.life} 秒），踩在上面的怪一直掉血`,
+        totalDesc: () => `每走一段路踩下一個深腳印（留 ${FOOT_PIT.life} 秒），踩在上面的怪一直掉血` },
+    liftCauldron: { school: 'hardstyle', name: '舉鼎', max: 6, per: CAULDRON.per, desc: () => bl('liftCauldron') ? '銅鼎更痛' : `連擊每滿 ${CAULDRON.every}，舉起銅鼎砸向附近血最多的怪`,
+        totalDesc: () => `連擊每滿 ${CAULDRON.every}，舉起銅鼎砸向附近血最多的怪` },
+    ironRing: { school: 'hardstyle', name: '鐵環', max: 6, per: 1, desc: b => bl('ironRing') ? `多丟 ${b.per} 個鐵環` : `每${secText(IRON_RING.every)}丟出一個鐵環，飛出去再飛回來，一路打過去`,
+        totalDesc: () => `每${secText(IRON_RING.every)}丟出 ${blessVal('ironRing')} 個鐵環，飛出去再飛回來，一路打過去` },
+    swallowForce: { school: 'hardstyle', name: '吞勁', max: 6, per: SWALLOW.per, desc: () => bl('swallowForce') ? '吐出的勁更痛' : `被打中時把勁吞下（最多 ${SWALLOW.max} 股），下一拳一次吐出來`,
+        totalDesc: () => `被打中時把勁吞下（最多 ${SWALLOW.max} 股），下一拳一次吐出來` },
     bulldoze: { school: 'hardstyle', name: '鐵牛', max: 7, per: BULLDOZE.reachPer, desc: () => bl('bulldoze') ? '衝撞的範圍再大一圈' : '走進怪群時把擋路的怪撞開、撞傷',
         totalDesc: () => '走進怪群時把擋路的怪撞開、撞傷' },
     goldBell: { school: 'hardstyle', name: '金鐘罩', max: 5, per: 1, desc: b => `身邊多 ${b.per} 口金鐘，擋一次傷害，碎了 ${GOLD_BELL_REGROW} 秒長回來` },
@@ -437,6 +473,7 @@ CLASSES.monk = {
             k.combo = 0;
         }
         if (bl('counter') && source && source.isAlive && source.pos && distanceSq(source.pos, p.pos) <= COUNTER.reach * COUNTER.reach) counterStrike(source);
+        if (bl('swallowForce')) k.swallow = Math.min(SWALLOW.max, k.swallow + 1);
     },
     preventDeath: () => {
         const k = monkState(), p = gameState.player;
@@ -493,6 +530,7 @@ function newMonkState() {
         arhatT: 0, arhatTick: 0, arhatKills: 0, arhatPos: null, diamondT: 0, diamondUsed: false, waveHit: false,
         cracks: [], crackN: 0, kicks: [], palms: [], palmT: 0, pearls: [],
         seals: [], sanded: [], sandT: 0, rushT: 0, rushReady: false, elbowT: 0,
+        lockHits: [], cracked: [], prints: [], printT: 0, printDist: 0, cauldrons: [], cauldronN: 0, rings: [], ringT: 0, swallow: 0,
         fists: [], flying: [], points: [], walls: [], crushed: new Set(), images: [], imageDist: 0, stompDist: 0, qiWisps: [], qiBank: 0, dashes: [], trail: [], clones: [], waves: [], dragons: [], bullHit: new WeakMap(), chaseT: 0, bullT: 0, ironT: 0, flowT: 0,
         moving: false, moveDir: { x: 1, y: 0 }, lastX: null, lastY: null,
         handsT: 0, bronzeN: 0, bronze: [], descents: [], converging: [], crests: [], crestT: 0, fingerT: 0, lights: [] };
@@ -509,6 +547,7 @@ function addCombo(n, fist = false) {
     k.combo += n;
     k.bestCombo = Math.max(k.bestCombo, k.combo);
     if (bl('grabThrow') && Math.floor((k.combo - n) / GRAB.every) < Math.floor(k.combo / GRAB.every)) k.grabReady = true;
+    if (bl('liftCauldron')) k.cauldronN += Math.floor(k.combo / CAULDRON.every) - Math.floor((k.combo - n) / CAULDRON.every);
     if (bl('sutra') && fist) { k.sutraHits += n; if (k.sutraHits >= SUTRA.every) { k.sutraHits -= SUTRA.every; runSutra(gameState.player); } }
 }
 // 各流派的核心數字
@@ -574,6 +613,7 @@ function monkUpdate(dt) {
     if (k.lights.length) updateLights(dt, k);
     updateBulldoze(p, moving);
     updateStomp(p);
+    updateHardExtras(dt, p, k);
     // 頭上掛東西的清單在這裡收（不在畫面函式裡收：自動遊玩快轉時不畫畫面，死掉的怪會一直留在清單裡）
     if (k.points.length) k.points = k.points.filter(m => m.isAlive && m.pointedUntil > worldTime);
     for (const m of k.crushed) if (!m.isAlive || !m.crushN) k.crushed.delete(m);
@@ -913,6 +953,7 @@ function monkPunch(p, dt) {
     const dmg = fistDamage() * comboMult();
     for (const t of targets) throwFist(p.pos, t, dmg, 'hero', fistScale());
     if (k.rushReady) { k.rushReady = false; k.fists[k.fists.length - n].rush = true; }
+    if (k.swallow > 0 && bl('swallowForce')) { k.fists[k.fists.length - n].swallow = k.swallow; k.swallow = 0; }
     if (bl('tigerClaw') && k.punches % TIGER_CLAW.every === 0) k.fists[k.fists.length - n].tiger = true;
     if (bl('dragonFist') && k.punches % DRAGON.every === 0) releaseDragon(p, targets[0]);
     // 踏雪無痕：每個殘影跟著出一拳
@@ -962,7 +1003,8 @@ function updateFists(dt) {
 function fistHit(f) {
     const m = f.t, hero = f.kind === 'hero';
     // 虎爪、衝拳跟這一拳一起算：分開打的話小怪多半被拳本身打倒，爪子和蓄的勁落空
-    const extra = (f.tiger ? blessVal('tigerClaw') : 0) + (f.rush ? blessVal('rushFist') : 0);
+    const extra = (f.tiger ? blessVal('tigerClaw') : 0) + (f.rush ? blessVal('rushFist') : 0) + (f.swallow ? f.swallow * blessVal('swallowForce') : 0);
+        if (f.swallow && inView(m.pos)) gameState.visualEffects.push(new SwallowReleaseEffect({ x: m.pos.x, y: m.pos.y }, f.swallow));
     m.takeDamage(f.dmg * ((hero && bl('inchForce') ? INCH_FORCE.mult : 1) + extra));
     if (hero) externalHit(f, m);
     addCombo(1, f.kind === 'hero');
@@ -1191,6 +1233,266 @@ function drawExternalHero(ctx, k, p) {
         ctx.restore();
     }
 }
+// ---------- 硬功補的卡（規則在 STONE_LOCK 那一段） ----------
+function lockAngle(i, n) { return worldTime * STONE_LOCK.spin + i * Math.PI * 2 / n; }
+function updateHardExtras(dt, p, k) {
+    // 石鎖
+    const locks = bl('stoneLock');
+    if (locks) {
+        const dmg = fistDamage() * comboMult() * STONE_LOCK.mult;
+        for (let i = 0; i < locks; i++) {
+            const hits = k.lockHits[i] || (k.lockHits[i] = new WeakMap()), a = lockAngle(i, locks);
+            const at = { x: p.pos.x + Math.cos(a) * STONE_LOCK.r, y: p.pos.y + Math.sin(a) * STONE_LOCK.r };
+            monsterGrid.forEachTouching(at, STONE_LOCK.hit, m => {
+                if (!m.isAlive || m.stealthed || (hits.get(m) || 0) > worldTime) return;
+                hits.set(m, worldTime + STONE_LOCK.cd);
+                m.takeDamage(dmg);
+                addCombo(1);
+                if (inView(at)) gameState.visualEffects.push(new LockHitEffect(at, a + Math.PI / 2));
+            });
+        }
+    }
+    // 開碑手：裂開的怪（畫裂痕用）
+    if (k.cracked.length) k.cracked = k.cracked.filter(m => m.isAlive && m.exposedUntil > worldTime);
+    // 踏痕：照走的路留腳印
+    if (bl('stompPrint') && k.lastX !== null) {
+        k.printDist += Math.hypot(p.pos.x - k.lastX, p.pos.y - k.lastY);
+        if (k.printDist >= STOMP.step) {
+            k.printDist = 0;
+            k.prints.push({ x: p.pos.x, y: p.pos.y + STOMP_FEET, t: FOOT_PIT.life, a: Math.atan2(k.moveDir.y, k.moveDir.x), side: (k.prints.length % 2) * 2 - 1 });
+        }
+    }
+    if (k.prints.length) {
+        for (const q of k.prints) q.t -= dt;
+        k.prints = k.prints.filter(q => q.t > 0);
+        if ((k.printT -= dt) <= 0) {
+            k.printT = FOOT_PIT.tick;
+            const dmg = fistDamage() * comboMult() * blessVal('stompPrint') * FOOT_PIT.tick;
+            for (const q of k.prints) monsterGrid.forEachTouching(q, FOOT_PIT.r, m => { if (m.isAlive) m.takeDamage(dmg); });
+        }
+    }
+    // 舉鼎：攢下的鼎一次丟一座（這一格丟不出去就留著）；鼎跟著目標落下
+    if (k.cauldronN > 0) {
+        let best = null;
+        monsterGrid.forEachTouching(p.pos, CAULDRON.reach, m => { if (m.isAlive && !m.stealthed && (!best || m.currentHealth > best.currentHealth)) best = m; });
+        if (best) { k.cauldronN--; k.cauldrons.push({ t: best, x: best.pos.x, y: best.pos.y, left: CAULDRON.fall }); }
+    }
+    for (let i = k.cauldrons.length - 1; i >= 0; i--) {
+        const c = k.cauldrons[i];
+        if (c.t.isAlive) { c.x = c.t.pos.x; c.y = c.t.pos.y; }
+        if ((c.left -= dt) > 0) continue;
+        k.cauldrons.splice(i, 1);
+        if (c.t.isAlive) {
+            c.t.takeDamage(fistDamage() * comboMult() * blessVal('liftCauldron'));
+            addCombo(1);
+        }
+        if (inView(c)) { gameState.visualEffects.push(new CauldronLandEffect({ x: c.x, y: c.y })); addShake(3); }
+    }
+    // 鐵環
+    if (bl('ironRing') && (k.ringT -= dt) <= 0) {
+        const near = nearestMonsters(p.pos, IRON_RING.reach, bl('ironRing'));
+        if (near.length) {
+            k.ringT = IRON_RING.every;
+            for (let i = 0; i < bl('ironRing'); i++) {
+                const t = near[i % near.length], a = Math.atan2(t.pos.y - p.pos.y, t.pos.x - p.pos.x) + Math.floor(i / near.length) * 0.35;
+                k.rings.push({ x: p.pos.x, y: p.pos.y, ux: Math.cos(a), uy: Math.sin(a), went: 0, back: false, hit: new Set(), spin: 0 });
+            }
+        }
+    }
+    for (let i = k.rings.length - 1; i >= 0; i--) {
+        const r = k.rings[i], step = IRON_RING.speed * dt;
+        r.spin += dt * 14;
+        if (!r.back) {
+            r.x += r.ux * step; r.y += r.uy * step; r.went += step;
+            if (r.went >= IRON_RING.reach) { r.back = true; r.hit = new Set(); }
+        } else {
+            const dx = p.pos.x - r.x, dy = p.pos.y - r.y, d = Math.hypot(dx, dy);
+            if (d <= step + p.radius) { k.rings.splice(i, 1); continue; }
+            r.x += dx / d * step; r.y += dy / d * step;
+        }
+        const dmg = fistDamage() * comboMult() * IRON_RING.mult;
+        monsterGrid.forEachTouching(r, IRON_RING.hit, m => {
+            if (!m.isAlive || m.stealthed || r.hit.has(m)) return;
+            r.hit.add(m);
+            m.takeDamage(dmg);
+            addCombo(1);
+            if (inView(m.pos)) gameState.visualEffects.push(new FistImpactEffect({ x: m.pos.x, y: m.pos.y }, Math.atan2(m.pos.y - r.y, m.pos.x - r.x), 0.7, 'hero'));
+        });
+    }
+}
+// 佛號：陣裡每一隻挨一下；畫一圈金字往外推
+function arhatChant(c) {
+    const dmg = fistDamage() * comboMult() * blessVal('arhatChant');
+    monsterGrid.forEachTouching(c, MONK.arhats.radius, m => { if (m.isAlive) { m.takeDamage(dmg); addCombo(1); } });
+    gameState.visualEffects.push(new ChantEffect({ x: c.x, y: c.y }));
+}
+// 佛號：「南無阿彌陀佛」六個金字繞成一圈，從陣心推到陣邊、一邊轉一邊淡掉；字後面一圈金色的聲波
+class ChantEffect extends TimedEffect {
+    constructor(at) { super(at, ARHAT_CHANT.time); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, e = 1 - (1 - k) * (1 - k), R = MONK.arhats.radius * (0.2 + 0.8 * e), { x, y } = this.pos, W = ARHAT_CHANT.words;
+        ctx.save();
+        ctx.globalAlpha = 1 - k * k;
+        for (const [col, lw] of [[SHAPE_OUTLINE, 6], ['#FFD54F', 3]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R + 12, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.font = '900 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        for (let i = 0; i < W.length; i++) {
+            const a = i / W.length * Math.PI * 2 + k * 0.8 - Math.PI / 2, tx = x + Math.cos(a) * R, ty = y + Math.sin(a) * R;
+            ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4; ctx.strokeText(W[i], tx, ty);
+            ctx.fillStyle = '#FFE082'; ctx.fillText(W[i], tx, ty);
+        }
+        ctx.restore();
+    }
+}
+// 石鎖：一塊方方正正的灰石，上面一個石把手（舉重練功的那種）；暗面、亮面、深描邊
+const stoneLockSprite = spriteOnce(32 * 2, 32 * 2, g => {
+    g.scale(2, 2);
+    g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.4;
+    g.fillStyle = '#90A4AE';
+    g.beginPath(); g.moveTo(10, 14); g.lineTo(10, 6); g.quadraticCurveTo(16, 1, 22, 6); g.lineTo(22, 14); g.lineTo(18, 14); g.lineTo(18, 8); g.quadraticCurveTo(16, 6, 14, 8); g.lineTo(14, 14); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#78909C';
+    g.beginPath(); g.moveTo(5, 14); g.lineTo(27, 14); g.lineTo(29, 29); g.lineTo(3, 29); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#546E7A'; g.beginPath(); g.moveTo(20, 15); g.lineTo(27, 15); g.lineTo(28.5, 28); g.lineTo(21, 28); g.closePath(); g.fill();
+    g.fillStyle = '#B0BEC5'; g.beginPath(); g.moveTo(6, 15.5); g.lineTo(14, 15.5); g.lineTo(13, 19); g.lineTo(5.5, 19); g.closePath(); g.fill();
+    g.strokeStyle = '#455A64'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(9, 22); g.lineTo(12, 25); g.moveTo(16, 20); g.lineTo(15, 24); g.stroke();
+});
+function drawStoneLocks(ctx, p) {
+    const n = bl('stoneLock'), S = STONE_LOCK.size, img = stoneLockSprite(), base = ctx.getTransform();
+    for (let i = 0; i < n; i++) {
+        const a = lockAngle(i, n), x = p.pos.x + Math.cos(a) * STONE_LOCK.r, y = p.pos.y + Math.sin(a) * STONE_LOCK.r;
+        // 甩的那一條：從主角手上一道淡淡的弧線拖到石鎖
+        ctx.globalAlpha = 0.35; ctx.strokeStyle = '#CFD8DC'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, STONE_LOCK.r, a - 0.6, a); ctx.stroke();
+        ctx.globalAlpha = 1;
+        drawImageAt(ctx, base, img, x, y, a + Math.PI / 2, 1, -S / 2, -S / 2, S, S);
+    }
+    ctx.setTransform(base);
+}
+class LockHitEffect extends TimedEffect {
+    constructor(at, a) { super({ x: at.x, y: at.y }, 0.25); this.a = a; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save(); ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (let i = 0; i < 5; i++) {
+            const a = this.a + (i - 2) * 0.5, r0 = 6 + k * 8, r1 = r0 + 7;
+            for (const [col, lw] of [[SHAPE_OUTLINE, 4], ['#CFD8DC', 2]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 開碑手：怪身上幾道石碑一樣的裂痕（深色的縫、一側亮邊）
+const crackSprite = spriteOnce(32 * 2, 32 * 2, g => {
+    g.scale(2, 2); g.lineCap = 'round'; g.lineJoin = 'round';
+    const path = () => { g.beginPath(); g.moveTo(16, 2); g.lineTo(13, 10); g.lineTo(18, 15); g.lineTo(12, 23); g.lineTo(15, 30); g.moveTo(18, 15); g.lineTo(26, 18); g.lineTo(29, 24); g.moveTo(13, 10); g.lineTo(5, 12); };
+    path(); g.strokeStyle = '#FFE0B2'; g.lineWidth = 4; g.stroke();
+    path(); g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2; g.stroke();
+});
+function drawCracked(ctx, k) {
+    const img = crackSprite();
+    for (const m of k.cracked) {
+        if (!inView(m.pos)) continue;
+        const s = Math.max(18, m.radius * 1.5), left = m.exposedUntil - worldTime;
+        ctx.globalAlpha = Math.min(1, left * 2);
+        ctx.drawImage(img, m.pos.x - s / 2, m.pos.y - (m.imageHeight || 30) * 0.2 - s / 2, s, s);
+    }
+    ctx.globalAlpha = 1;
+}
+// 踏痕：地上一個深深陷下去的腳印（暗褐的坑、四周幾道裂痕），快消失時淡掉
+const printSprite = spriteOnce(32 * 2, 40 * 2, g => {
+    g.scale(2, 2); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.fillStyle = 'rgba(62, 39, 35, 0.75)'; g.strokeStyle = 'rgba(141, 110, 99, 0.9)'; g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(16, 25, 7, 10, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    for (const [x, y, r] of [[10, 11, 2.6], [14.5, 9, 2.8], [19, 9.5, 2.6], [22.5, 12, 2.2]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.strokeStyle = 'rgba(62, 39, 35, 0.8)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(8, 28); g.lineTo(3, 32); g.lineTo(2, 37); g.moveTo(24, 22); g.lineTo(29, 20); g.moveTo(17, 35); g.lineTo(19, 39); g.stroke();
+});
+function drawPrints(ctx, k) {
+    const img = printSprite(), base = ctx.getTransform();
+    for (const q of k.prints) {
+        if (!inView(q)) continue;
+        ctx.globalAlpha = Math.min(1, q.t / 0.6);
+        drawImageAt(ctx, base, img, q.x - Math.sin(q.a) * 6 * q.side, q.y + Math.cos(q.a) * 4 * q.side, q.a + Math.PI / 2, 1, -12, -15, 24, 30);
+    }
+    ctx.setTransform(base); ctx.globalAlpha = 1;
+}
+// 舉鼎：一座三足銅鼎（青銅綠鏽的鼎身、兩隻立耳、三隻腳、腰上一圈紋）從上面落下，地上的影子越落越大；落地一圈塵土和裂痕
+const cauldronSprite = spriteOnce(40 * 2, 40 * 2, g => {
+    g.scale(2, 2); g.lineJoin = 'round'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.4;
+    g.fillStyle = '#8D6E63';
+    for (const x of [9, 20, 31]) { g.beginPath(); g.moveTo(x - 2.5, 26); g.lineTo(x - 3, 37); g.lineTo(x + 3, 37); g.lineTo(x + 2.5, 26); g.closePath(); g.fill(); g.stroke(); }
+    g.fillStyle = '#A1887F';
+    for (const x of [9, 31]) { g.beginPath(); g.rect(x - 3, 3, 6, 9); g.fill(); g.stroke(); }
+    g.fillStyle = '#6D8B74';
+    g.beginPath(); g.moveTo(3, 10); g.lineTo(37, 10); g.quadraticCurveTo(37, 30, 20, 30); g.quadraticCurveTo(3, 30, 3, 10); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#4E6B57'; g.beginPath(); g.moveTo(26, 11); g.lineTo(36, 11); g.quadraticCurveTo(35, 27, 24, 29); g.closePath(); g.fill();
+    g.strokeStyle = '#C5A46E'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(5, 16); g.lineTo(35, 16); g.stroke();
+    g.beginPath(); for (let x = 7; x < 34; x += 5) { g.moveTo(x, 19); g.lineTo(x + 2.5, 21.5); g.lineTo(x + 5, 19); } g.stroke();
+    g.fillStyle = '#B2CCB8'; g.beginPath(); g.ellipse(10, 14, 3, 1.6, -0.3, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2.4; g.fillStyle = '#5D4037'; g.beginPath(); g.ellipse(20, 10, 17, 3, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+});
+function drawCauldron(ctx, c) {
+    const k = 1 - c.left / CAULDRON.fall, S = CAULDRON.size, h = CAULDRON.drop * (1 - k * k);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y + 6, S * 0.5 * (0.4 + 0.6 * k), S * 0.18 * (0.4 + 0.6 * k), 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(cauldronSprite(), c.x - S / 2, c.y - h - S * 0.8, S, S);
+}
+class CauldronLandEffect extends TimedEffect {
+    constructor(at) { super(at, CAULDRON.dust); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, S = CAULDRON.size;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+        ctx.drawImage(cauldronSprite(), x - S / 2, y - S * 0.8 + 2, S, S);
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = 'rgba(215, 204, 200, 0.7)';
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = 12 + k * 22; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + 6 + Math.sin(a) * r * 0.45, 6 * (1 - k * 0.5), 0, Math.PI * 2); ctx.fill(); }
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.4, r = 14 + 10 * Math.min(1, k * 3); ctx.moveTo(x + Math.cos(a) * 10, y + 6 + Math.sin(a) * 4); ctx.lineTo(x + Math.cos(a) * r, y + 6 + Math.sin(a) * r * 0.45); }
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+// 鐵環：一個黑鐵環（粗描邊、鐵灰環身、一段亮光），飛的時候一直翻（橢圓一扁一圓）
+function drawIronRing(ctx, r) {
+    const S = IRON_RING.size, squash = 0.45 + 0.55 * Math.abs(Math.cos(r.spin));
+    ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.spin * 0.3);
+    for (const [col, lw] of [[SHAPE_OUTLINE, 7], ['#607D8B', 4]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(0, 0, S, S * squash, 0, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.ellipse(0, 0, S, S * squash, 0, Math.PI * 1.1, Math.PI * 1.5); ctx.stroke();
+    ctx.restore();
+}
+// 吞勁：吞下的勁是肚子前面幾顆繞著轉的金珠（一股一顆）；吐出來時打中的地方炸一圈大金光
+function drawSwallow(ctx, p, n) {
+    const y = p.pos.y + 2;
+    for (let i = 0; i < n; i++) {
+        const a = worldTime * 4 + i * Math.PI * 2 / n, x = p.pos.x + Math.cos(a) * 12, yy = y + Math.sin(a) * 4;
+        ctx.drawImage(getGlowSprite('#FFD54F'), x - 6, yy - 6, 12, 12);
+        ctx.fillStyle = '#FFF8E1'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(x, yy, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+}
+class SwallowReleaseEffect extends TimedEffect {
+    constructor(at, n) { super(at, SWALLOW.time); this.n = n; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, R = (12 + this.n * 4) * (0.4 + k);
+        ctx.save(); ctx.globalAlpha = 1 - k;
+        ctx.drawImage(getGlowSprite('#FFD54F'), x - R, y - R, R * 2, R * 2);
+        for (let i = 0; i < this.n * 3; i++) {
+            const a = i / (this.n * 3) * Math.PI * 2, r0 = R * 0.5, r1 = R * 1.1;
+            for (const [col, lw] of [[SHAPE_OUTLINE, 4], ['#FFE082', 2]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 不動明王：站著時身邊一整圈氣牆（同鐵牛的牆，整圈）
+function drawStillWall(ctx, k, p) {
+    const r = p.radius + bulldozeReach(), glow = k.bullT / BULL_GLOW_TIME, { x, y } = p.pos;
+    for (const [col, lw, al] of [[SHAPE_OUTLINE, 6, 0.35], ['#BCAAA4', 4, 0.35 + glow * 0.4]]) {
+        ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+}
 // 點穴：拖慢，記下來畫穴位
 function pressPoint(m) {
     m.applySlow(pressureSlow(), PRESSURE_POINT.time);
@@ -1411,13 +1713,16 @@ function updateClones(dt, p) {
 // ---------- 硬功：衝撞、金鐘、羅漢陣、千斤墜、借力 ----------
 function updateBulldoze(p, moving) {
     const k = monkState();
-    if (!bl('bulldoze') || !moving) return;
-    const reach = p.radius + bulldozeReach();
+    // 不動明王：站著不動也撞，整圈都算（不用鐵牛那張卡）
+    const still = bl('immovable') && !moving;
+    if (!(bl('bulldoze') && moving) && !still) return;
+    const reach = p.radius + bulldozeReach(), blend = still ? 0 : BULLDOZE.moveBlend;
     monsterGrid.forEachTouching(p.pos, reach, m => {
-        if (!m.isAlive || (k.bullHit.get(m) || 0) > worldTime || !touchesSector(p.pos, k.moveDir.x, k.moveDir.y, BULLDOZE.arc, reach, m)) return;
+        if (!m.isAlive || (k.bullHit.get(m) || 0) > worldTime) return;
+        if (still ? Math.sqrt(distanceSq(m.pos, p.pos)) - m.radius > reach : !touchesSector(p.pos, k.moveDir.x, k.moveDir.y, BULLDOZE.arc, reach, m)) return;
         const ox = m.pos.x - p.pos.x, oy = m.pos.y - p.pos.y, od = Math.hypot(ox, oy) || 1;
         k.bullHit.set(m, worldTime + BULLDOZE.every);
-        const ax = ox / od + k.moveDir.x * BULLDOZE.moveBlend, ay = oy / od + k.moveDir.y * BULLDOZE.moveBlend, ad = Math.hypot(ax, ay) || 1;
+        const ax = ox / od + k.moveDir.x * blend, ay = oy / od + k.moveDir.y * blend, ad = Math.hypot(ax, ay) || 1;
         const ux = ax / ad, uy = ay / ad, dmg = BULLDOZE.damage * comboMult();
         m.takeDamage(dmg);
         addCombo(1);
@@ -1425,7 +1730,9 @@ function updateBulldoze(p, moving) {
         if (k.bullT <= 0) gameState.visualEffects.push(new DustPuffEffect({ x: p.pos.x + ux * reach, y: p.pos.y + uy * reach }, Math.atan2(uy, ux)));
         k.bullT = BULL_GLOW_TIME;
         if (m.isAlive) {
+            if (bl('armorCrack')) { exposeMonster(m, 1 + blessVal('armorCrack'), ARMOR_CRACK.time); if (!k.cracked.includes(m)) k.cracked.push(m); }
             if (bl('ironShoulder')) launchMonster(m, ux, uy, LAUNCH.speed, dmg * LAUNCH.impactShare);
+            else if (bl('pushMountain') && !still) m.knockVel = { x: k.moveDir.x * p.moveSpeed * PUSH_MOUNTAIN.speed, y: k.moveDir.y * p.moveSpeed * PUSH_MOUNTAIN.speed };
             else m.knockVel = { x: ux * BULLDOZE.push, y: uy * BULLDOZE.push };
         }
         if (m.isAlive) crushStack(m);
@@ -2509,6 +2816,7 @@ function drawMonkGround(ctx) {
     const k = monkState(), p = gameState.player;
     if (!p) return;
     ctx.save();
+    if (k.prints.length) drawPrints(ctx, k);
     for (const im of k.images) drawFigure(ctx, p, im, IMAGE_TINT, IMAGE_ALPHA * im.life / im.maxLife);
     for (const c of k.clones) drawFigure(ctx, p, c, CLONE_TINT, CLONE_ALPHA);
     if (k.arhatT > 0) {
@@ -2553,6 +2861,7 @@ function drawMonkUnder(ctx, p) {
     if (k.zenT > 0) drawZenLotus(ctx, k, x, feet);
     if (k.charge > 0 && bl('qiCyclone')) drawQiSwirl(ctx, x, y);
     if (bl('bulldoze') && k.moving) drawBullWall(ctx, k, p);
+    if (bl('immovable') && !k.moving) drawStillWall(ctx, k, p);
     if (k.flowT > 0) drawFlowStreaks(ctx, k, p);
     if (bl('reedCross') && k.flowT >= FLOW.time && k.moving) drawReed(ctx, k, x, feet);
     ctx.restore();
@@ -2990,10 +3299,15 @@ function drawMonkWorld(ctx) {
     drawCrushStacks(ctx, k);
     if (k.sanded.length) drawIronSand(ctx, k);
     if (k.seals.length) drawSeals(ctx, k);
+    if (k.cracked.length) drawCracked(ctx, k);
+    for (const c of k.cauldrons) if (inView(c)) drawCauldron(ctx, c);
+    for (const r of k.rings) if (inView(r)) drawIronRing(ctx, r);
     for (const w of k.qiWisps) if (inView(w)) drawQiWisp(ctx, w);
     const p = gameState.player;
     if (p && p.isAlive && bl('bulldoze') && k.moving) drawBullHead(ctx, k, p);
     if (p && p.isAlive) drawExternalHero(ctx, k, p);
+    if (p && p.isAlive && bl('stoneLock')) drawStoneLocks(ctx, p);
+    if (p && p.isAlive && k.swallow > 0) drawSwallow(ctx, p, k.swallow);
     for (const d of k.dragons) drawDragon(ctx, d);
     for (const f of k.fists) if (inView(f)) drawFist(ctx, f);
     for (const q of k.kicks) if (inView(q)) drawFlyKick(ctx, q);
@@ -3550,6 +3864,7 @@ function useArhats() {
     k.arhatT = A.duration; k.arhatTick = 0; k.arhatKills = 0;
     k.arhatPos = { x: p.pos.x, y: p.pos.y };
     k.arhatTrail = [];
+    if (bl('arhatChant')) arhatChant(k.arhatPos);
     spawnFloatText(p.pos.x, p.pos.y - 44, '十八羅漢陣！', '#FFE082', 18, 1.3, 'arhats');
     spawnParticles(p.pos.x, p.pos.y, '#FFE082', 36, 200, 0.7, 3);
     addShake(6);
