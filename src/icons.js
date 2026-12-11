@@ -2030,6 +2030,57 @@ Object.assign(ICON_BODIES, {
         + `<path d="M10 13 C14 9 18 9 22 11 M34 8 C38 5 44 6 46 9" stroke="#8bc34a" stroke-width="2.4"/>${shine(16, 9, 4, 2)}`
         + foe(32, 55, 0.42) + `<path d="${starPath(32, 45, 8, 3.5, 6)}" fill="#fff3c4" stroke-width="1.8"/>`
         + duoStroke('M24 21 L24 27 M40 21 L40 25', '#fff3c4', 2) + acorn(32, 29, 1.0, 15),
+    // 掃枝（聖林）：橡樹的一根長滿葉子的粗枝往右下橫掃，掃過的地方一道淡綠弧，兩隻小怪被掃飛
+    oakSwing: `<path d="M8 60 C10 46 10 30 8 14 L18 14 C16 30 16 46 20 60 Z" fill="#795548" stroke-width="2.8"/>` + `<circle cx="13" cy="10" r="10" fill="#689f38" stroke-width="2.6"/>`
+        + duoStroke(arcD(14, 22, 40, -10, 75), '#c5e1a5', 3.2)
+        + `<path d="M16 22 Q36 22 54 34" stroke-width="7"/><path d="M16 22 Q36 22 54 34" stroke="#6d4c41" stroke-width="4"/>`
+        + leafAt(38, 24, 11, -40, '#7cb342') + leafAt(48, 30, 11, 20, '#8bc34a') + leafAt(54, 34, 10, 50, '#7cb342') + leafAt(30, 22, 10, 60, '#9ccc65')
+        + `<g transform="rotate(30 44 54)">${foe(44, 54, 0.3)}</g>` + `<g transform="rotate(-20 58 50)">${foe(58, 50, 0.26)}</g>`,
+    // 枯枝（聖林）：橡樹冠上斷下一根灰褐色的枯枝（斷口發白），正砸在樹下一隻小怪頭上，木屑飛濺
+    deadwood: `<circle cx="32" cy="14" r="14" fill="#558b2f" stroke-width="2.8"/><circle cx="20" cy="18" r="9" fill="#689f38" stroke-width="2.4"/><circle cx="44" cy="18" r="9" fill="#689f38" stroke-width="2.4"/>`
+        + `<g transform="rotate(30 34 36)"><path d="M18 36 L34 34 L50 37" stroke-width="7"/><path d="M18 36 L34 34 L50 37" stroke="#8d7b6b" stroke-width="4.4"/><path d="M30 34 L35 28" stroke-width="4.4"/><path d="M30 34 L35 28" stroke="#8d7b6b" stroke-width="2.4"/><ellipse cx="50" cy="37" rx="2" ry="3" fill="#efebe9" stroke-width="1.4"/></g>`
+        + foe(30, 54, 0.4) + `<path d="${starPath(38, 46, 6, 2.4, 5)}" fill="#fff59d" stroke-width="1.6"/>`
+        + [[20, 44, 30], [48, 48, -30], [44, 40, 60]].map(([x, y, r]) => `<rect x="${x - 3}" y="${y - 1}" width="6" height="2.4" transform="rotate(${r} ${x} ${y})" fill="#8d7b6b" stroke-width="1.2"/>`).join(''),
+    // 松鼠（聖林）：一隻橘褐色的大尾巴松鼠跳在小怪頭上咬，身後一串跳躍的虛線弧（剛從另一隻頭上跳過來）
+    squirrel: foe(46, 48, 0.5) + foe(10, 54, 0.32)
+        + `<path d="M12 40 Q22 14 36 26" stroke="#d7ccc8" stroke-width="2.2" stroke-dasharray="3 3"/>`
+        + `<g transform="translate(40 22)"><path d="M-6 8 C-20 8 -20 -16 -8 -14 C-2 -13 -4 -6 -9 -7 C-12 -2 -10 4 -3 4 Z" fill="#a1663a" stroke-width="2.4"/><path d="M-13 -11 C-16 -5 -15 2 -8 5 Q-12 -2 -10 -9 Z" fill="#c4894f" stroke="none"/>`
+        + `<ellipse cx="2" cy="4" rx="8" ry="7" fill="#b8743f" stroke-width="2.4"/><ellipse cx="9" cy="-4" rx="6" ry="5" fill="#b8743f" stroke-width="2.4"/><path d="M6 -8 L7 -14 L10 -8 Z" fill="#b8743f" stroke-width="2"/>`
+        + `<ellipse cx="3" cy="6" rx="4.5" ry="4" fill="#fff3e0" stroke="none"/><circle cx="10" cy="-5" r="1.4" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="14" cy="-2" rx="1.2" ry="1" fill="${ICON_OUTLINE}" stroke="none"/></g>`
+        + `<path d="${starPath(56, 36, 5, 2, 5)}" fill="#fff59d" stroke-width="1.4"/>`,
+    // 鍬形蟲（聖林）：一隻深褐近黑的亮殼鍬形蟲，頭前一對鹿角形大顎夾住小怪的腳
+    stagBeetle: foe(46, 22, 0.5)
+        + `<g transform="rotate(-40 26 42)"><path d="M14 34 L8 30 M14 42 L6 42 M14 50 L8 54 M30 34 L34 28 M30 50 L36 54 M30 42 L38 42" stroke-width="2.4"/>`
+        + `<ellipse cx="22" cy="42" rx="11" ry="9" fill="#3e2723" stroke-width="2.6"/><path d="M11 42 L33 42" stroke="#1b0f0b" stroke-width="1.6"/><ellipse cx="18" cy="38" rx="4" ry="1.6" fill="#8d6e63" stroke="none"/>`
+        + `<ellipse cx="36" cy="42" rx="5" ry="4.5" fill="#4e342e" stroke-width="2.4"/>`
+        + `<path d="M39 39 Q50 32 56 36 L53 37 L54 40 Q48 37 40 41 Z" fill="#6d4c41" stroke-width="2"/><path d="M39 45 Q50 52 56 48 L53 47 L54 44 Q48 47 40 43 Z" fill="#6d4c41" stroke-width="2"/></g>`,
+    // 林風（聖林）：德魯伊站在橡樹旁（左邊一棵樹），身邊三道淡綠的旋風帶著葉子往外吹，兩隻小怪被吹開
+    forestWind: `<path d="M4 60 C6 50 6 40 4 30 L12 30 C10 40 10 50 14 60 Z" fill="#795548" stroke-width="2.4"/><circle cx="8" cy="24" r="9" fill="#689f38" stroke-width="2.4"/>`
+        + [0, 120, 240].map(b => duoStroke(arcD(34, 36, 18, b, b + 80), '#dcedc8', 3.2) + duoStroke(arcD(34, 36, 26, b + 40, b + 100), '#dcedc8', 2.4)).join('')
+        + leafAt(52, 18, 9, 30, '#9ccc65') + leafAt(50, 56, 9, -30, '#7cb342') + leafAt(22, 12, 8, -60, '#8bc34a')
+        + `<g transform="rotate(25 60 30)">${foe(60, 30, 0.24)}</g>` + `<g transform="rotate(-25 58 48)">${foe(58, 48, 0.24)}</g>`,
+    // 樹苗（聖林）：地上冒出一棵小樹苗（兩片嫩葉、細莖、一圈翻起的土），旁邊幾點新芽冒出來的閃光
+    sapling: `<ellipse cx="30" cy="54" rx="22" ry="6" fill="#5d4037" stroke-width="2.6"/><path d="M14 52 Q18 48 22 52 M38 52 Q42 48 46 52" stroke="#8d6e63" stroke-width="2"/>`
+        + `<path d="M30 54 C30 44 31 34 30 24" stroke-width="6"/><path d="M30 54 C30 44 31 34 30 24" stroke="#8bc34a" stroke-width="3.4"/>`
+        + leafAt(30, 26, 20, -150, '#7cb342') + leafAt(30, 22, 20, -30, '#9ccc65') + leafAt(30, 38, 12, 20, '#8bc34a')
+        + `<circle cx="30" cy="20" r="3" fill="#c5e1a5" stroke-width="1.6"/>` + [[12, 30], [50, 24], [48, 40]].map(([x, y]) => `<path d="${starPath(x, y, 4, 1.5, 4)}" fill="#f1f8e9" stroke-width="1.2"/>`).join(''),
+    // 林光（聖林）：一道金白色的光柱從上面照下來（外淡金、內白），落在一隻小怪身上，光柱邊飄著兩片葉子影
+    forestLight: `<path d="M22 0 L42 0 L50 52 L14 52 Z" fill="#fff59d" fill-opacity="0.45" stroke="none"/><path d="M27 0 L37 0 L41 52 L23 52 Z" fill="#ffffff" fill-opacity="0.85" stroke="none"/>`
+        + `<path d="M22 0 L14 52 M42 0 L50 52" stroke="#ffe082" stroke-width="2"/>`
+        + `<ellipse cx="32" cy="54" rx="22" ry="7" fill="#fff9c4" stroke-width="2.4"/>` + foe(32, 46, 0.5)
+        + leafAt(10, 18, 9, 40, '#558b2f') + leafAt(52, 26, 9, 150, '#558b2f'),
+    // 根脈（稀有，聖林）：左右兩棵橡樹，地面下一條帶米白尖刺的褐色粗根把兩棵連起來，一隻小怪踩在根上被扎
+    rootWeb: `<path d="M4 50 C5 40 5 30 4 22 L12 22 C11 30 11 40 14 50 Z" fill="#795548" stroke-width="2.4"/><circle cx="8" cy="16" r="9" fill="#689f38" stroke-width="2.4"/>`
+        + `<path d="M50 50 C51 40 51 30 50 22 L58 22 C57 30 57 40 60 50 Z" fill="#795548" stroke-width="2.4"/><circle cx="54" cy="16" r="9" fill="#689f38" stroke-width="2.4"/>`
+        + `<path d="M8 52 C22 60 40 46 56 52" stroke-width="8"/><path d="M8 52 C22 60 40 46 56 52" stroke="#6d4c41" stroke-width="5"/><path d="M8 52 C22 60 40 46 56 52" stroke="#a1887f" stroke-width="1.6"/>`
+        + [[18, 55, -1], [28, 53, 1], [40, 51, -1], [48, 51, 1]].map(([x, y, s]) => `<path d="M${x - 2.5} ${y} L${x} ${y + s * 7 - 2} L${x + 2.5} ${y} Z" fill="#f1ead6" stroke-width="1.4"/>`).join('')
+        + foe(32, 40, 0.38) + `<path d="${starPath(38, 48, 4.5, 1.8, 5)}" fill="#fff59d" stroke-width="1.3"/>`,
+    // 紮根（稀有，聖林）：德魯伊（綠斗篷）站著，腳下往四周伸出樹根扎進土裡，頭頂冒出一團橡樹葉冠和兩顆橡實
+    rootedSage: `<ellipse cx="32" cy="58" rx="26" ry="5" fill="#5d4037" stroke-width="2.4"/>`
+        + `<path d="M32 56 Q20 58 8 62 M32 56 Q44 58 56 62 M32 56 Q24 62 18 64 M32 56 Q40 62 46 64" stroke-width="5"/><path d="M32 56 Q20 58 8 62 M32 56 Q44 58 56 62 M32 56 Q24 62 18 64 M32 56 Q40 62 46 64" stroke="#6d4c41" stroke-width="2.8"/>`
+        + `<path d="M22 56 L26 32 Q32 26 38 32 L42 56 Z" fill="#558b2f" stroke-width="2.8"/><circle cx="32" cy="28" r="6" fill="#ffcc80" stroke-width="2.4"/><path d="M26 28 Q32 18 38 28 Q32 24 26 28 Z" fill="#33691e" stroke-width="2"/>`
+        + [[20, 14, 8, '#558b2f'], [44, 14, 8, '#558b2f'], [27, 9, 9, '#689f38'], [38, 8, 9, '#689f38'], [32, 14, 8, '#7cb342']].map(([x, y, r, c]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke-width="2.2"/>`).join('')
+        + acorn(22, 20, 0.55) + acorn(43, 21, 0.55),
     // 盤根（聖林）：橡樹幹底下伸出一條粗根，貼地爬過去，把正在啃樹的怪攔腰綁兩圈
     oakRoots: `<ellipse cx="32" cy="58" rx="28" ry="4" fill="#5d4037" stroke-width="2.5"/>`
         + `<path d="M40 58 C42 44 42 26 40 4 L56 4 C54 26 54 44 58 58 Z" fill="#795548"/><path d="M45 50 C46 40 46 28 45 12 M51 46 C51 36 52 24 51 10" stroke="#5d4037" stroke-width="2.2"/>`
