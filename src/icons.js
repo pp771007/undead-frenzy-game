@@ -1151,6 +1151,40 @@ export const ICON_BODIES = {
         + flungFoe(54, 20, 0.3, 0.8, -0.6) + flungFoe(56, 44, 0.3, 0.8, 0.6),
     // 外功
     // 崩拳：拳頭打進一圈金橘色的震波，震波外圍的地面裂開
+    // 虎爪（外功）：左下一個金橘虎掌印（掌墊＋四顆趾墊），三道金橘爪痕斜斜耙過右上的怪
+    tigerClaw: foe(42, 26, 0.52, '#9e9e9e')
+        + `<ellipse cx="14" cy="50" rx="8" ry="6.5" fill="#ffb74d" stroke-width="2"/>` + [[6, 40], [11, 36], [17, 36], [22, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.8" fill="#ffb74d" stroke-width="1.6"/>`).join('')
+        + [0, 1, 2].map(i => `<path d="M${26 + i * 7} ${50 - i * 3} Q${40 + i * 6} ${34 - i * 4} ${48 + i * 5} ${10 + i * 2}" fill="none" stroke-width="7"/><path d="M${26 + i * 7} ${50 - i * 3} Q${40 + i * 6} ${34 - i * 4} ${48 + i * 5} ${10 + i * 2}" fill="none" stroke="#ffb74d" stroke-width="4"/><path d="M${26 + i * 7} ${50 - i * 3} Q${40 + i * 6} ${34 - i * 4} ${48 + i * 5} ${10 + i * 2}" fill="none" stroke="#fff3e0" stroke-width="1.4"/>`).join(''),
+    // 拳印（外功）：怪身上印著一個金色拳頭，四周幾道往外爆的光芒（快爆開了）
+    fistSeal: foe(32, 34, 0.7, '#9e9e9e') + fistAt(32, 36, 0.42, 0.95)
+        + duoStroke('M32 4 L32 10 M10 34 L4 34 M54 34 L60 34 M14 14 L10 10 M50 14 L54 10', '#ffb74d', 2.4),
+    // 鐵砂掌（外功）：一隻掌拍在怪身上，掌心和怪身上沾滿一顆顆黑灰的鐵砂
+    ironSand: foe(40, 34, 0.6, '#9e9e9e') + `<path d="M6 40 L6 22 Q6 16 11 16 L11 30 L11 12 Q11 8 15 8 Q19 8 19 12 L19 28 L19 10 Q19 6 23 6 Q27 6 27 10 L27 30 Q30 24 34 26 L28 44 Q24 50 16 50 L12 50 Q6 50 6 40 Z" fill="#ffcc80" stroke-width="2.4"/>`
+        + [[14, 38], [20, 34], [22, 42], [40, 28], [46, 36], [38, 42], [50, 44], [34, 50], [44, 22]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 2 : 2.6}" fill="${i % 4 ? '#546e7a' : '#cfd8dc'}" stroke-width="1.2"/>`).join(''),
+    // 拳勢（外功）：武僧往右跑、腳下拖著金色風痕，頭頂一串連擊數字點（越來越大的點）
+    comboStride: monkAt(34, 36, 1.4) + duoStroke('M2 44 L18 44 M6 52 L20 52 M2 36 L14 36', '#ffe0b2', 2.4)
+        + [[44, 12, 2.5], [52, 9, 3.2], [60, 6, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffb74d" stroke-width="1.6"/>`).join(''),
+    // 鷹爪（外功）：上面一團金色指節伸出三根彎彎的深褐鷹爪，往下抓住一隻快倒的怪（怪頭上一條快見底的血條）
+    eagleClaw: foe(32, 42, 0.56, '#9e9e9e') + `<rect x="16" y="56" width="32" height="5" rx="2" fill="#37474f" stroke-width="1.6"/><rect x="17" y="57" width="7" height="3" fill="#ffb74d" stroke="none"/>`
+        + `<ellipse cx="32" cy="10" rx="10" ry="6" fill="#ffd54f" stroke-width="2.2"/>`
+        + [-1, 0, 1].map(s => { const x = 32 + s * 17, toe = `M32 14 Q${32 + s * 15} 20 ${x} 36`, hook = `M${x} 36 Q${x + s * 2} 46 ${x - s * 6 - (s ? 0 : 5)} 47`;
+            return `<path d="${toe}" fill="none" stroke-width="8"/><path d="${toe}" fill="none" stroke="#6d4c41" stroke-width="5"/><path d="${hook}" fill="none" stroke-width="5.5"/><path d="${hook}" fill="none" stroke="#eceff1" stroke-width="2.6"/>`; }).join('')
+        + `<ellipse cx="32" cy="12" rx="10" ry="6" fill="#ffd54f" stroke-width="2.2"/>`,
+    // 頂心肘（外功）：武僧側身，一隻彎起的手肘往右頂，頂到的怪往右飛、接觸點一道金色弧形衝擊
+    elbowStrike: monkAt(18, 36, 1.5) + `<path d="M22 26 L38 32 L24 40" fill="none" stroke-width="10" stroke-linejoin="round"/><path d="M22 26 L38 32 L24 40" fill="none" stroke="#ffcc80" stroke-width="6" stroke-linejoin="round"/>${shine(35, 31, 2, 1.5)}`
+        + `<path d="M40 18 Q48 30 40 42" fill="none" stroke-width="6"/><path d="M40 18 Q48 30 40 42" fill="none" stroke="#ffe0b2" stroke-width="3"/>` + foe(54, 30, 0.34, '#9e9e9e')
+        + duoStroke('M48 16 L54 12 M48 44 L54 48', '#ffb74d', 2),
+    // 衝拳（外功）：左下一串往右上走的腳印，走到頭是一個蓄滿勁的金拳頭（一圈光、四周往拳頭收的集氣線）
+    rushFist: [[6, 56, 0], [14, 50, 1], [20, 58, 0], [28, 50, 1]].map(([x, y, o]) => `<ellipse cx="${x}" cy="${y}" rx="3" ry="4.5" fill="#ffcc80" stroke-width="1.6" opacity="${0.5 + o * 0.2}" transform="rotate(60 ${x} ${y})"/>`).join('')
+        + `<circle cx="40" cy="26" r="18" fill="#ffe082" opacity="0.5" stroke="none"/>`
+        + duoStroke([0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + 0.39, c = Math.cos(a), s = Math.sin(a); return `M${(40 + c * 24).toFixed(1)} ${(26 + s * 24).toFixed(1)} L${(40 + c * 19).toFixed(1)} ${(26 + s * 19).toFixed(1)}`; }).join(' '), '#ffe0b2', 2.4)
+        + fistAt(40, 26, 0.54),
+    // 百步神拳（稀有，外功）：武僧在左下角出拳，金色拳影沿著虛線飛過一大段，打中右上角遠遠的一隻小怪
+    hundredStep: monkAt(10, 50, 1.0) + `<path d="M18 44 L46 18" fill="none" stroke="#ffb74d" stroke-width="2.6" stroke-dasharray="4 4"/>`
+        + foe(56, 10, 0.24, '#9e9e9e') + `<g transform="rotate(45 46 18)">${fistAt(46, 18, 0.36)}</g>` + `<path d="${starPath(54, 12, 6, 2.6, 6)}" fill="#fff3e0" stroke-width="1.4"/>`,
+    // 寸勁（稀有，外功）：拳頭貼著怪的身體，三圈金色的環往怪身上收進去（勁道打進身體）
+    inchForce: foe(42, 32, 0.78, '#9e9e9e') + [0, 1].map(i => `<path d="M${36 + i * 9} 24 Q${39 + i * 9} 29 ${36 + i * 9} 34 Q${33 + i * 9} 39 ${36 + i * 9} 44" fill="none" stroke="#ffd54f" stroke-width="2.4" opacity="0.9"/>`).join('')
+        + duoStroke('M58 20 L63 16 M59 32 L64 32 M58 44 L63 48', '#ffd54f', 2) + `<g transform="rotate(90 15 32)">${fistAt(15, 32, 0.5)}</g>`,
     heavyFist: duoStroke('M2 24 L10 24 M2 34 L7 34 M2 44 L10 44', '#ffb74d', 2.5)
         + `<path d="M46 12 L44 6 L48 2 M62 24 L58 21 M61 46 L64 50 M47 56 L45 62 M32 50 L28 54" stroke-width="2.5"/>`
         + `<circle cx="46" cy="34" r="15" stroke-width="8"/><circle cx="46" cy="34" r="15" stroke="#ffb74d" stroke-width="4"/>`
