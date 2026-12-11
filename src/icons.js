@@ -2087,6 +2087,47 @@ Object.assign(ICON_BODIES, {
         + `<path d="M43 20 C44 16 44 12 43 8" stroke="#a1887f" stroke-width="2"/>` + foe(22, 32, 0.62)
         + duoStroke('M42 56 C34 59 22 59 16 55 C11 52 11 48 12 43 Q22 49 32 43', '#8d6e63', 4.5) + duoStroke('M13 35 Q22 41 31 35', '#8d6e63', 3.5)
         + `<path d="M18 46 Q22 47.5 26 46 M18 38 Q22 39.5 25 38" stroke="#bcaaa4" stroke-width="1.4"/>`,
+    // 反咬（狼群）：小怪的爪子抓在狼身上（三道爪痕），狼回頭張嘴一口咬住那隻怪的手
+    wolfRetort: foe(18, 40, 0.6) + `<path d="M28 34 L40 30" stroke-width="5"/><path d="M28 34 L40 30" stroke="#b39ddb" stroke-width="2.6"/>`
+        + wolfHeadAt(46, 36, 1.3) + `<path d="M36 42 L58 42" stroke-width="2.4"/>` + [36, 42, 48, 54].map(x => `<path d="M${x} 42 L${x + 2} 46 L${x + 4} 42 Z" fill="#fff" stroke-width="1.2"/>`).join('')
+        + duoStroke('M40 6 L34 16 M46 6 L40 16 M52 6 L46 16', '#ffffff', 2.4),
+    // 拖行（狼群）：狼叼著一隻小怪往後甩，小怪身後一道灰白塵土弧線，撞上另一隻小怪冒出星星
+    wolfDrag: `<path d="M14 54 Q30 60 48 50" stroke="#8d6e63" stroke-width="8" opacity="0.5"/><path d="M14 54 Q30 60 48 50" stroke="#d7ccc8" stroke-width="3"/>`
+        + wolfHeadAt(16, 24, 1.15) + `<g transform="rotate(50 40 40)">${foe(40, 40, 0.42)}</g>` + `<path d="M24 32 L34 36" stroke-width="3.2"/>`
+        + foe(56, 54, 0.32) + `<path d="${starPath(50, 44, 6, 2.4, 5)}" fill="#fff59d" stroke-width="1.6"/>`,
+    // 相依（狼群）：一隻狼伸舌頭舔德魯伊（兜帽小人）的手，兩人中間冒出兩片嫩葉
+    wolfTend: `<path d="M38 62 L42 34 Q50 26 58 34 L62 62 Z" fill="#558b2f" stroke-width="2.6"/><circle cx="50" cy="28" r="7" fill="#ffcc80" stroke-width="2.4"/><path d="M43 28 Q50 16 57 28 Q50 23 43 28 Z" fill="#33691e" stroke-width="2"/>`
+        + `<path d="M42 42 L32 46" stroke-width="5"/><path d="M42 42 L32 46" stroke="#ffcc80" stroke-width="2.6"/>`
+        + wolfHeadAt(20, 46, 1.15) + `<path d="M22 56 Q28 58 30 50" fill="#f48fb1" stroke-width="1.8"/>`
+        + leafAt(22, 18, 11, -40, '#9ccc65') + leafAt(32, 12, 10, 20, '#aed581'),
+    // 伏擊（狼群）：一叢長草裡露出一雙發亮的狼眼和兩隻耳朵，前面一隻小怪背對著草叢沒發現
+    wolfAmbush: foe(48, 30, 0.48) + wolfHeadAt(20, 42, 1.15, '#78909c')
+        + [[2, 20, -0.4, '#558b2f'], [8, 22, -0.2, '#689f38'], [14, 18, 0, '#7cb342'], [20, 20, 0.1, '#689f38'], [26, 18, 0.25, '#7cb342'], [32, 22, 0.4, '#558b2f'], [38, 16, 0.5, '#689f38'], [5, 14, 0.2, '#8bc34a'], [17, 14, -0.2, '#8bc34a'], [29, 14, 0.2, '#8bc34a']]
+            .map(([x, h, a, c]) => `<path d="M${x - 3.5} 62 Q${x} ${62 - h * 0.5} ${(x + Math.sin(a) * h).toFixed(1)} ${62 - h} Q${x + 1} ${62 - h * 0.4} ${x + 3.5} 62 Z" fill="${c}" stroke-width="1.8"/>`).join('')
+        + `<path d="M32 30 Q38 24 42 26" stroke="#ffd54f" stroke-width="2" stroke-dasharray="2 3"/>`,
+    // 碎甲（狼群）：狼頭咬在一面灰色的甲片上，甲片裂成幾塊往外崩，碎片飛出
+    wolfJaw: `<path d="M30 10 L56 14 L58 40 L44 56 L26 48 L22 24 Z" fill="#90a4ae" stroke-width="2.8"/><path d="M30 10 L56 14 L52 20 L32 16 Z" fill="#cfd8dc" stroke="none"/>`
+        + duoStroke('M40 30 L50 18 M40 30 L54 36 M40 30 L44 48 M40 30 L28 34 M50 18 L55 24', '#eceff1', 2.2)
+        + `<path d="M58 46 L62 50 L58 54 L55 50 Z M20 12 L24 10 L24 16 Z" fill="#b0bec5" stroke-width="1.4"/>`
+        + wolfHeadAt(18, 44, 1.2),
+    // 守望（狼群）：狼擋在德魯伊（兜帽小人）前面，狼身前一面銀白的半月擋光，一道怪的爪擊被擋在外面
+    wolfSentinel: `<path d="M44 62 L46 38 Q52 32 58 38 L60 62 Z" fill="#558b2f" stroke-width="2.4"/><circle cx="52" cy="32" r="6" fill="#ffcc80" stroke-width="2.2"/><path d="M46 32 Q52 22 58 32 Q52 28 46 32 Z" fill="#33691e" stroke-width="1.8"/>`
+        + wolfHeadAt(32, 44, 1.15)
+        + duoStroke(arcD(32, 44, 22, 200, 320), '#eceff1', 3.4)
+        + duoStroke('M4 14 L14 26 M10 8 L20 22 M16 4 L24 16', '#ce93d8', 2.4),
+    // 銜種（狼群）：狼嘴裡吐出兩顆荊棘種子（淡綠的刺球），飛向一隻小怪
+    wolfSeed: wolfHeadAt(18, 42, 1.2) + foe(50, 48, 0.45)
+        + `<path d="M26 40 Q36 22 46 30" stroke="#c5e1a5" stroke-width="2.4" stroke-dasharray="3 3.5"/>`
+        + `<path d="${starPath(34, 26, 7, 3, 6)}" fill="#dcedc8" stroke-width="1.8"/><path d="${starPath(46, 22, 6, 2.6, 6)}" fill="#dcedc8" stroke-width="1.8"/>`,
+    // 狼潮（稀有，狼群）：一排五隻灰白狼頭由左往右衝，後面揚起塵土，右邊兩隻小怪被撞飛
+    wolfTide: `<path d="M0 56 Q20 50 40 58" stroke="#a1887f" stroke-width="7" opacity="0.5"/>`
+        + wolfHeadAt(10, 18, 0.75, '#cfd8dc') + wolfHeadAt(22, 34, 0.8, '#eceff1') + wolfHeadAt(10, 50, 0.75, '#cfd8dc') + wolfHeadAt(34, 18, 0.7, '#b0bec5') + wolfHeadAt(34, 50, 0.7, '#b0bec5')
+        + duoStroke('M42 34 L48 34 M42 26 L46 26 M42 42 L46 42', '#eceff1', 2)
+        + `<g transform="rotate(35 54 20)">${foe(54, 20, 0.3)}</g>` + `<g transform="rotate(-30 56 50)">${foe(56, 50, 0.3)}</g>`,
+    // 影狼（稀有，狼群）：一隻灰狼頭，後面疊著一隻深灰藍、半透明的影子狼頭，兩隻一起咬一隻小怪
+    wolfShade: wolfHeadAt(26, 26, 1.25, '#37474f', '#80deea') + `<g opacity="0.55">${wolfHeadAt(26, 26, 1.25, '#263238', '#80deea')}</g>`
+        + wolfHeadAt(18, 38, 1.15) + foe(50, 50, 0.45)
+        + duoStroke('M34 46 L42 48 M38 34 L46 40', '#ffffff', 2),
     // 撲倒（狼群）：狼頭從上面撲下來，怪被撲倒在地上、頭上轉著星星
     wolfTrip: `<ellipse cx="28" cy="58" rx="24" ry="4" fill="#5d4037" stroke-width="2.5"/><g transform="rotate(-80 24 46)">${foe(24, 46, 0.62)}</g>`
         + duoStroke('M38 50 C42 48 46 50 48 54', '#d7ccc8', 2) + wolfHeadAt(42, 24, 1.45) + dazeStars([[8, 30, 5], [22, 26, 4], [12, 18, 3.5]]),

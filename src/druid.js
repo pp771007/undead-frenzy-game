@@ -29,7 +29,7 @@ import { META_SUMMON_HP, classMeta, heroStrike, stats } from './meta.js';
 import { SlashEffect, SweepEffect, TimedEffect } from './effects.js';
 import { addShake } from './canvas-text.js';
 import { getGlowSprite, getSprite } from './sprites.js';
-import { DOT_TICK, afflictMonster, registerDot, segmentDistSq } from './monsters.js';
+import { DOT_TICK, afflictMonster, exposeMonster, registerDot, segmentDistSq } from './monsters.js';
 
 const DRUID = {
     // 比法師（50）厚一點：野獸不像骷髏那樣人海，怪比較容易漏到德魯伊身上
@@ -310,6 +310,28 @@ function lightPer() { return FOREST_LIGHT.per + FOREST_LIGHT.perStep * Math.max(
 const ROOT_WEB = { reach: 220, links: 2, tick: 0.5, width: 8, mult: 0.5, refresh: 0.5 };
 // 紮根（稀有）：你站定 still 秒就紮根成一棵第 3 階的橡樹（落橡、飛葉、林鴞、掃枝、松鼠、鍬形蟲都從你身上出），一走動就拔根
 const ROOTED = { still: 1.2, crown: 0.55 };
+// ---- 狼群補到 14 種：傷害都是那隻狼這一口（含林地衰減、篝火）的倍數 ----
+// 反咬：狼挨打時反咬打牠的怪一口（per 倍，每張多 perStep）；同一隻狼每 cd 秒最多一次
+const WOLF_RETORT = { per: 1, perStep: 0.5, cd: 0.8 };
+function retortPer() { return WOLF_RETORT.per + WOLF_RETORT.perStep * Math.max(0, bl('wolfRetort') - 1); }
+// 拖行：狼每咬 every 口（全部的狼一起數），叼住那隻怪往外（離開你的方向）甩 knock，time 秒後落地撞到 r 內的怪各挨 per 倍（每張多 perStep）
+const WOLF_DRAG = { every: 6, knock: 380, time: 0.3, r: 34, per: 1, perStep: 0.5 };
+function dragPer() { return WOLF_DRAG.per + WOLF_DRAG.perStep * Math.max(0, bl('wolfDrag') - 1); }
+// 相依：受傷的狼退回你身邊舔傷時，也舔你一下，回 steps 的血
+const WOLF_TEND = { steps: [0.02, 0.03, 0.04, 0.05, 0.06, 0.07] };
+// 伏擊：每隻狼每 every 秒伏進草裡 hide 秒，再從那隻怪背後（離你遠的那一側）撲出來連咬 steps 口
+const WOLF_AMBUSH = { every: 10, hide: 0.7, steps: [2, 3, 4, 5, 6, 7], gap: 0.12, behind: 14, reach: 220 };
+// 碎甲：狼每咬 every 口（全部的狼一起數）咬碎那隻怪的甲，steps 秒內牠挨的每一下 ×mult
+const WOLF_JAW = { every: 4, steps: [3, 4, 5, 6, 7, 8], mult: 1.5 };
+// 守望：你挨打時，reach 內最近的狼撲到你身前替你擋下那一下；每 steps 秒一次
+const WOLF_SENTINEL = { steps: [10, 9, 8, 7, 6, 5], reach: 260 };
+// 銜種：狼每咬 every 口（全部的狼一起數）吐出 steps 顆荊棘種子，砸向那隻狼 reach 內的怪（跟你丟的種子一樣）
+const WOLF_SEED = { every: 5, steps: [1, 2, 3, 4, 5, 6], reach: 120 };
+// 狼潮（稀有）：每 every 秒 count 隻野狼從畫面一側奔過另一側（以你為中心、寬 band 的一條帶子，速度 speed），
+// 碰到的怪各挨一口（狼的攻擊力 × mult，最強那隻狼）
+const WOLF_TIDE = { every: 18, count: 9, band: 170, speed: 520, span: 560, r: 16, mult: 1.5 };
+// 影狼（稀有）：每隻狼身後跟一隻影狼，狼咬一口，影狼 delay 秒後也咬同一隻（mult 倍）
+const WOLF_SHADE = { mult: 0.6, delay: 0.12, back: 14, tint: '#263238', alpha: 0.6 };
 // 巨熊（稀有）：長到第 3 階的熊體型 ×scale，拍一下打身邊 r 內整圈（熊攻擊的 mult 倍）
 const BEAR_GIANT = { scale: 1.3, r: 56, mult: 1 };
 // 荊甲（稀有）：打熊的怪被荊棘扎回，挨熊挨的那一下的 mult 倍
@@ -321,9 +343,25 @@ Object.assign(BLESSINGS, {
     bearHide: { school: 'bear', name: '熊皮', rare: true, max: 1, achvIcon: 'druid_res_bear', desc: () => '熊會嘲諷身邊的怪' },
     thornLand: { school: 'wild', name: '荊棘之地', rare: true, max: 1, achvIcon: 'druid_res_wild', desc: () => '種子落地留下一片荊棘，持續刺傷' },
     bearGiant: { school: 'bear', name: '巨熊', rare: true, max: 1, desc: () => '長到第 3 階的熊變成巨熊，一掌拍身邊整圈' },
+    wolfTide: { school: 'pack', name: '狼潮', rare: true, max: 1, desc: () => `每${secText(WOLF_TIDE.every)}一大群野狼奔過戰場，沿路咬過每一隻怪` },
+    wolfShade: { school: 'pack', name: '影狼', rare: true, max: 1, desc: () => '每隻狼身後跟一隻影狼，狼咬一口牠也咬一口' },
     rootWeb: { school: 'grove', name: '根脈', rare: true, max: 1, desc: () => '相鄰的橡樹地下連起樹根，碰到根的怪持續挨扎' },
     rootedSage: { school: 'grove', name: '紮根', rare: true, max: 1, desc: () => '你站著不動就紮根成樹，橡樹的招你也會' },
     bearThorns: { school: 'bear', name: '荊甲', rare: true, max: 1, desc: () => '熊身上長滿荊棘，打熊的怪被扎回一樣痛' },
+    wolfRetort: { school: 'pack', name: '反咬', max: 6, per: WOLF_RETORT.perStep, desc: () => bl('wolfRetort') ? '反咬得更痛' : '狼挨打時，馬上反咬打牠的怪一口',
+        totalDesc: () => '狼挨打時，馬上反咬打牠的怪一口' },
+    wolfDrag: { school: 'pack', name: '拖行', max: 6, per: WOLF_DRAG.perStep, desc: () => bl('wolfDrag') ? '甩出去撞得更痛' : `狼每咬 ${WOLF_DRAG.every} 口，叼起那隻怪甩出去撞別的怪`,
+        totalDesc: () => `狼每咬 ${WOLF_DRAG.every} 口，叼起那隻怪甩出去撞別的怪` },
+    wolfTend: { school: 'pack', name: '相依', max: 6, steps: WOLF_TEND.steps, desc: () => bl('wolfTend') ? `多回 ${pct(stepUp('wolfTend'))} 血` : `受傷的狼回來舔傷時也舔你，回 ${pct(WOLF_TEND.steps[0])} 血`,
+        totalDesc: () => `受傷的狼回來舔傷時也舔你，回 ${pct(blessVal('wolfTend'))} 血` },
+    wolfAmbush: { school: 'pack', name: '伏擊', max: 6, steps: WOLF_AMBUSH.steps, desc: () => bl('wolfAmbush') ? `多咬 ${stepUp('wolfAmbush')} 口` : `狼每${secText(WOLF_AMBUSH.every)}伏進草裡，從怪背後撲出連咬 ${WOLF_AMBUSH.steps[0]} 口`,
+        totalDesc: () => `狼每${secText(WOLF_AMBUSH.every)}伏進草裡，從怪背後撲出連咬 ${blessVal('wolfAmbush')} 口` },
+    wolfJaw: { school: 'pack', name: '碎甲', max: 6, steps: WOLF_JAW.steps, desc: () => bl('wolfJaw') ? `碎甲多${secText(stepUp('wolfJaw'))}` : `狼每咬 ${WOLF_JAW.every} 口咬碎怪的甲，${secText(WOLF_JAW.steps[0])}內牠挨打更痛`,
+        totalDesc: () => `狼每咬 ${WOLF_JAW.every} 口咬碎怪的甲，${secText(blessVal('wolfJaw'))}內牠挨打更痛` },
+    wolfSentinel: { school: 'pack', name: '守望', max: 6, steps: WOLF_SENTINEL.steps, desc: () => bl('wolfSentinel') ? `間隔少${secText(-stepUp('wolfSentinel'))}` : `你挨打時，最近的狼撲過來替你擋一下（每${secText(WOLF_SENTINEL.steps[0])}）`,
+        totalDesc: () => `你挨打時，最近的狼撲過來替你擋一下（每${secText(blessVal('wolfSentinel'))}）` },
+    wolfSeed: { school: 'pack', name: '銜種', max: 6, steps: WOLF_SEED.steps, desc: () => bl('wolfSeed') ? `多吐 ${stepUp('wolfSeed')} 顆` : `狼每咬 ${WOLF_SEED.every} 口，吐出 ${WOLF_SEED.steps[0]} 顆荊棘種子砸向身邊的怪`,
+        totalDesc: () => `狼每咬 ${WOLF_SEED.every} 口，吐出 ${blessVal('wolfSeed')} 顆荊棘種子砸向身邊的怪` },
     oakSwing: { school: 'grove', name: '掃枝', max: 6, per: OAK_SWING.perStep, desc: () => bl('oakSwing') ? '掃得更痛' : `橡樹每${secText(OAK_SWING.every)}掄起樹枝，掃開樹下一圈怪`,
         totalDesc: () => `橡樹每${secText(OAK_SWING.every)}掄起樹枝，掃開樹下一圈怪` },
     deadwood: { school: 'grove', name: '枯枝', max: 6, steps: DEADWOOD.steps, desc: () => bl('deadwood') ? `多掉 ${stepUp('deadwood')} 根` : '橡樹挨打時，掉下枯枝砸打它的怪',
@@ -494,6 +532,7 @@ CLASSES.druid = {
     onWaveStart: () => druidWaveStart(),
     onMonsterKill: (m) => { if (bl('greenMan') && m.rootedUntil > worldTime) greenManBurst(m); },
     onHeroHurt: (frac, source) => { if (bl('bearGuard')) bearGuard(source); },
+    blockHeroHit: (p, src) => bl('wolfSentinel') > 0 && wolfSentinel(p, src),
     onWaveEnd: () => {
         const d = druidState();
         d.evergreen = d.oakLostThisWave ? 0 : d.evergreen + 1;
@@ -524,7 +563,7 @@ CLASSES.druid = {
     drawHero: (ctx, p) => { drawBarkGuard(ctx, p); drawRootedHero(ctx, p); drawDruidHud(ctx, p); },
     drawWorld: (ctx) => drawDruidWorld(ctx),
     // 平鋪在地上的荊棘先畫，立著的巨石疊在上面
-    drawGround: (ctx) => { drawDruidGround(ctx); drawStonehenge(ctx); },
+    drawGround: (ctx) => { drawDruidGround(ctx); drawStonehenge(ctx); if (bl('wolfShade')) drawWolfShades(ctx); },
     // 戰場遺跡：戰鼓祭壇讓所有橡樹與野獸長大一階（加上原本的全軍狂暴）；靈泉旁的橡樹直接長到第 3 階（見 druidUpdate）
     // 德魯伊守在林地裡，遺跡冒在林地範圍內，不用丟下野獸跑去拿
     relicDist: [150, 240],
@@ -584,7 +623,7 @@ function newDruidState() {
     return { home: { pos: { x: 0, y: 0 } }, targetable: [], seedT: 0, bearT: 0, swipeT: 0, fest: -1, tauntT: 0, kingT: 0, hugged: [],
         patches: [], sickles: [], boostWave: -1, evergreen: 0, oakLostThisWave: false, planted: 0, oakSeq: 0, henge: null, greenLive: 0,
         hedgeT: 0, swarms: [], shrooms: [], seedN: 0, vines: [], vineN: 0, logs: [], fish: [], fishT: BEAR_SALMON.every, maulN: 0,
-        squirrels: [], beetles: [], windT: 0, saplingT: SAPLING.every, webT: 0, webs: [], webTick: 0, stillT: 0, heroOak: null,
+        squirrels: [], beetles: [], packN: 0, sentinelAt: -99, tideT: WOLF_TIDE.every, tide: null, windT: 0, saplingT: SAPLING.every, webT: 0, webs: [], webTick: 0, stillT: 0, heroOak: null,
         thunderT: 0, howlUntil: 0, walkT: 0, huntCd: 0, guardCd: 0, ursaN: 0, giantN: 0, sprouts: [], tumbleT: 0, tumbles: [] };
 }
 function druidState() { return gameState.druid || (gameState.druid = newDruidState()); }
@@ -734,6 +773,7 @@ function druidUpdate(dt) {
     updateHedge(dt, d);
     updateBearExtras(dt, d, p);
     updateGroveExtras(dt, d, p);
+    if (bl('wolfTide') && p.isAlive) updateWolfTide(dt, d, p);
     if (bl('thunderOak')) updateThunderOak(dt, d);
     if (bl('packHunt')) updatePackHunt(dt, d, p);
     if (d.sprouts.length) updateSprouts(dt, d);
@@ -1645,7 +1685,10 @@ function drawDruidWorld(ctx) {
     if (bl('wolfMark')) for (const m of gameState.monsters) if (m.isAlive && m.preyUntil > worldTime && inView(m.pos)) drawPreyMark(ctx, m);
     for (const s of gameState.summons) if (s.isAlive && inView(s.pos)) { if (s.sleepT > 0) drawSleepZ(ctx, s); if (s.charging) drawChargeLines(ctx, s); if (s instanceof Bear) drawBearExtras(ctx, s); }
     if (bl('pawMark')) for (const m of gameState.monsters) if (m.isAlive && m.pawMark > worldTime && inView(m.pos)) drawPawMark(ctx, m);
+    if (bl('wolfJaw')) for (const m of gameState.monsters) if (m.isAlive && m.exposedUntil > worldTime && inView(m.pos)) drawExposed(ctx, m);
     if (d.beetles.length) drawBeetles(ctx, d.beetles);
+    if (d.tide) drawWolfTide(ctx, d.tide);
+    if (bl('wolfAmbush')) for (const s of gameState.summons) if (s.isAlive && s.ambushT > 0 && inView(s.pos)) drawAmbushGrass(ctx, s);
     if (d.squirrels.length) drawSquirrels(ctx, d.squirrels);
     const mist = getIconImage('goldenSickle');
     for (const k of d.sickles) {
@@ -2810,6 +2853,7 @@ class Beast extends SummonUnit {
         }
         if (this.config.type === 'Bear') this.bearTimers(dt);
         if (this.config.type === 'Bear' && bl('bearCharge') && this.charge(dt)) return;
+        if (this.config.type === 'Wolf' && this.ambush(dt)) return;
         // 狼的本能：看到首領的預警、地上的毒池與詛咒地面就先跳出圈外，炸完再撲回去（同長槍兵）。動作看得到，不用寫在卡上（docs/balance.md 第七節第 11 條）。
         // 不躲的話最後兩波首領的範圍招一下炸光整群狼，補一隻死一隻，點滿專心狼群打最終首領時場上一隻狼都沒有
         if (this.config.type === 'Wolf' && this.lick(dt)) return;
@@ -2868,12 +2912,14 @@ class Beast extends SummonUnit {
         if (!this.licking) {
             if (this.currentHealth >= this.maxHealth * WOLF_LICK.leave) return false;
             this.licking = true;
+            this.tendPending = bl('wolfTend') > 0;
             introduceOnce('wolfLick', '舔傷', '受重傷的狼會退回你身邊舔傷口，好了再撲回去', SCHOOLS.pack.color, 'pack');
         }
         this.currentHealth = Math.min(this.maxHealth, this.currentHealth + this.maxHealth * WOLF_LICK.regen * dt);
         if (this.currentHealth >= this.maxHealth * WOLF_LICK.back) { this.licking = false; return false; }
         this.target = null; this.tickFlash(dt);
         const home = this.playerTransform.pos, dx = home.x - this.pos.x, dy = home.y - this.pos.y, d = Math.hypot(dx, dy) || 1;
+        if (this.tendPending && d <= WOLF_LICK.near * 1.5) wolfTend(this);
         if (d > WOLF_LICK.near) {
             const step = Math.min(d - WOLF_LICK.near, this.moveSpeed * dt);
             this.pos.x += dx / d * step; this.pos.y += dy / d * step;
@@ -2960,6 +3006,7 @@ class Beast extends SummonUnit {
             }
             // 撲倒：每咬幾口撲倒一次
             if (bl('wolfTrip') && t.isAlive && this.bites % wolfTripBites() === 0) t.stun(WOLF_TRIP.time);
+            this.packBiteExtras(t, dmg);
             // 狼王咬誰，身邊的狼都跟著咬
             if (this.king) summonGrid.forEachInRadius(this.pos, RES_KING_RADIUS, s => { if (s !== this && s.isAlive && s instanceof Wolf && !s.king && s.target !== t && t.isAlive) s.target = t; });
         }
@@ -3005,6 +3052,12 @@ class Beast extends SummonUnit {
     takeDamage(amount, src) {
         if (!this.isAlive) return;
         if (this.mudUntil > worldTime) amount *= BEAR_MUD.taken;
+        if (src && src.isAlive && this.config.type === 'Wolf' && bl('wolfRetort') && !(this.retortAt > worldTime - WOLF_RETORT.cd)) {
+            this.retortAt = worldTime;
+            const bite = this.attack * groveMult(this.pos) * retortPer();
+            src.takeDamage(bite);
+            if (inView(src.pos)) gameState.visualEffects.push(new MaulEffect(src, WOLF_JAW_FX));
+        }
         if (src && src.isAlive && this.config.type === 'Bear' && bl('bearThorns')) thornsBack(this, src, amount);
         if (this.sleepT > 0) { super.takeDamage(amount * BEAR_SLEEP.taken); return; }
         super.takeDamage(amount);
@@ -3039,7 +3092,48 @@ class Beast extends SummonUnit {
     }
 }
 class Wolf extends Beast {
-    constructor(x, y, level, p) { super(x, y, CONFIG.wolf, level, p); }
+    constructor(x, y, level, p) { super(x, y, CONFIG.wolf, level, p); this.ambushCd = WOLF_AMBUSH.every * Math.random(); this.ambushT = 0; }
+    // 伏擊：伏進草裡一下（不動不打），再從目標背後撲出來連咬；回傳這一格是不是伏著
+    ambush(dt) {
+        if (!bl('wolfAmbush')) return false;
+        if (this.ambushT > 0) {
+            this.ambushT -= dt;
+            this.tickFlash(dt);
+            if (this.ambushT > 0) return true;
+            // 伏著的時候原本那隻被別人打死了，就撲身邊最近的
+            const t = this.ambushPrey && this.ambushPrey.isAlive ? this.ambushPrey : monsterGrid.nearest(this.pos, WOLF_AMBUSH.reach);
+            if (!t) return false;
+            const p = gameState.player, dir = normalizeVector({ x: t.pos.x - p.pos.x, y: t.pos.y - p.pos.y }), from = { x: this.pos.x, y: this.pos.y }, gap = t.radius + this.radius + WOLF_AMBUSH.behind;
+            this.pos.x = t.pos.x + dir.x * gap; this.pos.y = t.pos.y + dir.y * gap;
+            this.facingDirection = t.pos.x < this.pos.x ? -1 : 1;
+            this.target = t;
+            if (inView(from) || inView(this.pos)) { gameState.visualEffects.push(new LeapEffect(this, from, this.pos)); spawnParticles(this.pos.x, this.pos.y, '#AED581', 8, 70, 0.4, 2.5); }
+            const dmg = this.attack * groveMult(this.pos), n = blessVal('wolfAmbush');
+            for (let i = 0; i < n; i++) afterDelay(i * WOLF_AMBUSH.gap, () => { if (this.isAlive && t.isAlive) { t.takeDamage(dmg); if (inView(t.pos)) gameState.visualEffects.push(new MaulEffect(t, WOLF_JAW_FX)); } });
+            return false;
+        }
+        if ((this.ambushCd -= dt) > 0 || this.licking || !this.target || !this.target.isAlive) return false;
+        this.ambushCd = WOLF_AMBUSH.every;
+        this.ambushT = WOLF_AMBUSH.hide;
+        this.ambushPrey = this.target;
+        if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y + 6, '#7CB342', 6, 50, 0.4, 2.5);
+        return true;
+    }
+    // 這一口咬完之後：拖行、碎甲、銜種、影狼（三張「每咬幾口」都是全部的狼一起數）
+    packBiteExtras(t, dmg) {
+        const d = druidState(), n = ++d.packN;
+        if (bl('wolfJaw') && n % WOLF_JAW.every === 0 && t.isAlive) {
+            exposeMonster(t, WOLF_JAW.mult, blessVal('wolfJaw'));
+            if (inView(t.pos)) gameState.visualEffects.push(new ArmorCrackEffect(t));
+        }
+        if (bl('wolfSeed') && n % WOLF_SEED.every === 0) wolfSpitSeeds(this);
+        if (bl('wolfDrag') && n % WOLF_DRAG.every === 0 && t.isAlive) wolfDrag(this, t, dmg);
+        if (bl('wolfShade') && t.isAlive) afterDelay(WOLF_SHADE.delay, () => {
+            if (!t.isAlive || !this.isAlive) return;
+            t.takeDamage(dmg * WOLF_SHADE.mult);
+            if (inView(t.pos)) gameState.visualEffects.push(new MaulEffect(t, SHADE_JAW_FX));
+        });
+    }
     // 連撲：從剛咬死的那隻撲到最近的另一隻身邊（落在牠靠這邊的那一側），回傳有沒有撲到
     chainLeap(dead) {
         let best = null, bd = WOLF_CHAIN.reach * WOLF_CHAIN.reach;
@@ -3131,6 +3225,208 @@ class Bear extends Beast {
 }
 
 
+// ---------- 狼群補的卡（規則在 WOLF_RETORT 那一段） ----------
+function wolfTend(w) {
+    w.tendPending = false;
+    const p = gameState.player;
+    if (!p.isAlive) return;
+    const heal = Math.round(p.maxHealth * blessVal('wolfTend'));
+    p.heal(heal);
+    spawnFloatText(p.pos.x, p.pos.y - 30, `+${formatNumberK(heal)}`, '#C5E1A5', 12, 0.8, 'wolfTend');
+    if (inView(p.pos)) gameState.visualEffects.push(new TendEffect(w, p));
+}
+function wolfSentinel(p, src) {
+    const d = druidState();
+    if (worldTime - d.sentinelAt < blessVal('wolfSentinel')) return false;
+    let best = null, bd = WOLF_SENTINEL.reach * WOLF_SENTINEL.reach;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Wolf) || s.ambushT > 0) continue;
+        const dd = distanceSq(s.pos, p.pos);
+        if (dd < bd) { bd = dd; best = s; }
+    }
+    if (!best) return false;
+    d.sentinelAt = worldTime;
+    const from = { x: best.pos.x, y: best.pos.y }, dir = src ? normalizeVector({ x: src.pos.x - p.pos.x, y: src.pos.y - p.pos.y }) : { x: best.facingDirection, y: 0 }, gap = p.radius + best.radius;
+    best.pos.x = p.pos.x + dir.x * gap; best.pos.y = p.pos.y + dir.y * gap;
+    best.facingDirection = dir.x < 0 ? -1 : 1;
+    if (src && src.isAlive) best.target = src;
+    gameState.visualEffects.push(new LeapEffect(best, from, best.pos));
+    gameState.visualEffects.push(new SentinelBlockEffect(best.pos));
+    Sfx.play('hit');
+    return true;
+}
+function wolfSpitSeeds(w) {
+    const n = blessVal('wolfSeed'), list = [];
+    monsterGrid.forEachInRadius(w.pos, WOLF_SEED.reach, m => { if (m.isAlive && !m.stealthed) list.push(m); });
+    if (!list.length) return;
+    const from = { x: w.pos.x, y: w.pos.y - w.imageHeight * 0.2 };
+    for (let i = 0; i < n; i++) {
+        const m = list[Math.floor(Math.random() * list.length)];
+        gameState.visualEffects.push(new SeedEffect(from, { x: m.pos.x, y: m.pos.y }, seedDamage(), seedRadius(), bl('seedBounce'), true));
+    }
+}
+function wolfDrag(w, t, dmg) {
+    const p = gameState.player, D = WOLF_DRAG, hit = dmg * dragPer();
+    t.takeDamage(hit);
+    if (!t.isAlive) return;
+    const boss = t instanceof BossMonster;
+    if (!boss) { const dir = normalizeVector({ x: t.pos.x - p.pos.x, y: t.pos.y - p.pos.y }); t.knockVel = { x: dir.x * D.knock, y: dir.y * D.knock }; }
+    if (inView(t.pos)) gameState.visualEffects.push(new DragEffect(t));
+    afterDelay(D.time, () => {
+        const at = { x: t.pos.x, y: t.pos.y };
+        monsterGrid.forEachTouching(at, D.r, m => { if (m !== t && m.isAlive && distanceSq(m.pos, at) <= (D.r + m.radius) ** 2) m.takeDamage(hit); });
+        if (inView(at)) { addWorldFx({ kind: 'ring', x: at.x, y: at.y + 4, r0: 6, r1: D.r, life: 0.3, color: '#B0BEC5', width: 4 }); spawnParticles(at.x, at.y, '#BCAAA4', 8, 80, 0.35, 2.5); }
+    });
+}
+function updateWolfTide(dt, d, p) {
+    const T = WOLF_TIDE;
+    if (!d.tide && (d.tideT -= dt) <= 0) {
+        if (!monsterGrid.nearest(p.pos, T.span * 0.6)) { d.tideT = 1; return; }
+        d.tideT = T.every;
+        let atk = 0;
+        for (const s of gameState.summons) if (s.isAlive && s instanceof Wolf) atk = Math.max(atk, s.attack);
+        atk = atk || CONFIG.wolf.baseAttack;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        d.tide = { dir, x0: p.pos.x - dir * T.span, y0: p.pos.y, t: 0, dmg: atk * T.mult, hit: new Set(),
+            wolves: Array.from({ length: T.count }, (_, i) => ({ dy: (i / (T.count - 1) - 0.5) * T.band + randomInRange(-10, 10), dx: randomInRange(-60, 0), bob: Math.random() * 6 })) };
+        spawnFloatText(p.pos.x, p.pos.y - 46, '狼潮', '#ECEFF1', 16, 1.0, 'wolfTide');
+        Sfx.play('boss');
+    }
+    const tide = d.tide;
+    if (!tide) return;
+    tide.t += dt;
+    const lead = tide.t * T.speed;
+    for (const w of tide.wolves) {
+        w.x = tide.x0 + tide.dir * (lead + w.dx); w.y = tide.y0 + w.dy;
+        monsterGrid.forEachTouching(w, T.r, m => {
+            if (!m.isAlive || tide.hit.has(m) || distanceSq(m.pos, w) > (T.r + m.radius) ** 2) return;
+            tide.hit.add(m);
+            m.takeDamage(tide.dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, '#ECEFF1', 4, 70, 0.3, 2);
+        });
+        if (inView(w) && Math.random() < 0.2) spawnParticles(w.x - tide.dir * 10, w.y + 8, '#BCAAA4', 1, 30, 0.4, 3);
+    }
+    if (lead > T.span * 2 + 60) d.tide = null;
+}
+// 狼咬的嘴（灰色）、影狼的嘴（深灰藍、半透明）：跟熊嘴同一個畫法換顏色
+const WOLF_JAW_FX = { jaw: '#78909C', alpha: 1 };
+const SHADE_JAW_FX = { jaw: '#37474F', alpha: 0.65 };
+// 相依：狼舔你一下，從狼到你一道淡綠的弧、你身上冒幾片嫩葉
+class TendEffect extends TimedEffect {
+    constructor(w, p) { super(p.pos, 0.5); this.w = w; this.p = p; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, a = this.w.pos, b = this.p.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#C5E1A5'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y - 6); ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 26, b.x, b.y - 10); ctx.stroke();
+        ctx.setLineDash([]);
+        for (let i = 0; i < 3; i++) {
+            const ang = i * 2.1 + k * 3, x = b.x + Math.cos(ang) * 14, y = b.y - 10 - k * 22 + Math.sin(ang) * 5;
+            ctx.fillStyle = '#AED581'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.ellipse(x, y, 4.5, 2.4, ang, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 守望：狼擋下那一下，狼身前一面銀白的半月擋光、幾道往外的亮線
+class SentinelBlockEffect extends TimedEffect {
+    constructor(at) { super({ x: at.x, y: at.y }, 0.35); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, R = 16 + 10 * k;
+        ctx.save();
+        ctx.globalAlpha = 1 - k; ctx.lineCap = 'round';
+        for (const [c, w] of [[SHAPE_OUTLINE, 6], ['#ECEFF1', 3]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y - 6, R, -Math.PI * 0.85, -Math.PI * 0.15); ctx.stroke(); }
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2;
+        for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.2 + i * 0.15); ctx.beginPath(); ctx.moveTo(this.pos.x + Math.cos(a) * (R + 3), this.pos.y - 6 + Math.sin(a) * (R + 3)); ctx.lineTo(this.pos.x + Math.cos(a) * (R + 10), this.pos.y - 6 + Math.sin(a) * (R + 10)); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 碎甲：怪身上幾道銀白的裂紋往外裂開，掉下兩三片碎甲
+class ArmorCrackEffect extends TimedEffect {
+    constructor(m) { super(m.pos, 0.45); this.m = m; this.seed = Math.random() * 6; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, m = this.m, x = m.pos.x, y = m.pos.y - m.imageHeight * 0.2, s = Math.max(12, Math.min(22, m.radius * 1.4)), grow = Math.min(1, k * 4);
+        ctx.save();
+        ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const [c, w] of [[SHAPE_OUTLINE, 4], ['#ECEFF1', 2]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+            for (let i = 0; i < 4; i++) { const a = this.seed + i * 1.6; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * s * 0.5 * grow, y + Math.sin(a) * s * 0.5 * grow); ctx.lineTo(x + Math.cos(a + 0.4) * s * grow, y + Math.sin(a + 0.4) * s * grow); }
+            ctx.stroke();
+        }
+        ctx.fillStyle = '#B0BEC5'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1;
+        for (let i = 0; i < 3; i++) { const px = x + (i - 1) * s * 0.6, py = y + s * 0.4 + k * 18; ctx.beginPath(); ctx.moveTo(px - 3, py); ctx.lineTo(px, py - 3); ctx.lineTo(px + 3, py + 1); ctx.lineTo(px, py + 3); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+        ctx.restore();
+    }
+}
+// 碎甲中的怪：身上一直留著兩道銀白裂紋，看得出「這隻現在挨打更痛」（同時會有很多隻，畫成貼圖）
+const crackMark = spriteOnce(20 * 3, 20 * 3, g => {
+    g.scale(3, 3); g.translate(10, 10);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [c, w] of [[SHAPE_OUTLINE, 3.4], ['#ECEFF1', 1.6]]) {
+        g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+        g.moveTo(-6, -6); g.lineTo(-1.5, -0.5); g.lineTo(-4, 6); g.moveTo(-1.5, -0.5); g.lineTo(-7, 1.5);
+        g.moveTo(6, -7); g.lineTo(1.5, -1); g.lineTo(6.5, 4.5); g.moveTo(1.5, -1); g.lineTo(3, -7.5);
+        g.stroke();
+    }
+});
+function drawExposed(ctx, m) {
+    const s = Math.max(12, Math.min(22, m.radius * 1.4)), left = m.exposedUntil - worldTime;
+    ctx.globalAlpha = left < 0.5 ? left * 2 : 1;
+    ctx.drawImage(crackMark(), m.pos.x - s / 2, m.pos.y - m.imageHeight * 0.2 - s / 2, s, s);
+    ctx.globalAlpha = 1;
+}
+// 拖行：被甩出去的怪後面拖一道灰白的塵土線
+class DragEffect extends TimedEffect {
+    constructor(m) { super(m.pos, WOLF_DRAG.time); this.m = m; this.trail = []; }
+    update(dt) { super.update(dt); this.trail.push({ x: this.m.pos.x, y: this.m.pos.y }); }
+    draw(ctx) {
+        if (this.trail.length < 2) return;
+        const k = 1 - this.life / this.duration;
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const [c, w, al] of [['#8D6E63', 10, 0.35], ['#D7CCC8', 4, 0.8]]) {
+            ctx.globalAlpha = al * (1 - k * 0.6); ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath(); this.trail.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](q.x, q.y + 6)); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 伏擊：狼伏下去的地方冒出一叢搖晃的長草把牠蓋住
+const grassTuft = spriteOnce(40 * 3, 26 * 3, g => {
+    g.scale(3, 3); g.translate(20, 24);
+    g.lineJoin = 'round';
+    for (const [x, h, a, c] of [[-14, 14, -0.4, '#558B2F'], [-9, 20, -0.2, '#689F38'], [-3, 23, -0.05, '#7CB342'], [3, 22, 0.08, '#689F38'], [9, 19, 0.25, '#7CB342'], [14, 13, 0.45, '#558B2F'], [-6, 16, 0.15, '#8BC34A'], [6, 15, -0.15, '#8BC34A']]) {
+        g.fillStyle = c; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x - 2.4, 0); g.quadraticCurveTo(x + Math.sin(a) * h * 0.5 - 1, -h * 0.6, x + Math.sin(a) * h, -h); g.quadraticCurveTo(x + Math.sin(a) * h * 0.5 + 1, -h * 0.5, x + 2.4, 0); g.closePath(); g.fill(); g.stroke();
+    }
+});
+function drawAmbushGrass(ctx, w) {
+    const sway = Math.sin(worldTime * 18 + w.uid) * 2;
+    ctx.drawImage(grassTuft(), w.pos.x - 22 + sway, w.pos.y - 14, 44, 29);
+}
+// 影狼：每隻狼身後一隻深灰藍、半透明的影子狼，跟著狼的面向
+function drawWolfShades(ctx) {
+    ctx.globalAlpha = WOLF_SHADE.alpha;
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof Wolf) || !s.image || s.ambushT > 0 || !inView(s.pos)) continue;
+        const k = s.drawScale || 1, w = s.imageWidth * k, h = s.imageHeight * k, flip = s.facingDirection < 0, x = s.pos.x - s.facingDirection * WOLF_SHADE.back;
+        ctx.drawImage(getSprite(s.image, s.imageWidth, s.imageHeight, WOLF_SHADE.tint, 0.85, flip), x - w / 2, s.pos.y - 4 - h / 2, w, h);
+    }
+    ctx.globalAlpha = 1;
+}
+// 狼潮：一群灰白的野狼（狼的圖、淡銀色）排成一條帶子從畫面一側奔到另一側，一上一下地跑
+function drawWolfTide(ctx, tide) {
+    const img = images.druid_wolf;
+    if (!img) return;
+    const w = CONFIG.wolf.radius * CONFIG.wolf.imgScaleMultiplier, h = w * img.naturalHeight / img.naturalWidth, spr = getSprite(img, w, h, '#ECEFF1', 0.45, tide.dir < 0);
+    for (const q of tide.wolves) {
+        if (!inView(q)) continue;
+        const bob = Math.abs(Math.sin(tide.t * 14 + q.bob)) * 5;
+        ctx.globalAlpha = 0.35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(q.x, q.y + h * 0.4, w * 0.35, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.drawImage(spr, q.x - w / 2, q.y - h / 2 - bob, w, h);
+    }
+}
 // ---------- 聖林補的卡（規則在 OAK_SWING 那一段） ----------
 function oakTop(o) { return { x: o.pos.x, y: o.pos.y - o.imageHeight * (o.drawScale || 1) * LEAF_FX.launch }; }
 function nearestOak(pos) {
@@ -3636,17 +3932,18 @@ function drawFish(ctx, list) {
         ctx.setTransform(base);
     }
 }
+const BEAR_JAW_FX = { jaw: '#5D4037', alpha: 1 };
 // 咬住：一張熊嘴（深褐的上下顎、一排白牙、兩顆大犬齒）在怪身上咬合
 class MaulEffect extends TimedEffect {
-    constructor(t) { super({ x: t.pos.x, y: t.pos.y - t.imageHeight * 0.2 }, 0.24); this.s = Math.max(14, Math.min(24, t.radius * 1.6)); }
+    constructor(t, look = BEAR_JAW_FX) { super({ x: t.pos.x, y: t.pos.y - t.imageHeight * 0.2 }, 0.24); this.s = Math.max(14, Math.min(24, t.radius * 1.6)); this.look = look; }
     draw(ctx) {
         const k = 1 - this.life / this.duration, close = k < 0.45 ? k / 0.45 : 1, open = (1 - close) * this.s * 0.55, s = this.s, x = this.pos.x, y = this.pos.y;
         ctx.save();
-        ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        ctx.globalAlpha = (k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3) * this.look.alpha;
         ctx.lineJoin = 'round'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.6;
         for (const dir of [-1, 1]) {
             const jy = y + dir * (open + 2);
-            ctx.fillStyle = '#5D4037';
+            ctx.fillStyle = this.look.jaw;
             ctx.beginPath(); ctx.moveTo(x - s, jy); ctx.quadraticCurveTo(x, jy + dir * s * 0.75, x + s, jy); ctx.lineTo(x + s * 0.85, jy + dir * 3); ctx.quadraticCurveTo(x, jy + dir * s * 0.55, x - s * 0.85, jy + dir * 3); ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#FFF8E1';
             for (let i = 0; i < 5; i++) {
