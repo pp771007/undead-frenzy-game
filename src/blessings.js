@@ -59,7 +59,10 @@ export const LINGER_AURA = { time: 2, tick: 1 };
 export function lingerAuraTime() { return LINGER_AURA.time + Math.max(0, bl('lingerAura') - 1) * BLESSINGS.lingerAura.per; }
 // 怨嚎（怨靈）：每幾秒尖嘯一次（第一層），之後每層少幾秒；光環裡每隻怪扣 base ＋ 身上每層霜 perFrost。
 // 跟寒冥光環搭：霜疊滿（16 層）一聲 180，打首領時罩住牠的幾隻怨靈輪流叫。shard 是每幾層霜噴一片冰屑
-// base 壓低：傷害要靠專心疊出來的霜（base 20 時沒拿寒冥光環的亂選也吃得到，亂選亡靈法師 3/12 → 8/12）
+// base 壓低：傷害要靠專心疊出來的霜（base 20 時沒拿寒冥光環的亂選也吃得到，亂選亡靈法師 3/12 → 8/12）。
+// 怨靈打最終首領一半靠它，而它是三張卡相乘：叫多快（怨嚎）× 霜多厚（寒冥光環）× 幾隻怨靈圍著（召喚卡）。
+// 一派 14 種卡時三張都只拿到補卡前一半的級數，乘起來只剩約八分之一（最終首領 80～95 秒，補卡前 12～38 秒），
+// 所以三張每一級都給得比補卡前多：怨嚎前兩級縮得多（steps）、寒冥光環每級 8 層、怨靈召喚卡每張 2 隻
 export const WRAITH_WAIL = { every: 4, base: 5, perFrost: 10, shard: 3, shardColor: '#B2EBF2' };
 export function wraithWailEvery() { return WRAITH_WAIL.every - blessVal('wraithWail'); }
 // 怨靈附身：附身幾秒、怨靈爆炸範圍的幾倍內找怪
@@ -353,7 +356,7 @@ export const BLESSINGS = {
     // 怨域：光環範圍也是怨靈爆炸、冥鏈、怨嚎的範圍（見 Wraith 的 slowRadius）。換掉「輪迴」（陣亡時機率重生）：怨靈本來就會照補兵間隔補回來
     wraithReach: { school: 'wraith', name: '怨域', max: 6, per: 0.12, desc: b => `怨靈光環範圍 +${pct(b.per)}` },
     // 寒冥光環：怪在光環裡待越久扣越多（小怪走不到主角面前、首領要留在光環裡打）；怨域放大光環、殘魂多留光環、怨嚎把怪推回去重走，都讓霜疊得更滿
-    frostAura: { school: 'wraith', name: '寒冥光環', max: 6, per: 4, desc: b => bl('frostAura') ? `霜多疊 ${b.per} 層` : `怨靈光環裡的怪越待越結霜，最多 ${b.per} 層，每層多扣 ${FROST.per} 血`,
+    frostAura: { school: 'wraith', name: '寒冥光環', max: 6, per: 8, desc: b => bl('frostAura') ? `霜多疊 ${b.per} 層` : `怨靈光環裡的怪越待越結霜，最多 ${b.per} 層，每層多扣 ${FROST.per} 血`,
         totalDesc: () => `光環裡的怪最多結 ${frostCap()} 層霜，每層多扣 ${FROST.per} 血` },
     // 索魂：換掉「冥界加持」（光環裡的骷髏、眼魔更痛：要兵剛好站進光環，玩家管不了，docs/balance.md 第七節）
     soulSeek: { school: 'wraith', name: '索魂', max: 6, per: 1, desc: b => bl('soulSeek') ? `多放 ${b.per} 縷魂` : '怨靈的光環每跳一次，放出一縷魂飛去撞最近的怪',
@@ -363,7 +366,7 @@ export const BLESSINGS = {
     // 第 2～4 張每張快 0.75 秒（4 張叫到每 1.75 秒），第 5 張只快 0.35 秒（每 1.4 秒）：照 0.75 加的話第 5 張是每秒一聲。
     // steps 是「比 every 快幾秒」，第一張是學會（0）
     // 每層快多少取半秒的倍數，卡面才寫得成「快半秒」（原本 0.75、0.35，滿級 1.4 秒一次 → 1.5 秒一次）
-    wraithWail: { school: 'wraith', name: '怨嚎', max: 5, per: 0.5, steps: [0, 0.5, 1.5, 2, 2.5], desc: () => bl('wraithWail') ? `尖嘯快${secText(stepUp('wraithWail'))}` : `怨靈每${secText(WRAITH_WAIL.every)}尖嘯一次，光環裡的怪霜越厚傷越重`,
+    wraithWail: { school: 'wraith', name: '怨嚎', max: 5, per: 0.5, steps: [0, 1.5, 2, 2.5, 3], desc: () => bl('wraithWail') ? `尖嘯快${secText(stepUp('wraithWail'))}` : `怨靈每${secText(WRAITH_WAIL.every)}尖嘯一次，光環裡的怪霜越厚傷越重`,
         totalDesc: () => `怨靈每${secText(wraithWailEvery())}尖嘯一次` },
     // 冥火：光環從「讓怪變慢、扣血」多了「死在裡面就炸」—— 一隻倒下炸到旁邊的，旁邊的倒下再炸，怪海裡一路連下去
     wraithPyre: { school: 'wraith', name: '冥火', max: 6, per: WRAITH_PYRE.radiusPer, desc: () => bl('wraithPyre') ? '冥火再大一圈' : '光環裡的怪倒下時炸開冥火',
