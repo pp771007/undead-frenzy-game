@@ -1405,7 +1405,6 @@ function bladeCut(p, r) {
         m.whirlSeen = worldTime;
         const extra = fresh && bl('bladeBreach') ? blessVal('bladeBreach') : 0;
         m.takeDamage(base * (1 + extra) * (1 + per * (m.scar || 0)) * hitMult(m));
-        if (extra)
         if (extra && inView(m.pos)) gameState.visualEffects.push(new BreachEffect(m, extra));
         if (hits <= BLADE_CUT_FX && inView(m.pos)) r.cuts.push({ m, a: Math.random() * Math.PI, life: BLADE_CUT_LIFE });
         if (!m.isAlive) { bladeKill(); whirlKilled(m, p, r, cap); return; }
