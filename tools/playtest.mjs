@@ -528,7 +528,7 @@ await page.evaluate(() => {
                                 // 背後追來的怪直接打到戰士（計數：挨的打全在走動時、站著時 0；迎到 90 才站定的話八成多的時間在走）
                                 // 最終首領站在 200 多外一直叫怪：240 內永遠有東西，龜甲陣整場站在原地，首領只挨得到遠程的那幾下（h11 盾牆輸的 3 局首領剩 39～97% 血，
                                 // BOSSBY 時間線首領前 40～70 秒離主角 200～300）。真人會把陣推到首領面前再站定 —— 最近的目標是首領（meleeTarget 已經偏向首領）時推到 BOT_WALL_BOSS
-                                const wallHold = warMain === 'shieldwall' ? (nm instanceof LichBoss ? BOT_WALL_BOSS : (gameState.rareTiers.shieldwall || 0) >= 1 ? BOT_WALL_TURTLE : BOT_WALL_HOLD) : BOT_SPEAR_HOLD;
+                                const wallHold = warMain === 'shieldwall' ? (nm instanceof LichBoss ? BOT_WALL_BOSS : bl('testudo') ? BOT_WALL_TURTLE : BOT_WALL_HOLD) : BOT_SPEAR_HOLD;
                                 if (nd > wallHold) { hx = ux; hy = uy; } else hold = true;
                             }
                         }
@@ -967,7 +967,7 @@ const out = await page.evaluate(() => ({
     killedBy: gameState.killedBy && gameState.killedBy.config && gameState.killedBy.config.type,
     // 倒在首領波時：那隻首領打了幾秒、剩幾成血（打完的波在每波那行的 bt、bhp）
     bossEnd: window.__bot.cur && window.__bot.cur.bossT ? { wave: window.__bot.cur.wave, bt: +window.__bot.cur.bossT.toFixed(1), bhp: +window.__bot.cur.bossHp.toFixed(2), barmor: +(window.__bot.cur.bossArmor || 0).toFixed(2) } : null,
-    levels: window.__bot.levels || [], souls: window.__bot.src, rareTiers: gameState.rareTiers, blessings: gameState.blessings, bossDecks: window.__bot.bossDecks || {}, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
+    levels: window.__bot.levels || [], souls: window.__bot.src, blessings: gameState.blessings, bossDecks: window.__bot.bossDecks || {}, relics: stats().relics /* 生涯統計；每局開一個全新的瀏覽器，等於這一局 */,
     // 每一派這局拿了幾張普通卡（招式卡、稀有、傳說不算）：docs/core-design.md 第 17 條「一派的卡一局拿不滿」看專心那派拿了幾張
     fill: Object.entries(gameState.blessings).reduce((o, [id, n]) => { const B = BLESSINGS[id]; if (B && !B.skill && blessingTier(id) === 'common') o[B.school] = (o[B.school] || 0) + n; return o; }, {}), slots: SCHOOL_SLOTS,
     achv: Object.keys(meta.achv), maxArmy: window.__bot.maxArmy, kills: meta.stats.kills,
@@ -1016,7 +1016,7 @@ console.log('RELICS', JSON.stringify(out.relics), 'blessings', Object.values(out
 console.log('ACHV', out.achv.length, out.achv.join(' '), 'maxArmy', out.maxArmy);
 // 每種怪一局打倒幾隻：圖鑑成就的門檻照這個定
 console.log('KILLS', JSON.stringify(out.kills));
-console.log('RARE_TIERS', JSON.stringify(out.rareTiers), JSON.stringify(out.blessings));
+console.log('BLESSINGS', JSON.stringify(out.blessings));
 for (const [w, d] of Object.entries(out.bossDecks)) console.log(`DECK w${w}`, JSON.stringify(d));
 console.log(`FILL slots=${out.slots}`, JSON.stringify(out.fill));
 console.log('wave\tdur\tminHp\tdmg\tpeakMon\tsummons\tlost\tevent');
