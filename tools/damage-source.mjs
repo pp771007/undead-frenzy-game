@@ -1,6 +1,6 @@
 // 怪海傷害來源：局外點滿、專心走一派跑幾局，印每一大波清怪火力（每秒對小怪打出多少血）和這些血是哪一段程式打的。
 // 換卡之前先跑這個：看這一派的火力從哪來、哪張卡沒有貢獻，再決定換哪張、換成什麼（.claude/hooks/blessing-guard.mjs 會檢查跑過沒有）。
-// 用法（開發伺服器要開著）：node tools/damage-source.mjs <職業> <流派> [局數，預設 3]
+// 用法（開發伺服器要開著）：node tools/damage-source.mjs <職業> <流派> [局數，預設 3]；流派寫 random 就是亂選卡（量「不用搭就很強」的火力從哪來）
 //   環境變數 SEEDOFF：第 i 局的種子 = (i + SEEDOFF) × 7919，跟 tools/bal.sh 同一套；PORT 預設 8765
 // 每局紀錄寫在 .scratch/damage/<職業>_<流派>_<i>.log；來源的「檔名:行號」換成那一行所在的函式名
 import { spawn } from 'node:child_process';
@@ -25,7 +25,7 @@ mkdirSync(OUT, { recursive: true });
 function runOne(i) {
     const log = join(OUT, `${CLS}_${SCHOOL}_${i}.log`);
     const fd = openSync(log, 'w');
-    const env = { ...process.env, SEED: String((i + SEEDOFF) * SEED_STEP), META: 'max', PICK: 'smart', FOCUS: SCHOOL, PROBE: join(ROOT, 'tools', 'probes', 'damage-source.js') };
+    const env = { ...process.env, SEED: String((i + SEEDOFF) * SEED_STEP), META: 'max', ...(SCHOOL === 'random' ? { PICK: 'random' } : { PICK: 'smart', FOCUS: SCHOOL }), PROBE: join(ROOT, 'tools', 'probes', 'damage-source.js') };
     return new Promise(res => {
         const p = spawn(process.execPath, [join(ROOT, 'tools', 'playtest.mjs'), URL, 'human', `dmg#${i}`, CLS], { env, stdio: ['ignore', fd, fd] });
         p.on('close', () => { closeSync(fd); res(log); });
