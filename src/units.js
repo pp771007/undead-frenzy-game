@@ -175,7 +175,7 @@ export class Player extends GameObject {
         // 單一下傷害封頂：滿血不會被一下秒掉（後期精英腐屍一爆就超過法師血量），死亡要來自看得到的壓力
         const cls = classDef();
         if (cls.blockHeroHit && cls.blockHeroHit(this, source)) return;
-        if (cls.heroDamageTakenMult) amount *= cls.heroDamageTakenMult();
+        if (cls.heroDamageTakenMult) amount *= cls.heroDamageTakenMult(source);
         if (gameState.wardTimer > 0) amount *= ALTAR_EFFECTS.ward.mult;
         this.loseHealth(amount, source, true);
     }
