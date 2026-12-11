@@ -1408,7 +1408,7 @@ function bladeCut(p, r) {
         if (extra)
         if (extra && inView(m.pos)) gameState.visualEffects.push(new BreachEffect(m, extra));
         if (hits <= BLADE_CUT_FX && inView(m.pos)) r.cuts.push({ m, a: Math.random() * Math.PI, life: BLADE_CUT_LIFE });
-        if (!m.isAlive) { bladeKill(p); whirlKilled(m, p, r, cap); return; }
+        if (!m.isAlive) { bladeKill(); whirlKilled(m, p, r, cap); return; }
         if (bl('venomWhirl')) addPoison(m, 1);
         if (!m.scarListed) { m.scarListed = true; m.scar = 0; r.scarred.push(m); }
         m.scarFade = BLADE.fade;
@@ -1658,10 +1658,12 @@ function drawBladeExtras(ctx, p, r) {
         ctx.restore();
     }
 }
-// 飲刃：割倒一隻回一點血，一縷綠光飄回身上（回血用綠，我方不用紅）
+// 飲刃：割倒一隻回一點血，一縷綠光飄回身上（回血用綠，我方不用紅）。
+// 回的是主角：旋風脫手時割怪的那一圈是 whirlHost（只有位置和大小的替身），不能拿它回血
 const DRINK_COLOR = '#A5D6A7';
-function bladeKill(p) {
+function bladeKill() {
     if (!bl('bladeDrink')) return;
+    const p = gameState.player;
     p.heal(p.maxHealth * blessVal('bladeDrink'));
     if (inView(p.pos)) spawnParticles(p.pos.x, p.pos.y - 6, DRINK_COLOR, 2, 40, 0.35, 2);
 }
