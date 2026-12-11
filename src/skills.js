@@ -10,7 +10,7 @@ import { ensureMusicPlaying } from './app.js';
 import { flashUltChip, updateUI } from './hud.js';
 import { SHAPE_SPRITES, drawShaped } from './projectiles.js';
 import { detonateBonePiles } from './corpse.js';
-import { wailingNova } from './necro-skills.js';
+import { novaExtras, wailingNova } from './necro-skills.js';
 import { classDef } from './classes.js';
 import { NOVA_CHAIN_PER_KILL, EYE_RAY_HALF_WIDTH, EYE_RAY_LENGTH, SOUL_SHOCK_RADIUS, WAILING_NOVA_SHARE, bl, hasUlt } from './blessings.js';
 import { getNovaCooldown, getNovaDamage, novaRadius, stats } from './meta.js';
@@ -354,6 +354,7 @@ function novaBlast() {
     Sfx.play('nova');
     if (bl('corpseBlast')) detonateBonePiles(p.pos);
     if (bl('wailingNova')) wailingNova(dmg * WAILING_NOVA_SHARE);
+    novaExtras(p.pos, dmg, radius);
 }
 // 晚一點才發生的事：傷害要等畫面上的東西真的打到（箭落地、標槍飛到、刀光出現）才扣。
 // 放招當下就扣的話，怪會在箭落下之前就死掉淡出，看起來像自己消失，箭再插到空地上

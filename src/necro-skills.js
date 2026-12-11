@@ -13,9 +13,9 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { EyeMonster, SkeletonWarrior, Wraith, wraithAuraDamage, castSoulVolley, frostBite, frostLayers, launchSoulBolt, mageVolleyCount } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool, images } from './classes.js';
-import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, SKULL_TOSS, SKEL_SMASH, skelSmashDist, SKEL_CHARGE, skelChargeEvery, SKEL_FLURRY, BONE_SHRAPNEL, GRAVE_STONE, graveStoneLife, SKEL_HOWL, skelHowlRadius, BONE_LINK, BONE_THORNS, EYE_SLOW, eyeSlowTime, EYE_FLASH, eyeFlashReach, EYE_TRAIL, eyeTrailLife, EYE_SPLINTER, EYE_MINE, eyeMineRadius, EYE_VORTEX, eyeVortexRadius, EYE_GLARE, EYE_HATCH, EYE_STONE, WRAITH_CLING, wraithClingTime, WRAITH_MIST, wraithMistLife, WRAITH_HOOK, wraithHookEvery, WRAITH_OVERLAP, WRAITH_GHOST, WRAITH_CURSE, wraithCurseShare, WRAITH_MANTLE, wraithMantleRadius, WRAITH_STARTLE, WRAITH_GATE, WRAITH_PARADE, bl, blessVal, hasUlt } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, SKULL_TOSS, SKEL_SMASH, skelSmashDist, SKEL_CHARGE, skelChargeEvery, SKEL_FLURRY, BONE_SHRAPNEL, GRAVE_STONE, graveStoneLife, SKEL_HOWL, skelHowlRadius, BONE_LINK, BONE_THORNS, EYE_SLOW, eyeSlowTime, EYE_FLASH, eyeFlashReach, EYE_TRAIL, eyeTrailLife, EYE_SPLINTER, EYE_MINE, eyeMineRadius, EYE_VORTEX, eyeVortexRadius, EYE_GLARE, EYE_HATCH, EYE_STONE, WRAITH_CLING, wraithClingTime, WRAITH_MIST, wraithMistLife, WRAITH_HOOK, wraithHookEvery, WRAITH_OVERLAP, WRAITH_GHOST, WRAITH_CURSE, wraithCurseShare, WRAITH_MANTLE, wraithMantleRadius, WRAITH_STARTLE, WRAITH_GATE, WRAITH_PARADE, NOVA_ECHO, novaEchoReach, DOOM_MARK, doomMult, SOUL_MOTE, COFFIN_DROP, SHACKLE, shackleTime, BONE_SURGE, boneSurgeReach, JOSS_PAPER, BONE_SERPENT, REAPER, bl, blessVal, hasUlt } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
-import { TEXT_OUTLINE } from './canvas-text.js';
+import { TEXT_OUTLINE, addShake } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
 import { TimedEffect } from './effects.js';
 import { introduceOnce } from './relics.js';
@@ -118,6 +118,7 @@ export function updateNecroEffects(dt) {
     updateEyeExtras(dt);
     updateWraithExtras(dt);
     updateVortex(dt);
+    updateMageExtras(dt);
 }
 // 新的一局：場上留著的東西清掉（職業的 reset）
 export function clearNecroEffects() {
@@ -127,6 +128,8 @@ export function clearNecroEffects() {
     clearNecroLegends();
     skelFx.skulls = []; skelFx.smashes = []; skelFx.shards = []; skelFx.stones = []; skelFx.linkT = 0; skelFx.pairT = 0; skelFx.links = [];
     eyeFx.trails = []; eyeFx.trailT = 0; eyeFx.splinters = []; eyeFx.mines = [];
+    for (const g of mageFx.shackles) g.release();
+    Object.assign(mageFx, freshMageFx());
     wraithFx.mists = []; wraithFx.mistT = 0; wraithFx.clung = new Set(); wraithFx.clingT = 0; wraithFx.cursed = new Set(); wraithFx.ghosts = []; wraithFx.gate = null; wraithFx.gateT = WRAITH_GATE.every; wraithFx.mantleT = 0; wraithFx.paradeT = WRAITH_PARADE.every; eyeFx.hatch = []; eyeFx.hatchBolts = []; eyeFx.hatchN = 0; eyeFx.vortex = []; eyeFx.vortexN = 0;
 }
 // ---------- 邪淚（眼魔）：眼魔打中幾發，一顆黃綠的腐蝕淚落在怪腳下，積成一灘冒泡的淚，燙站在裡面的怪 ----------
@@ -614,6 +617,7 @@ export function drawNecroWorld(ctx) {
     drawSkelExtras(ctx);
     drawEyeExtras(ctx);
     drawWraithExtras(ctx);
+    drawMageExtras(ctx);
     drawSoulEchoes(ctx);
     drawWraithChains(ctx);
     if (bl('frostAura')) {
@@ -1739,6 +1743,540 @@ function drawWraithExtras(ctx) {
     }
 }
 
+// ---------- 法師派（主角自己）補到 14 種 ----------
+function freshMageFx() {
+    return { dooms: [], doomT: DOOM_MARK.every, motes: [], moteN: 0, coffins: [], coffinT: COFFIN_DROP.every, shackles: [], shackleT: SHACKLE.every,
+        surges: [], surgeT: BONE_SURGE.every, papers: [], paperT: JOSS_PAPER.every, serpents: [], serpentT: BONE_SERPENT.every, reaper: null, reaperT: REAPER.every };
+}
+const mageFx = freshMageFx();
+const DOOM_VIOLET = '#b388ff', DOOM_DEEP = '#4a148c', DOOM_PALE = '#ede7f6', WOOD = '#5d4037', WOOD_LIGHT = '#8d6e63';
+const PAPER = '#f3e5ab', PAPER_GOLD = '#ffca28', PAPER_BURN = '#ff9800', CHAIN_VIOLET = '#9575cd';
+// 新星放出去的那一下：餘震
+export function novaExtras(pos, dmg, radius) {
+    if (bl('novaEcho')) {
+        const c = { x: pos.x, y: pos.y }, R = radius * novaEchoReach(), d = Math.round(dmg * NOVA_ECHO.share);
+        afterDelay(NOVA_ECHO.delay, () => {
+            monsterGrid.forEachTouching(c, R, m => { if (m.isAlive) afterDelay(novaRingReach(c, m, R), () => { if (m.isAlive) m.takeDamage(d); }); });
+            gameState.visualEffects.push(new NovaEffect(c, R, NOVA_ECHO_COLORS));
+            addShake(2);
+        });
+    }
+}
+const NOVA_ECHO_COLORS = { fill: '179, 136, 255', stroke: '237, 231, 246' };
+// 魂珠：法師的魂彈打中
+export function soulMoteHit(m) {
+    const F = mageFx, S = SOUL_MOTE;
+    if (++F.moteN % S.every) return;
+    F.motes.push({ x: m.pos.x + (Math.random() - 0.5) * 20, y: m.pos.y + (Math.random() - 0.5) * 12, t: 0, seed: Math.random() * 6 });
+}
+// 冥鎖：鎖在一起的那幾隻；怪的 takeDamage 會叫 pass（busy 擋住分出去的那份又分回來）
+class ShackleGroup {
+    constructor(ms, until) { this.ms = ms; this.until = until; this.busy = false; this.t = 0; for (const m of ms) m.shackle = this; }
+    pass(m, dealt) {
+        if (this.busy || worldTime > this.until) return;
+        this.busy = true;
+        const d = dealt * SHACKLE.share;
+        for (const o of this.ms) {
+            if (o === m || !o.isAlive) continue;
+            o.takeDamage(d);
+            if (inView(o.pos) && Math.random() < 0.3) spawnParticles(o.pos.x, o.pos.y, DOOM_VIOLET, 2, 50, 0.25, 2);
+        }
+        this.busy = false;
+    }
+    release() { for (const m of this.ms) if (m.shackle === this) m.shackle = null; }
+}
+function updateMageExtras(dt) {
+    const F = mageFx, p = gameState.player, fight = !!(p && p.isAlive && !gameState.betweenWaves);
+    const bolt = mageBoltDamage();
+    // 死亡宣告
+    if (bl('doomMark') && fight && (F.doomT -= dt) <= 0) {
+        let best = null;
+        monsterGrid.forEachInRadius(p.pos, DOOM_MARK.reach, m => { if (m.isAlive && !(m.doomAt > worldTime) && (!best || m.currentHealth > best.currentHealth)) best = m; });
+        if (best) { F.doomT = DOOM_MARK.every; best.doomAt = worldTime + DOOM_MARK.time; F.dooms.push({ m: best, t: 0 }); }
+    }
+    for (let i = F.dooms.length - 1; i >= 0; i--) {
+        const d = F.dooms[i];
+        d.t += dt;
+        if (!d.m.isAlive) { F.dooms.splice(i, 1); continue; }
+        if (d.t < DOOM_MARK.time) continue;
+        F.dooms.splice(i, 1);
+        d.m.takeDamage(Math.round(bolt * doomMult()));
+        if (inView(d.m.pos)) gameState.visualEffects.push(new DoomBiteEffect(d.m));
+    }
+    // 魂珠
+    for (let i = F.motes.length - 1; i >= 0; i--) {
+        const o = F.motes[i];
+        o.t += dt;
+        if (o.t >= SOUL_MOTE.life) { F.motes.splice(i, 1); continue; }
+        if (p && p.isAlive && distanceSq(p.pos, o) <= (SOUL_MOTE.pick + p.radius) ** 2) { F.motes.splice(i, 1); popSoulMote(p, o); }
+    }
+    // 落棺
+    if (bl('coffinDrop') && fight && (F.coffinT -= dt) <= 0) {
+        const list = [];
+        monsterGrid.forEachInRadius(p.pos, COFFIN_DROP.reach, m => { if (m.isAlive) list.push(m); });
+        if (list.length) {
+            F.coffinT = COFFIN_DROP.every;
+            const n = blessVal('coffinDrop'), dmg = Math.round(bolt * COFFIN_DROP.share);
+            for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+            for (let i = 0; i < n; i++) {
+                // 怪比棺材少：多的那幾口砸在同幾隻旁邊（錯開一點）
+                const m = list[i % list.length], off = i >= list.length ? 1 : 0;
+                F.coffins.push({ x: m.pos.x + off * (Math.random() - 0.5) * 36, y: m.pos.y + off * (Math.random() - 0.5) * 24, t: 0, tilt: (Math.random() - 0.5) * 0.5, dmg, landed: false });
+            }
+        }
+    }
+    for (let i = F.coffins.length - 1; i >= 0; i--) {
+        const c = F.coffins[i], C = COFFIN_DROP;
+        c.t += dt;
+        if (!c.landed && c.t >= C.fall) {
+            c.landed = true;
+            monsterGrid.forEachTouching(c, C.r, m => { if (m.isAlive) m.takeDamage(c.dmg); });
+            if (inView(c)) {
+                addWorldFx({ kind: 'ring', x: c.x, y: c.y + 6, r0: 8, r1: C.r + 6, width: 4, color: '#bcaaa4', life: 0.3 });
+                spawnParticles(c.x, c.y + 8, WOOD_LIGHT, 8, 110, 0.4, 2.5);
+                spawnParticles(c.x, c.y + 10, '#d7ccc8', 6, 70, 0.5, 3);
+                addShake(1.5);
+            }
+        }
+        if (c.t >= C.fall + 0.7) F.coffins.splice(i, 1);
+    }
+    // 冥鎖
+    if (bl('soulShackle') && fight && (F.shackleT -= dt) <= 0) {
+        const ms = nearestMonsters(p.pos, SHACKLE.reach, SHACKLE.n + 3).filter(m => !m.shackle).slice(0, SHACKLE.n);
+        if (ms.length) {
+            F.shackleT = SHACKLE.every;
+            for (const m of ms) m.takeDamage(Math.round(bolt * SHACKLE.bind));
+            F.shackles.push(new ShackleGroup(ms.filter(m => m.isAlive), worldTime + shackleTime()));
+        }
+    }
+    for (let i = F.shackles.length - 1; i >= 0; i--) {
+        const g = F.shackles[i];
+        g.t += dt;
+        if (worldTime > g.until || !g.ms.some(m => m.isAlive)) { g.release(); F.shackles.splice(i, 1); }
+    }
+    // 骨潮
+    if (bl('boneSurge') && fight && (F.surgeT -= dt) <= 0) {
+        const spot = crowdSpot(p.pos, 220, 50);
+        if (spot) {
+            F.surgeT = BONE_SURGE.every;
+            F.surges.push({ x: p.pos.x, y: p.pos.y, a: Math.atan2(spot.y - p.pos.y, spot.x - p.pos.x), R: 16, max: boneSurgeReach(), hit: new Set(), dmg: Math.round(bolt * BONE_SURGE.share), out: 0 });
+        }
+    }
+    for (let i = F.surges.length - 1; i >= 0; i--) {
+        const s = F.surges[i], B = BONE_SURGE, f = CONFIG.nova.knockbackFriction;
+        if (s.R >= s.max) { if ((s.out += dt) >= 0.25) F.surges.splice(i, 1); continue; }
+        s.R = Math.min(s.max, s.R + B.speed * dt);
+        monsterGrid.forEachTouching(s, s.R + B.band, m => {
+            if (!m.isAlive || s.hit.has(m)) return;
+            const dx = m.pos.x - s.x, dy = m.pos.y - s.y, d = Math.hypot(dx, dy) || 1;
+            if (d + m.radius < s.R - B.band) return;
+            let da = Math.atan2(dy, dx) - s.a;
+            da = Math.atan2(Math.sin(da), Math.cos(da));
+            if (Math.abs(da) > B.arc / 2 + m.radius / d) return;
+            s.hit.add(m);
+            m.takeDamage(s.dmg);
+            if (m.isAlive) m.knockVel = { x: dx / d * B.push * f, y: dy / d * B.push * f };
+        });
+    }
+    // 冥紙
+    if (bl('jossPaper') && fight && (F.paperT -= dt) <= 0) {
+        F.paperT = JOSS_PAPER.every;
+        const n = blessVal('jossPaper'), J = JOSS_PAPER, dmg = Math.round(bolt * J.share);
+        for (let i = 0; i < n; i++) {
+            const a = i * Math.PI * 2 / n + Math.random() * 0.5, v = J.speed * (0.8 + Math.random() * 0.4);
+            F.papers.push({ x: p.pos.x, y: p.pos.y - 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 8, flutter: Math.random() * 6, hit: new Set(), dmg, ember: 0 });
+        }
+    }
+    for (let i = F.papers.length - 1; i >= 0; i--) {
+        const q = F.papers[i], J = JOSS_PAPER;
+        q.t += dt;
+        if (q.t >= J.life) { F.papers.splice(i, 1); continue; }
+        q.x += q.vx * dt; q.y += q.vy * dt + Math.sin(q.t * 6 + q.flutter) * 18 * dt;
+        q.vx *= 1 - dt * 0.6; q.vy *= 1 - dt * 0.6; q.rot += q.spin * dt;
+        monsterGrid.forEachTouching(q, J.r, m => {
+            if (!m.isAlive || q.hit.has(m)) return;
+            q.hit.add(m);
+            m.takeDamage(q.dmg);
+            if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y, PAPER_BURN, 3, 50, 0.3, 2);
+        });
+        if (inView(q) && (q.ember -= dt) <= 0) { q.ember = 0.12; spawnParticles(q.x, q.y, PAPER_BURN, 1, 15, 0.35, 1.6); }
+    }
+    // 骨蛇
+    if (bl('boneSerpent') && fight && (F.serpentT -= dt) <= 0) {
+        const spot = crowdSpot(p.pos, 260, 50);
+        if (spot) {
+            F.serpentT = BONE_SERPENT.every;
+            const a0 = Math.random() * Math.PI * 2, x = p.pos.x + Math.cos(a0) * 30, y = p.pos.y + Math.sin(a0) * 30;
+            F.serpents.push({ x, y, a: Math.atan2(spot.y - y, spot.x - x), t: 0, trail: [{ x, y }], tgt: spot, retarget: 0.6, tickT: 0, dmg: Math.round(bolt * BONE_SERPENT.share) });
+        }
+    }
+    for (let i = F.serpents.length - 1; i >= 0; i--) {
+        const s = F.serpents[i], B = BONE_SERPENT;
+        s.t += dt;
+        if (s.t >= B.life + 0.35) { F.serpents.splice(i, 1); continue; }
+        if ((s.retarget -= dt) <= 0) { s.retarget = 0.6; s.tgt = crowdSpot(s, 220, 40) || s.tgt; }
+        let da = Math.atan2(s.tgt.y - s.y, s.tgt.x - s.x) - s.a;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        s.a += Math.max(-B.turn * dt, Math.min(B.turn * dt, da));
+        const h = s.a + Math.sin(s.t * 9) * 0.55;
+        s.x += Math.cos(h) * B.speed * dt; s.y += Math.sin(h) * B.speed * dt;
+        const last = s.trail[s.trail.length - 1];
+        if (distanceSq(last, s) >= 4) { s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 120) s.trail.shift(); }
+        if (s.t < B.life && (s.tickT -= dt) <= 0) {
+            s.tickT = B.tick;
+            const hit = new Set();
+            for (const q of serpentBody(s)) monsterGrid.forEachTouching(q, B.r, m => { if (m.isAlive && !hit.has(m)) { hit.add(m); m.takeDamage(s.dmg); } });
+        }
+    }
+    // 死神降臨
+    if (bl('reaperDescend') && fight && !F.reaper && (F.reaperT -= dt) <= 0) {
+        F.reaperT = REAPER.every;
+        F.reaper = { x: p.pos.x - 36, y: p.pos.y - 20, t: 0, swingT: 0.35, swing: null, face: 1, dmg: Math.round(bolt * REAPER.share) };
+    }
+    const R = F.reaper;
+    if (R) {
+        R.t += dt;
+        if (R.t >= REAPER.life + 0.4 || !p) F.reaper = null;
+        else {
+            const near = nearestMonsters(R, 160, 1)[0];
+            if (near) R.face = near.pos.x >= R.x ? 1 : -1;
+            const k = Math.min(1, dt * 6);
+            R.x += (p.pos.x - R.face * 34 - R.x) * k; R.y += (p.pos.y - 22 - R.y) * k;
+            if (R.swing) { R.swing.t += dt; if (R.swing.t >= REAPER.sweep + 0.15) R.swing = null; }
+            if (R.t < REAPER.life && (R.swingT -= dt) <= 0) {
+                if (near && distanceSq(R, near.pos) <= (REAPER.reach + 50) ** 2) {
+                    R.swingT = REAPER.swing;
+                    const a = Math.atan2(near.pos.y - R.y, near.pos.x - R.x);
+                    R.swing = { a, t: 0 };
+                    afterDelay(REAPER.sweep * 0.5, () => {
+                        monsterGrid.forEachTouching(R, REAPER.reach, m => {
+                            if (!m.isAlive) return;
+                            let d = Math.atan2(m.pos.y - R.y, m.pos.x - R.x) - a;
+                            d = Math.atan2(Math.sin(d), Math.cos(d));
+                            if (Math.abs(d) <= REAPER.arc / 2) m.takeDamage(R.dmg);
+                        });
+                    });
+                } else R.swingT = 0.15;
+            }
+        }
+    }
+}
+// 撿到魂珠：往四周射一圈魂彈，各自追最近的那幾隻
+function popSoulMote(p, o) {
+    const n = blessVal('soulMote'), targets = nearestMonsters(p.pos, mageBoltRange(), n);
+    if (inView(o)) { addWorldFx({ kind: 'ring', x: o.x, y: o.y, r0: 6, r1: 28, width: 3, color: '#b2ebf2', life: 0.3 }); spawnParticles(o.x, o.y, '#e0f7fa', 8, 90, 0.3, 2); }
+    if (!targets.length) return;
+    for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n;
+        const pr = fireSoulBolt({ x: p.pos.x + Math.cos(a) * 16, y: p.pos.y + Math.sin(a) * 16 }, targets[i % targets.length]);
+        if (pr) pr.noMote = true;
+    }
+}
+// 骨蛇的身體：從蛇頭沿著走過的路往回，每 gap 一節
+function serpentBody(s) {
+    const B = BONE_SERPENT, out = [{ x: s.x, y: s.y, a: s.a }];
+    let need = B.gap, prev = { x: s.x, y: s.y };
+    for (let j = s.trail.length - 1; j >= 0 && out.length <= B.segs; j--) {
+        const q = s.trail[j], d = Math.sqrt(distanceSq(prev, q));
+        if (d < need) { need -= d; prev = q; continue; }
+        const k = need / d, x = prev.x + (q.x - prev.x) * k, y = prev.y + (q.y - prev.y) * k;
+        out.push({ x, y, a: Math.atan2(prev.y - q.y, prev.x - q.x) });
+        prev = { x, y }; need = B.gap; j++;
+    }
+    return out;
+}
+// 死亡宣告咬下去：一顆紫色的大骷髏從上面合起上下顎咬住那隻怪，咬合時迸一圈
+class DoomBiteEffect extends TimedEffect {
+    constructor(m) { super({ x: m.pos.x, y: m.pos.y - m.imageHeight * 0.2 }, 0.4); this.s = Math.max(30, m.radius * 3); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, S = this.s, close = Math.min(1, k / 0.35), gap = (1 - close) * S * 0.35;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - k) * 3);
+        ctx.drawImage(doomSkullSprite(), x - S / 2, y - S * 0.75 - gap, S, S * 0.6);
+        ctx.drawImage(doomJawSprite(), x - S * 0.4, y + gap * 0.6, S * 0.8, S * 0.3);
+        if (close >= 1) {
+            ctx.strokeStyle = DOOM_PALE; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(x, y, S * 0.3 + (k - 0.35) * S, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 紫色大骷髏（上半：頭蓋、深眼窩、發光的淡紫瞳、上排牙）
+const doomSkullSprite = spriteOnce(60 * 2, 36 * 2, g => {
+    g.scale(2, 2); g.translate(30, 18);
+    g.lineJoin = 'round'; g.lineWidth = 2; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = 'rgba(149, 117, 205, 0.92)';
+    g.beginPath(); g.moveTo(-22, 12); g.quadraticCurveTo(-26, -16, 0, -17); g.quadraticCurveTo(26, -16, 22, 12); g.lineTo(-22, 12); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(209, 196, 233, 0.6)'; g.beginPath(); g.ellipse(-8, -9, 9, 4, -0.3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = DOOM_DEEP;
+    g.beginPath(); g.ellipse(-9, 1, 6, 6.5, 0, 0, Math.PI * 2); g.ellipse(9, 1, 6, 6.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = DOOM_PALE; g.beginPath(); g.arc(-9, 1.5, 2, 0, Math.PI * 2); g.arc(9, 1.5, 2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f3e5f5';
+    for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * 5.4 - 2.4, 12); g.lineTo(i * 5.4 + 2.4, 12); g.lineTo(i * 5.4, 17); g.closePath(); g.fill(); g.stroke(); }
+});
+const doomJawSprite = spriteOnce(48 * 2, 18 * 2, g => {
+    g.scale(2, 2); g.translate(24, 4);
+    g.lineJoin = 'round'; g.lineWidth = 2; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = 'rgba(149, 117, 205, 0.92)';
+    g.beginPath(); g.moveTo(-20, 0); g.lineTo(20, 0); g.quadraticCurveTo(18, 12, 0, 13); g.quadraticCurveTo(-18, 12, -20, 0); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#f3e5f5';
+    for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * 5.2 - 2.2, 1); g.lineTo(i * 5.2 + 2.2, 1); g.lineTo(i * 5.2, -4); g.closePath(); g.fill(); g.stroke(); }
+});
+// 宣告印：紫色的沙漏（上下兩個玻璃泡、沙往下流），外圈一道倒數的弧
+const doomGlassSprite = spriteOnce(20 * 3, 24 * 3, g => {
+    g.scale(3, 3); g.translate(10, 12);
+    g.lineJoin = 'round'; g.lineWidth = 1.2; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = WOOD; g.fillRect(-7, -11, 14, 2.4); g.strokeRect(-7, -11, 14, 2.4); g.fillRect(-7, 8.6, 14, 2.4); g.strokeRect(-7, 8.6, 14, 2.4);
+    g.fillStyle = 'rgba(237, 231, 246, 0.75)';
+    g.beginPath(); g.moveTo(-5.5, -8.6); g.lineTo(5.5, -8.6); g.quadraticCurveTo(5, -2, 0.8, 0); g.quadraticCurveTo(5, 2, 5.5, 8.6); g.lineTo(-5.5, 8.6); g.quadraticCurveTo(-5, 2, -0.8, 0); g.quadraticCurveTo(-5, -2, -5.5, -8.6); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = DOOM_VIOLET;
+    g.beginPath(); g.moveTo(-3.6, -5); g.lineTo(3.6, -5); g.lineTo(0.6, -0.6); g.lineTo(-0.6, -0.6); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-4.6, 8.4); g.quadraticCurveTo(0, 3.6, 4.6, 8.4); g.closePath(); g.fill();
+    g.strokeStyle = DOOM_VIOLET; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, -0.6); g.lineTo(0, 6); g.stroke();
+});
+// 魂珠：一顆半透明的青色珠子（裡面一縷捲著的魂、亮點），底下一圈淡影
+const moteSprite = spriteOnce(16 * 3, 16 * 3, g => {
+    g.scale(3, 3); g.translate(8, 8);
+    const gr = g.createRadialGradient(-1.5, -1.5, 0.5, 0, 0, 6.5);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#b2ebf2'); gr.addColorStop(1, '#00838f');
+    g.fillStyle = gr; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(0, 0, 6, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.85)'; g.lineWidth = 1; g.lineCap = 'round';
+    g.beginPath(); for (let i = 0; i <= 16; i++) { const t = i / 16, a = t * Math.PI * 2.4, r = 3.6 * (1 - t * 0.7); if (i) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-2.4, -2.6, 1.1, 0, Math.PI * 2); g.fill();
+});
+// 棺材：六角形的木棺（深褐木頭、亮邊、四個鐵角、蓋上一枚骨白的骷髏紋），頭朝上
+const coffinSprite = spriteOnce(24 * 3, 40 * 3, g => {
+    g.scale(3, 3); g.translate(12, 20);
+    g.lineJoin = 'round'; g.lineWidth = 1.6; g.strokeStyle = SHAPE_OUTLINE;
+    const shape = k => { g.beginPath(); g.moveTo(-6 * k, -18 * k); g.lineTo(6 * k, -18 * k); g.lineTo(10 * k, -9 * k); g.lineTo(7 * k, 18 * k); g.lineTo(-7 * k, 18 * k); g.lineTo(-10 * k, -9 * k); g.closePath(); };
+    g.fillStyle = '#4e342e'; shape(1); g.fill(); g.stroke();
+    g.fillStyle = WOOD_LIGHT; shape(0.82); g.fill();
+    g.strokeStyle = 'rgba(62, 39, 35, 0.6)'; g.lineWidth = 0.8;
+    for (const x of [-3.5, 0, 3.5]) { g.beginPath(); g.moveTo(x, -13); g.lineTo(x * 0.8, 13); g.stroke(); }
+    g.fillStyle = '#90a4ae'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    for (const [x, y] of [[-6, -17], [6, -17], [-7, 17], [7, 17]]) { g.beginPath(); g.arc(x, y, 1.6, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = BONE_WHITE;
+    g.beginPath(); g.arc(0, -6, 4, Math.PI, 0); g.lineTo(3, -2); g.lineTo(-3, -2); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.arc(-1.5, -5.6, 1, 0, Math.PI * 2); g.arc(1.5, -5.6, 1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255, 255, 255, 0.25)'; g.beginPath(); g.moveTo(-5, -16); g.lineTo(-8, -9); g.lineTo(-6, 14); g.lineTo(-5, 14); g.lineTo(-6.6, -9); g.closePath(); g.fill();
+});
+// 冥紙：一張米黃的方紙、中間一塊金箔、一角燒成黑灰、邊緣一圈橘色火邊；edge＝翻到側面時的窄版
+function drawJoss(g, edge) {
+    g.save(); g.scale(edge ? 0.35 : 1, 1);
+    g.lineJoin = 'round'; g.lineWidth = 0.9; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = PAPER; g.beginPath(); g.moveTo(-5, -5); g.lineTo(5, -5); g.lineTo(5, 2); g.lineTo(2, 5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = PAPER_GOLD; g.fillRect(-2.6, -2.6, 4.6, 4.6);
+    g.fillStyle = '#3e2723'; g.beginPath(); g.moveTo(5, 2); g.lineTo(2, 5); g.lineTo(3.4, 2.6); g.closePath(); g.fill();
+    g.strokeStyle = PAPER_BURN; g.lineWidth = 1.1; g.beginPath(); g.moveTo(5.4, 0.6); g.lineTo(5.4, 2.2); g.lineTo(2.2, 5.4); g.lineTo(0.6, 5.4); g.stroke();
+    g.restore();
+}
+const jossSprite = spriteOnce(14 * 3, 14 * 3, g => { g.scale(3, 3); g.translate(7, 7); drawJoss(g, false); });
+const jossEdgeSprite = spriteOnce(14 * 3, 14 * 3, g => { g.scale(3, 3); g.translate(7, 7); drawJoss(g, true); });
+// 骨潮浪頭翻滾的肋骨：一根彎成弧的肋骨（兩頭骨節、內側暗面）
+const surgeRibSprite = spriteOnce(14 * 3, 14 * 3, g => {
+    g.scale(3, 3); g.translate(7, 7);
+    g.lineCap = 'round';
+    for (const [w, c] of [[3.6, SHAPE_OUTLINE], [2, BONE_WHITE]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 3, 6, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+    g.strokeStyle = BONE_SHADE; g.lineWidth = 0.8; g.beginPath(); g.arc(0, 3, 5.3, Math.PI * 1.2, Math.PI * 1.8); g.stroke();
+    g.fillStyle = BONE_WHITE; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    for (const a of [Math.PI * 1.1, Math.PI * 1.9]) { g.beginPath(); g.arc(Math.cos(a) * 6, 3 + Math.sin(a) * 6, 1.4, 0, Math.PI * 2); g.fill(); g.stroke(); }
+});
+// 骨蛇的一節脊椎（橫的椎體、上下兩根小骨刺），朝 +x 前進
+const serpentSegSprite = spriteOnce(16 * 3, 20 * 3, g => {
+    g.scale(3, 3); g.translate(8, 10);
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = SHAPE_OUTLINE;
+    for (const [w, c] of [[3.6, SHAPE_OUTLINE], [1.8, BONE_WHITE]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(-1, -4); g.lineTo(-4, -8); g.moveTo(-1, 4); g.lineTo(-4, 8); g.stroke(); }
+    g.lineWidth = 1.2; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = BONE_WHITE;
+    g.beginPath(); g.ellipse(0, 0, 4.6, 5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = BONE_SHADE; g.beginPath(); g.ellipse(-1, 1.4, 3, 2.6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = BONE_LIGHT; g.beginPath(); g.ellipse(1.2, -2, 1.6, 1, 0, 0, Math.PI * 2); g.fill();
+});
+// 骨蛇的頭：尖長的蛇顱（青光的眼窩、兩根往下彎的毒牙），朝 +x
+const serpentHeadSprite = spriteOnce(28 * 3, 22 * 3, g => {
+    g.scale(3, 3); g.translate(12, 11);
+    g.lineJoin = 'round'; g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = BONE_WHITE;
+    g.beginPath(); g.moveTo(-8, -6); g.quadraticCurveTo(2, -9, 13, -2); g.lineTo(13, 2); g.quadraticCurveTo(2, 9, -8, 6); g.quadraticCurveTo(-11, 0, -8, -6); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = BONE_SHADE; g.beginPath(); g.moveTo(-7, 3); g.quadraticCurveTo(3, 6, 12, 1.5); g.lineTo(12, 2); g.quadraticCurveTo(2, 8, -8, 5); g.closePath(); g.fill();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.ellipse(0, -3, 3, 2.2, 0.2, 0, Math.PI * 2); g.ellipse(0, 3, 3, 2.2, -0.2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#80deea'; g.beginPath(); g.arc(0.6, -3, 1, 0, Math.PI * 2); g.arc(0.6, 3, 1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = BONE_LIGHT; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(9, s * 1.6); g.quadraticCurveTo(12, s * 5, 9.5, s * 7); g.lineTo(8.6, s * 2); g.closePath(); g.fill(); g.stroke(); }
+});
+// 死神：飄著的連帽黑袍（下擺破成幾條、往下淡掉），帽裡一張骨白的骷髏臉、青光的眼，袖口伸出骨手；鐮刀另外畫（會揮）
+function drawReaper(g) {
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const robe = new Path2D('M0 -28 Q-13 -27 -14 -12 Q-15 4 -19 22 L-13 17 L-9 25 L-4 18 L1 26 L5 18 L10 24 L13 16 L18 21 Q14 4 14 -12 Q13 -27 0 -28 Z');
+    g.fillStyle = '#37474f'; g.fill(robe);
+    g.save(); g.clip(robe); g.fillStyle = '#263238'; g.fillRect(3, -30, 20, 60); g.fillStyle = 'rgba(176, 190, 197, 0.35)'; g.fillRect(-14, -24, 4, 42); g.restore();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 2; g.stroke(robe);
+    g.fillStyle = '#0d1114'; g.beginPath(); g.ellipse(1, -15, 8.5, 9.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#e0e0e0'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(2, -14, 5.6, 6.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#9e9e9e'; g.beginPath(); g.ellipse(3, -11, 3.6, 2.6, 0, 0, Math.PI); g.fill();
+    g.fillStyle = SHAPE_OUTLINE; g.beginPath(); g.ellipse(0, -15, 1.8, 2.2, 0, 0, Math.PI * 2); g.ellipse(4.6, -15, 1.8, 2.2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#80deea'; g.beginPath(); g.arc(0.2, -14.8, 0.9, 0, Math.PI * 2); g.arc(4.8, -14.8, 0.9, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.8; g.beginPath(); for (const x of [0.5, 2.3, 4.1]) { g.moveTo(x, -10.4); g.lineTo(x, -8.6); } g.stroke();
+    g.fillStyle = '#37474f'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(8, -6); g.quadraticCurveTo(16, -4, 18, 2); g.lineTo(13, 4); g.quadraticCurveTo(11, -1, 6, 0); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#e0e0e0'; g.lineWidth = 1.1; g.beginPath(); g.arc(17, 3, 2.6, 0, Math.PI * 2); g.fill(); g.stroke();
+}
+// 鐮刀：深色木柄、柄頂一片彎月形的淡鋼鐮刃（亮的刃口），握點在原點、柄往下，刃朝 -x 彎
+function drawScythe(g) {
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    for (const [w, c] of [[4.4, SHAPE_OUTLINE], [2.4, WOOD]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(0, 18); g.lineTo(0, -28); g.stroke(); }
+    g.strokeStyle = WOOD_LIGHT; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-0.6, 14); g.lineTo(-0.6, -24); g.stroke();
+    g.fillStyle = '#cfd8dc'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(1.5, -29); g.quadraticCurveTo(-14, -34, -28, -20); g.quadraticCurveTo(-16, -27, -1, -23); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.beginPath(); g.moveTo(-26, -20.5); g.quadraticCurveTo(-15, -27.5, -1, -24); g.stroke();
+    g.fillStyle = '#78909c'; g.beginPath(); g.arc(0.5, -27, 2, 0, Math.PI * 2); g.fill(); g.stroke();
+}
+const reaperSprites = spriteCache();
+function reaperSprite(key, draw) {
+    return reaperSprites.get(key) || reaperSprites.canvas(key, 64 * 2, 64 * 2, (g, c) => { g.translate(c.width / 2, c.height / 2); g.scale(2, 2); draw(g); });
+}
+function drawMageExtras(ctx) {
+    const F = mageFx, base = ctx.getTransform();
+    // 冥紙
+    if (F.papers.length) {
+        const a = jossSprite(), b = jossEdgeSprite(), S = JOSS_PAPER.size;
+        for (const q of F.papers) {
+            if (!inView(q)) continue;
+            ctx.globalAlpha = Math.min(1, (JOSS_PAPER.life - q.t) / 0.4);
+            drawImageAt(ctx, base, Math.sin(q.t * 9 + q.flutter) > 0.4 ? b : a, q.x, q.y, q.rot, 1, -S / 2, -S / 2, S, S);
+        }
+        ctx.setTransform(base); ctx.globalAlpha = 1;
+    }
+    // 魂珠：上下浮、快消失時閃
+    if (F.motes.length) {
+        const spr = moteSprite(), S = SOUL_MOTE.size;
+        for (const o of F.motes) {
+            if (!inView(o)) continue;
+            const left = SOUL_MOTE.life - o.t;
+            if (left < 2 && Math.sin(o.t * 20) < 0) continue;
+            const y = o.y - 4 + Math.sin(o.t * 3 + o.seed) * 2.5, pulse = (o.t * 1.5) % 1;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 10, 7, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+            // 一圈往外擴散的淡青光環：告訴玩家「這顆可以撿」
+            ctx.strokeStyle = `rgba(178, 235, 242, ${(0.8 * (1 - pulse)).toFixed(2)})`; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(o.x, y, S * 0.5 + pulse * 10, 0, Math.PI * 2); ctx.stroke();
+            ctx.drawImage(spr, o.x - S / 2, y - S / 2, S, S);
+        }
+    }
+    // 冥鎖：被鎖的怪之間連著紫色的鎖鏈，每隻腳下一圈鐐銬
+    for (const g of F.shackles) {
+        const ms = g.ms.filter(m => m.isAlive);
+        if (!ms.some(m => inView(m.pos))) continue;
+        const k = Math.min(1, g.t / 0.15), left = Math.min(1, (g.until - worldTime) / 0.3);
+        ctx.save();
+        ctx.globalAlpha = left;
+        for (let i = 0; i + 1 < ms.length; i++) {
+            const a = ms[i].pos, b = ms[i + 1].pos, ex = a.x + (b.x - a.x) * k, ey = a.y + (b.y - a.y) * k;
+            drawShackleChain(ctx, base, a.x, a.y, ex, ey);
+        }
+        ctx.setTransform(base);
+        ctx.lineWidth = 3; ctx.strokeStyle = SHAPE_OUTLINE;
+        for (const m of ms) { ctx.beginPath(); ctx.ellipse(m.pos.x, m.pos.y + m.radius * 0.6, m.radius * 0.8, m.radius * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.lineWidth = 1.6; ctx.strokeStyle = CHAIN_VIOLET;
+        for (const m of ms) { ctx.beginPath(); ctx.ellipse(m.pos.x, m.pos.y + m.radius * 0.6, m.radius * 0.8, m.radius * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+    }
+    // 落棺：地上的影子越落越大，棺材從高處掉下來、落地後微微彈一下再淡掉
+    for (const c of F.coffins) {
+        if (!inView(c)) continue;
+        const C = COFFIN_DROP, k = Math.min(1, c.t / C.fall), S = C.size, out = c.landed ? Math.max(0, (c.t - C.fall - 0.4) / 0.3) : 0;
+        ctx.save();
+        ctx.globalAlpha = 1 - out;
+        ctx.fillStyle = `rgba(0, 0, 0, ${(0.15 + 0.25 * k).toFixed(2)})`;
+        ctx.beginPath(); ctx.ellipse(c.x, c.y + 8, S * 0.35 * (0.5 + 0.5 * k), S * 0.12 * (0.5 + 0.5 * k), 0, 0, Math.PI * 2); ctx.fill();
+        const h = (1 - k * k) * 200 - (c.landed ? Math.max(0, Math.sin((c.t - C.fall) * 14) * 4 * (1 - (c.t - C.fall) * 2)) : 0);
+        drawImageAt(ctx, base, coffinSprite(), c.x, c.y - h - S * 0.2, c.tilt, 1, -S * 0.3, -S / 2, S * 0.6, S);
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+    // 骨潮：扇形的一道浪，前緣是翻滾的骨頭、後面拖一片骨塵
+    for (const s of F.surges) {
+        const B = BONE_SURGE, out = s.out / 0.25;
+        ctx.save();
+        ctx.globalAlpha = 1 - out;
+        ctx.strokeStyle = 'rgba(241, 234, 214, 0.28)'; ctx.lineWidth = 22; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(1, s.R - 12), s.a - B.arc / 2, s.a + B.arc / 2); ctx.stroke();
+        const n = Math.max(4, Math.round(B.arc * s.R / 9)), spr = surgeRibSprite();
+        for (let row = 0; row < 2; row++) {
+            const r = s.R - row * 9;
+            for (let i = 0; i <= n; i++) {
+                const a = s.a - B.arc / 2 + B.arc * (i + row * 0.5) / n, x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r;
+                if (!inView({ x, y })) continue;
+                drawImageAt(ctx, base, spr, x, y, a + i * 1.7 + s.R * 0.05, 1, -7, -7, 14, 14);
+            }
+        }
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+    // 骨蛇：從尾巴畫到頭，越往尾巴越小；剛鑽出來和要鑽回去時只露一截
+    for (const s of F.serpents) {
+        const B = BONE_SERPENT, body = serpentBody(s), show = Math.min(1, s.t / 0.3) * Math.min(1, (B.life + 0.35 - s.t) / 0.35);
+        const n = Math.max(1, Math.round(body.length * show)), seg = serpentSegSprite();
+        for (let j = n - 1; j >= 1; j--) {
+            const q = body[j];
+            if (!inView(q)) continue;
+            const sc = 1 - j / (B.segs + 4) * 0.6;
+            drawImageAt(ctx, base, seg, q.x, q.y, q.a, sc, -8, -10, 16, 20);
+        }
+        if (inView(body[0])) drawImageAt(ctx, base, serpentHeadSprite(), s.x, s.y, s.a, 1, -12, -11, 28, 22);
+        ctx.setTransform(base);
+    }
+    // 死神
+    const R = F.reaper;
+    if (R && inView(R)) {
+        const S = REAPER.size, fade = Math.min(1, R.t / 0.35) * Math.min(1, (REAPER.life + 0.4 - R.t) / 0.4), bob = Math.sin(R.t * 3) * 2;
+        ctx.save();
+        ctx.globalAlpha = fade * 0.95;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; ctx.beginPath(); ctx.ellipse(R.x, R.y + S * 0.5, S * 0.25, S * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+        const hx = R.x + R.face * S * 0.28, hy = R.y + bob + S * 0.05;
+        let rot;
+        if (R.swing) {
+            const e = Math.min(1, R.swing.t / REAPER.sweep), ease = 1 - (1 - e) * (1 - e), a0 = R.swing.a - REAPER.arc / 2 - 0.3;
+            rot = a0 + (REAPER.arc + 0.6) * ease + Math.PI / 2;
+            ctx.strokeStyle = 'rgba(237, 231, 246, 0.55)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(hx, hy, REAPER.reach * 0.85, a0, a0 + (REAPER.arc + 0.6) * ease); ctx.stroke();
+        } else rot = R.face * 0.25;
+        ctx.drawImage(reaperSprite(R.face > 0 ? 'bodyR' : 'bodyL', g => { if (R.face < 0) g.scale(-1, 1); drawReaper(g); }), R.x - S / 2, R.y + bob - S / 2, S, S);
+        // 鐮刃朝前：朝右的死神用翻過來的那張
+        drawImageAt(ctx, base, reaperSprite(R.face > 0 ? 'scytheR' : 'scytheL', g => { if (R.face > 0) g.scale(-1, 1); drawScythe(g); }), hx, hy, rot, 1.2, -S / 2, -S / 2, S, S);
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+    // 死亡宣告：被宣告的怪頭上浮著紫色沙漏，外面一圈倒數的弧
+    for (const d of F.dooms) {
+        const m = d.m;
+        if (!inView(m.pos)) continue;
+        const x = m.pos.x, y = m.pos.y - m.imageHeight * 0.5 - 16, left = 1 - d.t / DOOM_MARK.time;
+        ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+        ctx.strokeStyle = DOOM_VIOLET; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+        ctx.drawImage(doomGlassSprite(), x - 7, y - 8.5, 14, 17);
+    }
+}
+// 冥鎖的鏈：一節一節的紫色鐵環（直的、橫的交錯），從 a 拉到 b
+function drawShackleChain(ctx, base, ax, ay, bx, by) {
+    const d = Math.hypot(bx - ax, by - ay), n = Math.floor(d / 7), a = Math.atan2(by - ay, bx - ax);
+    for (let i = 0; i <= n; i++) {
+        const k = n ? i / n : 0;
+        drawImageAt(ctx, base, chainLinkSprite(i % 2 === 1), ax + (bx - ax) * k, ay + (by - ay) * k, a, 1, -5, -5, 10, 10);
+    }
+}
+const chainLinkSprites = {};
+function chainLinkSprite(side) {
+    const key = side ? 'side' : 'face';
+    return (chainLinkSprites[key] || (chainLinkSprites[key] = spriteOnce(10 * 3, 10 * 3, g => {
+        g.scale(3, 3); g.translate(5, 5);
+        g.lineWidth = 3; g.strokeStyle = SHAPE_OUTLINE;
+        if (side) { g.beginPath(); g.moveTo(-4.4, 0); g.lineTo(4.4, 0); g.stroke(); g.lineWidth = 1.4; g.strokeStyle = CHAIN_VIOLET; g.stroke(); }
+        else { g.beginPath(); g.ellipse(0, 0, 4.4, 2.6, 0, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1.4; g.strokeStyle = CHAIN_VIOLET; g.stroke(); g.strokeStyle = '#d1c4e9'; g.lineWidth = 0.6; g.beginPath(); g.ellipse(0, -0.4, 3.4, 1.6, 0, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+    })))();
+}
+
 // ---- 眼魔補的卡的畫法 ----
 // 小眼珠（漩瞳的中心）：骨白的眼球（暗面、亮點）、青綠虹膜、深色瞳孔，深色描邊
 function drawOrbEye(g) {
@@ -2367,6 +2905,7 @@ export function fireSoulBolt(from, target, share = 1) {
     pr.homing = true;
     pr.mage = true;
     gameState.projectiles.push(pr);
+    return pr;
 }
 
 // ---------- 骨盾（死靈術）：身邊繞著幾面骨盾，每面擋掉一次傷害，碎了慢慢長回來 ----------
@@ -2531,6 +3070,8 @@ export class Projectile {
         this.age = 0;
         this.trailT = 0;
         this.from = { x: startX, y: startY };
+        // 魂珠射出來的魂彈不再掉魂珠：不然一顆珠射出的幾發又掉回一顆以上，自己養自己
+        this.noMote = false;
         this.owner = owner;
         this.bounces = bounces;
         this.reboundLeft = 0;
@@ -2580,6 +3121,7 @@ export class Projectile {
                 if (this.mage && bl('soulLeech')) soulLeechHeal();
                 if (this.mage && bl('soulRot') && hit.isAlive) soulRotHit(hit, this.damage);
                 if (this.mage && bl('wraithCurse')) wraithCursePop(hit);
+                if (this.mage && bl('soulMote') && !this.noMote) soulMoteHit(hit);
                 // 光痕：從出手（或上一次彈開）的地方到這一下，留一道金光
                 if (bl('eyeTrail') && this.owner instanceof EyeMonster) { addEyeTrail(this.from, hit.pos, this.owner.attack); this.from = { x: hit.pos.x, y: hit.pos.y }; }
                 if (this.owner && this.owner.onHit) this.owner.onHit(hit);

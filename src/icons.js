@@ -1621,6 +1621,59 @@ Object.assign(ICON_BODIES, {
     wraithParade: duoStroke('M2 12 L14 18 M2 24 L18 30 M4 36 L22 42', '#b2ebf2', 2.4)
         + wraithAt(16, 14, 0.32) + wraithAt(26, 28, 0.32) + wraithAt(36, 42, 0.32)
         + foe(50, 52, 0.3) + foe(58, 40, 0.3) + `<path d="${starPath(48, 44, 6, 2.4, 5)}" fill="#b2ebf2" stroke-width="1.6"/>`,
+    // 餘震（法師）：中間一圈實的紫色新星，外面再滾出一圈更大、淡一點的虛線餘震，餘震邊上兩隻小怪被震到
+    novaEcho: `<circle cx="32" cy="34" r="12" fill="#ce93d8" fill-opacity="0.55" stroke-width="3"/><circle cx="32" cy="34" r="12" stroke="#f3e5f5" stroke-width="1.6"/>`
+        + `<circle cx="32" cy="34" r="25" stroke-width="6" stroke-dasharray="7 5"/><circle cx="32" cy="34" r="25" stroke="#b388ff" stroke-width="3" stroke-dasharray="7 5"/>`
+        + `<path d="${starPath(32, 34, 6, 2.4, 6)}" fill="#ffffff" stroke-width="1.4"/>`
+        + foe(8, 12, 0.24) + foe(57, 54, 0.24) + duoStroke('M14 18 L18 21 M50 48 L46 45', '#ede7f6', 1.6),
+    // 死亡宣告（法師）：一隻小怪頭上浮著紫色沙漏，外面一圈只剩四分之三的倒數弧
+    doomMark: foe(32, 46, 0.5)
+        + `<path d="M32 4 A13 13 0 1 1 19 17" stroke-width="5.5"/><path d="M32 4 A13 13 0 1 1 19 17" stroke="#b388ff" stroke-width="3"/>`
+        + `<rect x="25" y="6" width="14" height="3" fill="#5d4037" stroke-width="1.6"/><rect x="25" y="25" width="14" height="3" fill="#5d4037" stroke-width="1.6"/>`
+        + `<path d="M26.5 9 L37.5 9 Q37 15 33 17 Q37 19 37.5 25 L26.5 25 Q27 19 31 17 Q27 15 26.5 9 Z" fill="#ede7f6" stroke-width="1.6"/>`
+        + `<path d="M28.5 11 L35.5 11 L32.6 16 L31.4 16 Z M27.6 24.4 Q32 20 36.4 24.4 Z" fill="#b388ff" stroke="none"/>`,
+    // 魂珠（法師）：中間一顆青色的魂珠（裡面捲著一縷魂、亮點），往四周射出六顆拖著尾巴的魂彈
+    soulMote: [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + 0.3, x = 32 + Math.cos(a) * 22, y = 32 + Math.sin(a) * 22, tx = 32 + Math.cos(a) * 12, ty = 32 + Math.sin(a) * 12;
+        return duoStroke(`M${tx.toFixed(1)} ${ty.toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)}`, '#80deea', 2.4) + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#b2ebf2" stroke-width="2"/>`; }).join('')
+        + `<circle cx="32" cy="32" r="10" fill="#4dd0e1" stroke-width="2.6"/><path d="M36 32 A4 4 0 1 1 32 28 A2.4 2.4 0 1 1 33.6 31" stroke="#ffffff" stroke-width="1.6"/><circle cx="28.5" cy="28" r="2" fill="#ffffff" stroke="none"/>`,
+    // 落棺（法師）：一口六角木棺（鐵角、骷髏紋）從右上斜斜砸下來，底下的小怪頭上迸出星，地上一圈塵土
+    coffinDrop: `<ellipse cx="30" cy="56" rx="22" ry="5" fill="#bcaaa4" fill-opacity="0.6" stroke="none"/>` + foe(26, 46, 0.4)
+        + duoStroke('M56 4 L50 12 M62 12 L56 18', '#ede7f6', 1.8)
+        + `<g transform="rotate(30 38 24)"><path d="M33 6 L43 6 L47 14 L44 40 L32 40 L29 14 Z" fill="#4e342e" stroke-width="2.6"/><path d="M34.5 9 L41.5 9 L44.4 14.6 L41.8 37 L34.2 37 L31.6 14.6 Z" fill="#8d6e63" stroke="none"/>`
+        + `<path d="M35 17 A3 3 0 0 1 41 17 L40 20 L36 20 Z" fill="#f1ead6" stroke-width="1.4"/><circle cx="36.8" cy="17" r="0.9" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="39.2" cy="17" r="0.9" fill="${ICON_OUTLINE}" stroke="none"/>`
+        + [[33, 7], [43, 7], [32, 39], [44, 39]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#90a4ae" stroke-width="1.2"/>`).join('') + `</g>`
+        + `<path d="${starPath(24, 34, 6, 2.4, 5)}" fill="#fff8e1" stroke-width="1.4"/>`,
+    // 冥鎖（法師）：三隻小怪排成一個三角，之間用紫色鐵環鎖鏈連著，每隻腳下一圈鐐銬
+    soulShackle: [[12, 48], [52, 48], [32, 14]].map(([x, y]) => `<ellipse cx="${x}" cy="${y + 8}" rx="9" ry="3" stroke-width="4"/><ellipse cx="${x}" cy="${y + 8}" rx="9" ry="3" stroke="#9575cd" stroke-width="2"/>` + foe(x, y, 0.3)).join('')
+        + [[[18, 46], [46, 46]], [[16, 40], [28, 20]], [[48, 40], [36, 20]]].map(([[x1, y1], [x2, y2]]) => Array.from({ length: 5 }, (_, i) => { const k = (i + 0.5) / 5, x = x1 + (x2 - x1) * k, y = y1 + (y2 - y1) * k, a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+            return i % 2 ? `<path d="M${(x - Math.cos(a * Math.PI / 180) * 3.4).toFixed(1)} ${(y - Math.sin(a * Math.PI / 180) * 3.4).toFixed(1)} L${(x + Math.cos(a * Math.PI / 180) * 3.4).toFixed(1)} ${(y + Math.sin(a * Math.PI / 180) * 3.4).toFixed(1)}" stroke-width="4.4"/><path d="M${(x - Math.cos(a * Math.PI / 180) * 3.4).toFixed(1)} ${(y - Math.sin(a * Math.PI / 180) * 3.4).toFixed(1)} L${(x + Math.cos(a * Math.PI / 180) * 3.4).toFixed(1)} ${(y + Math.sin(a * Math.PI / 180) * 3.4).toFixed(1)}" stroke="#9575cd" stroke-width="2"/>`
+                : `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="4" ry="2.4" transform="rotate(${a.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="none" stroke-width="2.2" stroke="#9575cd"/>`; }).join('')).join(''),
+    // 骨潮（法師）：左下往右上湧出一道扇形的浪，浪頭是翻滾的肋骨，前面兩隻小怪被推開
+    boneSurge: `<path d="M8 58 L16 12.7 A46 46 0 0 1 53.3 50 Z" fill="#f1ead6" fill-opacity="0.32" stroke="none"/>`
+        + `<path d="M8 58 L22 26 A34 34 0 0 1 40 50 Z" fill="#f1ead6" fill-opacity="0.22" stroke="none"/>`
+        + `<path d="M16 12.7 A46 46 0 0 1 53.3 50" stroke-width="10"/><path d="M16 12.7 A46 46 0 0 1 53.3 50" stroke="#e8dfc6" stroke-width="6"/>`
+        + [-75, -60, -45, -30, -15].map((d, i) => { const a = d * Math.PI / 180, x = 8 + Math.cos(a) * 46, y = 58 + Math.sin(a) * 46, r = d + 90 + (i % 2 ? 40 : -30);
+            return `<g transform="rotate(${r} ${x.toFixed(1)} ${y.toFixed(1)})"><path d="M${(x - 6).toFixed(1)} ${(y + 2).toFixed(1)} A7 7 0 0 1 ${(x + 6).toFixed(1)} ${(y + 2).toFixed(1)}" stroke-width="4.6"/><path d="M${(x - 6).toFixed(1)} ${(y + 2).toFixed(1)} A7 7 0 0 1 ${(x + 6).toFixed(1)} ${(y + 2).toFixed(1)}" stroke="#fffdf5" stroke-width="2.4"/>`
+                + `<circle cx="${(x - 6).toFixed(1)}" cy="${(y + 2).toFixed(1)}" r="1.8" fill="#fffdf5" stroke-width="1.2"/><circle cx="${(x + 6).toFixed(1)}" cy="${(y + 2).toFixed(1)}" r="1.8" fill="#fffdf5" stroke-width="1.2"/></g>`; }).join('')
+        + foe(44, 8, 0.2) + foe(60, 34, 0.2) + duoStroke('M48 14 L52 10 M58 26 L62 22', '#fffdf5', 1.6)
+        + duoStroke('M12 46 L20 38 M10 36 L16 30 M20 52 L28 46', '#fffdf5', 1.6),
+    // 冥紙（法師）：五張米黃方紙往四周飄（中間金箔、一角燒黑、火邊），右下那張正燒到一隻小怪
+    jossPaper: [[14, 14, -20], [46, 10, 15], [10, 40, 35], [34, 30, -10], [50, 46, 25]].map(([x, y, r]) => `<g transform="rotate(${r} ${x} ${y})"><path d="M${x - 7} ${y - 7} L${x + 7} ${y - 7} L${x + 7} ${y + 3} L${x + 3} ${y + 7} L${x - 7} ${y + 7} Z" fill="#f3e5ab" stroke-width="2"/>`
+        + `<rect x="${x - 3.4}" y="${y - 3.4}" width="6" height="6" fill="#ffca28" stroke="none"/><path d="M${x + 7} ${y + 3} L${x + 3} ${y + 7} L${x + 4.6} ${y + 3.6} Z" fill="#3e2723" stroke="none"/><path d="M${x + 7.6} ${y + 1} L${x + 7.6} ${y + 3.4} L${x + 3.4} ${y + 7.6} L${x + 1} ${y + 7.6}" stroke="#ff9800" stroke-width="1.6"/></g>`).join('')
+        + foe(58, 58, 0.22),
+    // 骨蛇（稀有，法師）：一條骨蛇從地上的裂縫鑽出來扭成 S 形（一節節脊椎、上下骨刺），蛇顱張著毒牙咬向右上的小怪
+    boneSerpent: `<ellipse cx="12" cy="56" rx="10" ry="3.4" fill="#3e2723" stroke-width="2"/>`
+        + [[12, 54, 2.6], [14, 46, 3], [20, 40, 3.4], [28, 40, 3.6], [34, 44, 3.8], [40, 40, 4], [42, 32, 4.2], [38, 25, 4.4]].map(([x, y, r]) => `<path d="M${x - r * 0.4} ${y - r} L${x - r * 1.1} ${y - r * 1.8} M${x - r * 0.4} ${y + r} L${x - r * 1.1} ${y + r * 1.8}" stroke-width="3.4"/><path d="M${x - r * 0.4} ${y - r} L${x - r * 1.1} ${y - r * 1.8} M${x - r * 0.4} ${y + r} L${x - r * 1.1} ${y + r * 1.8}" stroke="#f1ead6" stroke-width="1.6"/><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.05}" fill="#f1ead6" stroke-width="2"/>`).join('')
+        + `<path d="M36 24 Q38 10 52 12 L54 16 Q44 22 40 26 Z" fill="#f1ead6" stroke-width="2.4"/><ellipse cx="44" cy="15.5" rx="2.4" ry="1.8" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="44.4" cy="15.4" r="0.9" fill="#80deea" stroke="none"/>`
+        + `<path d="M50 13 L52 8 L53 13 M51 17 L54 21 L52 16" fill="#fffdf5" stroke-width="1.4"/>` + foe(58, 6, 0.2),
+    // 死神降臨（稀有，法師）：飄著的連帽黑袍死神（破碎的下擺、帽裡骨白的骷髏臉、青光的眼），骨手握著一把大鐮刀斜舉過頭
+    reaperDescend: `<path d="M44 58 L44 6" stroke-width="5"/><path d="M44 58 L44 6" stroke="#5d4037" stroke-width="2.6"/>`
+        + `<path d="M45 6 Q30 0 14 12 Q28 7 44 11 Z" fill="#cfd8dc" stroke-width="2.4"/><path d="M16 12 Q29 6 43 9.5" stroke="#ffffff" stroke-width="1.2"/>`
+        + `<path d="M28 14 Q16 15 15 30 Q14 44 10 58 L16 53 L20 60 L25 54 L30 61 L34 54 L39 59 Q36 44 38 30 Q38 15 28 14 Z" fill="#37474f" stroke-width="2.6"/>`
+        + `<path d="M33 20 Q38 26 37 40 L37 55" stroke="#263238" stroke-width="4" stroke-opacity="0.8"/>`
+        + `<ellipse cx="28" cy="25" rx="7.5" ry="8.5" fill="#0d1114" stroke="none"/><ellipse cx="28.5" cy="25.5" rx="5" ry="6" fill="#e0e0e0" stroke-width="1.6"/>`
+        + `<ellipse cx="26.5" cy="24.6" rx="1.6" ry="2" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="30.6" cy="24.6" rx="1.6" ry="2" fill="${ICON_OUTLINE}" stroke="none"/><circle cx="26.6" cy="24.8" r="0.8" fill="#80deea" stroke="none"/><circle cx="30.7" cy="24.8" r="0.8" fill="#80deea" stroke="none"/>`
+        + `<path d="M34 34 Q41 32 43 36" fill="#37474f" stroke-width="2.4"/><circle cx="44" cy="36" r="3" fill="#e0e0e0" stroke-width="1.6"/>`,
     // 鬼火（怨靈）：中間一隻怨靈，外面一圈虛線軌道，三團青色鬼火沿著軌道轉（火尖往後甩），右邊那團正燒到一隻小怪
     wraithWisp: `<ellipse cx="32" cy="34" rx="25" ry="21" stroke="#80cbc4" stroke-width="2.2" stroke-dasharray="4 4"/>`
         + `<g transform="translate(18 18) scale(0.44)"><path d="${GHOST_PATH}" fill="#80cbc4" stroke-width="6"/><ellipse cx="26" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="38" cy="27" rx="3" ry="4" fill="${ICON_OUTLINE}" stroke="none"/></g>`
