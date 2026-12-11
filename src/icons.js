@@ -2494,6 +2494,48 @@ Object.assign(ICON_BODIES, {
     batCarry: duoStroke('M4 60 C14 54 24 44 30 36', '#b39ddb', 2.4)
         + foe(42, 38, 0.48) + `<path d="M38 26 L36 20 M46 26 L48 20" stroke-width="2.6"/>` + batAt(42, 16, 0.95),
     // 俯衝：蝙蝠斜著往右下衝，兩邊翼尖各往左上拖一道割痕，割痕各劃過一隻小怪
+    // 驚飛（蝠群）：吸血鬼人影被爪痕抓到，四隻蝙蝠從他身上往四個角飛出去，身後各一道淡紫風痕
+    batScatter: vampCapeAt(32, 38, 0.75, '#7e57c2')
+        + duoStroke('M26 30 L22 22 M38 30 L42 22 M26 46 L20 52 M38 46 L44 52', '#d1c4e9', 2.2)
+        + batAt(12, 12, 0.42) + batAt(52, 12, 0.42) + batAt(10, 56, 0.42) + batAt(54, 56, 0.42),
+    // 叼珠（蝠群）：一隻蝙蝠爪子抓著一顆發光的經驗球往左下飛，身後一道虛線拖尾
+    batFetch: `<path d="M58 58 Q46 50 40 38" stroke="#b39ddb" stroke-width="2.6" stroke-dasharray="4 4"/>`
+        + batAt(30, 20, 0.9)
+        + `<path d="M26 28 L24 36 M34 28 L36 36" stroke-width="2.4"/>`
+        + `<circle cx="30" cy="42" r="9" fill="#4fc3f7" stroke-width="2.6"/><circle cx="27" cy="39" r="2.6" fill="#e1f5fe" stroke="none"/>`,
+    // 蝠旋（蝠群）：一隻小怪被一圈旋風圍住，三隻蝙蝠繞著牠轉，風痕弧線
+    batWhirl: foe(32, 38, 0.52)
+        + `<ellipse cx="32" cy="38" rx="27" ry="16" stroke="#b39ddb" stroke-width="2.6" stroke-dasharray="14 6"/><ellipse cx="32" cy="38" rx="19" ry="10" stroke="#9575cd" stroke-width="2" stroke-dasharray="10 6"/>`
+        + batAt(10, 26, 0.4) + batAt(52, 24, 0.4) + batAt(34, 58, 0.4),
+    // 雁陣（蝠群）：五隻蝙蝠排成往右上的人字，前方兩隻小怪被割開
+    batPlow: batAt(40, 22, 0.42) + batAt(28, 28, 0.38) + batAt(36, 36, 0.38) + batAt(16, 34, 0.34) + batAt(30, 48, 0.34)
+        + foe(56, 12, 0.26) + duoStroke('M50 6 L62 18', '#ede7f6', 2),
+    // 倒掛（蝠群）：一隻蝙蝠頭朝下吊在小怪頭上，獠牙咬進去，咬的地方噴出紫血
+    batLatch: foe(32, 46, 0.62)
+        + `<g transform="rotate(180 32 18)">${batAt(32, 18, 0.85)}</g>`
+        + `<path d="M29 26 L30.5 31 L32 26 Z M33 26 L34.5 31 L36 26 Z" fill="#fafafa" stroke-width="1.2"/>`
+        + [[22, 34], [42, 32]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#7c4dff" stroke-width="1"/>`).join(''),
+    // 蝠雨（蝠群）：三隻蝙蝠從右上斜斜往下撲，落在一群擠在一起的小怪中間，地上一圈爪痕
+    batRain: foe(20, 50, 0.32) + foe(36, 54, 0.32) + foe(46, 46, 0.3)
+        + `<ellipse cx="32" cy="56" rx="22" ry="6" stroke="#b39ddb" stroke-width="2.2"/>`
+        + `<g transform="rotate(35 30 18)">${batAt(30, 18, 0.42)}</g><g transform="rotate(35 46 10)">${batAt(46, 10, 0.38)}</g><g transform="rotate(35 54 26)">${batAt(54, 26, 0.36)}</g>`
+        + duoStroke('M20 4 L26 12 M36 2 L42 8', '#d1c4e9', 1.8),
+    // 蝠吻（蝠群）：一隻小怪臉上一個淡紫的蝠翼唇印（兩顆白牙），牠揮出的爪子軟掉、斷成虛線
+    batKiss: foe(30, 40, 0.72)
+        + `<path d="M32 30 Q24 22 14 28 L18 30 L16 35 L23 33 Q27 39 32 36 Q37 39 41 33 L48 35 L46 30 L50 28 Q40 22 32 30 Z" fill="#9575cd" stroke-width="2.2"/>`
+        + `<path d="M28 35 L29.5 40 L31 35.5 Z M33 35.5 L34.5 40 L36 35 Z" fill="#fafafa" stroke-width="1.1"/>`
+        + `<path d="M52 44 Q58 50 60 58" stroke="#ede7f6" stroke-width="2.4" stroke-dasharray="3 4"/>`,
+    // 夜翼（稀有，蝠群）：一把紫色月牙飛刃的後半截化成蝙蝠翅膀，前端咬進一隻小怪
+    batWing: foe(48, 40, 0.5)
+        + batAt(22, 24, 0.95)
+        + `<path d="M14 30 A12 12 0 1 0 32 40 A9 9 0 1 1 14 30 Z" fill="#7c4dff" stroke-width="2.2"/>`
+        + duoStroke('M36 36 L42 38 M36 42 L42 42', '#ede7f6', 2),
+    // 蝠巢（稀有，蝠群）：一團深紫的枯枝巢，巢口兩對發光的眼睛，一隻蝙蝠正從巢裡飛出來
+    batHive: `<ellipse cx="30" cy="44" rx="24" ry="16" fill="#311b92" stroke-width="2.8"/>`
+        + [0, 1, 2, 3, 4, 5].map(i => `<path d="M${8 + i * 8} ${32 + (i % 2) * 4} Q${16 + i * 6} ${46} ${10 + i * 8} ${58}" stroke="#7e57c2" stroke-width="2"/>`).join('')
+        + `<ellipse cx="30" cy="42" rx="13" ry="7" fill="#1a0f3d" stroke="none"/>`
+        + [[23, 41], [27, 41], [33, 43], [37, 43]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#d1c4e9" stroke="none"/>`).join('')
+        + batAt(46, 16, 0.6),
     batDive: foe(42, 10, 0.4) + foe(10, 42, 0.4)
         + ['M33.3 1.3 Q46.2 9.8 56.9 20.4 L52.7 24.6 Q43.3 12.6 33.3 1.3 Z', 'M1.3 33.3 Q9.8 46.2 20.4 56.9 L24.6 52.7 Q12.6 43.3 1.3 33.3 Z'].map(d => `<path d="${d}" fill="#ede7f6" stroke-width="2"/>`).join('')
         + `<g transform="rotate(-45 40 40)">${batAt(40, 40, 0.95)}</g>`,

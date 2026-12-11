@@ -241,6 +241,26 @@ function chainLinks() { return bl('kinChain') ? KIN_CHAIN.links + (bl('kinChain'
 // 咬一口（跟咬一口一樣痛；不算口數、不回血）。都咬過了就跳回咬過的（剛咬的除外），只剩一隻（單挑首領）就再咬牠：第 16 條。
 // 俯衝是直直穿過一排、超音波震身邊一圈、叼走把怪丟遠；這張是一隻蝙蝠在怪堆裡跳來跳去。外觀：每跳一道弧形的淡紫飛痕，咬到的怪身上兩個牙洞
 const BAT_LEAP = { every: 5, count: 2, countPer: 1, hop: 90, time: 0.12, bend: 0.3, fade: 0.3, fang: '#EDE7F6', glow: '#B39DDB' };
+// ---- 蝠群補到 14 種：傷害都是蝙蝠咬一口（batBite）的倍數 ----
+// 驚飛：你挨打時（每 cd 秒一次），steps 隻蝙蝠從你身上往四面八方飛出去，各割一路上 reach 長、半寬 half 的怪（mult 倍）
+const BAT_SCATTER = { cd: 2, steps: [4, 5, 6, 7, 8, 9], reach: 150, half: 12, mult: 1, time: 0.35 };
+// 叼珠：每 every 秒，蝙蝠把離你 min 以外、reach 以內最遠的 steps 顆經驗球叼回來
+const BAT_FETCH = { every: 1.5, steps: [1, 2, 3, 4, 5, 6], min: 140, reach: 600 };
+// 蝠旋：蝙蝠每咬 every 口（全部一起數），被咬的那隻身邊捲起一圈蝠旋，steps 秒內每 tick 秒割半徑 r 內的怪（mult 倍）
+const BAT_WHIRL = { every: 8, steps: [1.5, 2, 2.5, 3, 3.5, 4], r: 46, tick: 0.25, mult: 0.4, spin: 7 };
+// 雁陣：你走路時，五隻蝙蝠在你前面排成人字，每 tick 秒割前方 reach 內、左右 cone 弧度內的怪（per 倍，每張多 perStep）
+const BAT_PLOW = { tick: 0.3, reach: 120, cone: 0.55, per: 0.6, perStep: 0.3, lead: 46 };
+function plowPer() { return BAT_PLOW.per + BAT_PLOW.perStep * Math.max(0, bl('batPlow') - 1); }
+// 倒掛：每隻蝙蝠每咬 every 口，就倒掛在那隻怪頭上 steps 秒，每 gap 秒咬一口（每一口都算咬，咬的效果照樣觸發）
+const BAT_LATCH = { every: 6, steps: [1, 1.5, 2, 2.5, 3, 3.5], gap: 0.3 };
+// 蝠雨：每 every 秒，steps 隻蝙蝠從天上一隻接一隻撲進畫面上怪最擠的地方（半徑 crowd 內數隻數），各炸開半徑 r（mult 倍）
+const BAT_RAIN = { every: 12, steps: [4, 5, 6, 7, 8, 9], r: 40, mult: 1.2, gap: 0.12, fall: 0.35, crowd: 90, spread: 50, retry: 1 };
+// 蝠吻：被蝙蝠咬過的怪 time 秒內打你少痛 steps
+const BAT_KISS = { time: 2, steps: [0.15, 0.2, 0.25, 0.3, 0.35, 0.4] };
+// 夜翼（稀有）：飛刃打中時化成一隻蝙蝠，time 秒內每 hop 秒跳到 reach 內最近的怪咬一口（mult 倍）
+const BAT_WING = { time: 2, hop: 0.3, reach: 140, mult: 1 };
+// 蝠巢（稀有）：蝙蝠倒下 delay 秒後，從你背上的蝠巢飛回來（不用等補）
+const BAT_HIVE = { delay: 1 };
 function leapCount() { return BAT_LEAP.count + (bl('batLeap') - 1) * BAT_LEAP.countPer; }
 // 裂爪（卡）：撕咬咬下去的那一刻撕出 count 道影爪（每張多 countPer 道）：第幾道就朝第幾近的那隻被咬的怪，被咬的不夠就在最近那隻兩側散開 fan，
 // 每道一條從你身上往外長 reach、寬 half×2 的直線，碰到的怪各挨撕咬的 share 倍（吃夜裡和血月的倍率，算你親手打的：長夜認）。
@@ -300,6 +320,8 @@ Object.assign(SCHOOLS, {
 });
 Object.assign(BLESSINGS, {
     // 稀有（只從寶棺出）；achvIcon：卡上的圖借成就裡的那張
+    batWing: { school: 'bats', name: '夜翼', rare: true, max: 1, desc: () => '飛刃打中時化成一隻蝙蝠，在怪群裡亂咬一陣' },
+    batHive: { school: 'bats', name: '蝠巢', rare: true, max: 1, desc: () => `蝙蝠倒下${secText(BAT_HIVE.delay)}後，從你背上的蝠巢飛回來` },
     kinBond: { school: 'kin', name: '血脈', rare: true, max: 1, desc: () => `身邊有眷屬時，你受的傷一半分給牠們` },
     kinVolley: { school: 'kin', name: '齊射', rare: true, max: 1, desc: () => '你丟飛刃時，每隻眷屬也跟著丟一把' },
     bloodTide: { school: 'bloodmagic', name: '血浪', rare: true, max: 1, desc: () => '每次血爆掀起一道血浪，一路往外推到畫面邊緣' },
@@ -334,6 +356,20 @@ Object.assign(BLESSINGS, {
         totalDesc: () => '站著不動時腳下畫出血陣，一直割陣裡的怪' },
     bmNeedle: { school: 'bloodmagic', name: '血針', max: 6, steps: BLOOD_NEEDLE.steps, desc: () => bl('bmNeedle') ? `多 ${stepUp('bmNeedle')} 根血針` : `飛刃每打中 ${BLOOD_NEEDLE.every} 下，凝出 ${BLOOD_NEEDLE.steps[0]} 根血針射向怪`,
         totalDesc: () => `飛刃每打中 ${BLOOD_NEEDLE.every} 下，凝出 ${blessVal('bmNeedle')} 根血針射向怪` },
+    batScatter: { school: 'bats', name: '驚飛', max: 6, steps: BAT_SCATTER.steps, desc: () => bl('batScatter') ? `多飛 ${stepUp('batScatter')} 隻` : `你挨打時，${BAT_SCATTER.steps[0]} 隻蝙蝠從你身上往外飛，割傷一路上的怪`,
+        totalDesc: () => `你挨打時，${blessVal('batScatter')} 隻蝙蝠從你身上往外飛，割傷一路上的怪` },
+    batFetch: { school: 'bats', name: '叼珠', max: 6, steps: BAT_FETCH.steps, desc: () => bl('batFetch') ? `多叼 ${stepUp('batFetch')} 顆` : `每${secText(BAT_FETCH.every)}，蝙蝠把遠處 ${BAT_FETCH.steps[0]} 顆經驗球叼回來`,
+        totalDesc: () => `每${secText(BAT_FETCH.every)}，蝙蝠把遠處 ${blessVal('batFetch')} 顆經驗球叼回來` },
+    batWhirl: { school: 'bats', name: '蝠旋', max: 6, steps: BAT_WHIRL.steps, desc: () => bl('batWhirl') ? `多轉${secText(stepUp('batWhirl'))}` : `蝙蝠每咬 ${BAT_WHIRL.every} 口，被咬的怪身邊捲起蝠旋${secText(BAT_WHIRL.steps[0])}`,
+        totalDesc: () => `蝙蝠每咬 ${BAT_WHIRL.every} 口，被咬的怪身邊捲起蝠旋${secText(blessVal('batWhirl'))}` },
+    batPlow: { school: 'bats', name: '雁陣', max: 6, per: BAT_PLOW.perStep, desc: () => bl('batPlow') ? '割得更痛' : '你走路時，蝙蝠在前面排成人字，割開前方的怪',
+        totalDesc: () => '你走路時，蝙蝠在前面排成人字，割開前方的怪' },
+    batLatch: { school: 'bats', name: '倒掛', max: 6, steps: BAT_LATCH.steps, desc: () => bl('batLatch') ? `多掛${secText(stepUp('batLatch'))}` : `蝙蝠每咬 ${BAT_LATCH.every} 口，倒掛在那隻怪頭上一直咬${secText(BAT_LATCH.steps[0])}`,
+        totalDesc: () => `蝙蝠每咬 ${BAT_LATCH.every} 口，倒掛在那隻怪頭上一直咬${secText(blessVal('batLatch'))}` },
+    batRain: { school: 'bats', name: '蝠雨', max: 6, steps: BAT_RAIN.steps, desc: () => bl('batRain') ? `多 ${stepUp('batRain')} 隻撲下來` : `每${secText(BAT_RAIN.every)}，${BAT_RAIN.steps[0]} 隻蝙蝠從天上撲進怪最擠的地方`,
+        totalDesc: () => `每${secText(BAT_RAIN.every)}，${blessVal('batRain')} 隻蝙蝠從天上撲進怪最擠的地方` },
+    batKiss: { school: 'bats', name: '蝠吻', max: 6, steps: BAT_KISS.steps, desc: () => bl('batKiss') ? `再少痛 ${pct(stepUp('batKiss'))}` : `被蝙蝠咬過的怪，${secText(BAT_KISS.time).trim()}內打你少痛 ${pct(BAT_KISS.steps[0])}`,
+        totalDesc: () => `被蝙蝠咬過的怪，${secText(BAT_KISS.time).trim()}內打你少痛 ${pct(blessVal('batKiss'))}` },
     bmSwell: { school: 'bloodmagic', name: '血漲', max: 6, steps: BLOOD_SWELL.steps, desc: () => bl('bmSwell') ? `每隻多漲 ${pct(stepUp('bmSwell'))}` : `血爆每打中一隻怪，下一次血爆大 ${pct(BLOOD_SWELL.steps[0])}`,
         totalDesc: () => `血爆每打中一隻怪，下一次血爆大 ${pct(blessVal('bmSwell'))}` },
     bmMirror: { school: 'bloodmagic', name: '血鏡', max: 6, per: BLOOD_MIRROR.perStep, desc: () => bl('bmMirror') ? '反噬得更痛' : '你挨打時，打你的怪挨一下血的反噬',
@@ -492,13 +528,15 @@ CLASSES.vampire = {
     onBossKill: () => { if (!vampState().night) gameState.run.flags.vampDayBoss = true; },
     heroSpeedMult: () => moonWolfActive() ? MOONWOLF_SPEED : 1,
     onHeroOverheal: (over) => countessOverheal(over),
-    heroDamageTakenMult: () => {
-        return (vampState().night ? 1 - blessVal('nightGuard') : 1) * (bl('kinBond') && bondThralls().length ? 1 - KIN_BOND.share : 1);
+    heroDamageTakenMult: (src) => {
+        return (vampState().night ? 1 - blessVal('nightGuard') : 1) * (bl('kinBond') && bondThralls().length ? 1 - KIN_BOND.share : 1)
+            * (src && src.kissUntil > worldTime ? 1 - blessVal('batKiss') : 1);
     },
     // 掉的血蓄進下一發血爆；血湧：挨一下就有機率立刻血爆（不花血）
     onHeroHurt: (lostFrac, source) => {
         const v = vampState();
         kinOnHeroHurt(lostFrac, source);
+        if (bl('batScatter')) batScatter();
         if (!schoolLearned('bloodmagic')) return;
         v.bloodLost += lostFrac;
         cocoonCharge(lostFrac);
@@ -552,8 +590,8 @@ CLASSES.vampire = {
     },
     blockHeroHit: () => bl('bmWard') > 0 && bloodWardBlock(),
     drawHero: (ctx, p) => { drawCocoon(ctx, p); drawBloodWard(ctx, p); drawBloodHeart(ctx, p); drawVampHud(ctx, p); },
-    drawHeroUnder: (ctx, p) => { drawNightGhosts(ctx, p); drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
-    drawWorld: (ctx) => { drawKinExtras(ctx); drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); drawKinChains(ctx); drawGiantBats(ctx); },
+    drawHeroUnder: (ctx, p) => { drawBatHive(ctx, p); drawNightGhosts(ctx, p); drawBurstCharge(ctx, p); drawMoonWolfAura(ctx, p); },
+    drawWorld: (ctx) => { drawKinExtras(ctx); drawBatExtras(ctx); drawBloodEchoes(ctx); drawBloodMarks(ctx); drawBleeds(ctx); drawBatStorm(ctx); drawKinChains(ctx); drawGiantBats(ctx); },
     drawGround: (ctx) => { drawVampGround(ctx); drawBloodGround(ctx); },
     drawScreen: (ctx) => drawVampSky(ctx),
     saveExtra: () => {
@@ -590,7 +628,7 @@ const HOLY_WATER_KILLER = { config: { type: 'HolyWater', name: '聖水', imageNa
 // cycle：晝夜走到哪（0～dayTime+nightTime()）；moonT：血月或棺木強制入夜的剩餘秒數；night：這一格是不是黑夜；
 // pools：地上的血沼；mists：蝙蝠倒下化成的血霧；surgeCd：血湧還要等幾秒
 function newVampState() {
-    return { commandT: 0, commandOn: null, sacrificeAt: -99, fangN: 0, armorT: KIN_ARMOR.every, swell: 0, burstN: 0, wardUntil: 0, wardLeft: 0, stepWalk: 0, lastX: 0, lastY: 0, prints: [], stillT: 0, circle: null, bladeN: 0, tides: [], heartT: BLOOD_HEART.beat, heartPulse: 0,
+    return { commandT: 0, commandOn: null, sacrificeAt: -99, fangN: 0, armorT: KIN_ARMOR.every, scatterAt: -99, fetchT: 0, whirlN: 0, whirls: [], plowT: 0, plowOn: 0, rainT: BAT_RAIN.every, swell: 0, burstN: 0, wardUntil: 0, wardLeft: 0, stepWalk: 0, lastX: 0, lastY: 0, prints: [], stillT: 0, circle: null, bladeN: 0, tides: [], heartT: BLOOD_HEART.beat, heartPulse: 0,
         cycle: 0, moonT: 0, night: false, bladeT: 0, burstT: 0, bloodLost: 0, biteT: 0, holyT: 0, reborn: false, bonusHp: 0, stormT: 0, clawT: 0, surgeCd: 0, pools: [], debtors: [], mists: [], fallen: [],
         echoes: [], bleeders: [], shadeT: 0, shades: [], chainT: 0, chains: [], chainFlash: 0,
         cocoonLost: 0, cocoonT: 0, lordT: LORD_CALL.every, colossusT: 0, giantBatT: GIANT_BAT.every, giantBats: [], ghostT: 0, ghosts: [] };
@@ -662,6 +700,7 @@ function vampUpdate(dt) {
     bloodBurst(p, dt);
     updateBloodExtras(dt, v, p, fighting);
     updateKinExtras(dt, v, p, fighting);
+    updateBatExtras(dt, v, p, fighting);
     updateEchoes(dt);
     updatePools(dt);
     updateMists(dt);
@@ -1138,6 +1177,240 @@ function burstAt(center, radius, dmg) {
     });
     gameState.visualEffects.push(new BloodBurstEffect(c, radius));
 }
+// ---------- 蝠群補的卡（規則在 BAT_SCATTER 那一段） ----------
+function batBite() {
+    for (const s of gameState.summons) if (s.isAlive && s instanceof BloodBat && s.life === undefined) return s.attack;
+    return 0;
+}
+function hiveBat() {
+    const p = gameState.player;
+    if (!p || !p.isAlive) return;
+    const u = gameState.units.BloodBat, b = new BloodBat(p.pos.x, p.pos.y - p.imageHeight * 0.3, u.level, p);
+    b.refreshStats();
+    gameState.summons.push(b);
+    if (inView(p.pos)) spawnParticles(p.pos.x, p.pos.y - p.imageHeight * 0.3, '#B39DDB', 6, 50, 0.35, 2);
+}
+function batScatter() {
+    const v = vampState(), p = gameState.player, S = BAT_SCATTER;
+    if (worldTime - v.scatterAt < S.cd) return;
+    const dmg = batBite() * S.mult;
+    if (!dmg) return;
+    v.scatterAt = worldTime;
+    const n = blessVal('batScatter'), a0 = Math.random() * Math.PI * 2, from = { x: p.pos.x, y: p.pos.y - 8 };
+    for (let i = 0; i < n; i++) {
+        const a = a0 + i / n * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
+        monsterGrid.forEachTouching({ x: from.x + ux * S.reach / 2, y: from.y + uy * S.reach / 2 }, S.reach / 2 + S.half, m => {
+            if (m.isAlive && touchesBand(from, ux, uy, S.reach, S.half, m)) m.takeDamage(dmg);
+        });
+        gameState.visualEffects.push(new BatFlightEffect(from, { x: from.x + ux * S.reach, y: from.y + uy * S.reach }, S.time));
+    }
+}
+function updateBatExtras(dt, v, p, fighting) {
+    if (!p.isAlive) return;
+    // 叼珠：最遠的幾顆先叼
+    if (bl('batFetch') && (v.fetchT -= dt) <= 0) {
+        v.fetchT = BAT_FETCH.every;
+        const minSq = BAT_FETCH.min ** 2, maxSq = BAT_FETCH.reach ** 2;
+        const list = gameState.orbs.filter(o => o.isAlive && !o.attracted && !o.inedible && distanceSq(o.pos, p.pos) > minSq && distanceSq(o.pos, p.pos) < maxSq);
+        list.sort((a, b) => distanceSq(b.pos, p.pos) - distanceSq(a.pos, p.pos));
+        for (const o of list.slice(0, blessVal('batFetch'))) { o.attracted = true; o.batCarry = true; }
+    }
+    // 蝠旋：跟著那隻怪轉，牠倒了就留在原地轉完
+    for (let i = v.whirls.length - 1; i >= 0; i--) {
+        const w = v.whirls[i];
+        if (w.m.isAlive) { w.x = w.m.pos.x; w.y = w.m.pos.y; }
+        w.a += BAT_WHIRL.spin * dt;
+        if ((w.t -= dt) <= 0) { v.whirls.splice(i, 1); continue; }
+        if ((w.tick -= dt) > 0) continue;
+        w.tick = BAT_WHIRL.tick;
+        monsterGrid.forEachTouching(w, BAT_WHIRL.r, m => { if (m.isAlive && distanceSq(m.pos, w) <= (BAT_WHIRL.r + m.radius) ** 2) m.takeDamage(w.dmg); });
+    }
+    // 雁陣：走路才排，站下來就散
+    const mv = getMoveVector(), len = Math.hypot(mv.x, mv.y);
+    v.plowOn = bl('batPlow') && fighting && len > 0.1 ? Math.min(1, v.plowOn + dt * 4) : Math.max(0, v.plowOn - dt * 4);
+    if (len > 0.1) v.plowDir = Math.atan2(mv.y, mv.x);
+    if (bl('batPlow') && fighting && len > 0.1 && (v.plowT -= dt) <= 0) {
+        v.plowT = BAT_PLOW.tick;
+        const P = BAT_PLOW, dmg = batBite() * plowPer(), a = v.plowDir;
+        monsterGrid.forEachTouching(p.pos, P.reach, m => {
+            if (!m.isAlive) return;
+            const dx = m.pos.x - p.pos.x, dy = m.pos.y - p.pos.y, d = Math.hypot(dx, dy);
+            if (d - m.radius > P.reach) return;
+            let da = Math.abs(Math.atan2(dy, dx) - a);
+            if (da > Math.PI) da = Math.PI * 2 - da;
+            if (da <= P.cone || d < m.radius) m.takeDamage(dmg);
+        });
+    }
+    // 蝠雨：找怪最擠的地方
+    if (bl('batRain') && fighting && (v.rainT -= dt) <= 0) {
+        const R = BAT_RAIN, dmg = batBite() * R.mult;
+        let best = null, bn = 0;
+        if (dmg) for (const m of gameState.monsters) {
+            if (!m.isAlive || !inView(m.pos)) continue;
+            let n = 0;
+            monsterGrid.forEachInRadius(m.pos, R.crowd, () => n++);
+            if (n > bn) { bn = n; best = m; }
+        }
+        if (!best) v.rainT = R.retry;
+        else {
+            v.rainT = R.every;
+            const c = { x: best.pos.x, y: best.pos.y };
+            for (let i = 0; i < blessVal('batRain'); i++) {
+                const at = { x: c.x + randomInRange(-R.spread, R.spread), y: c.y + randomInRange(-R.spread, R.spread) * 0.7 };
+                afterDelay(i * R.gap, () => gameState.visualEffects.push(new BatRainEffect(at, dmg)));
+            }
+        }
+    }
+}
+// 一隻飛著的蝙蝠（拿蝠群的圖縮小、染一層淡紫的光邊，分得出是招式不是蝠群本身），飛行的特效都用這張；同時會有很多隻。
+// 蝠群的圖是選配圖（OPTIONAL_ART），晚一點才載好：載好之前不畫，免得把空白的貼圖存起來
+const batGhostSpr = spriteOnce(40 * 2, 30 * 2, g => {
+    const img = images.blood_bat, k = Math.min(64 / img.naturalWidth, 48 / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    g.shadowColor = '#D1C4E9'; g.shadowBlur = 8;
+    g.drawImage(img, 40 - w / 2, 30 - h / 2, w, h);
+});
+function drawBatGhost(ctx, base, x, y, rot, s = 1) {
+    const img = images.blood_bat;
+    if (img && img.naturalWidth) drawImageAt(ctx, base, batGhostSpr(), x, y, rot, s, -20, -15, 40, 30);
+}
+// 驚飛：一隻蝙蝠從你身上衝出去，身後一道淡紫的風痕
+class BatFlightEffect extends TimedEffect {
+    constructor(from, to, time) { super({ ...to }, time); this.from = { ...from }; this.to = { ...to }; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, e = 1 - (1 - k) * (1 - k), x = this.from.x + (this.to.x - this.from.x) * e, y = this.from.y + (this.to.y - this.from.y) * e;
+        ctx.save();
+        ctx.globalAlpha = 1 - k * 0.6; ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(209, 196, 233, 0.8)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(this.from.x + (x - this.from.x) * 0.35, this.from.y + (y - this.from.y) * 0.35); ctx.lineTo(x, y); ctx.stroke();
+        const base = ctx.getTransform();
+        drawBatGhost(ctx, base, x, y, 0, 1);
+        ctx.setTransform(base);
+        ctx.restore();
+    }
+}
+// 蝠雨：一隻蝙蝠從上面斜斜撲下來，落地炸開一圈淡紫的爪痕
+class BatRainEffect extends TimedEffect {
+    constructor(at, dmg) { super({ ...at }, BAT_RAIN.fall + 0.3); this.dmg = dmg; }
+    update(dt) {
+        super.update(dt);
+        if (this.hit || this.duration - this.life < BAT_RAIN.fall) return;
+        this.hit = true;
+        const R = BAT_RAIN.r;
+        monsterGrid.forEachTouching(this.pos, R, m => { if (m.isAlive && distanceSq(m.pos, this.pos) <= (R + m.radius) ** 2) m.takeDamage(this.dmg); });
+        if (inView(this.pos)) spawnParticles(this.pos.x, this.pos.y, '#B39DDB', 6, 70, 0.35, 2.5);
+    }
+    draw(ctx) {
+        const t = this.duration - this.life, F = BAT_RAIN.fall, x = this.pos.x, y = this.pos.y;
+        ctx.save();
+        if (t < F) {
+            const k = t / F, base = ctx.getTransform();
+            ctx.globalAlpha = 0.35; ctx.fillStyle = '#1A0F3D';
+            ctx.beginPath(); ctx.ellipse(x, y, 10 + k * 10, 4 + k * 4, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+            drawBatGhost(ctx, base, x - (1 - k) * 60, y - (1 - k) * 160, 0.6, 1.2);
+            ctx.setTransform(base);
+        } else {
+            const k = (t - F) / 0.3, R = BAT_RAIN.r * (0.5 + 0.5 * k);
+            ctx.globalAlpha = 1 - k;
+            ctx.strokeStyle = '#B39DDB'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(x, y, R, R * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineCap = 'round';
+            for (const o of [-8, 0, 8]) { ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + o - 6, y - 12); ctx.lineTo(x + o + 4, y + 6); ctx.stroke(); ctx.strokeStyle = '#EDE7F6'; ctx.lineWidth = 2; ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 夜翼：飛刃化成的蝙蝠，在怪群裡一隻跳一隻咬
+class NightWingEffect extends TimedEffect {
+    constructor(m) { super({ x: m.pos.x, y: m.pos.y }, BAT_WING.time); this.m = m; this.from = { x: m.pos.x, y: m.pos.y - 10 }; this.at = { ...this.from }; this.hop = 0; this.bite(); }
+    bite() {
+        const m = this.m;
+        if (m && m.isAlive) { m.takeDamage(batBite() * BAT_WING.mult); if (inView(m.pos)) spawnParticles(m.pos.x, m.pos.y - 6, VAMP_ATTACK_COLOR, 3, 40, 0.3, 2); }
+    }
+    update(dt) {
+        super.update(dt);
+        if (this.life <= 0) return;
+        if ((this.hop += dt) < BAT_WING.hop) return;
+        this.hop = 0;
+        this.from = { ...this.at };
+        let best = null, bd = Infinity;
+        monsterGrid.forEachTouching(this.at, BAT_WING.reach, o => { if (!o.isAlive || o === this.m) return; const d = distanceSq(o.pos, this.at); if (d < bd) { bd = d; best = o; } });
+        this.m = best || (this.m && this.m.isAlive ? this.m : null);
+        if (!this.m) { this.life = 0; return; }
+        this.bite();
+    }
+    draw(ctx) {
+        const k = Math.min(1, this.hop / BAT_WING.hop * 3), m = this.m;
+        if (m) { this.at.x = this.from.x + (m.pos.x - this.from.x) * k; this.at.y = this.from.y + (m.pos.y - 10 - this.from.y) * k; }
+        const base = ctx.getTransform();
+        ctx.globalAlpha = Math.min(1, this.life / 0.3);
+        ctx.drawImage(getGlowSprite('#B39DDB'), this.at.x - 18, this.at.y - 18, 36, 36);
+        drawBatGhost(ctx, base, this.at.x, this.at.y + Math.sin(worldTime * 30) * 2, 0, 0.9);
+        ctx.setTransform(base);
+        ctx.globalAlpha = 1;
+    }
+}
+// 蝠吻：被咬過的怪頭上一個淡紫的蝠翼唇印，往下垂的兩顆小牙
+const kissMark = spriteOnce(18 * 3, 10 * 3, g => {
+    g.scale(3, 3); g.translate(9, 5);
+    g.fillStyle = '#9575CD'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(0, -1.5); g.quadraticCurveTo(-4, -5, -8.4, -2); g.lineTo(-6, -1); g.lineTo(-7, 1.4); g.lineTo(-4, 0.6); g.quadraticCurveTo(-2, 3, 0, 1.6);
+    g.quadraticCurveTo(2, 3, 4, 0.6); g.lineTo(7, 1.4); g.lineTo(6, -1); g.lineTo(8.4, -2); g.quadraticCurveTo(4, -5, 0, -1.5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#FAFAFA'; g.lineWidth = 0.5;
+    g.beginPath(); g.moveTo(-1.6, 1.4); g.lineTo(-1, 3.8); g.lineTo(-0.4, 1.6); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(0.4, 1.6); g.lineTo(1, 3.8); g.lineTo(1.6, 1.4); g.closePath(); g.fill(); g.stroke();
+});
+// 蝠巢：主角背後肩上一團深紫的枯枝巢，裡面露出兩對發光的小眼睛
+const hiveSpr = spriteOnce(24 * 3, 20 * 3, g => {
+    g.scale(3, 3); g.translate(12, 11);
+    g.fillStyle = '#311B92'; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.1;
+    g.beginPath(); g.ellipse(0, 0, 10, 7.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = '#7E57C2'; g.lineWidth = 0.9;
+    for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(-10 + i * 3, -6 + (i % 2) * 2); g.quadraticCurveTo(-4 + i * 2, 2, -9 + i * 3.6, 7); g.stroke(); }
+    g.fillStyle = '#1A0F3D'; g.beginPath(); g.ellipse(0, -1, 6, 3.6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#D1C4E9';
+    for (const [x, y] of [[-3.4, -1.4], [-1.8, -1.4], [1.8, -0.6], [3.4, -0.6]]) { g.beginPath(); g.arc(x, y, 0.7, 0, Math.PI * 2); g.fill(); }
+});
+function drawBatHive(ctx, p) {
+    if (!bl('batHive')) return;
+    const f = p.facingDirection < 0 ? 1 : -1;
+    ctx.drawImage(hiveSpr(), p.pos.x + f * p.radius * 0.9 - 15, p.pos.y - p.imageHeight * 0.12 - 12, 30, 25);
+}
+function drawBatExtras(ctx) {
+    const v = vampState(), p = gameState.player, base = ctx.getTransform();
+    if (bl('batFetch')) for (const o of gameState.orbs) {
+        if (!o.batCarry || !o.isAlive || !inView(o.pos)) continue;
+        drawBatGhost(ctx, base, o.pos.x, o.pos.y - 12 + Math.sin(worldTime * 24 + o.pos.x) * 2, 0, 0.75);
+    }
+    for (const w of v.whirls) {
+        if (!inView(w)) continue;
+        ctx.setTransform(base);
+        ctx.globalAlpha = Math.min(1, w.t / 0.3) * 0.5;
+        ctx.strokeStyle = '#B39DDB'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(w.x, w.y, BAT_WHIRL.r, BAT_WHIRL.r * 0.6, 0, w.a, w.a + Math.PI * 1.2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(w.x, w.y, BAT_WHIRL.r * 0.7, BAT_WHIRL.r * 0.42, 0, w.a + Math.PI, w.a + Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = Math.min(1, w.t / 0.3);
+        for (let i = 0; i < 3; i++) { const a = w.a + i * Math.PI * 2 / 3; drawBatGhost(ctx, base, w.x + Math.cos(a) * BAT_WHIRL.r * 0.85, w.y - 8 + Math.sin(a) * BAT_WHIRL.r * 0.5, Math.cos(a) * 0.3, 0.8); }
+    }
+    ctx.setTransform(base);
+    ctx.globalAlpha = 1;
+    if (v.plowOn > 0 && p) {
+        const a = v.plowDir || 0, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, L = BAT_PLOW.lead;
+        ctx.globalAlpha = v.plowOn;
+        for (const [f, s] of [[1, 0], [0.62, 1], [0.62, -1], [0.24, 2], [0.24, -2]]) {
+            const x = p.pos.x + ux * L * (0.6 + f) + nx * s * 18, y = p.pos.y - 10 + uy * L * (0.6 + f) + ny * s * 18;
+            drawBatGhost(ctx, base, x, y + Math.sin(worldTime * 26 + s) * 2, 0, 0.85);
+        }
+        ctx.setTransform(base);
+        ctx.globalAlpha = 1;
+    }
+    if (bl('batKiss')) for (const m of gameState.monsters) {
+        if (!(m.kissUntil > worldTime) || !m.isAlive || !inView(m.pos)) continue;
+        ctx.globalAlpha = Math.min(1, (m.kissUntil - worldTime) / 0.4);
+        ctx.drawImage(kissMark(), m.pos.x - 9, m.pos.y - m.imageHeight * 0.55 - 6, 18, 10);
+    }
+    ctx.globalAlpha = 1;
+}
 // ---------- 眷屬補的卡（規則在 KIN_COMMAND 那一段） ----------
 function thralls() { return gameState.summons.filter(s => s.isAlive && s instanceof Thrall); }
 function nearThralls(at, reach) {
@@ -1380,6 +1653,7 @@ function bloodWardBlock() {
 }
 function bladeHit(m) {
     popBloodMark(m);
+    if (bl('batWing') && m.isAlive) gameState.visualEffects.push(new NightWingEffect(m));
     if (!bl('bmNeedle')) return;
     const v = vampState();
     if (++v.bladeN % BLOOD_NEEDLE.every) return;
@@ -2351,6 +2625,7 @@ class BloodBat extends SummonUnit {
         if (this.carry) { this.tickFlash(dt); this.carryOn(dt); return; }
         if (this.dive) { this.tickFlash(dt); this.diveOn(dt); return; }
         if (this.leapChain) { this.tickFlash(dt); this.leapOn(dt); return; }
+        if (this.latch) { this.tickFlash(dt); this.latchOn(dt); return; }
         if (vampState().stormT > 0 && this.stormSlot !== undefined) { this.tickFlash(dt); stormBat(this, dt); return; }
         super.update(dt, monsters, summons, player);
     }
@@ -2379,6 +2654,17 @@ class BloodBat extends SummonUnit {
         super.computeStats();
         this.attack *= nightMult();
         if (this.life !== undefined) this.drawScale = BAT_SPLIT.scale;
+    }
+    // 倒掛：吊在那隻怪頭上，每 gap 秒咬一口；牠倒了、時間到、或這一口剛好開始俯衝／叼走／連咬就放開
+    latchOn(dt) {
+        const L = this.latch, m = L.m;
+        if (!m.isAlive || (L.t -= dt) <= 0) { this.latch = null; return; }
+        this.pos.x = m.pos.x; this.pos.y = m.pos.y - m.imageHeight * 0.45;
+        if ((L.gap -= dt) > 0) return;
+        L.gap = BAT_LATCH.gap;
+        this.target = m;
+        this.attackTarget();
+        if (this.dive || this.carry || this.leapChain) this.latch = null;
     }
     // 俯衝：方向是蝙蝠 → 咬的那隻怪（疊在一起就用主角 → 那隻怪）
     startDive(t) {
@@ -2434,6 +2720,14 @@ class BloodBat extends SummonUnit {
     // 俯衝中頭朝衝的方向斜過去（同時最多十來隻，轉一次畫布不貴）
     draw(ctx) {
         const c = this.dive;
+        if (this.latch && this.image) {
+            // 倒掛：頭朝下吊在怪頭上
+            const s = this.drawScale || 1, w = this.imageWidth * s, h = this.imageHeight * s;
+            ctx.save(); ctx.translate(this.pos.x, this.pos.y); ctx.scale(1, -1);
+            ctx.drawImage(this.getCachedSprite(this.facingDirection < 0), -w / 2, -h / 2, w, h);
+            ctx.restore();
+            return;
+        }
         if (!c || !this.image) { super.draw(ctx); return; }
         const s = this.drawScale || 1, w = this.imageWidth * s, h = this.imageHeight * s, flipped = this.facingDirection < 0;
         ctx.save();
@@ -2454,6 +2748,12 @@ class BloodBat extends SummonUnit {
         if (Math.random() < 0.25) spawnParticles(t.pos.x, t.pos.y, VAMP_ATTACK_COLOR, 2, 40, 0.3, 2);
         this.bites++;
         if (bl('batBleed')) addBleed(t, this.attack * BAT_BLEED.share);
+        if (bl('batKiss')) t.kissUntil = worldTime + BAT_KISS.time;
+        if (bl('batWhirl') && ++vampState().whirlN % BAT_WHIRL.every === 0) vampState().whirls.push({ m: t, x: t.pos.x, y: t.pos.y, t: blessVal('batWhirl'), tick: 0, dmg: this.attack * BAT_WHIRL.mult, a: Math.random() * 6 });
+        if (bl('batLatch') && !this.latch && (this.latchBites = (this.latchBites || 0) + 1) >= BAT_LATCH.every && t.isAlive && !this.carry && !this.dive && !this.leapChain) {
+            this.latchBites = 0;
+            this.latch = { m: t, t: blessVal('batLatch'), gap: BAT_LATCH.gap };
+        }
         if (bl('batSonic') && this.bites % batSonicEvery() === 0) batSonic(this);
         if (bl('batCarry') && this.bites % batCarryEvery() === 0 && t.isAlive && !(t instanceof BossMonster) && !t.isElite) this.startCarry(t);
         // 叼著怪的那一口不衝：口數留著，下一口再衝
@@ -2467,7 +2767,9 @@ class BloodBat extends SummonUnit {
         if (!this.isAlive) return;
         this.isAlive = false;
         if (this.life !== undefined || this.leaving) { spawnParticles(this.pos.x, this.pos.y, VAMP_ATTACK_COLOR, 5, 40, 0.3); return; }
-        gameState.units.BloodBat.count--;
+        // 蝠巢：名額不還，過一下從主角背上飛一隻新的出來
+        if (bl('batHive')) afterDelay(BAT_HIVE.delay, hiveBat);
+        else gameState.units.BloodBat.count--;
         if (bl('batMist')) { const life = batMistTime(); vampState().mists.push({ x: this.pos.x, y: this.pos.y, t: life, life, tick: 0, seed: Math.random() * 10 }); }
         onSummonDeath(this);
         spawnParticles(this.pos.x, this.pos.y, VAMP_ATTACK_DARK, 8, 60, 0.4);
