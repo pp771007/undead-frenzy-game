@@ -2054,6 +2054,51 @@ Object.assign(ICON_BODIES, {
         + `${shine(24, 19, 3.5, 1.6, -10)}${shine(13, 36, 2, 5, 15)}`
         + `<g transform="rotate(-25 46 12)">${bearPawAt(46, 12, 0.72)}</g>`,
     // 蜂群（巨熊）：一隻小怪被五隻蜜蜂圍著叮（金黃身體、深色條紋、透明翅膀、尾刺），蜂群後面拖著虛線飛行軌跡，左下一隻熊掌
+    // 滾木（巨熊）：一根帶樹皮的圓木（端面一圈圈年輪）往右下滾，後面拖兩道塵土線，前面一隻小怪被撞飛
+    bearLog: duoStroke('M4 22 L16 30 M2 34 L12 40', '#d7ccc8', 2.2)
+        + `<g transform="rotate(32 30 36)"><rect x="12" y="26" width="34" height="20" rx="2" fill="#6d4c41" stroke-width="3"/>`
+        + `<path d="M12 31 Q29 29 46 31 M12 37 Q29 39 46 37 M12 42 Q29 40 46 42" stroke="#3e2723" stroke-width="1.6"/>`
+        + `<ellipse cx="46" cy="36" rx="6" ry="10" fill="#d7b98e" stroke-width="2.6"/><ellipse cx="46" cy="36" rx="3.4" ry="6" stroke="#a1887f" stroke-width="1.4"/><ellipse cx="46" cy="36" rx="1.2" ry="2.4" stroke="#a1887f" stroke-width="1.2"/></g>`
+        + `<g transform="rotate(30 56 14)">${foe(56, 14, 0.32)}</g>` + `<path d="${starPath(48, 22, 5, 2, 5)}" fill="#fff59d" stroke-width="1.4"/>`,
+    // 咬住（巨熊）：熊頭張大嘴從右邊咬住一隻小怪，上下兩排白牙嵌進怪身上，旁邊一個「×2」般的咬痕
+    bearMaul: foe(20, 38, 0.6)
+        + `<path d="M30 22 Q52 6 62 22 L60 30 Q50 22 36 30 Z" fill="#8d6e63" stroke-width="2.8"/><path d="M30 52 Q52 66 62 48 L60 42 Q50 50 36 44 Z" fill="#8d6e63" stroke-width="2.8"/>`
+        + [[36, 30, 1], [42, 27, 1], [48, 26, 1], [54, 27, 1], [36, 44, -1], [42, 47, -1], [48, 48, -1], [54, 46, -1]].map(([x, y, d], i) => `<path d="M${x - 2.6} ${y} L${x} ${y + d * (i % 4 === 0 ? 8 : 5)} L${x + 2.6} ${y} Z" fill="#fff8e1" stroke-width="1.4"/>`).join('')
+        + `<circle cx="56" cy="16" r="2" fill="${ICON_OUTLINE}" stroke="none"/><ellipse cx="62" cy="26" rx="2.6" ry="2" fill="${ICON_OUTLINE}" stroke="none"/>`,
+    // 磨爪（巨熊）：一隻熊掌的三根爪在一塊磨刀石上磨，爪尖發白光、迸出火星
+    bearWhet: `<path d="M6 50 L58 44 L60 54 L8 60 Z" fill="#90a4ae" stroke-width="3"/><path d="M8 52 L58 46" stroke="#cfd8dc" stroke-width="2"/>`
+        + `<g transform="rotate(200 30 20)">${bearPawAt(30, 20, 1.1)}</g>`
+        + [24, 31, 38].map(x => `<path d="M${x} 32 Q${x + 4} 40 ${x + 1} 46" stroke-width="5"/><path d="M${x} 32 Q${x + 4} 40 ${x + 1} 46" stroke="#fff8e1" stroke-width="2.6"/>`).join('')
+        + [[46, 38, 3.5], [52, 34, 2.6], [16, 40, 2.6]].map(([x, y, r]) => `<path d="${starPath(x, y, r * 1.4, r * 0.5, 4)}" fill="#fff59d" stroke-width="1.2"/>`).join(''),
+    // 泥浴（巨熊）：熊頭泡在一灘泥巴裡，身上糊著一塊塊深褐的泥、泥點往上濺
+    bearMud: `<ellipse cx="32" cy="52" rx="28" ry="9" fill="#5d4037" stroke-width="3"/><ellipse cx="24" cy="50" rx="8" ry="2" fill="#8d6e63" stroke="none"/>`
+        + bearHeadAt(32, 34, 1.15)
+        + [[22, 26, 5, 3.5], [40, 22, 4, 3], [44, 38, 5, 3.5], [18, 40, 4, 3]].map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#5d4037" stroke-width="1.6"/>`).join('')
+        + [[8, 34, 3], [58, 30, 3], [12, 18, 2.4], [54, 14, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#6d4c41" stroke-width="1.4"/>`).join(''),
+    // 同心（巨熊）：左邊大熊掌（化身的你）和右邊小熊掌同時拍下，兩掌之間一道金色的連結弧
+    bearEcho: duoStroke('M20 22 Q32 6 46 24', '#ffe082', 2.6)
+        + bearPawAt(18, 38, 1.15) + bearPawAt(48, 42, 0.8)
+        + `<ellipse cx="18" cy="58" rx="16" ry="4" stroke="#ffe082" stroke-width="2.4"/><ellipse cx="48" cy="58" rx="12" ry="3.2" stroke="#ffe082" stroke-width="2.2"/>`,
+    // 掌印（巨熊）：小怪身上印著一個熊掌印，一顆荊棘種子砸下來，掌印炸開一圈土
+    pawMark: foe(32, 40, 0.72)
+        + `<g transform="translate(32 42) scale(0.9)"><ellipse cx="0" cy="3" rx="6" ry="5" fill="#6d4c41" stroke="#ffe0b2" stroke-width="1.6"/>${[[-6.5, -3.5], [-2.4, -7], [2.4, -7], [6.5, -3.5]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.2" ry="2.8" fill="#6d4c41" stroke="#ffe0b2" stroke-width="1.4"/>`).join('')}</g>`
+        + burrAt(50, 12, 0.7) + duoStroke('M46 18 L40 28', '#c5e1a5', 2)
+        + duoStroke('M14 30 L8 26 M50 32 L57 28 M18 54 L10 58 M46 56 L54 60', '#a1887f', 2.2),
+    // 撈魚（巨熊）：熊掌從水裡撈起一條銀藍色的魚往上甩，水花四濺
+    bearSalmon: `<path d="M2 50 Q12 44 22 50 T42 50 T62 50 L62 64 L2 64 Z" fill="#4fc3f7" stroke-width="2.6"/><path d="M6 54 Q14 50 22 54" stroke="#e1f5fe" stroke-width="1.8"/>`
+        + `<g transform="rotate(-150 20 42)">${bearPawAt(20, 42, 0.8)}</g>`
+        + `<g transform="rotate(-35 42 22)"><path d="M26 22 L32 16 L32 28 Z" fill="#4db6ac" stroke-width="2"/><path d="M30 22 C36 12 52 12 58 22 C52 30 36 30 30 22 Z" fill="#cfd8dc" stroke-width="2.6"/>`
+        + `<path d="M31 21 C37 14 51 14 57 21 Q44 19 31 21 Z" fill="#26a69a" stroke="none"/><path d="M38 25 Q46 27 54 24" stroke="#ffffff" stroke-width="1.8"/><circle cx="52" cy="20" r="2" fill="#ffffff" stroke-width="1.2"/></g>`
+        + [[12, 36, 2.6], [30, 38, 2.2], [8, 44, 2], [36, 44, 2]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#b3e5fc" stroke-width="1.2"/>`).join(''),
+    // 巨熊（稀有，巨熊）：一隻大熊頭，周圍一整圈拍擊的白色衝擊弧，四邊各一隻小怪被拍開
+    bearGiant: [0, 90, 180, 270].map(b => duoStroke(arcD(32, 34, 27, b + 15, b + 75), '#fff3e0', 3.4)).join('')
+        + foe(6, 8, 0.26) + foe(58, 8, 0.26) + foe(6, 60, 0.26) + foe(58, 60, 0.26)
+        + bearHeadAt(32, 36, 1.45),
+    // 荊甲（稀有，巨熊）：熊頭外面圍著一圈帶米白尖刺的綠色荊棘藤，一隻小怪的爪子打上來被刺扎中
+    bearThorns: bearHeadAt(30, 36, 1.2)
+        + duoStroke(arcD(30, 36, 22, 170, 370), '#6b7d2c', 4)
+        + [180, 210, 240, 270, 300, 330, 360].map(a => { const r = a * Math.PI / 180, x = 30 + Math.cos(r) * 22, y = 36 + Math.sin(r) * 22, c = Math.cos(r), s = Math.sin(r); return `<path d="M${(x - s * 2.4).toFixed(1)} ${(y + c * 2.4).toFixed(1)} L${(x + c * 9).toFixed(1)} ${(y + s * 9).toFixed(1)} L${(x + s * 2.4).toFixed(1)} ${(y - c * 2.4).toFixed(1)} Z" fill="#f1ead6" stroke-width="1.6"/>`; }).join('')
+        + foe(56, 54, 0.3) + `<path d="${starPath(50, 40, 5, 2, 5)}" fill="#fff59d" stroke-width="1.4"/>`,
     bearBees: foe(34, 36, 0.62)
         + `<path d="M8 26 C12 14 22 10 30 12 M52 50 C60 44 60 34 56 26" stroke="#fff3c4" stroke-width="1.8" stroke-dasharray="2.5 3"/>`
         + [[20, 22, 20], [46, 14, -15], [54, 34, 70], [16, 44, -60], [44, 52, 30]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})">`
