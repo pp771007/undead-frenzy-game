@@ -49,6 +49,11 @@ export function soulGainMult() {
     const ev = getWaveEvent();
     return (1 + blessVal('soulHarvest')) * (ev && ev.soulMult ? ev.soulMult : 1) * (1 + waveSoulBonus()) * runMods().soulMult;
 }
+// 碎甲（德魯伊狼群）：這隻怪 time 秒內挨的每一下都乘上 mult；重複碎甲取久的那個
+export function exposeMonster(m, mult, time) {
+    m.exposedMult = mult;
+    m.exposedUntil = Math.max(m.exposedUntil || 0, worldTime + time);
+}
 export function shieldWallCut(m) {
     // 場上沒有盾衛時（大部分時間）直接略過，不用每一下都查格子
     if (shieldCheckFrame !== frameNo) {
@@ -346,7 +351,7 @@ export class Monster extends GameObject {
     }
 
     // 我方打出 amount 時這隻怪實際扣多少（takeDamage 用；首領要先知道會不會打穿階段門檻也用這個）
-    dealtDamage(amount, cut = shieldWallCut(this)) { return amount * (1 - cut); }
+    dealtDamage(amount, cut = shieldWallCut(this)) { return amount * (1 - cut) * (this.exposedUntil > worldTime ? this.exposedMult : 1); }
     takeDamage(amount) {
         if (!this.isAlive) return;
         // 打在怪身上的傷害都是我方造成的：局外的「全軍傷害」與骨盾衛兵的盾陣都在這裡統一算，主角、召喚物、大招、反傷都算
