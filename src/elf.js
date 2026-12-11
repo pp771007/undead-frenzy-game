@@ -364,7 +364,11 @@ const HALO = { every: 5, per: 0.5, out: 70, time: 0.45, damage: 35, color: '#D1C
 // 月冰（稀有）：在月光裡被灼燒累計 need 秒的怪凍成月冰（暈 hold 秒，首領不吃暈），時間到碎開，一圈（r）的怪（連牠）挨 damage
 // need 是 3 秒時，前段的怪在圈裡活不到 3 秒，20 秒只凍到 1 隻
 // maxSize：大隻的怪（菁英、首領）冰塊不跟著放大，不然整塊冰把主角蓋住
-const MOON_ICE = { need: 1.5, hold: 1.5, r: 50, damage: 45, size: 40, maxSize: 64, shards: 7 };
+// damage 照「三張稀有都撐得起一局」定：一派三張稀有、首領給的是其中一張，雙月（第二圈月光）的局打最終首領中位 80 秒、
+// 月冰 45 的局（首領每 3 秒凍一次碎一次，每秒 15）全輸在最終首領（moon-sg2-h，HOLDOUT 9455：有雙月 4/4、沒有 0/4）
+const MOON_ICE = { need: 1.5, hold: 1.5, r: 50, damage: 120, size: 40, maxSize: 64, shards: 7 };
+// 月弓（稀有）：在月光圈裡射的箭換成貫穿的月光矛，一支是一般箭的 mult 倍（同上：要撐得起沒有雙月的局）
+const MOON_BOW = { mult: 2 };
 function rabbitEvery() { return RABBIT.every - RABBIT.per * Math.max(0, bl('jadeRabbit') - 1); }
 function crescentEvery() { return CRESCENT.every - CRESCENT.per * Math.max(0, bl('crescentWave') - 1); }
 function constelEvery() { return CONSTEL.every - CONSTEL.per * Math.max(0, bl('constellation') - 1); }
@@ -475,7 +479,7 @@ Object.assign(BLESSINGS, {
         totalDesc: () => `每 ${FULL_MOON.every} 秒滿月一陣子，月光圈大一半` },
     tide: { school: 'moonlight', name: '潮汐', max: 6, per: TIDE.everyPer, totalDesc: () => '站在圈裡時湧浪，把圈裡的怪打出圈外',
         desc: () => bl('tide') ? '湧浪更頻繁' : `站在圈裡每 ${TIDE.every} 秒湧浪，把圈裡的怪打出圈外` },
-    silverGlow: { school: 'moonlight', name: '銀輝', max: 6, steps: [1, 2, 3, 4, 5, 6], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
+    silverGlow: { school: 'moonlight', name: '銀輝', max: 6, steps: [2, 4, 6, 8, 10, 12], desc: () => `月光矛多 ${stepUp('silverGlow')} 支`, totalDesc: () => `每次射 ${moonSpears()} 支月光矛` },
     starfall: { school: 'moonlight', name: '星落', max: 6, steps: [1, 2, 3, 4, 5, 6], desc: () => bl('starfall') ? `每秒多落 ${stepUp('starfall')} 顆星` : '站在圈裡時，每秒一顆星落在圈裡或最近的怪身上炸開',
         totalDesc: () => `站在圈裡每秒落 ${blessVal('starfall')} 顆星` },
     // 回月：月光矛來回掃，站在圈裡不動也打得到圈外更多怪
@@ -813,7 +817,7 @@ function fireArrow(x, y, target, run) {
     // 月弓（稀有）：在月光圈裡射的換成貫穿的月光矛
     if (bl('moonBow') && inMoon({ x, y })) {
         const at = leadPoint(x, y, target, MOON.spearSpeed);
-        gameState.visualEffects.push(new MoonSpear(x, y, Math.atan2(at.y - y, at.x - x), heroStrike(ELF.bow.damage)));
+        gameState.visualEffects.push(new MoonSpear(x, y, Math.atan2(at.y - y, at.x - x), heroStrike(ELF.bow.damage) * MOON_BOW.mult));
         return;
     }
     const aim = leadPoint(x, y, target, ELF.bow.speed);
