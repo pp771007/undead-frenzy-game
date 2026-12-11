@@ -228,8 +228,11 @@ const CHAIN_YANK = { every: 2, taut: 0.75, per: 8, time: 0.25 };
 // 觸發條件量過（_scratch hit-probe，rg7a 種子）：贏的局每分鐘被打 2～15 下，輸的那一波 25～37 下
 const CHAIN_FLING = { cd: 1.5, count: 3, countPer: 1, radius: 70, push: 260, mult: 2, time: 0.3 };
 // ---- 鎖鐮補到 14 種：每張都打得到被勾的那隻（首領戰身邊沒別隻，只打鏈上小怪的卡單挑時是空卡，第 16 條） ----
-// 分銅：鐵鏈另一頭的分銅，每 every 秒砸 reach 內最近的一隻（鏈子割一下的 blessVal 倍）
-const CHAIN_WEIGHT = { every: 1, reach: 90, per: 4, time: 0.3 };
+// 分銅：鐵鏈另一頭的分銅，每 every 秒砸 reach 內最近的一隻，落點半徑 r 裡的怪各挨鏈子割一下的 blessVal 倍。
+// 要震一圈：新補的卡多半只打被勾的那隻，小怪被勾不到 0.2 秒就倒，鎖鐮清怪群的升級被稀釋（pool14-rogue 鎖鐮 1/4，同種子補卡前 4/4，
+// 輸的都是前三大波清不完、被追上的怪群咬死）；分銅砸的是追到身邊最近的那隻，震開的就是那一群。
+// time 是甩出去再收回來；quake 是落地之後地上震痕擴到 r、淡掉的時間
+const CHAIN_WEIGHT = { every: 1, reach: 90, r: 55, per: 4, time: 0.3, quake: 0.35 };
 // 繃鏈：剛勾上的鏈子是鬆的，或鬆到離被勾的怪不到鏈長 slack 成，再拉到 taut 成以上，猛地一繃
 // （只算「鬆到 slack 成再拉直」的話，一局只繃 3 次：機器人勾上就拉直、小怪撐不到第二次鬆開）：被勾的那隻挨 blessVal×hookMult 倍、鏈上的怪各挨 blessVal 倍
 const CHAIN_SNAP = { slack: 0.5, taut: 0.75, per: 6, time: 0.3 };
@@ -451,7 +454,7 @@ Object.assign(BLESSINGS, {
     // 抖鏈：跑遠把鏈子拉直，鏈子自己會甩（鎖鐮＝勾住大怪、拉開距離）
     chainWave: { school: 'kusarigama', name: '抖鏈', max: 7, per: CHAIN_WAVE.per, desc: () => bl('chainWave') ? '抖鏈更痛' : `鐵鏈拉直時每${secText(CHAIN_WAVE.every)}抖一下，波沿著鏈子衝出去，打傷、彈開碰到的怪`,
         totalDesc: () => `鐵鏈拉直時每${secText(CHAIN_WAVE.every)}抖一下，波沿著鏈子衝出去，打傷、彈開碰到的怪` },
-    chainTwin: { school: 'kusarigama', name: '雙鐮', max: 6, per: 1, desc: b => bl('chainTwin') ? `再多 ${b.per} 把鐮刀` : `多一把鐮刀：同時甩出 ${1 + b.per} 把，大怪、小怪輪流勾`,
+    chainTwin: { school: 'kusarigama', name: '鐮陣', max: 6, per: 2, desc: b => bl('chainTwin') ? `再多 ${b.per} 把鐮刀` : `多 ${b.per} 把鐮刀：同時甩出 ${1 + b.per} 把，大怪、小怪輪流勾`,
         totalDesc: () => `同時甩出 ${hookSlots()} 把鐮刀` },
     chainReturn: { school: 'kusarigama', name: '收鐮', max: 7, per: 2, desc: () => bl('chainReturn') ? '收鐮更痛' : '被勾的怪倒下時，鐮刀飛走的路上割一刀',
         totalDesc: () => '被勾的怪倒下時，鐮刀飛走的路上割一刀' },
@@ -460,8 +463,8 @@ Object.assign(BLESSINGS, {
     // 旋鐮：勾住的那隻變成一個圓心，牠身邊擠著的怪跟著挨；鏈子鬆著、貼近時也割得到
     sickleSpin: { school: 'kusarigama', name: '旋鐮', max: 6, per: SICKLE_SPIN.radiusPer, desc: () => bl('sickleSpin') ? '旋鐮圈再大一圈' : `勾住怪的鐮刀每${secText(SICKLE_SPIN.every)}繞牠轉一圈，割牠身邊的怪`,
         totalDesc: () => `勾住怪的鐮刀每${secText(SICKLE_SPIN.every)}繞牠轉一圈，割牠身邊的怪` },
-    chainWeight: { school: 'kusarigama', name: '分銅', max: 6, per: CHAIN_WEIGHT.per, desc: () => bl('chainWeight') ? '分銅砸得更痛' : `鐵鏈另一頭的分銅每${secText(CHAIN_WEIGHT.every)}甩出去，砸你身邊最近的一隻`,
-        totalDesc: () => `鐵鏈另一頭的分銅每${secText(CHAIN_WEIGHT.every)}甩出去，砸你身邊最近的一隻` },
+    chainWeight: { school: 'kusarigama', name: '分銅', max: 6, per: CHAIN_WEIGHT.per, desc: () => bl('chainWeight') ? '分銅砸得更痛' : `鐵鏈另一頭的分銅每${secText(CHAIN_WEIGHT.every)}甩出去，砸爛你身邊最近的一群`,
+        totalDesc: () => `鐵鏈另一頭的分銅每${secText(CHAIN_WEIGHT.every)}甩出去，砸爛你身邊最近的一群` },
     chainSnap: { school: 'kusarigama', name: '繃鏈', max: 6, per: CHAIN_SNAP.per, desc: () => bl('chainSnap') ? '繃鏈更痛' : '把鬆著的鐵鏈一口氣拉直，鏈子猛地一繃，重傷被勾的怪和鏈上的怪',
         totalDesc: () => '把鬆著的鐵鏈一口氣拉直，鏈子猛地一繃，重傷被勾的怪和鏈上的怪' },
     chainCrack: { school: 'kusarigama', name: '碎骨', max: 6, per: CHAIN_CRACK.per, desc: () => bl('chainCrack') ? '碎骨更痛' : `鐮刀每割被勾的怪 ${CHAIN_CRACK.every} 下，那一下砍碎骨頭、重傷一次`,
@@ -2257,8 +2260,9 @@ function updateKusariExtras(dt, p, r) {
         const m = monsterGrid.nearest(p.pos, CHAIN_WEIGHT.reach);
         if (m && !m.stealthed) {
             r.weightT = CHAIN_WEIGHT.every;
-            m.takeDamage(chainDamage() * blessVal('chainWeight') * hitMult(m));
-            gameState.visualEffects.push(new WeightEffect(p, m));
+            const dmg = chainDamage() * blessVal('chainWeight'), at = { x: m.pos.x, y: m.pos.y };
+            monsterGrid.forEachTouching(at, CHAIN_WEIGHT.r, o => { if (o.isAlive && !o.stealthed) o.takeDamage(dmg * hitMult(o)); });
+            gameState.visualEffects.push(new WeightEffect(p, at));
             Sfx.play('hit');
         }
     }
@@ -2360,11 +2364,54 @@ function drawWeight(ctx, x, y, s) {
     ctx.strokeStyle = '#ECEFF1'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.75); ctx.lineTo(s * 0.1, -s * 0.95); ctx.stroke();
     ctx.restore();
 }
-// 分銅：從手上甩出去砸到那隻、再收回來，砸中的那一刻一顆白星
+// 分銅落地的震痕：地上一圈土色衝擊環擴到 R（挨打的範圍）、幾道裂紋從落點往外裂、碎石往外噴。一秒最多一個，照畫路徑
+const QUAKE_CRACKS = 7;
+function drawWeightQuake(ctx, at, R, g, seed) {
+    const ease = 1 - (1 - g) * (1 - g), rr = R * (0.35 + 0.65 * ease), fade = 1 - g;
+    ctx.save();
+    ctx.translate(at.x, at.y); ctx.scale(1, 0.55);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.35 * fade; ctx.fillStyle = '#6D5A44';
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9 * fade;
+    ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#D7CCC8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
+    // 裂紋：每道兩折，長到震痕的七成
+    ctx.strokeStyle = '#3E2F23'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i < QUAKE_CRACKS; i++) {
+        const a = seed + i * Math.PI * 2 / QUAKE_CRACKS, bend = (i % 2 ? 0.35 : -0.35), L = rr * 0.75;
+        ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+        ctx.lineTo(Math.cos(a + bend) * L * 0.5, Math.sin(a + bend) * L * 0.5);
+        ctx.lineTo(Math.cos(a - bend * 0.5) * L, Math.sin(a - bend * 0.5) * L);
+    }
+    ctx.stroke();
+    ctx.restore();
+    // 碎石：小塊有描邊的石頭沿著裂紋往外飛、往上拋再落下
+    for (let i = 0; i < QUAKE_CRACKS; i++) {
+        const a = seed + (i + 0.5) * Math.PI * 2 / QUAKE_CRACKS, d = R * (0.3 + 0.8 * ease), up = Math.sin(g * Math.PI) * 14;
+        const x = at.x + Math.cos(a) * d, y = at.y + Math.sin(a) * d * 0.55 - up, s = 2.6 + (i % 3);
+        ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, y); ctx.rotate(a + g * 4);
+        ctx.fillStyle = i % 2 ? '#8D6E63' : '#A1887F'; ctx.strokeStyle = SHAPE_OUTLINE; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(-s, -s * 0.6); ctx.lineTo(s * 0.4, -s); ctx.lineTo(s, s * 0.3); ctx.lineTo(-s * 0.3, s); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+    }
+}
+// 分銅：從手上甩出去砸到那隻、再收回來，砸中的那一刻一顆白星，地上震開一圈（drawWeightQuake）
 class WeightEffect extends TimedEffect {
-    constructor(p, m) { super(m.pos, CHAIN_WEIGHT.time); this.p = p; this.at = { x: m.pos.x, y: m.pos.y - 8 }; }
+    constructor(p, at) {
+        super(at, CHAIN_WEIGHT.time + CHAIN_WEIGHT.quake);
+        this.p = p; this.ground = { x: at.x, y: at.y }; this.at = { x: at.x, y: at.y - 8 }; this.seed = Math.random() * Math.PI;
+    }
     draw(ctx) {
-        const p = this.p, k = 1 - this.life / this.duration, out = k < 0.5 ? k / 0.5 : 1 - (k - 0.5) / 0.5;
+        const t = this.duration - this.life, hit = CHAIN_WEIGHT.time / 2;
+        // 分銅在 time 的一半砸到地上，震痕從那一刻起跑 quake 秒
+        if (t >= hit) {
+            const g = Math.min(1, (t - hit) / CHAIN_WEIGHT.quake);
+            if (g < 1 && inView(this.ground)) drawWeightQuake(ctx, this.ground, CHAIN_WEIGHT.r, g, this.seed);
+        }
+        if (t >= CHAIN_WEIGHT.time) return;
+        const p = this.p, k = t / CHAIN_WEIGHT.time, out = k < 0.5 ? k / 0.5 : 1 - (k - 0.5) / 0.5;
         const hx = p.pos.x - CHAIN_HAND.x, hy = p.pos.y + CHAIN_HAND.y, x = hx + (this.at.x - hx) * out, y = hy + (this.at.y - hy) * out;
         if (!inView({ x, y })) return;
         drawChain(ctx, hx, hy, x, y, 4, 0);
