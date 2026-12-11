@@ -15,7 +15,7 @@ import { duelCatchesDeath, duelSettling } from './arena.js';
 import { startHeroDown } from './hero-down.js';
 import { getOrbGlow } from './projectiles.js';
 import { boneBurst, onSummonDeath } from './corpse.js';
-import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner, boneRiposte, hauntStep, wraithBreath, soulOrbitTick, storeSoulOrbit } from './necro-skills.js';
+import { CAST_GLOW_DECAY, CAST_GLOW_SIZE, MAGE_STAFF_TIP_X, MAGE_STAFF_TIP_Y, SOUL_BOLT_FAN, SOUL_BOLT_GLOW, SOUL_BOLT_WOBBLE, igniteEye, infestEye, dropEyeTear, eyeTentacle, eyeSweep, boneLance, wraithWisps, graveHands, markPyre, leaveLingerAura, releaseSoulWisps, wraithWail, mageBoltDamage, mageBoltRange, possessNear, soulSplitOwner, boneRiposte, hauntStep, wraithBreath, soulOrbitTick, storeSoulOrbit, skelSwingExtras, skelTick, boneShrapnel, raiseGraveStone } from './necro-skills.js';
 import { ALTAR_EFFECTS, showBanner } from './relics.js';
 import { runMods } from './rules.js';
 import { classDef, getMoveVector, getProjectileFromPool, getRandomSpawnPosNearPlayer, getVisualEffectFromPool, images } from './classes.js';
@@ -791,6 +791,7 @@ export class SummonUnit extends GameObject {
             }
             if (bl('boneThrow') && (this.boneSwings = (this.boneSwings || 0) + 1) >= boneThrowEvery()) this.throwBone(currentAttackDamage);
             if (bl('boneLance') && (this.lanceSwings = (this.lanceSwings || 0) + 1) % BONE_LANCE_EVERY === 0) boneLance(this, mainTarget, currentAttackDamage);
+            skelSwingExtras(this, mainTarget);
             const splash = blessVal('cleave');
             if (splash > 0) {
                 const splashDmg = Math.round(dmg * splash);
@@ -866,6 +867,7 @@ export class SummonUnit extends GameObject {
         onSummonDeath(this);
         spawnParticles(this.pos.x, this.pos.y, '#B0BEC5', 10, 70, 0.45);
         if (this.config.type === 'SkeletonWarrior' && bl('boneBurst')) boneBurst(this);
+        if (this.config.type === 'SkeletonWarrior' && bl('graveStone')) raiseGraveStone(this);
         switch (this.config.type) {
             case 'SkeletonWarrior': gameState.units.SkeletonWarrior.count--; break;
             case 'EyeMonster': gameState.units.EyeMonster.count--; break;
@@ -933,11 +935,13 @@ export class SkeletonWarrior extends SummonUnit {
     // 反骨：被打中的那一下先回砍（舉盾擋下的也算，砍完才倒的也算）
     takeDamage(amount, source = null) {
         if (this.isAlive && bl('boneRiposte')) boneRiposte(this, source);
+        if (this.isAlive && bl('boneShrapnel')) boneShrapnel(this);
         super.takeDamage(amount);
     }
     auraRadius() { return bl('grudgeBones') ? grudgeBonesRadius() : 0; }
     update(deltaTime, monsters, otherSummons, player) {
         super.update(deltaTime, monsters, otherSummons, player);
+        if (this.isAlive) skelTick(this, deltaTime);
         // 怨骨：每隻的計時從亂數起跳，大軍不會同一格一起跳
         if (!this.isAlive || !bl('grudgeBones')) return;
         this.grudgeT = (this.grudgeT ?? Math.random() * GRUDGE_BONES.tick) - deltaTime;

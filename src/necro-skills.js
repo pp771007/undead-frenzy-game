@@ -3,7 +3,7 @@ import { GHOST_PATH } from './icons.js';
 import { CONFIG } from './config.js';
 import { gameState, worldTime } from './state.js';
 import { distanceSq, leadPoint, normalizeVector } from './util.js';
-import { camera, ctx, drawImageAt, inView, spriteCache, spriteOnce, view } from './view.js';
+import { camera, ctx, drawImageAt, drawImageSliceAt, inView, spriteCache, spriteOnce, view } from './view.js';
 import { monsterGrid, touchesBand } from './spatial.js';
 import { ambientEffectCap, particleCap, spawnFloatText, spawnParticles } from './fx.js';
 import { Sfx } from './sfx.js';
@@ -13,7 +13,7 @@ import { BOLT_DRAW_SIZE, BOLT_HIT_SPARKS, BOLT_SPRITE_PX_PER_UNIT, BOLT_TAIL_LEN
 import { EyeMonster, SkeletonWarrior, Wraith, castSoulVolley, frostBite, frostLayers, launchSoulBolt, mageVolleyCount } from './units.js';
 import { addWorldFx, boneShards } from './worldfx.js';
 import { getProjectileFromPool } from './classes.js';
-import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, bl, hasUlt } from './blessings.js';
+import { EYE_BURN, eyeBurnTime, frostCap, SOUL_ECHO, soulEchoTime, WRAITH_WAIL, SOUL_SEEK, LINGER_AURA, lingerAuraTime, PARASITE_EYE, parasiteEyeTime, SOUL_LEECH_HP, BONE_WARD_REGROW, EYE_TEARS, eyeTearRadius, BONE_RISE, boneRiseRadius, EYE_TENTACLE, WRAITH_PYRE, wraithPyreRadius, GRAVE_HANDS, SOUL_ROT, soulRotMult, EYE_BLAST, eyeBlastRadius, BONE_LANCE, boneLanceCount, EYE_SWEEP, eyeSweepCount, WRAITH_WISP, wraithWispCount, SOUL_PIERCE, soulPierceCount, POSSESS_TIME, RES_SOUL_SPLIT, RES_SOUL_SPLIT_RANGE, RES_SOUL_SPLIT_SHARE, SOUL_SHOCK_RADIUS, WRAITH_CHAIN_DPS, WRAITH_CHAIN_HALF_WIDTH, WRAITH_CHAIN_RANGE, WRAITH_CHAIN_TICK, BONE_RIPOSTE, SKY_EYE, WRAITH_BREATH, WRAITH_MARTYR, WRAITH_HAUNT, SOUL_ORBIT, BONE_MAIL, SKULL_TOSS, RIB_CAGE, ribCageHold, SKEL_CHARGE, skelChargeEvery, SKEL_FLURRY, BONE_SHRAPNEL, GRAVE_STONE, graveStoneLife, SKEL_HOWL, skelHowlRadius, BONE_LINK, BONE_THORNS, bl, blessVal, hasUlt } from './blessings.js';
 import { heroStrike, novaRadius } from './meta.js';
 import { TEXT_OUTLINE } from './canvas-text.js';
 import { getAuraSprite, getGlowSprite, getSprite } from './sprites.js';
@@ -114,6 +114,7 @@ export function updateNecroEffects(dt) {
     updateLingerAuras(dt);
     updateSoulEchoes(dt);
     updateNecroLegends(dt);
+    updateSkelExtras(dt);
 }
 // 新的一局：場上留著的東西清掉（職業的 reset）
 export function clearNecroEffects() {
@@ -121,6 +122,7 @@ export function clearNecroEffects() {
     soulEchoes = []; echoWalk = 0; echoLast = null;
     eyeTears = [];
     clearNecroLegends();
+    skelFx.skulls = []; skelFx.cages = []; skelFx.shards = []; skelFx.stones = []; skelFx.linkT = 0; skelFx.pairT = 0; skelFx.links = [];
 }
 // ---------- 邪淚（眼魔）：眼魔打中幾發，一顆黃綠的腐蝕淚落在怪腳下，積成一灘冒泡的淚，燙站在裡面的怪 ----------
 // 黃綠不用眼魔的金黃：金黃的水滴跟灼視的火苗分不開
@@ -604,6 +606,7 @@ function drawFrost(ctx, m, layers, cap) {
     ctx.restore();
 }
 export function drawNecroWorld(ctx) {
+    drawSkelExtras(ctx);
     drawSoulEchoes(ctx);
     drawWraithChains(ctx);
     if (bl('frostAura')) {
@@ -635,6 +638,400 @@ function nearestMonsters(c, range, n, except = null) {
     });
     nearBuf.sort((a, b) => a.d - b.d);
     return nearBuf.slice(0, n).map(t => t.m);
+}
+
+// ---------- 骷髏補到 14 種 ----------
+const skelFx = { skulls: [], cages: [], shards: [], stones: [], linkT: 0, pairT: 0, links: [] };
+const SKEL_PX = 3, skelSprites = spriteCache();
+function skelSprite(key, size, draw) {
+    return skelSprites.get(key) || skelSprites.canvas(key, size * SKEL_PX, size * SKEL_PX, (g, c) => {
+        g.translate(c.width / 2, c.height / 2); g.scale(SKEL_PX, SKEL_PX);
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        draw(g);
+    });
+}
+const BONE_WHITE = '#f1ead6', BONE_SHADE = '#c9b78f', BONE_LIGHT = '#fffdf5';
+// 每砍一刀：擲顱、骨籠、連斬、怨吼
+export function skelSwingExtras(s, t) {
+    if (bl('skullToss') && (s.skullN = (s.skullN || 0) + 1) % SKULL_TOSS.every === 0) skelFx.skulls.push({ x: s.pos.x, y: s.pos.y - 10, t, left: blessVal('skullToss'), dmg: Math.round(s.attack * SKULL_TOSS.mult), hit: new Set(), spin: 0, chomp: 0 });
+    if (bl('ribCage') && t.isAlive && (s.cageN = (s.cageN || 0) + 1) % RIB_CAGE.every === 0 && !skelFx.cages.some(c => c.m === t)) {
+        const hold = ribCageHold();
+        t.takeDamage(Math.round(s.attack * RIB_CAGE.mult));
+        if (t.isAlive) t.stun(hold, { stars: false });
+        skelFx.cages.push({ m: t, x: t.pos.x, y: t.pos.y, t: 0, life: hold + RIB_CAGE.rise, w: Math.max(30, t.radius * 2.6) });
+        if (inView(t.pos)) spawnParticles(t.pos.x, t.pos.y, BONE_WHITE, 6, 60, 0.3, 2);
+    }
+    if (bl('skelFlurry') && (s.flurryN = (s.flurryN || 0) + 1) % SKEL_FLURRY.every === 0) skelFlurry(s, t);
+    if (bl('skelHowl') && !t.isAlive) skelHowl(s);
+}
+// 連斬：一刀接一刀（gap 秒一刀）砍身邊的怪，每刀一道刀光
+function skelFlurry(s, t) {
+    const F = SKEL_FLURRY, n = blessVal('skelFlurry'), dmg = Math.round(s.attack * F.mult);
+    const near = nearestMonsters(s.pos, F.reach, n, t);
+    for (let i = 0; i < n; i++) {
+        afterDelay(F.gap * (i + 1), () => {
+            if (!s.isAlive) return;
+            const m = near[i] && near[i].isAlive ? near[i] : t;
+            if (!m.isAlive) return;
+            m.takeDamage(dmg);
+            if (inView(m.pos)) gameState.visualEffects.push(new FlurryCutEffect(s.pos, m.pos, i));
+        });
+    }
+}
+// 連斬的一刀：從骷髏往那隻怪的方向劃過一道骨白的弧形刀光（深色描邊），一刀左一刀右交錯
+class FlurryCutEffect extends TimedEffect {
+    constructor(from, to, i) { super({ x: to.x, y: to.y }, 0.18); this.a = Math.atan2(to.y - from.y, to.x - from.x); this.side = i % 2 ? 1 : -1; }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos, r = 18, a0 = this.a - 1.3 * this.side, a1 = a0 + 2.6 * this.side * Math.min(1, k * 1.6);
+        ctx.save();
+        ctx.globalAlpha = 1 - k * k;
+        ctx.lineCap = 'round';
+        for (const [w, c] of [[6, SHAPE_OUTLINE], [3.2, BONE_WHITE], [1.2, BONE_LIGHT]]) {
+            ctx.strokeStyle = c; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.arc(x, y, r, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+// 怨吼：骷髏仰頭一吼，一圈灰白的聲波往外推，身邊的怪挨一下、往外退
+function skelHowl(s) {
+    const H = SKEL_HOWL, R = skelHowlRadius(), dmg = Math.round(s.attack * H.mult), f = CONFIG.nova.knockbackFriction, c = { x: s.pos.x, y: s.pos.y };
+    monsterGrid.forEachTouching(c, R, m => {
+        if (!m.isAlive) return;
+        m.takeDamage(dmg);
+        if (!m.isAlive) return;
+        const dx = m.pos.x - c.x, dy = m.pos.y - c.y, d = Math.hypot(dx, dy) || 1;
+        m.knockVel = { x: dx / d * H.push * f, y: dy / d * H.push * f };
+    });
+    if (!inView(c)) return;
+    for (let i = 0; i < 2; i++) addWorldFx({ kind: 'ring', x: c.x, y: c.y - 6, r0: 8, r1: R, width: 4 - i * 1.5, color: i ? BONE_LIGHT : '#b0bec5', life: 0.35, delay: i * 0.08 });
+    gameState.visualEffects.push(new HowlMouthEffect(c));
+}
+// 吼的時候骷髏頭上冒出的三道聲紋（往上散開的弧線）
+class HowlMouthEffect extends TimedEffect {
+    constructor(c) { super({ x: c.x, y: c.y - 24 }, 0.4); }
+    draw(ctx) {
+        const k = 1 - this.life / this.duration, { x, y } = this.pos;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const r = 5 + i * 5 + k * 10;
+            for (const [w, c] of [[4, SHAPE_OUTLINE], [2, BONE_LIGHT]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI * 0.8, -Math.PI * 0.2); ctx.stroke(); }
+        }
+        ctx.restore();
+    }
+}
+// 骨片：被打中時迸出幾片骨片飛向最近的幾隻怪
+export function boneShrapnel(s) {
+    const B = BONE_SHRAPNEL;
+    if ((s.shrapnelAt || 0) > worldTime) return;
+    const n = blessVal('boneShrapnel'), ts = nearestMonsters(s.pos, B.reach, n);
+    if (!ts.length) return;
+    s.shrapnelAt = worldTime + B.cd;
+    const dmg = Math.round(s.attack * B.mult);
+    for (let i = 0; i < n; i++) skelFx.shards.push({ x: s.pos.x, y: s.pos.y - 8, t: ts[i % ts.length], dmg, spin: Math.random() * 6 });
+}
+// 墓碑：骷髏倒下的地方立一塊碑
+export function raiseGraveStone(s) {
+    skelFx.stones.push({ x: s.pos.x, y: s.pos.y, t: 0, life: graveStoneLife(), dmg: Math.round(s.attack * GRAVE_STONE.mult), hits: new Map(), tilt: (Math.random() - 0.5) * 0.25 });
+}
+// 每隻骷髏每格：衝鋒的計時與衝刺、骨棘
+export function skelTick(s, dt) {
+    if (bl('skelCharge')) {
+        const C = SKEL_CHARGE;
+        if (s.charge) {
+            const c = s.charge;
+            c.t += dt;
+            const k = Math.min(1, c.t / C.time);
+            s.pos.x = c.x0 + (c.x1 - c.x0) * k; s.pos.y = c.y0 + (c.y1 - c.y0) * k;
+            const f = CONFIG.nova.knockbackFriction, ux = (c.x1 - c.x0) / c.len, uy = (c.y1 - c.y0) / c.len;
+            monsterGrid.forEachTouching(s.pos, C.half + s.radius, m => {
+                if (!m.isAlive || c.hit.has(m)) return;
+                c.hit.add(m);
+                m.takeDamage(c.dmg);
+                if (m.isAlive) { const side = (m.pos.x - s.pos.x) * -uy + (m.pos.y - s.pos.y) * ux >= 0 ? 1 : -1; m.knockVel = { x: (ux * 0.6 - uy * side) * C.push * f, y: (uy * 0.6 + ux * side) * C.push * f }; }
+            });
+            if (inView(s.pos) && Math.random() < 0.6) spawnParticles(s.pos.x, s.pos.y + 8, '#a1887f', 1, 30, 0.3, 2.5);
+            if (k >= 1) s.charge = null;
+        } else if (!gameState.betweenWaves && (s.chargeT = (s.chargeT ?? Math.random() * C.every) - dt) <= 0) {
+            s.chargeT = skelChargeEvery();
+            const t = nearestMonsters(s.pos, C.reach, 1)[0];
+            if (t) {
+                const dx = t.pos.x - s.pos.x, dy = t.pos.y - s.pos.y, d = Math.hypot(dx, dy) || 1, go = d + t.radius + 10;
+                s.charge = { t: 0, x0: s.pos.x, y0: s.pos.y, x1: s.pos.x + dx / d * go, y1: s.pos.y + dy / d * go, len: go, hit: new Set(), dmg: Math.round(s.attack * C.mult) };
+                if (inView(s.pos)) gameState.visualEffects.push(new ChargeTrailEffect(s));
+            }
+        }
+    }
+    if (bl('boneThorns') && !gameState.betweenWaves && (s.thornT = (s.thornT ?? Math.random() * BONE_THORNS.tick) - dt) <= 0) {
+        s.thornT += BONE_THORNS.tick;
+        const dmg = Math.round(s.attack * BONE_THORNS.mult);
+        monsterGrid.forEachTouching(s.pos, s.radius + BONE_THORNS.reach, m => { if (m.isAlive) m.takeDamage(dmg); });
+    }
+}
+// 衝鋒的殘影：骷髏身後拖三道骨白的速度線，跟著牠衝，衝完淡掉
+class ChargeTrailEffect extends TimedEffect {
+    constructor(s) { super({ x: s.pos.x, y: s.pos.y }, SKEL_CHARGE.time + 0.2); this.s = s; this.c = s.charge; }
+    draw(ctx) {
+        const c = this.c, s = this.s, k = Math.min(1, (this.duration - this.life) / SKEL_CHARGE.time), fade = Math.min(1, this.life / 0.2);
+        const ux = (c.x1 - c.x0) / c.len, uy = (c.y1 - c.y0) / c.len, hx = c.x0 + (c.x1 - c.x0) * k, hy = c.y0 + (c.y1 - c.y0) * k;
+        if (!inView({ x: hx, y: hy })) return;
+        ctx.save();
+        ctx.globalAlpha = fade * 0.9;
+        ctx.lineCap = 'round';
+        for (const off of [-8, 0, 8]) {
+            const L = c.len * k * (off ? 0.6 : 0.9), px = -uy * off, py = ux * off;
+            for (const [w, col] of [[4, SHAPE_OUTLINE], [2, BONE_WHITE]]) {
+                ctx.strokeStyle = col; ctx.lineWidth = w;
+                ctx.beginPath(); ctx.moveTo(hx + px - ux * 10, hy + py - uy * 10); ctx.lineTo(hx + px - ux * L, hy + py - uy * L); ctx.stroke();
+            }
+        }
+        ctx.restore();
+        if (!s.isAlive) this.life = Math.min(this.life, 0.2);
+    }
+}
+function updateSkelExtras(dt) {
+    const S = SKULL_TOSS;
+    for (let i = skelFx.skulls.length - 1; i >= 0; i--) {
+        const k = skelFx.skulls[i];
+        k.spin += dt * 12; k.chomp = Math.max(0, k.chomp - dt);
+        if (!k.t || !k.t.isAlive) k.t = nearestMonsters(k, S.reach, 8).find(m => !k.hit.has(m)) || null;
+        if (!k.t) { skelFx.skulls.splice(i, 1); continue; }
+        const dx = k.t.pos.x - k.x, dy = k.t.pos.y - k.y, d = Math.hypot(dx, dy) || 1, v = S.speed * dt;
+        k.x += dx / d * Math.min(v, d); k.y += dy / d * Math.min(v, d);
+        if (d > k.t.radius + 4) continue;
+        k.t.takeDamage(k.dmg);
+        k.hit.add(k.t); k.chomp = 0.15;
+        if (inView(k)) spawnParticles(k.x, k.y, BONE_WHITE, 4, 60, 0.25, 2);
+        if (--k.left <= 0) { skelFx.skulls.splice(i, 1); if (inView(k)) boneShards(k.x, k.y, 4, 90, 0.4); continue; }
+        k.t = nearestMonsters(k, S.reach, 8).find(m => !k.hit.has(m)) || null;
+    }
+    for (let i = skelFx.cages.length - 1; i >= 0; i--) {
+        const c = skelFx.cages[i];
+        c.t += dt;
+        if (c.m.isAlive) { c.x = c.m.pos.x; c.y = c.m.pos.y; }
+        if (c.t >= c.life + RIB_CAGE.fade) skelFx.cages.splice(i, 1);
+    }
+    const B = BONE_SHRAPNEL;
+    for (let i = skelFx.shards.length - 1; i >= 0; i--) {
+        const s = skelFx.shards[i];
+        s.spin += dt * 16;
+        if (!s.t.isAlive) { s.t = nearestMonsters(s, B.reach, 1)[0]; if (!s.t) { skelFx.shards.splice(i, 1); continue; } }
+        const dx = s.t.pos.x - s.x, dy = s.t.pos.y - s.y, d = Math.hypot(dx, dy) || 1, v = B.speed * dt;
+        s.x += dx / d * Math.min(v, d); s.y += dy / d * Math.min(v, d);
+        if (d > s.t.radius) continue;
+        s.t.takeDamage(s.dmg);
+        skelFx.shards.splice(i, 1);
+        if (inView(s)) spawnParticles(s.x, s.y, BONE_WHITE, 3, 50, 0.2, 1.8);
+    }
+    const G = GRAVE_STONE, f = CONFIG.nova.knockbackFriction;
+    for (let i = skelFx.stones.length - 1; i >= 0; i--) {
+        const g = skelFx.stones[i];
+        g.t += dt;
+        if (g.t >= g.life) { skelFx.stones.splice(i, 1); if (inView(g)) boneShards(g.x, g.y, 5, 80, 0.4); continue; }
+        if (g.t < G.rise || gameState.betweenWaves) continue;
+        monsterGrid.forEachTouching(g, G.hit, m => {
+            if (!m.isAlive || (g.hits.get(m) || 0) > worldTime) return;
+            g.hits.set(m, worldTime + G.cd);
+            m.takeDamage(g.dmg);
+            if (!m.isAlive) return;
+            const dx = m.pos.x - g.x, dy = m.pos.y - g.y, d = Math.hypot(dx, dy) || 1;
+            m.knockVel = { x: dx / d * G.push * f, y: dy / d * G.push * f };
+        });
+    }
+    if (bl('boneLink')) updateBoneLinks(dt); else skelFx.links.length = 0;
+}
+// 骨鏈：每隻骷髏連到最近的另一隻（兩隻互為最近的只連一條）。
+// 骷髏後期有一百多隻（上限跟著卡數長，亡者復甦更多）：配對每 repair 秒才重算一次，中間只拿掉倒下的
+function updateBoneLinks(dt) {
+    const L = BONE_LINK;
+    if ((skelFx.pairT -= dt) <= 0) { skelFx.pairT = L.repair; pairBoneLinks(); }
+    else skelFx.links = skelFx.links.filter(([a, b]) => a.isAlive && b.isAlive);
+    if ((skelFx.linkT -= dt) > 0 || gameState.betweenWaves) return;
+    skelFx.linkT = L.tick;
+    for (const [a, b] of skelFx.links) {
+        const dmg = Math.round((a.attack + b.attack) / 2 * L.mult), c = { x: (a.pos.x + b.pos.x) / 2, y: (a.pos.y + b.pos.y) / 2 }, half = Math.hypot(b.pos.x - a.pos.x, b.pos.y - a.pos.y) / 2;
+        monsterGrid.forEachInRadius(c, half + L.half + 40, m => {
+            if (!m.isAlive) return;
+            const r = L.half + m.radius;
+            if (segDistSq(a.pos, b.pos, m.pos) > r * r) return;
+            m.takeDamage(dmg);
+        });
+    }
+}
+// 骷髏先按 range 大小的格子分好，每隻只跟自己和旁邊八格比（兩兩全比是平方級）
+function pairBoneLinks() {
+    const L = BONE_LINK, skels = gameState.summons.filter(s => s.isAlive && s instanceof SkeletonWarrior), out = skelFx.links;
+    out.length = 0;
+    const cells = new Map(), cellOf = (x, y) => `${Math.floor(x / L.range)},${Math.floor(y / L.range)}`;
+    for (const s of skels) { const k = cellOf(s.pos.x, s.pos.y); (cells.get(k) || cells.set(k, []).get(k)).push(s); }
+    const paired = new Map();
+    for (const a of skels) {
+        let b = null, bd = L.range * L.range;
+        const cx = Math.floor(a.pos.x / L.range), cy = Math.floor(a.pos.y / L.range);
+        for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) {
+            for (const o of cells.get(`${gx},${gy}`) || []) { if (o === a) continue; const d = distanceSq(a.pos, o.pos); if (d < bd) { bd = d; b = o; } }
+        }
+        if (!b) continue;
+        if (paired.get(b) === a) continue;
+        paired.set(a, b); out.push([a, b]);
+    }
+}
+function segDistSq(a, b, p) {
+    const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len));
+    const x = a.x + dx * t - p.x, y = a.y + dy * t - p.y;
+    return x * x + y * y;
+}
+
+// ---- 骷髏補的卡的畫法 ----
+// 骷髏頭：骨白的頭殼（亮面、暗面）、兩個深色眼窩、鼻孔、下顎一排牙；bite＝下顎張開那一格
+function drawSkull(g, bite) {
+    g.lineWidth = 1.3; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = BONE_WHITE;
+    g.beginPath(); g.moveTo(-6.5, 1); g.quadraticCurveTo(-7.5, -7, 0, -7.5); g.quadraticCurveTo(7.5, -7, 6.5, 1); g.lineTo(4, 3); g.lineTo(-4, 3); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.rect(-3.8, bite ? 4.5 : 3, 7.6, 3); g.fill(); g.stroke();
+    g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 0.7;
+    g.beginPath(); for (const x of [-1.9, 0, 1.9]) { g.moveTo(x, bite ? 4.5 : 3); g.lineTo(x, bite ? 7.5 : 6); } g.stroke();
+    g.fillStyle = SHAPE_OUTLINE;
+    g.beginPath(); g.ellipse(-2.8, -1.5, 1.9, 2.2, 0, 0, Math.PI * 2); g.ellipse(2.8, -1.5, 1.9, 2.2, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(0, 0.6); g.lineTo(-0.9, 2.3); g.lineTo(0.9, 2.3); g.closePath(); g.fill();
+    g.fillStyle = BONE_SHADE; g.beginPath(); g.moveTo(6.5, 1); g.quadraticCurveTo(7, -4, 4, -6.5); g.quadraticCurveTo(5.5, -2, 4, 3); g.closePath(); g.fill();
+    g.fillStyle = BONE_LIGHT; g.beginPath(); g.ellipse(-3, -5.3, 2.4, 1.1, -0.4, 0, Math.PI * 2); g.fill();
+}
+// 肋骨籠：一根脊骨從地上往上彎、六根肋骨左右各三根彎成籠子（骨白、深色描邊）；front＝前面那半（畫在怪身上）
+function drawRibCage(g, front) {
+    g.lineCap = 'round';
+    const ribs = front ? [[-1, 0.9], [1, 0.9], [-1, 0.55], [1, 0.55]] : [[-1, 1], [1, 1], [0, 1]];
+    for (const [w, c] of [[4.4, SHAPE_OUTLINE], [2.4, BONE_WHITE]]) {
+        g.strokeStyle = c; g.lineWidth = w;
+        for (const [side, s] of ribs) {
+            g.beginPath();
+            if (side === 0) { g.moveTo(0, 14); g.quadraticCurveTo(0, -4, 0, -15); }
+            else { g.moveTo(side * 15 * s, 14); g.quadraticCurveTo(side * 18 * s, -6, side * 2, -15); }
+            g.stroke();
+        }
+    }
+    if (!front) {
+        g.fillStyle = BONE_WHITE; g.strokeStyle = SHAPE_OUTLINE; g.lineWidth = 1.2;
+        for (const y of [-15, -8, -1, 6]) { g.beginPath(); g.ellipse(0, y, 2.6, 1.8, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    }
+}
+// 骨片：一小截尖尖的碎骨（一頭骨節、一頭斷口），朝 +x
+function drawBoneShard(g) {
+    g.lineWidth = 1.1; g.strokeStyle = SHAPE_OUTLINE; g.fillStyle = BONE_WHITE;
+    g.beginPath(); g.moveTo(-5, -1.6); g.lineTo(3, -1.2); g.lineTo(5.5, 0); g.lineTo(3, 1.2); g.lineTo(-5, 1.6); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.arc(-5, -1.6, 1.5, 0, Math.PI * 2); g.arc(-5, 1.6, 1.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = BONE_LIGHT; g.fillRect(-3.5, -0.9, 6, 0.7);
+}
+// 墓碑：一塊圓頂的灰色石碑（亮邊、裂紋、刻著一個十字），底下一圈翻起來的土
+function drawGraveStone(g) {
+    g.lineWidth = 1.4; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = '#6d4c41'; g.beginPath(); g.ellipse(0, 11, 11, 3.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#90a4ae';
+    g.beginPath(); g.moveTo(-8, 11); g.lineTo(-8, -6); g.quadraticCurveTo(-8, -13, 0, -13); g.quadraticCurveTo(8, -13, 8, -6); g.lineTo(8, 11); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#607d8b'; g.beginPath(); g.moveTo(8, 11); g.lineTo(8, -6); g.quadraticCurveTo(8, -11, 5, -12.5); g.quadraticCurveTo(6, -6, 5, 11); g.closePath(); g.fill();
+    g.strokeStyle = '#37474f'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, -8); g.lineTo(0, 3); g.moveTo(-3.5, -4.5); g.lineTo(3.5, -4.5); g.stroke();
+    g.strokeStyle = '#455a64'; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(-8, 1); g.lineTo(-5, 3); g.lineTo(-6, 6); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-4.5, -8.5, 2.2, 1.2, -0.6, 0, Math.PI * 2); g.fill();
+}
+// 一整條骨鏈：最長的鏈（配對間隔裡骷髏會走開一點，比 range 長一截）每 link 格一節脊椎骨
+function getLinkStrip() {
+    const L = BONE_LINK, w = Math.ceil(L.range * L.stretch);
+    return skelSprites.get('linkStrip') || skelSprites.canvas('linkStrip', w * SKEL_PX, L.stripH * SKEL_PX, g => {
+        g.scale(SKEL_PX, SKEL_PX); g.lineJoin = 'round';
+        for (let x = L.link; x < w; x += L.link) { g.save(); g.translate(x, L.stripH / 2); drawLinkBone(g); g.restore(); }
+    });
+}
+// 骨鏈的一節：一節脊椎骨，順著鏈子拉長的骨身、上下各一根往後斜的小突起（一節接一節就是一條脊椎）
+function drawLinkBone(g) {
+    g.lineWidth = 0.8; g.strokeStyle = SHAPE_OUTLINE;
+    g.fillStyle = BONE_SHADE;
+    g.beginPath(); g.moveTo(-1, -1.4); g.lineTo(-3, -3.2); g.lineTo(-1.8, -3.4); g.lineTo(1, -1.4); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-1, 1.4); g.lineTo(-3, 3.2); g.lineTo(-1.8, 3.4); g.lineTo(1, 1.4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = BONE_WHITE;
+    g.beginPath(); g.moveTo(-3, -1.5); g.quadraticCurveTo(0, -2.1, 3, -1.5); g.quadraticCurveTo(3.6, 0, 3, 1.5); g.quadraticCurveTo(0, 2.1, -3, 1.5); g.quadraticCurveTo(-3.6, 0, -3, -1.5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = BONE_LIGHT; g.fillRect(-2, -1, 4, 0.6);
+}
+// 骨棘：骷髏腳邊一圈從地上斜斜往外插出來的尖骨刺（畫在地面層、骷髏底下：後排被身體擋住，左右和前排露出來）。
+// 每根是一支彎的骨錐：骨白的亮面、骨黃的暗面、細描邊（粗描邊在原尺寸會把骨白吃掉，一團黑像海膽）
+function drawBoneThorns(g) {
+    const N = 8, R = 9, L = 13, W = 3.6;
+    g.lineWidth = 0.8; g.strokeStyle = SHAPE_OUTLINE;
+    // 從後排畫到前排，前面的蓋住後面的
+    const order = Array.from({ length: N }, (_, i) => i).sort((p, q) => Math.sin(p * 2 * Math.PI / N) - Math.sin(q * 2 * Math.PI / N));
+    for (const i of order) {
+        const a = i * 2 * Math.PI / N + 0.2, c = Math.cos(a), s = Math.sin(a);
+        const bx = c * R, by = s * R * 0.5, tx = c * (R + L), ty = s * (R + L) * 0.5 - 6;
+        const nx = -s * W, ny = c * W * 0.5;
+        g.fillStyle = BONE_SHADE;
+        g.beginPath(); g.moveTo(bx - nx, by - ny); g.quadraticCurveTo((bx + tx) / 2 - nx * 0.3, (by + ty) / 2 - 2, tx, ty); g.lineTo(bx + nx, by + ny); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = BONE_WHITE;
+        g.beginPath(); g.moveTo(bx - nx * 0.9, by - ny * 0.9); g.quadraticCurveTo((bx + tx) / 2 - nx * 0.3, (by + ty) / 2 - 2, tx, ty); g.lineTo(bx + nx * 0.1, by + ny * 0.1); g.closePath(); g.fill();
+        g.fillStyle = '#6d4c41';
+        g.beginPath(); g.ellipse(bx, by, W * 1.1, W * 0.45, 0, 0, Math.PI * 2); g.fill();
+    }
+}
+// 骨棘畫在地面層（骷髏底下）
+export function drawSkelGround(ctx) {
+    if (!bl('boneThorns')) return;
+    const S = BONE_THORNS.size, spr = skelSprite('thorns', S, drawBoneThorns);
+    for (const s of gameState.summons) {
+        if (!s.isAlive || !(s instanceof SkeletonWarrior) || !inView(s.pos)) continue;
+        const z = S * Math.max(1, s.radius / 10);
+        ctx.drawImage(spr, s.pos.x - z / 2, s.pos.y + s.radius * 0.6 - z / 2, z, z);
+    }
+}
+function drawSkelExtras(ctx) {
+    const base = ctx.getTransform();
+    // 一條鏈貼一次：先畫好一整條最長的骨鏈，每條鏈只貼需要的長度
+    if (skelFx.links.length) {
+        const strip = getLinkStrip(), max = strip.width / SKEL_PX, H = BONE_LINK.stripH;
+        for (const [a, b] of skelFx.links) {
+            const ax = a.pos.x, ay = a.pos.y, bx = b.pos.x, by = b.pos.y, len = Math.min(max, Math.hypot(bx - ax, by - ay));
+            if (!inView({ x: (ax + bx) / 2, y: (ay + by) / 2 })) continue;
+            // 鏈子掛在兩隻骷髏的腰上（pos 是腳底那一帶，掛在腳上會被身體蓋住、看起來像地上一排點）
+            drawImageSliceAt(ctx, base, strip, ax, ay - BONE_LINK.waist, Math.atan2(by - ay, bx - ax), len * SKEL_PX, 0, -H / 2, len, H);
+        }
+        ctx.setTransform(base);
+    }
+    for (const g of skelFx.stones) {
+        if (!inView(g)) continue;
+        const G = GRAVE_STONE, S = G.size, up = Math.min(1, g.t / G.rise), out = Math.max(0, (g.t - (g.life - 0.3)) / 0.3);
+        ctx.save();
+        ctx.globalAlpha = 1 - out;
+        ctx.beginPath(); ctx.rect(g.x - S, g.y - S * 1.5, S * 2, S * 1.5 + S * 0.4); ctx.clip();
+        ctx.translate(g.x, g.y + (1 - up) * S * 0.8); ctx.rotate(g.tilt);
+        ctx.drawImage(skelSprite('graveStone', S, drawGraveStone), -S / 2, -S * 0.75, S, S);
+        ctx.restore();
+    }
+    for (const c of skelFx.cages) {
+        if (!inView(c)) continue;
+        const R = RIB_CAGE, up = Math.min(1, c.t / R.rise), out = c.t > c.life ? (c.t - c.life) / R.fade : 0, w = c.w;
+        ctx.save();
+        ctx.globalAlpha = 1 - out;
+        ctx.beginPath(); ctx.rect(c.x - w, c.y - w * 2, w * 2, w * 2 + w * 0.45); ctx.clip();
+        const y = c.y + w * 0.1 + (1 - up) * w * 0.8;
+        ctx.drawImage(skelSprite('cageBack', R.size, g => drawRibCage(g, false)), c.x - w / 2, y - w * 0.7, w, w);
+        ctx.drawImage(skelSprite('cageFront', R.size, g => drawRibCage(g, true)), c.x - w / 2, y - w * 0.7, w, w);
+        ctx.restore();
+    }
+    if (skelFx.shards.length) {
+        const spr = skelSprite('boneShard', BONE_SHRAPNEL.size, drawBoneShard), S = BONE_SHRAPNEL.size;
+        for (const s of skelFx.shards) if (inView(s)) drawImageAt(ctx, base, spr, s.x, s.y, s.spin, 1, -S / 2, -S / 2, S, S);
+        ctx.setTransform(base);
+    }
+    if (skelFx.skulls.length) {
+        const S = SKULL_TOSS.size, a = skelSprite('skull', S, g => drawSkull(g, false)), b = skelSprite('skullBite', S, g => drawSkull(g, true));
+        for (const k of skelFx.skulls) {
+            if (!inView(k)) continue;
+            ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(k.x, k.y + 14, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
+            drawImageAt(ctx, base, k.chomp > 0 ? b : a, k.x, k.y, k.chomp > 0 ? 0 : Math.sin(k.spin) * 0.6, 1, -S / 2, -S / 2, S, S);
+        }
+        ctx.setTransform(base);
+    }
 }
 
 // 破土：骷髏要鑽出來的那隻怪（主角身邊 reach 內最近的）；沒有就回 null，照舊站在主角身邊

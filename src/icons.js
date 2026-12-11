@@ -1489,6 +1489,44 @@ Object.assign(ICON_BODIES, {
             + `<path d="M16 -3 L16 3 M32 -3 L32 3 M48 -3 L48 3" stroke="#c9b78f" stroke-width="1.6"/><path d="M6 -1.8 L60 -0.6" stroke="#fffdf5" stroke-width="1.4"/>`)
         + [[30, 32], [46, 17]].map(([x, y]) => `<path d="${starPath(x + 6, y + 5, 6, 2.4, 5)}" fill="#ffe0b2" stroke-width="1.6"/>`).join('')
         + skullAt(12, 50, 0.36),
+    // 擲顱（骷髏）：一顆張嘴的骷髏頭沿虛線在三隻小怪之間彈跳，咬中的地方迸星光
+    skullToss: `<path d="M10 50 Q20 24 30 40 Q38 14 50 30" stroke="#f1ead6" stroke-width="2.4" stroke-dasharray="4 4"/>`
+        + foe(10, 54, 0.32) + foe(30, 46, 0.32) + `<path d="${starPath(30, 38, 6, 2.4, 5)}" fill="#ffe0b2" stroke-width="1.6"/>`
+        + foe(52, 52, 0.32)
+        + placeAt(46, 22, 20, skullAt(0, 0, 0.5) + `<path d="M-9 8 L9 8 L8 16 L-8 16 Z" fill="#f1ead6" stroke-width="2.4"/><path d="M-4 8 L-4 13 M0 8 L0 13 M4 8 L4 13" stroke-width="1.6"/>`),
+    // 骨籠（骷髏）：一隻小怪被關在地上豎起來的肋骨籠裡（脊骨在後面，左右各兩根肋骨彎過來，怪從肋骨縫裡看得到）
+    ribCage: `<ellipse cx="32" cy="57" rx="26" ry="5" fill="#6d4c41"/>`
+        + `<path d="M32 56 L32 9" stroke-width="7"/><path d="M32 56 L32 9" stroke="#f1ead6" stroke-width="4"/>`
+        + [10, 19].map(y => `<ellipse cx="32" cy="${y}" rx="4" ry="2.6" fill="#f1ead6" stroke-width="2"/>`).join('')
+        + foe(32, 40, 0.42)
+        + [[-1, 1], [1, 1], [-1, 0.55], [1, 0.55]].map(([sd, k]) => duoStroke(`M${32 + sd * 24 * k} 57 Q${32 + sd * 28 * k} 22 ${32 + sd * 3} 10`, '#f1ead6', 2.6)).join('')
+        + shine(29, 9, 2, 1),
+    // 衝鋒（骷髏）：骷髏頭帶著三道速度線往右衝，撞上的小怪往旁邊飛開
+    skelCharge: duoStroke('M4 22 L24 22 M2 32 L22 32 M6 42 L24 42', '#f1ead6', 3)
+        + `<path d="M24 20 L40 20 L40 46 L24 46 Q20 33 24 20 Z" fill="#c9b78f" stroke-width="3"/>` + skullAt(36, 30, 0.5)
+        + foe(54, 18, 0.34) + foe(56, 48, 0.34) + `<path d="${starPath(50, 30, 6, 2.4, 5)}" fill="#ffe0b2" stroke-width="1.6"/>`,
+    // 連斬（骷髏）：骷髏頭四周交錯劃過三道骨白的新月形刀光
+    skelFlurry: [[-30, 0], [40, 6], [150, -4]].map(([d, o]) => `<g transform="rotate(${d} 32 34)"><path d="M6 ${40 + o} C14 14 40 6 60 ${16 + o} C40 14 20 22 12 ${44 + o} Z" fill="#f1ead6" stroke-width="2.6"/><path d="M12 ${36 + o} C20 18 38 11 52 ${14 + o}" stroke="#fffdf5" stroke-width="1.4"/></g>`).join('')
+        + skullAt(32, 36, 0.42),
+    // 骨片（骷髏）：被打中的骷髏頭（身後一團受擊的星光）往外迸出四片尖骨片
+    boneShrapnel: `<path d="${starPath(32, 34, 26, 12, 8)}" fill="#ffe0b2" stroke-width="2.2"/>` + skullAt(32, 36, 0.48)
+        + [[-140, 12, 14], [-40, 52, 14], [170, 8, 40], [10, 56, 42]].map(([d, x, y]) => placeAt(x, y, d, `<path d="M-8 -2.6 L5 -2 L10 0 L5 2 L-8 2.6 Z" fill="#f1ead6" stroke-width="2.2"/><circle cx="-8" cy="-2.4" r="2.4" fill="#f1ead6" stroke-width="1.8"/><circle cx="-8" cy="2.4" r="2.4" fill="#f1ead6" stroke-width="1.8"/>`)).join(''),
+    // 墓碑（骷髏）：一塊刻十字的灰石碑從土裡冒出來，旁邊被頂開的小怪
+    graveStone: `<ellipse cx="26" cy="56" rx="20" ry="5" fill="#6d4c41"/>`
+        + `<path d="M12 56 L12 22 Q12 8 26 8 Q40 8 40 22 L40 56 Z" fill="#90a4ae" stroke-width="3"/><path d="M40 56 L40 22 Q40 12 34 9 Q36 22 35 56 Z" fill="#607d8b" stroke="none"/>`
+        + `<path d="M26 16 L26 38 M19 24 L33 24" stroke="#37474f" stroke-width="3.5"/>` + shine(18, 15, 3.4, 1.6, -30)
+        + foe(54, 32, 0.34) + duoStroke('M42 40 L48 36', '#f1ead6', 2.2),
+    // 怨吼（骷髏）：張大嘴的骷髏頭吼出兩圈往外擴的聲波，四角的小怪被往外推（挑釁是單邊的聲紋加驚嘆號，這張是一整圈往外推）
+    skelHowl: [[27, 0.35], [20, 0.6]].map(([r, o]) => `<circle cx="32" cy="34" r="${r}" fill="none" stroke="#f1ead6" stroke-width="3" opacity="${o}"/>`).join('')
+        + placeAt(32, 30, 0, skullAt(0, 0, 0.42) + `<path d="M-7 7 L7 7 L6 18 L-6 18 Z" fill="#f1ead6" stroke-width="2.4"/><ellipse cx="0" cy="11" rx="4" ry="4" fill="${ICON_OUTLINE}" stroke="none"/>`)
+        + [[8, 10, -135], [56, 10, -45], [8, 58, 135], [56, 58, 45]].map(([x, y, d]) => foe(x, y, 0.26) + placeAt(x, y, d, `<path d="M-16 0 L-10 0" stroke="#f1ead6" stroke-width="2.2"/>`)).join(''),
+    // 骨鏈（稀有，骷髏）：兩顆骷髏頭之間垂著一條脊椎骨鏈，鏈子中間絞住一隻小怪
+    boneLink: foe(32, 30, 0.4)
+        + [0, 1, 2, 3, 4, 5, 6].map(i => { const x = 14 + i * 6, y = 44 + Math.sin(i / 6 * Math.PI) * 8; return `<rect x="${x - 3}" y="${y - 3}" width="6" height="6" rx="1.5" fill="#f1ead6" stroke-width="2"/>`; }).join('')
+        + skullAt(10, 40, 0.38) + skullAt(54, 40, 0.38) + `<path d="${starPath(32, 46, 6, 2.4, 5)}" fill="#ffe0b2" stroke-width="1.6"/>`,
+    // 骨棘（稀有，骷髏）：骷髏頭四周長出一圈往外斜插的尖骨刺
+    boneThorns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => { const a = i * Math.PI / 5; return placeAt(32 + Math.cos(a) * 14, 32 + Math.sin(a) * 14, a * 180 / Math.PI, `<path d="M0 -4.5 L16 0 L0 4.5 Z" fill="${i % 2 ? '#f1ead6' : '#c9b78f'}" stroke-width="2.4"/>`); }).join('')
+        + skullAt(32, 32, 0.5) + shine(24, 22, 2.6, 1.2),
     // 掃視（眼魔）：左下一顆眼魔的眼珠射出一道金黃的視線往右上，身後兩道越來越淡的殘影（視線在轉），掃到的小怪身上迸出星光
     eyeSweep: [[-30, 0.25], [-15, 0.5]].map(([r, o]) => `<g transform="rotate(${r} 18 46)" opacity="${o}"><path d="M18 41 L62 16 L64 22 L18 51 Z" fill="#ffc400" stroke-width="2"/></g>`).join('')
         + foe(54, 20, 0.42)
