@@ -1185,6 +1185,44 @@ export const ICON_BODIES = {
     // 寸勁（稀有，外功）：拳頭貼著怪的身體，三圈金色的環往怪身上收進去（勁道打進身體）
     inchForce: foe(42, 32, 0.78, '#9e9e9e') + [0, 1].map(i => `<path d="M${36 + i * 9} 24 Q${39 + i * 9} 29 ${36 + i * 9} 34 Q${33 + i * 9} 39 ${36 + i * 9} 44" fill="none" stroke="#ffd54f" stroke-width="2.4" opacity="0.9"/>`).join('')
         + duoStroke('M58 20 L63 16 M59 32 L64 32 M58 44 L63 48', '#ffd54f', 2) + `<g transform="rotate(90 15 32)">${fistAt(15, 32, 0.5)}</g>`,
+    // 石鎖（硬功）：武僧在中間，一塊帶把手的方石繞著他甩，後面拖一道弧形的甩動痕
+    stoneLock: monkAt(26, 38, 1.2) + `<path d="M12 18 A24 24 0 0 1 44 14" fill="none" stroke="#cfd8dc" stroke-width="3" stroke-dasharray="5 4"/>`
+        + `<g transform="rotate(20 50 30)"><path d="M44 22 L44 16 Q50 10 56 16 L56 22 L53 22 L53 18 Q50 15 47 18 L47 22 Z" fill="#90a4ae" stroke-width="2"/><path d="M40 22 L60 22 L62 38 L38 38 Z" fill="#78909c" stroke-width="2.4"/><path d="M53 23 L59.5 23 L61 37 L54 37 Z" fill="#546e7a" stroke="none"/><path d="M41 23.5 L48 23.5 L47 27 L40.5 27 Z" fill="#b0bec5" stroke="none"/></g>`,
+    // 開碑手（硬功）：一隻掌拍在一塊石碑上，石碑從掌下裂開好幾道縫
+    armorCrack: `<path d="M24 60 L24 16 Q24 6 36 6 Q48 6 48 16 L48 60 Z" fill="#90a4ae" stroke-width="2.6"/><path d="M40 8 Q48 9 48 16 L48 60 L42 60 Z" fill="#78909c" stroke="none"/>`
+        + `<path d="M36 26 L32 34 L38 40 L33 50 L36 58 M38 40 L46 44 M32 34 L26 32" fill="none" stroke="#ffe0b2" stroke-width="4"/><path d="M36 26 L32 34 L38 40 L33 50 L36 58 M38 40 L46 44 M32 34 L26 32" fill="none" stroke-width="2"/>`
+        + `<path d="M4 34 L4 18 Q4 13 8 13 L8 24 L8 9 Q8 5 11.5 5 Q15 5 15 9 L15 22 L15 8 Q15 4 18.5 4 Q22 4 22 8 L22 24 Q25 19 29 21 L24 36 Q21 42 14 42 L10 42 Q4 42 4 34 Z" fill="#ffcc80" stroke-width="2.4"/>`
+        + duoStroke('M30 20 L34 16 M28 14 L30 9', '#ffe0b2', 1.8),
+    // 佛號（硬功）：一串深褐佛珠圍成一圈，中間一顆大金珠，三圈金色聲波從佛珠往外擴
+    arhatChant: [18, 24, 30].map((r, i) => `<circle cx="32" cy="32" r="${r}" fill="none" stroke="#ffd54f" stroke-width="${3 - i * 0.6}" opacity="${0.9 - i * 0.25}"/>`).join('')
+        + Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return `<circle cx="${(32 + Math.cos(a) * 12).toFixed(1)}" cy="${(32 + Math.sin(a) * 12).toFixed(1)}" r="3.4" fill="#8d6e63" stroke-width="1.6"/>`; }).join('')
+        + `<circle cx="32" cy="32" r="5.5" fill="#ffd54f" stroke-width="2"/>${shine(30.5, 30.5, 1.8, 1.2)}`,
+    // 踏痕（硬功）：地上一個深深陷下去的大腳印（暗褐的坑），四周幾道裂痕
+    stompPrint: `<ellipse cx="32" cy="40" rx="28" ry="22" fill="#8d6e63" stroke-width="2.4"/>`
+        + `<path d="M30 60 C21 60 19 50 21 42 C23 34 21 28 25 24 C29 20 39 21 39 30 C39 38 37 42 39 50 C41 58 37 60 30 60 Z" fill="#3e2723" stroke-width="2.4"/>`
+        + [[22, 17, 3.6], [28, 13, 3.4], [33.5, 13, 3], [38, 15.5, 2.6], [41, 20, 2.2]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#3e2723" stroke-width="1.8"/>`).join('')
+        + duoStroke('M18 48 L9 52 L5 50 M42 40 L52 38 L57 42 M46 54 L52 58', '#bcaaa4', 2),
+    // 舉鼎（硬功）：一座三足青銅鼎（兩隻立耳、腰上一圈金紋）往下砸，底下一隻怪，兩側幾道落下的速度線
+    liftCauldron: foe(32, 52, 0.4, '#9e9e9e') + duoStroke('M8 6 L8 20 M56 6 L56 20 M14 2 L14 12 M50 2 L50 12', '#cfd8dc', 2)
+        + [20, 32, 44].map(x => `<path d="M${x - 3} 32 L${x - 3.5} 42 L${x + 3.5} 42 L${x + 3} 32 Z" fill="#8d6e63" stroke-width="2"/>`).join('')
+        + `<rect x="16" y="4" width="6" height="9" fill="#a1887f" stroke-width="2"/><rect x="42" y="4" width="6" height="9" fill="#a1887f" stroke-width="2"/>`
+        + `<path d="M10 12 L54 12 Q54 36 32 36 Q10 36 10 12 Z" fill="#6d8b74" stroke-width="2.6"/><path d="M40 13 L53 13 Q52 32 37 35 Z" fill="#4e6b57" stroke="none"/>`
+        + `<path d="M13 19 L51 19" stroke="#c5a46e" stroke-width="2"/><ellipse cx="32" cy="12" rx="22" ry="4" fill="#5d4037" stroke-width="2.4"/>${shine(17, 22, 3, 1.6)}`,
+    // 鐵環（硬功）：一個斜斜的黑鐵環飛出去，後面一道繞回來的虛線箭頭
+    ironRing: `<path d="M14 50 Q6 30 22 20" fill="none" stroke="#cfd8dc" stroke-width="2.4" stroke-dasharray="4 4"/><path d="M18 18 L24 19 L21 24" fill="none" stroke="#cfd8dc" stroke-width="2.4"/>`
+        + `<ellipse cx="40" cy="36" rx="18" ry="10" transform="rotate(-30 40 36)" fill="none" stroke-width="9"/><ellipse cx="40" cy="36" rx="18" ry="10" transform="rotate(-30 40 36)" fill="none" stroke="#607d8b" stroke-width="5"/>`
+        + `<path d="M28 32 Q30 24 38 21" fill="none" stroke="#eceff1" stroke-width="2"/>` + duoStroke('M60 22 L56 26 M62 32 L57 33', '#cfd8dc', 2),
+    // 吞勁（硬功）：武僧肚子前面繞著三顆金珠，四周的勁（幾道金色的箭頭）往肚子收進來
+    swallowForce: monkAt(32, 36, 1.7) + [0, 1, 2].map(i => { const a = i * 2.1 + 0.4; return `<circle cx="${(32 + Math.cos(a) * 10).toFixed(1)}" cy="${(44 + Math.sin(a) * 3.5).toFixed(1)}" r="3.4" fill="#ffd54f" stroke-width="1.6"/>`; }).join('')
+        + [[2, 40, 14, 44], [62, 40, 50, 44], [6, 60, 16, 52], [58, 60, 48, 52]].map(([x0, y0, x1, y1]) => { const a = Math.atan2(y1 - y0, x1 - x0), h = (d, s) => `${(x1 + Math.cos(a + s) * d).toFixed(1)} ${(y1 + Math.sin(a + s) * d).toFixed(1)}`;
+            return duoStroke(`M${x0} ${y0} L${x1} ${y1}`, '#ffd54f', 2.6) + `<path d="M${h(3, 0)} L${h(5, 2.5)} L${h(5, -2.5)} Z" fill="#ffd54f" stroke-width="1.4"/>`; }).join(''),
+    // 不動明王（稀有，硬功）：武僧站定（沒有速度線），身邊一整圈氣牆，左右兩隻撲上來的怪被彈開
+    immovable: `<circle cx="32" cy="34" r="20" fill="none" stroke-width="8"/><circle cx="32" cy="34" r="20" fill="none" stroke="#bcaaa4" stroke-width="4.5"/>` + monkAt(32, 36, 1.3)
+        + foe(6, 22, 0.28, '#9e9e9e') + foe(58, 22, 0.28, '#9e9e9e') + duoStroke('M12 28 L8 32 M52 28 L56 32 M14 52 L9 57 M50 52 L55 57', '#ffe0b2', 2.2),
+    // 推山（稀有，硬功）：武僧往右推著一堆疊起來的怪往前走，腳下拖著塵土
+    pushMountain: monkAt(16, 40, 1.3) + foe(38, 44, 0.32, '#9e9e9e') + foe(52, 44, 0.32, '#9e9e9e') + foe(45, 26, 0.32, '#9e9e9e')
+        + `<path d="M26 30 Q31 38 28 50" fill="none" stroke-width="6"/><path d="M26 30 Q31 38 28 50" fill="none" stroke="#bcaaa4" stroke-width="3.4"/>`
+        + `<ellipse cx="8" cy="58" rx="6" ry="3" fill="#d7ccc8" stroke-width="1.6"/><ellipse cx="18" cy="60" rx="4" ry="2.4" fill="#d7ccc8" stroke-width="1.4"/>` + duoStroke('M2 32 L8 32 M2 40 L6 40', '#bcaaa4', 2),
     heavyFist: duoStroke('M2 24 L10 24 M2 34 L7 34 M2 44 L10 44', '#ffb74d', 2.5)
         + `<path d="M46 12 L44 6 L48 2 M62 24 L58 21 M61 46 L64 50 M47 56 L45 62 M32 50 L28 54" stroke-width="2.5"/>`
         + `<circle cx="46" cy="34" r="15" stroke-width="8"/><circle cx="46" cy="34" r="15" stroke="#ffb74d" stroke-width="4"/>`
